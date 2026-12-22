@@ -10,6 +10,7 @@
 import { describe, it, expect } from "bun:test";
 
 import {
+  costText,
   formatMs,
   formatUsd,
   projectTelemetryInspector,
@@ -250,5 +251,13 @@ describe("telemetry-projection formatters", () => {
     expect(formatUsd(0.000123)).toBe("$0.000123");
     expect(formatUsd(0.045)).toBe("$0.0450");
     expect(formatUsd(1.5)).toBe("$1.50");
+  });
+});
+
+describe("costText", () => {
+  it("never prices tokens at zero: an engine that gave no figure reported none", () => {
+    expect(costText(0, 1_200)).toBe("not reported");
+    expect(costText(0, 0)).toBe("$0.00");
+    expect(costText(0.045, 1_200)).toBe("$0.0450");
   });
 });

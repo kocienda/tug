@@ -269,6 +269,7 @@ export class CodexClient {
  */
 export const TUG_OPENAI_ENV_VARS = [
   "TUG_OPENAI_ACCESS_TOKEN",
+  "TUG_OPENAI_ACCOUNT",
   "TUG_OPENAI_TOKEN_EXPIRES_AT",
   "TUG_CODEX_PATH",
 ] as const;

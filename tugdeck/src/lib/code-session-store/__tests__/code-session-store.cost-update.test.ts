@@ -187,6 +187,22 @@ describe("CodeSessionStore — cost_update (Step 6)", () => {
     expect(snap.lastCost?.modelUsage).not.toBeNull();
   });
 
+  it("takes a frame whose cost is unknown for the rest of what it says", () => {
+    const conn = new TestFrameChannel();
+    const store = constructStore(conn);
+    store.send("hi", []);
+    driveToStreaming(conn, store);
+    conn.dispatchDecoded(FeedId.CODE_OUTPUT, {
+      type: "cost_update",
+      tug_session_id: FIXTURE_IDS.TUG_SESSION_ID,
+      total_cost_usd: null,
+      ...COST_FIELDS,
+    });
+    const { lastCost } = store.getSnapshot();
+    expect(lastCost?.totalCostUsd).toBeNull();
+    expect(lastCost?.usage).toEqual(COST_FIELDS.usage);
+  });
+
   it("accumulates permission_denials across turns, deduped by tool_use_id", () => {
     const conn = new TestFrameChannel();
     const store = constructStore(conn);

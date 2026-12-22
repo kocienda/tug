@@ -40,12 +40,17 @@ import {
   planName,
   CHATGPT_SIGN_IN_LABEL,
   CHATGPT_PLAN_LABEL,
+  API_SPEND_LIMIT_TITLE,
   MANAGE_USAGE_LABEL,
+  OPENAI_ACCOUNT_LABEL,
+  OPENAI_USAGE_LINK,
   MANAGE_USAGE_URL,
   CODEX_INSTALL_COMMANDS,
   chatgptPlanLabel,
   chatgptSignInRowCopy,
   codexInstallRowCopy,
+  OPENAI_ENVIRONMENT_KEY_NOTE,
+  openaiKeyRowCopy,
 } from "../configure-tug-copy";
 import type { OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
@@ -874,6 +879,14 @@ describe("OpenAI's required surfaces ([B23])", () => {
     expect(CHATGPT_PLAN_LABEL).toBe("Using ChatGPT plan");
     expect(MANAGE_USAGE_LABEL).toBe("Manage usage");
     expect(MANAGE_USAGE_URL).toBe("https://chatgpt.com/settings/usage");
+    expect(OPENAI_ACCOUNT_LABEL.plan).toBe(CHATGPT_PLAN_LABEL);
+    expect(OPENAI_USAGE_LINK.plan).toEqual({ label: MANAGE_USAGE_LABEL, url: MANAGE_USAGE_URL });
+  });
+
+  test("a session on an API key is labelled for the key, and links to the API's usage", () => {
+    expect(OPENAI_ACCOUNT_LABEL.key).toBe("Using API key");
+    expect(OPENAI_USAGE_LINK.key).toEqual({ label: "API usage", url: "https://platform.openai.com/usage" });
+    expect(API_SPEND_LIMIT_TITLE).toBe("API spend limit reached");
   });
 
   test("a plan is named formally, and an unknown one not at all", () => {
@@ -892,6 +905,12 @@ describe("the optional Codex rows ([B14])", () => {
     signedIn: false,
     email: null,
     planType: null,
+    account: null,
+    keyLastFour: null,
+    environmentKey: false,
+    addingKey: false,
+    keyUnchecked: false,
+    accountError: null,
     reason: "signed_out",
     authProbed: true,
     signingIn: false,
@@ -939,6 +958,7 @@ describe("the optional Codex rows ([B14])", () => {
       signedIn: true,
       email: "a@example.com",
       planType: "plus",
+      account: "plan",
       reason: null,
     });
     expect(row.status).toBe("done");
@@ -978,5 +998,89 @@ describe("the optional Codex rows ([B14])", () => {
     });
     expect(why.detail).toBe("Tug isn’t connected, so the sign-in couldn’t start.");
     expect(why.cta?.action).toBe("sign-in");
+  });
+
+  test("a ChatGPT account without a usable plan points to the API key", () => {
+    const noPlan = { ...known, reason: "no_plan_usage" };
+    const pointed = "This ChatGPT account has no plan that includes Codex. You can use an API key instead.";
+    expect(chatgptSignInRowCopy(noPlan).detail).toBe(pointed);
+    // The sign-in that found it out finished with no error of its own.
+    expect(chatgptSignInRowCopy({ ...noPlan, signInFailed: true }).detail).toBe(pointed);
+    // On a key already, nothing is wrong and there is nothing to point to.
+    const onKey = chatgptSignInRowCopy({ ...noPlan, account: "key", keyLastFour: "wxyz" });
+    expect(onKey.status).toBe("active");
+    expect(onKey.detail).toBe("This ChatGPT account has no plan that includes Codex.");
+  });
+
+  test("signing in while on a key says that it moves sessions to the plan", () => {
+    expect(chatgptSignInRowCopy({ ...known, account: "key", keyLastFour: "wxyz" }).detail).toBe(
+      "Optional. Signing in moves Codex sessions to your ChatGPT plan.",
+    );
+  });
+
+  test("no key: a field to add one, and what it costs", () => {
+    const row = openaiKeyRowCopy(known);
+    expect(row).toEqual({
+      status: "active",
+      label: "Use an OpenAI API key",
+      detail: "Optional. Billed per token to your OpenAI account.",
+      note: undefined,
+      keyField: "ready",
+    });
+    expect(openaiKeyRowCopy({ ...known, authProbed: false }).keyField).toBeUndefined();
+    expect(openaiKeyRowCopy({ ...known, addingKey: true })).toMatchObject({ status: "busy", keyField: "waiting" });
+  });
+
+  test("exactly one account is in use: its row wears the check, and the other offers itself", () => {
+    const both = { ...known, signedIn: true, reason: null, email: "a@example.com", keyLastFour: "wxyz" };
+    const onPlan = { ...both, account: "plan" as const };
+    expect(chatgptSignInRowCopy(onPlan).cta).toBeUndefined();
+    expect(openaiKeyRowCopy(onPlan)).toMatchObject({
+      status: "done",
+      detail: "Ends in wxyz · Not in use",
+      cta: { label: "Use API Key", action: "use-key" },
+      secondaryCta: { label: "Remove", action: "remove-key" },
+    });
+    const onKey = { ...both, account: "key" as const };
+    expect(openaiKeyRowCopy(onKey)).toMatchObject({ status: "done", detail: "Ends in wxyz · Billed per token" });
+    expect(openaiKeyRowCopy(onKey).cta).toBeUndefined();
+    expect(chatgptSignInRowCopy(onKey)).toMatchObject({
+      detail: "a@example.com · Not in use",
+      cta: { label: "Use ChatGPT Plan", action: "use-plan" },
+      secondaryCta: { label: "Sign Out", action: "sign-out" },
+    });
+  });
+
+  test("a plan that ended leaves the key offered and not used", () => {
+    expect(openaiKeyRowCopy({ ...known, keyLastFour: "wxyz" })).toMatchObject({
+      status: "active",
+      detail: "Ends in wxyz · Not in use",
+      cta: { label: "Use API Key", action: "use-key" },
+    });
+  });
+
+  test("a refusal is said, and the field or the buttons stay", () => {
+    const refused = { request: "add_key" as const, message: "OpenAI didn’t accept that key, so it wasn’t added." };
+    expect(openaiKeyRowCopy({ ...known, accountError: refused })).toMatchObject({
+      status: "error",
+      detail: refused.message,
+      keyField: "ready",
+    });
+    const unmoved = { request: "choose" as const, message: "Tug isn’t connected, so nothing was changed." };
+    expect(openaiKeyRowCopy({ ...known, keyLastFour: "wxyz", accountError: unmoved })).toMatchObject({
+      status: "error",
+      detail: unmoved.message,
+      cta: { action: "use-key" },
+      secondaryCta: { action: "remove-key" },
+    });
+  });
+
+  test("a key that could not be checked, and a key in the environment, are both said", () => {
+    expect(openaiKeyRowCopy({ ...known, account: "key", keyLastFour: "wxyz", keyUnchecked: true }).detail).toBe(
+      "Ends in wxyz · Billed per token. Tug couldn’t check it with OpenAI.",
+    );
+    for (const facts of [known, { ...known, keyLastFour: "wxyz" }]) {
+      expect(openaiKeyRowCopy({ ...facts, environmentKey: true }).note).toBe(OPENAI_ENVIRONMENT_KEY_NOTE);
+    }
   });
 });

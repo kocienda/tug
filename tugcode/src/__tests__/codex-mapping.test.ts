@@ -2,12 +2,23 @@ import { describe, expect, test } from "bun:test";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import { CodexMapper, capabilityModels, commandText, engineError, usageFrom } from "../codex/mapping.ts";
-import { recordedNotifications, recordedResult } from "./codex-fixture.ts";
+import {
+  type CodexAccount,
+  CodexMapper,
+  KEY_REFUSED_TEXT,
+  capabilityModels,
+  commandText,
+  engineError,
+  usageFrom,
+  withoutKey,
+} from "../codex/mapping.ts";
+import { keyModelIds } from "../codex/key-models.ts";
+import { recordedNotifications, recordedProbeResult, recordedResult } from "./codex-fixture.ts";
 
 /** Feed one probe's recorded notifications through a fresh mapper. */
-function framesOf(probe: string): OutboundMessage[] {
+function framesOf(probe: string, account: CodexAccount = "plan"): OutboundMessage[] {
   const mapper = new CodexMapper();
+  mapper.account = account;
   mapper.model = "gpt-test";
   const frames: OutboundMessage[] = [];
   for (const { method, params } of recordedNotifications(probe)) {
@@ -179,6 +190,30 @@ describe("a recorded turn on a refused token", () => {
   });
 });
 
+describe("a recorded turn on a refused API key", () => {
+  const frames = framesOf("key-refused", "key");
+
+  test("ends as an API error that names the 401, said in Tug's words", () => {
+    expect(frames.at(-1)).toMatchObject({
+      type: "turn_complete",
+      result: "error",
+      is_api_error: true,
+      engine_error: { http_status: 401 },
+    });
+    expect(ofType(frames, "assistant_text").at(-1)!.text).toBe(KEY_REFUSED_TEXT);
+  });
+
+  test("no frame carries OpenAI's text, which quotes the key", () => {
+    expect(ofType(frames, "api_retry")).toHaveLength(5);
+    expect(JSON.stringify(frames)).not.toContain("Incorrect API key");
+  });
+});
+
+test("withoutKey takes out a key, whole or starred, and leaves other words", () => {
+  expect(withoutKey("provided: sk-proj-abc_DEF123. Retry the task-list")).toBe("provided: [API key]. Retry the task-list");
+  expect(withoutKey("provided: sk-proj-****wxyz.")).toBe("provided: [API key].");
+});
+
 describe("an interrupted turn", () => {
   test("is a turn_cancelled carrying what was written", () => {
     const frames = framesOf("turn-interrupt");
@@ -200,6 +235,37 @@ describe("the model list", () => {
     expect(models[0]).toMatchObject({ supportsEffort: true });
     expect(models[0]!.supportedEffortLevels).toContain("high");
     expect(models[0]!.displayName.length).toBeGreaterThan(0);
+  });
+
+  test("on a key, holds only the models the key's own list has too", () => {
+    const data = recordedProbeResult("key-models", "K-models", "model/list").data as Array<{ id: string }>;
+    const allowed = keyModelIds({
+      object: "list",
+      data: [
+        { id: "gpt-5.5", object: "model" },
+        { id: "codex-auto-review", object: "model" },
+        { id: "whisper-1", object: "model" },
+      ],
+    });
+    // Codex hides `codex-auto-review`, and does not know `whisper-1`.
+    expect(capabilityModels(data, allowed).map((m) => m.value)).toEqual(["gpt-5.5"]);
+    expect(capabilityModels(data, null).length).toBeGreaterThan(1);
+  });
+
+  test("an answer that lists nothing is no answer", () => {
+    expect(keyModelIds({ error: { message: "no" } })).toBeNull();
+    expect(keyModelIds({ data: [] })).toBeNull();
+    expect(keyModelIds(null)).toBeNull();
+  });
+});
+
+describe("a recorded turn on a key", () => {
+  test("ends as any other does, with its tokens and no cost", () => {
+    const frames = framesOf("key-turn", "key");
+    expect(ofType(frames, "turn_complete").map((f) => f.result)).toEqual(["success", "success"]);
+    const costs = ofType(frames, "cost_update");
+    expect(costs.map((f) => f.total_cost_usd)).toEqual([null, null]);
+    expect(costs[0]!.usage.output_tokens).toBeGreaterThan(0);
   });
 });
 
@@ -358,17 +424,22 @@ describe("engineError and usageFrom", () => {
     expect(engineError(null)).toEqual({ kind: "other" });
   });
 
-  test("a usage limit marks the turn as one", () => {
+  test.each([
+    "usageLimitExceeded",
+    "apiKeySpendLimitExceeded",
+    "projectSpendLimitExceeded",
+    "organizationSpendLimitExceeded",
+  ])("%s marks the turn as refused at a limit", (kind) => {
     const mapper = new CodexMapper();
     mapper.notification("turn/started", { turn: { id: "t" } });
     const frames = mapper.notification("turn/completed", {
-      turn: { id: "t", status: "failed", error: { message: "limit", codexErrorInfo: "usageLimitExceeded" } },
+      turn: { id: "t", status: "failed", error: { message: "limit", codexErrorInfo: kind } },
     });
     expect(frames.at(-1)).toMatchObject({
       type: "turn_complete",
       is_api_error: true,
       usage_limit: {},
-      engine_error: { kind: "usageLimitExceeded" },
+      engine_error: { kind },
     });
   });
 

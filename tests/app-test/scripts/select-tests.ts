@@ -556,7 +556,11 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // notifications the engine speaks. It holds no behaviour of its own: the
     // modules already counted here read their wire shapes from it, so the
     // binary is still the unit. Raised in place; the argument is written here.
-    "tugcode/": 53,
+    //
+    // 53 → 54 for `codex/key-models.ts`, which asks OpenAI which models an API
+    // key can call so the engine lists only those. The launch path is its one
+    // caller, so the binary is still the unit. Raised in place.
+    "tugcode/": 54,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.

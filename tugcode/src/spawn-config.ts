@@ -109,6 +109,7 @@ export function buildClaudeSpawnEnv(
     ANTHROPIC_AUTH_TOKEN,
     CLAUDE_CODE_OAUTH_TOKEN,
     TUG_OPENAI_ACCESS_TOKEN,
+    TUG_OPENAI_ACCOUNT,
     TUG_OPENAI_TOKEN_EXPIRES_AT,
     TUG_CODEX_PATH,
     ...scrubbedEnv
@@ -116,9 +117,10 @@ export function buildClaudeSpawnEnv(
   void ANTHROPIC_API_KEY;
   void ANTHROPIC_AUTH_TOKEN;
   void CLAUDE_CODE_OAUTH_TOKEN;
-  // tugcast's channel to a Codex child. It sets neither for a Claude session,
+  // tugcast's channel to a Codex child. It sets none of these for a Claude session,
   // and a claude must never be handed another engine's token whoever set it.
   void TUG_OPENAI_ACCESS_TOKEN;
+  void TUG_OPENAI_ACCOUNT;
   void TUG_OPENAI_TOKEN_EXPIRES_AT;
   void TUG_CODEX_PATH;
 

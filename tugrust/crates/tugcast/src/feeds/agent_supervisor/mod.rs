@@ -2828,6 +2828,9 @@ impl AgentSupervisor {
             | A::OpenaiSignInCancel
             | A::OpenaiSignOut
             | A::OpenaiModels
+            | A::OpenaiAddKey
+            | A::OpenaiRemoveKey
+            | A::OpenaiChooseAccount
             | A::CheckCodexVersion
             | A::SharedAgentClassify => ControlOutcome::PassThrough,
         }

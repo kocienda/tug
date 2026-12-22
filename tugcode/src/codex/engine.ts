@@ -14,7 +14,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 
 import { IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
 import type { CommandLifecycle, OutboundMessage } from "@tugproto/outbound";
@@ -51,6 +51,7 @@ import {
   type After,
   CodexClient,
   CodexDeadlineError,
+  CodexRequestError,
   DEFERRED,
   REQUEST_DEADLINE_MS,
   codexSpawnEnv,
@@ -67,7 +68,15 @@ import {
   trustVouched,
 } from "./home.ts";
 import { CodexJournal } from "./journal-writer.ts";
-import { CodexMapper, capabilityModels, commandText, questionsOf, type ToolUse } from "./mapping.ts";
+import {
+  type CodexAccount,
+  CodexMapper,
+  capabilityModels,
+  commandText,
+  questionsOf,
+  type ToolUse,
+  withoutKey,
+} from "./mapping.ts";
 import { DEFAULT_CODEX_MODE, codexModeRow, turnModeParams } from "./modes.ts";
 import {
   type CommandExecutionApprovalDecision,
@@ -189,8 +198,15 @@ export interface CodexEngineOptions {
   resumeThreadId?: string;
   initialPermissionMode?: string;
   initialEffort?: string;
-  /** The ChatGPT plan token. Given to the child by environment and kept nowhere else. */
+  /** The account's credential, a plan token or an API key. Given to the child by environment and kept nowhere else. */
   accessToken: string;
+  /** Which account that is; the plan when absent. */
+  account?: CodexAccount;
+  /**
+   * Ask OpenAI which models an API key can call, or `null` when it does not
+   * say. Asked only on a key; absent, Codex's own list stands.
+   */
+  keyModels?: (key: string) => Promise<ReadonlySet<string> | null>;
   /**
    * The `codex` to run, as tugcast resolved it for its readiness check;
    * `null` when tugcast found none.
@@ -293,6 +309,7 @@ export class CodexEngine implements SessionEngine {
     this.after = opts.after ?? realAfter;
     this.deadlines = { ...CODEX_DEADLINES, ...opts.deadlines };
     this.accessToken = opts.accessToken;
+    this.mapper.account = opts.account ?? "plan";
     this.effort = opts.initialEffort ?? null;
     this.permissionMode = opts.initialPermissionMode ?? DEFAULT_CODEX_MODE;
     this.replay = new ReplayRunner(this.replayHost(), {
@@ -312,9 +329,15 @@ export class CodexEngine implements SessionEngine {
 
     try {
       const token = this.accessToken;
-      if (token === null || token.length === 0) throw new Error("the session has no ChatGPT sign-in");
+      if (token === null || token.length === 0) throw new Error("the session has no OpenAI credential");
       // The token is held for this handshake's spawns. A later process is a new tugcode.
       this.accessToken = null;
+      // Codex lists what it knows of, not what a key may call. Asked beside
+      // the handshake, so the answer is usually here before it is needed.
+      const allowed =
+        this.mapper.account === "key" && this.opts.keyModels !== undefined
+          ? this.opts.keyModels(token).catch(() => null)
+          : null;
       const home = this.prepareHome();
       let client = this.start(token, home);
       let init = await this.initialize(client);
@@ -362,7 +385,7 @@ export class CodexEngine implements SessionEngine {
       this.emitMetadata();
       this.emit({
         type: "session_capabilities",
-        models: capabilityModels(models?.data),
+        models: capabilityModels(models?.data, await allowed),
         commands: [],
         agents: [],
         available_output_styles: [],
@@ -489,11 +512,11 @@ export class CodexEngine implements SessionEngine {
       // `TUG_SESSION_ID` rides tugcode's own environment into Codex's, so
       // the hook keys what it records on the session as it does under Claude.
       env: codexSpawnEnv(process.env, token, home.home),
-      onStderr: (line) => console.error(`[codex] ${line}`),
+      onStderr: (line) => console.error(`[codex] ${withoutKey(line)}`),
     });
   }
 
-  private openThread(client: CodexClient): Promise<ThreadOpenedResponse> {
+  private async openThread(client: CodexClient): Promise<ThreadOpenedResponse> {
     const row = codexModeRow(this.permissionMode);
     const policy = {
       approvalPolicy: row.approvalPolicy,
@@ -502,7 +525,16 @@ export class CodexEngine implements SessionEngine {
     };
     if (this.opts.sessionMode === "resume") {
       const threadId = this.opts.resumeThreadId ?? this.opts.sessionId;
-      return client.request("thread/resume", { threadId, cwd: this.opts.projectDir, ...policy });
+      try {
+        return await client.request("thread/resume", { threadId, cwd: this.opts.projectDir, ...policy });
+      } catch (err) {
+        // Codex keeps nothing of a thread until its first turn, so one that
+        // has had none cannot be resumed. Tug's journal has nothing of it
+        // either, and a new thread loses nothing. A thread with a journal is
+        // a conversation Codex has lost, which is a failure to report.
+        if (!(err instanceof CodexRequestError) || this.hasJournal(threadId)) throw err;
+        console.error(`[codex] thread ${threadId} has had no turns; starting a new one`);
+      }
     }
     const instructions = readPluginPrompts(
       this.opts.pluginDir ?? resolvePluginDir(),
@@ -517,6 +549,18 @@ export class CodexEngine implements SessionEngine {
 
   /** The thread's journal: the file every reader of a session's history finds it by. */
   private openJournal(threadId: string): CodexJournal | null {
+    const at = this.journalFile(threadId);
+    return at === null ? null : new CodexJournal({ ...at, sessionId: threadId });
+  }
+
+  /** Whether Tug has any history of a thread. A session that keeps no journal cannot say it has none. */
+  private hasJournal(threadId: string): boolean {
+    const at = this.journalFile(threadId);
+    return at === null || existsSync(at.path);
+  }
+
+  /** Where a thread's journal is, and the project directory it is filed under. */
+  private journalFile(threadId: string): { path: string; cwd: string } | null {
     if (this.opts.journalPath === null) return null;
     // The directory is named for the resolved project path, as replay looks it up.
     let projectDir = this.opts.projectDir;
@@ -528,7 +572,7 @@ export class CodexEngine implements SessionEngine {
     const path =
       this.opts.journalPath ??
       jsonlPathFor(this.engineName, this.historyRoots(), projectDir, threadId);
-    return new CodexJournal({ path, sessionId: threadId, cwd: projectDir });
+    return { path, cwd: projectDir };
   }
 
   private historyRoots(): HistoryRoots {
@@ -545,6 +589,7 @@ export class CodexEngine implements SessionEngine {
       type: "system_metadata",
       cwd: this.opts.projectDir,
       engine: "codex",
+      account: this.mapper.account,
       ...(this.threadId !== null ? { session_id: this.threadId } : {}),
       ...(model !== null ? { model } : {}),
       ...(this.version !== null ? { version: this.version } : {}),
@@ -556,7 +601,7 @@ export class CodexEngine implements SessionEngine {
   // ---- Traffic -----------------------------------------------------------
 
   private onNotification(method: string, params: unknown): void {
-    if (LOGGED_NOTICES.has(method)) console.error(`[codex] ${method}: ${JSON.stringify(params)}`);
+    if (LOGGED_NOTICES.has(method)) console.error(`[codex] ${method}: ${withoutKey(JSON.stringify(params))}`);
     if (this.mapper.isStale(method, params)) return;
     if (method === "turn/started" && (this.turn === null || this.turn.done)) {
       // A turn Codex began by itself, such as its own compaction.

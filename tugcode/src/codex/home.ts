@@ -32,10 +32,14 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { tugDataRoot } from "../spawn-config.ts";
 
-/** The environment variable Codex reads its token from. */
+/** The environment variable Codex reads its credential from: the plan's token or an API key. */
 export const CODEX_TOKEN_ENV = "ACCESS_TOKEN";
 
-/** The provider Tug's configuration names. */
+/**
+ * The provider Tug's configuration names, for either account. Codex binds a
+ * thread to the provider it began on and refuses to resume it under another,
+ * so there is one, and it keeps the id every existing thread is bound to.
+ */
 export const CODEX_PROVIDER = "openai_chatgpt_plan";
 
 /**
@@ -80,17 +84,18 @@ export function codexPlaces(root?: string): CodexPlaces {
 /**
  * The bytes of `config.toml`.
  *
- * The provider block is the launch OpenAI documents for plan usage: the
- * Responses API over HTTP, the token read from the environment, and no Codex
- * sign-in of its own. The exclusion is required, not belt and braces: under
- * Codex's defaults a command it runs inherits the token.
+ * The provider block is the launch OpenAI documents for plan usage, and an
+ * API key takes the same one: the Responses API over HTTP, the credential
+ * read from the environment, and no Codex sign-in of its own. Nothing here
+ * says which account a process is on. The exclusion is required, not belt
+ * and braces: under Codex's defaults a command it runs inherits the variable.
  */
 export function codexConfigToml(trust: HookTrust | null = null): string {
   const lines = [
     `model_provider = "${CODEX_PROVIDER}"`,
     "",
     `[model_providers.${CODEX_PROVIDER}]`,
-    'name = "ChatGPT plan"',
+    'name = "OpenAI account"',
     'base_url = "https://api.openai.com/v1"',
     `env_key = "${CODEX_TOKEN_ENV}"`,
     'wire_api = "responses"',

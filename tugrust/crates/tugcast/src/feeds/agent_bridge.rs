@@ -24,7 +24,7 @@ use tugcore::instance::Paths;
 use futures::FutureExt;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, Lines};
 use tokio::process::Command;
-use tokio::sync::{Mutex, broadcast, mpsc};
+use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
@@ -43,6 +43,7 @@ use super::attribution::{
     parse_receipt_line, repo_root_for, snapshot_worktree, spans_for_tool_input, top_level_type,
 };
 use super::code::{parse_code_input, splice_tug_session_id};
+use super::openai_auth::{InUse, OPENAI_API_KEY_ENV, OpenaiCredential, account_wire};
 use crate::path_resolver::CanonicalPath;
 use tugarc_core::arc::{ArcStage, append_arc_owner, append_arc_stage};
 use tugchanges_core::shell_ops::DeclaredKind;
@@ -296,10 +297,10 @@ pub struct SpawnRequest {
     /// before its first message has no conversation file, and `--resume` of
     /// it is "No conversation found".
     pub crash_respawn: bool,
-    /// The token a Codex child spends, handed to tugcode in its environment
-    /// and nowhere else. `None` for every other engine. Its `Debug` shows no
-    /// token, so neither does this request's.
-    pub openai_token: Option<crate::feeds::openai_auth::OpenaiToken>,
+    /// What a Codex child spends, handed to tugcode in its environment and
+    /// nowhere else. `None` for every other engine. Its `Debug` shows no
+    /// secret, so neither does this request's.
+    pub openai_credential: Option<OpenaiCredential>,
 }
 
 #[cfg(test)]
@@ -323,7 +324,7 @@ impl SpawnRequest {
             granted_dirs: Vec::new(),
             effort: None,
             crash_respawn: false,
-            openai_token: None,
+            openai_credential: None,
         }
     }
 }
@@ -447,18 +448,66 @@ pub(crate) fn build_tugcode_command(
     (program, args)
 }
 
-/// The variable a Codex child's token reaches tugcode in. tugcode reads it
-/// once, removes it from its own environment, and gives it to `codex` under
-/// the name Codex reads.
+/// The variable a Codex child's credential reaches tugcode in, whichever
+/// account it is from. tugcode reads it once, removes it from its own
+/// environment, and gives it to `codex` under the name Codex reads.
 pub const OPENAI_ACCESS_TOKEN_ENV: &str = "TUG_OPENAI_ACCESS_TOKEN";
 
-/// When that token expires, in unix seconds.
+/// Which account that credential is from: `plan` or `key`.
+pub const OPENAI_ACCOUNT_ENV: &str = "TUG_OPENAI_ACCOUNT";
+
+/// When a plan's token expires, in unix seconds. Unset for a key.
 pub const OPENAI_TOKEN_EXPIRES_AT_ENV: &str = "TUG_OPENAI_TOKEN_EXPIRES_AT";
 
 /// Where `codex` is, as tugcast resolved it, handed to a Codex child so
 /// tugcode runs the same executable tugcast's readiness check found and
 /// never resolves its own.
 pub const CODEX_PATH_ENV: &str = "TUG_CODEX_PATH";
+
+/// Put a session's credentials in its environment, and take out every one
+/// that must not ride in from tugcast's own.
+///
+/// The Anthropic variables go so the claude CLI authenticates via
+/// `~/.claude.json` (the user's Max/Pro subscription) rather than per-token
+/// API billing, whatever the developer has exported for other work. Keep them
+/// in sync with `AUTH_ENV_VARS` in
+/// `tugrust/crates/tugcast/tests/common/catalog.rs` and the destructure in
+/// `tugcode/src/spawn-config.ts::buildClaudeSpawnEnv`.
+///
+/// The `TUG_OPENAI_*` variables are tugcast's own channel to a Codex child:
+/// removed so a value in tugcast's environment never rides into a session,
+/// then set only for the spawn that was handed a credential.
+///
+/// `OPENAI_API_KEY` goes from a Codex session alone, so a key exported for
+/// other work cannot be what the session spends. A Claude session keeps it,
+/// where it can only be something the user's own commands read.
+fn set_credential_env(
+    command: &mut Command,
+    engine: Engine,
+    credential: Option<&OpenaiCredential>,
+) {
+    command
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("ANTHROPIC_AUTH_TOKEN")
+        .env_remove("CLAUDE_CODE_OAUTH_TOKEN")
+        .env_remove(OPENAI_ACCESS_TOKEN_ENV)
+        .env_remove(OPENAI_ACCOUNT_ENV)
+        .env_remove(OPENAI_TOKEN_EXPIRES_AT_ENV);
+    match engine {
+        Engine::Codex => {
+            command.env_remove(OPENAI_API_KEY_ENV);
+        }
+        Engine::Claude => {}
+    }
+    if let Some(credential) = credential {
+        command
+            .env(OPENAI_ACCESS_TOKEN_ENV, credential.secret())
+            .env(OPENAI_ACCOUNT_ENV, account_wire(credential.account()));
+        if let Some(expires_at) = credential.expires_at() {
+            command.env(OPENAI_TOKEN_EXPIRES_AT_ENV, expires_at.to_string());
+        }
+    }
+}
 
 impl ChildSpawner for TugcodeSpawner {
     fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
@@ -470,7 +519,7 @@ impl ChildSpawner for TugcodeSpawner {
                 session_id,
                 session_mode,
                 resume_engine_session_id,
-                openai_token,
+                openai_credential,
                 engine,
                 ..
             } = request;
@@ -484,21 +533,7 @@ impl ChildSpawner for TugcodeSpawner {
                 args = ?args,
                 cwd = %project_dir.display(),
             );
-            // Scrub Anthropic auth env vars so the downstream claude CLI
-            // authenticates via `~/.claude.json` (the user's Max/Pro
-            // subscription) rather than per-token API billing. If the
-            // developer has any of these variables exported for other
-            // work (e.g. direct API scripts), we do NOT want it to leak
-            // into tugcode → claude.
-            //
-            // Keep this list in sync with `AUTH_ENV_VARS` in
-            // `tugrust/crates/tugcast/tests/common/catalog.rs` and the
-            // destructure in `tugcode/src/session.ts::spawnClaude`.
-            //
-            // The two OpenAI variables are tugcast's own channel to a Codex
-            // child: removed so a value in tugcast's environment never rides
-            // into a session, then set, below, only for the spawn that was
-            // handed a token.
+
             let mut command = Command::new(&cmd);
             // tugcode and the claude under it live as long as the session.
             // Sealed, they inherit nothing but their own three pipes: a
@@ -510,19 +545,8 @@ impl ChildSpawner for TugcodeSpawner {
                     Ok(())
                 });
             }
-            command
-                .args(&args)
-                .env_remove("ANTHROPIC_API_KEY")
-                .env_remove("ANTHROPIC_AUTH_TOKEN")
-                .env_remove("CLAUDE_CODE_OAUTH_TOKEN")
-                .env_remove(OPENAI_ACCESS_TOKEN_ENV)
-                .env_remove(OPENAI_TOKEN_EXPIRES_AT_ENV)
-                .env_remove(CODEX_PATH_ENV);
-            if let Some(token) = &openai_token {
-                command
-                    .env(OPENAI_ACCESS_TOKEN_ENV, &token.access_token)
-                    .env(OPENAI_TOKEN_EXPIRES_AT_ENV, token.expires_at.to_string());
-            }
+            command.args(&args).env_remove(CODEX_PATH_ENV);
+            set_credential_env(&mut command, engine, openai_credential.as_ref());
             // Only a Codex session is told where `codex` is.
             let codex_path = match engine {
                 Engine::Codex => crate::feeds::openai_auth::codex_path(),
@@ -711,11 +735,56 @@ pub enum AuthProbe {
     /// what keeps the dead-code lint meaning something on this enum.
     #[cfg(test)]
     Fixed(Readiness),
-    /// Hand each spawn the next token expiry in the queue, or refuse it. What
-    /// a test about a token's life passes; an empty queue hands out a token
-    /// that never expires.
+    /// Hand each spawn the next credential in the queue, or refuse it. What a
+    /// test about a credential's life passes; an empty queue hands out a plan
+    /// token that never expires.
     #[cfg(test)]
-    Tokens(Arc<parking_lot::Mutex<VecDeque<Result<i64, Readiness>>>>),
+    Credentials {
+        queue: Arc<parking_lot::Mutex<VecDeque<Result<OpenaiCredential, Readiness>>>>,
+        /// The test's own channel of account changes.
+        changes: watch::Receiver<Option<InUse>>,
+    },
+}
+
+/// One session's ear for a change of OpenAI account, and what its running
+/// child spends. The default hears nothing.
+#[derive(Default)]
+struct AccountWatch {
+    changes: Option<watch::Receiver<Option<InUse>>>,
+    /// What the running child was started on. `None` for an engine that is
+    /// handed no credential, which no change concerns.
+    running: Option<InUse>,
+    /// The user has left the running child's account, so it is to be
+    /// replaced as soon as no turn is on it.
+    left: bool,
+}
+
+impl AccountWatch {
+    /// Called before a spawn reads its credential: whatever changed until
+    /// now is in what it reads.
+    fn about_to_spawn(&mut self) {
+        if let Some(changes) = self.changes.as_mut() {
+            changes.mark_unchanged();
+        }
+        self.left = false;
+    }
+
+    fn listening(&self) -> bool {
+        self.changes.is_some() && self.running.is_some()
+    }
+
+    /// Wait for the next change and take in what it means for the running
+    /// child. A change back to the child's own account undoes `left`.
+    async fn changed(&mut self) {
+        let Some(changes) = self.changes.as_mut() else {
+            return std::future::pending().await;
+        };
+        if changes.changed().await.is_ok() {
+            self.left = *changes.borrow_and_update() != self.running;
+        } else {
+            self.changes = None;
+        }
+    }
 }
 
 /// Whether an engine's session can start on this machine, in one vocabulary
@@ -737,8 +806,19 @@ pub enum Readiness {
 }
 
 impl AuthProbe {
+    /// Where the session hears that the user changed the OpenAI account.
+    fn account_changes(&self) -> Option<watch::Receiver<Option<InUse>>> {
+        match self {
+            Self::ByEngine => Some(crate::feeds::openai_auth::account_changes()),
+            #[cfg(test)]
+            Self::Fixed(_) => None,
+            #[cfg(test)]
+            Self::Credentials { changes, .. } => Some(changes.clone()),
+        }
+    }
+
     /// Whether a spawn of `engine` may go ahead, and what it is handed: the
-    /// token a Codex child is started with, nothing for Claude. `Err` is the
+    /// credential a Codex child is started with, nothing for Claude. `Err` is the
     /// reason it may not, in the one vocabulary every engine maps onto.
     ///
     /// Claude is asked on a respawn only. That is where an instant exit has
@@ -746,12 +826,12 @@ impl AuthProbe {
     /// 200 ms of CLI startup that a first open should not pay; a logged-out
     /// first open fails once and the second iteration says why. Codex is
     /// asked before every spawn, the first too, because it cannot start
-    /// without the token this returns.
+    /// without the credential this returns.
     async fn admit(
         &self,
         engine: Engine,
         respawn: bool,
-    ) -> Result<Option<crate::feeds::openai_auth::OpenaiToken>, Readiness> {
+    ) -> Result<Option<OpenaiCredential>, Readiness> {
         use crate::feeds::claude_auth::AuthState;
         let readiness = match self {
             Self::ByEngine => match engine {
@@ -767,18 +847,20 @@ impl AuthProbe {
                     }
                 }
                 Engine::Codex => {
-                    return crate::feeds::openai_auth::fresh_token().await.map(Some);
+                    return crate::feeds::openai_auth::spawn_credential()
+                        .await
+                        .map(Some);
                 }
             },
             #[cfg(test)]
-            Self::Tokens(expiries) => {
-                return match expiries.lock().pop_front() {
-                    Some(Err(refusal)) => Err(refusal),
-                    expiry => Ok(Some(crate::feeds::openai_auth::OpenaiToken {
-                        access_token: "probe-token".to_string(),
-                        expires_at: expiry.and_then(Result::ok).unwrap_or(i64::MAX),
-                    })),
-                };
+            Self::Credentials { queue, .. } => {
+                return queue
+                    .lock()
+                    .pop_front()
+                    .unwrap_or_else(|| {
+                        Ok(OpenaiCredential::plan("probe-token".to_string(), i64::MAX))
+                    })
+                    .map(Some);
             }
             #[cfg(test)]
             Self::Fixed(_) if !respawn && engine_asks_on_respawn_only(engine) => Readiness::Ready,
@@ -787,10 +869,10 @@ impl AuthProbe {
         };
         match (readiness, engine_needs_token(engine)) {
             // A fixed verdict of ready stands in for a signed-in machine.
-            (Readiness::Ready, true) => Ok(Some(crate::feeds::openai_auth::OpenaiToken {
-                access_token: "fixed-probe-token".to_string(),
-                expires_at: i64::MAX,
-            })),
+            (Readiness::Ready, true) => Ok(Some(OpenaiCredential::plan(
+                "fixed-probe-token".to_string(),
+                i64::MAX,
+            ))),
             (Readiness::Ready, false) => Ok(None),
             // A probe that did not answer is not an answer, so it does not
             // close a session that needs nothing from it: the spawn goes
@@ -952,6 +1034,10 @@ pub async fn run_session_bridge(
     // reason to spend the crash budget, and it resumes the conversation.
     let mut planned_restart = false;
     let mut session_mode = session_mode;
+    let mut account = AccountWatch {
+        changes: auth_probe.account_changes(),
+        ..AccountWatch::default()
+    };
     loop {
         // Auth gate. A logged-out (or entirely missing) `claude` exits the
         // instant it's spawned, which the relay can't distinguish from a crash
@@ -975,13 +1061,14 @@ pub async fn run_session_bridge(
             let entry = ledger_entry.lock().await;
             (entry.engine, entry.crash_budget.is_exhausted())
         };
-        // The token a Codex child is started with; `None` for Claude. Taken
-        // fresh at every spawn, so a respawn never reuses a spent one.
-        let mut openai_token = None;
+        // What a Codex child is started with; `None` for Claude. Taken fresh
+        // at every spawn, so a respawn never reuses a spent one.
+        let mut openai_credential: Option<OpenaiCredential> = None;
         let mut auth_detail = None;
         if !budget_spent {
+            account.about_to_spawn();
             match auth_probe.admit(gate_engine, crash_respawn).await {
-                Ok(token) => openai_token = token,
+                Ok(credential) => openai_credential = credential,
                 Err(refusal) => match readiness_detail(gate_engine, &refusal) {
                     Some(detail) => auth_detail = Some(detail),
                     // A restart taken to renew the sign-in that cannot renew
@@ -1005,8 +1092,12 @@ pub async fn run_session_bridge(
                 },
             }
         }
-        ledger_entry.lock().await.token_expires_at =
-            openai_token.as_ref().map(|token| token.expires_at);
+        {
+            let mut entry = ledger_entry.lock().await;
+            entry.token_expires_at = openai_credential.as_ref().and_then(|c| c.expires_at());
+            entry.openai_account = openai_credential.as_ref().map(|c| c.account());
+        }
+        account.running = openai_credential.as_ref().map(|c| c.in_use());
         if let Some(detail) = auth_detail {
             let mut entry = ledger_entry.lock().await;
             let already_closed = entry.spawn_state == SpawnState::Closed;
@@ -1167,7 +1258,7 @@ pub async fn run_session_bridge(
                 granted_dirs: granted_dirs.clone(),
                 effort: effort.clone(),
                 crash_respawn,
-                openai_token: openai_token.clone(),
+                openai_credential: openai_credential.clone(),
             }) => result,
             _ = cancel.cancelled() => return,
         };
@@ -1214,6 +1305,7 @@ pub async fn run_session_bridge(
             session_ledger.as_ref(),
             &changeset_bumper,
             &cancel,
+            &mut account,
         )
         .await;
 
@@ -1465,6 +1557,7 @@ async fn run_relay_contained(
     session_ledger: Option<&crate::ledger_handle::LedgerHandle>,
     changeset_bumper: &crate::feeds::changeset::ChangesetBumper,
     cancel: &CancellationToken,
+    account: &mut AccountWatch,
 ) -> (RelayOutcome, Option<String>) {
     let bracket_open = AtomicBool::new(false);
     let caught = std::panic::AssertUnwindSafe(relay_session_io_tracked(
@@ -1482,6 +1575,7 @@ async fn run_relay_contained(
         changeset_bumper,
         cancel,
         &bracket_open,
+        account,
     ))
     .catch_unwind()
     .await;
@@ -2081,6 +2175,7 @@ pub async fn relay_session_io(
         changeset_bumper,
         cancel,
         &bracket_open,
+        &mut AccountWatch::default(),
     )
     .await
 }
@@ -2117,6 +2212,8 @@ async fn relay_session_io_tracked(
     changeset_bumper: &crate::feeds::changeset::ChangesetBumper,
     cancel: &CancellationToken,
     bracket_open: &AtomicBool,
+    // Whether the user has left the account this child spends.
+    account: &mut AccountWatch,
 ) -> RelayOutcome {
     // Captured when tugcode emits `resume_failed`. tugcode then
     // exits cleanly (no silent fresh-spawn fallback); we promote the
@@ -2259,18 +2356,43 @@ async fn relay_session_io_tracked(
     // child's `session_init`, and then the frame the last relay held goes
     // first, ahead of anything that arrived while the child was replaced.
     let mut awaiting_init = ledger_entry.lock().await.planned_restart;
+    let replaces_a_child = awaiting_init;
     let mut backlog: VecDeque<Frame> = VecDeque::new();
     // The next `user_message` is the one the last relay held.
     let mut held_next = false;
+    // Set by this child's `session_init`: from then on there is a
+    // conversation its replacement can resume.
+    let mut announced = false;
+    let quiesced = Arc::clone(&ledger_entry.lock().await.quiesced);
 
     // Relay loop.
     loop {
+        // The user changed the account and no turn is on the old one: the
+        // child is replaced now, by the path a spent token takes, so what
+        // the card says it runs on is what its next turn spends. A turn in
+        // flight, or one tugcode still holds in its queue, finishes first.
+        // The wait is armed before the look, so a turn that ends between
+        // the two is not missed.
+        let turn_ended = quiesced.notified();
+        tokio::pin!(turn_ended);
+        if account.left && announced && !in_replay {
+            turn_ended.as_mut().enable();
+            let mut entry = ledger_entry.lock().await;
+            if !entry.turn_active() && entry.queued_commands.is_empty() {
+                entry.planned_restart = true;
+                drop(entry);
+                info!(session = %tug_session_id, "openai account changed; restarting the child between turns");
+                return RelayOutcome::PlannedRestart { held: None };
+            }
+        }
         tokio::select! {
             biased;
             _ = cancel.cancelled() => {
                 info!(session = %tug_session_id, "relay cancelled");
                 return RelayOutcome::Cancelled;
             }
+            _ = account.changed(), if account.listening() => {}
+            _ = &mut turn_ended, if account.left => {}
             // tugcode guarantees a `replay_complete` for every
             // `replay_started`, but a latched bracket is too expensive to
             // leave to one process's good behavior: while `in_replay` is stuck
@@ -2422,6 +2544,7 @@ async fn relay_session_io_tracked(
                         // us to `Closed`, or a previous iteration that
                         // already promoted, both short-circuit cleanly.
                         if line.contains("\"type\":\"session_init\"") {
+                            announced = true;
                             if awaiting_init {
                                 awaiting_init = false;
                                 let mut entry = ledger_entry.lock().await;
@@ -3163,7 +3286,11 @@ async fn relay_session_io_tracked(
                             } else {
                                 let claude_id = {
                                     let entry = ledger_entry.lock().await;
-                                    restart_after_forward = engine_needs_token(entry.engine)
+                                    // Only a plan's token is renewed by a
+                                    // restart. A refused key would be handed
+                                    // straight back, so its turn just ends.
+                                    restart_after_forward = entry.openai_account
+                                        == Some(tugopenai::Account::Plan)
                                         && spent_sign_in_failure(&line, entry.token_expired());
                                     entry.engine_session_id.clone()
                                 };
@@ -4171,17 +4298,21 @@ async fn relay_session_io_tracked(
                             submission.is_some() && entry.turn_id() == submission.as_deref();
                         if engine_needs_token(entry.engine)
                             && (!entry.turn_active() || opened_by_this)
-                            && entry.token_needs_renewal()
+                            && (entry.token_needs_renewal()
+                                || (account.left && announced && entry.queued_commands.is_empty()))
                         {
                             entry.planned_restart = true;
                             drop(entry);
-                            info!(session = %tug_session_id, "sign-in near expiry; restarting the child before the turn");
+                            info!(session = %tug_session_id, "sign-in near expiry or account changed; restarting the child before the turn");
                             return RelayOutcome::PlannedRestart { held: Some(frame) };
                         }
                         // The old child's end closed the turn the held
                         // message had opened. It starts here, so it is open
-                        // again under the same id.
-                        let reopen = held_next && !entry.turn_active();
+                        // again under the same id. So is the turn of a
+                        // message that was dispatched as the old child ended
+                        // and had not reached it.
+                        let reopen = (held_next || (replaces_a_child && opened_by_this))
+                            && !entry.turn_active();
                         held_next = false;
                         drop(entry);
                         if reopen {
@@ -8147,16 +8278,16 @@ mod tests {
         let (requests, _, expires) = spawn_under(Engine::Codex, Readiness::Ready).await;
         assert_eq!(requests.len(), 1);
         let token = requests[0]
-            .openai_token
+            .openai_credential
             .as_ref()
             .expect("a Codex spawn is handed a token");
-        assert_eq!(expires, Some(token.expires_at));
+        assert_eq!(expires, token.expires_at());
         assert_eq!(requests[0].engine, Engine::Codex);
 
         // Claude's first spawn asks nothing, whatever the probe would say.
         let (requests, states, expires) = spawn_under(Engine::Claude, Readiness::SignedOut).await;
         assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].openai_token, None);
+        assert_eq!(requests[0].openai_credential, None);
         assert_eq!(expires, None);
         assert!(
             states.iter().all(|s| !s.contains("auth_required")),
@@ -8194,10 +8325,10 @@ mod tests {
     fn a_codex_request_names_its_engine_and_shows_no_token() {
         let request = SpawnRequest {
             engine: Engine::Codex,
-            openai_token: Some(crate::feeds::openai_auth::OpenaiToken {
-                access_token: "secret-access-token".to_string(),
-                expires_at: 1_800_000_000,
-            }),
+            openai_credential: Some(OpenaiCredential::plan(
+                "secret-access-token".to_string(),
+                1_800_000_000,
+            )),
             ..SpawnRequest::new(Path::new("/work/n"), "sess-n", SessionMode::New)
         };
         let (_, args) = build_tugcode_command(Path::new("/opt/tugtool/tugcode"), &request);
@@ -8210,6 +8341,53 @@ mod tests {
         let shown = format!("{request:?}");
         assert!(!shown.contains("secret-access-token"), "{shown}");
         assert!(shown.contains("1800000000"), "{shown}");
+    }
+
+    #[test]
+    fn a_session_is_given_its_own_credential_and_no_other() {
+        // `Some(value)` for a variable set, `None` for one taken out; a
+        // variable left alone is absent.
+        let env = |engine, credential: Option<OpenaiCredential>| {
+            let mut command = Command::new("tugcode");
+            set_credential_env(&mut command, engine, credential.as_ref());
+            command
+                .as_std()
+                .get_envs()
+                .map(|(k, v)| {
+                    let text = |s: &std::ffi::OsStr| s.to_string_lossy().into_owned();
+                    (text(k), v.map(text))
+                })
+                .collect::<HashMap<_, _>>()
+        };
+        let set = |value: &str| Some(Some(value.to_string()));
+
+        let plan = OpenaiCredential::plan("plan-token".to_string(), 1_800_000_000);
+        let on_plan = env(Engine::Codex, Some(plan));
+        assert_eq!(
+            on_plan.get(OPENAI_ACCESS_TOKEN_ENV).cloned(),
+            set("plan-token")
+        );
+        assert_eq!(on_plan.get(OPENAI_ACCOUNT_ENV).cloned(), set("plan"));
+        assert_eq!(
+            on_plan.get(OPENAI_TOKEN_EXPIRES_AT_ENV).cloned(),
+            set("1800000000")
+        );
+        assert_eq!(on_plan.get("OPENAI_API_KEY"), Some(&None));
+
+        let on_key = env(
+            Engine::Codex,
+            Some(OpenaiCredential::key("the-key".to_string())),
+        );
+        assert_eq!(on_key.get(OPENAI_ACCESS_TOKEN_ENV).cloned(), set("the-key"));
+        assert_eq!(on_key.get(OPENAI_ACCOUNT_ENV).cloned(), set("key"));
+        assert_eq!(on_key.get(OPENAI_TOKEN_EXPIRES_AT_ENV), Some(&None));
+        assert_eq!(on_key.get("OPENAI_API_KEY"), Some(&None));
+
+        // A Claude session keeps the user's own variable.
+        let claude = env(Engine::Claude, None);
+        assert_eq!(claude.get("OPENAI_API_KEY"), None);
+        assert_eq!(claude.get(OPENAI_ACCESS_TOKEN_ENV), Some(&None));
+        assert_eq!(claude.get("ANTHROPIC_API_KEY"), Some(&None));
     }
 
     #[tokio::test]
@@ -9088,12 +9266,25 @@ mod tests {
         control: broadcast::Receiver<Frame>,
         cancel: CancellationToken,
         bridge: tokio::task::JoinHandle<()>,
+        account: watch::Sender<Option<InUse>>,
     }
 
     impl TokenLife {
         /// A Codex session's bridge whose spawns are handed tokens expiring
         /// at `expiries`, in order, read against a clock standing at `NOW`.
         fn start(expiries: Vec<Result<i64, Readiness>>) -> Self {
+            Self::start_on(
+                expiries
+                    .into_iter()
+                    .map(|expiry| {
+                        expiry.map(|at| OpenaiCredential::plan("probe-token".to_string(), at))
+                    })
+                    .collect(),
+            )
+        }
+
+        /// As `start`, with the credentials themselves.
+        fn start_on(credentials: Vec<Result<OpenaiCredential, Readiness>>) -> Self {
             let tug_id = TugSessionId::new("sess-token-life");
             let mut entry = LedgerEntry::new(
                 tug_id.clone(),
@@ -9115,6 +9306,7 @@ mod tests {
             let (state_tx, states) = broadcast::channel::<Frame>(64);
             let (control_tx, control) = broadcast::channel::<Frame>(64);
             let cancel = CancellationToken::new();
+            let account = watch::Sender::new(None);
             let bridge = tokio::spawn(run_session_bridge(
                 tug_id,
                 entry.clone(),
@@ -9133,7 +9325,10 @@ mod tests {
                 crate::feeds::changeset::ChangesetBumper::disconnected(),
                 cancel.clone(),
                 Duration::from_millis(1),
-                AuthProbe::Tokens(Arc::new(parking_lot::Mutex::new(expiries.into()))),
+                AuthProbe::Credentials {
+                    queue: Arc::new(parking_lot::Mutex::new(credentials.into())),
+                    changes: account.subscribe(),
+                },
                 None,
             ));
             Self {
@@ -9146,6 +9341,7 @@ mod tests {
                 control,
                 cancel,
                 bridge,
+                account,
             }
         }
 
@@ -9246,7 +9442,10 @@ mod tests {
             );
             assert!(!requests[1].crash_respawn);
             assert_eq!(
-                requests[1].openai_token.as_ref().map(|t| t.expires_at),
+                requests[1]
+                    .openai_credential
+                    .as_ref()
+                    .and_then(|c| c.expires_at()),
                 Some(NOW + 3600)
             );
         }
@@ -9344,6 +9543,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_key_that_is_refused_ends_the_turn_and_nothing_is_restarted_or_offered() {
+        let key = OpenaiCredential::key("the-key".to_string());
+        let mut life = TokenLife::start_on(vec![Ok(key)]);
+        let mut child = life.first_child().await;
+        {
+            let entry = life.entry.lock().await;
+            assert_eq!(entry.openai_account, Some(tugopenai::Account::Key));
+            assert_eq!(entry.token_expires_at, None);
+        }
+        child.say(&failed_turn(401)).await;
+        let forwarded = life.forwarded_turn_complete().await;
+        assert!(forwarded.contains("\"http_status\":401"), "{forwarded}");
+        // The same child takes the next prompt: no margin, no renewal.
+        life.send_prompt("next").await;
+        let got = child.next_input().await.expect("the same child is fed");
+        assert!(got.contains("next"), "{got}");
+        assert_eq!(life.requests.lock().len(), 1);
+        assert!(life.control.try_recv().is_err(), "no offer was made");
+        life.finish().await;
+    }
+
+    #[tokio::test]
     async fn a_turn_that_failed_with_400_before_expiry_does_not_restart() {
         let mut life = TokenLife::start(vec![Ok(NOW + 3600)]);
         let mut child = life.first_child().await;
@@ -9397,6 +9618,166 @@ mod tests {
         let entry = life.entry.lock().await;
         assert!(!entry.crash_budget.is_exhausted(), "no crash was recorded");
         assert_eq!(entry.spawn_state, SpawnState::Errored);
+    }
+
+    fn a_key() -> OpenaiCredential {
+        OpenaiCredential::key("the-key".to_string())
+    }
+
+    fn the_plan() -> OpenaiCredential {
+        OpenaiCredential::plan("probe-token".to_string(), NOW + 3600)
+    }
+
+    /// Close the turn as the merger does when its end passes.
+    async fn end_turn(entry: &Arc<Mutex<LedgerEntry>>) {
+        let recorder: Arc<dyn SessionsRecorder> =
+            Arc::new(crate::feeds::agent_supervisor::NoopSessionsRecorder);
+        write_turn_latch(&recorder, entry, |entry| {
+            entry.close_turn();
+            entry.quiesced.notify_waiters();
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn another_account_replaces_an_idle_child_and_resumes_its_conversation() {
+        for (from, to) in [(the_plan(), a_key()), (a_key(), the_plan())] {
+            let mut life = TokenLife::start_on(vec![Ok(from), Ok(to.clone())]);
+            let mut first = life.first_child().await;
+            life.account.send_replace(Some(to.in_use()));
+            assert_eq!(first.next_input().await, None, "nothing was sent to it");
+
+            let mut second = life.children.recv().await.expect("a second spawn");
+            second.come_up("thread-1").await;
+            life.send_prompt("hello").await;
+            let got = second.next_input().await.expect("the prompt");
+            assert!(got.contains("hello"), "{got}");
+            {
+                let requests = life.requests.lock();
+                assert_eq!(requests.len(), 2);
+                assert_eq!(requests[1].session_mode, SessionMode::Resume);
+                assert_eq!(
+                    requests[1].resume_engine_session_id.as_deref(),
+                    Some("thread-1")
+                );
+                assert!(!requests[1].crash_respawn);
+                assert!(requests[1].openai_credential == Some(to.clone()));
+            }
+            let entry = life.entry.lock().await;
+            assert_eq!(entry.openai_account, Some(to.account()));
+            assert!(!entry.crash_budget.is_exhausted(), "no crash was recorded");
+            drop(entry);
+            assert!(
+                life.control.try_recv().is_err(),
+                "no turn was offered again"
+            );
+            life.finish().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_turn_in_flight_finishes_on_the_account_it_began_with() {
+        let mut life = TokenLife::start_on(vec![Ok(the_plan()), Ok(a_key())]);
+        let mut first = life.first_child().await;
+        life.dispatch_prompt("long", OPENER).await;
+        assert!(
+            first
+                .next_input()
+                .await
+                .expect("the prompt")
+                .contains("long")
+        );
+        life.account.send_replace(Some(a_key().in_use()));
+        // A message into the running turn still reaches the same child.
+        life.dispatch_prompt("steer", JOINER).await;
+        assert!(
+            first
+                .next_input()
+                .await
+                .expect("the steer")
+                .contains("steer")
+        );
+        assert_eq!(life.requests.lock().len(), 1);
+
+        // A message tugcode queued behind the turn holds the child too.
+        life.entry
+            .lock()
+            .await
+            .queued_commands
+            .insert(JOINER.to_string());
+        first
+            .say(r#"{"type":"turn_complete","msg_id":"m1","result":"success"}"#)
+            .await;
+        life.forwarded_turn_complete().await;
+        end_turn(&life.entry).await;
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(life.requests.lock().len(), 1);
+
+        life.entry.lock().await.queued_commands.clear();
+        end_turn(&life.entry).await;
+        assert_eq!(first.next_input().await, None);
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        assert_eq!(life.requests.lock().len(), 2);
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_change_that_leaves_the_account_as_it_was_restarts_nothing() {
+        let mut life = TokenLife::start_on(vec![Ok(a_key())]);
+        let mut child = life.first_child().await;
+        life.entry.lock().await.stage_turn(Some(OPENER), true);
+        // Away and back again while a turn runs.
+        life.account.send_replace(Some(InUse::Plan));
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        life.account.send_replace(Some(a_key().in_use()));
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        end_turn(&life.entry).await;
+        life.send_prompt("next").await;
+        let got = child.next_input().await.expect("the same child is fed");
+        assert!(got.contains("next"), "{got}");
+        assert_eq!(life.requests.lock().len(), 1);
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_key_replaced_by_another_replaces_the_child() {
+        let other = OpenaiCredential::key("another-key".to_string());
+        let mut life = TokenLife::start_on(vec![Ok(a_key()), Ok(other.clone())]);
+        let mut first = life.first_child().await;
+        life.account.send_replace(Some(other.in_use()));
+        assert_eq!(first.next_input().await, None);
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        assert!(life.requests.lock()[1].openai_credential == Some(other));
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn losing_the_account_in_use_ends_the_session_asking_for_one() {
+        let mut life = TokenLife::start_on(vec![Ok(a_key()), Err(Readiness::SignedOut)]);
+        let mut first = life.first_child().await;
+        life.account.send_replace(None);
+        assert_eq!(first.next_input().await, None);
+        life.bridge.await.expect("the bridge ends");
+        let mut states = Vec::new();
+        while let Ok(frame) = life.states.try_recv() {
+            states.push(String::from_utf8_lossy(&frame.payload).into_owned());
+        }
+        assert!(
+            states
+                .iter()
+                .any(|s| s.contains("errored") && s.contains("openai_auth_required")),
+            "{states:?}"
+        );
+        assert_eq!(life.requests.lock().len(), 1, "no other account was used");
+        assert_eq!(life.entry.lock().await.openai_account, None);
     }
 
     #[test]

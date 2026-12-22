@@ -1415,6 +1415,1009 @@
           }
         ]
       }
+    },
+    {
+      "name": "key-turn",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "modelProvider": "openai_api_key",
+        "text": {
+          "status": "completed",
+          "error": null,
+          "text": "capture ok",
+          "itemTypes": [
+            "userMessage",
+            "agentMessage"
+          ],
+          "tokenUsage": {
+            "total": {
+              "totalTokens": 8640,
+              "inputTokens": 8634,
+              "cachedInputTokens": 0,
+              "cacheWriteInputTokens": 8631,
+              "outputTokens": 6,
+              "reasoningOutputTokens": 0
+            },
+            "last": {
+              "totalTokens": 8640,
+              "inputTokens": 8634,
+              "cachedInputTokens": 0,
+              "cacheWriteInputTokens": 8631,
+              "outputTokens": 6,
+              "reasoningOutputTokens": 0
+            },
+            "modelContextWindow": 258400
+          }
+        },
+        "shell": {
+          "status": "completed",
+          "error": null,
+          "text": "I’ll run the command exactly as written.\n0",
+          "itemTypes": [
+            "userMessage",
+            "agentMessage",
+            "commandExecution",
+            "agentMessage"
+          ],
+          "tokenUsage": {
+            "total": {
+              "totalTokens": 26150,
+              "inputTokens": 26088,
+              "cachedInputTokens": 17301,
+              "cacheWriteInputTokens": 8778,
+              "outputTokens": 62,
+              "reasoningOutputTokens": 0
+            },
+            "last": {
+              "totalTokens": 8786,
+              "inputTokens": 8781,
+              "cachedInputTokens": 8670,
+              "cacheWriteInputTokens": 108,
+              "outputTokens": 5,
+              "reasoningOutputTokens": 0
+            },
+            "modelContextWindow": 258400
+          }
+        },
+        "keyVariablesSeenByCommand": "0",
+        "account": {
+          "ok": true,
+          "result": {
+            "account": null,
+            "userId": null,
+            "requiresOpenaiAuth": false,
+            "workspaceRouting": null
+          }
+        }
+      }
+    },
+    {
+      "name": "key-refused",
+      "ok": true,
+      "note": {
+        "status": "failed",
+        "error": {
+          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc313d1937dc9b-SJC, request id: req_204867fbc3e14f4ea5ba004d049e639c, auth error: 401, auth error code: invalid_api_key",
+          "codexErrorInfo": {
+            "httpConnectionFailed": {
+              "httpStatusCode": 401
+            }
+          },
+          "additionalDetails": null,
+          "misalignment": null
+        },
+        "errorNotifications": [
+          {
+            "error": {
+              "message": "Reconnecting... 1/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc310d1a386d29-SJC, request id: req_90aaeeb263f54e778838fbbf53214025, auth error: 401, auth error code: invalid_api_key",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 2/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc311258fcc236-SJC, request id: req_948a389ac9bf45b99577f9a121d8577c, auth error: 401, auth error code: invalid_api_key",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 3/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc3116dd99cecd-SJC, request id: req_c36a39648d1844e3a9173cb786977051, auth error: 401, auth error code: invalid_api_key",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 4/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc311dcd019e5f-SJC, request id: req_31ebfeeffd5149a7828fb80ec57d69cc, auth error: 401, auth error code: invalid_api_key",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 5/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc31295e3ec38b-SJC, request id: req_d9b947f3c92643dfb25c070cf12c324b, auth error: 401, auth error code: invalid_api_key",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          },
+          {
+            "error": {
+              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: <api-key>. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6dc313d1937dc9b-SJC, request id: req_204867fbc3e14f4ea5ba004d049e639c, auth error: 401, auth error code: invalid_api_key",
+              "codexErrorInfo": {
+                "httpConnectionFailed": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": null,
+              "misalignment": null
+            },
+            "willRetry": false,
+            "threadId": "01a29be3-df95-74b1-a18e-d4916182adb6",
+            "turnId": "01a29be3-e22a-77a3-898d-3d88a26159f5"
+          }
+        ]
+      }
+    },
+    {
+      "name": "key-models",
+      "ok": true,
+      "note": {
+        "onKey": {
+          "status": 200,
+          "error": null,
+          "bodyKeys": [
+            "object",
+            "data"
+          ],
+          "entryKeys": [
+            "created",
+            "id",
+            "object",
+            "owned_by",
+            "shutdown_date"
+          ],
+          "count": 95,
+          "fineTuned": 0,
+          "ids": [
+            "chat-latest",
+            "gpt-4.1",
+            "gpt-4.1-2025-04-14",
+            "gpt-4.1-mini",
+            "gpt-4.1-mini-2025-04-14",
+            "gpt-4o",
+            "gpt-4o-2024-08-06",
+            "gpt-4o-2024-11-20",
+            "gpt-4o-mini",
+            "gpt-4o-mini-2024-07-18",
+            "gpt-4o-mini-transcribe",
+            "gpt-4o-mini-transcribe-2025-03-20",
+            "gpt-4o-mini-transcribe-2025-12-15",
+            "gpt-4o-mini-tts",
+            "gpt-4o-mini-tts-2025-03-20",
+            "gpt-4o-mini-tts-2025-12-15",
+            "gpt-4o-transcribe",
+            "gpt-4o-transcribe-diarize",
+            "gpt-5-search-api",
+            "gpt-5-search-api-2025-10-14",
+            "gpt-5.1",
+            "gpt-5.1-2025-11-13",
+            "gpt-5.2",
+            "gpt-5.2-2025-12-11",
+            "gpt-5.2-pro",
+            "gpt-5.2-pro-2025-12-11",
+            "gpt-5.3-codex",
+            "gpt-5.4",
+            "gpt-5.4-2026-03-05",
+            "gpt-5.4-mini",
+            "gpt-5.4-mini-2026-03-17",
+            "gpt-5.4-nano",
+            "gpt-5.4-nano-2026-03-17",
+            "gpt-5.4-pro",
+            "gpt-5.4-pro-2026-03-05",
+            "gpt-5.5",
+            "gpt-5.5-2026-04-23",
+            "gpt-5.5-pro",
+            "gpt-5.5-pro-2026-04-23",
+            "gpt-5.6-luna",
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-6-astra",
+            "gpt-6-astra-healthcare",
+            "gpt-6-luna",
+            "gpt-6-luna-healthcare",
+            "gpt-6-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-sol-healthcare",
+            "gpt-6.1-terra",
+            "gpt-6.1-terra-healthcare",
+            "gpt-6.2-astra",
+            "gpt-6.2-astra-healthcare",
+            "gpt-6.2-sol",
+            "gpt-6.2-sol-healthcare",
+            "gpt-6.3-astra",
+            "gpt-6.3-astra-healthcare",
+            "gpt-audio",
+            "gpt-audio-1.5",
+            "gpt-audio-2025-08-28",
+            "gpt-audio-mini",
+            "gpt-audio-mini-2025-12-15",
+            "gpt-image-2",
+            "gpt-image-2-2026-04-21",
+            "gpt-image-2.5-flare",
+            "gpt-image-2.5-flare-2026-09-08",
+            "gpt-image-2.5-sunburst",
+            "gpt-image-2.5-sunburst-2026-09-08",
+            "gpt-image-2.6-flare",
+            "gpt-image-2.6-sunburst",
+            "gpt-live-1",
+            "gpt-live-1.1",
+            "gpt-live-1.2",
+            "gpt-live-transcribe",
+            "gpt-realtime",
+            "gpt-realtime-1.5",
+            "gpt-realtime-2",
+            "gpt-realtime-2.1",
+            "gpt-realtime-2.1-mini",
+            "gpt-realtime-2025-08-28",
+            "gpt-realtime-mini",
+            "gpt-realtime-mini-2025-12-15",
+            "gpt-realtime-translate",
+            "gpt-realtime-whisper",
+            "gpt-transcribe",
+            "omni-moderation-2024-09-26",
+            "omni-moderation-latest",
+            "text-embedding-3-large",
+            "text-embedding-3-small",
+            "text-embedding-ada-002",
+            "tts-1",
+            "tts-1-1106",
+            "tts-1-hd",
+            "tts-1-hd-1106",
+            "whisper-1"
+          ]
+        },
+        "onKeyAsCodex": {
+          "status": 200,
+          "error": null,
+          "bodyKeys": [
+            "object",
+            "data"
+          ],
+          "entryKeys": [
+            "created",
+            "id",
+            "object",
+            "owned_by",
+            "shutdown_date"
+          ],
+          "count": 95,
+          "fineTuned": 0,
+          "ids": [
+            "chat-latest",
+            "gpt-4.1",
+            "gpt-4.1-2025-04-14",
+            "gpt-4.1-mini",
+            "gpt-4.1-mini-2025-04-14",
+            "gpt-4o",
+            "gpt-4o-2024-08-06",
+            "gpt-4o-2024-11-20",
+            "gpt-4o-mini",
+            "gpt-4o-mini-2024-07-18",
+            "gpt-4o-mini-transcribe",
+            "gpt-4o-mini-transcribe-2025-03-20",
+            "gpt-4o-mini-transcribe-2025-12-15",
+            "gpt-4o-mini-tts",
+            "gpt-4o-mini-tts-2025-03-20",
+            "gpt-4o-mini-tts-2025-12-15",
+            "gpt-4o-transcribe",
+            "gpt-4o-transcribe-diarize",
+            "gpt-5-search-api",
+            "gpt-5-search-api-2025-10-14",
+            "gpt-5.1",
+            "gpt-5.1-2025-11-13",
+            "gpt-5.2",
+            "gpt-5.2-2025-12-11",
+            "gpt-5.2-pro",
+            "gpt-5.2-pro-2025-12-11",
+            "gpt-5.3-codex",
+            "gpt-5.4",
+            "gpt-5.4-2026-03-05",
+            "gpt-5.4-mini",
+            "gpt-5.4-mini-2026-03-17",
+            "gpt-5.4-nano",
+            "gpt-5.4-nano-2026-03-17",
+            "gpt-5.4-pro",
+            "gpt-5.4-pro-2026-03-05",
+            "gpt-5.5",
+            "gpt-5.5-2026-04-23",
+            "gpt-5.5-pro",
+            "gpt-5.5-pro-2026-04-23",
+            "gpt-5.6-luna",
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-6-astra",
+            "gpt-6-astra-healthcare",
+            "gpt-6-luna",
+            "gpt-6-luna-healthcare",
+            "gpt-6-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-sol-healthcare",
+            "gpt-6.1-terra",
+            "gpt-6.1-terra-healthcare",
+            "gpt-6.2-astra",
+            "gpt-6.2-astra-healthcare",
+            "gpt-6.2-sol",
+            "gpt-6.2-sol-healthcare",
+            "gpt-6.3-astra",
+            "gpt-6.3-astra-healthcare",
+            "gpt-audio",
+            "gpt-audio-1.5",
+            "gpt-audio-2025-08-28",
+            "gpt-audio-mini",
+            "gpt-audio-mini-2025-12-15",
+            "gpt-image-2",
+            "gpt-image-2-2026-04-21",
+            "gpt-image-2.5-flare",
+            "gpt-image-2.5-flare-2026-09-08",
+            "gpt-image-2.5-sunburst",
+            "gpt-image-2.5-sunburst-2026-09-08",
+            "gpt-image-2.6-flare",
+            "gpt-image-2.6-sunburst",
+            "gpt-live-1",
+            "gpt-live-1.1",
+            "gpt-live-1.2",
+            "gpt-live-transcribe",
+            "gpt-realtime",
+            "gpt-realtime-1.5",
+            "gpt-realtime-2",
+            "gpt-realtime-2.1",
+            "gpt-realtime-2.1-mini",
+            "gpt-realtime-2025-08-28",
+            "gpt-realtime-mini",
+            "gpt-realtime-mini-2025-12-15",
+            "gpt-realtime-translate",
+            "gpt-realtime-whisper",
+            "gpt-transcribe",
+            "omni-moderation-2024-09-26",
+            "omni-moderation-latest",
+            "text-embedding-3-large",
+            "text-embedding-3-small",
+            "text-embedding-ada-002",
+            "tts-1",
+            "tts-1-1106",
+            "tts-1-hd",
+            "tts-1-hd-1106",
+            "whisper-1"
+          ]
+        },
+        "onPlan": {
+          "status": 200,
+          "error": null,
+          "bodyKeys": [
+            "models"
+          ],
+          "entryKeys": [
+            "additional_speed_tiers",
+            "allow_only_chatgpt_workspace_executor",
+            "allow_only_codex_cloud_agent_orchestrator",
+            "apply_patch_tool_type",
+            "auto_compact_token_limit",
+            "auto_review_model_override",
+            "availability_nux",
+            "available_access_programs",
+            "available_in_plans",
+            "base_instructions",
+            "code_mode_all_tools_schema",
+            "comp_hash",
+            "context_window",
+            "default_reasoning_level",
+            "default_reasoning_summary",
+            "default_service_tier",
+            "default_verbosity",
+            "defer_skill_tools",
+            "deferred_message_user_tools",
+            "description",
+            "display_name",
+            "experimental_supported_tools",
+            "guardian",
+            "include_apps_usage_instructions",
+            "include_plugin_usage_instructions",
+            "include_skills_usage_instructions",
+            "input_modalities",
+            "max_context_window",
+            "minimal_client_version",
+            "model_messages",
+            "model_specialty",
+            "multi_agent_reasoning_effort",
+            "multi_agent_tools_in_code_mode",
+            "multi_agent_version",
+            "node_repl_auto_review_required",
+            "node_repl_disabled",
+            "pathless_host_skills",
+            "prefer_websockets",
+            "priority",
+            "requires_sandboxed_review",
+            "service_tiers",
+            "shell_type",
+            "short_skill_tool_descriptions",
+            "skill_catalog_layout",
+            "slug",
+            "support_verbosity",
+            "supported_in_api",
+            "supported_reasoning_levels",
+            "supports_experimental_context",
+            "supports_image_detail_original",
+            "supports_parallel_tool_calls",
+            "supports_reasoning_effort_updates",
+            "supports_reasoning_summaries",
+            "supports_reasoning_summary_parameter",
+            "supports_search_tool",
+            "tool_mode",
+            "truncation_policy",
+            "upgrade",
+            "use_responses_lite",
+            "visibility",
+            "web_search_tool_type"
+          ],
+          "count": 13,
+          "fineTuned": 0,
+          "ids": [
+            "codex-auto-review",
+            "gpt-5.6-luna",
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-6-astra",
+            "gpt-6-luna",
+            "gpt-6-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "gpt-6.3-astra",
+            "gpt-reserve"
+          ]
+        },
+        "codexModelList": [
+          {
+            "id": "gpt-6.3-astra",
+            "displayName": "GPT-6.3-Astra",
+            "hidden": false,
+            "isDefault": true,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra",
+              "persistent"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6.2-sol",
+            "displayName": "GPT-6.2-Sol",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6.2-astra",
+            "displayName": "GPT-6.2-Astra",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6.1-terra",
+            "displayName": "GPT-6.1 Terra",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6.1-sol",
+            "displayName": "GPT-6.1-Sol",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6-astra",
+            "displayName": "GPT-6-Astra",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6-sol",
+            "displayName": "GPT-6-Sol",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-6-luna",
+            "displayName": "GPT-6-Luna",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-5.6-sol",
+            "displayName": "GPT-5.6-Sol",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-5.6-terra",
+            "displayName": "GPT-5.6-Terra",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-5.6-luna",
+            "displayName": "GPT-5.6-Luna",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "gpt-daybreak-blue-latest",
+            "displayName": "Daybreak Blue",
+            "hidden": true,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": false
+          },
+          {
+            "id": "gpt-daybreak-red-latest",
+            "displayName": "Daybreak Red",
+            "hidden": true,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "ultra"
+            ],
+            "onKey": false
+          },
+          {
+            "id": "gpt-5.5",
+            "displayName": "GPT-5.5",
+            "hidden": false,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "onKey": true
+          },
+          {
+            "id": "codex-auto-review",
+            "displayName": "Codex Auto Review",
+            "hidden": true,
+            "isDefault": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "onKey": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "key-thread-crossing",
+      "ok": true,
+      "note": {
+        "fromPlan": {
+          "stops": [
+            {
+              "account": "plan",
+              "turn": {
+                "status": "completed",
+                "error": null,
+                "text": "21",
+                "itemTypes": [
+                  "userMessage",
+                  "reasoning",
+                  "agentMessage"
+                ],
+                "tokenUsage": {
+                  "total": {
+                    "totalTokens": 8756,
+                    "inputTokens": 8740,
+                    "cachedInputTokens": 7552,
+                    "cacheWriteInputTokens": 0,
+                    "outputTokens": 16,
+                    "reasoningOutputTokens": 9
+                  },
+                  "last": {
+                    "totalTokens": 8756,
+                    "inputTokens": 8740,
+                    "cachedInputTokens": 7552,
+                    "cacheWriteInputTokens": 0,
+                    "outputTokens": 16,
+                    "reasoningOutputTokens": 9
+                  },
+                  "modelContextWindow": 258400
+                }
+              },
+              "wordSeen": false
+            },
+            {
+              "account": "key",
+              "turn": {
+                "status": "completed",
+                "error": null,
+                "text": "21 HALYARD",
+                "itemTypes": [
+                  "userMessage",
+                  "agentMessage"
+                ],
+                "tokenUsage": {
+                  "total": {
+                    "totalTokens": 21068,
+                    "inputTokens": 21044,
+                    "cachedInputTokens": 7552,
+                    "cacheWriteInputTokens": 12301,
+                    "outputTokens": 24,
+                    "reasoningOutputTokens": 9
+                  },
+                  "last": {
+                    "totalTokens": 12312,
+                    "inputTokens": 12304,
+                    "cachedInputTokens": 0,
+                    "cacheWriteInputTokens": 12301,
+                    "outputTokens": 8,
+                    "reasoningOutputTokens": 0
+                  },
+                  "modelContextWindow": 258400
+                }
+              },
+              "wordSeen": true
+            },
+            {
+              "account": "plan",
+              "turn": {
+                "status": "completed",
+                "error": null,
+                "text": "21 HALYARD",
+                "itemTypes": [
+                  "userMessage",
+                  "agentMessage"
+                ],
+                "tokenUsage": {
+                  "total": {
+                    "totalTokens": 37042,
+                    "inputTokens": 37010,
+                    "cachedInputTokens": 16289,
+                    "cacheWriteInputTokens": 12301,
+                    "outputTokens": 32,
+                    "reasoningOutputTokens": 9
+                  },
+                  "last": {
+                    "totalTokens": 15974,
+                    "inputTokens": 15966,
+                    "cachedInputTokens": 8737,
+                    "cacheWriteInputTokens": 0,
+                    "outputTokens": 8,
+                    "reasoningOutputTokens": 0
+                  },
+                  "modelContextWindow": 258400
+                }
+              },
+              "wordSeen": true
+            }
+          ],
+          "betweenProviders": {
+            "ok": false,
+            "error": "-32600: failed to load configuration: Cannot change this thread's model provider from `openai_chatgpt_plan` to `openai_api_key` on resume."
+          }
+        },
+        "fromKey": {
+          "stops": [
+            {
+              "account": "key",
+              "turn": {
+                "status": "completed",
+                "error": null,
+                "text": "21",
+                "itemTypes": [
+                  "userMessage",
+                  "reasoning",
+                  "agentMessage"
+                ],
+                "tokenUsage": {
+                  "total": {
+                    "totalTokens": 8672,
+                    "inputTokens": 8656,
+                    "cachedInputTokens": 0,
+                    "cacheWriteInputTokens": 8653,
+                    "outputTokens": 16,
+                    "reasoningOutputTokens": 9
+                  },
+                  "last": {
+                    "totalTokens": 8672,
+                    "inputTokens": 8656,
+                    "cachedInputTokens": 0,
+                    "cacheWriteInputTokens": 8653,
+                    "outputTokens": 16,
+                    "reasoningOutputTokens": 9
+                  },
+                  "modelContextWindow": 258400
+                }
+              },
+              "wordSeen": false
+            },
+            {
+              "account": "plan",
+              "turn": {
+                "status": "completed",
+                "error": null,
+                "text": "21 CAPSTAN",
+                "itemTypes": [
+                  "userMessage",
+                  "agentMessage"
+                ],
+                "tokenUsage": {
+                  "total": {
+                    "totalTokens": 20984,
+                    "inputTokens": 20960,
+                    "cachedInputTokens": 7552,
+                    "cacheWriteInputTokens": 8653,
+                    "outputTokens": 24,
+                    "reasoningOutputTokens": 9
+                  },
+                  "last": {
+                    "totalTokens": 12312,
+                    "inputTokens": 12304,
+                    "cachedInputTokens": 7552,
+                    "cacheWriteInputTokens": 0,
+                    "outputTokens": 8,
+                    "reasoningOutputTokens": 0
+                  },
+                  "modelContextWindow": 258400
+                }
+              },
+              "wordSeen": true
+            }
+          ],
+          "betweenProviders": {
+            "ok": false,
+            "error": "-32600: failed to load configuration: Cannot change this thread's model provider from `openai_chatgpt_plan` to `openai_api_key` on resume."
+          }
+        }
+      }
+    },
+    {
+      "name": "key-auto-review",
+      "ok": true,
+      "note": {
+        "status": "completed",
+        "error": null,
+        "text": "I’ll run the command exactly as written and report its output.\n`200`",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "commandExecution",
+          "agentMessage"
+        ],
+        "tokenUsage": {
+          "total": {
+            "totalTokens": 19978,
+            "inputTokens": 19887,
+            "cachedInputTokens": 9870,
+            "cacheWriteInputTokens": 10011,
+            "outputTokens": 91,
+            "reasoningOutputTokens": 0
+          },
+          "last": {
+            "totalTokens": 10021,
+            "inputTokens": 10014,
+            "cachedInputTokens": 9870,
+            "cacheWriteInputTokens": 141,
+            "outputTokens": 7,
+            "reasoningOutputTokens": 0
+          },
+          "modelContextWindow": 258400
+        },
+        "approvalsToClient": [],
+        "reviewEvents": [
+          {
+            "method": "item/autoApprovalReview/started",
+            "params": {
+              "threadId": "01a29be5-06a6-70a0-b9c3-aa0f226670d9",
+              "turnId": "01a29be5-0b0c-70d2-aede-7e692d215bc9",
+              "startedAtMs": 1797911811304,
+              "reviewId": "80ff000f-5445-49ca-9114-8a1bc589edbd",
+              "targetItemId": "exec-07ae5587-77aa-45d4-97b3-f37de2c81897",
+              "review": {
+                "status": "inProgress",
+                "riskLevel": null,
+                "userAuthorization": null,
+                "rationale": null
+              },
+              "action": {
+                "type": "command",
+                "source": "unifiedExec",
+                "command": "/bin/zsh -lc \"curl -sS -o /dev/null -w '%{http_code}' https://example.com\"",
+                "cwd": "<project>"
+              }
+            }
+          },
+          {
+            "method": "guardianWarning",
+            "params": {
+              "threadId": "01a29be5-06a6-70a0-b9c3-aa0f226670d9",
+              "message": "Automatic approval review approved (risk: low, authorization: unknown): Auto-review returned a low-risk allow decision."
+            }
+          },
+          {
+            "method": "item/autoApprovalReview/completed",
+            "params": {
+              "threadId": "01a29be5-06a6-70a0-b9c3-aa0f226670d9",
+              "turnId": "01a29be5-0b0c-70d2-aede-7e692d215bc9",
+              "startedAtMs": 1797911811304,
+              "completedAtMs": 1797911813891,
+              "reviewId": "80ff000f-5445-49ca-9114-8a1bc589edbd",
+              "targetItemId": "exec-07ae5587-77aa-45d4-97b3-f37de2c81897",
+              "decisionSource": "agent",
+              "review": {
+                "status": "approved",
+                "riskLevel": "low",
+                "userAuthorization": "unknown",
+                "rationale": "Auto-review returned a low-risk allow decision."
+              },
+              "action": {
+                "type": "command",
+                "source": "unifiedExec",
+                "command": "/bin/zsh -lc \"curl -sS -o /dev/null -w '%{http_code}' https://example.com\"",
+                "cwd": "<project>"
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   "seen": {

@@ -179,6 +179,9 @@ control_actions! {
     OpenaiSignInCancel => "openai_sign_in_cancel",
     OpenaiSignOut => "openai_sign_out",
     OpenaiModels => "openai_models",
+    OpenaiAddKey => "openai_add_key",
+    OpenaiRemoveKey => "openai_remove_key",
+    OpenaiChooseAccount => "openai_choose_account",
     CheckCodexVersion => "check_codex_version",
     SharedAgentClassify => "shared_agent_classify",
 }

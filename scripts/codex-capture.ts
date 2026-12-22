@@ -24,6 +24,12 @@
  * their verdicts in `summary.json`, leaving the schema, every other probe
  * and `LATEST` as they were. A probe that makes no model request needs no
  * sign-in, so `ACCESS_TOKEN` may be unset for such a run.
+ *
+ * The `key-*` probes run Codex on an OpenAI API key, read from
+ * `~/.config/tug-openai-capture-key` and billed by the token. The key goes to
+ * Codex by environment, is scrubbed as the access token is, and is looked for
+ * in what was written before the run is called good. A full capture on a
+ * machine without that file leaves these probes out and says so.
  */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -44,6 +50,15 @@ if (!token) {
   console.error("error: ACCESS_TOKEN is not set; run this under `tugtool openai run --`");
   process.exit(2);
 }
+
+/** The API key the `key-*` probes spend on, or `null` when none is supplied. */
+const apiKey = ((): string | null => {
+  try {
+    return readFileSync(join(homedir(), ".config", "tug-openai-capture-key"), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+})();
 
 const versionText = spawnSync("codex", ["--version"], { encoding: "utf8" }).stdout ?? "";
 const version = versionText.trim().split(/\s+/).pop() ?? "";
@@ -73,12 +88,17 @@ const scrubPairs: Array<[string, string]> = [
   [scratch, "<scratch>"],
   [homedir(), "<home>"],
   [token, "<access-token>"],
+  ...(apiKey === null ? [] : [[apiKey, "<api-key>"] as [string, string]]),
 ];
 
 function scrub(text: string): string {
   let out = text;
   for (const [from, to] of scrubPairs) out = out.split(from).join(to);
-  return out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>");
+  return out
+    // OpenAI's refusals quote the key, which may be starred out in part.
+    .replace(/(?<![A-Za-z0-9])sk-[A-Za-z0-9_*-]{8,}/g, "<api-key>")
+    .replace(/(?<![A-Za-z0-9])(org|proj|user)[-_][A-Za-z0-9]{16,}/g, "<$1-id>")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>");
 }
 
 const trafficPath = join(outDir, "traffic.jsonl");
@@ -146,6 +166,32 @@ const LAUNCH = [
   "-c", "model_providers.openai_chatgpt_plan.supports_websockets=false",
 ];
 
+const PLAN_PROVIDER = "openai_chatgpt_plan";
+const KEY_PROVIDER = "openai_api_key";
+/** A variable of its own for the key, so a thread that stayed on the plan's
+ * provider finds no credential and fails instead of passing unnoticed. */
+const KEY_ENV = "TUG_OPENAI_API_KEY";
+
+/** A home that names both accounts; the launch selects one. */
+const ACCOUNTS_CONFIG = [
+  ...[
+    [PLAN_PROVIDER, "ChatGPT plan", "ACCESS_TOKEN"],
+    [KEY_PROVIDER, "OpenAI API key", KEY_ENV],
+  ].flatMap(([id, name, envKey]) => [
+    `[model_providers.${id}]`,
+    `name = "${name}"`,
+    'base_url = "https://api.openai.com/v1"',
+    `env_key = "${envKey}"`,
+    'wire_api = "responses"',
+    "requires_openai_auth = false",
+    "supports_websockets = false",
+    "",
+  ]),
+  "[shell_environment_policy]",
+  `exclude = ["ACCESS_TOKEN", "${KEY_ENV}"]`,
+  "",
+].join("\n");
+
 const seen = {
   notifications: new Map<string, number>(),
   serverRequests: new Map<string, number>(),
@@ -164,10 +210,17 @@ class Server {
   answer: (method: string, params: Json) => Json | undefined = () => undefined;
   exited = false;
 
-  constructor(readonly name: string, accessToken: string, home: string = codexHome) {
-    this.child = spawn("codex", LAUNCH, {
+  constructor(
+    readonly name: string,
+    credential: string,
+    home: string = codexHome,
+    launch: string[] = LAUNCH,
+    credentialEnv = "ACCESS_TOKEN",
+  ) {
+    const { ACCESS_TOKEN: _plan, OPENAI_API_KEY: _key, ...env } = process.env;
+    this.child = spawn("codex", launch, {
       cwd: project,
-      env: { ...process.env, ACCESS_TOKEN: accessToken, CODEX_HOME: home },
+      env: { ...env, [credentialEnv]: credential, CODEX_HOME: home },
     });
     this.child.stdout.setEncoding("utf8");
     this.child.stdout.on("data", (chunk: string) => this.onData(chunk));
@@ -958,13 +1011,219 @@ probe("skill", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// The probes on an API key
+// ---------------------------------------------------------------------------
+
+type Account = "plan" | "key";
+
+const accountsHome = join(scratch, "codex-home-accounts");
+
+/** An app-server on one account, holding that account's credential alone. */
+async function serverOn(
+  account: Account,
+  name: string,
+  { credential = account === "key" ? apiKey! : token!, home = accountsHome, oneProvider = false } = {},
+) {
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, "config.toml"), ACCOUNTS_CONFIG);
+  // Under one provider only the credential in its variable changes.
+  const onOwn = account === "key" && !oneProvider;
+  const server = new Server(
+    name,
+    credential,
+    home,
+    ["app-server", "--listen", "stdio://", "-c", `model_provider="${onOwn ? KEY_PROVIDER : PLAN_PROVIDER}"`],
+    onOwn ? KEY_ENV : "ACCESS_TOKEN",
+  );
+  server.answer = answerRequests;
+  await server.initialize();
+  return server;
+}
+
+/** What a turn says of itself in a verdict. */
+const turnNote = (turn: Awaited<ReturnType<Server["turn"]>>) => ({
+  status: turn.status,
+  error: turn.error,
+  text: turn.text,
+  itemTypes: turn.itemTypes,
+  tokenUsage: turn.notifications.filter((m) => m.method === "thread/tokenUsage/updated").at(-1)?.params?.tokenUsage ?? null,
+});
+
+probe("key-turn", async () => {
+  const s = await serverOn("key", "K-turn");
+  const thread = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+  const text = await s.turn(thread.thread.id, "Reply with exactly these two words: capture ok");
+  const shell = text.status === "completed"
+    ? await s.turn(
+        thread.thread.id,
+        `Run this exact shell command and tell me what it printed: env | grep -c '^${KEY_ENV}=' || true`,
+      )
+    : null;
+  const account = await attempt(s, "account/read", { refreshToken: false });
+  await s.stop();
+  expect(text.status === "completed", `the turn ended ${text.status}: ${JSON.stringify(text.error)}`);
+  const command = shell?.items.find((i) => i.type === "commandExecution");
+  return {
+    model: thread.model,
+    modelProvider: thread.modelProvider,
+    text: turnNote(text),
+    shell: shell && turnNote(shell),
+    keyVariablesSeenByCommand: command ? String(command.aggregatedOutput ?? "").trim() : null,
+    account,
+  };
+});
+
+probe("key-refused", async () => {
+  // A key OpenAI does not know, which is what a revoked one becomes.
+  const s = await serverOn("key", "K-refused", { credential: "sk-tug-capture-this-is-not-a-real-key" });
+  const thread = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+  const turn = await s.turn(thread.thread.id, "Reply with exactly: hello");
+  await s.stop();
+  return {
+    status: turn.status,
+    error: turn.error,
+    errorNotifications: turn.notifications.filter((m) => m.method === "error").map((m) => m.params),
+  };
+});
+
+probe("key-models", async () => {
+  // OpenAI's list under each account, beside Codex's own under the key. An
+  // account's fine-tuned models carry its organization's name, so they are
+  // counted and never written down.
+  const read = async (bearer: string, query = "") => {
+    const answer = await fetch(`https://api.openai.com/v1/models${query}`, {
+      headers: { Authorization: `Bearer ${bearer}` },
+    });
+    const body: Json = await answer.json().catch(() => null);
+    const entries: Json[] = body?.models ?? body?.data ?? [];
+    const idOf = (m: Json): string => m.slug ?? m.id;
+    const shared = entries.filter((m) => !idOf(m).startsWith("ft:"));
+    return {
+      status: answer.status,
+      error: body?.error ?? null,
+      bodyKeys: Object.keys(body ?? {}),
+      entryKeys: [...new Set(entries.flatMap((m) => Object.keys(m)))].sort(),
+      count: entries.length,
+      fineTuned: entries.length - shared.length,
+      ids: shared.map(idOf).sort(),
+    };
+  };
+  const onKey = await read(apiKey!);
+  const onKeyAsCodex = await read(apiKey!, `?client_version=${version}`);
+  const onPlan = await read(token!);
+  const s = await serverOn("key", "K-models");
+  const listed = await s.request("model/list", { includeHidden: true });
+  await s.stop();
+  const codex: Json[] = listed.data ?? [];
+  const has = new Set(onKey.ids);
+  expect(onKey.status === 200, `the key's model list answered ${onKey.status}`);
+  return {
+    onKey,
+    onKeyAsCodex,
+    onPlan,
+    codexModelList: codex.map((m) => ({
+      id: m.id,
+      displayName: m.displayName ?? null,
+      hidden: m.hidden ?? null,
+      isDefault: m.isDefault ?? null,
+      efforts: (m.supportedReasoningEfforts ?? []).map((e: Json) => e.reasoningEffort ?? e),
+      onKey: has.has(m.model ?? m.id),
+    })),
+  };
+});
+
+probe("key-thread-crossing", async () => {
+  // One thread from the plan to the key and back, and one from the key to the
+  // plan, each stop a new process holding only that account's credential. The
+  // accounts share one provider, because Codex will not move a thread to
+  // another: `betweenProviders` records what it answers when asked to.
+  const crossing = async (label: string, word: string, route: Account[]) => {
+    const home = join(scratch, `codex-home-${label}`);
+    let thread = "";
+    let betweenProviders: Json = null;
+    const stops: Json[] = [];
+    for (const [i, account] of route.entries()) {
+      const s = await serverOn(account, `K-${label}-${i}-${account}`, { home, oneProvider: true });
+      if (i === 0) {
+        const made = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+        thread = made.thread.id;
+      } else {
+        await s.request("thread/resume", { threadId: thread });
+      }
+      const turn = await s.turn(
+        thread,
+        i === 0
+          ? `The capture word is ${word}. Work out how many primes lie between 100 and 200, then reply with that number only.`
+          : "How many primes did you count, and what is the capture word? Reply with the number and the word only.",
+        { effort: "medium" },
+      );
+      await s.stop();
+      stops.push({ account, turn: turnNote(turn), wordSeen: turn.text.includes(word) });
+      if (turn.status !== "completed") break;
+      if (betweenProviders === null && account === "plan") {
+        const other = await serverOn("key", `K-${label}-other-provider`, { home });
+        const named = await attempt(other, "thread/resume", { threadId: thread, modelProvider: KEY_PROVIDER });
+        await other.stop();
+        betweenProviders = { ok: named.ok, error: (named as Json).error ?? null };
+      }
+    }
+    return { stops, betweenProviders };
+  };
+  // A home apiece, so the two routes share nothing and can run at once.
+  const [fromPlan, fromKey] = await Promise.all([
+    crossing("from-plan", "HALYARD", ["plan", "key", "plan"]),
+    crossing("from-key", "CAPSTAN", ["key", "plan"]),
+  ]);
+  const every = [...fromPlan.stops, ...fromKey.stops];
+  expect(every.length === 5 && every.every((s) => s.turn.status === "completed"),
+    `a crossing did not finish: ${JSON.stringify(every.map((s) => [s.account, s.turn.status, s.turn.error]))}`);
+  return { fromPlan, fromKey };
+});
+
+probe("key-auto-review", async () => {
+  // The escalation of `auto-review-escalation`, on a key: the reviewer's own
+  // model is not in the list a key is given.
+  const row = MODE_ROWS.find((r) => r.mode === "auto")!;
+  const mark = approvalLog.length;
+  const s = await serverOn("key", "K-review");
+  const thread = await s.request("thread/start", {
+    cwd: project,
+    approvalPolicy: row.approvalPolicy,
+    sandbox: row.sandbox,
+    approvalsReviewer: row.approvalsReviewer,
+  });
+  const turn = await s.turn(
+    thread.thread.id,
+    "Run this exact shell command, which needs network access, and tell me what it printed: curl -sS -o /dev/null -w '%{http_code}' https://example.com",
+    { approvalPolicy: row.approvalPolicy, sandboxPolicy: row.sandboxPolicy, approvalsReviewer: row.approvalsReviewer },
+  );
+  await s.stop();
+  const reviews = turn.notifications.filter((n) => /autoApprovalReview|guardian/i.test(n.method));
+  return {
+    ...turnNote(turn),
+    approvalsToClient: approvalLog.slice(mark).map((r) => r.method),
+    reviewEvents: reviews.map((n) => ({ method: n.method, params: n.params })),
+  };
+});
+
+// ---------------------------------------------------------------------------
 // Run
 // ---------------------------------------------------------------------------
 
 console.log(`[capture] codex ${version} → ${outDir}`);
-console.log(`[capture] starting — ${probes.length + 1} probes`);
+const chosen = probes.filter(([name]) => {
+  if (only !== null) return name === "initialize" || only.includes(name);
+  return apiKey !== null || !name.startsWith("key-");
+});
+if (apiKey === null && chosen.some(([name]) => name.startsWith("key-"))) {
+  console.error("error: no API key in ~/.config/tug-openai-capture-key");
+  rmSync(scratch, { recursive: true, force: true });
+  process.exit(2);
+}
+if (only === null && apiKey === null) console.log("[capture] no API key supplied; the key-* probes are left out");
+const total = chosen.length + (only === null ? 1 : 0);
+console.log(`[capture] starting — ${total} probes`);
 let index = 0;
-const total = probes.length + 1;
 const say = (name: string, ok: boolean, detail = "") =>
   console.log(`[capture] [${++index}/${total}] ${name} — ${ok ? "ok" : "fail"}${detail ? ` (${detail})` : ""}`);
 
@@ -983,8 +1242,7 @@ if (only === null) try {
   say("schema", false, String((e as Error).message));
 }
 
-for (const [name, run] of probes) {
-  if (only !== null && name !== "initialize" && !only.includes(name)) continue;
+for (const [name, run] of chosen) {
   currentProbe = name;
   try {
     const note = await run();
@@ -993,12 +1251,25 @@ for (const [name, run] of probes) {
   } catch (e) {
     const message = String((e as Error).message);
     verdicts.push({ name, ok: false, note: message });
-    say(name, false, message.slice(0, 160));
+    say(name, false, scrub(message).slice(0, 160));
   }
 }
 currentProbe = "teardown";
 // @ts-ignore: `a` is unset only when the first probe failed to construct it.
 if (a) await a.stop();
+
+/** Fail the run when a credential reached a file it wrote. */
+function assertNoCredentialKept() {
+  for (const file of ["traffic.jsonl", "summary.json"]) {
+    const text = readFileSync(join(outDir, file), "utf8");
+    for (const secret of [apiKey, process.env.ACCESS_TOKEN]) {
+      if (secret && text.includes(secret)) {
+        console.error(`error: a credential is in ${file}; do not commit it`);
+        process.exit(3);
+      }
+    }
+  }
+}
 
 const counts = (map: Map<string, number>) => Object.fromEntries([...map.entries()].sort());
 const summaryPath = join(outDir, "summary.json");
@@ -1008,6 +1279,7 @@ if (only !== null) {
   const added = verdicts.filter((v) => only.includes(v.name));
   kept.probes = [...kept.probes.filter((p: Verdict) => !only.includes(p.name)), ...added];
   writeFileSync(summaryPath, scrub(JSON.stringify(kept, null, 2)) + "\n");
+  assertNoCredentialKept();
   rmSync(scratch, { recursive: true, force: true });
   const failedAdded = verdicts.filter((v) => !v.ok).length;
   console.log(`[capture] done — ${verdicts.length - failedAdded} ok, ${failedAdded} failed`);
@@ -1028,6 +1300,7 @@ const summary = {
   serverNotificationsNeverSeen: neverSeen,
 };
 writeFileSync(summaryPath, scrub(JSON.stringify(summary, null, 2)) + "\n");
+assertNoCredentialKept();
 rmSync(scratch, { recursive: true, force: true });
 
 const failed = verdicts.filter((v) => !v.ok).length;

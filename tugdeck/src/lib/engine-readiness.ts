@@ -34,7 +34,7 @@ export interface EngineReadiness {
 export interface EngineReadinessFacts {
   /** The Claude Code version known here, or `null`. */
   claudeInstalled: string | null;
-  /** What is known of `codex` and the ChatGPT sign-in. */
+  /** What is known of `codex` and the OpenAI accounts it can run on. */
   openai: OpenaiAuthSnapshot;
 }
 

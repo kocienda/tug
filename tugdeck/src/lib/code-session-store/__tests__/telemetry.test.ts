@@ -92,6 +92,23 @@ describe("telemetry — extractTurnCost", () => {
     });
   });
 
+  it("keeps the tokens of a turn whose cost is unknown", () => {
+    const after = costSnap({
+      totalCostUsd: null,
+      usage: {
+        input_tokens: 10,
+        output_tokens: 20,
+      },
+    });
+    expect(extractTurnCost(null, after)).toMatchObject({
+      inputTokens: 10,
+      outputTokens: 20,
+      totalCostUsd: 0,
+    });
+    // Nor does the turn after it start from anything but nothing.
+    expect(extractTurnCost(after, costSnap({ totalCostUsd: 0.05 })).totalCostUsd).toBe(0.05);
+  });
+
   it("returns `after` directly when `before` is null", () => {
     const after = costSnap({
       totalCostUsd: 0.05,

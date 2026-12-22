@@ -84,7 +84,7 @@ describe("the handshake", () => {
     // The output stream, and none of Claude Code's own surfaces.
     expect(caps.features).toEqual(["tool_output_stream"]);
 
-    expect(frames[1]).toMatchObject({ type: "system_metadata", engine: "codex" });
+    expect(frames[1]).toMatchObject({ type: "system_metadata", engine: "codex", account: "plan" });
     expect(frames[4]).toMatchObject({
       type: "system_metadata",
       engine: "codex",
@@ -93,6 +93,35 @@ describe("the handshake", () => {
       model: recordedResult("thread/start").model,
       permissionMode: "auto",
     });
+  });
+
+  test("on a key, every metadata frame says so", async () => {
+    const { engine, frames } = build({ account: "key" });
+    await engine.handshake(1);
+    const metadata = frames.filter((f) => f.type === "system_metadata");
+    expect(metadata.length).toBeGreaterThan(0);
+    for (const frame of metadata) expect(frame).toMatchObject({ account: "key" });
+  });
+
+  test("on a key, offers the models the key can call, and Codex's list when OpenAI does not say", async () => {
+    const offered = async (overrides: Partial<CodexEngineOptions>) => {
+      const { engine, frames } = build(overrides);
+      await engine.handshake(1);
+      const caps = frames.find((f) => f.type === "session_capabilities");
+      return (caps as Extract<OutboundMessage, { type: "session_capabilities" }>).models.map((m) => m.value);
+    };
+    const all = await offered({});
+    const asked: string[] = [];
+    const keyModels = async (key: string) => {
+      asked.push(key);
+      return new Set([all[1]!]);
+    };
+    expect(await offered({ account: "key", keyModels })).toEqual([all[1]!]);
+    expect(asked).toEqual([TOKEN]);
+    expect(await offered({ account: "key", keyModels: () => Promise.reject(new Error("no network")) })).toEqual(all);
+    // The plan is never asked about.
+    expect(await offered({ account: "plan", keyModels })).toEqual(all);
+    expect(asked).toHaveLength(1);
   });
 
   test("starts the thread under the mode's row with the card's prompt files", async () => {
@@ -123,6 +152,24 @@ describe("the handshake", () => {
       approvalsReviewer: "user",
     });
     expect(frames.some((f) => f.type === "session_init")).toBe(true);
+  });
+
+  test("a thread that has had no turns is replaced by a new one, and a lost conversation is not", async () => {
+    const resume = { sessionMode: "resume", resumeThreadId: "thread-with-no-turns" } as const;
+    const journalPath = join(pluginDir, "journal.jsonl");
+    const empty = build({ ...resume, journalPath });
+    empty.transport.refuse.add("thread/resume");
+    await empty.engine.handshake(1);
+    expect(empty.transport.requests("thread/start")).toHaveLength(1);
+    expect(empty.frames.find((f) => f.type === "session_init")).toMatchObject({
+      session_id: recordedResult("thread/start").thread.id,
+    });
+
+    writeFileSync(journalPath, "{}\n");
+    const lost = build({ ...resume, journalPath });
+    lost.transport.refuse.add("thread/resume");
+    await expect(lost.engine.handshake(1)).rejects.toThrow("refused by the script");
+    expect(lost.transport.requests("thread/start")).toHaveLength(0);
   });
 
   test("a refused handshake is an error frame and a throw", async () => {
@@ -380,6 +427,7 @@ describe("codexSpawnEnv", () => {
       {
         PATH: "/usr/bin",
         TUG_OPENAI_ACCESS_TOKEN: TOKEN,
+        TUG_OPENAI_ACCOUNT: "plan",
         TUG_OPENAI_TOKEN_EXPIRES_AT: "1800000000",
         UNSET: undefined,
       },

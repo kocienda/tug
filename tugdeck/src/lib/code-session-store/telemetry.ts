@@ -76,6 +76,7 @@ export function perTurnContextSize(turn: TurnEntry): number {
  *
  *   - `after === null`: no `cost_update` fired for this turn -> all zeros.
  *   - `before === null`: first turn -> the cost term is `after.totalCostUsd`.
+ *   - `after.totalCostUsd === null`: an unknown cost adds nothing.
  *
  * The token fields (`input_tokens`, `output_tokens`,
  * `cache_creation_input_tokens`, `cache_read_input_tokens`) are read
@@ -91,13 +92,13 @@ export function extractTurnCost(
     return ZERO_TURN_COST;
   }
   const usage = readUsage(after.usage);
-  const beforeCostUsd = before === null ? 0 : before.totalCostUsd;
+  const beforeCostUsd = before?.totalCostUsd ?? 0;
   return {
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
     cacheCreationInputTokens: usage.cacheCreationInputTokens,
     cacheReadInputTokens: usage.cacheReadInputTokens,
-    totalCostUsd: clampNonNegative(after.totalCostUsd - beforeCostUsd),
+    totalCostUsd: clampNonNegative((after.totalCostUsd ?? 0) - beforeCostUsd),
   };
 }
 

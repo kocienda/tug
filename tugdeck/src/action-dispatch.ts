@@ -123,6 +123,7 @@ import {
 } from "./lib/claude-version-store";
 import {
   applyCodexVersionPayload,
+  applyOpenaiAccountPayload,
   applyOpenaiAuthPayload,
   applyOpenaiModelsPayload,
 } from "./lib/openai-auth-store";
@@ -1993,7 +1994,10 @@ export function registerSetupActions(): void {
   });
   registerAction("openai_auth_result", (payload) => {
     applyOpenaiAuthPayload(payload);
-    if (payload.signedIn === true) getConnection()?.sendControlFrame("openai_models");
+    if (typeof payload.account === "string") getConnection()?.sendControlFrame("openai_models");
+  });
+  registerAction("openai_account_result", (payload) => {
+    applyOpenaiAccountPayload(payload);
   });
   registerAction("openai_models_result", (payload) => {
     applyOpenaiModelsPayload(payload);

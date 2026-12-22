@@ -7,7 +7,7 @@
  * version the other engine would run.
  *
  * OpenAI Codex is offered only when `codex` is installed at or above its
- * floor and the user is signed in with ChatGPT; otherwise its segment is
+ * floor and there is an OpenAI account in use; otherwise its segment is
  * disabled, its second line says what is missing in a word or two, and its
  * tooltip says it in full. Choosing the other engine
  * asks for confirmation in a popover anchored to the control, and a yes hands

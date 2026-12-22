@@ -117,6 +117,27 @@ async fn broadcast_openai_status(cat: &Option<broadcast::Sender<Frame>>) {
     send_if_listening(cat, crate::feeds::openai_auth::auth_result_body(&status));
 }
 
+/// Make a change to the OpenAI accounts, answer it, then broadcast the state
+/// it left. `None` is a payload that could not be read. The payload is never
+/// logged: adding a key carries one.
+fn change_openai_account(
+    cat: Option<broadcast::Sender<Frame>>,
+    request: Option<crate::feeds::openai_auth::AccountRequest>,
+) {
+    let Some(request) = request else {
+        warn!("dispatch_action: openai account change with an unreadable payload; dropped");
+        return;
+    };
+    tokio::spawn(async move {
+        use crate::feeds::openai_auth;
+        match tokio::task::spawn_blocking(move || openai_auth::change_account(request)).await {
+            Ok(body) => send_if_listening(&cat, body),
+            Err(_) => warn!("openai account change task failed"),
+        }
+        broadcast_openai_status(&cat).await;
+    });
+}
+
 /// Send one CONTROL frame, or drop it if nothing is listening.
 fn send_if_listening(cat: &Option<broadcast::Sender<Frame>>, body: serde_json::Value) {
     if let Some(cat) = cat {
@@ -646,21 +667,37 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 .get(&FeedId::CONTROL)
                 .map(|(tx, _)| tx.clone());
             tokio::spawn(async move {
-                let listed = tokio::task::spawn_blocking(crate::feeds::openai_auth::models).await;
+                let Some(listed) = crate::feeds::openai_auth::models_for_broadcast().await else {
+                    return;
+                };
                 let mut body = serde_json::json!({"action": "openai_models_result"});
                 match listed {
-                    Ok(Ok(models)) => body["models"] = serde_json::json!(models),
-                    Ok(Err(error)) => {
+                    Ok(models) => body["models"] = serde_json::json!(models),
+                    Err(error) => {
                         body["models"] = serde_json::json!([]);
                         body["error"] = serde_json::json!(error);
-                    }
-                    Err(e) => {
-                        warn!(error = %e, "openai models task failed");
-                        body["models"] = serde_json::json!([]);
                     }
                 }
                 send_if_listening(&cat, body);
             });
+        }
+        Ok(action @ (A::OpenaiAddKey | A::OpenaiRemoveKey | A::OpenaiChooseAccount)) => {
+            // The user's own acts on the accounts Codex runs on. Nothing else
+            // in Tug makes one.
+            use crate::feeds::openai_auth::AccountRequest;
+            info!(
+                action = action.as_str(),
+                "dispatch_action: openai account change requested"
+            );
+            let request = match action {
+                A::OpenaiAddKey => AccountRequest::add_key(raw_payload),
+                A::OpenaiChooseAccount => AccountRequest::choose(raw_payload),
+                _ => Some(AccountRequest::RemoveKey),
+            };
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            change_openai_account(cat, request);
         }
         Ok(A::CheckCodexVersion) => {
             // What `codex` is installed here, beside the oldest Tug runs

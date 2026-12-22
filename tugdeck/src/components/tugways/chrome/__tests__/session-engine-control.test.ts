@@ -18,6 +18,12 @@ const ready: OpenaiAuthSnapshot = {
   signedIn: true,
   email: null,
   planType: null,
+  account: "plan",
+  keyLastFour: null,
+  environmentKey: false,
+  addingKey: false,
+  keyUnchecked: false,
+  accountError: null,
   reason: null,
   authProbed: true,
   signingIn: false,
@@ -39,9 +45,9 @@ const known = (openai: OpenaiAuthSnapshot, claudeInstalled: string | null = "2.1
 
 describe("unavailableEngines", () => {
   test("names each engine that cannot be chosen, in short or in full, and no other", () => {
-    const signedOut = known({ ...ready, signedIn: false });
+    const signedOut = known({ ...ready, signedIn: false, account: null });
     expect(unavailableEngines(signedOut, "short")).toEqual({ codex: "Sign in" });
-    expect(unavailableEngines(signedOut, "reason")).toEqual({ codex: "Sign in with ChatGPT" });
+    expect(unavailableEngines(signedOut, "reason")).toEqual({ codex: "Sign in with ChatGPT or add an API key" });
     expect(unavailableEngines(known(ready), "short")).toEqual({});
     // Claude Code with no version known yet can still be chosen.
     expect(unavailableEngines(known(ready, null), "short")).toEqual({});
@@ -53,7 +59,8 @@ describe("codexUnavailableShort", () => {
     expect(codexUnavailableShort({ ...ready, versionProbed: false })).toBe("Checking…");
     expect(codexUnavailableShort({ ...ready, installed: null })).toBe("Not installed");
     expect(codexUnavailableShort({ ...ready, installed: "0.160.2" })).toBe("Update needed");
-    expect(codexUnavailableShort({ ...ready, signedIn: false })).toBe("Sign in");
+    expect(codexUnavailableShort({ ...ready, signedIn: false, account: null })).toBe("Sign in");
+    expect(codexUnavailableShort({ ...ready, account: null })).toBe("Choose account");
     expect(codexUnavailableShort(ready)).toBeNull();
   });
 });
@@ -85,15 +92,15 @@ describe("engineBadgeItems", () => {
       disabled: true,
       tooltip: "Install Codex",
     });
-    const [, signedOut] = engineBadgeItems(onClaude, known({ ...ready, signedIn: false }));
+    const [, signedOut] = engineBadgeItems(onClaude, known({ ...ready, signedIn: false, account: null }));
     expect(signedOut?.detail).toBe("Sign in");
-    expect(signedOut?.tooltip).toBe("Sign in with ChatGPT");
+    expect(signedOut?.tooltip).toBe("Sign in with ChatGPT or add an API key");
   });
 
   test("the engine a session runs on stays choosable whatever the gate says", () => {
     const [claude, codex] = engineBadgeItems(
       { engine: "codex", displayVersion: "0.179.0", summary: { count: 0 } },
-      known({ ...ready, signedIn: false }, null),
+      known({ ...ready, signedIn: false, account: null }, null),
     );
     expect(codex?.disabled).toBeUndefined();
     expect(codex?.detail).toBe("0.179.0");
@@ -103,7 +110,7 @@ describe("engineBadgeItems", () => {
 
 describe("canRequestSwitch", () => {
   const offered = engineBadgeItems(onClaude, known(ready));
-  const signedOut = engineBadgeItems(onClaude, known({ ...ready, signedIn: false }));
+  const signedOut = engineBadgeItems(onClaude, known({ ...ready, signedIn: false, account: null }));
 
   test("another engine, an idle session and a live segment are all it takes", () => {
     expect(canRequestSwitch("codex", "claude", true, offered)).toBe(true);

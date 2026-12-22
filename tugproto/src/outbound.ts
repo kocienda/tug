@@ -733,6 +733,14 @@ export interface SystemMetadata {
    * with none (one recorded before the field) reads as Claude.
    */
   engine?: string;
+  /**
+   * The OpenAI account this process was started on: the ChatGPT plan, or an
+   * API key. Codex cannot say which, so tugcode does, on every frame of a
+   * Codex session; tugcast's merge keeps it, so a session read back from the
+   * ledger still names the account it last ran on. Absent on Claude, and on a
+   * Codex session recorded before the field, which was on the plan.
+   */
+  account?: "plan" | "key";
 }
 
 /**
@@ -864,11 +872,12 @@ export interface SessionCapabilities {
  *
  * `total_cost_usd` and `num_turns` are unchanged — those genuinely
  * accumulate across the session and are read straight off the `result`
- * event.
+ * event. `total_cost_usd` is `null` when the turn is billed and nothing says
+ * how much: a Codex session on an API key.
  */
 export interface CostUpdate {
   type: "cost_update";
-  total_cost_usd: number;
+  total_cost_usd: number | null;
   num_turns: number;
   duration_ms: number;
   duration_api_ms: number;

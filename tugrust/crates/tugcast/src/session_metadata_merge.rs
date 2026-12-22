@@ -22,7 +22,7 @@
 //! - **snake_case keys:** `session_id`, `cwd`, `tools`, `model`,
 //!   `slash_commands`, `plugins`, `agents`, `skills`, `mcp_servers`,
 //!   `version`, `output_style`, `fast_mode_state`, `ipc_version`,
-//!   `additional_directories`, `engine`.
+//!   `additional_directories`, `engine`, `account`.
 //!
 //! All key constants below use the on-wire names verbatim — using the
 //! wrong case silently no-ops the merge on that field.
@@ -51,6 +51,7 @@ mod keys {
     pub const API_KEY_SOURCE: &str = "apiKeySource";
     pub const VERSION: &str = "version";
     pub const ENGINE: &str = "engine";
+    pub const ACCOUNT: &str = "account";
 
     // Array fields: take incoming if non-empty, else keep current.
     pub const TOOLS: &str = "tools";
@@ -73,6 +74,7 @@ const SCALAR_FIELDS: &[&str] = &[
     keys::API_KEY_SOURCE,
     keys::VERSION,
     keys::ENGINE,
+    keys::ACCOUNT,
 ];
 
 const ARRAY_FIELDS: &[&str] = &[
@@ -411,6 +413,22 @@ mod tests {
         assert_eq!(merged["engine"], "claude");
         let merged = merge_session_metadata(Some(&merged), &replay_payload());
         assert_eq!(merged["engine"], "claude");
+    }
+
+    #[test]
+    fn the_account_is_kept_until_a_process_starts_on_another() {
+        let on_key = json!({
+            "type": "system_metadata", "cwd": "/p", "engine": "codex", "account": "key",
+            "ipc_version": 2,
+        });
+        let merged = Value::Object(merge_session_metadata(Some(&on_key), &replay_payload()));
+        assert_eq!(merged["account"], "key");
+        let on_plan = json!({
+            "type": "system_metadata", "cwd": "/p", "engine": "codex", "account": "plan",
+            "ipc_version": 2,
+        });
+        let merged = merge_session_metadata(Some(&merged), &on_plan);
+        assert_eq!(merged["account"], "plan");
     }
 
     #[test]

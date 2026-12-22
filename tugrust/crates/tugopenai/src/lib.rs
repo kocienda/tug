@@ -8,7 +8,10 @@
 //! replaced each time it is used and two refreshers that disagreed would end
 //! the sign-in.
 //!
-//! Nothing here logs a token or formats one into a message.
+//! Beside the sign-in the store can hold an OpenAI API key, a second account
+//! the user may choose for Codex (`account`).
+//!
+//! Nothing here logs a token or a key, or formats one into a message.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,10 +20,15 @@ use tugcore::instance::Paths;
 use tugopenai_core::stream::{Model, read_models};
 use tugopenai_core::token::Credential;
 
+pub mod account;
 pub mod client;
 pub mod login;
 pub mod store;
 
+pub use account::{
+    Account, AccountCredential, ApiKey, InUse, KeyAdded, account_credential, add_key,
+    choose_account, in_use, key_model_ids, remove_key,
+};
 pub use client::{ModelsAnswer, TokenAnswer, TokenPoster, api_failure, streaming_agent};
 pub use login::{CALLBACK_WAIT, SignInCancel, SignInOptions, SignInPrompt, SignedIn, sign_in};
 
@@ -116,7 +124,8 @@ pub struct SignedOut {
 }
 
 /// Sign out: ask OpenAI to revoke the session and remove the tokens from
-/// this Mac. The registration is kept, so the next sign-in reuses it.
+/// this Mac. The registration is kept, so the next sign-in reuses it, and so
+/// is an API key, which nothing starts using because of this.
 pub fn sign_out(paths: &Paths) -> Result<SignedOut, OpenaiError> {
     let lock = lock_store(paths)?;
     let mut stored = load(&lock)?;
@@ -146,7 +155,7 @@ pub fn models_answer(paths: &Paths) -> Result<ModelsAnswer, OpenaiError> {
         let lock = lock_store(paths)?;
         fresh_credential_locked(&lock, &agent)?
     };
-    client::fetch_models(&agent, &credential)
+    client::fetch_models(&agent, &credential.access_token)
 }
 
 /// The account's models, hidden ones included; `Model::is_listed` tells
@@ -165,6 +174,10 @@ pub struct Snapshot {
     pub credential: Option<Credential>,
     /// The client id of the kept registration, signed in or not.
     pub registered_client_id: Option<String>,
+    /// The account Codex sessions run on, when the chosen one can be used.
+    pub in_use: Option<Account>,
+    /// The end of the stored API key, which is all of it a surface may show.
+    pub key_last_four: Option<String>,
 }
 
 /// Read the store. No network, and nothing is renewed.
@@ -172,12 +185,14 @@ pub fn snapshot(paths: &Paths) -> Result<Snapshot, OpenaiError> {
     let lock = lock_store(paths)?;
     let stored = load(&lock)?;
     Ok(Snapshot {
+        in_use: stored.account_in_use(),
+        key_last_four: stored.api_key.as_ref().map(|k| k.last_four().to_string()),
         credential: stored.credential,
         registered_client_id: stored.registration.map(|r| r.client_id),
     })
 }
 
-/// The sign-in as a surface may show it. It never carries a token.
+/// The accounts as a surface may show them. It never carries a token or a key.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Status {
     pub signed_in: bool,
@@ -186,24 +201,28 @@ pub struct Status {
     pub email: Option<String>,
     /// Unix seconds at which the access token expires.
     pub expires_at: Option<i64>,
+    /// The account Codex sessions run on, when the chosen one can be used.
+    pub in_use: Option<Account>,
+    /// The end of the stored API key, when there is one.
+    pub key_last_four: Option<String>,
 }
 
-fn status_of(credential: Option<&Credential>) -> Status {
-    match credential {
-        None => Status::default(),
-        Some(c) => Status {
-            signed_in: true,
-            plan_usage: c.allows_plan_usage(),
-            email: c.email.clone(),
-            expires_at: Some(c.expires_at()),
-        },
+fn status_of(snapshot: Snapshot) -> Status {
+    let credential = snapshot.credential.as_ref();
+    Status {
+        signed_in: credential.is_some(),
+        plan_usage: credential.is_some_and(Credential::allows_plan_usage),
+        email: credential.and_then(|c| c.email.clone()),
+        expires_at: credential.map(Credential::expires_at),
+        in_use: snapshot.in_use,
+        key_last_four: snapshot.key_last_four,
     }
 }
 
-/// Whether there is a sign-in, and what it allows. No network, and nothing
-/// is renewed.
+/// Whether there is a sign-in and what it allows, whether there is a key, and
+/// which of them is in use. No network, and nothing is renewed.
 pub fn credential_status(paths: &Paths) -> Result<Status, OpenaiError> {
-    Ok(status_of(snapshot(paths)?.credential.as_ref()))
+    Ok(status_of(snapshot(paths)?))
 }
 
 /// True when no registration is kept, so the next sign-in is this
@@ -282,6 +301,7 @@ mod tests {
                 id_token: credential.id_token.clone(),
             }),
             credential: Some(credential),
+            ..Stored::default()
         }
     }
 
@@ -403,7 +423,12 @@ mod tests {
 
     #[test]
     fn a_status_carries_no_token() {
-        let status = status_of(Some(&credential(1000)));
+        let status = status_of(Snapshot {
+            credential: Some(credential(1000)),
+            registered_client_id: None,
+            in_use: Some(Account::Plan),
+            key_last_four: Some("wxyz".to_string()),
+        });
         assert_eq!(
             status,
             Status {
@@ -411,8 +436,9 @@ mod tests {
                 plan_usage: true,
                 email: Some("someone@example.com".to_string()),
                 expires_at: Some(4600),
+                in_use: Some(Account::Plan),
+                key_last_four: Some("wxyz".to_string()),
             }
         );
-        assert_eq!(status_of(None), Status::default());
     }
 }

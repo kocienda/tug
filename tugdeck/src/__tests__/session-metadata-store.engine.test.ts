@@ -76,3 +76,30 @@ describe("the session's engine", () => {
     expect(engineDisplayName("from-the-future")).toBe("from-the-future");
   });
 });
+
+describe("the OpenAI account the session is on", () => {
+  test("Claude is on none, whatever a frame says", () => {
+    const { feed, meta } = store();
+    expect(meta.getSnapshot().account).toBeNull();
+    feed.emit(FEED_ID, frame({ engine: "claude", account: "key" }));
+    expect(meta.getSnapshot().account).toBeNull();
+  });
+
+  test("a Codex session is on the account its frames name", () => {
+    const { feed, meta } = store();
+    feed.emit(FEED_ID, frame({ engine: "codex", account: "key" }));
+    expect(meta.getSnapshot().account).toBe("key");
+    // A frame that names none says nothing.
+    feed.emit(FEED_ID, frame({ model: "gpt" }));
+    expect(meta.getSnapshot().account).toBe("key");
+    // A process started on the other account names it.
+    feed.emit(FEED_ID, frame({ engine: "codex", account: "plan" }));
+    expect(meta.getSnapshot().account).toBe("plan");
+  });
+
+  test("a Codex session recorded before the field was on the plan", () => {
+    const { feed, meta } = store();
+    feed.emit(FEED_ID, frame({ engine: "codex" }));
+    expect(meta.getSnapshot().account).toBe("plan");
+  });
+});

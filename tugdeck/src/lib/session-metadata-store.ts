@@ -17,6 +17,7 @@ import type { FeedStore } from "./feed-store";
 import type { FeedIdValue } from "../protocol";
 import type { CompletionProvider, CompletionItem } from "./tug-text-types";
 import { scoreCommandMatch } from "./text-match";
+import type { OpenaiAccount } from "./openai-auth-store";
 import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
 
 export { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature };
@@ -113,6 +114,13 @@ export interface SessionMetadataSnapshot {
    */
   engine: string;
   /**
+   * The OpenAI account the session's process was started on, or `null` for an
+   * engine that runs on none. It is the process's and not the app-wide choice,
+   * so a change of account shows here only once the session has moved. See
+   * {@link sessionAccount}.
+   */
+  account: OpenaiAccount | null;
+  /**
    * The features the session's engine claims, read by every gated surface
    * of the chrome. See {@link engineClaims}.
    */
@@ -125,11 +133,14 @@ import { CLAUDE_ENGINE, ENGINES, engineDisplayName, type KnownEngineName } from 
 export { CLAUDE_ENGINE, ENGINES, engineDisplayName, type KnownEngineName };
 
 /**
- * Whether `engine` runs on the user's ChatGPT plan, read from {@link ENGINES}.
- * An engine this build does not know runs on none.
+ * The OpenAI account a session is on, from what its frames `named`. An engine
+ * that runs on no such account, or that this build does not know, has none; a
+ * Codex session whose frames never named one predates the API key, and was on
+ * the plan.
  */
-export function engineOnChatgptPlan(engine: string): boolean {
-  return ENGINES.find((known) => known.name === engine)?.chatgptPlan ?? false;
+export function sessionAccount(engine: string, named: OpenaiAccount | null): OpenaiAccount | null {
+  const onOpenai = ENGINES.find((known) => known.name === engine)?.openaiAccount ?? false;
+  return onOpenai ? (named ?? "plan") : null;
 }
 
 const CLAUDE_CLAIMS: ReadonlySet<EngineFeature> = new Set(CLAUDE_ENGINE_FEATURES);
@@ -167,6 +178,7 @@ const EMPTY_SNAPSHOT: SessionMetadataSnapshot = {
   effort: null,
   additionalDirectories: [],
   engine: CLAUDE_ENGINE,
+  account: null,
   features: CLAUDE_CLAIMS,
 };
 
@@ -226,6 +238,8 @@ interface SystemRegion {
   additionalDirectories: string[] | null;
   /** `null` when the frame did not name one, which says nothing. */
   engine: string | null;
+  /** `null` when the frame did not name one, which says nothing. */
+  account: OpenaiAccount | null;
 }
 
 /**
@@ -284,6 +298,7 @@ function reconcileSnapshot(
     effort: opt.effort ?? cap.effort,
     additionalDirectories: sys?.additionalDirectories ?? [],
     engine: sys?.engine ?? CLAUDE_ENGINE,
+    account: sessionAccount(sys?.engine ?? CLAUDE_ENGINE, sys?.account ?? null),
     features: engineClaims(cap, sys?.engine ?? CLAUDE_ENGINE),
   };
 }
@@ -512,6 +527,7 @@ function parseSystemRegion(payload: unknown): SystemRegion | null {
       ? p.additional_directories.filter((d): d is string => typeof d === "string")
       : null,
     engine: typeof p.engine === "string" && p.engine.length > 0 ? p.engine : null,
+    account: p.account === "plan" || p.account === "key" ? p.account : null,
   };
 }
 
@@ -664,6 +680,9 @@ export class SessionMetadataStore extends Subscribable {
     // nothing about it, so the one held stands.
     if (sys.engine === null && this._system?.engine != null) {
       sys.engine = this._system.engine;
+    }
+    if (sys.account === null && this._system?.account != null) {
+      sys.account = this._system.account;
     }
     // A sparse frame — tugcode's spawn-time and folder-list frames, which
     // tugcast forwards unmerged when it holds no row for the session yet (a

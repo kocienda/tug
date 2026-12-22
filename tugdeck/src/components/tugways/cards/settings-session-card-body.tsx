@@ -530,7 +530,7 @@ export function SettingsSessionCardBody() {
           label="OpenAI Codex"
           data-testid="settings-codex-group"
         >
-          {/* The optional engine's install and ChatGPT sign-in, the same rows
+          {/* The optional engine's install, ChatGPT sign-in and API key, the same rows
               Configure Tug shows after Claude's ([B14], [B23]). */}
           <CodexSetupRows />
         </TugSettingsGroup>

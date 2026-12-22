@@ -204,16 +204,10 @@ pub struct ModelsAnswer {
     pub text: String,
 }
 
-pub(crate) fn fetch_models(
-    agent: &ureq::Agent,
-    credential: &Credential,
-) -> Result<ModelsAnswer, OpenaiError> {
+pub(crate) fn fetch_models(agent: &ureq::Agent, bearer: &str) -> Result<ModelsAnswer, OpenaiError> {
     let mut response = agent
         .get(&format!("{RESOURCE}/models"))
-        .header(
-            "Authorization",
-            &format!("Bearer {}", credential.access_token),
-        )
+        .header("Authorization", &format!("Bearer {bearer}"))
         .call()
         .map_err(|e| fail("network", format!("cannot reach the model list: {e}")))?;
     let status = response.status().as_u16();

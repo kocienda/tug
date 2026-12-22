@@ -22,7 +22,7 @@ use tugopenai_core::token::{
 use tugopenai_core::{DEFAULT_CALLBACK_PORT, DISCOVERY_URL, ISSUER, redirect_uri};
 
 use crate::client::{TokenAnswer, TokenPoster, agent, get_json};
-use crate::store::{Registration, Stored, host_id, load, lock_store, save};
+use crate::store::{Registration, host_id, load, lock_store, save};
 use crate::{OpenaiError, fail, now};
 
 /// The name shown on OpenAI's consent screen at a first sign-in.
@@ -381,18 +381,18 @@ pub fn sign_in(
     };
     let registered = saved.is_none();
     let lock = lock_store(paths)?;
-    save(
-        &lock,
-        &Stored {
-            registration: Some(Registration {
-                client_id: credential.client_id.clone(),
-                subject: credential.subject.clone(),
-                email: credential.email.clone(),
-                id_token,
-            }),
-            credential: Some(credential.clone()),
-        },
-    )?;
+    // The API key in the record is not the sign-in's to replace. A record
+    // that cannot be read has none to keep, and is written over.
+    let mut stored = load(&lock).unwrap_or_default();
+    stored.registration = Some(Registration {
+        client_id: credential.client_id.clone(),
+        subject: credential.subject.clone(),
+        email: credential.email.clone(),
+        id_token,
+    });
+    stored.credential = Some(credential.clone());
+    stored.signed_in_with_chatgpt();
+    save(&lock, &stored)?;
     drop(lock);
     Ok(SignedIn {
         credential,

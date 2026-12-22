@@ -42,8 +42,8 @@
  *      a set-up user whose deck goes empty mid-life is left alone with it.
  *
  * Last stands the optional OpenAI Codex section (`codex-setup-rows.tsx`): an
- * install row offering the README's commands as text to run, and a "Continue
- * with ChatGPT" sign-in row ([B14], [B23]). Its buttons are outlined and never
+ * install row offering the README's commands as text to run, a "Continue
+ * with ChatGPT" sign-in row ([B14], [B23]), and an API-key row. Its buttons are outlined and never
  * Return's home, and nothing in `required` reads it, so a user who skips it is
  * not held back. It goes at the end rather than after Claude's sign-in so the
  * first row waiting on the user is always a required one — the row that wears

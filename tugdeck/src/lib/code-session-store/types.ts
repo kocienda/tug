@@ -781,15 +781,16 @@ export interface ControlRequestForward {
 }
 
 /**
- * Telemetry snapshot captured from `cost_update` frames. Everything past
- * `totalCostUsd` is nullable because the reducer only accepts numeric
- * payloads and real fixtures may omit individual fields. `usage` and
+ * Telemetry snapshot captured from `cost_update` frames. `totalCostUsd` is
+ * `null` when the engine billed the turn and could not say how much: a
+ * Codex session on an API key. The rest is nullable because real fixtures
+ * may omit individual fields. `usage` and
  * `modelUsage` stay `unknown` on purpose so renderers can reach into
  * the live wire shape without the store gatekeeping forward-compat
  * fields.
  */
 export interface CostSnapshot {
-  totalCostUsd: number;
+  totalCostUsd: number | null;
   numTurns: number | null;
   durationMs: number | null;
   durationApiMs: number | null;

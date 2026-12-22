@@ -139,8 +139,11 @@ function fileChangeTool(change: FileUpdateChange | undefined): { name: "Write" |
   };
 }
 
-/** The models a card may choose from: those Codex lists as not hidden. */
-export function capabilityModels(data: unknown): CapabilityModel[] {
+/**
+ * The models a card may choose from: those Codex lists as not hidden, and,
+ * when `allowed` says which ones the account can call, only those.
+ */
+export function capabilityModels(data: unknown, allowed: ReadonlySet<string> | null = null): CapabilityModel[] {
   if (!Array.isArray(data)) return [];
   const models: CapabilityModel[] = [];
   for (const raw of data) {
@@ -148,6 +151,7 @@ export function capabilityModels(data: unknown): CapabilityModel[] {
     if (entry.hidden === true) continue;
     const value = typeof entry.id === "string" ? entry.id : typeof entry.model === "string" ? entry.model : "";
     if (value.length === 0) continue;
+    if (allowed !== null && !allowed.has(typeof entry.model === "string" ? entry.model : value)) continue;
     const efforts = Array.isArray(entry.supportedReasoningEfforts)
       ? entry.supportedReasoningEfforts
           .map((e) => e?.reasoningEffort)
@@ -184,6 +188,29 @@ export function usageFrom(counts: unknown): Record<string, unknown> | null {
     cache_read_input_tokens: cached,
   };
 }
+
+/** The account a Codex process runs on: the ChatGPT plan, or an OpenAI API key. */
+export type CodexAccount = "plan" | "key";
+
+/** What a turn that OpenAI refused the key of ends on, in place of OpenAI's text, which quotes the key. */
+export const KEY_REFUSED_TEXT =
+  "OpenAI refused the API key this session runs on. Check it in Settings, under Session Card.";
+
+/** `text` with anything shaped like an OpenAI key taken out, whole or starred. */
+export function withoutKey(text: string): string {
+  return text.replace(/(?<![A-Za-z0-9])sk-[A-Za-z0-9_*-]+/g, "[API key]");
+}
+
+/**
+ * Codex's words for a refusal at a limit the account has: the plan's usage,
+ * or the spend limit set on an API key, its project or its organization.
+ */
+const LIMIT_KINDS: ReadonlySet<string> = new Set([
+  "usageLimitExceeded",
+  "apiKeySpendLimitExceeded",
+  "projectSpendLimitExceeded",
+  "organizationSpendLimitExceeded",
+]);
 
 /** Why a turn failed, in the engine's own word and the upstream status when it gave one. */
 export function engineError(error: unknown): { kind: string; http_status?: number } {
@@ -245,6 +272,13 @@ export class CodexMapper {
   manualCompact = false;
   /** The model the next `cost_update` is filed under. */
   model = "";
+  /** The account this process was started on, which decides what a 401 means. */
+  account: CodexAccount = "plan";
+
+  /** What Codex said of a failure, as it may be shown. */
+  private failureText(text: string, httpStatus: number | undefined): string {
+    return this.account === "key" && httpStatus === 401 ? KEY_REFUSED_TEXT : withoutKey(text);
+  }
 
   /**
    * The tool uses an item of this turn was drawn as, in order: one, or one
@@ -664,7 +698,10 @@ export class CodexMapper {
         max_retries: count !== null ? Number(count[2]) : 0,
         retry_delay_ms: 0,
         error_status: reason.http_status ?? null,
-        error: typeof error?.additionalDetails === "string" ? error.additionalDetails : message,
+        error: this.failureText(
+          typeof error?.additionalDetails === "string" ? error.additionalDetails : message,
+          reason.http_status,
+        ),
         ipc_version: IPC_VERSION,
       },
     ];
@@ -711,7 +748,7 @@ export class CodexMapper {
         block_index: blockIndex,
         seq: this.nextSeq(),
         rev: 0,
-        text: message,
+        text: this.failureText(message, reason.http_status),
         is_partial: false,
         status: "complete",
         ipc_version: IPC_VERSION,
@@ -719,8 +756,9 @@ export class CodexMapper {
     }
     out.push({
       type: "cost_update",
-      // A plan's usage is not billed by the token, so there is no cost to report.
-      total_cost_usd: 0,
+      // A plan's usage is not billed by the token, so it costs nothing. A
+      // key's is, and Codex does not say how much, so its cost is unknown.
+      total_cost_usd: this.account === "key" ? null : 0,
       num_turns: this.turnsCompleted,
       duration_ms: typeof turn?.durationMs === "number" ? turn.durationMs : 0,
       duration_api_ms: 0,
@@ -738,7 +776,7 @@ export class CodexMapper {
       // The words every reader of this frame compares against.
       result: failed ? "error" : "success",
       ...(failed && reason !== null ? { is_api_error: true, engine_error: reason } : {}),
-      ...(reason?.kind === "usageLimitExceeded" ? { usage_limit: {} } : {}),
+      ...(reason !== null && LIMIT_KINDS.has(reason.kind) ? { usage_limit: {} } : {}),
       ipc_version: IPC_VERSION,
     });
     this.endTurn(msgId);

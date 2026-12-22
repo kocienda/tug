@@ -371,7 +371,7 @@ describe("main.ts --engine argv", () => {
     expect(frames.map((f) => f.type)).toEqual(["protocol_ack", "error"]);
     // The site only the Codex engine writes: the handshake reached it.
     expect(frames[1].site).toBe("codex_spawn_failed");
-    expect(frames[1].message).toContain("ChatGPT sign-in");
+    expect(frames[1].message).toContain("no OpenAI credential");
     expect(exitCode).toBe(1);
   });
 

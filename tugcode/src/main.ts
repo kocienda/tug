@@ -24,6 +24,7 @@ import { ContextBreakdownEmitter } from "./context-breakdown.ts";
 import { initTokenizer } from "./tokenizer.ts";
 import { claudeHomeFromEnv } from "./claude-home.ts";
 import { CodexEngine } from "./codex/engine.ts";
+import { fetchKeyModels } from "./codex/key-models.ts";
 import { join } from "node:path";
 import {
   realpathSync,
@@ -337,6 +338,8 @@ async function makeEngine(name: EngineName): Promise<SessionEngine> {
         initialPermissionMode: permissionMode,
         initialEffort: effort,
         accessToken,
+        account: process.env.TUG_OPENAI_ACCOUNT === "key" ? "key" : "plan",
+        keyModels: fetchKeyModels,
         codexPath: codexPath !== null && codexPath.length > 0 ? codexPath : null,
       });
     }

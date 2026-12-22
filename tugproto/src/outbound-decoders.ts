@@ -384,6 +384,7 @@ const systemMetadata = obj({
   apiKeySource: opt(str),
   additional_directories: opt(arr(str)),
   engine: opt(str),
+  account: opt(lit("plan", "key")),
 });
 
 const directoryResult = obj({
@@ -414,7 +415,7 @@ const controlRequestForward = obj({
 const costUpdate = obj({
   type: lit("cost_update"),
   ...envelope,
-  total_cost_usd: num,
+  total_cost_usd: union(num, lit(null)),
   num_turns: num,
   duration_ms: num,
   duration_api_ms: num,

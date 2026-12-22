@@ -1,13 +1,19 @@
 /**
  * openai-auth-store.ts — what the deck knows of OpenAI Codex on this machine:
  * whether `codex` is installed and how new it is, whether the user is signed
- * in with ChatGPT, and the account's listed models.
+ * in with ChatGPT, whether an API key is stored, which of the two accounts
+ * Codex sessions run on, and the account's listed models.
  *
  * Fed by three CONTROL answers — `codex_version_result`, `openai_auth_result`
  * and `openai_models_result` — which the deck asks for when it connects, as it
  * asks Claude's. No surface here ever holds a token: tugcast's answers carry
  * none. The listed models are kept as Codex's catalog, so AI Model Settings
  * can offer them before any Codex session has run.
+ *
+ * An API key passes through {@link OpenaiAuthStore.requestAddKey} on its way
+ * to tugcast and is never kept here: the snapshot holds its last four
+ * characters, as tugcast tells them. `openai_account_result` answers a change
+ * to the accounts, and only the page that asked reads it as its own.
  *
  * **Laws:** [L02] external state enters React through `useSyncExternalStore`.
  *
@@ -18,6 +24,25 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { Subscribable } from "@/lib/subscribable";
 import { persistModelCatalog } from "@/lib/model-catalog";
 import type { CapabilityModel } from "@/lib/session-metadata-store";
+
+/** The accounts a Codex session can run on: the ChatGPT plan, or an API key. */
+export type OpenaiAccount = "plan" | "key";
+
+/** A change to the accounts, by the name tugcast answers it with. */
+export type AccountRequest = "add_key" | "remove_key" | "choose";
+
+/** A change that was not made, and why, as a sentence. */
+export interface AccountError {
+  request: AccountRequest;
+  message: string;
+}
+
+/** What an `openai_auth_result` says of the accounts beside the sign-in. */
+export interface AccountStatus {
+  account: OpenaiAccount | null;
+  keyLastFour: string | null;
+  environmentKey: boolean;
+}
 
 export interface OpenaiAuthSnapshot {
   /** The installed `codex` version, or `null` when none is installed. */
@@ -40,6 +65,18 @@ export interface OpenaiAuthSnapshot {
   reason: string | null;
   /** True once an `openai_auth_result` has landed. */
   authProbed: boolean;
+  /** What Codex sessions run on; `null` when the chosen account cannot be used. */
+  account: OpenaiAccount | null;
+  /** The end of the stored API key; `null` when none is stored. */
+  keyLastFour: string | null;
+  /** `OPENAI_API_KEY` is set where tugcast runs. Tug does not use it. */
+  environmentKey: boolean;
+  /** A key sent from this page is being checked. */
+  addingKey: boolean;
+  /** The key this page added was stored without OpenAI having confirmed it. */
+  keyUnchecked: boolean;
+  /** Why this page's last change to the accounts was not made; `null` when it was. */
+  accountError: AccountError | null;
   /** A Continue with ChatGPT press from this page is waiting on the browser. */
   signingIn: boolean;
   /**
@@ -80,6 +117,12 @@ const INITIAL: OpenaiAuthSnapshot = {
   planType: null,
   reason: null,
   authProbed: false,
+  account: null,
+  keyLastFour: null,
+  environmentKey: false,
+  addingKey: false,
+  keyUnchecked: false,
+  accountError: null,
   signingIn: false,
   signInAlreadyOpen: false,
   signInFailed: false,
@@ -99,9 +142,28 @@ export const SIGN_IN_NOT_CONNECTED = "Tug isn’t connected, so the sign-in coul
 export const SIGN_IN_CONNECTION_LOST = "The connection to Tug was lost during the sign-in.";
 export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the sign-in.";
 
+/**
+ * How long the row waits on a key being checked: tugcast gives OpenAI thirty
+ * seconds, and the rest is for its answer to arrive.
+ */
+export const ADD_KEY_DEADLINE_MS = 45_000;
+
+/** The sentences a change to the accounts ends on when tugcast did not answer it. */
+export const ACCOUNT_NOT_CONNECTED = "Tug isn’t connected, so nothing was changed.";
+export const ADD_KEY_CONNECTION_LOST = "The connection to Tug was lost while the key was being checked.";
+export const ADD_KEY_DEADLINE_PASSED = "No answer came back about the key.";
+
 /** What the store needs of the connection: a send that says whether it went, and the disconnect watch. */
 export interface SignInConnection {
-  trySendControlFrame(action: "openai_sign_in" | "openai_sign_in_cancel"): boolean;
+  trySendControlFrame(
+    action:
+      | "openai_sign_in"
+      | "openai_sign_in_cancel"
+      | "openai_add_key"
+      | "openai_remove_key"
+      | "openai_choose_account",
+    params?: Record<string, unknown>,
+  ): boolean;
   onDisconnectState(callback: (state: { disconnected: boolean }) => void): () => void;
 }
 
@@ -111,16 +173,13 @@ function sentence(error: string): string {
   return /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
-class OpenaiAuthStore extends Subscribable {
-  private _snapshot: OpenaiAuthSnapshot = INITIAL;
-  /** The busy state's own deadline and disconnect watch, while it waits. */
+/** A busy state's own deadline and disconnect watch, while it waits. */
+class AnswerWait {
   private _deadline: ReturnType<typeof setTimeout> | null = null;
   private _unwatchConnection: (() => void) | null = null;
 
-  getSnapshot = (): OpenaiAuthSnapshot => this._snapshot;
-
-  /** Stop the deadline and the disconnect watch: the wait is over. */
-  private _endWait(): void {
+  /** The wait is over. */
+  end(): void {
     if (this._deadline !== null) clearTimeout(this._deadline);
     this._deadline = null;
     this._unwatchConnection?.();
@@ -128,14 +187,54 @@ class OpenaiAuthStore extends Subscribable {
   }
 
   /** Start (or restart) the deadline, and watch the connection once. */
-  private _startWait(connection: SignInConnection | null, deadlineMs: number): void {
+  start(
+    connection: SignInConnection | null,
+    deadlineMs: number,
+    stop: (why: "deadline" | "disconnected") => void,
+  ): void {
     if (this._deadline !== null) clearTimeout(this._deadline);
-    this._deadline = setTimeout(() => this.stopWaiting(SIGN_IN_DEADLINE_PASSED), deadlineMs);
+    this._deadline = setTimeout(() => stop("deadline"), deadlineMs);
     if (this._unwatchConnection === null && connection !== null) {
       this._unwatchConnection = connection.onDisconnectState((state) => {
-        if (state.disconnected) this.stopWaiting(SIGN_IN_CONNECTION_LOST);
+        if (state.disconnected) stop("disconnected");
       });
     }
+  }
+}
+
+/** A refusal tugcast named, as the row's sentence. */
+function accountRefusal(code: string | null, error: string | null): string {
+  switch (code) {
+    case "not_a_key":
+      return "That isn’t an OpenAI API key.";
+    case "key_refused":
+      return "OpenAI didn’t accept that key, so it wasn’t added.";
+    default:
+      return error === null ? "The change couldn’t be made." : sentence(error);
+  }
+}
+
+class OpenaiAuthStore extends Subscribable {
+  private _snapshot: OpenaiAuthSnapshot = INITIAL;
+  private readonly _signInWait = new AnswerWait();
+  private readonly _keyWait = new AnswerWait();
+  /** The change this page asked for and has not been answered on. */
+  private _asked: AccountRequest | null = null;
+  /** The key was stored, and the status that names it is still to come. */
+  private _keyStored = false;
+
+  getSnapshot = (): OpenaiAuthSnapshot => this._snapshot;
+
+  /** Stop the deadline and the disconnect watch: the wait is over. */
+  private _endWait(): void {
+    this._signInWait.end();
+  }
+
+  /** Start (or restart) the deadline, and watch the connection once. */
+  private _startWait(connection: SignInConnection | null, deadlineMs: number): void {
+    this._signInWait.start(connection, deadlineMs, (why) =>
+      this.stopWaiting(why === "deadline" ? SIGN_IN_DEADLINE_PASSED : SIGN_IN_CONNECTION_LOST),
+    );
   }
 
   /**
@@ -217,8 +316,18 @@ class OpenaiAuthStore extends Subscribable {
     planType: string | null,
     reason: string | null = null,
     answer: SignInAnswer | null = null,
+    accounts: AccountStatus = { account: null, keyLastFour: null, environmentKey: false },
   ): void {
+    // The status that follows a stored key ends its wait, so the row goes from
+    // checking to the key with nothing between.
+    if (this._keyStored) this._endKeyWait();
     const status = {
+      ...accounts,
+      addingKey: this._keyWaiting,
+      keyUnchecked: this._snapshot.keyUnchecked && accounts.keyLastFour !== null,
+      // A key come or gone leaves an earlier refusal with nothing to say.
+      accountError:
+        accounts.keyLastFour === this._snapshot.keyLastFour ? this._snapshot.accountError : null,
       signedIn,
       email,
       planType,
@@ -280,9 +389,105 @@ class OpenaiAuthStore extends Subscribable {
     this.notify();
   }
 
+  private _keyWaiting = false;
+
+  private _endKeyWait(): void {
+    this._keyWait.end();
+    this._keyWaiting = false;
+    this._keyStored = false;
+  }
+
+  /** Send one change to the accounts. Returns whether it went. */
+  private _ask(
+    connection: SignInConnection | null,
+    request: AccountRequest,
+    send: (connection: SignInConnection) => boolean,
+  ): boolean {
+    const sent = connection !== null && send(connection);
+    this._asked = sent ? request : null;
+    this._keyWaiting = sent && request === "add_key";
+    this._snapshot = {
+      ...this._snapshot,
+      addingKey: this._keyWaiting,
+      keyUnchecked: request === "add_key" ? false : this._snapshot.keyUnchecked,
+      accountError: sent ? null : { request, message: ACCOUNT_NOT_CONNECTED },
+    };
+    this.notify();
+    return sent;
+  }
+
+  /**
+   * Send a pasted key to tugcast, which checks and stores it. The key is
+   * passed on and not kept; `true` says it went, and the field that held it
+   * can be emptied.
+   */
+  requestAddKey(
+    connection: SignInConnection | null,
+    key: string,
+    deadlineMs = ADD_KEY_DEADLINE_MS,
+  ): boolean {
+    this._endKeyWait();
+    const sent = this._ask(connection, "add_key", (c) => c.trySendControlFrame("openai_add_key", { key }));
+    if (sent) {
+      this._keyWait.start(connection, deadlineMs, (why) =>
+        this._stopAddingKey(why === "deadline" ? ADD_KEY_DEADLINE_PASSED : ADD_KEY_CONNECTION_LOST),
+      );
+    }
+    return sent;
+  }
+
+  /** The wait on a key ended without tugcast's answer. */
+  private _stopAddingKey(message: string): void {
+    this._endKeyWait();
+    this._asked = null;
+    this._snapshot = {
+      ...this._snapshot,
+      addingKey: false,
+      accountError: { request: "add_key", message },
+    };
+    this.notify();
+  }
+
+  /** Remove the stored key. */
+  removeKey(connection: SignInConnection | null): void {
+    this._ask(connection, "remove_key", (c) => c.trySendControlFrame("openai_remove_key"));
+  }
+
+  /** Make `account` what Codex sessions run on. */
+  chooseAccount(connection: SignInConnection | null, account: OpenaiAccount): void {
+    this._ask(connection, "choose", (c) => c.trySendControlFrame("openai_choose_account", { account }));
+  }
+
+  /**
+   * An `openai_account_result`. Every page hears it, and only the one that
+   * asked for that change reads it. The state it left arrives after it, as an
+   * `openai_auth_result`.
+   */
+  applyAccountAnswer(answer: { request: string | null; refusal: string | null; unchecked: boolean }): void {
+    const request = this._asked;
+    if (request === null || answer.request !== request) return;
+    this._asked = null;
+    if (answer.refusal !== null) {
+      if (request === "add_key") this._endKeyWait();
+      this._snapshot = {
+        ...this._snapshot,
+        addingKey: this._keyWaiting,
+        accountError: { request, message: answer.refusal },
+      };
+      this.notify();
+      return;
+    }
+    if (request !== "add_key") return;
+    this._keyStored = true;
+    this._snapshot = { ...this._snapshot, keyUnchecked: answer.unchecked };
+    this.notify();
+  }
+
   /** Test-only: back to nothing known. */
   _resetForTest(): void {
     this._endWait();
+    this._endKeyWait();
+    this._asked = null;
     this._snapshot = INITIAL;
     this.notify();
   }
@@ -303,7 +508,8 @@ export function applyCodexVersionPayload(payload: Record<string, unknown>): void
 
 /**
  * Apply an `openai_auth_result` CONTROL payload (`{signedIn, reason, email,
- * planType}`, and on a reply that answers a sign-in `signIn`, with
+ * planType, account, keyLastFour, environmentKey}`, where the first four are
+ * the ChatGPT sign-in's alone; and on a reply that answers a sign-in `signIn`, with
  * `firstSignIn`, `error`, `cancelled`, or `signInOpen` when a sign-in was
  * already waiting).
  */
@@ -322,7 +528,25 @@ export function applyOpenaiAuthPayload(payload: Record<string, unknown>): void {
           signInOpen: payload.signInOpen === true,
         }
       : null,
+    {
+      account: payload.account === "plan" || payload.account === "key" ? payload.account : null,
+      keyLastFour: str(payload.keyLastFour),
+      environmentKey: payload.environmentKey === true,
+    },
   );
+}
+
+/**
+ * Apply an `openai_account_result` CONTROL payload (`{request, ok}`, with
+ * `code` and `error` when the change was refused, or `unchecked` when a key
+ * was stored that OpenAI could not be asked about).
+ */
+export function applyOpenaiAccountPayload(payload: Record<string, unknown>): void {
+  openaiAuthStore.applyAccountAnswer({
+    request: str(payload.request),
+    refusal: payload.ok === true ? null : accountRefusal(str(payload.code), str(payload.error)),
+    unchecked: str(payload.unchecked) !== null,
+  });
 }
 
 /**
@@ -362,8 +586,8 @@ export type CodexAvailability = { available: true } | { available: false; reason
 
 /**
  * Whether OpenAI Codex can be chosen: installed, at or above the floor, and
- * signed in with ChatGPT. When it cannot, the reason is the one thing to do
- * next, in the order the user must do them.
+ * with an account in use, the ChatGPT plan or an API key. When it cannot, the
+ * reason is the one thing to do next, in the order the user must do them.
  */
 export function codexAvailability(snapshot: OpenaiAuthSnapshot): CodexAvailability {
   if (!snapshot.versionProbed) return { available: false, reason: "Checking for Codex…" };
@@ -374,8 +598,20 @@ export function codexAvailability(snapshot: OpenaiAuthSnapshot): CodexAvailabili
       reason: `Codex ${snapshot.installed} is older than ${snapshot.floor}`,
     };
   }
-  if (snapshot.signedIn !== true) return { available: false, reason: "Sign in with ChatGPT" };
+  if (snapshot.account === null) {
+    return {
+      available: false,
+      reason: hasAccountToChoose(snapshot)
+        ? "Choose an OpenAI account"
+        : "Sign in with ChatGPT or add an API key",
+    };
+  }
   return { available: true };
+}
+
+/** Whether an account is here to be chosen, when none is in use. */
+function hasAccountToChoose(snapshot: OpenaiAuthSnapshot): boolean {
+  return snapshot.signedIn === true || snapshot.keyLastFour !== null;
 }
 
 /**
@@ -389,6 +625,6 @@ export function codexUnavailableShort(snapshot: OpenaiAuthSnapshot): string | nu
   if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
     return "Update needed";
   }
-  if (snapshot.signedIn !== true) return "Sign in";
+  if (snapshot.account === null) return hasAccountToChoose(snapshot) ? "Choose account" : "Sign in";
   return null;
 }

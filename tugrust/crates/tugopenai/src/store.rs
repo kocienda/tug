@@ -1,6 +1,6 @@
 //! The store: one record, machine-wide, holding the registration OpenAI
-//! issued (which outlives a sign-out, so the next sign-in reuses it) and the
-//! tokens. It is a file in Tug's data directory, `openai/credential.json`,
+//! issued (which outlives a sign-out, so the next sign-in reuses it), the
+//! tokens, an OpenAI API key and which of the two accounts is chosen. It is a file in Tug's data directory, `openai/credential.json`,
 //! readable by its owner alone (`0600`), the shape Codex CLI keeps its own
 //! sign-in in. Every read-renew-write happens under one file lock, because a
 //! refresh token is replaced each time it is used and a reused one ends the
@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use tugcore::instance::Paths;
 use tugopenai_core::token::Credential;
 
+use crate::account::{ApiKey, Choice};
 use crate::{OpenaiError, fail};
 
 /// The record's file name in the `openai` directory of Tug's data root.
@@ -40,6 +41,11 @@ pub struct Registration {
 pub struct Stored {
     pub registration: Option<Registration>,
     pub credential: Option<Credential>,
+    /// Kept through a sign-out, as the sign-in is kept when this is removed.
+    #[serde(default)]
+    pub api_key: Option<ApiKey>,
+    #[serde(default)]
+    pub choice: Choice,
 }
 
 /// The exclusive lock every read-renew-write of the store holds. Released
@@ -162,7 +168,7 @@ pub fn load(lock: &StoreLock) -> Result<Stored, OpenaiError> {
 
 /// Write the record. An empty one removes it.
 pub fn save(lock: &StoreLock, stored: &Stored) -> Result<(), OpenaiError> {
-    if stored.registration.is_none() && stored.credential.is_none() {
+    if stored.registration.is_none() && stored.credential.is_none() && stored.api_key.is_none() {
         return match fs::remove_file(&lock.path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

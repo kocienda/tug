@@ -212,7 +212,14 @@ const ROUTE_COUNT: usize = 43;
 ///
 /// At 227: `set-session-engine` moves the focused session onto another
 /// engine, which respawns it, so like `configure-tug` it stays a diagnostic.
-const NAMEABLE_ACTION_COUNT: usize = 227;
+///
+/// At 230: `openai_add_key`, `openai_remove_key` and `openai_choose_account`
+/// change what a Codex session spends, which is a person's to do and never a
+/// script's, so none joins the vocabulary.
+///
+/// At 231: `openai_account_result` is tugcast's answer to those three, and
+/// does not join it either.
+const NAMEABLE_ACTION_COUNT: usize = 231;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

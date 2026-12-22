@@ -1,12 +1,18 @@
 /**
  * The OpenAI auth store's sign-in outcome: a press from this page waits on the
  * browser, the answer settles it, and only the sign-in this page started can
- * owe OpenAI's one-time notice ([B23]).
+ * owe OpenAI's one-time notice ([B23]). Then the changes to the accounts: a
+ * key passes through and is never kept, and only the page that asked for a
+ * change reads the answer to it.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
+  ACCOUNT_NOT_CONNECTED,
+  ADD_KEY_CONNECTION_LOST,
+  ADD_KEY_DEADLINE_PASSED,
+  applyOpenaiAccountPayload,
   applyOpenaiAuthPayload,
   openaiAuthStore,
   SIGN_IN_CONNECTION_LOST,
@@ -206,5 +212,129 @@ describe("the sign-in never strands its row", () => {
     expect(s.signingIn).toBe(false);
     expect(s.signInAlreadyOpen).toBe(false);
     expect(s.signedIn).toBe(true);
+  });
+});
+
+describe("the API key and the choice of account", () => {
+  const KEY = "sk-test-0123456789abcdwxyz";
+  const onKey = { signedIn: false, reason: "signed_out", account: "key", keyLastFour: "wxyz" };
+
+  /** A connection that also keeps what each frame carried. */
+  function recording() {
+    const frames: { action: string; params?: Record<string, unknown> }[] = [];
+    const base = fakeConnection();
+    return Object.assign(base, {
+      frames,
+      trySendControlFrame(action: string, params?: Record<string, unknown>) {
+        frames.push({ action, params });
+        return true;
+      },
+    });
+  }
+
+  test("a status read says which account is in use, and what is stored", () => {
+    applyOpenaiAuthPayload({ ...onKey, environmentKey: true });
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({
+      account: "key",
+      keyLastFour: "wxyz",
+      environmentKey: true,
+      signedIn: false,
+    });
+    applyOpenaiAuthPayload({ signedIn: true, account: "plan", keyLastFour: null, environmentKey: false });
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({ account: "plan", keyLastFour: null, environmentKey: false });
+  });
+
+  test("a key is sent once and never kept, and the row waits until it is named", () => {
+    const connection = recording();
+    expect(openaiAuthStore.requestAddKey(connection, KEY)).toBe(true);
+    expect(connection.frames).toEqual([{ action: "openai_add_key", params: { key: KEY } }]);
+    expect(openaiAuthStore.getSnapshot().addingKey).toBe(true);
+    expect(JSON.stringify(openaiAuthStore.getSnapshot())).not.toContain(KEY);
+    // A status another page asked for does not end the wait.
+    applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out" });
+    expect(openaiAuthStore.getSnapshot().addingKey).toBe(true);
+    applyOpenaiAccountPayload({ request: "add_key", ok: true });
+    expect(openaiAuthStore.getSnapshot().addingKey).toBe(true);
+    applyOpenaiAuthPayload(onKey);
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({
+      addingKey: false,
+      keyLastFour: "wxyz",
+      keyUnchecked: false,
+      accountError: null,
+    });
+    expect(connection.watchers).toBe(0);
+    expect(JSON.stringify(openaiAuthStore.getSnapshot())).not.toContain(KEY);
+  });
+
+  test("a key OpenAI refuses, and text that is no key, each say so", () => {
+    for (const [code, message] of [
+      ["key_refused", "OpenAI didn’t accept that key, so it wasn’t added."],
+      ["not_a_key", "That isn’t an OpenAI API key."],
+    ] as const) {
+      const connection = recording();
+      openaiAuthStore.requestAddKey(connection, KEY);
+      applyOpenaiAccountPayload({ request: "add_key", ok: false, code, error: "raw" });
+      expect(openaiAuthStore.getSnapshot()).toMatchObject({
+        addingKey: false,
+        accountError: { request: "add_key", message },
+      });
+      expect(connection.watchers).toBe(0);
+      // The status that follows leaves the refusal standing.
+      applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out" });
+      expect(openaiAuthStore.getSnapshot().accountError?.message).toBe(message);
+    }
+  });
+
+  test("a key stored unchecked says so until it is gone", () => {
+    openaiAuthStore.requestAddKey(recording(), KEY);
+    applyOpenaiAccountPayload({ request: "add_key", ok: true, unchecked: "OpenAI answered HTTP 403" });
+    applyOpenaiAuthPayload(onKey);
+    expect(openaiAuthStore.getSnapshot().keyUnchecked).toBe(true);
+    applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out" });
+    expect(openaiAuthStore.getSnapshot().keyUnchecked).toBe(false);
+  });
+
+  test("a wait on a key ends with the connection, or at its deadline", async () => {
+    const dropped = recording();
+    openaiAuthStore.requestAddKey(dropped, KEY);
+    dropped.drop();
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({
+      addingKey: false,
+      accountError: { message: ADD_KEY_CONNECTION_LOST },
+    });
+    openaiAuthStore.requestAddKey(recording(), KEY, 0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({
+      addingKey: false,
+      accountError: { message: ADD_KEY_DEADLINE_PASSED },
+    });
+  });
+
+  test("choosing and removing ask tugcast, and change nothing here themselves", () => {
+    applyOpenaiAuthPayload({ signedIn: true, account: "plan", keyLastFour: "wxyz" });
+    const connection = recording();
+    openaiAuthStore.chooseAccount(connection, "key");
+    openaiAuthStore.removeKey(connection);
+    expect(connection.frames).toEqual([
+      { action: "openai_choose_account", params: { account: "key" } },
+      { action: "openai_remove_key", params: undefined },
+    ]);
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({ account: "plan", keyLastFour: "wxyz" });
+  });
+
+  test("a press with no connection says so, and the key did not go", () => {
+    expect(openaiAuthStore.requestAddKey(null, KEY)).toBe(false);
+    expect(openaiAuthStore.getSnapshot()).toMatchObject({
+      addingKey: false,
+      accountError: { request: "add_key", message: ACCOUNT_NOT_CONNECTED },
+    });
+  });
+
+  test("another page's refusal is not this page's", () => {
+    applyOpenaiAccountPayload({ request: "add_key", ok: false, code: "key_refused" });
+    expect(openaiAuthStore.getSnapshot().accountError).toBeNull();
+    openaiAuthStore.removeKey(recording());
+    applyOpenaiAccountPayload({ request: "choose", ok: false, code: "no_key" });
+    expect(openaiAuthStore.getSnapshot().accountError).toBeNull();
   });
 });

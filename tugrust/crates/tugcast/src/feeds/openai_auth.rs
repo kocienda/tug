@@ -1,4 +1,5 @@
-//! The ChatGPT sign-in and the Codex CLI, as tugcast asks about them.
+//! The ChatGPT sign-in, the OpenAI API key and the Codex CLI, as tugcast asks
+//! about them.
 //!
 //! The sign-in is `tugopenai`'s: one store and one lock, shared with
 //! `tugtool openai`, so a refresh made here and one made there never
@@ -10,17 +11,23 @@
 //! `claude` is, asked its version, and held to the floor in
 //! `capabilities-codex/FLOOR`.
 //!
-//! Nothing here logs a token, and no value that leaves this module for the
-//! deck carries one.
+//! Nothing here logs a token or a key, and no value that leaves this module
+//! for the deck carries one: of a key, a surface is told the last four
+//! characters.
 
 use parking_lot::{Mutex, MutexGuard};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::watch;
 use tugcore::instance::Paths;
-use tugopenai::{SignInCancel, SignInOptions, SignInPrompt};
+use tugopenai::{Account, AccountCredential, SignInCancel, SignInOptions, SignInPrompt};
 use tugopenai_core::stream::Model;
 
 use super::agent_bridge::Readiness;
@@ -35,11 +42,16 @@ pub const CODEX_LATEST: &str =
 /// for.
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long Codex may take to start and list its models.
+const CATALOG_TIMEOUT: Duration = Duration::from_secs(10);
+
 // ---------------------------------------------------------------------------
 // The sign-in
 // ---------------------------------------------------------------------------
 
-/// The sign-in as the deck is told of it. It never carries a token.
+/// The accounts as the deck is told of them. It never carries a token or a
+/// key. `signed_in`, `reason` and `email` are the ChatGPT sign-in's alone;
+/// `account` is what a Codex session runs on.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AuthStatus {
     /// `None` when the store could not be read, so the state is unknown.
@@ -50,6 +62,10 @@ pub struct AuthStatus {
     /// The plan's name. The store does not hold one, so this is `None` until
     /// something that knows it fills it in.
     pub plan_type: Option<String>,
+    /// The account in use, `None` when the chosen one cannot be.
+    pub account: Option<Account>,
+    /// The end of the stored API key, when there is one.
+    pub key_last_four: Option<String>,
 }
 
 fn status_from(read: Result<tugopenai::Status, tugopenai::OpenaiError>) -> AuthStatus {
@@ -62,27 +78,42 @@ fn status_from(read: Result<tugopenai::Status, tugopenai::OpenaiError>) -> AuthS
                 ..AuthStatus::default()
             }
         }
-        Ok(status) if !status.signed_in => AuthStatus {
-            signed_in: Some(false),
-            reason: Some("signed_out"),
-            ..AuthStatus::default()
-        },
-        // A sign-in without the plan scope is an identity and nothing more:
-        // it is told as not signed in, with the reason that says why.
-        Ok(status) if !status.plan_usage => AuthStatus {
-            signed_in: Some(false),
-            reason: Some("no_plan_usage"),
-            email: status.email,
-            plan_type: None,
-        },
-        Ok(status) => AuthStatus {
-            signed_in: Some(true),
-            reason: None,
-            email: status.email,
-            plan_type: None,
-        },
+        Ok(status) => {
+            // A sign-in without the plan scope is an identity and nothing
+            // more: it is told as not signed in, with the reason why.
+            let reason = match (status.signed_in, status.plan_usage) {
+                (false, _) => Some("signed_out"),
+                (true, false) => Some("no_plan_usage"),
+                (true, true) => None,
+            };
+            AuthStatus {
+                signed_in: Some(reason.is_none()),
+                reason,
+                email: status.email,
+                plan_type: None,
+                account: status.in_use,
+                key_last_four: status.key_last_four,
+            }
+        }
     }
 }
+
+/// An account's name on the wire, to the deck and to tugcode.
+pub fn account_wire(account: Account) -> &'static str {
+    match account {
+        Account::Plan => "plan",
+        Account::Key => "key",
+    }
+}
+
+fn account_from_wire(name: &str) -> Option<Account> {
+    [Account::Plan, Account::Key]
+        .into_iter()
+        .find(|account| account_wire(*account) == name)
+}
+
+/// The variable other tools read an OpenAI key from. Tug never does.
+pub const OPENAI_API_KEY_ENV: &str = "OPENAI_API_KEY";
 
 /// Whether there is a sign-in. No network, and nothing is renewed. Blocking.
 pub fn status() -> AuthStatus {
@@ -99,6 +130,10 @@ pub fn auth_result_body(status: &AuthStatus) -> Value {
         "reason": status.reason,
         "email": status.email,
         "planType": status.plan_type,
+        "account": status.account.map(account_wire),
+        "keyLastFour": status.key_last_four,
+        // Set for other work: the deck says that Tug does not use it.
+        "environmentKey": std::env::var_os(OPENAI_API_KEY_ENV).is_some_and(|v| !v.is_empty()),
     })
 }
 
@@ -216,6 +251,7 @@ pub fn sign_in() -> Option<SignInOutcome> {
         ..SignInOptions::default()
     };
     let outcome = tugopenai::sign_in(&paths, options, &mut open);
+    announce_in_use(&paths);
     Some(match outcome {
         Ok(signed_in) => SignInOutcome {
             status: status(),
@@ -262,9 +298,124 @@ pub fn cancel_sign_in() -> bool {
 /// Sign out. `Ok(revoked)`: whether OpenAI confirmed the session is revoked;
 /// the tokens leave this Mac either way. Blocking.
 pub fn sign_out() -> Result<bool, String> {
-    tugopenai::sign_out(&Paths::from_env())
+    let paths = Paths::from_env();
+    let outcome = tugopenai::sign_out(&paths)
         .map(|out| out.revoked)
-        .map_err(|e| e.message)
+        .map_err(|e| e.message);
+    announce_in_use(&paths);
+    outcome
+}
+
+/// What Codex sessions run on, as something to compare: the plan, or one key
+/// by its fingerprint, so a key replaced by another reads as a change and no
+/// copy of either is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InUse {
+    Plan,
+    Key(u64),
+}
+
+impl InUse {
+    fn key(secret: &str) -> Self {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hasher = DefaultHasher::new();
+        secret.hash(&mut hasher);
+        Self::Key(hasher.finish())
+    }
+}
+
+/// Told after every change the user makes to the accounts in this Tug. The
+/// value is what the change left in use.
+static IN_USE: LazyLock<watch::Sender<Option<InUse>>> = LazyLock::new(|| watch::Sender::new(None));
+
+/// Hear of each change from now on. The value held before the first one says
+/// nothing: only a change is news.
+pub fn account_changes() -> watch::Receiver<Option<InUse>> {
+    IN_USE.subscribe()
+}
+
+/// Tell running sessions what a change left in use. A store that cannot be
+/// read is no news: the sessions stay as they are.
+fn announce_in_use(paths: &Paths) {
+    match tugopenai::in_use(paths) {
+        Ok(in_use) => {
+            IN_USE.send_replace(in_use.map(|in_use| match in_use {
+                tugopenai::InUse::Plan => InUse::Plan,
+                tugopenai::InUse::Key(key) => InUse::key(key.secret()),
+            }));
+        }
+        Err(e) => {
+            tracing::warn!(code = e.code, error = %e.message, "the openai account in use could not be read");
+        }
+    }
+}
+
+/// A change to the accounts the deck asked for.
+///
+/// It has no `Debug`, because adding a key carries one.
+pub enum AccountRequest {
+    AddKey(String),
+    RemoveKey,
+    Choose(Account),
+}
+
+impl AccountRequest {
+    /// Read `openai_add_key`'s payload, `{key}`.
+    pub fn add_key(payload: &[u8]) -> Option<Self> {
+        #[derive(serde::Deserialize)]
+        struct Payload {
+            key: String,
+        }
+        serde_json::from_slice::<Payload>(payload)
+            .ok()
+            .map(|p| Self::AddKey(p.key))
+    }
+
+    /// Read `openai_choose_account`'s payload, `{account: "plan" | "key"}`.
+    pub fn choose(payload: &[u8]) -> Option<Self> {
+        let payload: Value = serde_json::from_slice(payload).ok()?;
+        account_from_wire(payload.get("account")?.as_str()?).map(Self::Choose)
+    }
+
+    fn wire(&self) -> &'static str {
+        match self {
+            Self::AddKey(_) => "add_key",
+            Self::RemoveKey => "remove_key",
+            Self::Choose(_) => "choose",
+        }
+    }
+}
+
+/// Make the change, and return the `openai_account_result` body that answers
+/// it: `ok`, and `code` with `error` when it was refused, or `unchecked` when
+/// a key was stored that OpenAI could not be asked about. Blocking, with one
+/// network call for a key.
+pub fn change_account(request: AccountRequest) -> Value {
+    let paths = Paths::from_env();
+    let mut body = json!({
+        "action": "openai_account_result",
+        "request": request.wire(),
+        "ok": true,
+    });
+    let outcome = match request {
+        AccountRequest::AddKey(key) => tugopenai::add_key(&paths, &key).map(|a| a.unchecked),
+        AccountRequest::RemoveKey => tugopenai::remove_key(&paths).map(|_| None),
+        AccountRequest::Choose(account) => {
+            tugopenai::choose_account(&paths, account).map(|()| None)
+        }
+    };
+    announce_in_use(&paths);
+    match outcome {
+        Ok(None) => {}
+        Ok(Some(why)) => body["unchecked"] = json!(why),
+        Err(e) => {
+            tracing::warn!(code = e.code, error = %e.message, "openai account change refused");
+            body["ok"] = json!(false);
+            body["code"] = json!(e.code);
+            body["error"] = json!(e.message);
+        }
+    }
+    body
 }
 
 /// The listed models as the deck's model settings read them: the id as
@@ -290,49 +441,233 @@ pub fn capability_models(models: &[Model]) -> Vec<Value> {
         .collect()
 }
 
-/// The account's listed models. One network call, and a refresh first when
-/// the access token is spent. Blocking.
-pub fn models() -> Result<Vec<Value>, String> {
-    tugopenai::models(&Paths::from_env())
-        .map(|models| capability_models(&models))
-        .map_err(|e| e.message)
+/// Work whose one answer reaches everybody who asked. A request that arrives
+/// while a run is under way is answered by the next run, which every other
+/// request waiting then shares: a run always starts after the request it
+/// answers, so none is answered from before a change it was made for.
+struct SharedRun {
+    asked: AtomicU64,
+    /// The newest request a run has started for, held while one runs.
+    covered: tokio::sync::Mutex<u64>,
 }
 
-/// An access token for one Codex process, and when it stops working. Its
-/// `Debug` shows no token.
+impl SharedRun {
+    const fn new() -> Self {
+        Self {
+            asked: AtomicU64::new(0),
+            covered: tokio::sync::Mutex::const_new(0),
+        }
+    }
+
+    /// `None` when a run started for another request has answered this one.
+    async fn run<T>(&self, work: impl Future<Output = T>) -> Option<T> {
+        let request = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut covered = self.covered.lock().await;
+        if *covered >= request {
+            return None;
+        }
+        *covered = self.asked.load(Ordering::SeqCst);
+        Some(work.await)
+    }
+}
+
+static MODEL_LISTING: SharedRun = SharedRun::new();
+
+/// [`models`] for an answer that is broadcast. Every page that connects sets
+/// off a request, and on a key each listing starts a Codex, so a launch's
+/// requests share theirs. `None` when another request's answer serves.
+pub async fn models_for_broadcast() -> Option<Result<Vec<Value>, String>> {
+    MODEL_LISTING.run(models()).await
+}
+
+/// The models of the account in use. On the plan OpenAI's list says it all.
+/// On a key it is ids alone, so the names and reasoning levels are Codex's,
+/// and a model is offered when both lists hold it.
+async fn models() -> Result<Vec<Value>, String> {
+    enum Listed {
+        Plan(Vec<Model>),
+        Key(Vec<String>),
+    }
+    let listed = tokio::task::spawn_blocking(|| {
+        let paths = Paths::from_env();
+        match tugopenai::account_credential(&paths)? {
+            AccountCredential::Plan(_) => tugopenai::models(&paths).map(Listed::Plan),
+            AccountCredential::Key(key) => tugopenai::key_model_ids(&key).map(Listed::Key),
+        }
+    })
+    .await
+    .map_err(|e| format!("the model list could not be read: {e}"))?
+    .map_err(|e| e.message)?;
+    match listed {
+        Listed::Plan(models) => Ok(capability_models(&models)),
+        Listed::Key(ids) => {
+            let catalog = tokio::time::timeout(CATALOG_TIMEOUT, codex_model_list())
+                .await
+                .map_err(|_| "Codex did not list its models in time".to_string())??;
+            Ok(capability_models(&key_models(&catalog, &ids)))
+        }
+    }
+}
+
+/// The models of Codex's `model/list` answer that `ids` holds, in Codex's
+/// order, with what it hides left out.
+fn key_models(catalog: &Value, ids: &[String]) -> Vec<Model> {
+    let text = |entry: &Value, field: &str| entry[field].as_str().map(str::to_string);
+    catalog["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["hidden"] != true)
+        .filter_map(|m| {
+            let slug = text(m, "model").or_else(|| text(m, "id"))?;
+            ids.contains(&slug).then(|| Model {
+                slug,
+                display_name: text(m, "displayName"),
+                visibility: None,
+                description: text(m, "description"),
+                reasoning_levels: m["supportedReasoningEfforts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|level| text(level, "reasoningEffort"))
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// Codex's `model/list`, from an app-server started for the question in a
+/// home that is thrown away. It is given no credential: the catalog does not
+/// depend on one, so the key goes nowhere it is not needed.
+async fn codex_model_list() -> Result<Value, String> {
+    let failed = |what: &str| format!("Codex could not list its models: {what}");
+    let home = tempfile::tempdir().map_err(|e| failed(&e.to_string()))?;
+    let mut child = tokio::process::Command::new(codex_executable())
+        .args(["app-server", "--listen", "stdio://"])
+        .current_dir(home.path())
+        .env("CODEX_HOME", home.path())
+        .env_remove(OPENAI_API_KEY_ENV)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| failed(&e.to_string()))?;
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        return Err(failed("it has no standard streams"));
+    };
+    let asked = [
+        json!({"id": 1, "method": "initialize", "params": {
+            "clientInfo": {"name": "tug", "title": "Tug", "version": "1"},
+        }}),
+        json!({"method": "initialized"}),
+        json!({"id": 2, "method": "model/list", "params": {}}),
+    ];
+    let asked: String = asked.iter().map(|m| format!("{m}\n")).collect();
+    stdin
+        .write_all(asked.as_bytes())
+        .await
+        .map_err(|e| failed(&e.to_string()))?;
+    let mut lines = BufReader::new(stdout).lines();
+    let answer = loop {
+        match lines.next_line().await {
+            Ok(Some(line)) => {
+                let message: Value = serde_json::from_str(&line).unwrap_or_default();
+                if message["id"] == 2 && message.get("method").is_none() {
+                    break message
+                        .get("result")
+                        .cloned()
+                        .ok_or_else(|| failed("it refused"));
+                }
+            }
+            Ok(None) => break Err(failed("it exited")),
+            Err(e) => break Err(failed(&e.to_string())),
+        }
+    };
+    // Gone before its home is.
+    let _ = child.kill().await;
+    answer
+}
+
+/// What one Codex process spends: the plan's token and when it stops
+/// working, or an API key, which does not. Its `Debug` shows neither secret.
 #[derive(Clone, PartialEq, Eq)]
-pub struct OpenaiToken {
-    pub access_token: String,
-    /// Unix seconds at which the token expires.
-    pub expires_at: i64,
+pub struct OpenaiCredential {
+    account: Account,
+    secret: String,
+    expires_at: Option<i64>,
 }
 
-impl std::fmt::Debug for OpenaiToken {
+impl OpenaiCredential {
+    /// The plan's access token, which stops working at `expires_at`, in unix
+    /// seconds.
+    pub fn plan(access_token: String, expires_at: i64) -> Self {
+        Self {
+            account: Account::Plan,
+            secret: access_token,
+            expires_at: Some(expires_at),
+        }
+    }
+
+    pub fn key(key: String) -> Self {
+        Self {
+            account: Account::Key,
+            secret: key,
+            expires_at: None,
+        }
+    }
+
+    pub fn account(&self) -> Account {
+        self.account
+    }
+
+    /// This credential's account, to compare with a change's.
+    pub fn in_use(&self) -> InUse {
+        match self.account {
+            Account::Plan => InUse::Plan,
+            Account::Key => InUse::key(&self.secret),
+        }
+    }
+
+    /// The bearer itself, for the child's environment and nothing else.
+    pub fn secret(&self) -> &str {
+        &self.secret
+    }
+
+    pub fn expires_at(&self) -> Option<i64> {
+        self.expires_at
+    }
+}
+
+impl std::fmt::Debug for OpenaiCredential {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenaiToken")
+        f.debug_struct("OpenaiCredential")
+            .field("account", &self.account)
             .field("expires_at", &self.expires_at)
             .finish_non_exhaustive()
     }
 }
 
-/// The token a Codex process is started with, renewed first when it is
-/// spent, or the reason no Codex session can start. A version probe that
-/// did not answer does not stand in the way: the spawn finds out.
-pub async fn fresh_token() -> Result<OpenaiToken, Readiness> {
+/// What a Codex process is started with, from the account in use: a plan's
+/// token, renewed first when it is spent, or the key. Otherwise the reason no
+/// Codex session can start. A version probe that did not answer does not
+/// stand in the way: the spawn finds out.
+pub async fn spawn_credential() -> Result<OpenaiCredential, Readiness> {
     match codex_readiness().await {
         Readiness::Ready | Readiness::Unknown => {}
         other => return Err(other),
     }
     let fetched =
-        tokio::task::spawn_blocking(|| tugopenai::fresh_credential(&Paths::from_env())).await;
+        tokio::task::spawn_blocking(|| tugopenai::account_credential(&Paths::from_env())).await;
     match fetched {
-        Ok(Ok(credential)) => Ok(OpenaiToken {
-            expires_at: credential.expires_at(),
-            access_token: credential.access_token,
-        }),
+        Ok(Ok(AccountCredential::Plan(credential))) => {
+            let expires_at = credential.expires_at();
+            Ok(OpenaiCredential::plan(credential.access_token, expires_at))
+        }
+        Ok(Ok(AccountCredential::Key(key))) => Ok(OpenaiCredential::key(key.secret().to_string())),
         Ok(Err(e)) if matches!(e.code, "signed_out" | "no_plan_usage") => Err(Readiness::SignedOut),
         Ok(Err(e)) => {
-            tracing::warn!(code = e.code, error = %e.message, "openai token unavailable");
+            tracing::warn!(code = e.code, error = %e.message, "openai credential unavailable");
             Err(Readiness::Unknown)
         }
         Err(_) => Err(Readiness::Unknown),
@@ -417,8 +752,9 @@ fn version_triple(version: &str) -> Option<(u64, u64, u64)> {
 }
 
 /// Whether a Codex session can start, from what the version probe and the
-/// store answered. An install problem is told before a sign-in one, since
-/// signing in does not help a machine with no Codex.
+/// store answered. An install problem is told before an account one, since
+/// signing in does not help a machine with no Codex. An account that is held
+/// and not in use does not count: only the user moves a session onto it.
 pub fn readiness_from(version: &CodexVersion, auth: &AuthStatus) -> Readiness {
     match version {
         CodexVersion::Missing => return Readiness::Missing,
@@ -435,11 +771,11 @@ pub fn readiness_from(version: &CodexVersion, auth: &AuthStatus) -> Readiness {
         }
         CodexVersion::Unreadable => {}
     }
-    match auth.signed_in {
-        Some(false) => Readiness::SignedOut,
-        None => Readiness::Unknown,
-        Some(true) if *version == CodexVersion::Unreadable => Readiness::Unknown,
-        Some(true) => Readiness::Ready,
+    match (auth.signed_in, auth.account) {
+        (None, _) => Readiness::Unknown,
+        (Some(_), None) => Readiness::SignedOut,
+        _ if *version == CodexVersion::Unreadable => Readiness::Unknown,
+        _ => Readiness::Ready,
     }
 }
 
@@ -478,6 +814,7 @@ mod tests {
     fn signed_in() -> AuthStatus {
         AuthStatus {
             signed_in: Some(true),
+            account: Some(Account::Plan),
             ..AuthStatus::default()
         }
     }
@@ -575,6 +912,7 @@ mod tests {
             plan_usage: false,
             email: Some("someone@example.com".to_string()),
             expires_at: Some(10),
+            ..tugopenai::Status::default()
         }));
         assert_eq!(status.signed_in, Some(false));
         assert_eq!(status.reason, Some("no_plan_usage"));
@@ -582,6 +920,105 @@ mod tests {
             readiness_from(&installed("0.179.0"), &status),
             Readiness::SignedOut
         );
+    }
+
+    #[test]
+    fn openai_readiness_follows_the_account_in_use_and_not_the_one_held() {
+        let read = |plan: bool, in_use: Option<Account>| {
+            readiness_from(
+                &installed("0.179.0"),
+                &status_from(Ok(tugopenai::Status {
+                    signed_in: plan,
+                    plan_usage: plan,
+                    in_use,
+                    key_last_four: Some("wxyz".to_string()),
+                    ..tugopenai::Status::default()
+                })),
+            )
+        };
+        assert_eq!(read(false, Some(Account::Key)), Readiness::Ready);
+        // A key is stored, and the plan that was in use has ended.
+        assert_eq!(read(false, None), Readiness::SignedOut);
+        // A plan is signed in, and the key that was in use was removed.
+        assert_eq!(read(true, None), Readiness::SignedOut);
+    }
+
+    #[test]
+    fn openai_a_credential_shows_neither_secret_and_a_key_has_no_expiry() {
+        let key = OpenaiCredential::key("sk-secret-key".to_string());
+        assert_eq!(key.expires_at(), None);
+        let plan = OpenaiCredential::plan("secret-token".to_string(), 1_800_000_000);
+        let shown = format!("{key:?} {plan:?}");
+        assert!(!shown.contains("secret"), "{shown}");
+        assert!(
+            shown.contains("Key") && shown.contains("1800000000"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn openai_account_requests_are_read_from_their_payloads() {
+        assert!(matches!(
+            AccountRequest::add_key(br#"{"action":"openai_add_key","key":"sk-1"}"#),
+            Some(AccountRequest::AddKey(k)) if k == "sk-1"
+        ));
+        assert!(AccountRequest::add_key(br#"{"key":7}"#).is_none());
+        assert!(matches!(
+            AccountRequest::choose(br#"{"account":"key"}"#),
+            Some(AccountRequest::Choose(Account::Key))
+        ));
+        assert!(AccountRequest::choose(br#"{"account":"other"}"#).is_none());
+    }
+
+    #[test]
+    fn openai_a_key_is_chosen_and_removed_and_no_answer_or_status_carries_it() {
+        const KEY: &str = "sk-test-0123456789-wxyz";
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("credential.json");
+        // SAFETY: nextest runs each test in its own process, so no other
+        // thread reads the environment while it is set.
+        unsafe {
+            std::env::set_var("TUG_DATA_DIR", dir.path());
+            std::env::set_var("TUG_OPENAI_CREDENTIAL_FILE", &file);
+            std::env::set_var(OPENAI_API_KEY_ENV, "sk-exported-for-other-work");
+        }
+        let refused = change_account(AccountRequest::Choose(Account::Key));
+        assert_eq!(refused["ok"], false);
+        assert_eq!(refused["code"], "no_key");
+        // Text that is no key is refused before OpenAI is asked.
+        let refused = change_account(AccountRequest::AddKey("sk-short".to_string()));
+        assert_eq!(refused["request"], "add_key");
+        assert_eq!(refused["code"], "not_a_key");
+        assert!(!refused.to_string().contains("sk-short"));
+
+        // Stored, and in use by nothing until it is chosen.
+        std::fs::write(&file, json!({"api_key": KEY}).to_string()).unwrap();
+        let held = auth_result_body(&status());
+        assert_eq!(held["account"], Value::Null);
+        assert_eq!(held["keyLastFour"], "wxyz");
+        assert_eq!(held["environmentKey"], true);
+
+        assert_eq!(
+            change_account(AccountRequest::Choose(Account::Key))["ok"],
+            true
+        );
+        let chosen = auth_result_body(&status());
+        assert_eq!(chosen["account"], "key");
+        assert_eq!(chosen["signedIn"], false);
+        assert!(!chosen.to_string().contains("sk-"), "{chosen}");
+
+        // Running sessions hear of the choice as the credential they would
+        // be started with, and of the removal as nothing in use.
+        let mut changes = account_changes();
+        let told = *changes.borrow_and_update();
+        assert!(told == Some(OpenaiCredential::key(KEY.to_string()).in_use()));
+        assert!(told != Some(OpenaiCredential::key("sk-another-key".to_string()).in_use()));
+        assert_eq!(change_account(AccountRequest::RemoveKey)["ok"], true);
+        assert!(changes.has_changed().unwrap());
+        assert!(changes.borrow_and_update().is_none());
+        let removed = auth_result_body(&status());
+        assert_eq!(removed["account"], Value::Null);
+        assert_eq!(removed["keyLastFour"], Value::Null);
     }
 
     #[test]
@@ -628,6 +1065,68 @@ mod tests {
                 json!({"value": "plain", "displayName": "plain"}),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn openai_requests_that_arrive_during_a_listing_share_the_next_one() {
+        let shared = SharedRun::new();
+        let runs = AtomicU64::new(0);
+        let ask = || {
+            shared.run(async {
+                tokio::task::yield_now().await;
+                runs.fetch_add(1, Ordering::SeqCst)
+            })
+        };
+        let (first, second, third, fourth) = tokio::join!(ask(), ask(), ask(), ask());
+        assert_eq!(
+            [first, second, third, fourth],
+            [Some(0), Some(1), None, None]
+        );
+        // One asked for after they are done is a listing of its own.
+        assert_eq!(ask().await, Some(2));
+    }
+
+    /// The answer Codex gave `method` in one probe of the capture.
+    fn recorded_answer(probe: &str, method: &str) -> Value {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../capabilities-codex")
+            .join(CODEX_LATEST)
+            .join("traffic.jsonl");
+        let text = std::fs::read_to_string(path).unwrap();
+        let lines: Vec<Value> = text
+            .lines()
+            .filter(|line| line.contains(probe))
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let id = &lines
+            .iter()
+            .find(|l| l["dir"] == "send" && l["msg"]["method"] == method)
+            .unwrap()["msg"]["id"];
+        lines
+            .iter()
+            .find(|l| l["dir"] == "recv" && &l["msg"]["id"] == id)
+            .unwrap()["msg"]["result"]
+            .clone()
+    }
+
+    #[test]
+    fn openai_models_on_a_key_are_the_ones_both_lists_hold() {
+        let catalog = recorded_answer("key-models", "model/list");
+        // `codex-auto-review` is hidden, and OpenAI's list has models that
+        // are not for Codex at all.
+        let ids = ["gpt-5.5", "gpt-6.3-astra", "codex-auto-review", "whisper-1"].map(String::from);
+        let models = capability_models(&key_models(&catalog, &ids));
+        let values: Vec<_> = models
+            .iter()
+            .map(|m| m["value"].as_str().unwrap())
+            .collect();
+        assert_eq!(values, ["gpt-6.3-astra", "gpt-5.5"]);
+        assert_eq!(models[1]["displayName"], "GPT-5.5");
+        assert_eq!(
+            models[1]["supportedEffortLevels"],
+            json!(["low", "medium", "high", "xhigh"])
+        );
+        assert!(key_models(&json!({}), &ids).is_empty());
     }
 
     #[test]

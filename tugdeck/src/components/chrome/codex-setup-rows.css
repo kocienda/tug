@@ -24,3 +24,16 @@
   -webkit-user-select: text;
   cursor: text;
 }
+
+/* A second line under the detail, on a line of its own. */
+.codex-setup-note {
+  display: block;
+}
+
+/* The key's field and its Add button, in the row's trailing slot. */
+.codex-key-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  width: 240px;
+}

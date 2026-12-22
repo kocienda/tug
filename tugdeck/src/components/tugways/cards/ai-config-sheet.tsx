@@ -62,10 +62,10 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
-import { engineOnChatgptPlan, type ReadableMetadataStore } from "@/lib/session-metadata-store";
+import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
-import { ChatgptPlanLine } from "@/components/chrome/chatgpt-plan";
+import { OpenaiAccountLine } from "@/components/chrome/chatgpt-plan";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   AI_CONFIG_ROW_COUNT,
@@ -244,9 +244,6 @@ export function useAiConfigSheet({
         readModelCatalog(sessionMetadataStore.getSnapshot().engine),
         cardId === undefined ? null : persistedMode,
       );
-      // An engine on the ChatGPT plan has the sheet say so, with its Manage
-      // usage link ([B23]).
-      const onChatgptPlan = engineOnChatgptPlan(sessionMetadataStore.getSnapshot().engine);
 
       shownRef.current = true;
       void showSheet({
@@ -268,7 +265,7 @@ export function useAiConfigSheet({
             scopeNote={scopeNote}
             renderFooter={renderFooter}
             registerClose={closeRef}
-            onChatgptPlan={onChatgptPlan}
+            sessionMetadataStore={sessionMetadataStore}
             close={() => close()}
           />
         ),
@@ -313,8 +310,8 @@ interface AiConfigSheetBodyProps {
   renderFooter?: (close: () => void) => React.ReactNode;
   /** The opener's handle on this body's dismissal — see {@link useAiConfigSheet}. */
   registerClose: React.MutableRefObject<(() => void) | null>;
-  /** The session runs on a ChatGPT plan: show the plan line and its link. */
-  onChatgptPlan?: boolean;
+  /** The session, for the line naming the OpenAI account it is on ([B23]). */
+  sessionMetadataStore: ReadableMetadataStore;
   close: () => void;
 }
 
@@ -325,7 +322,7 @@ function AiConfigSheetBody({
   scopeNote,
   renderFooter,
   registerClose,
-  onChatgptPlan = false,
+  sessionMetadataStore,
   close,
 }: AiConfigSheetBodyProps): React.ReactElement {
   const baseline = sources.value;
@@ -398,7 +395,7 @@ function AiConfigSheetBody({
         focusGroup={focusGroup}
       />
 
-      {onChatgptPlan && <ChatgptPlanLine />}
+      <OpenaiAccountLine sessionMetadataStore={sessionMetadataStore} />
 
       {renderFooter !== undefined && (
         <div className="ai-config-footer">{renderFooter(close)}</div>

@@ -1,6 +1,6 @@
 /*
- * chatgpt-plan — the "Using ChatGPT plan" line, its Manage usage link, and
- * OpenAI's one-time notice. Layout only: the link is a composed ghost
+ * chatgpt-plan — the line naming a session's OpenAI account, its usage link,
+ * and OpenAI's one-time notice. Layout only: the link is a composed ghost
  * `TugPushButton` and the notice a `TugPopover`, each keeping its own tokens
  * ([L20]).
  */

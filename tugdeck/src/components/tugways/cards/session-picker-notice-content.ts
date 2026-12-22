@@ -95,8 +95,9 @@ export function noticeContent(notice: PickerNotice): NoticeContent {
         }
         case "openai_auth_required":
           return {
-            title: "You’re signed out of ChatGPT",
-            message: "Sign in with ChatGPT, then resume or start a session below.",
+            title: "Codex has no account to run on",
+            message:
+              "Sign in with ChatGPT or use an API key in Configure Tug, then resume or start a session below.",
             tone: "caution",
             icon: React.createElement(LogOut),
           };

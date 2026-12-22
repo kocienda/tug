@@ -17,11 +17,12 @@
  * supports none. Right-click keeps the value chips' copy affordance
  * (`useCopyableButton`), now covering the whole composition in one string.
  *
- * **On Codex it says whose plan it runs on.** A Codex session runs on the
- * user's ChatGPT plan, and OpenAI's guidelines ask that it be labelled so
- * ([B23]): the caption reads "Using ChatGPT plan" in place of "AI Model
- * Settings", and the sheet the chip opens carries the Manage usage link — a
- * link cannot ride inside the chip's own button.
+ * **On Codex it says which account it runs on.** On the user's ChatGPT plan
+ * the caption reads "Using ChatGPT plan" in place of "AI Model Settings", as
+ * OpenAI's guidelines ask ([B23]); on an API key, "Using API key". It is the
+ * account the session's process was started on, not the app-wide choice. The
+ * sheet the chip opens carries that account's usage link — a link cannot ride
+ * inside the chip's own button.
  *
  * **It sizes to what it says.** The chip is deliberately NOT width-stabilized:
  * stabilization exists to stop a row of chips from shuffling sideways when one
@@ -48,7 +49,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCopyableButton } from "@/components/tugways/use-copyable-text";
-import { engineOnChatgptPlan, type ReadableMetadataStore } from "@/lib/session-metadata-store";
+import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
@@ -61,7 +62,7 @@ import {
   resolvePermissionMode,
 } from "@/lib/permission-mode";
 import { formatAiConfigSummary } from "@/lib/ai-config";
-import { CHATGPT_PLAN_LABEL } from "@/components/chrome/configure-tug-copy";
+import { OPENAI_ACCOUNT_LABEL } from "@/components/chrome/configure-tug-copy";
 
 export interface AiChipProps {
   /**
@@ -145,7 +146,7 @@ export function AiChip({
         ? `${modelLabel} — exact model resolves on the first turn`
         : "Model not reported by the session";
 
-  const caption = engineOnChatgptPlan(snapshot.engine) ? CHATGPT_PLAN_LABEL : "AI Model Settings";
+  const caption = snapshot.account !== null ? OPENAI_ACCOUNT_LABEL[snapshot.account] : "AI Model Settings";
   const copy = useCopyableButton(`${caption}: ${value}`);
 
   return (

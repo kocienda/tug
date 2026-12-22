@@ -303,7 +303,7 @@ function lastCommittedTurnSection(turn: TurnEntry | null): InspectorSection {
       },
       {
         label: "cost.totalCostUsd",
-        value: formatUsd(turn.cost.totalCostUsd),
+        value: costText(turn.cost.totalCostUsd, turn.cost.inputTokens + turn.cost.outputTokens),
         fieldPath: "TurnEntry.cost.totalCostUsd",
       },
     ],
@@ -364,7 +364,7 @@ function sessionTotalsSection(
       },
       {
         label: "Total cost",
-        value: formatUsd(totals.totalCostUsd),
+        value: costText(totals.totalCostUsd, totals.totalInputTokens + totals.totalOutputTokens),
         fieldPath: "deriveSessionTotals(transcript).totalCostUsd",
       },
     ],
@@ -382,6 +382,14 @@ export function formatMs(ms: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m}m ${s.toString().padStart(2, "0")}s`;
+}
+
+/**
+ * A cost, or that none was reported. Tokens spent for nothing is an engine
+ * that gave no figure, as Codex does, and never a price of zero.
+ */
+export function costText(usd: number, tokens: number): string {
+  return usd === 0 && tokens > 0 ? "not reported" : formatUsd(usd);
 }
 
 export function formatUsd(value: number): string {

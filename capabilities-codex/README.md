@@ -65,6 +65,15 @@ run under the sign-in, as the recipe runs the whole capture:
 tugrust/target/debug/tugtool openai run -- bun scripts/codex-capture.ts --only stream-output
 ```
 
+The `key-*` probes run on an OpenAI API key instead, read from
+`~/.config/tug-openai-capture-key` and billed by the token. A full capture
+leaves them out when that file is absent. `key-thread-crossing` moves a thread
+between the plan and the key, so it needs the sign-in as well:
+
+```sh
+tugrust/target/debug/tugtool openai run -- bun scripts/codex-capture.ts --only key-thread-crossing
+```
+
 ## Retention
 
 Never delete an old version directory: it keeps what an older Codex did

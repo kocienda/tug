@@ -80,10 +80,12 @@ describe("the Codex home", () => {
     expect(readFileSync(join(home, "config.toml"), "utf8")).toBe(codexConfigToml());
   });
 
-  test("names the plan provider, reads the token from the environment, and keeps it from commands", () => {
+  test("names one provider for either account, reads its credential from the environment, and keeps it from commands", () => {
     const config = codexConfigToml();
     expect(config).toContain('model_provider = "openai_chatgpt_plan"');
     expect(config).toContain("[model_providers.openai_chatgpt_plan]");
+    expect(config.match(/^\[model_providers\./gm)).toHaveLength(1);
+    expect(config).toContain('name = "OpenAI account"');
     expect(config).toContain('base_url = "https://api.openai.com/v1"');
     expect(config).toContain('env_key = "ACCESS_TOKEN"');
     expect(config).toContain('wire_api = "responses"');

@@ -82,7 +82,11 @@ import { attachChangesetVerbStore } from "../lib/changeset-verb-store";
 import { attachChangesetDraftStore } from "../lib/changeset-draft-store";
 import { attachChangesetJoinStore } from "../lib/changeset-join-store";
 import { applyHostToolsOfferResultPayload, applyHostToolsResultPayload } from "../lib/host-tools-store";
-import { applyCodexVersionPayload, applyOpenaiAuthPayload } from "../lib/openai-auth-store";
+import {
+  applyCodexVersionPayload,
+  applyOpenaiAccountPayload,
+  applyOpenaiAuthPayload,
+} from "../lib/openai-auth-store";
 import { applyVersionResultPayload } from "../lib/claude-version-store";
 import { reassertOnReconnect, restorePassGate, sessionRestoreRegistry } from "../lib/session-restore";
 import { COLD_RESTORE_PAINT_HORIZON_MS } from "../lib/session-card-restore-gate";
@@ -1202,6 +1206,8 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // is the shell's to ask for; it reaches this page through tugbank.
   registerAction("codex_version_result", (payload) => applyCodexVersionPayload(payload));
   registerAction("openai_auth_result", (payload) => applyOpenaiAuthPayload(payload));
+  // Settings' Codex rows change the accounts from this page.
+  registerAction("openai_account_result", (payload) => applyOpenaiAccountPayload(payload));
   // The installed Claude Code, which Settings' Default Engine badge shows
   // beside Codex's. Settings asks for it when it mounts; a card that never
   // shows it never spawns the probe.

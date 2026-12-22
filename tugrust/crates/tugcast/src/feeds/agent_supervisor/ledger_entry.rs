@@ -188,9 +188,13 @@ pub struct LedgerEntry {
     pub holds_workspace_refcount: bool,
     /// When the token the running child was started with expires, in unix
     /// seconds. Set at each spawn of an engine that is handed one, `None`
-    /// otherwise. A child's token cannot be replaced, so this is how tugcast
-    /// knows a child is about to stop being able to answer.
+    /// otherwise, and `None` for an API key, which has no expiry. A child's
+    /// token cannot be replaced, so this is how tugcast knows a child is about
+    /// to stop being able to answer.
     pub token_expires_at: Option<i64>,
+    /// The OpenAI account the running child was started on, set at each spawn
+    /// and `None` for an engine that is handed no credential.
+    pub openai_account: Option<tugopenai::Account>,
     /// True from the moment the relay decides to restart the child for a new
     /// token until the child that replaces it sends `session_init`. While it
     /// stands the child was stopped on purpose, the next relay forwards no
@@ -613,6 +617,7 @@ impl LedgerEntry {
             holds_workspace_refcount: false,
             crash_budget,
             token_expires_at: None,
+            openai_account: None,
             planned_restart: false,
             held_for_restart: None,
             clock: Arc::new(crate::feeds::agent_bridge::SystemClock),

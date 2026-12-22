@@ -143,6 +143,9 @@ export const CONTROL_ACTIONS = [
   "openai_sign_in_cancel",
   "openai_sign_out",
   "openai_models",
+  "openai_add_key",
+  "openai_remove_key",
+  "openai_choose_account",
   "check_codex_version",
 ] as const;
 

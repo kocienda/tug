@@ -10,7 +10,7 @@
 }
 
 /* A plan limit has no reset time to state: Codex's own sentence, then the
-   Manage usage link, on one line that wraps as a unit. */
+   usage link, on one line that wraps as a unit. */
 .session-usage-limit-plan {
   display: inline-flex;
   flex-wrap: wrap;

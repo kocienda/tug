@@ -6036,9 +6036,10 @@ function handleCostUpdate(
 ): { state: CodeSessionState; effects: Effect[] } {
   // Guard against non-numeric total_cost_usd. Live Claude sends a
   // number; the golden loader's `"{{f64}}"` → `0` preprocessing also
-  // lands as a number. A string or undefined would mean a wire
-  // contract break and the frame is dropped.
-  if (typeof event.total_cost_usd !== "number") {
+  // lands as a number. `null` is a cost nobody knows, and the frame's
+  // tokens still count. A string or undefined would mean a wire contract
+  // break and the frame is dropped.
+  if (event.total_cost_usd !== null && typeof event.total_cost_usd !== "number") {
     return { state, effects: [] };
   }
 

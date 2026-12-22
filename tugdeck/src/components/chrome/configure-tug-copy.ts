@@ -8,7 +8,7 @@
 
 import type { AuthAccount } from "@/lib/auth-store";
 import { CLAUDE_CODE_FLOOR_VERSION } from "@/lib/claude-code-versions";
-import { compareDottedVersions, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
+import { compareDottedVersions, type OpenaiAccount, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
 /**
@@ -877,6 +877,15 @@ export const MANAGE_USAGE_LABEL = "Manage usage";
 /** Where {@link MANAGE_USAGE_LABEL} goes ([B23]). */
 export const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage";
 
+/** What a Codex session on an API key is labelled with. */
+export const API_KEY_LABEL = "Using API key";
+
+/** The link beside {@link API_KEY_LABEL}, and the spend-limit notice's. */
+export const API_USAGE_LABEL = "API usage";
+
+/** Where {@link API_USAGE_LABEL} goes: what the key's organization has spent. */
+export const API_USAGE_URL = "https://platform.openai.com/usage";
+
 /**
  * The install commands from Codex's README ([F34]), offered as text to run.
  * Tug never runs them: `codex` is the user's to install ([B14]).
@@ -899,6 +908,21 @@ export const OPENAI_FIRST_SIGN_IN_NOTICE = {
 /** The title of a Codex session's plan-limit notice. */
 export const CHATGPT_PLAN_LIMIT_TITLE = "ChatGPT plan limit reached";
 
+/** The title of the notice for a spend limit on a key, its project or its organization. */
+export const API_SPEND_LIMIT_TITLE = "API spend limit reached";
+
+/** What a session is labelled with on each account. */
+export const OPENAI_ACCOUNT_LABEL: Readonly<Record<OpenaiAccount, string>> = {
+  plan: CHATGPT_PLAN_LABEL,
+  key: API_KEY_LABEL,
+};
+
+/** Each account's usage page, as the link beside the label offers it. */
+export const OPENAI_USAGE_LINK: Readonly<Record<OpenaiAccount, { label: string; url: string }>> = {
+  plan: { label: MANAGE_USAGE_LABEL, url: MANAGE_USAGE_URL },
+  key: { label: API_USAGE_LABEL, url: API_USAGE_URL },
+};
+
 /**
  * Formal label for a ChatGPT plan (`plus` → "ChatGPT Plus plan"). `undefined`
  * when unknown, so the row omits it rather than saying a bare "plan".
@@ -910,7 +934,14 @@ export function chatgptPlanLabel(planType: string | null | undefined): string | 
 }
 
 /** What a Codex setup row asks of its button. */
-export type CodexRowAction = "recheck" | "sign-in" | "cancel-sign-in" | "sign-out";
+export type CodexRowAction =
+  | "recheck"
+  | "sign-in"
+  | "cancel-sign-in"
+  | "sign-out"
+  | "use-plan"
+  | "use-key"
+  | "remove-key";
 
 /** One optional Codex row's copy: the row's state, words, and buttons. */
 export interface CodexRowCopy {
@@ -922,8 +953,12 @@ export interface CodexRowCopy {
    * joined by "or".
    */
   commands?: readonly string[];
+  /** A second line under {@link detail}, true whatever the row's state. */
+  note?: string;
   cta?: { label: string; action: CodexRowAction };
   secondaryCta?: { label: string; action: CodexRowAction };
+  /** The row offers the field a key is pasted into: ready, or waiting on one. */
+  keyField?: "ready" | "waiting";
 }
 
 /**
@@ -963,8 +998,10 @@ export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy 
 /**
  * The ChatGPT sign-in row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
  * wherever it offers a sign-in; signed in, the row names the account and its
- * plan and offers Sign Out. While it waits on the browser it offers Cancel,
- * and says so when the wait is on a sign-in that was already open.
+ * plan and offers Sign Out, and Use ChatGPT Plan when sessions are not
+ * running on it. While it waits on the browser it offers Cancel, and says so
+ * when the wait is on a sign-in that was already open. An account without a
+ * usable plan is pointed at the API key.
  */
 export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   const label = "Sign in with ChatGPT";
@@ -985,10 +1022,12 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
   if (snapshot.signedIn === true) {
     const plan = chatgptPlanLabel(snapshot.planType);
     const who = snapshot.email ?? "Signed in";
+    const inUse = snapshot.account === "plan";
     return {
       status: "done",
       label: "Signed in with ChatGPT",
-      detail: plan !== undefined ? `${who} · ${plan}` : who,
+      detail: [who, plan, inUse ? undefined : "Not in use"].filter((part) => part !== undefined).join(" · "),
+      cta: inUse ? undefined : { label: "Use ChatGPT Plan", action: "use-plan" },
       secondaryCta: { label: "Sign Out", action: "sign-out" },
     };
   }
@@ -1000,6 +1039,19 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
       cta: signIn,
     };
   }
+  // Ahead of a failure with no reason of its own: a sign-in that finished on
+  // an account with no plan is one, and this is its reason.
+  if (snapshot.reason === "no_plan_usage" && snapshot.signInError === null) {
+    const onKey = snapshot.account === "key";
+    return {
+      status: onKey ? "active" : "error",
+      label,
+      detail: `This ChatGPT account has no plan that includes Codex.${
+        onKey ? "" : " You can use an API key instead."
+      }`,
+      cta: signIn,
+    };
+  }
   if (snapshot.signInFailed) {
     return {
       status: "error",
@@ -1008,18 +1060,59 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
       cta: signIn,
     };
   }
-  if (snapshot.reason === "no_plan_usage") {
-    return {
-      status: "error",
-      label,
-      detail: "This ChatGPT account has no plan that includes Codex.",
-      cta: signIn,
-    };
-  }
   return {
     status: "active",
     label,
-    detail: "Optional. Codex sessions run on your ChatGPT plan.",
+    detail:
+      snapshot.account === "key"
+        ? "Optional. Signing in moves Codex sessions to your ChatGPT plan."
+        : "Optional. Codex sessions run on your ChatGPT plan.",
     cta: signIn,
+  };
+}
+
+/** The line for an `OPENAI_API_KEY` that is set where Tug runs. */
+export const OPENAI_ENVIRONMENT_KEY_NOTE = "Tug doesn’t use the OPENAI_API_KEY in your environment.";
+
+/**
+ * The API-key row, beside the ChatGPT one: a field to paste a key into, then
+ * the key's last four characters with the choice of account and Remove. A key
+ * is billed by the token, so the row says so before one is added and while
+ * one is in use, and a stored key is used only once the user chooses it.
+ */
+export function openaiKeyRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
+  const label = "Use an OpenAI API key";
+  const note = snapshot.environmentKey ? OPENAI_ENVIRONMENT_KEY_NOTE : undefined;
+  if (!snapshot.authProbed) {
+    return { status: "busy", label, detail: "Checking for an API key…" };
+  }
+  if (snapshot.addingKey) {
+    return { status: "busy", label, detail: "Checking the key with OpenAI…", note, keyField: "waiting" };
+  }
+  const error = snapshot.accountError;
+  if (snapshot.keyLastFour === null) {
+    return error !== null
+      ? { status: "error", label, detail: error.message, note, keyField: "ready" }
+      : {
+          status: "active",
+          label,
+          detail: "Optional. Billed per token to your OpenAI account.",
+          note,
+          keyField: "ready",
+        };
+  }
+  const inUse = snapshot.account === "key";
+  const ending = `Ends in ${snapshot.keyLastFour}`;
+  const standing = inUse ? "Billed per token" : "Not in use";
+  return {
+    status: error !== null ? "error" : snapshot.account === null ? "active" : "done",
+    label: "OpenAI API key added",
+    detail:
+      error !== null
+        ? error.message
+        : `${ending} · ${standing}${snapshot.keyUnchecked ? ". Tug couldn’t check it with OpenAI." : ""}`,
+    note,
+    cta: inUse ? undefined : { label: "Use API Key", action: "use-key" },
+    secondaryCta: { label: "Remove", action: "remove-key" },
   };
 }

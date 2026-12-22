@@ -48,7 +48,7 @@ describe("a readiness-gate detail", () => {
     const title = (message: string) =>
       noticeContent({ category: "signed_out", message }).title;
     expect(title("codex_missing")).toBe("OpenAI Codex isn’t installed");
-    expect(title("openai_auth_required")).toBe("You’re signed out of ChatGPT");
+    expect(title("openai_auth_required")).toBe("Codex has no account to run on");
     expect(title("claude_missing")).toBe("Claude Code isn’t available");
     expect(title("auth_required")).toBe("You were signed out of Claude");
     const stale = noticeContent({

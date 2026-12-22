@@ -85,6 +85,8 @@ export function buildDefaultsSnapshot(
     effort,
     additionalDirectories: [],
     engine,
+    // Defaults have no process behind them, so they are on no account.
+    account: null,
     features: engineClaims(null, engine),
   };
   lastBuild = { modelSelector, permissionMode, effort, catalog, snapshot };

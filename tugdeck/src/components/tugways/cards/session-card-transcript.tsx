@@ -1844,7 +1844,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
       const path = `turn.${turnKey}.message.${message.messageKey}.text`;
       // Claude Code's own "you've hit your limit" text, standing in for a
       // reply, draws as a notice rather than prose — and so does a Codex
-      // turn refused at its ChatGPT plan's limit.
+      // turn refused at its ChatGPT plan's limit or an API key's.
       if (message.apiError !== undefined && isUsageLimitError(message.apiError.error)) {
         elements.push(
           <SessionUsageLimitNotice

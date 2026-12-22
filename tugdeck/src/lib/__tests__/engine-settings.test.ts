@@ -85,6 +85,12 @@ describe("codexAvailability", () => {
     signedIn: true,
     email: null,
     planType: null,
+    account: "plan",
+    keyLastFour: null,
+    environmentKey: false,
+    addingKey: false,
+    keyUnchecked: false,
+    accountError: null,
     authProbed: true,
     reason: null,
     signingIn: false,
@@ -108,11 +114,23 @@ describe("codexAvailability", () => {
     });
   });
 
-  test("signed out", () => {
-    expect(codexAvailability({ ...base, signedIn: false })).toEqual({
+  test("no account", () => {
+    expect(codexAvailability({ ...base, signedIn: false, account: null })).toEqual({
       available: false,
-      reason: "Sign in with ChatGPT",
+      reason: "Sign in with ChatGPT or add an API key",
     });
+  });
+
+  test("an account is here and none is chosen", () => {
+    const choose = { available: false, reason: "Choose an OpenAI account" };
+    expect(codexAvailability({ ...base, signedIn: false, account: null, keyLastFour: "wxyz" })).toEqual(choose);
+    expect(codexAvailability({ ...base, account: null })).toEqual(choose);
+  });
+
+  test("ready on a key, signed in or not", () => {
+    expect(
+      codexAvailability({ ...base, signedIn: false, account: "key", keyLastFour: "wxyz" }),
+    ).toEqual({ available: true });
   });
 
   test("ready", () => {

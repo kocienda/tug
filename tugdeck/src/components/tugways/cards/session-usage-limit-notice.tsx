@@ -16,7 +16,9 @@
  * A Codex session refused at its ChatGPT plan's limit is tagged
  * `usageLimitExceeded` by tugcode and draws the same stop, titled for the
  * plan, with Codex's text and the Manage usage link in place of a reset time
- * the plan does not report ([B23], [F32]).
+ * the plan does not report ([B23], [F32]). One refused at a spend limit on an
+ * API key, its project or its organization draws it too, titled for the spend
+ * limit and linked to the API's usage page.
  *
  * Beneath it stands the auto-resume offer ([B10]) when the scheduler's entry
  * for the session is this refusal's — the notice whose message the refusal
@@ -38,15 +40,26 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { usageLimitResetLine, usageLimitTitle } from "@/lib/rate-limit";
 import type { AutoResumeEntry } from "@/lib/auto-resume-store";
 import { AutoResumeOffer } from "./auto-resume-offer";
-import { ManageUsageLink } from "@/components/chrome/chatgpt-plan";
-import { CHATGPT_PLAN_LIMIT_TITLE } from "@/components/chrome/configure-tug-copy";
+import { OpenaiUsageLink } from "@/components/chrome/chatgpt-plan";
+import { API_SPEND_LIMIT_TITLE, CHATGPT_PLAN_LIMIT_TITLE } from "@/components/chrome/configure-tug-copy";
+import type { OpenaiAccount } from "@/lib/openai-auth-store";
 
-/** tugcode's tag for a Codex turn refused at the ChatGPT plan's limit. */
-export const CODEX_PLAN_LIMIT_ERROR = "usageLimitExceeded";
+/** tugcode's tags for a Codex turn refused at a limit, and the account each limit is on. */
+const CODEX_LIMIT_ACCOUNTS: ReadonlyMap<string, OpenaiAccount> = new Map([
+  ["usageLimitExceeded", "plan"],
+  ["apiKeySpendLimitExceeded", "key"],
+  ["projectSpendLimitExceeded", "key"],
+  ["organizationSpendLimitExceeded", "key"],
+]);
+
+/** The OpenAI account a refused Codex turn met the limit of; `null` for any other error. */
+export function codexLimitAccount(error: string | undefined): OpenaiAccount | null {
+  return error === undefined ? null : (CODEX_LIMIT_ACCOUNTS.get(error) ?? null);
+}
 
 /** The `api_error` tags drawn as a usage-limit stop: Claude's and Codex's. */
 export function isUsageLimitError(error: string | undefined): boolean {
-  return error === "rate_limit" || error === CODEX_PLAN_LIMIT_ERROR;
+  return error === "rate_limit" || codexLimitAccount(error) !== null;
 }
 
 /**
@@ -83,7 +96,7 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
   });
   const info = apiError.rate_limit_info;
   const resetLine = usageLimitResetLine(info?.resetsAt, Date.now());
-  const planLimit = apiError.error === CODEX_PLAN_LIMIT_ERROR;
+  const limitAccount = codexLimitAccount(apiError.error);
   const matches = React.useCallback(
     (entry: AutoResumeEntry) => noticeOwnsAutoResume(entry, messageKey),
     [messageKey],
@@ -92,12 +105,18 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
     <>
       <TugInlineAlert
         className="session-usage-limit-notice"
-        title={planLimit ? CHATGPT_PLAN_LIMIT_TITLE : usageLimitTitle(info?.rateLimitType)}
+        title={
+          limitAccount === null
+            ? usageLimitTitle(info?.rateLimitType)
+            : limitAccount === "key"
+              ? API_SPEND_LIMIT_TITLE
+              : CHATGPT_PLAN_LIMIT_TITLE
+        }
         message={
-          planLimit ? (
+          limitAccount !== null ? (
             <span className="session-usage-limit-plan">
               {claudeText.length > 0 ? <span>{claudeText}</span> : null}
-              <ManageUsageLink testId="session-usage-limit-manage-usage" />
+              <OpenaiUsageLink account={limitAccount} testId="session-usage-limit-manage-usage" />
             </span>
           ) : (
             resetLine ?? (claudeText.length > 0 ? claudeText : undefined)
