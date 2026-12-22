@@ -6520,6 +6520,71 @@ mod tests {
         repo
     }
 
+    /// Wait for the relay to forward the frame `matches` picks out.
+    ///
+    /// The relay forwards a line only once it has finished with it: a Bash
+    /// `tool_use` after its pre-snapshot, a `tool_result` or `turn_complete`
+    /// after its delta rows are recorded. So the forward is the signal a
+    /// bracket test waits on; a fixed sleep loses to a slow `git status` on a
+    /// loaded machine, and the "command" then runs before the snapshot.
+    async fn await_forwarded(
+        merger_rx: &mut mpsc::Receiver<Frame>,
+        matches: impl Fn(&serde_json::Value) -> bool,
+    ) {
+        loop {
+            let frame = merger_rx
+                .recv()
+                .await
+                .expect("the relay ended before forwarding the awaited frame");
+            if serde_json::from_slice(&frame.payload).is_ok_and(|value| matches(&value)) {
+                return;
+            }
+        }
+    }
+
+    /// Wait for one tool frame of `kind` to be forwarded.
+    async fn await_tool_frame(
+        merger_rx: &mut mpsc::Receiver<Frame>,
+        kind: &str,
+        tool_use_id: &str,
+    ) {
+        await_forwarded(merger_rx, |value| {
+            value["type"] == kind && value["tool_use_id"] == tool_use_id
+        })
+        .await;
+    }
+
+    /// Wait for the turn bracket a sent `user_message` opens. Its pre-snapshot
+    /// is taken right after the message reaches the child's stdin and before
+    /// the relay reads another line, so a marker line written once the message
+    /// has arrived is forwarded only when the snapshot has landed.
+    async fn await_turn_bracket(
+        child_stdin: tokio::io::DuplexStream,
+        feed_w: &mut tokio::io::DuplexStream,
+        merger_rx: &mut mpsc::Receiver<Frame>,
+    ) -> tokio::io::Lines<BufReader<tokio::io::DuplexStream>> {
+        use tokio::io::AsyncWriteExt;
+
+        let mut stdin_lines = BufReader::new(child_stdin).lines();
+        loop {
+            let line = stdin_lines
+                .next_line()
+                .await
+                .unwrap()
+                .expect("the relay ended before forwarding the user message");
+            if line.contains("\"user_message\"") {
+                break;
+            }
+        }
+        feed_w
+            .write_all(b"{\"type\":\"test_marker\"}\n")
+            .await
+            .unwrap();
+        await_forwarded(merger_rx, |value| value["type"] == "test_marker").await;
+        // Handed back so the child's stdin stays open for the caller.
+        stdin_lines
+    }
+
     /// Drive one real Bash bracket through the relay: the `tool_use` frame
     /// opens it, `mutate` performs what the command would have done to the real
     /// repo, and the `tool_result` frame closes it. Returns every row the
@@ -6559,7 +6624,7 @@ mod tests {
             ),
         ));
         let (_input_tx, mut input_rx) = mpsc::channel::<Frame>(16);
-        let (merger_tx, mut _merger_rx) = mpsc::channel::<Frame>(256);
+        let (merger_tx, mut merger_rx) = mpsc::channel::<Frame>(256);
         let (state_tx, _state_rx) = broadcast::channel::<Frame>(64);
         let cancel = CancellationToken::new();
         let (relay_stdin_w, _tugcode_stdin_r) = tokio::io::duplex(64 * 1024);
@@ -6605,7 +6670,7 @@ mod tests {
             .await
             .unwrap();
         // Let the pre-snapshot land before the command's effect.
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_use", "tu-b").await;
         mutate();
         feed_w
             .write_all(
@@ -6613,7 +6678,7 @@ mod tests {
             )
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_result", "tu-b").await;
         drop(feed_w);
         let _ = relay.await.expect("relay task");
         ledger
@@ -6961,7 +7026,7 @@ mod tests {
             ),
         ));
         let (_input_tx, mut input_rx) = mpsc::channel::<Frame>(16);
-        let (merger_tx, mut _merger_rx) = mpsc::channel::<Frame>(256);
+        let (merger_tx, mut merger_rx) = mpsc::channel::<Frame>(256);
         let (state_tx, _state_rx) = broadcast::channel::<Frame>(64);
         let cancel = CancellationToken::new();
         let (relay_stdin_w, _tugcode_stdin_r) = tokio::io::duplex(64 * 1024);
@@ -7002,7 +7067,7 @@ mod tests {
             .await
             .unwrap();
         // Let the pre-snapshot land before the "command" mutates the tree.
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_use", "tu-b").await;
         std::fs::write(root.join("a.txt"), "one\ntwo\n").unwrap();
         std::fs::write(root.join("c.txt"), "created\n").unwrap();
         // tool_result closes the bracket → post-snapshot + delta rows.
@@ -7011,7 +7076,7 @@ mod tests {
             .await
             .unwrap();
         // Give the close path time to record before EOF ends the relay.
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_result", "tu-b").await;
         drop(feed_w);
         let _ = relay.await.expect("relay task");
 
@@ -7087,7 +7152,7 @@ mod tests {
             ),
         ));
         let (_input_tx, mut input_rx) = mpsc::channel::<Frame>(16);
-        let (merger_tx, mut _merger_rx) = mpsc::channel::<Frame>(256);
+        let (merger_tx, mut merger_rx) = mpsc::channel::<Frame>(256);
         let (state_tx, _state_rx) = broadcast::channel::<Frame>(64);
         let cancel = CancellationToken::new();
         let (relay_stdin_w, _tugcode_stdin_r) = tokio::io::duplex(64 * 1024);
@@ -7128,7 +7193,7 @@ mod tests {
             .write_all(b"{\"type\":\"tool_use\",\"tool_name\":\"Bash\",\"tool_use_id\":\"tu-r\",\"input\":{\"command\":\"tugedit prog.edit\"}}\n")
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_use", "tu-r").await;
         std::fs::write(root.join("a.txt"), "one\ntwo\n").unwrap();
         // The result carries the receipt an edit program prints, naming the
         // absolute path — exactly what `tugtool file edit` emits.
@@ -7139,7 +7204,7 @@ mod tests {
             "{{\"type\":\"tool_result\",\"tool_use_id\":\"tu-r\",\"output\":\"{receipt}\",\"is_error\":false}}\n"
         );
         feed_w.write_all(result.as_bytes()).await.unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx, "tool_result", "tu-r").await;
         drop(feed_w);
         let _ = relay.await.expect("relay task");
 
@@ -7187,10 +7252,10 @@ mod tests {
             ),
         ));
         let (input_tx, mut input_rx) = mpsc::channel::<Frame>(16);
-        let (merger_tx, mut _merger_rx) = mpsc::channel::<Frame>(256);
+        let (merger_tx, mut merger_rx) = mpsc::channel::<Frame>(256);
         let (state_tx, _state_rx) = broadcast::channel::<Frame>(64);
         let cancel = CancellationToken::new();
-        let (relay_stdin_w, _tugcode_stdin_r) = tokio::io::duplex(64 * 1024);
+        let (relay_stdin_w, child_stdin) = tokio::io::duplex(64 * 1024);
         let (relay_stdout_r, mut feed_w) = tokio::io::duplex(256 * 1024);
         let reader: Box<dyn AsyncRead + Send + Unpin> = Box::new(relay_stdout_r);
         let lines = BufReader::new(reader).lines();
@@ -7234,7 +7299,7 @@ mod tests {
             ))
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let _child_stdin = await_turn_bracket(child_stdin, &mut feed_w, &mut merger_rx).await;
 
         // An exact Write records `exact.rs` (also created on disk so it is
         // dirty at the post-snapshot) — its path must NOT be re-recorded by the
@@ -7263,7 +7328,7 @@ mod tests {
             .write_all(b"{\"type\":\"turn_complete\",\"msg_id\":\"m1\"}\n")
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_forwarded(&mut merger_rx, |value| value["type"] == "turn_complete").await;
         drop(feed_w);
         let _ = relay.await.expect("relay task");
 
@@ -7337,10 +7402,10 @@ mod tests {
             ),
         ));
         let (input_tx_a, mut input_rx_a) = mpsc::channel::<Frame>(16);
-        let (merger_tx_a, mut _merger_rx_a) = mpsc::channel::<Frame>(256);
+        let (merger_tx_a, mut merger_rx_a) = mpsc::channel::<Frame>(256);
         let (state_tx_a, _state_rx_a) = broadcast::channel::<Frame>(64);
         let cancel_a = CancellationToken::new();
-        let (relay_stdin_w_a, _stdin_r_a) = tokio::io::duplex(64 * 1024);
+        let (relay_stdin_w_a, child_stdin_a) = tokio::io::duplex(64 * 1024);
         let (relay_stdout_r_a, mut feed_w_a) = tokio::io::duplex(256 * 1024);
         let reader_a: Box<dyn AsyncRead + Send + Unpin> = Box::new(relay_stdout_r_a);
         let lines_a = BufReader::new(reader_a).lines();
@@ -7380,7 +7445,8 @@ mod tests {
             ))
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let _child_stdin_a =
+            await_turn_bracket(child_stdin_a, &mut feed_w_a, &mut merger_rx_a).await;
 
         // --- Session B: a Bash edit on the same checkout while A is mid-turn ---
         let ledger_b = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
@@ -7395,7 +7461,7 @@ mod tests {
             ),
         ));
         let (_input_tx_b, mut input_rx_b) = mpsc::channel::<Frame>(16);
-        let (merger_tx_b, mut _merger_rx_b) = mpsc::channel::<Frame>(256);
+        let (merger_tx_b, mut merger_rx_b) = mpsc::channel::<Frame>(256);
         let (state_tx_b, _state_rx_b) = broadcast::channel::<Frame>(64);
         let cancel_b = CancellationToken::new();
         let (relay_stdin_w_b, _stdin_r_b) = tokio::io::duplex(64 * 1024);
@@ -7434,13 +7500,13 @@ mod tests {
             .write_all(b"{\"type\":\"tool_use\",\"tool_name\":\"Bash\",\"tool_use_id\":\"tu-b\",\"input\":{\"command\":\"echo x >> a.txt\"}}\n")
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx_b, "tool_use", "tu-b").await;
         std::fs::write(root.join("a.txt"), "one\ntwo\n").unwrap();
         feed_w_b
             .write_all(b"{\"type\":\"tool_result\",\"tool_use_id\":\"tu-b\",\"output\":\"\",\"is_error\":false}\n")
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        await_tool_frame(&mut merger_rx_b, "tool_result", "tu-b").await;
         drop(feed_w_b);
         let _ = relay_b.await.expect("relay B");
 
