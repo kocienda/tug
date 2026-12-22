@@ -2,8 +2,9 @@
 name: brief
 description: Write the conversation's settled findings and decisions as a brief — the document that says what was found and what was decided before an implementable one exists. Triggered by "write a brief", "brief this", "make a brief of this", or `/brief <cycle>/<n>` to take up an unbriefed entry. Sharpens only when taking up an entry, and opens nothing.
 argument-hint: "[path | <cycle>/<n>]"
-allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
-disallowed-tools: Task, Edit
+started-by: user-or-model
+may: run-commands, read, write, search, ask-user
+must-not: start-subagent, edit
 ---
 
 ## What this is
@@ -12,7 +13,7 @@ A **brief** is the first document of a piece of work: a formal statement of what
 
 This skill does **one** thing: it writes the conversation you are already in as a brief, against the skeleton beside it, to one path, and ends. The sharpening — the back and forth that settled what the work is — already happened in this conversation, and it is not this skill's to do again. What is yours is the writing down. The one exception is an invocation that names an unbriefed entry by its address, where the conversation that settles the work has not happened yet: [Taking up an unbriefed entry](#taking-up-an-unbriefed-entry) is the only mode in which this skill sharpens.
 
-**Read the skeleton before writing.** It is `${CLAUDE_PLUGIN_ROOT}/skills/brief/brief-skeleton.md`, read with `Read`. It is the format contract, it says which sections may be omitted when they have nothing to say, and it is deliberately unlinted — nothing will catch a brief that ignores it, which is exactly why it gets read rather than remembered.
+**Read the skeleton before writing.** It is `{{plugin-dir}}/skills/brief/brief-skeleton.md`, read with `{{tool:read}}`. It is the format contract, it says which sections may be omitted when they have nothing to say, and it is deliberately unlinted — nothing will catch a brief that ignores it, which is exactly why it gets read rather than remembered.
 
 Carry this conversation's settled calls into the document: the decisions as `[B01]…`, the observations as `[F01]…`. A brief that restates the user's opening sentence has thrown away the thing it exists to preserve.
 
@@ -30,7 +31,7 @@ Three addresses, in order. Take the first that applies.
 
    Read `dir` and `exists`. When `exists` is true, write there — no dialog.
 
-   When `exists` is **false**, ask once, with one `AskUserQuestion`: two options, **Create it** (naming the directory) and **Use a different directory** (the user types the path in the free-text row). On *Create it*, `tugtool brief dir --ensure`; on a path, write there. This is the only question this skill ever asks, and it is gated on the directory being absent, so it happens at most once per project.
+   When `exists` is **false**, ask once, with one `{{tool:ask-user}}`: two options, **Create it** (naming the directory) and **Use a different directory** (the user types the path in the free-text row). On *Create it*, `tugtool brief dir --ensure`; on a path, write there. This is the only question this skill ever asks, and it is gated on the directory being absent, so it happens at most once per project.
 
 **The filename** is a short kebab-case slug of the subject plus `.md` — `atom-copy-paste-fidelity-brief.md`, not `brief.md`. If that file already exists, say so and write `<slug>-2.md`; never overwrite a brief somebody already has.
 
@@ -79,7 +80,7 @@ Do it after the brief is written and before it is committed, in two moves: recor
 
 ### 1. Record the conversation's sketch
 
-The sketch is the conversation's converged shape, in the user's words. Read *The record of where the work came from* in `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md` before writing one: it gives the shape exactly — the `# Sketch` heading, the want in one or two plain sentences, the approach and its three to six bullets, and a last `Source:` line naming this session's full uuid (`printenv TUG_SESSION_ID`) and the turns it came from, as `tugtool session show <uuid>` numbers them — and the list of things a sketch never carries.
+The sketch is the conversation's converged shape, in the user's words. Read *The record of where the work came from* in `{{plugin-dir}}/doctrine/arc-work-doctrine.md` before writing one: it gives the shape exactly — the `# Sketch` heading, the want in one or two plain sentences, the approach and its three to six bullets, and a last `Source:` line naming this session's full uuid (`printenv TUG_SESSION_ID`) and the turns it came from, as `tugtool session show <uuid>` numbers them — and the list of things a sketch never carries.
 
 Pipe it to the store on stdin. It is never written to a file in the project:
 

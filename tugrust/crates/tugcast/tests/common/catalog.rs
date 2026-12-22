@@ -14,14 +14,14 @@
 //! schema semantics that the drift test needs to match bit-for-bit.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
 
 use crate::common::probes::{ProbeMsg, ProbePrereq, ProbeRecord, ProbeStatus};
-use crate::common::{TestTugcast, TestWs};
+use crate::common::{TestTugcast, TestWs, produced_plugin_dir};
 
 // -----------------------------------------------------------------------
 // Subscription-auth scrub list + pre-flight refusal
@@ -199,6 +199,9 @@ pub struct PathPrefixes<'a> {
     /// `$HOME`, for a path under it that is not under `cwd`. Replaced by
     /// `{{home}}`.
     pub home: Option<&'a str>,
+    /// The plugin the harness produced, which stands where the checkout's
+    /// `tugplug/` did. Replaced by `{{cwd}}/tugplug`.
+    pub plugin: Option<&'a str>,
 }
 
 /// The canonical checkout root, computed the way the capture test computes
@@ -240,6 +243,9 @@ fn normalize_string(key: Option<&str>, value: &str, prefixes: PathPrefixes<'_>) 
     if is_uuid_like(value) {
         return "{{uuid}}".to_string();
     }
+    if let Some(s) = replace_path_prefix(value, prefixes.plugin, "{{cwd}}/tugplug") {
+        return s;
+    }
     if let Some(s) = replace_path_prefix(value, prefixes.cwd, "{{cwd}}") {
         return s;
     }
@@ -267,11 +273,16 @@ fn normalize_number(key: Option<&str>, value: &serde_json::Number) -> Value {
 pub fn normalize_event(value: &mut Value) {
     let cwd = checkout_root();
     let home = std::env::var("HOME").ok();
+    let plugin = cwd
+        .as_deref()
+        .map(|root| produced_plugin_dir(Path::new(root)))
+        .map(|dir| dir.to_string_lossy().into_owned());
     normalize_event_with(
         value,
         PathPrefixes {
             cwd: cwd.as_deref(),
             home: home.as_deref(),
+            plugin: plugin.as_deref(),
         },
     );
 }
@@ -581,8 +592,8 @@ pub async fn execute_probe(
     for pre in probe.prerequisites {
         match pre {
             ProbePrereq::TugplugPluginLoaded => {
-                // The harness points tugcode's `--plugin-dir` at
-                // `<project_dir>/tugplug/` via the `TUG_PLUGIN_DIR`
+                // The harness points tugcode's `--plugin-dir` at the plugin
+                // produced from `<project_dir>/tugplug/` via the `TUG_PLUGIN_DIR`
                 // override set in `TestTugcast::spawn` (tugcode no longer
                 // falls back to a per-project path — it resolves the
                 // override first, else a bundled app-resource path absent

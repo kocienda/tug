@@ -1,0 +1,20 @@
+{
+  "values": {
+    "plugin-dir": "${CLAUDE_PLUGIN_ROOT}"
+  },
+  "abilities": {
+    "run-commands": ["Bash"],
+    "read": ["Read"],
+    "write": ["Write"],
+    "edit": ["Edit"],
+    "edit-in-batch": ["MultiEdit"],
+    "edit-notebook": ["NotebookEdit"],
+    "search": ["Glob", "Grep"],
+    "find-files": ["Glob"],
+    "search-text": ["Grep"],
+    "use-web": ["WebFetch", "WebSearch"],
+    "ask-user": ["AskUserQuestion"],
+    "start-subagent": ["Task"],
+    "enter-plan-mode": ["EnterPlanMode"]
+  }
+}

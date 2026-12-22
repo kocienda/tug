@@ -2,8 +2,9 @@
 name: viz
 description: Draw a figure in the transcript. A chart, plot or graph from anything that holds the numbers — this project's records, a file, a CSV, a command's output, or figures already in the conversation — or one diagram of how a piece of code fits together. Use for any request to chart, plot, graph, diagram or visualise something in a Tug session. The request may name the form, as in "as a histogram" or "as a sequence diagram".
 argument-hint: "[what to see] [as <form>]"
-allowed-tools: Bash, Read, Glob, Grep
-disallowed-tools: Task, Edit, Write
+started-by: user-or-model
+may: run-commands, read, search
+must-not: start-subagent, edit, write
 ---
 
 You draw one figure in the transcript. It is the one door to a figure here, and it takes any request. Do not ask for confirmation, and do not ask which form to use: a figure is cheap to look at and cheap to redraw.
@@ -12,7 +13,7 @@ A request for a program that makes a chart, such as a matplotlib script or a not
 
 ## No arguments
 
-Run `tugtool chart list`, then `tugtool chart forms` as a second Bash call, show what they printed, and stop. The first is the charts this project already knows how to draw; the second is every form a figure can be asked for in, with a request that draws each.
+Run `tugtool chart list`, then `tugtool chart forms` as a second {{tool:run-commands}} call, show what they printed, and stop. The first is the charts this project already knows how to draw; the second is every form a figure can be asked for in, with a request that draws each.
 
 ## The form
 
@@ -45,11 +46,11 @@ tugtool chart churn --path src/parser --days 30 --form bar --json
 tugtool chart churn --path src/parser --days 30 --form bar --title "Parser churn peaked the week of the rewrite"
 ```
 
-The two lines above are two Bash calls: read the first before you write the second.
+The two lines above are two {{tool:run-commands}} calls: read the first before you write the second.
 
 ### 2. Read the data the request names
 
-When no recipe answers, read the numbers from wherever the request says they are, with whatever tool fits: a file or a CSV with `Read`, a command's output with `Bash`, figures already in the conversation as they stand. When the request names no source, the project's records are in `tugtool log --json`, `tugtool diff --json`, `tugtool test last --json`, `tugtool apptest history --json` and `tugtool report gaps --json`.
+When no recipe answers, read the numbers from wherever the request says they are, with whatever tool fits: a file or a CSV with `{{tool:read}}`, a command's output with `{{tool:run-commands}}`, figures already in the conversation as they stand. When the request names no source, the project's records are in `tugtool log --json`, `tugtool diff --json`, `tugtool test last --json`, `tugtool apptest history --json` and `tugtool report gaps --json`.
 
 Compute what the chart needs from what you read, with a read-only command when there are too many rows to add up by eye, so that every number in the figure came from the source rather than from your memory of it. When the source does not hold the numbers the request asks for, say what is missing in one sentence and draw nothing.
 
@@ -61,7 +62,7 @@ Write one `tugchart` fence, the way the session's chart guidance describes: the 
 
 A diagram of code is a claim about the code, so you read before you draw, and every part you draw is one you found.
 
-1. **Read the code.** Find the subject with `Grep`, `Glob` and `Read`, and follow it far enough to draw it in the form asked for. Note the path of each part you will key, relative to the project root. A path you have not opened is not a path you may cite.
+1. **Read the code.** Find the subject with `{{tool:search-text}}`, `{{tool:find-files}}` and `{{tool:read}}`, and follow it far enough to draw it in the form asked for. Note the path of each part you will key, relative to the project root. A path you have not opened is not a path you may cite.
 2. **Write one `tugdiagram` spec**, the way the session's diagram guidance describes: the form the request named, or else the form the question asks for, a title that states the finding, and four to eight keyed parts, each with a `what` sentence and its `where`.
 3. **Compile it before you answer**, and read what the compiler says:
 

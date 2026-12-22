@@ -322,11 +322,19 @@ export function hiddenSlashCommandLine(commandLine: string): string | null {
   return refused.has(lowered) ? `${name} ${lowered}` : null;
 }
 
+/** The second group of {@link UNLISTED_SLASH_COMMANDS}: claude's own, not Tug's. */
+export const CLAUDE_INTERNAL_SLASH_COMMANDS: readonly string[] = [
+  "__remote-workflow",
+  "workflow-launch-exec",
+];
+
 /**
  * Names the popup does not offer, by leaf name, in two groups.
  *
  * - **The arc's stage skills.** Each refuses to run outside an arc, so none is a
- *   door and none belongs in the popup's vocabulary.
+ *   door and none belongs in the popup's vocabulary. The skills marked
+ *   `stage: true` under `tugplug/skills/` are the source, and
+ *   `scripts/tugplug-stages.ts` fails when this group disagrees with them.
  * - **Claude's internal commands.** Claude marks these hidden in its own
  *   command table ("server-launched sessions only"), but the handshake carries
  *   no hidden flag, so they arrive in the catalog by name. Any `__`-prefixed
@@ -346,8 +354,7 @@ export const UNLISTED_SLASH_COMMANDS: ReadonlySet<string> = new Set<string>([
   "arc-audit",
 
   // Claude-internal, for server-launched sessions only.
-  "__remote-workflow",
-  "workflow-launch-exec",
+  ...CLAUDE_INTERNAL_SLASH_COMMANDS,
 ]);
 
 /**

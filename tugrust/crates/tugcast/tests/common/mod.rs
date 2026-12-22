@@ -140,6 +140,30 @@ pub struct TestTugcast {
     _changes_db_dir: tempfile::TempDir,
 }
 
+/// Where [`produce_plugin`] writes, under the checkout's ignored build output.
+pub fn produced_plugin_dir(checkout: &Path) -> PathBuf {
+    checkout.join("tugrust/target/plugin/tugplug")
+}
+
+/// The Claude Code plugin rendered from `project_dir`'s `tugplug/`, whose
+/// source claude cannot load. A project that defines no plugin gets the path
+/// it would have had, where there is nothing.
+fn produce_plugin(project_dir: &Path) -> PathBuf {
+    if !project_dir.join("tugplug/engines").is_dir() {
+        return project_dir.join("tugplug");
+    }
+    let out = produced_plugin_dir(project_dir);
+    let status = std::process::Command::new("bun")
+        .arg(project_dir.join("scripts/tugplug-render.ts"))
+        .arg("--out")
+        .arg(&out)
+        .stdout(Stdio::null())
+        .status()
+        .expect("run bun on tugplug-render.ts");
+    assert!(status.success(), "tugplug did not render");
+    out
+}
+
 /// Runs exactly once per test process, on the first [`TestTugcast::spawn`]
 /// call. Scans tmux for leftover `tug-test-<port>` sessions whose port
 /// is no longer bound — those are orphans from prior test runs that
@@ -276,8 +300,8 @@ impl TestTugcast {
             // as well: a test's tugcast scans and writes its own, with its
             // Codex home beside them, never the developer's.
             .env("TUG_CODEX_ROOT", bank_path.with_extension("codex"))
-            // Point tugcode at the repo's `tugplug/` so the spawned claude
-            // loads the project's skills/agents/commands. tugcode's
+            // Point tugcode at the plugin produced from the repo's `tugplug/`
+            // so the spawned claude loads its skills and commands. tugcode's
             // `resolvePluginDir` resolves `--plugin-dir` from
             // `TUG_PLUGIN_DIR` first, else a bundled app-resource path
             // (`../Resources/tugplug` beside the binary) that does NOT
@@ -288,7 +312,7 @@ impl TestTugcast {
             // the explicit dev-harness injection that resolver documents;
             // it restores the contract `execute_probe`'s tugplug-prereq
             // comment assumes.
-            .env("TUG_PLUGIN_DIR", project_dir.join("tugplug"))
+            .env("TUG_PLUGIN_DIR", produce_plugin(project_dir))
             .stdout(Stdio::null())
             // Pipe stderr (instead of inheriting) and forward it line-by-line
             // to stdout below. Reason: macOS terminals render stderr in red,

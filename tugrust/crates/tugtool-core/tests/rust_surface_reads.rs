@@ -370,7 +370,7 @@ fn the_rust_surfaces_inputs_cover_every_path_its_sources_read() {
     // silently matched nothing would pass every list.
     for known in [
         "tugdeck/src/protocol.ts",
-        "tugplug/hooks/pre-tool-use.sh",
+        "tugplug/engines/claude/hooks/pre-tool-use.sh",
         "tugdeck/crates/tugmark/",
     ] {
         assert!(
@@ -431,11 +431,14 @@ fn a_literal_inside_a_comment_or_a_char_is_not_read() {
 fn a_directory_read_needs_the_whole_directory() {
     let inputs = vec![
         "tugdeck/src/protocol.ts".to_string(),
-        "tugplug/hooks/".to_string(),
+        "tugplug/engines/claude/hooks/".to_string(),
     ];
     assert!(covered(&inputs, "tugdeck/src/protocol.ts"));
-    assert!(covered(&inputs, "tugplug/hooks/pre-tool-use.sh"));
-    assert!(covered(&inputs, "tugplug/hooks/"));
+    assert!(covered(
+        &inputs,
+        "tugplug/engines/claude/hooks/pre-tool-use.sh"
+    ));
+    assert!(covered(&inputs, "tugplug/engines/claude/hooks/"));
     assert!(!covered(&inputs, "tugdeck/src/"));
     assert!(!covered(&inputs, "tugplug/"));
 }

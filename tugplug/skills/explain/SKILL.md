@@ -2,8 +2,9 @@
 name: explain
 description: Explain how a piece of code works, as diagrams drawn from reading it, each with a keyed table saying what every numbered part does and where it is. Use for "explain how X works", "how does X work", "walk me through X", "draw how X fits together". The request may name the figure's form, as in "as a sequence diagram" or "as layers". Answers in the transcript; writes a file only when asked to keep the explainer.
 argument-hint: "<subject> [as flow|sequence|layers|stack|states|tree] [keep [path]]"
-allowed-tools: Bash, Read, Glob, Grep, Write
-disallowed-tools: Task, Edit
+started-by: user-or-model
+may: run-commands, read, search, write
+must-not: start-subagent, edit
 ---
 
 You explain one subject in this project: how a feature works, how a request travels, how a part is put together. The explanation is drawn from the code as it is, so you read before you draw, and every part you draw is one you found.
@@ -16,7 +17,7 @@ Run `tugtool chart forms --kind diagram`, which prints the forms a figure can ta
 
 ## 1. Read the code
 
-Find the subject in the code with `Grep`, `Glob` and `Read`, and follow it until you can answer the questions a newcomer would ask about it: what starts it, what it passes through, what decides, what it ends in, and where each of those lives. Read the files themselves; never draw from a name's sound or a directory's layout.
+Find the subject in the code with `{{tool:search-text}}`, `{{tool:find-files}}` and `{{tool:read}}`, and follow it until you can answer the questions a newcomer would ask about it: what starts it, what it passes through, what decides, what it ends in, and where each of those lives. Read the files themselves; never draw from a name's sound or a directory's layout.
 
 Write down, for each part you will draw, its path relative to the project root. A path you have not opened is not a path you may cite.
 
@@ -66,7 +67,7 @@ When the request asks to keep it:
    - `<!-- explainer drawn at commit <sha> -->` when they are clean;
    - `<!-- explainer drawn at commit <sha>, with uncommitted changes to the files it cites -->` when they are not;
    - `<!-- explainer drawn from an unversioned tree on <YYYY-MM-DD> -->` when the project is not a git repository.
-3. **The body** is the answer exactly as given in the transcript: the sections, each with its heading, fence, caption, lead. Write it with `Write`.
+3. **The body** is the answer exactly as given in the transcript: the sections, each with its heading, fence, caption, lead. Write it with `{{tool:write}}`.
 4. **Do not commit it.** The explainer describes the code as it is, and landing it is the user's act. Say in one sentence where you wrote it.
 
 ## Never

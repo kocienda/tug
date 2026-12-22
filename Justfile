@@ -583,7 +583,7 @@ capture-claude-capabilities:
         echo "error: claude not found on PATH" >&2
         exit 1
     fi
-    # Dirty-tugplug guard. The capture spawns claude with `--plugin-dir tugplug`,
+    # Dirty-tugplug guard. The capture spawns claude on the plugin produced from `tugplug/`,
     # so the golden `system_metadata` (skills / slash_commands / agents) reflects
     # whatever is in `tugplug/` AT CAPTURE TIME. Uncommitted skill changes there
     # silently bake into the committed baseline and desync its consumers (e.g.
@@ -591,10 +591,10 @@ capture-claude-capabilities:
     # contamination that the recipe/devise + bake/implement rename caused. Refuse
     # on a dirty `tugplug/` tree so the baseline always reflects committed state.
     # Override with TUG_ALLOW_DIRTY_TUGPLUG=1 for an intentional pre-commit capture.
-    if [ -z "${TUG_ALLOW_DIRTY_TUGPLUG:-}" ] && [ -n "$(git status --porcelain -- tugplug)" ]; then
-        echo "error: tugplug/ has uncommitted changes — the capture would bake them into the golden" >&2
+    if [ -z "${TUG_ALLOW_DIRTY_TUGPLUG:-}" ] && [ -n "$(git status --porcelain -- tugplug scripts/tugplug-render.ts)" ]; then
+        echo "error: tugplug/ or its renderer has uncommitted changes — the capture would bake them into the golden" >&2
         echo "  commit or stash them first, or set TUG_ALLOW_DIRTY_TUGPLUG=1 to capture anyway" >&2
-        git status --porcelain -- tugplug >&2
+        git status --porcelain -- tugplug scripts/tugplug-render.ts >&2
         exit 1
     fi
     echo "---- claude version ----"
@@ -870,8 +870,10 @@ shellcheck:
 # The plugin ships inside Tug.app to projects that are not this one. Refuse
 # every shape under tugplug/ that leans on this checkout or this machine —
 # `just` recipes, source-tree paths, commit hashes, jq, a tuglaws citation
-# with no absence clause. Contract: tugplug/CLAUDE.md.
-# Refuse checkout-only shapes under `tugplug/` (the standalone contract).
+# with no absence clause — in the source and in the plugin rendered from it,
+# and refuse Claude's variables, tool names and own name in the source outside
+# tugplug/engines/. Contract: tugplug/CLAUDE.md.
+# Refuse checkout-only shapes and engine names under `tugplug/`.
 [group('lint')]
 tugplug-lint:
     bun scripts/tugplug-lint.ts

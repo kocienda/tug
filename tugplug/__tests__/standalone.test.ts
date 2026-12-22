@@ -16,6 +16,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildClaudeArgs, PLUGIN_PROMPT_FILES, readPluginPrompts } from "../../tugcode/src/session.ts";
+import { writePlugin } from "../../scripts/tugplug-render.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const PLUGIN_SRC = join(ROOT, "tugplug");
@@ -88,17 +89,14 @@ beforeAll(() => {
   mkdirSync(dataDir);
 
   // A bundle-shaped directory: the binary where the app puts it, and the plugin
-  // where tugcode resolves it (Contents/Resources/tugplug). The plugin is a
-  // copy, not a symlink — a real bundle's is a real directory.
+  // where tugcode resolves it (Contents/Resources/tugplug). The plugin is
+  // produced from its source, as a real bundle's is.
   bundle = join(lab, "Tug.app");
   mkdirSync(join(bundle, "Contents/MacOS"), { recursive: true });
   mkdirSync(join(bundle, "Contents/Resources"), { recursive: true });
   symlinkSync(TUGTOOL_BUILT, join(bundle, "Contents/MacOS/tugtool"));
   pluginRoot = join(bundle, "Contents/Resources/tugplug");
-  cpSync(PLUGIN_SRC, pluginRoot, {
-    recursive: true,
-    filter: (src) => !src.includes("/__tests__") && !src.includes("/node_modules") && !src.endsWith(".DS_Store"),
-  });
+  writePlugin(pluginRoot, PLUGIN_SRC);
 
   // A user's project: a git checkout with none of our files in it.
   project = join(lab, "proj");

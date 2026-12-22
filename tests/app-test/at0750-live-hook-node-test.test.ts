@@ -35,7 +35,7 @@
  * derived selection should start, and what claude does with a hook's
  * `updatedInput` is Claude Code's contract, not Tug's.
  *
- * @covers tugplug/hooks/pre-tool-use.sh
+ * @covers tugplug/engines/claude/hooks/pre-tool-use.sh
  * @covers tugrust/crates/tugtool/src/commands/hook.rs
  * @covers tugrust/crates/tugtool/src/runners.rs
  * @covers tugrust/crates/tugtool/src/test_run.rs

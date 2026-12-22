@@ -2,9 +2,10 @@
 name: arc-devise
 description: The devise stage of a planned arc — write the plan against the devise skeleton, validate it, and hand it to the review stage — ready for /tugplug:arc-implement
 argument-hint: "[idea] [→ output-path]"
-disable-model-invocation: true
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
-disallowed-tools: Task, AskUserQuestion
+started-by: user
+stage: true
+may: run-commands, read, write, edit, search, use-web
+must-not: start-subagent, ask-user
 ---
 
 ## What this is
@@ -13,7 +14,7 @@ disallowed-tools: Task, AskUserQuestion
 
 (The skill is named `arc-devise`, not `plan`, to avoid colliding with Claude Code's built-in. The document it produces is a standard tugplan in the devise-skeleton format, so `/tugplug:arc-implement` consumes it unchanged.)
 
-**You are the author.** Do not spawn sub-agents (`Task`). Do the research and the writing in-thread.
+**You are the author.** Do not spawn sub-agents (`{{tool:start-subagent}}`). Do the research and the writing in-thread.
 
 **The plan must stand alone.** Assume the session that implements the plan is **not** this one — a fresh session with none of your investigation context, file reads, or conversation history. Everything the implementer needs must be *in the document*: the file paths and symbol names you found, the behaviors and conventions you discovered, the reasoning behind each decision. Never write a plan that only works because the author is about to implement it.
 
@@ -41,7 +42,7 @@ The documents are **not tracked**. `.tug/` is gitignored, so a plan lands on no 
 
 ### 1. Understand
 
-Read the relevant code before designing. Use Glob/Grep/Read to map the territory: the components, the data flow, the existing conventions, the laws that apply (the `laws` documents `tugtool arc config --json` reports, where the project declares any). Read the `doctrine` documents it reports too: the project's supplement names its test commands, which the plan's checkpoints will run, and says which work its laws require a Project-Law Mapping for, which the skeleton defers to it. Pull external references with WebFetch/WebSearch only when the idea needs them. The plan must be grounded in how the code actually works, not how you imagine it works.
+Read the relevant code before designing. Use {{tool:search}}/{{tool:read}} to map the territory: the components, the data flow, the existing conventions, the laws that apply (the `laws` documents `tugtool arc config --json` reports, where the project declares any). Read the `doctrine` documents it reports too: the project's supplement names its test commands, which the plan's checkpoints will run, and says which work its laws require a Project-Law Mapping for, which the skeleton defers to it. Pull external references with {{tool:use-web}} only when the idea needs them. The plan must be grounded in how the code actually works, not how you imagine it works.
 
 Read the arc's sketch too, and keep it current as the arc doctrine's *The record of where the work came from* says: rewrite it when its source session has turns since that changed it or when it is not in the shape that section gives, and never invent one.
 
@@ -49,7 +50,7 @@ Read the arc's sketch too, and keep it current as the arc doctrine's *The record
 
 Settle what you can from the code, the laws, and the conventional default — which is nearly everything. A question is worth raising **only when the answer changes the design** and nothing you can read decides it.
 
-**Raising one is not a dialog**, and `AskUserQuestion` is refused in this skill's tools rather than only in its prose. Under an arc there is no user in front of the stage, and a stage parked on a dialog is an arc that has stopped without saying so: nothing in the arc log, no receipt on the card, `tugtool arc record` still reading mid-stage, and the question itself lost the moment the wheel rotates the card — which it may do, because a dialog is not a turn. So the stage **stops and says what it wanted**:
+**Raising one is not a dialog**, and `{{tool:ask-user}}` is refused in this skill's tools rather than only in its prose. Under an arc there is no user in front of the stage, and a stage parked on a dialog is an arc that has stopped without saying so: nothing in the arc log, no receipt on the card, `tugtool arc record` still reading mid-stage, and the question itself lost the moment the wheel rotates the card — which it may do, because a dialog is not a turn. So the stage **stops and says what it wanted**:
 
 ```bash
 tugtool arc ask <name> "Should the retry back off per-host or per-request?"
@@ -57,11 +58,11 @@ tugtool arc ask <name> "Should the retry back off per-host or per-request?"
 
 That is `arc stop`'s twin: the same hand-back and the same receipt path, under the reason `needs a decision`, with the question written as the arc's last `arc-note` so the record carries it and the receipt draws it as a dialog. When the question has a closed set of answers, pass each with `--choice` (`--choice "per-host" --choice "per-request"`), so each is a button that answers and resumes in one press, with a `--does "<what happens>"` per choice in the same order, `--recommend "<label>"` on the one you lean to, and `--found` and `--guess` keeping what you verified apart from what you believe; the user's answer reaches this stage in the resume prompt. Never ask for approval to continue — a question the selection already answers is no question. Outside an arc — the user typed `/arc-devise` and is sitting here — there is no arc to stop: say the question in prose, in one sentence, and wait for the answer like any other turn.
 
-Either way the bar is the *What never gets asked* section of the arc doctrine, `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md`: design questions, never process ones, and nothing with a conventional default. Stopping an arc over a question the code could have answered costs a person a round trip they never agreed to.
+Either way the bar is the *What never gets asked* section of the arc doctrine, `{{plugin-dir}}/doctrine/arc-work-doctrine.md`: design questions, never process ones, and nothing with a conventional default. Stopping an arc over a question the code could have answered costs a person a round trip they never agreed to.
 
 ### 3. Write against the skeleton
 
-Author the plan at the output path you were given (or asked for) following the **devise skeleton**, `${CLAUDE_PLUGIN_ROOT}/skills/arc-devise/devise-skeleton.md` — read it with `Read`; it ships beside this skill, and it is the mandatory format. Conform to it exactly, and lint until `tugtool plan lint` exits 0:
+Author the plan at the output path you were given (or asked for) following the **devise skeleton**, `{{plugin-dir}}/skills/arc-devise/devise-skeleton.md` — read it with `{{tool:read}}`; it ships beside this skill, and it is the mandatory format. Conform to it exactly, and lint until `tugtool plan lint` exits 0:
 
 **Writing a brief rather than a plan?** A brief records what was found and what was decided *before* an implementable document exists — no steps, no ledger, no checkpoints. Its format is [the brief skeleton](../brief/brief-skeleton.md): Purpose, Evidence (findings labelled `[F01]…`), Decisions (`[B01]…`, so the plan that follows can cite them), Open Questions, Non-goals, and Exit. It is deliberately unlinted, so nothing checks it and every section may be omitted when it has nothing to say. Note that `tugtool plan lint` exits 2 on a brief — that is correct, not a failure.
 
@@ -118,4 +119,4 @@ Don't start implementing from the devise skill — authoring and implementing ar
 - **Never review the plan yourself, on any model** — the review is a fresh session's cold read, and never declare a plan ready that nothing has reviewed.
 - **Never print a chip and never name a next command.** The review is the arc's next stage and the runner is reading the documents; the turn ends at the written plan.
 - **Don't auto-implement.** `arc-devise` produces the document; the review turn improves it; `arc-implement` runs it.
-- **Don't auto-enter Plan mode** (`EnterPlanMode`) — just write the plan document.
+- **Don't auto-enter Plan mode** (`{{tool:enter-plan-mode}}`) — just write the plan document.

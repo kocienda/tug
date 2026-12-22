@@ -2,9 +2,10 @@
 name: arc-implement
 description: The implement stage of every arc — walk the arc's ledger one step per turn on an isolated worktree, committing per step, and stop before the join
 argument-hint: "[arc-name] [Step N | Steps N-M]"
-disable-model-invocation: true
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep
-disallowed-tools: Task, AskUserQuestion
+started-by: user
+stage: true
+may: run-commands, read, write, edit, search
+must-not: start-subagent, ask-user
 ---
 
 ## What this is
@@ -13,11 +14,11 @@ disallowed-tools: Task, AskUserQuestion
 
 **It is a stage of an arc, not a standalone command.** The wheel seats it, paces it a turn at a time, compacts it when its context grows, and rotates it onto a fresh session when compaction is not enough. Run outside an arc there is no wheel and nothing prompts the next step, so [the `where` line](#0-read-the-where-line) is the first thing this skill does.
 
-**Read the arc doctrine before you start:** `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md`, with `Read`. It ships with the plugin, so it is there on every project. It is the discipline every arc works under — the one-and-only-working-root rule, the verification bar, test discipline and the banned test shapes, law discipline, round mechanics, the stop-before-join obligation, and no plan numbers in durable artifacts. This skill states the flow; the doctrine states the rules, and it is not repeated here.
+**Read the arc doctrine before you start:** `{{plugin-dir}}/doctrine/arc-work-doctrine.md`, with `{{tool:read}}`. It ships with the plugin, so it is there on every project. It is the discipline every arc works under — the one-and-only-working-root rule, the verification bar, test discipline and the banned test shapes, law discipline, round mechanics, the stop-before-join obligation, and no plan numbers in durable artifacts. This skill states the flow; the doctrine states the rules, and it is not repeated here.
 
 **Then read what the project adds.** `tugtool arc config --json` reports `doctrine` and `laws`, each a list of paths relative to the project root. Read every `doctrine` document after the plugin's — it is the project's supplement: its own test commands, its slow layer, the test shapes it bans, which code its laws govern. The `laws` documents are the ones the doctrine's law discipline names; read them before changing the code the supplement says they govern. A project that declares neither works under the plugin's doctrine alone, which is the whole of it.
 
-**Run the bundle's own `tugtool`.** The verbs and flags this skill names are the ones the `tugtool` shipped beside this plugin has, at `${CLAUDE_PLUGIN_ROOT}/../../MacOS/tugtool`. The `tugtool` on `PATH` is usually that same binary, but a machine with another copy of the app installed can put an older one first, and an older one refuses a flag this skill documents (`arc ask --choice` is the one that was met). So when a verb or a flag named here is refused as unknown, do not work around the refusal and do not drop the flag: run the same command through that path, and use the path for the rest of the stage. Write `tugtool` bare otherwise, because the hook's step gate reads a bare `tugtool`.
+**Run the bundle's own `tugtool`.** The verbs and flags this skill names are the ones the `tugtool` shipped beside this plugin has, at `{{plugin-dir}}/../../MacOS/tugtool`. The `tugtool` on `PATH` is usually that same binary, but a machine with another copy of the app installed can put an older one first, and an older one refuses a flag this skill documents (`arc ask --choice` is the one that was met). So when a verb or a flag named here is refused as unknown, do not work around the refusal and do not drop the flag: run the same command through that path, and use the path for the rest of the stage. Write `tugtool` bare otherwise, because the hook's step gate reads a bare `tugtool`.
 
 ## Input
 

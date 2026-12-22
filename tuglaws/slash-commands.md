@@ -92,7 +92,9 @@ allowlist. If a command reaches tugcode, it reaches claude.
 `UNLISTED_SLASH_COMMANDS` in `slash-supported.ts` holds two groups: the arc's
 four stage skills — `arc-devise`, `arc-review`, `arc-implement`, `arc-audit` —
 and claude's own internal commands, `__remote-workflow` and
-`workflow-launch-exec`. It is
+`workflow-launch-exec`. The first group repeats a fact the skills state about
+themselves, `stage: true` in each definition, so `scripts/tugplug-stages.ts` (in
+`just lint`) fails when the two disagree. It is
 deliberately **not** a fourth row in the table above, because it is not a
 `SlashSupport` member and the classifier never returns it. It says exactly one
 thing: the completion popup does not offer this name. Classification, the
@@ -124,6 +126,16 @@ stage skill.
 user-facing mirror and does not list unlisted names: a hidden command is one the
 user is told about when they type it, and an unlisted one is a command that
 still works.
+
+## A command's name {#command-names}
+
+**`tugplug:<name>` is Tug's name for one of its commands, on every engine.** It is
+the spelling the wheel's prompts, the deck, the recorded prompts and every saved
+transcript use, and `<name>` is the skill's directory under `tugplug/skills/`.
+Claude Code names a plugin's skill in the same way, `<plugin>:<skill>`, so claude
+receives Tug's name unchanged. That is a convenience and not the reason for the
+spelling: an engine that starts a skill some other way is sent its own form by its
+adapter, at the point of sending, and nothing upstream of the adapter changes.
 
 ## Catalog sources {#catalog-sources}
 
@@ -310,11 +322,14 @@ second, so no commit exists at which the name resolves to nothing.
 the output path: command results come back as `<local-command-stdout>` scaffolding
 (next section); confirm the round-trip renders.
 
-**Author a genuinely new command**: new commands are tugplug skills. Add
-`tugplug/skills/<name>/SKILL.md` (or `tugplug/commands/<name>.md`);
-`enumeratePluginCommands()` picks it up at the next spawn as `tugplug:<name>`, and
-the bare `/name` resolves via namespace canonicalization. No tugdeck edits unless
-it also needs a surface.
+**Author a genuinely new command**: new commands are tugplug skills. Define one in
+`tugplug/skills/<name>/SKILL.md`, in Tug's own form, whose settings and
+placeholders are in
+[tugplug/CLAUDE.md](../tugplug/CLAUDE.md#the-source-and-the-plugin-made-from-it).
+That file is source: `scripts/tugplug-render.ts` produces the `SKILL.md` claude
+loads when the app is built. After a rebuild `enumeratePluginCommands()` picks it
+up at the next spawn as `tugplug:<name>`, and the bare `/name` resolves via
+namespace canonicalization. No tugdeck edits unless it also needs a surface.
 
 ## Output flow-back {#output-flow-back}
 
@@ -346,7 +361,8 @@ CLI version in `capabilities/LATEST`.**
   timestamped captures and a `FINDINGS.md`; `tugcode/probes/wake-investigation/`
   is the reference shape.
 - The capability baseline is produced by `just capture-claude-capabilities` (real
-  claude; refuses on a dirty `tugplug/` tree because the capture bakes plugin
+  claude, over a plugin rendered from `tugplug/`; refuses when `tugplug/` or its
+  renderer has uncommitted changes, because the capture bakes plugin
   state into the golden). Fixture consumers — e.g.
   `tugdeck/src/__tests__/system-metadata-fixture.test.ts` and the tool-visibility
   governance test — pin the baseline; a claude upgrade is not "supported" until

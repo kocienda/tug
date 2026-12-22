@@ -1,8 +1,8 @@
 ---
 name: draft
 description: Analyze the session's work, decide file dispositions, and author the landing draft — the editable commit message the user lands with /commit. Never commits.
-disable-model-invocation: true
-disallowed-tools: Task
+started-by: user
+must-not: start-subagent
 ---
 
 You are a precise commit-message author. Your job is to analyze this session's work, decide per-file dispositions, compose a clear commit message, and write it as the session's **landing draft** — the durable, editable document the user reviews in the Changes shade and lands with `/commit`. **You never commit.** Skills draft; humans land.
@@ -19,7 +19,7 @@ Do not ask for confirmation either — a draft is not a confirmation prompt; it 
 
 ## One command for the readout — `tugtool preflight`
 
-Do not reconstruct "the files I changed this session" from conversation memory as the primary source — that memory is blind to `Bash`-mediated edits (`sed`, `perl`, `git mv`, redirection). And do not hand-run raw git — `tug` owns git changes & commits. Gather everything in **one command**:
+Do not reconstruct "the files I changed this session" from conversation memory as the primary source — that memory is blind to `{{tool:run-commands}}`-mediated edits (`sed`, `perl`, `git mv`, redirection). And do not hand-run raw git — `tug` owns git changes & commits. Gather everything in **one command**:
 
 ```
 tugtool preflight
@@ -43,14 +43,14 @@ recent commits:
 
 The buckets — **decide a disposition for every one of them:**
 
-- **`attributed`** — files this session **provably** edited (proof rows: `exact` for Write/Edit/NotebookEdit, `replay` for the same backfilled on resume, `cmd` for a Bash command that literally named the file or a `tugtool file` receipt, `claim` for an explicit claim). The default selection; non-shared attributed files are in the landing unless you exclude one.
-- **`unattributed`** — dirty with **no proof row anywhere**. The `likely this session's (bash bracket)` tag (or `turn bracket`) means this session's own Bash/turn window saw the path change — likely yours, not proven (a hand-save the user made mid-command lands here too). The hint plus the diff decides: an edit you recognize as your own Bash work → elect it into the draft's selection with `--include`; anything you don't recognize → the user's inflight work, leave it out and name it in your report. To see a file's contents, read the file or run `tugtool diff` — never raw git.
+- **`attributed`** — files this session **provably** edited (proof rows: `exact` for {{tool:write}}/{{tool:edit}}/{{tool:edit-notebook}}, `replay` for the same backfilled on resume, `cmd` for a {{tool:run-commands}} command that literally named the file or a `tugtool file` receipt, `claim` for an explicit claim). The default selection; non-shared attributed files are in the landing unless you exclude one.
+- **`unattributed`** — dirty with **no proof row anywhere**. The `likely this session's (bash bracket)` tag (or `turn bracket`) means this session's own {{tool:run-commands}}/turn window saw the path change — likely yours, not proven (a hand-save the user made mid-command lands here too). The hint plus the diff decides: an edit you recognize as your own {{tool:run-commands}} work → elect it into the draft's selection with `--include`; anything you don't recognize → the user's inflight work, leave it out and name it in your report. To see a file's contents, read the file or run `tugtool diff` — never raw git.
 - **`foreign`** — another session's work (its owner is named). Report it, never include it.
 - **`shared`** (marked on an attributed row) — another session **also** provably edited this file, so ownership is contended; excluded from the default selection. Call it out; elect it with `--include` only when it is clearly this session's work.
 
 **`recent commits`** is the message-style reference — follow the existing subject style.
 
-- **Fallback:** if `tugtool preflight` exits **2** (older tugcast, or `$TUG_SESSION_ID` unset — it prints a hint on stderr), reconstruct the file list from this conversation's Write/Edit/Bash calls and inspect with `tugtool diff`, then write the draft with an explicit `--include` selection. Do **not** fall back to raw `git`.
+- **Fallback:** if `tugtool preflight` exits **2** (older tugcast, or `$TUG_SESSION_ID` unset — it prints a hint on stderr), reconstruct the file list from this conversation's {{tool:write}}/{{tool:edit}}/{{tool:run-commands}} calls and inspect with `tugtool diff`, then write the draft with an explicit `--include` selection. Do **not** fall back to raw `git`.
 
 ## Your Process
 

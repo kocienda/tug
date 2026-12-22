@@ -2,7 +2,7 @@
 //! computed in the binary so the shell wrappers that ship in the app bundle
 //! need nothing the bundle does not carry.
 //!
-//! The wrapper (`tugplug/hooks/pre-tool-use.sh`) locates this binary and
+//! The wrapper (`tugplug/engines/claude/hooks/pre-tool-use.sh`) locates this binary and
 //! pipes the hook's JSON straight through. Everything else — parsing the
 //! payload, the auto-approve prefixes, the file-ops gate, the test-runner
 //! wrap — lives here, where it is compiled, tested, and versioned with the

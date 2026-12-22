@@ -2,8 +2,9 @@
 name: cycle
 description: Lay out work as a cycle — propose the briefs it will be written as, one by default and more only where a gate, separate work or another checkout divides it, wait for the user's go, then write, record, commit and queue them all. Triggered by "cycle this", "make this a cycle", "make this a cycle of briefs". Opens no arc and runs none.
 argument-hint: "[instruction]"
-allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
-disallowed-tools: Task, Edit
+started-by: user-or-model
+may: run-commands, read, write, search, ask-user
+must-not: start-subagent, edit
 ---
 
 ## What this is
@@ -94,10 +95,10 @@ The user answers in prose. Read the answer:
 
 ## The second turn: write them
 
-The writing has one home, the brief skill, and this skill follows it rather than restating it. **Read it now**, with `Read`, before writing a word:
+The writing has one home, the brief skill, and this skill follows it rather than restating it. **Read it now**, with `{{tool:read}}`, before writing a word:
 
-- `${CLAUDE_PLUGIN_ROOT}/skills/brief/SKILL.md`, the rules for writing, recording, landing and handing off briefs;
-- `${CLAUDE_PLUGIN_ROOT}/skills/brief/brief-skeleton.md`, the format every brief is written against.
+- `{{plugin-dir}}/skills/brief/SKILL.md`, the rules for writing, recording, landing and handing off briefs;
+- `{{plugin-dir}}/skills/brief/brief-skeleton.md`, the format every brief is written against.
 
 Then do what its sections say, for the list the user agreed to:
 

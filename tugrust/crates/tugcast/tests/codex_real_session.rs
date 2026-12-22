@@ -72,7 +72,7 @@ fn real_codex_enabled() -> bool {
 }
 
 /// The checkout this test runs from: tugcast's `--source-tree`, so the
-/// spawned Claude loads the repository's `tugplug/`.
+/// spawned Claude loads the plugin produced from the repository's `tugplug/`.
 fn checkout_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")

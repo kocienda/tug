@@ -10,7 +10,6 @@ import {
   mkdirSync,
   writeFileSync,
   rmSync,
-  existsSync,
   readFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +19,7 @@ import {
   enumeratePluginCommands,
   mergePluginCommands,
 } from "../capabilities.ts";
+import { writePlugin } from "../../../scripts/tugplug-render.ts";
 import type { SessionCapabilities } from "../types.ts";
 
 const created: string[] = [];
@@ -90,15 +90,17 @@ describe("enumeratePluginCommands", () => {
   });
 
   // The rest of this describe block builds its own plugins in a temp dir. This
-  // one reads the repository's real `tugplug/`, because the fact worth pinning
+  // one reads the plugin produced from `tugplug/`, because the fact worth pinning
   // is that the shipped skill is catalogued at all: the bare `/arc` a user
   // types resolves to `tugplug:arc` by unique namespace-suffix match
   // (`resolveRemoteCommand`, tugdeck), and a second catalog entry whose leaf is
   // also `arc` would make that resolution ambiguous — which reads to the user
   // as "Unknown command" rather than as anything nameable.
   test("the repository's own plugin catalogues tugplug:arc, unambiguously, and no arc-plan", () => {
-    const pluginDir = join(import.meta.dir, "..", "..", "..", "tugplug");
-    if (!existsSync(join(pluginDir, "skills"))) return; // not a full checkout.
+    const root = mkdtempSync(join(tmpdir(), "plugincmd-"));
+    created.push(root);
+    const pluginDir = join(root, "tugplug");
+    writePlugin(pluginDir);
 
     const cmds = enumeratePluginCommands(pluginDir);
     const arc = cmds.find((c) => c.name === "tugplug:arc");

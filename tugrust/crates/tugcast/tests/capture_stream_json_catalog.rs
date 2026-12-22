@@ -456,10 +456,11 @@ mod tests {
         let prefixes = PathPrefixes {
             cwd: Some("/Users/dev/work/tug"),
             home: Some("/Users/dev"),
+            plugin: Some("/Users/dev/work/tug/tugrust/target/plugin/tugplug"),
         };
         let mut v = json!({
             "cwd": "/Users/dev/work/tug",
-            "plugins": [{"path": "/Users/dev/work/tug/tugplug"}],
+            "plugins": [{"path": "/Users/dev/work/tug/tugrust/target/plugin/tugplug"}],
             "other": "/Users/dev/.claude/settings.json",
             "sibling": "/Users/dev/work/tugboat",
             "near": "/Users/developer/x",
@@ -470,6 +471,18 @@ mod tests {
         assert_eq!(v["other"], "{{home}}/.claude/settings.json");
         assert_eq!(v["sibling"], "{{home}}/work/tugboat");
         assert_eq!(v["near"], "/Users/developer/x");
+    }
+
+    #[test]
+    fn normalize_reads_the_produced_plugin_as_the_checkouts() {
+        let checkout = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../..")
+            .canonicalize()
+            .expect("checkout root");
+        let plugin = crate::common::produced_plugin_dir(&checkout);
+        let mut v = json!({ "path": plugin.to_string_lossy() });
+        normalize_event(&mut v);
+        assert_eq!(v["path"], "{{cwd}}/tugplug");
     }
 
     // ---- raw-wire tap ----

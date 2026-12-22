@@ -12,9 +12,13 @@
  * mocks, no wire.
  */
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { INBOUND_VERBS, isInboundMessage } from "@tugproto/inbound";
 import { INBOUND_HANDLERS } from "../inbound-dispatch.ts";
+import type { OutboundMessage } from "../types.ts";
 
 // Verbs that main.ts handles inline (handshake + hot turn path), not via the
 // registry. Everything else MUST have a handler.
@@ -46,5 +50,34 @@ describe("INBOUND_HANDLERS registry coverage", () => {
   test("does not register the special-cased verbs", () => {
     expect(INBOUND_HANDLERS).not.toHaveProperty("protocol_init");
     expect(INBOUND_HANDLERS).not.toHaveProperty("user_message");
+  });
+});
+
+describe("/skills lists the plugin the session runs", () => {
+  const root = mkdtempSync(join(tmpdir(), "inbound-skills-"));
+  const saved = process.env.TUG_PLUGIN_DIR;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.TUG_PLUGIN_DIR;
+    else process.env.TUG_PLUGIN_DIR = saved;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("never a tugplug/ in the open project", () => {
+    const plugin = join(root, "app", "tugplug");
+    const project = join(root, "project");
+    for (const [dir, name] of [[plugin, "shipped"], [join(project, "tugplug"), "source"]]) {
+      mkdirSync(join(dir, "skills", name), { recursive: true });
+      writeFileSync(join(dir, "skills", name, "SKILL.md"), `---\nname: ${name}\n---\n`);
+    }
+    process.env.TUG_PLUGIN_DIR = plugin;
+    const sent: OutboundMessage[] = [];
+    INBOUND_HANDLERS.skills_inventory_query(
+      { type: "skills_inventory_query", request_id: "r" },
+      { engine: null, sessionId: "s", projectDir: project, writeLine: (m) => sent.push(m) },
+    );
+    const [frame] = sent;
+    const names = frame.type === "skills_inventory" ? frame.skills.map((s) => s.name) : [];
+    expect(names).toContain("tugplug:shipped");
+    expect(names).not.toContain("tugplug:source");
   });
 });

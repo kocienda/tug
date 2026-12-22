@@ -2,9 +2,10 @@
 name: arc-audit
 description: The audit stage of an arc — read the branch's whole diff cold against the ledger it was written from, fix what does not match as ordinary rounds, and mark the arc audited
 argument-hint: "[name]"
-disable-model-invocation: true
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep
-disallowed-tools: Task, AskUserQuestion
+started-by: user
+stage: true
+may: run-commands, read, write, edit, search
+must-not: start-subagent, ask-user
 ---
 
 ## What this is
@@ -15,13 +16,13 @@ That coldness is the whole design. The session that wrote the code is the weakes
 
 It is the sibling of `arc-review`, at the other end of the arc. Review reads a plan against the code that exists and fixes the plan; audit reads the code against the plan that was reviewed and fixes the code. Neither reports; both do the work they find.
 
-**You are the auditor, in-thread.** Do not spawn sub-agents (`Task`).
+**You are the auditor, in-thread.** Do not spawn sub-agents (`{{tool:start-subagent}}`).
 
-**Read the arc doctrine before you start:** `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md`, with `Read`. It ships with the plugin, so it is there on every project. The discipline every arc run works under is stated there and is not repeated here: the one-and-only-working-root rule, the verification bar, test discipline and the banned test shapes, law discipline, round mechanics, and the stop-before-join obligation.
+**Read the arc doctrine before you start:** `{{plugin-dir}}/doctrine/arc-work-doctrine.md`, with `{{tool:read}}`. It ships with the plugin, so it is there on every project. The discipline every arc run works under is stated there and is not repeated here: the one-and-only-working-root rule, the verification bar, test discipline and the banned test shapes, law discipline, round mechanics, and the stop-before-join obligation.
 
 **Then read what the project adds.** `tugtool arc config --json` reports `doctrine` and `laws`, each a list of paths relative to the project root. Read every `doctrine` document after the plugin's — the project's supplement, which says what its checks are called and which test shapes it bans. Read the `laws` documents too: they are what the fit check below cites laws from, by the labels the documents give them. A project that declares neither works under the plugin's doctrine alone, and the fit check has no laws to cite.
 
-**Run the bundle's own `tugtool`.** The verbs and flags this skill names are the ones the `tugtool` shipped beside this plugin has, at `${CLAUDE_PLUGIN_ROOT}/../../MacOS/tugtool`. The `tugtool` on `PATH` is usually that same binary, but a machine with another copy of the app installed can put an older one first, and an older one refuses a flag this skill documents (`arc ask --choice` is the one that was met). So when a verb or a flag named here is refused as unknown, do not work around the refusal and do not drop the flag: run the same command through that path, and use the path for the rest of the stage. Write `tugtool` bare otherwise, because the hook's step gate reads a bare `tugtool`.
+**Run the bundle's own `tugtool`.** The verbs and flags this skill names are the ones the `tugtool` shipped beside this plugin has, at `{{plugin-dir}}/../../MacOS/tugtool`. The `tugtool` on `PATH` is usually that same binary, but a machine with another copy of the app installed can put an older one first, and an older one refuses a flag this skill documents (`arc ask --choice` is the one that was met). So when a verb or a flag named here is refused as unknown, do not work around the refusal and do not drop the flag: run the same command through that path, and use the path for the rest of the stage. Write `tugtool` bare otherwise, because the hook's step gate reads a bare `tugtool`.
 
 ## Input
 

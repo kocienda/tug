@@ -232,7 +232,7 @@ A well-known chart is a `tugtool chart <recipe>` verb that computes its data fro
 
 A recipe whose numbers can be drawn more than one way takes `--form`: `tugtool chart commits --form line` draws the same counts as a line, and the list shows which forms each recipe takes. When the user names a form a recipe offers, pass it, so the numbers stay computed.
 
-A recipe prints one summary line and then a line beginning `TUG-CHART: ` carrying the spec, which the Session card renders beneath the Bash block and strips from the terminal text. Run the verb and the chart appears; you write nothing. When there is nothing to draw it prints one plain line saying why, and exits 0.
+A recipe prints one summary line and then a line beginning `TUG-CHART: ` carrying the spec, which the Session card renders beneath the {{tool:run-commands}} block and strips from the terminal text. Run the verb and the chart appears; you write nothing. When there is nothing to draw it prints one plain line saying why, and exits 0.
 
 `--json` reads the summary and the numbers without drawing. To put a finding in the title, read with `--json` first, then run once with `--title "<the finding>"`, because every run without `--json` draws another figure.
 

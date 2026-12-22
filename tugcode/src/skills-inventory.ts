@@ -110,7 +110,7 @@ export interface BuildSkillsInventoryOptions {
   /** Where Claude Code keeps things — its `skills/` is the user scope. */
   claudeHome: ClaudeHome;
   /**
-   * The project plugin dir (e.g. `<cwd>/tugplug`) — its `skills/` subdir holds
+   * The plugin claude was given (`resolvePluginDir()`) — its `skills/` subdir holds
    * the plugin skills. Mirrors `SessionManager.getPluginDir()` /
    * `ContextBreakdownEmitter`'s `pluginDir`.
    */

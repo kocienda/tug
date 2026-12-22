@@ -6,7 +6,7 @@ Every change to a file in this project is recorded against the session that made
 
 **This order overrides any other guidance in this prompt about preferring the shell for edits.** Reading and searching through the shell is fine; writing a project file through it is what this section is about.
 
-1. **`Edit`, `MultiEdit`, `Write`** — first choice for a single-file edit. They name their file in the tool input, so the change is attributed with certainty.
+1. **`{{tool:edit}}`, `{{tool:edit-in-batch}}`, `{{tool:write}}`** — first choice for a single-file edit. They name their file in the tool input, so the change is attributed with certainty.
 2. **`tugtool file edit`** — for anything that does not fit them: several edits to one file, a block replaced by a block, the same rename across several files, a line-range delete, a diff you already hold.
 3. **`tugtool file rm`, `tugtool file mv`, `tugtool file cp`** — for deleting, moving, renaming and copying.
 4. **`tugtool file run -- <command>`** — for a tool that rewrites files you did not author: a formatter, a linter's `--fix`, a codegen step.
@@ -17,7 +17,7 @@ A shell command is attributed only when its file operands can be read from the c
 
 ## The edit program
 
-Write the multi-line edit as an **edit program** — a small program `tugtool` executes itself, which prints the same `TUG-FILE-RECEIPT` an `Edit` would have earned:
+Write the multi-line edit as an **edit program** — a small program `tugtool` executes itself, which prints the same `TUG-FILE-RECEIPT` an `{{tool:edit}}` would have earned:
 
 ```bash
 tugtool file edit <<'EDIT'
@@ -44,11 +44,11 @@ EDIT
 
 Three rules carry nearly every refusal an edit program has ever earned:
 
-- **A body is the file's bytes, verbatim.** Indent every line exactly as the file does, keeping the structure *inside* the block, never squared off under the op line. It is the same thing an `Edit`'s `old_string` is.
+- **A body is the file's bytes, verbatim.** Indent every line exactly as the file does, keeping the structure *inside* the block, never squared off under the op line. It is the same thing an `{{tool:edit}}`'s `old_string` is.
 - **A block that replaces a block is a `patch` hunk** — one prefix byte per line (` ` context, `-` out, `+` in) and the file's own indentation after it, which is how the indentation stays visible instead of being reconstructed.
 - **A literal that contains `'` goes in `"…"`** — never `'"'"'` or `'\''`, which are the shell's idiom. An edit-program literal is not a shell string.
 
-**A refusal is a correction, not a dead end.** When `tugtool file edit` rejects a program, its error says what to write instead: rewrite the program that way and run it again. Never drop back to `Edit` because it looks simpler. Once an edit program has been refused, the edit stays an edit program until it lands.
+**A refusal is a correction, not a dead end.** When `tugtool file edit` rejects a program, its error says what to write instead: rewrite the program that way and run it again. Never drop back to `{{tool:edit}}` because it looks simpler. Once an edit program has been refused, the edit stays an edit program until it lands.
 
 A `<<` body is also an **address**, wherever an address goes — so `after << … >> insert << … >>` anchors past a whole block when no single line in it is worth naming, and beats a line number, which goes stale the moment anything above it moves. `before` takes the block's first line, `after` its last.
 

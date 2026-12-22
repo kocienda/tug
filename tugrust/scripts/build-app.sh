@@ -64,7 +64,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 TUGCODE_DIR="$REPO_ROOT/tugrust"
 TUGAPP_DIR="$REPO_ROOT/tugapp"
-TUGPLUG_DIR="$REPO_ROOT/tugplug"
 
 # Read version from Cargo.toml
 VERSION=$(grep '^version = ' "$TUGCODE_DIR/Cargo.toml" | head -1 | cut -d'"' -f2)
@@ -159,10 +158,10 @@ cp "$TUGCODE_DIR/target/release/tugexec" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugcode" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugembed" "$STAGING_APP/Contents/MacOS/"
 
-# Step 6: Copy tugplug to Contents/Resources/
-echo "==> Copying tugplug to Contents/Resources/"
+# Step 6: Produce tugplug in Contents/Resources/
+echo "==> Producing tugplug in Contents/Resources/"
 mkdir -p "$STAGING_APP/Contents/Resources"
-cp -R "$TUGPLUG_DIR" "$STAGING_APP/Contents/Resources/"
+bash "$SCRIPT_DIR/render-tugplug.sh" "$STAGING_APP/Contents/Resources/tugplug"
 
 # Step 6b: Bundle a self-contained tmux (built from source) + its terminfo.
 # Eliminates the "tmux Required" preflight on machines without Homebrew tmux.

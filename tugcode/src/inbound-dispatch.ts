@@ -21,7 +21,6 @@
  */
 
 import { claudeHomeFromEnv } from "./claude-home.ts";
-import { join } from "node:path";
 
 import type { InboundMessage } from "@tugproto/inbound";
 import type { OutboundMessage } from "./types.ts";
@@ -30,6 +29,7 @@ import type { SessionEngine } from "./engine.ts";
 import { errorFrame } from "./ipc.ts";
 import { buildSkillsInventory } from "./skills-inventory.ts";
 import { buildHooksInventory } from "./hooks-inventory.ts";
+import { resolvePluginDir } from "./spawn-config.ts";
 
 /** Ambient state a verb handler may need beyond the message itself. */
 export interface InboundDispatchCtx {
@@ -242,13 +242,13 @@ export const INBOUND_HANDLERS: InboundHandlers = {
 
   // `/skills` listing ([#step-12d]) — synchronous, idle-time, best-effort; the
   // response rides CODE_OUTPUT, relayed verbatim by tugcast.
-  skills_inventory_query: (msg, { sessionId, projectDir, writeLine }) => {
+  skills_inventory_query: (msg, { sessionId, writeLine }) => {
     writeLine(
       buildSkillsInventory({
         sessionId,
         requestId: msg.request_id,
         claudeHome: claudeHomeFromEnv(),
-        pluginDir: join(projectDir, "tugplug"),
+        pluginDir: resolvePluginDir(),
       }),
     );
   },

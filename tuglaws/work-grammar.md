@@ -83,6 +83,8 @@ The standalone contract ([tugplug/CLAUDE.md](../tugplug/CLAUDE.md#the-standalone
 
 Tug is distributed to people whose projects have nothing to do with this checkout — no `tuglaws/`, no `CLAUDE.md` of ours, no source tree. A rule written only in this checkout's `CLAUDE.md` therefore holds only here, which for a rule about how to drive the app is the same as not holding at all. The channel that reaches every project is the system prompt: `tugcode` appends the plugin's root prompt files to it at every spawn, and `tugplug/CLAUDE.md` names them.
 
+**That knowledge is written once, in Tug's own form, and the plugin an engine loads is made from it.** Each skill, the doctrine, the skeletons and the prompt files are defined under `tugplug/`, and `scripts/tugplug-render.ts` produces Claude Code's plugin from them when the app is built. The produced plugin is never committed and never edited. A definition names abilities and Tug's own commands, `tugplug:<name>`, which are the same on every engine; what is Claude Code's alone sits in `tugplug/engines/claude/`. The form is described in [tugplug/CLAUDE.md](../tugplug/CLAUDE.md#the-source-and-the-plugin-made-from-it), and the naming rule in [slash-commands.md](slash-commands.md#command-names).
+
 **The test for any new paragraph in this checkout's `CLAUDE.md` is one question: would this be true in a project that is not Tug?** A yes means it is in the wrong file — it belongs in a plugin prompt file, and the checkout keeps only the residue, the crate or path or recipe that is true here alone, plus a pointer at the prompt file as the source. One contract, one home, and no second copy to drift.
 
 ---

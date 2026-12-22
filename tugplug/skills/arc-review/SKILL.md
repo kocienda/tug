@@ -2,9 +2,10 @@
 name: arc-review
 description: A planned arc's review stage — read a devised plan cold against the real code, fix what it finds, append a Review Record, and stamp it
 argument-hint: "[plan-path]"
-disable-model-invocation: true
-allowed-tools: Bash, Read, Edit, Glob, Grep, WebFetch, WebSearch
-disallowed-tools: Task, Write, AskUserQuestion
+started-by: user
+stage: true
+may: run-commands, read, edit, search, use-web
+must-not: start-subagent, write, ask-user
 ---
 
 ## What this is
@@ -13,7 +14,7 @@ disallowed-tools: Task, Write, AskUserQuestion
 
 **It is a stage of an arc, not a standalone command.** The wheel seats it on a fresh session, on the model the project declared for the review, reading the plan cold — and that coldness is the whole of what the stage buys. The devise stage before it ends by asking the wheel to seat this one rather than by handing the user a chip, and the stamp this stage writes is what rotates the arc onward. So [the `where` line](#0-read-the-where-line) is the first thing this skill does.
 
-**You are the reviewer, in-thread.** Do not spawn sub-agents (`Task`).
+**You are the reviewer, in-thread.** Do not spawn sub-agents (`{{tool:start-subagent}}`).
 
 **You edit exactly one file: the plan.** Not the code the plan describes. A plan review that starts implementing is not a review.
 
@@ -52,13 +53,13 @@ Fix the linter's findings *first*, so the reading below is spent on judgment rat
 
 ### 2. Read the code the plan touches
 
-Read the actual components, data flow, and conventions the plan builds on — not the plan's description of them. Use Glob/Grep/Read freely; pull external references with WebFetch/WebSearch only when the plan leans on them.
+Read the actual components, data flow, and conventions the plan builds on — not the plan's description of them. Use {{tool:search}}/{{tool:read}} freely; pull external references with {{tool:use-web}} only when the plan leans on them.
 
 This is the step that makes the review worth its cost. A finding you could have written from the plan alone is not a finding.
 
 ### 3. Apply the rubric
 
-Read the rubric — `${CLAUDE_PLUGIN_ROOT}/skills/arc-review/plan-review-rubric.md`, with `Read`; it ships beside this skill — and work down it: plan quality and coherence, technical choices, strategy and sequencing, holes and pitfalls, test-plan sanity, the project's declared laws (name the specific laws; verify the plan's Project-Law Mapping where the project's supplement requires one), the does-this-leave-the-architecture-better test, and the cold-reader test.
+Read the rubric — `{{plugin-dir}}/skills/arc-review/plan-review-rubric.md`, with `{{tool:read}}`; it ships beside this skill — and work down it: plan quality and coherence, technical choices, strategy and sequencing, holes and pitfalls, test-plan sanity, the project's declared laws (name the specific laws; verify the plan's Project-Law Mapping where the project's supplement requires one), the does-this-leave-the-architecture-better test, and the cold-reader test.
 
 **Then read what the project adds.** `tugtool arc config --json` reports `doctrine` and `laws`, each a list of paths relative to the project root. Read every `doctrine` document — the project's supplement says what its test layers are called, which test shapes it bans, and when its laws require a Project-Law Mapping — and read every `laws` document before the laws axis. A project that declares no laws has that axis skipped, and the Review Record says so in a sentence.
 
@@ -74,9 +75,9 @@ What to fix versus what to raise:
 
 **A judgment call is raised first and an Open Question second.** A call you could have put in front of somebody and instead deferred costs them a round trip they never agreed to. Only a call the user *declines to settle* becomes `[Q##]` — with its rationale and its plan to resolve. That makes the notation mean something precise: **a `[Q##]` in a finished plan was raised and deferred, never never-raised.**
 
-**No dialog, and the tools say so rather than only the prose.** `AskUserQuestion` is refused in this skill: under an arc there is nobody in front of the stage, and a stage parked on a dialog is an arc that has stopped without saying so — nothing in the arc log, no receipt on the card, and the question lost the moment the wheel rotates the card, which it may do because a dialog is not a turn.
+**No dialog, and the tools say so rather than only the prose.** `{{tool:ask-user}}` is refused in this skill: under an arc there is nobody in front of the stage, and a stage parked on a dialog is an arc that has stopped without saying so — nothing in the arc log, no receipt on the card, and the question lost the moment the wheel rotates the card, which it may do because a dialog is not a turn.
 
-Raise the design, never the process. Never raise whether to apply a fixup, whether to keep going, or anything else with a conventional default — the never-ask boundary is the *What never gets asked* section of the arc doctrine, `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md`. Stopping an arc over something the code could have settled is the same cost, spent by the machine instead of the user.
+Raise the design, never the process. Never raise whether to apply a fixup, whether to keep going, or anything else with a conventional default — the never-ask boundary is the *What never gets asked* section of the arc doctrine, `{{plugin-dir}}/doctrine/arc-work-doctrine.md`. Stopping an arc over something the code could have settled is the same cost, spent by the machine instead of the user.
 
 Keep the plan lint-clean as you go — re-run the linter after substantive edits.
 

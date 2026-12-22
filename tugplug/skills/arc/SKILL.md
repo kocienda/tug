@@ -2,9 +2,9 @@
 name: arc
 description: Arc — sharpen an idea into a brief, decide whether it wants a plan, and hand it to the wheel, which walks the work and audits the landed code on fresh sessions of its own
 argument-hint: "[name] [instruction…]"
-disable-model-invocation: true
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch, AskUserQuestion
-disallowed-tools: Task
+started-by: user
+may: run-commands, read, write, edit, search, use-web, ask-user
+must-not: start-subagent
 ---
 
 ## What this is
@@ -22,9 +22,9 @@ Everything downstream is identical: one step per turn, compaction between steps,
 
 **The wheel is a hand-off, not a sequence you run.** A running model cannot drive it — it cannot end its own turn to start the next stage, and each stage wants a session that has never seen the last one's context. So this skill writes the brief, decides the shape, writes the task list when the shape is plain, runs `tugtool arc run`, and ends the turn. **This door creates no worktree, commits nothing, implements nothing, and joins nothing.**
 
-**You are the orchestrator, in-thread.** Do not spawn sub-agents (`Task`). The plugin is agentless by charter.
+**You are the orchestrator, in-thread.** Do not spawn sub-agents (`{{tool:start-subagent}}`). The plugin is agentless by charter.
 
-**Read the arc doctrine**, `${CLAUDE_PLUGIN_ROOT}/doctrine/arc-work-doctrine.md`, with `Read`, for the discipline the arc works under. It ships with the plugin, so it is there on every project. This skill states the door; the doctrine states the rules.
+**Read the arc doctrine**, `{{plugin-dir}}/doctrine/arc-work-doctrine.md`, with `{{tool:read}}`, for the discipline the arc works under. It ships with the plugin, so it is there on every project. This skill states the door; the doctrine states the rules.
 
 ## Input grammar
 
@@ -127,7 +127,7 @@ Three deciders, in order, and the first that settles it wins.
 
    **Plain is the expected answer — a quarter or fewer of arcs warrant the planned shape.** Two components and a stylesheet collapse, five steps, one dependency the brief already states: plain. Length is not settling either: twelve steps whose decisions are made and whose order the brief states is a plain arc with a long task list, never a reason to plan or to divide the work. Half the brief's decisions still open, or parts that constrain each other in ways nobody has written down: planned. A door that lands on planned for most briefs has read the documents' wishes instead of the work.
 
-3. **Ambiguity asks once.** Only when the user's words and your reading disagree, or you have no reading you would stand behind *after* doing the work above: one `AskUserQuestion`, one question, exactly two options — (a) write the task list now and open at implement; (b) write the brief alone and let the wheel devise and review a plan first. Put your own reading in the question, so the user is choosing against something rather than from nothing. No third option, and never re-asked in the same conversation.
+3. **Ambiguity asks once.** Only when the user's words and your reading disagree, or you have no reading you would stand behind *after* doing the work above: one `{{tool:ask-user}}`, one question, exactly two options — (a) write the task list now and open at implement; (b) write the brief alone and let the wheel devise and review a plan first. Put your own reading in the question, so the user is choosing against something rather than from nothing. No third option, and never re-asked in the same conversation.
 
 **Keep the reason.** Whichever decider settled it, carry the reason into step 7's hand-off sentence in one clause — "decisions settled, order stated in the brief" or "two open questions decide the shape". A reason that names a document's wish ("the brief asked for a plan") is not a reason, and writing it down is how you notice.
 

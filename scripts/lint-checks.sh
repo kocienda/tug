@@ -50,7 +50,9 @@ settle() {
 }
 
 audit() {
-    check tugplug-lint "bun scripts/tugplug-lint.ts"
+    check tugplug-lint "bun scripts/tugplug-lint.ts && bun test $guard scripts/__tests__/tugplug-lint.test.ts"
+    check tugplug-stages "bun scripts/tugplug-stages.ts && bun test $guard scripts/__tests__/tugplug-stages.test.ts"
+    check tugplug-render "bun scripts/tugplug-render.ts --check && bun test $guard scripts/__tests__/tugplug-render.test.ts"
     check identity-lint "bash tugrust/scripts/check-identity.sh --source"
     check recipe-lint "bun scripts/recipe-lint.ts && bun test $guard scripts/__tests__/recipe-lint.test.ts"
     check test-shape-lint "bun scripts/test-shape-lint.ts && bun test $guard scripts/__tests__/test-shape-lint.test.ts"

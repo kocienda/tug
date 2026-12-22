@@ -20,6 +20,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { countTokens } from "@anthropic-ai/tokenizer";
+import { renderPlugin } from "../../scripts/tugplug-render.ts";
 
 const REPO_ROOT = "/Users/kocienda/Mounts/u/src/tugtool";
 const HOME_CLAUDE = `${process.env.HOME}/.claude`;
@@ -51,12 +52,11 @@ async function readAll(paths: readonly string[]): Promise<string> {
 async function gatherSamples(): Promise<Sample[]> {
   const projectClaudeMd = await readFile(path.join(REPO_ROOT, "CLAUDE.md"));
 
-  const skillPaths = [
-    "tugplug/skills/arc-devise/SKILL.md",
-    "tugplug/skills/arc-implement/SKILL.md",
-    "tugplug/skills/arc/SKILL.md",
-  ].map((p) => path.join(REPO_ROOT, p));
-  const skillsConcatenated = await readAll(skillPaths);
+  // As Claude Code reads them, not as Tug defines them.
+  const plugin = renderPlugin();
+  const skillsConcatenated = ["arc-devise", "arc-implement", "arc"]
+    .map((skill) => plugin.get(`skills/${skill}/SKILL.md`)?.bytes.toString("utf8") ?? "")
+    .join("\n\n");
 
   const memoryIndex = await readFile(
     `${HOME_CLAUDE}/projects/-Users-kocienda-Mounts-u-src-tugtool/memory/MEMORY.md`,
@@ -87,7 +87,7 @@ async function gatherSamples(): Promise<Sample[]> {
       text: projectClaudeMd,
     },
     {
-      label: "tugplug skill manifests (recipe, bake, arc)",
+      label: "tugplug skill manifests (arc-devise, arc-implement, arc)",
       category: "skills",
       text: skillsConcatenated,
     },

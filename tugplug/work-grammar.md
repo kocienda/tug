@@ -28,7 +28,7 @@ It names no route, no mode, and no kind of work. That restriction is what keeps 
 
 So: **the model never authors a plan on its own**, and never enters Plan mode. The user gets a plan by typing `/arc` and settling on a planned arc, which hands the brief to the stage that devises the plan document. Anything else the model might call a plan — an ad hoc `plan.md`, a numbered list offered as one — is a document nobody asked for, wearing the name of one they might have.
 
-**DO NOT automatically enter Plan mode.** Never use `EnterPlanMode` unless the user explicitly asks for it. Just do the work directly.
+**DO NOT automatically enter Plan mode.** Never use `{{tool:enter-plan-mode}}` unless the user explicitly asks for it. Just do the work directly.
 
 ## Work records
 

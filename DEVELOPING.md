@@ -12,7 +12,7 @@ Tug is made of several pieces that build with different toolchains and come toge
 | `tugdeck/crates/` | WebAssembly crates the frontend loads; the built artifacts are checked in | `wasm-pack` |
 | `tugproto/` | Protocol and message types shared between the Rust and TypeScript sides | TypeScript |
 | `tugapp/` | The Swift macOS app that hosts everything | `xcodebuild` |
-| `tugplug/` | The Claude Code plugin the app ships inside its bundle | nothing; copied as-is |
+| `tugplug/` | The source of the plugin the app ships inside its bundle: skills and prompt files, written in Tug's own form | `scripts/tugplug-render.ts` (`bun`), on every app build |
 
 At runtime the pieces stack like this. `Tug.app`, the Swift host, owns the windows and shows the `tugdeck` frontend in web views. The frontend talks over a WebSocket to `tugcast`, which runs beside the app and multiplexes everything the cards show: sessions, shell output, file changes, git state. Each Claude Code session runs through `tugcode`, which speaks Claude Code's stream-json protocol on one side and `tugcast`'s on the other. `tugtool` is the command-line door to the same machinery, used by the recipes, by the plugin, and by you.
 

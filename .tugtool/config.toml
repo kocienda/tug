@@ -287,7 +287,7 @@ inputs = [
   "tugplug/graphics.md",
   "tugplug/diagrams.md",
   "tugplug/arc-statements.md",
-  "tugplug/hooks/pre-tool-use.sh",
+  "tugplug/engines/claude/hooks/pre-tool-use.sh",
   # The help documents are compiled in and read; release notes sit beside
   # them; `scripts/release.py` holds the seed markers a test pins.
   "docs/",
