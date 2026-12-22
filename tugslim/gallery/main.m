@@ -6,7 +6,13 @@
  *   tugslim-gallery --backend slak [--theme <name>]
  *                                             open the live page: the primitives
  *                                             in slak views, answering the
- *                                             pointer and the keys
+ *                                             pointer and the keys, with a
+ *                                             context menu on the list, a popup
+ *                                             button, a pull-down with a
+ *                                             submenu, a menu too tall for the
+ *                                             screen and a field's menu; the
+ *                                             menu's every state is on
+ *                                             `--page menu`
  *   tugslim-gallery --backend slak --page <name>
  *                                             open the window on that page,
  *                                             drawn by slak in one layer
@@ -306,6 +312,7 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
                                                                              theme->name]];
         self.window.contentView = self.live.view;
         self.window.initialFirstResponder = self.live.initialFirstResponder;
+        NSApp.mainMenu = self.live.menuBar;
     } else {
         NSSize size = NSMakeSize(page->width, page->height);
         if (self.measurePath) {

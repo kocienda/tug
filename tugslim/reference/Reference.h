@@ -139,6 +139,30 @@ const char *_Nullable RefFieldName(id object);
 - (void)stopFields;
 @end
 
+/*
+ * Native menus in the window (Menus.m). With SLIM_READING_MENUS set the
+ * table is made shorter, three buttons stand above it in the key-view loop
+ * between the table and the button, `popup`, `pulldown` and `tallpopup`, the
+ * table has a context menu with an item of every kind and the hover view one
+ * too tall for the screen. The log gains the menus' delegate calls and
+ * notifications, the events their loop takes, where their items stand, and
+ * their windows as the window server has them. Without the variable none of
+ * this is on.
+ */
+BOOL RefMenusOn(void);
+/* The name of one of those buttons, or NULL. */
+const char *_Nullable RefMenuName(id object);
+
+@interface RefOwner (Menus)
+/* The table's frame while the buttons stand above it. */
+- (NSRect)menusScrollFrame;
+- (void)addMenusMenu:(NSMenu *)bar;
+- (void)buildMenus;
+- (void)addMenuParts:(NSMutableString *)lines;
+- (void)menuLoopTook:(nullable NSEvent *)event;
+- (void)stopMenus;
+@end
+
 @interface RefOwner (Script)
 /* Sends the window keys and presses made in the process, each under a line
  * naming it, then quits. It shows that the tool works; it cannot show what a

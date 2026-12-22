@@ -5,6 +5,7 @@
 
 #import "SlakBackend.h"
 #import "SlakContainer.h"
+#import "SlakMenu.h"
 #import "SlakMotion.h"
 #import "SlakViewTrace.h"
 #import "slak_trace.h"
@@ -113,6 +114,8 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     BOOL _owed;
     /* The keyboard is coming back from an editor of the view's own. */
     BOOL _takingBack;
+    /* A press is being handled, so the keyboard is the view's to take. */
+    BOOL _takingPress;
     /* Whether the window has reported its occlusion since the view arrived.
      * Until it has, its occlusion state reads not visible for a window
      * already on screen, so the view takes itself as visible. */
@@ -867,11 +870,11 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
     [self send:SlakMouseExited event:event];
 }
 
-/* Only the left button presses. A Control-click is a left press: AppKit
- * asks `menuForEvent:` first, `NSView` answers nil, and the press goes on
- * as an ordinary one, as it does on a native control. A text field alone
- * takes the right button; otherwise it and the other buttons travel the
- * responder chain.
+/* Only the left button presses. A Control-click and a right press ask the
+ * surface for a menu first, and one that opens a menu does nothing else. With
+ * no menu a Control-click is an ordinary press, as it is on a native control
+ * whose `menuForEvent:` answers nil; and a right press is a text field's or
+ * travels the responder chain, as the other buttons do.
  *
  * A press on a part is followed here, in a tracking loop, as AppKit's own
  * controls follow theirs: `mouseDown:` pulls the press's events itself, in
@@ -893,10 +896,20 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
     (void)hold;
     id<SlakViewInput> input = self.input;
     NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+    if ((event.modifierFlags & NSEventModifierFlagControl) && [self openMenuByPress:event]) {
+        return;
+    }
     if ([input respondsToSelector:@selector(slakView:editAt:event:)] && [input slakView:self editAt:at event:event]) {
         return;
     }
-    if (!_focused && self.window && [self clickTakesKeyboardAt:at] && ![self.window makeFirstResponder:self]) {
+    if ([input respondsToSelector:@selector(slakView:popUpAt:event:)] && [input slakView:self popUpAt:at event:event]) {
+        return;
+    }
+    _takingPress = YES;
+    BOOL refused =
+        !_focused && self.window && [self clickTakesKeyboardAt:at] && ![self.window makeFirstResponder:self];
+    _takingPress = NO;
+    if (refused) {
         /* What holds the keyboard would not give it up, and the click does
          * nothing, as a table selects no row then (R40-refuse). */
         return;
@@ -908,12 +921,68 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
 }
 
 - (void)rightMouseDown:(NSEvent *)event {
+    if ([self openMenuByPress:event]) {
+        return;
+    }
     id<SlakViewInput> input = self.input;
-    if ([input respondsToSelector:@selector(slakView:rightPressAt:)] &&
-        [input slakView:self rightPressAt:[self convertPoint:event.locationInWindow fromView:nil]]) {
+    if ([input respondsToSelector:@selector(slakView:rightPressAt:event:)] &&
+        [input slakView:self rightPressAt:[self convertPoint:event.locationInWindow fromView:nil] event:event]) {
         return;
     }
     [super rightMouseDown:event];
+}
+
+/* Opens the surface's menu for the press `event` and follows it until it is
+ * gone. NO, with nothing done, when it has none there. */
+- (BOOL)openMenuByPress:(NSEvent *)event {
+    id<SlakViewInput> input = self.input;
+    SlakMenu *menu = [input respondsToSelector:@selector(slakView:menuAt:)]
+                         ? [input slakView:self menuAt:[self convertPoint:event.locationInWindow fromView:nil]]
+                         : nil;
+    if (!menu) {
+        return NO;
+    }
+    [SlakMenuTracking open:menu from:self press:event anchor:NSZeroRect];
+    return YES;
+}
+
+/* The keyboard's way to a context menu, and accessibility's: the application
+ * sends it for the user's own key for it, whatever that is. */
+- (void)showContextMenuForSelection:(id)sender {
+    id<SlakViewInput> input = self.input;
+    NSRect anchor = NSZeroRect;
+    SlakMenu *menu = [input respondsToSelector:@selector(slakView:menuForSelection:)]
+                         ? [input slakView:self menuForSelection:&anchor]
+                         : nil;
+    if (menu) {
+        [SlakMenuTracking open:menu from:self press:nil anchor:anchor];
+    } else {
+        [self.nextResponder tryToPerform:_cmd with:sender];
+    }
+}
+
+- (void)waitWithMenuUntil:(NSTimeInterval)uptime {
+    NSRunLoop *loop = NSRunLoop.currentRunLoop;
+    /* A timer keeps the mode from being empty, when the run loop would
+     * return at once rather than wait. */
+    NSTimer *timer = [NSTimer timerWithTimeInterval:MAX(0, uptime - NSProcessInfo.processInfo.systemUptime)
+                                            repeats:NO
+                                              block:^(NSTimer *fired) {
+                                                (void)fired;
+                                              }];
+    [loop addTimer:timer forMode:NSEventTrackingRunLoopMode];
+    double left;
+    while ((left = uptime - NSProcessInfo.processInfo.systemUptime) > 0) {
+        [loop runMode:NSEventTrackingRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:left]];
+    }
+    [timer invalidate];
+}
+
+- (void)menuClosed {
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakViewMenuClosed:)]) {
+        [input slakViewMenuClosed:self];
+    }
 }
 
 static const NSRunLoopMode SlakDragCoalescingMode = @"NSDragTrackerEventCoalescingRunLoopMode";
@@ -1132,6 +1201,7 @@ static NSEventMask press_mask(slak_tracking tracking) {
 
 - (void)viewDidHide {
     [super viewDidHide];
+    [_openMenu end:SLAK_MENU_WINDOW_CLOSES];
     [self reportLit];
 }
 
@@ -1143,6 +1213,7 @@ static NSEventMask press_mask(slak_tracking tracking) {
 - (void)viewWillMoveToWindow:(NSWindow *)newWindow {
     if (newWindow != self.window) {
         [self cancelPress];
+        [_openMenu end:SLAK_MENU_WINDOW_CLOSES];
         [self stopFollowingWindow];
         if (self.window) {
             [self dropBitmaps];
@@ -1375,7 +1446,14 @@ static NSEventMask press_mask(slak_tracking tracking) {
  * here. */
 - (BOOL)acceptsFirstResponder {
     NSEvent *event = NSApp.currentEvent;
-    if (event.type == NSEventTypeLeftMouseDown && event.window && event.window == self.window) {
+    if (!_takingPress && event.type == NSEventTypeLeftMouseDown && event.window && event.window == self.window) {
+        id<SlakViewInput> input = self.input;
+        if ((event.modifierFlags & NSEventModifierFlagControl) &&
+            [input respondsToSelector:@selector(slakViewHasMenus:)] && [input slakViewHasMenus:self]) {
+            /* It may open a menu, which moves no first responder; if it does
+             * not, `mouseDown:` takes the keyboard for the click. */
+            return NO;
+        }
         return [self clickTakesKeyboardAt:[self convertPoint:event.locationInWindow fromView:nil]];
     }
     return YES;

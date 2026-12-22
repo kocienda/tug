@@ -64,8 +64,42 @@ const char *slim_ui_string(slim_ui *ui, const char *name) {
     return t->string;
 }
 
+slim_shadow slim_ui_shadow(slim_ui *ui, const char *name, slim_rect rect, float radius) {
+    slim_shadow s = {.rect = rect, .radius = radius};
+    const slim_token *t = slim_token_get(ui->theme, name);
+    if (!t || t->kind != SLIM_TOKEN_SHADOW ||
+        sscanf(t->string, "%f %f %f %f", &s.offset.x, &s.offset.y, &s.blur, &s.spread) != 4) {
+        note_missing(ui, name);
+        return s;
+    }
+    s.color = t->color;
+    return s;
+}
+
 const char *slim_ui_sans(slim_ui *ui) {
     return slim_ui_string(ui, "tug-font-family-sans");
+}
+
+const char *slim_ui_button_radius(slim_size size) {
+    switch (size) {
+    case SLIM_SIZE_2XS:
+        return "tug-radius-sm";
+    case SLIM_SIZE_XS:
+        return "tug-radius-md";
+    default:
+        return "tug-radius-lg";
+    }
+}
+
+const char *slim_ui_pointer_state(slim_pointer pointer) {
+    switch (pointer) {
+    case SLIM_POINTER_HOVER:
+        return "hover";
+    case SLIM_POINTER_ACTIVE:
+        return "active";
+    default:
+        return "rest";
+    }
 }
 
 slim_text_metrics slim_ui_measure(slim_ui *ui, const char *family, float size, int weight,

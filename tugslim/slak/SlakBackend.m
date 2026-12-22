@@ -7,6 +7,7 @@
 
 #import "SlimFonts.h"
 #import "SlimRenderer.h"
+#import "slim_shadow.h"
 #import "SlimVector.h"
 
 #include <math.h>
@@ -15,11 +16,6 @@ static NSError *slak_error(NSString *message) {
     return [NSError errorWithDomain:@"slak"
                                code:1
                            userInfo:@{NSLocalizedDescriptionKey : message}];
-}
-
-static CGColorRef create_color(CGColorSpaceRef srgb, slim_color c) {
-    CGFloat comps[4] = {c.r, c.g, c.b, c.a};
-    return CGColorCreate(srgb, comps);
 }
 
 /* A box's edges in device pixels: snapped to the grid one edge at a time,
@@ -88,43 +84,62 @@ static void draw_quad(CGContextRef ctx, CGColorSpaceRef srgb, const slim_quad *q
     }
 }
 
-/* An outer box shadow, cast by Core Graphics: the box's shape is filled
- * wholly outside the clip, and its shadow is offset back to where the box
- * stands, so only the shadow lands. A CSS blur radius is twice the Gaussian's
- * sigma, and Core Graphics reads its blur the same way, in device pixels. */
+/* An outer box shadow: WebKit's mask in the shadow's colour, a picture of one
+ * pixel a point that Core Graphics scales up, as it does for WebKit
+ * (slim_shadow.h). With no blur it is the box itself, in the colour. */
 static void draw_shadow(CGContextRef ctx, CGColorSpaceRef srgb, const slim_shadow *s,
                         float scale) {
     if (s->color.a <= 0) {
         return;
     }
-    float spread = s->spread;
-    slim_rect r = {s->rect.x + s->offset.x - spread, s->rect.y + s->offset.y - spread,
-                   s->rect.w + 2 * spread, s->rect.h + 2 * spread};
-    if (r.w <= 0 || r.h <= 0) {
+    if (s->blur <= 0) {
+        float spread = s->spread;
+        slim_quad box = {.rect = {s->rect.x + s->offset.x - spread, s->rect.y + s->offset.y - spread,
+                                  s->rect.w + 2 * spread, s->rect.h + 2 * spread},
+                         .radii = slim_radius(s->radius > 0 ? fmaxf(s->radius + spread, 0) : 0),
+                         .fill = s->color,
+                         .fill_end = s->color};
+        draw_quad(ctx, srgb, &box, scale);
         return;
     }
-    float radius = s->radius > 0 ? fmaxf(s->radius + spread, 0) : 0;
-    CGRect box = device_rect(r, scale, false);
-    CGFloat blur = fmax(s->blur * scale, 0);
-    /* Far enough right that neither the shape nor its own blur reaches back
-     * into the clip, by a whole number of pixels so the shadow keeps the
-     * box's alignment. */
-    CGRect clip = CGContextGetClipBoundingBox(ctx);
-    CGFloat shift = ceil(CGRectGetMaxX(clip) - CGRectGetMinX(box) + 4 * blur + 2);
-    CGMutablePathRef shape = CGPathCreateMutable();
-    SlimPathAddRoundedRect(shape, CGRectOffset(box, shift, 0),
-                           (slim_corners){radius * scale, radius * scale, radius * scale,
-                                          radius * scale});
-    CGColorRef color = create_color(srgb, s->color);
+    slim_shadow_mask mask;
+    if (!slim_shadow_mask_of(&mask, s, scale)) {
+        return;
+    }
+    uint8_t *cells = slim_shadow_mask_cells(&mask);
+    const size_t w = (size_t)mask.w, h = (size_t)mask.h;
+    CGContextRef bitmap = CGBitmapContextCreate(NULL, w, h, 8, w * 4, srgb,
+                                                (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    if (!cells || !bitmap) {
+        free(cells);
+        CGContextRelease(bitmap);
+        return;
+    }
+    uint8_t *pixels = CGBitmapContextGetData(bitmap);
+    const size_t stride = CGBitmapContextGetBytesPerRow(bitmap);
+    const float ink[4] = {s->color.r * s->color.a, s->color.g * s->color.a, s->color.b * s->color.a,
+                          s->color.a};
+    for (int y = 0; y < mask.h; y++) {
+        const uint8_t *row = cells + slim_shadow_cell(y, mask.h, mask.made_h) * mask.made_w;
+        uint8_t *out = pixels + (size_t)y * stride;
+        for (int x = 0; x < mask.w; x++) {
+            const uint8_t a = row[slim_shadow_cell(x, mask.w, mask.made_w)];
+            for (int c = 0; c < 4; c++) {
+                *out++ = (uint8_t)lroundf(ink[c] * a);
+            }
+        }
+    }
+    free(cells);
+    CGImageRef image = CGBitmapContextCreateImage(bitmap);
+    CGContextRelease(bitmap);
+    /* The context's y runs down, and an image is drawn up. */
+    const CGFloat across = mask.w * scale, down = mask.h * scale;
     CGContextSaveGState(ctx);
-    /* The offset is in the context's base space, whose x runs as ours. */
-    CGContextSetShadowWithColor(ctx, CGSizeMake(-shift, 0), blur, color);
-    CGContextSetRGBFillColor(ctx, 0, 0, 0, 1);
-    CGContextAddPath(ctx, shape);
-    CGContextFillPath(ctx);
+    CGContextTranslateCTM(ctx, mask.x * scale, mask.y * scale + down);
+    CGContextScaleCTM(ctx, 1, -1);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, across, down), image);
     CGContextRestoreGState(ctx);
-    CGColorRelease(color);
-    CGPathRelease(shape);
+    CGImageRelease(image);
 }
 
 /* One line of text through Core Text, as WebKit draws the deck's: font

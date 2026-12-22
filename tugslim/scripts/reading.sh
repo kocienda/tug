@@ -84,6 +84,13 @@ R38|default|fields|A text field: what a click, a double and a triple click, a dr
 R39|default|fields|A text field: Return, Tab, Shift-Tab, Escape and the arrows, untouched and after typing, the movement each reports; the fields' place in the Tab order with Keyboard navigation off and on
 R40|default|fields|A text field: what ends an edit and what does not: a click on a row, the background and the button, the window losing key, the field disabled, hidden, removed or set, and an end its owner refuses
 R41|default|fields|A text field: undo, a line longer than its field, pasted line breaks, composed text over the placeholder, the I-beam's rect, and the context menu, shown and refused
+R42|default|live|Menus: opened by a right-click, a Control-click and a press on a popup and a pull-down; picked by a click, and by a press dragged and released; released in place, off the menu, and on what cannot be picked
+R43|default|live|Menus: what is highlighted on opening, by the pointer and by the keyboard, over each kind of item, and off the menu
+R44|default|live|Menus: the delay before a submenu opens and closes, and the pointer's path toward an open one
+R45|default|live|Menus: the arrows, Home, End, the page keys, Tab, Return, Space, Escape, type-select and Command chords in an open menu
+R46|default|live|Menus: what a pick looks like, and when its action is sent
+R47|default|live|Menus: what closes one: a press outside, the wheel, another app, its window closed
+R48|default|live|Menus: where one goes near each edge of the screen, and one too tall for it
 TABLE
 }
 
@@ -213,7 +220,7 @@ if [ "$#" -eq 1 ]; then
         esac
         pid=$!
         "$drive" --run "$section" --side "$side" --pid "$pid" --parts "$stem.parts" --steps "$stem.steps" \
-            --script "$script" </dev/null || status=1
+            --log "$stem.log" --script "$script" </dev/null || status=1
         kill "$pid" 2>/dev/null
         wait "$pid" 2>/dev/null
         restore_kbd

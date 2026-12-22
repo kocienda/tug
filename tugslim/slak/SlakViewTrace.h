@@ -38,6 +38,13 @@ NS_ASSUME_NONNULL_BEGIN
  * application's `discardEventsMatchingMask:beforeEvent:`, written down by
  * the traced view as the reference's application writes it. */
 - (void)discardPressEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event;
+/* The menu open from the view, while its loop runs. */
+@property(nonatomic, readwrite, nullable) SlakMenuTracking *openMenu;
+/* Waits until `uptime` as a menu blinks and fades, the run loop turning in
+ * the event-tracking mode and no event taken. */
+- (void)waitWithMenuUntil:(NSTimeInterval)uptime;
+/* The menu is gone, and its action not yet sent. */
+- (void)menuClosed;
 @end
 
 /* What a native control's loop throws away as its press leaves its part

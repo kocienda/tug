@@ -3,6 +3,8 @@
  */
 #import "SlakContainer.h"
 
+#import "SlakMenu.h"
+
 #import "SlakMotion.h"
 #import "SlimFonts.h"
 
@@ -319,6 +321,35 @@ static bool same_type(const slim_text_field_line *a, const slim_text_field_line 
     return [self validateUserInterfaceItem:item];
 }
 
+/* The presses that ask for a menu open slak's. AppKit's `menuForEvent:` is
+ * asked first and has none to give (`textView:menu:forEvent:atIndex:`), but it
+ * selects the word under a press outside the selection, as it does for a
+ * native field's menu. */
+- (BOOL)openMenuByPress:(NSEvent *)event {
+    [self menuForEvent:event];
+    return [self.container openMenuByPress:event];
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+    if (![self openMenuByPress:event]) {
+        [super rightMouseDown:event];
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    if ((event.modifierFlags & NSEventModifierFlagControl) && [self openMenuByPress:event]) {
+        return;
+    }
+    [super mouseDown:event];
+}
+
+/* As `SlakView`'s: the keyboard's way to the menu, and accessibility's. */
+- (void)showContextMenuForSelection:(id)sender {
+    if (![self.container openMenuByPress:nil]) {
+        [self.nextResponder tryToPerform:_cmd with:sender];
+    }
+}
+
 - (void)undid:(NSNotification *)note {
     (void)note;
     [self settleBaseline];
@@ -338,6 +369,31 @@ static bool same_type(const slim_text_field_line *a, const slim_text_field_line 
 
 @end
 
+/* The edit's menu, down. A command's label is its own but for Undo and Redo,
+ * which name what they would undo. */
+static const struct {
+    const char *label, *action, *shortcut;
+} kEditMenu[] = {
+    {"Undo", "undo:", "⌘Z"},
+    {"Redo", "redo:", "⇧⌘Z"},
+    {NULL, NULL, NULL},
+    {"Cut", "cut:", "⌘X"},
+    {"Copy", "copy:", "⌘C"},
+    {"Paste", "paste:", "⌘V"},
+    {NULL, NULL, NULL},
+    {"Select All", "selectAll:", "⌘A"},
+};
+enum { EDIT_MENU_COUNT = sizeof kEditMenu / sizeof kEditMenu[0] };
+
+/* A command as the editor is asked whether it can be done. */
+@interface SlakEditCommand : NSObject <NSValidatedUserInterfaceItem>
+@property(nonatomic, nullable) SEL action;
+@property(nonatomic) NSInteger tag;
+@end
+
+@implementation SlakEditCommand
+@end
+
 @implementation SlakContainer {
     /* All nil between edits. */
     NSClipView *_clip;
@@ -348,6 +404,8 @@ static bool same_type(const slim_text_field_line *a, const slim_text_field_line 
     /* Whether the edit's text was changed by hand, which is when its end is
      * asked for. */
     BOOL _begun;
+    /* Whose edit the open menu is of. */
+    __weak id<SlakEditHost> _menuHost;
 }
 
 - (instancetype)initWithSlakView:(SlakView *)view {
@@ -469,6 +527,61 @@ static bool same_type(const slim_text_field_line *a, const slim_text_field_line 
 
 - (void)pressEditor:(NSEvent *)event {
     [_editor mouseDown:event];
+}
+
+/* Where the menu opens from the keyboard: under what is seen of the
+ * selection, or of the caret. In the slak view's points. */
+- (NSRect)selectionBox {
+    const NSRect clip = [_slakView convertRect:_clip.bounds fromView:_clip];
+    const NSRect screen = [_editor firstRectForCharacterRange:_editor.selectedRange actualRange:NULL];
+    const NSRect r = [_slakView convertRect:[self.window convertRectFromScreen:screen] fromView:nil];
+    const CGFloat left = fmin(fmax(NSMinX(r), NSMinX(clip)), NSMaxX(clip));
+    const CGFloat right = fmin(fmax(NSMaxX(r), left), NSMaxX(clip));
+    return NSMakeRect(left, NSMinY(r), right - left, NSHeight(r));
+}
+
+- (BOOL)openMenuByPress:(NSEvent *)event {
+    id<SlakEditHost> host = _host;
+    slim_ui *ui = _editor && [host respondsToSelector:@selector(editMenuUiInSlakContainer:)]
+                      ? [host editMenuUiInSlakContainer:self]
+                      : NULL;
+    if (!ui) {
+        return NO;
+    }
+    slim_menu_item items[EDIT_MENU_COUNT];
+    for (int i = 0; i < EDIT_MENU_COUNT; i++) {
+        if (!kEditMenu[i].action) {
+            items[i] = (slim_menu_item){.kind = SLIM_MENU_SEPARATOR};
+            continue;
+        }
+        SlakEditCommand *command = [SlakEditCommand new];
+        command.action = NSSelectorFromString(@(kEditMenu[i].action));
+        items[i] = (slim_menu_item){
+            .label = kEditMenu[i].label,
+            .shortcut = kEditMenu[i].shortcut,
+            .disabled = ![_editor validateUserInterfaceItem:command],
+        };
+    }
+    NSUndoManager *undo = _editor.undoManager;
+    items[0].label = undo.undoMenuItemTitle.UTF8String;
+    items[1].label = undo.redoMenuItemTitle.UTF8String;
+    SlakMenu *menu = [[SlakMenu alloc] initWithMenu:&(slim_menu){items, EDIT_MENU_COUNT} ui:ui];
+    menu.target = self;
+    menu.action = @selector(menuPicked:);
+    menu.traceName = @"field";
+    _menuHost = host;
+    [SlakMenuTracking open:menu from:_slakView press:event anchor:event ? NSZeroRect : [self selectionBox]];
+    _menuHost = nil;
+    return YES;
+}
+
+/* The editor does what was picked, as when the menu bar asks it; nothing does
+ * when the edit went while its menu was open. */
+- (void)menuPicked:(SlakMenu *)menu {
+    id<SlakEditHost> host = _host;
+    if (_editor && host && host == _menuHost) {
+        [NSApp sendAction:NSSelectorFromString(@(kEditMenu[menu.pickedEntry].action)) to:_editor from:menu];
+    }
 }
 
 /* At least as large as the box, and wider when the text is. */
@@ -649,8 +762,7 @@ static bool same_type(const slim_text_field_line *a, const slim_text_field_line 
            [host slakContainerShouldEndEditing:self];
 }
 
-/* A field has no context menu yet. With none, a right click on the text does
- * nothing more, and a Control-click is an ordinary click (R41-menu-refused). */
+/* AppKit's own menu never shows: the text's is slak's (`openMenuByPress:`). */
 - (nullable NSMenu *)textView:(NSTextView *)view
                          menu:(NSMenu *)menu
                      forEvent:(NSEvent *)event

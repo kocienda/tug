@@ -30,11 +30,18 @@
  *   transcript.ts freeze <section>...                write .expected from the lab's native logs
  *   transcript.ts compare <section> <slak.log>       the replay against .expected
  *   transcript.ts lab <Rn>...                        each system's native log against its slak log
+ *   transcript.ts times <Rn>...                      a menu reading's delays, both sides
  *
  * A text field's readings (R38 to R41) are read a step at a time instead:
  * each press, key and menu item, what the delegate was asked and told and
  * the owner sent in it, in order, and then where it left the edit, the
  * values and the cursor (`fieldFacts`).
+ *
+ * A menu's readings (R42 to R48) are read a step of the drive script at a
+ * time, from the `.steps` file beside the log: what opened, what closed and
+ * whether it faded, what was picked and what else the owner was sent, and then
+ * the item highlighted in each menu still open (`menuFacts`). Times are not
+ * compared: `transcript.ts times <Rn>...` prints them side by side.
  *
  * `lab` compares loosely: the gallery's rows are taller than the table's, so
  * which rows stand at the view's edge differs, and the census, the rows
@@ -153,7 +160,7 @@ function fieldFact(line: string): string | null {
     if ((m = line.match(/^action owner (field|button|segments|switch)Action: sender=(\w+)/))) {
         return `  ${m[1]} action of ${m[2]}`;
     }
-    if (/^note contextmenu NSMenuDidBeginTrackingNotification /.test(line)) {
+    if (/^(note contextmenu NSMenuDidBeginTrackingNotification |state menu opened )/.test(line)) {
         return "  a context menu opens";
     }
     const shared = fact(line);
@@ -199,13 +206,18 @@ function heldCursors(text: string): string {
  * pointer crosses a field on its way, so only a reading of it keeps it, and
  * only a shape that held 150 ms; a look is what kind of ink there is, and
  * whether a field at rest shows what it first did. The last step is the
- * driver closing the window. */
+ * driver closing the window. What is pressed while the field's menu is open is
+ * the menu's: a native menu takes it where the log does not see, and slak's
+ * writes it down, so it is passed over. */
 export function fieldFacts(text: string, cursors = false): string[] {
     const steps: { head: string; facts: string[]; edit: string; values: string }[] = [];
-    let edit = "", values = "", edited = "none";
+    let edit = "", values = "", edited = "none", menu = false;
     for (const raw of (cursors ? heldCursors(text) : text).split("\n")) {
         const line = raw.replace(/^\s*[0-9.]+\s+/, "");
-        const head = fieldStep(line);
+        if (/^state menu (opened|closed) /.test(line)) {
+            menu = line.startsWith("state menu opened");
+        }
+        const head = menu ? null : fieldStep(line);
         if (head) {
             steps.push({ head, facts: [], edit, values });
             continue;
@@ -250,8 +262,157 @@ export function fieldFacts(text: string, cursors = false): string[] {
 
 const isFieldLog = (text: string) => /^\s*[0-9.]+ +state fields /m.test(text);
 
+/* What a menu's log says at a time, in one vocabulary for the two sides. */
+type MenuEvent =
+    | { at: number; kind: "open" | "close"; menu: string }
+    | { at: number; kind: "lit"; menu: string; item: string }
+    | { at: number; kind: "pick"; item: string }
+    | { at: number; kind: "action"; name: string }
+    | { at: number; kind: "fade"; alpha: number }
+    | { at: number; kind: "input"; what: string };
+
+function menuEvent(raw: string): MenuEvent | null {
+    const split = raw.match(/^\s*([0-9.]+)\s+(.*)$/);
+    if (!split) {
+        return null;
+    }
+    const at = Number(split[1]), line = split[2];
+    let m: RegExpMatchArray | null;
+    if ((m = line.match(/^delegate menu menuWillOpen: menu=(\S+)/)) || (m = line.match(/^state menu opened menu=(\S+)/))) {
+        return { at, kind: "open", menu: m[1] };
+    }
+    if ((m = line.match(/^delegate menu menuDidClose: menu=(\S+)/)) || (m = line.match(/^state menu closed menu=(\S+)/))) {
+        return { at, kind: "close", menu: m[1] };
+    }
+    if ((m = line.match(/^state menu now menu=(\S+) highlighted=(\S+)/))) {
+        return { at, kind: "lit", menu: m[1], item: m[2] };
+    }
+    if ((m = line.match(/^action owner picked: item=(\S+)/)) || (m = line.match(/^action owner popupAction: .*selected=(\S+)/))) {
+        return { at, kind: "pick", item: m[1] };
+    }
+    if ((m = line.match(/^action owner (\w+Action):/))) {
+        return { at, kind: "action", name: m[1] };
+    }
+    if ((m = line.match(/^state menuwindow w\d+ .*\balpha=([\d.]+)/))) {
+        return Number(m[1]) < 1 ? { at, kind: "fade", alpha: Number(m[1]) } : null;
+    }
+    if ((m = line.match(/^event menuloop (\w+(?:Down|Up))\b/))) {
+        return { at, kind: "input", what: m[1] };
+    }
+    return null;
+}
+
+/* A step as both sides are told it: which row or offset stands for which is
+ * the page's own, so a part that is no menu's is only "there". */
+function menuStep(line: string): string {
+    return line
+        .split(" ")
+        .filter((word) => !/^-?\d+$/.test(word))
+        .map((word) => (/^(row\d+|background|hover|list)$/.test(word) ? "there" : word))
+        .join(" ");
+}
+
+/* A menu's log, a step of the drive script at a time. A `wait` belongs to the
+ * step before it. The two clocks agree within some tens of milliseconds, and
+ * a step's first consequence comes later than that. */
+export function menuFacts(text: string, steps: string): string[] {
+    const events = text.split("\n").map(menuEvent).filter((e) => e !== null);
+    const taken = steps
+        .split("\n")
+        .map((l) => l.match(/^\s*([0-9.]+) (.*)$/))
+        .filter((m) => m !== null)
+        .map((m) => ({ at: Number(m[1]), line: m[2] }))
+        .filter((s) => !s.line.startsWith("wait "));
+    const facts: string[] = [];
+    const open: { menu: string; item: string }[] = [];
+    const lit = (menu: string) => open.findLast((o) => o.menu === menu);
+    taken.forEach((step, n) => {
+        const until = taken[n + 1]?.at ?? Infinity;
+        const told: string[] = [];
+        const closed: string[] = [];
+        let faded = false;
+        for (const e of events) {
+            if (e.at < step.at || e.at >= until) {
+                continue;
+            }
+            if (e.kind === "fade") {
+                faded = true;
+            } else if (e.kind === "open") {
+                open.push({ menu: e.menu, item: "none" });
+                told.push(`  opens ${e.menu}`);
+            } else if (e.kind === "close") {
+                const which = lit(e.menu);
+                if (which) {
+                    open.splice(open.indexOf(which), 1);
+                }
+                closed.push(e.menu);
+            } else if (e.kind === "lit") {
+                const which = lit(e.menu);
+                if (which) {
+                    which.item = e.item;
+                }
+            } else if (e.kind === "pick") {
+                told.push(`  picks ${e.item}`);
+            } else if (e.kind === "action") {
+                told.push(`  ${e.name}`);
+            }
+        }
+        if (closed.length > 0) {
+            told.unshift(`  closes ${closed.sort().join(" ")}${faded ? ", fading" : ""}`);
+        }
+        facts.push(menuStep(step.line), ...told, ...open.map((o) => `  ${o.menu}: ${o.item}`));
+    });
+    return facts;
+}
+
+/* The delays in a menu's log, in milliseconds: from a parent lit to its
+ * submenu open, from the event that picked to the fade's start, the menu
+ * closed and the action sent, and from the event that closed one with no pick
+ * to its being closed. */
+export function menuTimes(text: string): Record<string, number[]> {
+    const times: Record<string, number[]> = { submenu: [], "pick to fade": [], "pick to closed": [], "pick to action": [], "dismiss to closed": [] };
+    let input = NaN, fade = NaN, closed = NaN, lit = NaN;
+    const open: string[] = [];
+    for (const raw of text.split("\n")) {
+        const e = menuEvent(raw);
+        if (!e) {
+            continue;
+        }
+        if (e.kind === "input") {
+            input = e.at;
+            fade = closed = NaN;
+        } else if (e.kind === "lit" && e.menu === open[0]) {
+            lit = e.item === "none" ? NaN : e.at;
+        } else if (e.kind === "open") {
+            if (open.length > 0 && !Number.isNaN(lit)) {
+                times.submenu.push(e.at - lit);
+            }
+            open.push(e.menu);
+        } else if (e.kind === "fade" && Number.isNaN(fade)) {
+            fade = e.at;
+        } else if (e.kind === "close") {
+            open.splice(open.lastIndexOf(e.menu), 1);
+            if (open.length === 0) {
+                closed = e.at;
+                times["dismiss to closed"].push(closed - input);
+            }
+        } else if (e.kind === "pick") {
+            times["dismiss to closed"].pop();
+            times["pick to fade"].push(fade - input);
+            times["pick to closed"].push(closed - input);
+            times["pick to action"].push(e.at - input);
+        }
+    }
+    return times;
+}
+
+const isMenuReading = (section: string) => /^R4[2-8]\b/.test(section);
+
 /* One side of a lab take, as the two sides are compared. */
-function labSide(section: string, text: string): string[] {
+function labSide(section: string, text: string, steps: string): string[] {
+    if (isMenuReading(section)) {
+        return menuFacts(text, steps);
+    }
     return isFieldLog(text) ? fieldFacts(text, section === "R41-cursor") : settled(loose(normalize(text)));
 }
 
@@ -441,8 +602,13 @@ function lab(names: string[]): number {
                     console.log(`native-only ${system} ${section}`);
                     continue;
                 }
-                const a = labSide(section, readFileSync(join(dir, `${section}-native.log`), "utf8"));
-                const b = labSide(section, readFileSync(slak, "utf8"));
+                const side = (name: string) => {
+                    const steps = join(dir, `${section}-${name}.steps`);
+                    const log = readFileSync(join(dir, `${section}-${name}.log`), "utf8");
+                    return labSide(section, log, existsSync(steps) ? readFileSync(steps, "utf8") : "");
+                };
+                const a = side("native");
+                const b = side("slak");
                 const d = diff(`${section} AppKit ${system}`, a, `${section} slak ${system}`, b);
                 if (d === null) {
                     console.log(`agrees  ${system} ${section}  ${a.length} facts`);
@@ -457,6 +623,23 @@ function lab(names: string[]): number {
     return status;
 }
 
+function times(names: string[]): number {
+    for (const system of SYSTEMS) {
+        for (const section of names.flatMap((name) => labSections(name, system))) {
+            for (const side of ["native", "slak"]) {
+                const log = join(LAB, system, "readings", `${section}-${side}.log`);
+                if (!existsSync(log)) {
+                    continue;
+                }
+                const found = Object.entries(menuTimes(readFileSync(log, "utf8"))).filter(([, ms]) => ms.length > 0);
+                const told = found.map(([what, ms]) => `${what} ${ms.map((t) => Math.round(t)).join(" ")}`);
+                console.log(`${system} ${section} ${side}: ${told.join("; ") || "none"}`);
+            }
+        }
+    }
+    return 0;
+}
+
 if (import.meta.main) {
     const [verb, ...rest] = process.argv.slice(2);
     if (verb === "normalize" && rest.length === 1) {
@@ -468,8 +651,10 @@ if (import.meta.main) {
         process.exit(compare(rest[0], rest[1]));
     } else if (verb === "lab" && rest.length > 0) {
         process.exit(lab(rest));
+    } else if (verb === "times" && rest.length > 0) {
+        process.exit(times(rest));
     } else {
-        console.error("usage: transcript.ts normalize <log> | freeze <section>... | compare <section> <slak.log> | lab <Rn>...");
+        console.error("usage: transcript.ts normalize <log> | freeze <section>... | compare <section> <slak.log> | lab <Rn>... | times <Rn>...");
         process.exit(2);
     }
 }

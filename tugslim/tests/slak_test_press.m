@@ -16,6 +16,14 @@ static BOOL g_ran_out;
 static NSEventMask g_last_mask;
 static NSRunLoopMode g_last_mode;
 static NSMutableArray<NSNumber *> *g_discards;
+static int g_menu_waits;
+
+static void scripted_wait(id self, SEL _cmd, NSTimeInterval uptime) {
+    (void)self;
+    (void)_cmd;
+    (void)uptime;
+    g_menu_waits += 1;
+}
 
 static void scripted_discard(id self, SEL _cmd, NSEventMask mask, NSEvent *event) {
     (void)self;
@@ -34,6 +42,19 @@ static NSEvent *far_release(void) {
                            eventNumber:0
                             clickCount:1
                               pressure:0];
+}
+
+static NSEvent *escape_key(void) {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                            location:NSZeroPoint
+                       modifierFlags:0
+                           timestamp:0
+                        windowNumber:0
+                             context:nil
+                          characters:@"\x1B"
+         charactersIgnoringModifiers:@"\x1B"
+                           isARepeat:NO
+                             keyCode:53];
 }
 
 static NSEvent *scripted_next(id self, SEL _cmd, NSEventMask mask, NSDate *until, NSRunLoopMode mode) {
@@ -70,7 +91,7 @@ static NSEvent *scripted_next(id self, SEL _cmd, NSEventMask mask, NSDate *until
     }
     g_ran_out = YES;
     g_steps = [NSMutableArray array];
-    return far_release();
+    return mask & NSEventMaskKeyDown ? escape_key() : far_release();
 }
 
 BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray *steps) {
@@ -109,6 +130,25 @@ BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray 
     }
     BOOL ended = !g_ran_out;
     return ended;
+}
+
+BOOL slak_test_menu(void (^open)(void), NSArray *steps) {
+    Method next = class_getInstanceMethod(SlakView.class, @selector(nextPressEventMatchingMask:untilDate:inMode:));
+    g_original = (NextIMP)method_setImplementation(next, (IMP)scripted_next);
+    Method wait = class_getInstanceMethod(SlakView.class, @selector(waitWithMenuUntil:));
+    IMP waits = method_setImplementation(wait, (IMP)scripted_wait);
+    g_menu_waits = 0;
+    g_steps = [steps mutableCopy];
+    g_ran_out = NO;
+    open();
+    g_steps = nil;
+    method_setImplementation(next, (IMP)g_original);
+    method_setImplementation(wait, waits);
+    return !g_ran_out;
+}
+
+int slak_test_menu_waits(void) {
+    return g_menu_waits;
 }
 
 NSEventMask slak_test_press_last_mask(void) {

@@ -124,6 +124,8 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 };
 
 @class SlakView;
+@class SlakMenu;
+@class SlakMenuTracking;
 
 /* The surface behind a view: what it does with the pointer and the keys. */
 @protocol SlakViewInput <NSObject>
@@ -148,9 +150,28 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * was on a text field, whose editor has taken the press and followed it to
  * its release, and the view leaves it alone. */
 - (BOOL)slakView:(SlakView *)view editAt:(NSPoint)point event:(NSEvent *)event;
-/* A right press at `point`. YES: it was on a text field, which has taken it,
- * and it goes no further. */
-- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point;
+/* A left press at `point`, asked next. YES: it was on a popup button, whose
+ * menu has been opened and followed until it was gone, and the view leaves
+ * the press alone. */
+- (BOOL)slakView:(SlakView *)view popUpAt:(NSPoint)point event:(NSEvent *)event;
+/* A right press at `point`. YES: it was on a text field, whose menu has been
+ * opened and followed until it was gone, and it goes no further. */
+- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point event:(NSEvent *)event;
+/* Whether the surface ever has a menu. While it does, a Control-click leaves
+ * the keyboard where it is until it is known to open none. Absent, NO. */
+- (BOOL)slakViewHasMenus:(SlakView *)view;
+/* The context menu for a right press or a Control-click at `point`, or nil,
+ * and then the event goes on as if there were no menus. This is the one door
+ * for both, asked before anything else hears of the press: `menuForEvent:`
+ * can answer only with an `NSMenu`, so the view leaves it nil. */
+- (nullable SlakMenu *)slakView:(SlakView *)view menuAt:(NSPoint)point;
+/* The context menu for what the keyboard is on, with `*anchor` the box it
+ * opens under in the view's points; or nil, and the ask goes on up the
+ * responder chain. */
+- (nullable SlakMenu *)slakView:(SlakView *)view menuForSelection:(NSRect *)anchor;
+/* A menu opened from the view is gone. The pointer moved while it was open
+ * with nothing said of it. */
+- (void)slakViewMenuClosed:(SlakView *)view;
 /* Whether a click at `point` takes the keyboard from a field being edited,
  * which a click on a list does and one on a control or on nothing does not
  * (R40-click). Absent, YES. */
@@ -232,6 +253,9 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 /* Whether the enclosing scroll view is between its will-start and did-end
  * live-scroll notifications. */
 @property(nonatomic, readonly) BOOL liveScrolling;
+/* The menu open from this view, from the press that opened it until it is
+ * gone, or nil. */
+@property(nonatomic, readonly, nullable) SlakMenuTracking *openMenu;
 /* The click count AppKit gave the press being delivered, or the last one:
  * 1, 2 for a double click, and on. Never recomputed. */
 @property(nonatomic, readonly) NSInteger clickCount;

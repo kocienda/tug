@@ -119,7 +119,7 @@ Where two states meet, `slim_text_field_draw` keeps the stylesheet's cascade, as
 
 *Built as fourteen properties on the field's part (`tugslim/slak/SlakSurface.h`), handed to the editor as an edit begins.* One changed while its field is edited is the next edit's. Writing Tools asked for is the complete behaviour, never the system's own choice. The accent popup has no property on `NSTextView`, only a default for the whole app; it opens on a held letter's first repeat (R41-hold), so a field without it types the repeat itself, past the input method. A repeat with Option goes the ordinary way, since such a chord may be bound to a command, and whether one can open the popup was not read.
 
-**[B11] There is no context menu.** The user: "no context menus yet". A right click or Control-click in a field shows nothing, by the delegate's nil if [F07] holds and by the editor's own class if it does not. Cut, copy, paste, select all, undo and redo work from their keys and the menu bar, through the responder chain. Entry 6 of the cycle brings the menu.
+**[B11] There is no context menu.** *Replaced by [B10] of `briefs/slak-menus-brief.md`: a field has slak's own menu of Undo, Redo, Cut, Copy, Paste and Select All, and the delegate's nil still keeps AppKit's from showing. What follows is what was decided and built before it.* The user: "no context menus yet". A right click or Control-click in a field shows nothing, by the delegate's nil if [F07] holds and by the editor's own class if it does not. Cut, copy, paste, select all, undo and redo work from their keys and the menu bar, through the responder chain. Entry 6 of the cycle brings the menu.
 
 *Built by the delegate's nil.* A right click the editor has no menu for climbs to the views around it, so the container stops one on the field's text, and the surface one on any field, from raising a menu that belongs to what the field stands in. A right click on a field at rest begins its edit, as the native field's does. Undo and Redo are answered by the editor itself: AppKit has only the window answer them, with the window's undo manager, and an edit's is its own (R41-undo).
 
@@ -147,7 +147,7 @@ None. The two drawings agree, with the differences listed under [B06]. A sibling
 - **The filter field**, with its ✕ and its arrows driving a list. It comes with the components the Workspaces card needs, entry 10, and its ✕ needs icons, entry 8.
 - **The combo box, the search field's clear button, and secure entry.**
 - **Multi-line text.** A field is one line.
-- **Context menus.** [B11].
+- **Context menus.** [B11]. Since built: [B10] of `briefs/slak-menus-brief.md`.
 - **Accessibility.** Entry 15.
 - **AppKit's look.** Its bezel, focus ring, fonts and metrics are not matched.
 

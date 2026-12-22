@@ -100,7 +100,8 @@ typedef struct {
 } slim_quad;
 
 /* An outer box shadow, as CSS `box-shadow: <x> <y> <blur> <spread> <color>`
- * casts it from a box of `rect` and corner `radius`. */
+ * casts it from a box of `rect` and corner `radius`. It is drawn under the box
+ * too, where CSS leaves it out, so the box is to be opaque. */
 typedef struct {
     slim_rect rect;
     float radius;

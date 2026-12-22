@@ -193,6 +193,11 @@ NSString *const SlakListKey = @"SlakList";
     return _fieldLook.read_only;
 }
 
+- (slim_ui *)editMenuUiInSlakContainer:(SlakContainer *)container {
+    (void)container;
+    return _ui;
+}
+
 - (slim_text_field_line)editLineInSlakContainer:(SlakContainer *)container {
     (void)container;
     SlakLook look = {.enabled = _enabled, .edited = true};
@@ -480,6 +485,8 @@ static bool looks_equal(SlakLook a, SlakLook b) {
     SlakPart *_motionList;
     NSDictionary<NSNumber *, NSValue *> *_motionFrom;
     slak_press _press;
+    /* The popup button whose menu is open. */
+    SlakPart *_openPopup;
     /* Parts: the stop holding the keyboard, and the one a key pressed,
      * showing its pressed look until that press's timer runs out. */
     int _stop, _keyPressed;
@@ -821,6 +828,9 @@ static bool takes_editor(SlakPart *part) {
         return NO;
     }
     _hoverSuspended = NO;
+    if ((event.modifierFlags & NSEventModifierFlagControl) && [self openMenuOf:field byPress:event]) {
+        return YES;
+    }
     if (field != _editedField) {
         if (![self beginEditing:field]) {
             /* The edit before it would not end, and the click does nothing
@@ -839,21 +849,110 @@ static bool takes_editor(SlakPart *part) {
     return YES;
 }
 
-/* A right click on a field at rest begins an edit with everything selected,
- * and on one being edited leaves the edit as it stands, as a native field
- * whose menu is refused does (R41-menu-refused). */
-- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point {
+/* A menu asked for on a field at rest begins an edit with everything selected
+ * and then opens, and on one being edited opens and leaves the edit as it
+ * stands (R41-menu). NO when none opened. */
+- (BOOL)openMenuOf:(SlakPart *)field byPress:(NSEvent *)event {
+    SlakContainer *container = self.container;
+    if (field == _editedField) {
+        /* Beside the text, but in its field: the editor opens it as on the
+         * text. */
+        return [container.editor openMenuByPress:event];
+    }
+    if (![self beginEditing:field]) {
+        /* The edit before it would not end, and the press does nothing. */
+        return YES;
+    }
+    _byKeyboard = NO;
+    [self refresh];
+    return [container openMenuByPress:event];
+}
+
+- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point event:(NSEvent *)event {
     (void)view;
     int segment;
     SlakPart *field = [self partOfElement:[self elementAt:point segment:&segment]];
     if (!field || field.kind != SlakPartField) {
         return NO;
     }
-    if (field != _editedField && [self beginEditing:field]) {
-        _byKeyboard = NO;
+    [self openMenuOf:field byPress:event];
+    return YES;
+}
+
+/* Opens `part`'s menu, by the press `event` or by the keyboard, with the
+ * button lit until it is gone. NO when it has none. */
+- (BOOL)openPopup:(SlakPart *)part press:(nullable NSEvent *)event {
+    SlakMenu *menu = part.popupMenu ? part.popupMenu(part) : nil;
+    if (!menu) {
+        return NO;
+    }
+    menu.part = part;
+    menu.row = -1;
+    _openPopup = part;
+    [self refresh];
+    const slim_rect b = part.box;
+    [SlakMenuTracking popUp:menu from:_view press:event button:NSMakeRect(b.x, b.y, b.w, b.h)];
+    if (_openPopup) {
+        /* It never opened, so its closing was not told. */
+        _openPopup = nil;
         [self refresh];
     }
     return YES;
+}
+
+- (BOOL)slakView:(SlakView *)view popUpAt:(NSPoint)point event:(NSEvent *)event {
+    (void)view;
+    int segment;
+    SlakPart *part = [self partOfElement:[self elementAt:point segment:&segment]];
+    return part && part.kind == SlakPartPopup && [self openPopup:part press:event];
+}
+
+- (BOOL)slakViewHasMenus:(SlakView *)view {
+    (void)view;
+    return _menuFor != nil;
+}
+
+- (nullable SlakMenu *)menuOn:(nullable SlakPart *)part row:(int)row {
+    if (!_menuFor || part.kind == SlakPartField) {
+        return nil;
+    }
+    SlakMenu *menu = _menuFor(self, part, row);
+    menu.part = part;
+    menu.row = row;
+    return menu;
+}
+
+- (nullable SlakMenu *)slakView:(SlakView *)view menuAt:(NSPoint)point {
+    (void)view;
+    int segment;
+    int e = [self elementAt:point segment:&segment];
+    SlakPart *part = [self partOfElement:e];
+    return [self menuOn:part ?: [self listBelow:point] row:part ? [self element:e].row : -1];
+}
+
+- (nullable SlakMenu *)slakView:(SlakView *)view menuForSelection:(NSRect *)anchor {
+    SlakPart *part = self.keyPart;
+    if (!part || !part.enabled) {
+        return nil;
+    }
+    const BOOL onRow = part.kind == SlakPartList && part.selected >= 0 && part.selected < part.count;
+    slim_rect box = [self boxOf:part row:onRow ? part.selected : -1];
+    if (part.kind == SlakPartList && !onRow) {
+        /* With no row to stand under, at the top of what is seen of it. */
+        box.y = fmaxf(box.y, (float)NSMinY(view.visibleRect));
+        box.h = 0;
+    }
+    *anchor = NSMakeRect(box.x, box.y, box.w, box.h);
+    return [self menuOn:part row:onRow ? part.selected : -1];
+}
+
+- (void)slakViewMenuClosed:(SlakView *)view {
+    (void)view;
+    const BOOL lit = _openPopup != nil;
+    _openPopup = nil;
+    if (([self findHover] || lit) && _items) {
+        [self refresh];
+    }
 }
 
 - (BOOL)slakView:(SlakView *)view clickTakesKeyboardAt:(NSPoint)point {
@@ -1025,7 +1124,7 @@ static bool takes_editor(SlakPart *part) {
         return look;
     }
     look.pointer = slak_pointer_state(e, _hovered, slak_press_target(&_press));
-    if (el.part == _keyPressed) {
+    if (el.part == _keyPressed || part == _openPopup) {
         look.pointer = SLIM_POINTER_ACTIVE;
     }
     if (part.kind == SlakPartSelectOne && !_press.down && _hovered == e) {
@@ -1544,6 +1643,7 @@ static slak_stop_kind stop_kind(SlakPart *part) {
         break;
     case SlakPartShown:
     case SlakPartField:
+    case SlakPartPopup:
         return;
     }
     [self refresh];
@@ -1975,6 +2075,13 @@ static bool search_takes_row(int row, void *ctx) {
             [self showKeyPress:_stop];
         }
         break;
+    case SlakPartPopup:
+        if (command != SLAK_COMMAND_ACTIVATE && command != SLAK_COMMAND_DOWN) {
+            return NO;
+        }
+        /* Its mark shows beneath the menu, and stays when the menu goes. */
+        _byKeyboard = YES;
+        return [self openPopup:part press:nil];
     case SlakPartShown:
     case SlakPartField:
         return NO;

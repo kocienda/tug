@@ -26,6 +26,9 @@
  *   <n>px, <n>rem, 0           → a length in points (a rem is 16)
  *   <n>ms, calc(<n>ms * <m>)   → a duration in milliseconds
  *   <n>                        → a number
+ *   <x> <y> <blur> [<spread>] <colour>
+ *                              → a box shadow: its colour, and its lengths in
+ *                                points
  *   anything else              → its text (font stacks, easings, keywords)
  *
  * The table is checked in, so building slim never needs bun, and a theme edit
@@ -56,6 +59,7 @@ export const COMPONENT_CSS = [
   join(TUGWAYS, "tug-list-row.css"),
   join(TUGWAYS, "tug-switch.css"),
   join(TUGWAYS, "tug-segmented-control.css"),
+  join(TUGWAYS, "tug-menu.css"),
 ];
 
 /* postcss is the deck's dependency, so it resolves from the deck. */
@@ -67,6 +71,7 @@ export type Token =
   | { kind: "length"; value: number }
   | { kind: "duration"; value: number }
   | { kind: "number"; value: number }
+  | { kind: "shadow"; lengths: [number, number, number, number]; rgba: [number, number, number, number] }
   | { kind: "string"; value: string };
 
 export interface Theme {
@@ -169,6 +174,13 @@ export function classify(value: string): Token {
   if (/^-?\d*\.?\d+$/.test(v)) {
     return v === "0" ? { kind: "length", value: 0 } : { kind: "number", value: Number(v) };
   }
+  /* One outer shadow. A list of them, or an inset one, stays text. */
+  const shadow = /^((?:-?[\d.]+(?:px)?\s+){3,4})(oklch\([^()]*\)|#[0-9a-fA-F]+)$/.exec(v);
+  if (shadow) {
+    const [x, y, blur, spread = 0] = shadow[1]!.trim().split(/\s+/).map((n) => parseFloat(n));
+    const ink = classify(shadow[2]!);
+    if (ink.kind === "color") return { kind: "shadow", lengths: [x!, y!, blur!, spread], rgba: ink.rgba };
+  }
   return { kind: "string", value: v };
 }
 
@@ -251,6 +263,8 @@ function cToken(t: Token | undefined): string {
       return `{SLIM_TOKEN_DURATION, {0}, ${num(t.value)}, NULL}`;
     case "number":
       return `{SLIM_TOKEN_NUMBER, {0}, ${num(t.value)}, NULL}`;
+    case "shadow":
+      return `{SLIM_TOKEN_SHADOW, {${t.rgba.map(num).join(", ")}}, 0, ${cString(t.lengths.join(" "))}}`;
     case "string":
       return `{SLIM_TOKEN_STRING, {0}, 0, ${cString(t.value)}}`;
   }

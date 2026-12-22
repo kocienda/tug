@@ -39,6 +39,8 @@ The foundation called the deck's web menu a specification of the behaviour, and 
 
 **[F09] No reading of a native menu's tracking exists.** `tugslim/READING.md` runs to R41, and only R13 and R41-menu touch a menu. The reference window has no popup button. The driver can press, drag, hold, right-click, Control-click and type, but has no named place inside an open menu to aim at. **(verified)**
 
+**[F10] The native menus are read, and they agree on the three systems.** R42 to R48, under *Menus* in `tugslim/READING.md`; items are 22 points tall on macOS 15 and 24 on 26 and 27, and nothing else that matters differs. What the decisions below lean on: a menu opens in one step and leaves with a 200 ms fade; a pick blinks once and sends its action after the fade, about 370 ms from the release; a press let go in place leaves the menu open when it was shorter than the double-click interval; the arrows do not wrap; a submenu opens after 200 ms, and the parent keeps the highlight for about 400 ms while the pointer heads for it; a left press outside closes the menu and is spent. **(verified)**
+
 ---
 
 ## Decisions {#decisions}
@@ -65,11 +67,13 @@ The foundation called the deck's web menu a specification of the behaviour, and 
 
 **[B07] The menu's window never becomes key.** The view that opened the menu follows the pointer and the keys in a tracking loop, as it follows a press [F07], and draws the highlight in the menu's window. So the window under it stays key, its first responder and a field's selection are untouched, and the surface does not read as unlit, which `briefs/slak-events-brief.md` [B14] left to this piece. `needsPanelToBecomeKey` then has no part to play.
 
-**[B08] A menu appears at once.** No fade and no growth on opening, though the deck's right-click menu has one [F02]. How it leaves is as the native menu's reading shows.
+**[B08] A menu appears at once.** No fade and no growth on opening, though the deck's right-click menu has one [F02]. How it leaves is as the native menu's reading shows: a 200 ms fade, except where a right press outside or its window's closing takes it at once [F10].
 
-**[B09] A menu too tall for the screen scrolls the native way.** It is cut to the room there is, an arrow stands at each end with more beyond it, and it scrolls by the wheel and by the pointer resting on an arrow. The arrows are lucide chevrons in the menu's own ink, since the deck has no look for them.
+**[B09] A menu too tall for the screen scrolls the native way.** It is cut to the room there is, an arrow stands at each end with more beyond it, and it scrolls by the wheel and by the pointer resting on an arrow. A context menu cut at the bottom of the screen first grows upward under a pointer resting on its lower arrow, and scrolls once it has no more room, as the native one does [F10]. The arrows are lucide chevrons in the menu's own ink, since the deck has no look for them.
 
 **[B10] A text field gets its menu.** Undo, Redo, Cut, Copy, Paste and Select All, each enabled by asking the editor, as the menu bar asks it. None of the system's additions are in it: no Look Up, Services, Spelling, AutoFill or Writing Tools. The delegate goes on answering nil, so AppKit's own menu never shows [F08], and slak opens its own on the same press. A right-click at rest begins the edit first, as R41-menu reads. This replaces [B11] of `briefs/slak-text-field-brief.md`.
+
+*Built in the container (`openMenuByPress:`, `tugslim/slak/SlakContainer.h`), which asks the editor's `menuForEvent:` first and gets nil: AppKit selects the word under a press outside the selection there, before it asks the delegate (read on macOS 27, off screen, with no input posted).* Undo and Redo name what they would undo, as the menu bar's items do. The commands wait until the menu is gone, and are done to nothing when the edit went while it was open. One thing is not known: from macOS 15.4 the system may ask the user before an app reads the pasteboard, unless the read is a paste the user made, and whether a Paste picked in a menu that is not AppKit's counts as one has not been read.
 
 **[B11] The rules live in C and are tested with no window.** What is highlighted, what a key does, when a submenu opens, where a menu goes on a screen of a given size, and when it closes are functions beside `slak_input`, with time passed in, as slak's other rules are. The window and the loop only carry events to them.
 
@@ -79,8 +83,8 @@ The foundation called the deck's web menu a specification of the behaviour, and 
 
 ## Open Questions {#open-questions}
 
-- **Can the driver aim inside an open native menu?** `NSMenu` publishes no frame for an ordinary item [F09]. Accessibility may give one; failing that, the reading can step the pointer down the menu and use the menu delegate's highlight reports to find the items. The first step answers it.
-- **How is the deck's menu put in front of the oracle?** The deck's menus render into an overlay outside their trigger, and the oracle's page was not checked for this brief. If an open menu cannot be captured there, a still panel using the same `tug-menu.css` classes will do, since the stylesheet is what is being judged.
+- **Can the driver aim inside an open native menu?** *Answered: yes, through accessibility.* It gives each item's frame and answers while the menu is tracked, so a step names an item by its title (`item:Delete`).
+- **How is the deck's menu put in front of the oracle?** *Answered: as a still panel.* The deck's menus open from a press, one at a time, into an overlay outside their trigger, so a page of them open cannot be had from the components. The oracle's page renders the panel in `tug-menu.css`'s classes around `TugMenuItemContent`, the content all three of the deck's menus draw their items with.
 
 ---
 

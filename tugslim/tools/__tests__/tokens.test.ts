@@ -104,6 +104,13 @@ describe("references and other kinds", () => {
     expect(t.get("tug-motion-duration-fast")).toEqual({ kind: "duration", value: 100 });
   });
 
+  test("a box shadow keeps its lengths and its colour", () => {
+    for (const [name, alpha] of [["ironclad", 0.6], ["sloop", 0.3]] as const) {
+      const got = themes[name].tokens.get("tugx-menu-shadow");
+      expect(got).toEqual({ kind: "shadow", lengths: [0, 4, 16, 0], rgba: [0, 0, 0, alpha] });
+    }
+  });
+
   test("the components' own body blocks are a layer, in rem, over the theme", () => {
     const t = themes.ironclad.tokens;
     // internal/tug-button.css: 2rem.

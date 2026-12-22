@@ -37,14 +37,13 @@ typedef struct {
     float pad1, pad2;
 } SlimQuadInstance;
 
-/* A box shadow: the casting box after offset and spread, its corner radius,
- * and the gaussian's sigma. Colour is premultiplied sRGB. */
+/* A box shadow: where its mask stands, a cell to the point, and the cells of
+ * it that were made, in the atlas (slim_shadow.h). Colour is premultiplied
+ * sRGB. */
 typedef struct {
-    SLIM_F4 rect;
+    SLIM_F4 rect; /* x, y, w, h in points; w and h are whole */
+    SLIM_F4 uv;   /* x, y, w, h in atlas texels */
     SLIM_F4 color;
-    float radius;
-    float sigma;
-    float pad0, pad1;
 } SlimShadowInstance;
 
 /* One glyph sprite: its rectangle in pixels and its texel rectangle in the

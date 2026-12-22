@@ -2,8 +2,8 @@
  * SlimShaders.metal — slim's three pipelines.
  *
  * Quads: one signed-distance fragment shader draws rounded rectangles with
- * per-corner radii, an inside border and a vertical gradient. Shadows: Evan
- * Wallace's rounded-box shadow, closed form along x and four samples along y.
+ * per-corner radii, an inside border and a vertical gradient. Shadows: the
+ * mask slim_shadow.c makes as WebKit does, scaled up from a cell to the point.
  * Glyphs: premultiplied sprites from the Core Text atlas, drawn in the text's colour.
  *
  * Every colour arrives premultiplied in sRGB and leaves premultiplied, and the
@@ -101,67 +101,39 @@ struct ShadowOut {
     uint instance [[flat]];
 };
 
-static float gaussian(float x, float sigma) {
-    const float pi = 3.141592653589793;
-    return exp(-(x * x) / (2.0 * sigma * sigma)) / (sqrt(2.0 * pi) * sigma);
-}
-
-static float2 erf2(float2 x) {
-    float2 s = sign(x);
-    float2 a = abs(x);
-    x = 1.0 + (0.278393 + (0.230389 + 0.078108 * (a * a)) * a) * a;
-    x *= x;
-    return s - s / (x * x);
-}
-
-static float rounded_box_shadow_x(float x, float y, float sigma, float corner, float2 half_size) {
-    float delta = min(half_size.y - corner - abs(y), 0.0);
-    float curved = half_size.x - corner + sqrt(max(0.0, corner * corner - delta * delta));
-    float2 integral = 0.5 + 0.5 * erf2((x + float2(-curved, curved)) * (sqrt(0.5) / sigma));
-    return integral.y - integral.x;
-}
-
-static float rounded_box_shadow(float2 lower, float2 upper, float2 point, float sigma,
-                                float corner) {
-    float2 center = (lower + upper) * 0.5;
-    float2 half_size = (upper - lower) * 0.5;
-    point -= center;
-    float low = point.y - half_size.y;
-    float high = point.y + half_size.y;
-    float start = clamp(-3.0 * sigma, low, high);
-    float end = clamp(3.0 * sigma, low, high);
-    float step = (end - start) / 4.0;
-    float y = start + step * 0.5;
-    float value = 0.0;
-    for (int i = 0; i < 4; i++) {
-        value += rounded_box_shadow_x(point.x, point.y - y, sigma, corner, half_size) *
-                 gaussian(y, sigma) * step;
-        y += step;
-    }
-    return value;
+/* `slim_shadow_cell`: which made cell stands at `i`, for x and y together. */
+static int2 shadow_cell(int2 i, int2 whole, int2 made) {
+    int2 middle = made / 2;
+    return select(select(middle, i - (whole - made), i >= whole - 1 - middle), i, i <= middle);
 }
 
 vertex ShadowOut slim_shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                                     constant SlimUniforms &u [[buffer(0)]],
                                     const device SlimShadowInstance *shadows [[buffer(1)]]) {
     SlimShadowInstance s = shadows[iid];
-    float reach = 3.0 * s.sigma + 1.0 / u.scale;
-    float2 origin = s.rect.xy - reach;
-    float2 size = s.rect.zw + 2.0 * reach;
     ShadowOut out;
-    out.position = to_clip(origin + unit_corner(vid) * size, u);
+    out.position = to_clip(s.rect.xy + unit_corner(vid) * s.rect.zw, u);
     out.instance = iid;
     return out;
 }
 
 fragment float4 slim_shadow_fragment(ShadowOut in [[stage_in]],
                                      constant SlimUniforms &u [[buffer(0)]],
-                                     const device SlimShadowInstance *shadows [[buffer(1)]]) {
+                                     const device SlimShadowInstance *shadows [[buffer(1)]],
+                                     texture2d<float> atlas [[texture(0)]]) {
     SlimShadowInstance s = shadows[in.instance];
-    float2 p = in.position.xy / u.scale;
-    float corner = min(s.radius, min(s.rect.z, s.rect.w) * 0.5);
-    float mask = rounded_box_shadow(s.rect.xy, s.rect.xy + s.rect.zw, p, s.sigma, corner);
-    return s.color * saturate(mask);
+    int2 whole = int2(s.rect.zw), made = int2(s.uv.zw), corner = int2(s.uv.xy);
+    /* Between the centres of the four cells around the pixel's own. */
+    float2 at = in.position.xy / u.scale - s.rect.xy - 0.5;
+    int2 cell = int2(floor(at));
+    float2 part = at - floor(at);
+    float around[4];
+    for (int i = 0; i < 4; i++) {
+        int2 c = clamp(cell + int2(i & 1, i >> 1), int2(0), whole - 1);
+        around[i] = atlas.read(uint2(corner + shadow_cell(c, whole, made))).a;
+    }
+    float mask = mix(mix(around[0], around[1], part.x), mix(around[2], around[3], part.x), part.y);
+    return s.color * mask;
 }
 
 /* ---- Glyphs ------------------------------------------------------------- */

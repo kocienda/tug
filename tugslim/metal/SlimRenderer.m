@@ -11,6 +11,7 @@
 #include <math.h>
 
 #include "slim_shader_types.h"
+#include "slim_shadow.h"
 
 const MTLPixelFormat SlimPixelFormat = MTLPixelFormatBGRA8Unorm;
 
@@ -154,6 +155,21 @@ static uint8_t *draw_vector(const slim_display_list *list, const slim_vector *v,
     CGContextTranslateCTM(ctx, -box.origin.x, -box.origin.y);
     SlimVectorDraw(ctx, list, v, scale);
     CGContextRelease(ctx);
+    return pixels;
+}
+
+/* A shadow's cells as RGBA, the coverage in every channel. */
+static uint8_t *draw_shadow_mask(const slim_shadow_mask *mask) {
+    const size_t n = (size_t)mask->made_w * (size_t)mask->made_h;
+    uint8_t *cells = slim_shadow_mask_cells(mask), *pixels = malloc(n * 4);
+    for (size_t i = 0; cells && pixels && i < n; i++) {
+        memset(pixels + i * 4, cells[i], 4);
+    }
+    if (!cells) {
+        free(pixels);
+        pixels = NULL;
+    }
+    free(cells);
     return pixels;
 }
 
@@ -761,14 +777,44 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
         }
         case SLIM_EL_SHADOW: {
             const slim_shadow *s = &el->shadow;
-            float spread = s->spread;
+            if (s->blur <= 0) {
+                /* The box itself, in the shadow's colour. */
+                float spread = s->spread, radius = s->radius > 0 ? fmaxf(s->radius + spread, 0) : 0;
+                float l = roundf((s->rect.x + s->offset.x - spread) * scale) / scale;
+                float t = roundf((s->rect.y + s->offset.y - spread) * scale) / scale;
+                float r = roundf((s->rect.x + s->offset.x + s->rect.w + spread) * scale) / scale;
+                float b = roundf((s->rect.y + s->offset.y + s->rect.h + spread) * scale) / scale;
+                SlimQuadInstance box = {
+                    .rect = simd_make_float4(l, t, r - l, b - t),
+                    .radii = simd_make_float4(radius, radius, radius, radius),
+                    .fill_top = premultiplied(s->color),
+                    .fill_bottom = premultiplied(s->color),
+                };
+                NSUInteger at = _quads.length / sizeof(box);
+                [_quads appendBytes:&box length:sizeof(box)];
+                [self noteDraw:DRAW_QUAD before:at after:at + 1];
+                break;
+            }
+            slim_shadow_mask mask;
+            if (!slim_shadow_mask_of(&mask, s, scale)) {
+                break;
+            }
+            SlimGlyphSlot slot;
+            NSString *key = [NSString stringWithFormat:@"shadow|%d|%d|%d|%.4f", mask.made_w, mask.made_h,
+                                                       mask.diameter, mask.radius];
+            if (![[self atlas] image:&slot
+                                 key:key
+                               width:(size_t)mask.made_w
+                              height:(size_t)mask.made_h
+                                draw:^uint8_t * {
+                            return draw_shadow_mask(&mask);
+                          }]) {
+                break;
+            }
             SlimShadowInstance inst = {
-                .rect = simd_make_float4(s->rect.x + s->offset.x - spread,
-                                         s->rect.y + s->offset.y - spread,
-                                         s->rect.w + 2 * spread, s->rect.h + 2 * spread),
+                .rect = simd_make_float4(mask.x, mask.y, mask.w, mask.h),
+                .uv = simd_make_float4(slot.x, slot.y, slot.w, slot.h),
                 .color = premultiplied(s->color),
-                .radius = s->radius > 0 ? fmaxf(s->radius + spread, 0) : 0,
-                .sigma = fmaxf(s->blur * 0.5f, 0.1f),
             };
             NSUInteger before = _shadows.length / sizeof(inst);
             [_shadows appendBytes:&inst length:sizeof(inst)];

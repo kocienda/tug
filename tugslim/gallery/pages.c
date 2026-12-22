@@ -101,6 +101,20 @@ static const char *spec_push_button(char *out, size_t n, const slim_push_button 
     return out;
 }
 
+static const char *spec_popup_button(char *out, size_t n, const slim_popup_button *b) {
+    char label[64], text[64];
+    int at = snprintf(out, n, "{\"c\":\"popup-button\",\"label\":%s,\"size\":\"%s\",\"pointer\":\"%s\",\"disabled\":%s,\"labels\":[",
+                      json_text(label, sizeof(label), b->label), slim_size_name(b->size),
+                      pointer_name(b->pointer), json_bool(b->disabled));
+    for (int i = 0; i < b->label_count && at < (int)n; i++) {
+        at += snprintf(out + at, n - (size_t)at, "%s%s", i ? "," : "", json_text(text, sizeof(text), b->labels[i]));
+    }
+    if (at < (int)n) {
+        snprintf(out + at, n - (size_t)at, "]}");
+    }
+    return out;
+}
+
 static const char *spec_switch(char *out, size_t n, const slim_switch *sw) {
     char label[64], role[32];
     snprintf(out, n,
@@ -186,6 +200,29 @@ static const char *spec_text_field(char *out, size_t n, const slim_text_field *f
     return out;
 }
 
+static const char *spec_menu(char *out, size_t n, const slim_menu *menu, int highlighted) {
+    static const char *const kinds[] = {"item", "separator", "label"};
+    static const char *const checks[] = {"null", "false", "true"};
+    char label[96], icon[40], shortcut[32], reason[96];
+    int at = snprintf(out, n, "{\"c\":\"menu\",\"highlighted\":%d,\"items\":[", highlighted);
+    for (int i = 0; i < menu->count && at < (int)n; i++) {
+        const slim_menu_item *item = &menu->items[i];
+        at += snprintf(out + at, n - (size_t)at,
+                       "%s{\"kind\":\"%s\",\"label\":%s,\"icon\":%s,\"iconSize\":%g,\"check\":%s,"
+                       "\"shortcut\":%s,\"disabled\":%s,\"reason\":%s,\"submenu\":%s}",
+                       i ? "," : "", kinds[item->kind], json_text(label, sizeof(label), item->label),
+                       json_text(icon, sizeof(icon), item->icon),
+                       (double)(item->icon_size > 0 ? item->icon_size : 12), checks[item->check],
+                       json_text(shortcut, sizeof(shortcut), item->shortcut),
+                       json_bool(item->disabled), json_text(reason, sizeof(reason), item->reason),
+                       json_bool(item->submenu != NULL));
+    }
+    if (at < (int)n) {
+        snprintf(out + at, n - (size_t)at, "]}");
+    }
+    return out;
+}
+
 /* ---- pipelines ------------------------------------------------------------ */
 
 static void build_pipelines(slim_display_list *list, slim_ui *ui, float width, float height,
@@ -236,6 +273,46 @@ static float put_button(slim_display_list *list, slim_ui *ui, slim_page_states *
     char spec[320];
     mark(states, box, spec_push_button(spec, sizeof(spec), b), "push-button/%s/%s", row, state);
     return x + box.w + kGap;
+}
+
+/* ---- popup-button --------------------------------------------------------- */
+
+/* Every size across, in each state down; then one held to its widest label,
+ * showing each. */
+static void build_popup_button(slim_display_list *list, slim_ui *ui, float width, float height,
+                               slim_page_states *states) {
+    (void)width;
+    (void)height;
+    slim_id page = slim_id_child(slim_id_root(), "popup-button");
+    float y = kMargin;
+    char spec[512];
+    for (int s = 0; s < 4; s++) {
+        const char *state = s < 3 ? pointer_name((slim_pointer)s) : "disabled";
+        slim_id row = slim_id_child(page, state);
+        float x = kMargin;
+        for (int z = SLIM_SIZE_2XS; z <= SLIM_SIZE_LG; z++) {
+            const slim_popup_button b = {
+                .label = "Ironclad",
+                .size = (slim_size)z,
+                .pointer = s < 3 ? (slim_pointer)s : SLIM_POINTER_REST,
+                .disabled = s == 3,
+            };
+            const char *size = slim_size_name(b.size);
+            slim_rect box = slim_popup_button_draw(list, ui, slim_id_child(row, size), (slim_point){x, y}, &b);
+            mark(states, box, spec_popup_button(spec, sizeof(spec), &b), "popup-button/%s/%s", state, size);
+            x += box.w + kGap;
+        }
+        y += 36 + kGap;
+    }
+    static const char *const labels[] = {"Off", "Every hour", "Once a day"};
+    slim_id row = slim_id_child(page, "stable");
+    float x = kMargin;
+    for (int i = 0; i < 3; i++) {
+        const slim_popup_button b = {.label = labels[i], .size = SLIM_SIZE_MD, .labels = labels, .label_count = 3};
+        slim_rect box = slim_popup_button_draw(list, ui, slim_id_index(row, i), (slim_point){x, y}, &b);
+        mark(states, box, spec_popup_button(spec, sizeof(spec), &b), "popup-button/stable/%d", i);
+        x += box.w + kGap;
+    }
 }
 
 /* The buttons with icons, from `y` down: alone and before a label. */
@@ -891,6 +968,83 @@ static void build_text_field(slim_display_list *list, slim_ui *ui, float width, 
     }
 }
 
+/* ---- menu ----------------------------------------------------------------- */
+
+#define MENU(entries) \
+    { .items = (entries), .count = (int)(sizeof(entries) / sizeof((entries)[0])) }
+
+/* Open menus, standing still: every entry and part a menu can hold, each
+ * highlighted, disabled and at rest somewhere. Each stands clear of the next
+ * one's shadow. */
+static void build_menu(slim_display_list *list, slim_ui *ui, float width, float height,
+                       slim_page_states *marks) {
+    (void)width;
+    (void)height;
+    static const slim_menu_item plain[] = {
+        {.label = "Rename"}, {.label = "Duplicate"}, {.kind = SLIM_MENU_SEPARATOR}, {.label = "Delete"}};
+    static const slim_menu_item full[] = {
+        {.label = "Open", .icon = "FolderOpen", .shortcut = "⌘O"},
+        {.label = "Rename", .icon = "Pencil", .shortcut = "⌘R"},
+        {.label = "Find in files", .icon = "Search", .icon_size = 16, .shortcut = "⇧⌘F"},
+        {.kind = SLIM_MENU_SEPARATOR},
+        {.label = "Move to Trash", .icon = "Trash2", .icon_size = 14, .shortcut = "⌘⌫"},
+        {.label = "Print", .icon = "Printer", .shortcut = "⌘P", .disabled = true},
+    };
+    static const slim_menu_item checked[] = {
+        {.kind = SLIM_MENU_LABEL, .label = "Sort by"},
+        {.label = "Name", .check = SLIM_MENU_CHECK_ON},
+        {.label = "Date modified", .check = SLIM_MENU_CHECK_OFF},
+        {.label = "Size", .check = SLIM_MENU_CHECK_OFF, .disabled = true},
+        {.kind = SLIM_MENU_SEPARATOR},
+        {.kind = SLIM_MENU_LABEL, .label = "Group by", .icon = "Layers"},
+        {.label = "Folder", .icon = "Folder", .check = SLIM_MENU_CHECK_ON, .disabled = true},
+        {.label = "Kind", .icon = "Tag", .check = SLIM_MENU_CHECK_OFF},
+    };
+    static const slim_menu_item refused[] = {
+        {.label = "Move left", .disabled = true, .reason = "Already first"},
+        {.label = "Move right"},
+        {.label = "Pin", .icon = "Pin", .shortcut = "⌘P", .disabled = true, .reason = "Not on a shared sidebar"},
+        {.kind = SLIM_MENU_SEPARATOR},
+        {.kind = SLIM_MENU_SEPARATOR},
+        {.label = "Close", .shortcut = "⌘W", .reason = "Drawn only while disabled"},
+    };
+    static const slim_menu sub = MENU(plain);
+    static const slim_menu_item parents[] = {
+        {.label = "Copy"},
+        {.label = "Share", .icon = "Share2", .submenu = &sub},
+        {.label = "Theme", .submenu = &sub},
+        {.label = "Move to workspace", .submenu = &sub, .disabled = true},
+    };
+    static const struct {
+        const char *name;
+        slim_menu menu;
+        int highlighted;
+        slim_point at;
+    } menus[] = {
+        {"plain", MENU(plain), -1, {32, 32}},
+        {"plain-highlighted", MENU(plain), 1, {180, 32}},
+        {"parts", MENU(full), -1, {328, 32}},
+        {"parts-highlighted", MENU(full), 1, {580, 32}},
+        {"checked", MENU(checked), -1, {32, 264}},
+        {"checked-highlighted", MENU(checked), 1, {230, 264}},
+        {"reasons", MENU(refused), -1, {428, 264}},
+        /* A disabled item is not highlighted, whoever asks. */
+        {"disabled-highlighted", MENU(refused), 0, {740, 264}},
+        {"submenus", MENU(parents), -1, {32, 520}},
+        {"submenu-open", MENU(parents), 1, {270, 520}},
+        /* Off the whole point, as a menu opened at a pointer may be. */
+        {"placed", MENU(parents), 2, {508.375f, 520.625f}},
+    };
+    slim_id page = slim_id_child(slim_id_root(), "menu");
+    for (size_t i = 0; i < sizeof(menus) / sizeof(menus[0]); i++) {
+        slim_rect r = slim_menu_draw(list, ui, slim_id_child(page, menus[i].name), menus[i].at,
+                                     &menus[i].menu, menus[i].highlighted);
+        char spec[2048];
+        mark(marks, r, spec_menu(spec, sizeof(spec), &menus[i].menu, menus[i].highlighted), "menu/%s",
+             menus[i].name);
+    }
+}
+
 /* ---- icon ----------------------------------------------------------------- */
 
 /* What the icon page's helper draws onto, and records in. */
@@ -1071,6 +1225,8 @@ const slim_page slim_pages[] = {
      "tug7-surface-global-primary-normal-default-rest", build_pipelines},
     {"push-button", "emphasis × pointer, roles, sizes, a toggle and plain case, then with icons", 800, 720,
      "tug7-surface-global-primary-normal-default-rest", build_push_button},
+    {"popup-button", "every size at rest, hovered, pressed and disabled, and held to its widest label", 700, 270,
+     "tug7-surface-global-primary-normal-default-rest", build_popup_button},
     {"switch", "off and on at rest, hovered and disabled, sizes, labels", 560, 190,
      "tug7-surface-global-primary-normal-default-rest", build_switch},
     {"chip", "four chips, and three with a ✕ under each pointer", 420, 108, "tug7-surface-global-primary-normal-default-rest", build_chip},
@@ -1082,6 +1238,8 @@ const slim_page slim_pages[] = {
      "tug7-surface-global-primary-normal-default-rest", build_segmented_control},
     {"text-field", "every look in every state, sizes, a long value and the weight knob", 1040, 400,
      "tug7-surface-global-primary-normal-default-rest", build_text_field},
+    {"menu", "open menus at rest: every part, highlighted, disabled, checked and with submenus", 1060, 680,
+     "tug7-surface-global-primary-normal-default-rest", build_menu},
     {"icon", "bare icons: sizes, stroke widths, every shape, a sheer ink, places off the point", 800, 300,
      "tug7-surface-global-primary-normal-default-rest", build_icon},
     {"symbols", "the system's symbols beneath lucide's icons at each size, and in each weight", 1000, 640,

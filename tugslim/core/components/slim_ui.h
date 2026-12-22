@@ -17,8 +17,19 @@ float slim_ui_number(slim_ui *ui, const char *fmt, ...) __attribute__((format(pr
 /* A string token (a font stack). Absent: counted, and "system". */
 const char *slim_ui_string(slim_ui *ui, const char *name);
 
+/* The shadow token `name`, cast by a box of `rect` and corner `radius`.
+ * Absent: counted, and a shadow with no colour. */
+slim_shadow slim_ui_shadow(slim_ui *ui, const char *name, slim_rect rect, float radius);
+
 /* The sans stack every primitive's text inherits from the page body. */
 const char *slim_ui_sans(slim_ui *ui);
+
+/* The radius token a button of `size` wears: `SIZE_ROUNDED_DEFAULT` in
+ * tug-button.tsx, 2xs→sm, xs→md, sm/md/lg→lg. */
+const char *slim_ui_button_radius(slim_size size);
+
+/* The state a control's tokens name for `pointer`: rest, hover or active. */
+const char *slim_ui_pointer_state(slim_pointer pointer);
 
 /* A line's metrics, its width in layout units rounded up, as WebKit sizes a
  * box around it. */

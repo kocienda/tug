@@ -584,7 +584,6 @@ static NSString *selection_text(SlakPart *list) {
                     {@"Set first", @selector(setFirst:)},
                     {@"Disable first", @selector(disableFirst:)},
                     {@"Refuse the end", @selector(refuseEnd:)},
-                    {@"Refuse the menu", @selector(refuseMenu:)},
                     {@"Copy lines", @selector(copyLines:)}};
         for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++) {
             [fields addItemWithTitle:acts[i].title action:acts[i].action keyEquivalent:@""].target = self;
@@ -643,12 +642,6 @@ static NSString *selection_text(SlakPart *list) {
     (void)sender;
     _refusesEnd = !_refusesEnd;
     CALL("menu", @"%s", _refusesEnd ? "the end is refused" : "the end is allowed");
-}
-
-/* A slak field has no context menu to refuse, so there is nothing to do. */
-- (void)refuseMenu:(id)sender {
-    (void)sender;
-    CALL("menu", @"the context menu is refused");
 }
 
 - (void)copyLines:(id)sender {

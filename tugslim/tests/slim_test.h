@@ -70,6 +70,8 @@ extern const slim_test_case slak_field_features_tests[];
 extern const slim_test_case slak_fields_page_tests[];
 extern const slim_test_case slak_input_tests[];
 extern const slim_test_case slak_live_tests[];
+extern const slim_test_case slak_menu_tests[];
+extern const slim_test_case slak_menu_open_tests[];
 extern const slim_test_case slak_scroll_tests[];
 extern const slim_test_case slak_surface_tests[];
 extern const slim_test_case slak_trace_tests[];
@@ -77,6 +79,7 @@ extern const slim_test_case slak_teardown_tests[];
 extern const slim_test_case slak_loop_tests[];
 extern const slim_test_case slak_reference_tests[];
 extern const slim_test_case slak_view_tests[];
+extern const slim_test_case slim_shadow_tests[];
 extern const slim_test_case slim_token_tests[];
 
 #endif /* SLIM_TEST_H */

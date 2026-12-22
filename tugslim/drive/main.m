@@ -4,7 +4,7 @@
  *
  *   tugslim-drive --plan <Rn> --script <file>
  *   tugslim-drive --run <section> --side native|legacy|slak --pid <pid>
- *                 --parts <file> --steps <file> --script <file>
+ *                 --parts <file> --steps <file> --log <file> --script <file>
  *
  * A reading is a gesture made once in the native reference window and once
  * in a slak page, each side writing what it saw (`tugslim/READING.md`,
@@ -67,6 +67,9 @@
  *   move <part> [dx dy]       the pointer to a part's centre, moved off by dx dy
  *   click <part> [dx dy] [xN] [right] [ctrl]
  *   down [<part>]  drag <part> [dx dy]  up
+ *   down [<part>] right       the same with the right button, until `up`
+ *   sweep <secs> <part> [dx dy]   the pointer carried there evenly over a time,
+ *                             a button down or not
  *   key <combo>               `down`, `shift+tab`, `cmd+a`, `opt+down`, `r`
  *   keydown <combo>  keyup <combo>
  *   hold <combo> <secs>       a key held: repeats at the user's delay and rate
@@ -77,6 +80,11 @@
  *   touch                     fingers rested and lifted: may-begin, cancelled
  *   wheel <notches>           a mouse wheel, one legacy event a notch
  *   other show|cover|uncover|gone   a window of another app
+ *   other front               that app made the active one, with no click
+ *   place left|right|top|bottom   the window put flush with an edge of the
+ *                             screen, as far as the system lets it go
+ *   place low                 the window pushed down past the bottom edge, its
+ *                             top 176 points in view above the Dock
  *   minimize  restore  hide  unhide
  *   resize <dx> <dy> <secs>   the window's corner dragged
  *   cmdtab                    Command-Tab, to the app used before
@@ -90,16 +98,26 @@
  * A step prefixed `native:` or `slak:` is taken on that side only. A part is
  * a name from the window's parts file (`slak_parts.h`), or `window` (its
  * title bar), `window2` (the app's second window), `other` (the other app's
- * window).
+ * window). While a menu is open, `menu1` is the first menu's window and
+ * `menu2` its submenu's, `menu1-top` and `menu1-bottom` are just inside its
+ * ends, and `item:<title>` is an open menu's item, `item:separator` its
+ * first separator. A native menu's item is found through accessibility, by
+ * asking the app what stands at points down the menu's window, which answers
+ * while the menu is tracked. Slak's menus have no accessibility yet, and
+ * their windows are larger than what is drawn in them, so on slak's side both
+ * are read from the log (`--log`), where slak writes each open menu's panel
+ * and items as they stand.
  *
  * Beside each log it leaves `<name>-<side>.steps`: each step with the time
- * it was taken, in milliseconds from the window's launch, which is within a
- * few tens of milliseconds of the log's own clock.
+ * it was taken, in milliseconds from the log's creation, which is the log's
+ * own clock to within a few milliseconds.
  */
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <QuartzCore/QuartzCore.h>
 
 #include <signal.h>
+#include <sys/stat.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -154,10 +172,14 @@ static CGWindowID gWindow;
 static CGEventSourceRef gSource;
 static NSMutableDictionary<NSString *, NSValue *> *gParts;
 static BOOL gNative;
+/* The window's log, where slak's open menus are written. */
+static NSString *gLog;
 static BOOL gMouseDown;
+/* The button that is down is the right one. */
+static BOOL gRight;
 static CGPoint gHome;
 static FILE *gSteps;
-static CFAbsoluteTime gStart;
+static CFTimeInterval gStart;
 static pid_t gHelper;
 static FILE *gHelperIn;
 static CGRect gHelperFrame;
@@ -191,12 +213,25 @@ static void mouse(CGEventType type, CGPoint at, CGMouseButton button, int clicks
     post(event);
 }
 
+/* Whichever button is down, let go where the pointer is. */
+static void release_button(void) {
+    mouse(gRight ? kCGEventRightMouseUp : kCGEventLeftMouseUp, pointer(),
+          gRight ? kCGMouseButtonRight : kCGMouseButtonLeft, 1, 0);
+    gMouseDown = NO;
+    gRight = NO;
+}
+
+/* One step of the pointer, dragged when a button is down. */
+static void carry(CGPoint at) {
+    CGEventType type = !gMouseDown ? kCGEventMouseMoved : gRight ? kCGEventRightMouseDragged : kCGEventLeftMouseDragged;
+    mouse(type, at, gRight ? kCGMouseButtonRight : kCGMouseButtonLeft, gMouseDown ? 1 : 0, 0);
+}
+
 /* Everything a run leaves behind, taken away: a button still down, the two
  * processes, the setting, the pointer. */
 static void cleanup(void) {
     if (gMouseDown) {
-        mouse(kCGEventLeftMouseUp, pointer(), kCGMouseButtonLeft, 1, 0);
-        gMouseDown = NO;
+        release_button();
     }
     if (gHelper > 0) {
         kill(gHelper, SIGTERM);
@@ -345,10 +380,165 @@ static BOOL choose_menu_item(NSString *title) {
     return NO;
 }
 
+/* The app's open menus' windows, the first opened first: the window server
+ * lists the front one first, and a submenu is in front of its menu. */
+static NSArray<NSDictionary *> *menu_windows(void) {
+    NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
+    NSMutableArray *menus = [NSMutableArray array];
+    for (NSDictionary *window in all) {
+        if ([window[(id)kCGWindowOwnerPID] intValue] == gTarget &&
+            [window[(id)kCGWindowLayer] intValue] >= CGWindowLevelForKey(kCGPopUpMenuWindowLevelKey)) {
+            [menus insertObject:window atIndex:0];
+        }
+    }
+    return menus;
+}
+
+static CGRect ax_frame(AXUIElementRef element) {
+    CGRect frame = CGRectZero;
+    id position = ax_value(element, kAXPositionAttribute), size = ax_value(element, kAXSizeAttribute);
+    if (position && size) {
+        AXValueGetValue((__bridge AXValueRef)position, kAXValueTypeCGPoint, &frame.origin);
+        AXValueGetValue((__bridge AXValueRef)size, kAXValueTypeCGSize, &frame.size);
+    }
+    return frame;
+}
+
+/* The menu drawn in `window`, found by what the app says stands at points
+ * down its middle; nil when it names none. */
+static id menu_in(NSDictionary *window) {
+    CGRect bounds = bounds_of(window);
+    AXUIElementRef app = AXUIElementCreateApplication(gTarget);
+    id menu = nil;
+    for (CGFloat y = CGRectGetMinY(bounds) + 6; y < CGRectGetMaxY(bounds) && !menu; y += 8) {
+        AXUIElementRef hit = NULL;
+        if (AXUIElementCopyElementAtPosition(app, (float)CGRectGetMidX(bounds), (float)y, &hit) != kAXErrorSuccess ||
+            !hit) {
+            continue;
+        }
+        id element = CFBridgingRelease(hit);
+        for (int up = 0; element && up < 6 && !menu; up++) {
+            if ([ax_value((__bridge AXUIElementRef)element, kAXRoleAttribute) isEqual:(__bridge id)kAXMenuRole]) {
+                menu = element;
+            } else {
+                element = ax_value((__bridge AXUIElementRef)element, kAXParentAttribute);
+            }
+        }
+    }
+    CFRelease(app);
+    return menu;
+}
+
+/* Whether accessibility's `name` for an item is `title`. An item with a
+ * subtitle is named by the two together, so a longer name counts when the
+ * title ends at a word's end. */
+static BOOL names(NSString *name, NSString *title) {
+    return [name hasPrefix:title] &&
+           (name.length == title.length ||
+            ![NSCharacterSet.alphanumericCharacterSet characterIsMember:[name characterAtIndex:title.length]]);
+}
+
+/* What slak's log says of a menu that is open. */
+@interface SlakOpenMenu : NSObject
+@property(nonatomic) NSString *name;
+@property(nonatomic) CGRect panel;
+@property(nonatomic) NSMutableArray<NSString *> *titles;
+@property(nonatomic) NSMutableArray<NSValue *> *frames;
+@end
+@implementation SlakOpenMenu
+@end
+
+/* "x,y,wxh", from the first screen's top left. */
+static CGRect logged_rect(NSString *text) {
+    double x = 0, y = 0, w = 0, h = 0;
+    sscanf(text.UTF8String, "%lf,%lf,%lfx%lf", &x, &y, &w, &h);
+    return CGRectMake(x, y, w, h);
+}
+
+/* What stands between `before` and `after` in `line`, or to its end. */
+static NSString *between(NSString *line, NSString *before, NSString *after) {
+    NSRange from = [line rangeOfString:before];
+    if (from.location == NSNotFound) {
+        return nil;
+    }
+    NSString *rest = [line substringFromIndex:NSMaxRange(from)];
+    NSRange to = after ? [rest rangeOfString:after] : NSMakeRange(NSNotFound, 0);
+    return to.location == NSNotFound ? rest : [rest substringToIndex:to.location];
+}
+
+/* Slak's open menus, the first opened first. */
+static NSArray<SlakOpenMenu *> *slak_menus(void) {
+    NSString *log = gLog ? [NSString stringWithContentsOfFile:gLog encoding:NSUTF8StringEncoding error:NULL] : nil;
+    NSMutableArray<SlakOpenMenu *> *open = [NSMutableArray array];
+    SlakOpenMenu * (^called)(NSString *) = ^SlakOpenMenu *(NSString *name) {
+      for (SlakOpenMenu *menu in open.reverseObjectEnumerator) {
+          if ([menu.name isEqualToString:name]) {
+              return menu;
+          }
+      }
+      return nil;
+    };
+    for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+        NSString *said = between(line, @" state menu ", nil);
+        if ([said hasPrefix:@"opened "]) {
+            SlakOpenMenu *menu = [SlakOpenMenu new];
+            menu.name = between(said, @"menu=", @" highlighted=");
+            menu.titles = [NSMutableArray array];
+            menu.frames = [NSMutableArray array];
+            [open addObject:menu];
+        } else if ([said hasPrefix:@"item "]) {
+            SlakOpenMenu *menu = called(between(said, @"menu=", @" item="));
+            [menu.titles addObject:between(said, @" item=", @" frame=")];
+            [menu.frames addObject:[NSValue valueWithRect:logged_rect(between(said, @" frame=", nil))]];
+        } else if ([said hasPrefix:@"now "]) {
+            called(between(said, @"menu=", @" highlighted=")).panel = logged_rect(between(said, @" panel=", nil));
+        } else if ([said hasPrefix:@"closed "]) {
+            SlakOpenMenu *menu = called(between(said, @"menu=", nil));
+            if (menu) {
+                [open removeObjectIdenticalTo:menu];
+            }
+        }
+    }
+    return open;
+}
+
+/* Where the item called `title` stands in an open menu, the front one looked
+ * in first; empty when none has it. */
+static CGRect item_frame(NSString *title) {
+    BOOL separator = [title isEqualToString:@"separator"];
+    if (!gNative) {
+        for (SlakOpenMenu *menu in slak_menus().reverseObjectEnumerator) {
+            NSUInteger at = [menu.titles indexOfObject:title];
+            if (at != NSNotFound) {
+                return menu.frames[at].rectValue;
+            }
+        }
+        return CGRectZero;
+    }
+    for (NSDictionary *window in menu_windows().reverseObjectEnumerator) {
+        id menu = menu_in(window);
+        if (!menu) {
+            continue;
+        }
+        for (id item in ax_value((__bridge AXUIElementRef)menu, kAXChildrenAttribute)) {
+            NSString *name = ax_value((__bridge AXUIElementRef)item, kAXTitleAttribute);
+            if (separator ? !name.length : names(name, title)) {
+                return ax_frame((__bridge AXUIElementRef)item);
+            }
+        }
+    }
+    return CGRectZero;
+}
+
 /* A press goes nowhere but to a window of the app under study or of the
  * helper: the frontmost window under `at` must be one of theirs. */
 static void require_ours(CGPoint at, NSString *step) {
     NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
+    for (NSDictionary *window in menu_windows()) {
+        if (CGRectContainsPoint(bounds_of(window), at)) {
+            return;
+        }
+    }
     for (NSDictionary *window in all) {
         if ([window[(id)kCGWindowLayer] intValue] != 0 || !CGRectContainsPoint(bounds_of(window), at)) {
             continue;
@@ -382,6 +572,39 @@ static CGPoint part_point(NSString *name) {
         }
         fail(@"the app has no second window");
     }
+    if ([name hasPrefix:@"menu1"] || [name hasPrefix:@"menu2"]) {
+        NSArray<NSDictionary *> *menus = menu_windows();
+        NSUInteger index = [name hasPrefix:@"menu1"] ? 0 : 1;
+        if (menus.count <= index) {
+            fail(@"no menu is open to be '%@'", name);
+        }
+        CGRect bounds = bounds_of(menus[index]);
+        if (!gNative) {
+            NSArray<SlakOpenMenu *> *said = slak_menus();
+            if (said.count <= index) {
+                fail(@"slak's log has no open menu to be '%@'", name);
+            }
+            bounds = said[index].panel;
+        }
+        CGFloat y = [name hasSuffix:@"-top"]      ? CGRectGetMinY(bounds) + 8
+                    : [name hasSuffix:@"-bottom"] ? CGRectGetMaxY(bounds) - 8
+                                                  : CGRectGetMidY(bounds);
+        return CGPointMake(CGRectGetMidX(bounds), y);
+    }
+    if ([name hasPrefix:@"item:"]) {
+        CGRect frame = CGRectZero;
+        for (int tries = 0; tries < 10 && CGRectIsEmpty(frame); tries++) {
+            frame = item_frame([name substringFromIndex:5]);
+            if (CGRectIsEmpty(frame)) {
+                nap(0.05);
+            }
+        }
+        if (CGRectIsEmpty(frame)) {
+            fail(@"no open menu has an item called '%@' (%lu menus open)", [name substringFromIndex:5],
+                 (unsigned long)menu_windows().count);
+        }
+        return CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+    }
     if (CGRectIsEmpty(window)) {
         fail(@"the window is not on screen to aim at '%@'", name);
     }
@@ -410,8 +633,7 @@ static void glide_pointer(CGPoint to) {
     int steps = 10;
     for (int i = 1; i <= steps; i++) {
         CGPoint at = CGPointMake(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
-        mouse(gMouseDown ? kCGEventLeftMouseDragged : kCGEventMouseMoved, at, kCGMouseButtonLeft, gMouseDown ? 1 : 0,
-              0);
+        carry(at);
         nap(0.012);
     }
     nap(0.05);
@@ -429,6 +651,7 @@ static const struct {
     {"v", 9},        {"b", 11},     {"q", 12},      {"w", 13},      {"e", 14},       {"r", 15},         {"y", 16},
     {"t", 17},       {"o", 31},     {"u", 32},      {"i", 34},      {"p", 35},       {"l", 37},         {"j", 38},
     {"k", 40},       {"n", 45},     {"m", 46},       {"1", 18},
+    {".", 47},
 };
 
 static const struct {
@@ -660,7 +883,7 @@ static void step(NSArray<NSString *> *words) {
     NSString *line = [words componentsJoinedByString:@" "];
     NSUInteger count = words.count;
     if (gSteps) {
-        fprintf(gSteps, "%8.1f %s\n", (CFAbsoluteTimeGetCurrent() - gStart) * 1000, line.UTF8String);
+        fprintf(gSteps, "%8.1f %s\n", (CACurrentMediaTime() - gStart) * 1000, line.UTF8String);
         fflush(gSteps);
     }
     if ([verb isEqualToString:@"wait"] && count == 2) {
@@ -705,14 +928,17 @@ static void step(NSArray<NSString *> *words) {
         nap(0.15);
     } else if ([verb isEqualToString:@"down"]) {
         CGPoint at = pointer();
-        if (count >= 2) {
+        BOOL right = [words.lastObject isEqualToString:@"right"];
+        if (count >= (right ? 3 : 2)) {
             NSUInteger used;
             at = aim(words, 1, &used);
         }
         require_ours(at, line);
         glide_pointer(at);
-        mouse(kCGEventLeftMouseDown, at, kCGMouseButtonLeft, 1, 0);
+        mouse(right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, at,
+              right ? kCGMouseButtonRight : kCGMouseButtonLeft, 1, 0);
         gMouseDown = YES;
+        gRight = right;
         nap(0.05);
     } else if ([verb isEqualToString:@"drag"] && count >= 2) {
         if (!gMouseDown) {
@@ -721,9 +947,40 @@ static void step(NSArray<NSString *> *words) {
         NSUInteger used;
         glide_pointer(aim(words, 1, &used));
     } else if ([verb isEqualToString:@"up"]) {
-        mouse(kCGEventLeftMouseUp, pointer(), kCGMouseButtonLeft, 1, 0);
-        gMouseDown = NO;
+        release_button();
         nap(0.15);
+    } else if ([verb isEqualToString:@"sweep"] && count >= 3) {
+        NSUInteger used;
+        CGPoint from = pointer(), to = aim(words, 2, &used);
+        double seconds = words[1].doubleValue;
+        /* By the clock, since posting an event in a guest can itself take a
+         * tick's time. */
+        CFAbsoluteTime began = CFAbsoluteTimeGetCurrent();
+        for (double along = 0; along < 1;) {
+            nap(0.008);
+            along = MIN(1, (CFAbsoluteTimeGetCurrent() - began) / seconds);
+            carry(CGPointMake(from.x + (to.x - from.x) * along, from.y + (to.y - from.y) * along));
+        }
+    } else if ([verb isEqualToString:@"place"] && count == 2) {
+        CGRect window = window_bounds(), screen = CGDisplayBounds(CGMainDisplayID());
+        CGPoint to = window.origin;
+        if ([words[1] isEqualToString:@"left"]) {
+            to.x = 0;
+        } else if ([words[1] isEqualToString:@"right"]) {
+            to.x = CGRectGetMaxX(screen) - window.size.width;
+        } else if ([words[1] isEqualToString:@"top"]) {
+            to.y = 0;
+        } else if ([words[1] isEqualToString:@"bottom"]) {
+            to.y = CGRectGetMaxY(screen) - window.size.height;
+        } else if ([words[1] isEqualToString:@"low"]) {
+            to.y = CGRectGetMaxY(screen) - NSScreen.screens.firstObject.visibleFrame.origin.y - 176;
+        } else {
+            fail(@"no edge called '%@'", words[1]);
+        }
+        AXValueRef position = AXValueCreate(kAXValueTypeCGPoint, &to);
+        AXUIElementSetAttributeValue(gAXWindow, kAXPositionAttribute, position);
+        CFRelease(position);
+        nap(0.4);
     } else if ([verb isEqualToString:@"key"] && count == 2) {
         require_active(line);
         combo c = parse_combo(words[1]);
@@ -796,6 +1053,11 @@ static void step(NSArray<NSString *> *words) {
             helper_frame(beside);
         } else if ([words[1] isEqualToString:@"cover"]) {
             helper_frame(CGRectInset(window, -12, -12));
+        } else if ([words[1] isEqualToString:@"front"] && gHelper > 0) {
+            AXUIElementRef app = AXUIElementCreateApplication(gHelper);
+            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute, kCFBooleanTrue);
+            CFRelease(app);
+            nap(0.4);
         } else if ([words[1] isEqualToString:@"gone"] && gHelper > 0) {
             kill(gHelper, SIGTERM);
             waitpid(gHelper, NULL, 0);
@@ -983,11 +1245,12 @@ static BOOL target_alive(void) {
 
 /* Drives the window `pid` has open, as `section` says for `side`, and closes
  * it. */
-static void run_side(Section *section, NSString *side, pid_t pid, NSString *parts, NSString *steps) {
+static void run_side(Section *section, NSString *side, pid_t pid, NSString *parts, NSString *steps, NSString *log) {
     gNative = ![side isEqualToString:@"slak"];
     gTarget = pid;
+    gLog = log;
     gHome = pointer();
-    gStart = CFAbsoluteTimeGetCurrent();
+    gStart = CACurrentMediaTime();
     gSteps = fopen(steps.UTF8String, "w");
 
     /* The window is up when its parts are written. */
@@ -998,6 +1261,15 @@ static void run_side(Section *section, NSString *side, pid_t pid, NSString *part
     }
     if (!lines) {
         fail(@"no parts file was written: the window did not open");
+    }
+    /* A log counts from its opening, which made the file: how long the app
+     * took to get that far differs from one window to the next. The file's
+     * date is read against the wall clock once, now, and the steps are timed by
+     * the steady one, since a guest's wall clock is set while it runs. */
+    struct stat made;
+    if (gLog && stat(gLog.fileSystemRepresentation, &made) == 0) {
+        const double born = (double)made.st_birthtimespec.tv_sec + made.st_birthtimespec.tv_nsec / 1e9;
+        gStart = CACurrentMediaTime() - (NSDate.date.timeIntervalSince1970 - born);
     }
     gParts = [NSMutableDictionary dictionary];
     for (NSString *line in [lines componentsSeparatedByString:@"\n"]) {
@@ -1092,7 +1364,7 @@ static void run_side(Section *section, NSString *side, pid_t pid, NSString *part
 static int usage(void) {
     fputs("usage: tugslim-drive --plan <Rn> --script <file>\n"
           "       tugslim-drive --run <section> --side native|legacy|slak --pid <pid>\n"
-          "                     --parts <file> --steps <file> --script <file>\n",
+          "                     --parts <file> --steps <file> [--log <file>] --script <file>\n",
           stderr);
     return 2;
 }
@@ -1152,7 +1424,7 @@ int main(int argc, const char **argv) {
         gSource = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
         signal(SIGINT, on_signal);
         signal(SIGTERM, on_signal);
-        run_side(section, side, pid, options[@"--parts"], options[@"--steps"]);
+        run_side(section, side, pid, options[@"--parts"], options[@"--steps"], options[@"--log"]);
     }
     return 0;
 }

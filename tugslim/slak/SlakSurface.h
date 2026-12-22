@@ -14,7 +14,8 @@
  * flips `on`. Select-one (a segmented control) selects the segment under
  * the pointer at the release, or the keyboard's marked segment on Space. A
  * list selects the row clicked, and its selection is its cursor, as a
- * table's is. A shown part (a badge, a note) is drawn and takes nothing. A
+ * table's is. A popup button opens the menu its owner gives it, below itself.
+ * A shown part (a badge, a note) is drawn and takes nothing. A
  * field holds a line of text, which slak draws until the field is edited; the
  * field editor of the view's `SlakContainer` then draws it, and slak only the
  * box and, while it is empty, the placeholder.
@@ -24,7 +25,10 @@
  * the edit and begins it again, all selected; Tab and Shift-Tab end it and go
  * on to the next stop or the last. A click on a list or another field ends it,
  * and one on a control or on nothing leaves it as it was. The surface counts
- * as holding the keyboard while a field of its own is edited.
+ * as holding the keyboard while a field of its own is edited. A right-click or
+ * a Control-click on a field opens slak's menu of Undo, Redo, Cut, Copy, Paste
+ * and Select All, beginning the edit first, with everything selected, when the
+ * field is at rest (R41-menu).
  *
  * What an edit means is its owner's: a field tells its `fieldDelegate` what
  * `NSControl` tells its own, in the same order, and offers it each command
@@ -49,6 +53,7 @@
  */
 #import <AppKit/AppKit.h>
 
+#import "SlakMenu.h"
 #import "SlakView.h"
 
 #include "slim.h"
@@ -145,12 +150,13 @@ typedef NS_ENUM(NSInteger, SlakPartKind) {
     SlakPartList,
     SlakPartShown,
     SlakPartField,
+    SlakPartPopup,
 };
 
 /* What a part shows at a moment, worked out by the surface. */
 typedef struct {
     /* Rest, hover or active, from the pointer and the keys. A disabled part
-     * is at rest. */
+     * is at rest, and a popup button is active while its menu is open. */
     slim_pointer pointer;
     bool enabled;
     /* A toggle's state. */
@@ -191,6 +197,12 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * A nil target climbs the responder chain. No action, nothing is sent. */
 @property(nonatomic, weak, nullable) id target;
 @property(nonatomic, nullable) SEL action;
+/* A popup button's menu, asked for each time it opens: at a press, and by
+ * Space or Down while the button holds the keyboard, as a native pull-down's
+ * (R42, R43). It stands below the button, or above when there is no room,
+ * with nothing highlighted. A pick sends the menu's own action; the button
+ * sends none. nil, and nothing opens. */
+@property(nonatomic, copy, nullable) SlakMenu *_Nullable (^popupMenu)(SlakPart *part);
 /* A list's action for the second press of a double click, in place of
  * `action`, as a table's. */
 @property(nonatomic, nullable) SEL doubleAction;
@@ -417,6 +429,20 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * whole points it is not drawn again: a part whose size did not change draws
  * the same list. A fraction of a point is drawn into its bitmap. */
 - (void)movePart:(SlakPart *)part to:(slim_point)origin;
+
+/*
+ * The surface's context menus: asked for one at a right press, a
+ * Control-click and the keyboard's own key for a menu, with the part it is on,
+ * nil for none, and the row of a list, -1 for none. A shown or a disabled part
+ * is no part. nil, and the event goes on as if there were no menus.
+ *
+ * From the keyboard it is asked for the part holding the keyboard and, in a
+ * list, the selected row, and the menu opens under that. Opening a menu
+ * changes neither the selection nor what holds the keyboard, and the surface
+ * stays lit. A text field's menu is not asked for here.
+ */
+@property(nonatomic, copy, nullable) SlakMenu *_Nullable (^menuFor)
+    (SlakSurface *surface, SlakPart *_Nullable part, int row);
 
 /* Redraws the items whose look changed since they were last drawn, and
  * places or hides the keyboard's marks. */

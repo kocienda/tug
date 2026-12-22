@@ -382,7 +382,10 @@ slim-build:
 # With no arguments the gallery opens its window on the first page; with
 # `--page <name> --out <png>` it draws that page offscreen and opens nothing.
 # `--list` names the pages. `--backend slak` opens the live page instead: the
-# primitives in slak views, answering the pointer, Tab and the arrow keys;
+# primitives in slak views, answering the pointer, Tab and the arrow keys, with
+# a context menu on the list, a popup button, a pull-down with a submenu, a
+# menu too tall for the screen and a field's own menu, every state of which is
+# on `--page menu`;
 # `--backend slak --page scroll` opens 600 rows scrolled by AppKit with its
 # scrollers hidden, beside a scroller slak draws, and `--backend slak --page
 # fields` opens live text fields: a form, a list renamed by a double click, and

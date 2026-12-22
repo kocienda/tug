@@ -1527,10 +1527,10 @@ hold e 1.5
 wait 0.3
 key 1
 
-# Slak's field has no context menu yet, so this one is AppKit's alone.
+# Each side's own menu: AppKit's, and the one slak shows for its field.
 [R41-menu]
 title Right-click a field at rest, Escape; right-click it edited, Escape; Control-click it, Escape
-sides native
+page fields
 env SLIM_READING_FIELDS=1
 click first -57 0 right
 wait 0.7
@@ -1544,9 +1544,29 @@ click first -57 0 ctrl
 wait 0.7
 key escape
 
+[R41-menu-pick]
+title Right-click a field at rest and pick Cut; right-click it empty and pick Paste; Control-Return, Escape; right-click a read-only field, Escape
+page fields
+env SLIM_READING_FIELDS=1
+click first -57 0 right
+wait 0.7
+click item:Cut
+wait 0.8
+click first -57 0 right
+wait 0.7
+click item:Paste
+wait 0.8
+key ctrl+return
+wait 0.7
+key escape
+wait 0.5
+click locked -57 0 right
+wait 0.7
+key escape
+
 [R41-menu-refused]
 title With the menu refused by nil: right-click a field at rest; right-click it edited; Control-click it; type
-page fields
+sides native
 env SLIM_READING_FIELDS=1
 menu Refuse the menu
 click first -57 0 right
@@ -1556,3 +1576,745 @@ wait 0.7
 click first -57 0 ctrl
 wait 0.7
 key x
+
+# Menus -------------------------------------------------------------------
+#
+# On slak's side they are the live page's. The table's context menu holds Open,
+# Checked, Pictured, Refused (disabled, with a subtitle), a separator, the
+# label Section, More and Share (submenus), Duplicate, Delete and Details.
+# The popup button holds Alpha, Beta, Gamma (checked), a separator, Locked
+# (disabled) and Omega; the pull-down One, Two, Locked, Four and Further (a
+# submenu); the tall ones Item1 to Item80. A menu opened by a right-click at
+# a row's centre hangs down and to the right of it, so the left of a row
+# below is clear of it. Slak's list has eight rows, so its row7 stands for the
+# table's row14 and row16; and its context menu opens on the page's ground
+# too, where a press can be nearer the window's right edge than any row.
+
+[R42-click]
+title Right-click a row, then click an item; again, the item disabled, a separator, a label, a submenu's parent, then a submenu's item
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+click item:Duplicate
+wait 0.8
+click row2 right
+wait 0.6
+click item:Refused
+wait 0.6
+click item:separator
+wait 0.6
+click item:Section
+wait 0.6
+click item:More
+wait 0.8
+click item:Notes
+wait 0.8
+
+[R42-hold]
+title Right press held a second and released in place; held, dragged to an item, released; held, dragged off the menu, released; Control-click, then click an item
+env SLIM_READING_MENUS=1
+down row2 right
+wait 1
+up
+wait 0.8
+key escape
+wait 0.5
+down row2 right
+wait 0.4
+drag item:Delete
+wait 0.3
+up
+wait 0.8
+down row2 right
+wait 0.4
+drag item:Delete
+wait 0.2
+native: drag row14 -180 0
+slak: drag row7 -140 0
+wait 0.3
+up
+wait 0.8
+click button
+wait 0.5
+click row2 ctrl
+wait 0.6
+click item:Details
+wait 0.6
+
+# A press that opens a menu, let go sooner and sooner: what makes it a click
+# that leaves the menu open, and what a drag that picks.
+[R42-brief]
+title Right press dragged at once a little way onto the menu and released, after 100 ms and 700 ms; then held still and released after 200, 300, 400, 550 and 750 ms
+env SLIM_READING_MENUS=1
+down row2 right
+sweep 0.1 row2 30 12
+up
+wait 0.8
+key escape
+wait 0.5
+down row2 right
+sweep 0.7 row2 30 12
+up
+wait 0.8
+key escape
+wait 0.3
+down row2 right
+wait 0.15
+up
+wait 0.6
+key escape
+wait 0.3
+down row2 right
+wait 0.25
+up
+wait 0.6
+key escape
+wait 0.3
+down row2 right
+wait 0.35
+up
+wait 0.6
+key escape
+wait 0.3
+down row2 right
+wait 0.5
+up
+wait 0.6
+key escape
+wait 0.3
+down row2 right
+wait 0.7
+up
+wait 0.6
+key escape
+
+# The popup opens under the pointer with an item there, so a press let go in
+# place is over an item.
+[R42-popuphold]
+title The popup pressed and released in place after 100, 250, 400, 600 and 900 ms
+env SLIM_READING_MENUS=1
+down popup
+wait 0.05
+up
+wait 0.6
+key escape
+wait 0.3
+down popup
+wait 0.2
+up
+wait 0.6
+key escape
+wait 0.3
+down popup
+wait 0.35
+up
+wait 0.6
+key escape
+wait 0.3
+down popup
+wait 0.55
+up
+wait 0.6
+key escape
+wait 0.3
+down popup
+wait 0.85
+up
+wait 0.6
+key escape
+
+[R42-popup]
+title Click the popup, click an item; press it, drag to an item, release; press, drag off, release; the pull-down the same
+env SLIM_READING_MENUS=1
+click popup
+wait 0.6
+click item:Alpha
+wait 0.8
+down popup
+wait 0.5
+drag item:Omega
+wait 0.2
+up
+wait 0.8
+down popup
+wait 0.5
+native: drag row14
+slak: drag row7
+wait 0.2
+up
+wait 0.8
+click button
+wait 0.5
+click pulldown
+wait 0.6
+click item:Two
+wait 0.8
+down pulldown
+wait 0.5
+drag item:Four
+wait 0.2
+up
+wait 0.8
+down pulldown
+wait 0.8
+up
+wait 0.8
+click pulldown
+wait 0.8
+
+[R43-context]
+title The highlight in a context menu: on opening, over each kind of item, off the menu, back, then Down
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+move item:Open
+wait 0.3
+move item:Checked
+wait 0.3
+move item:Refused
+wait 0.3
+move item:separator
+wait 0.3
+move item:Section
+wait 0.3
+move item:Duplicate
+wait 0.3
+native: move row14 -180 0
+slak: move row7 -140 0
+wait 0.5
+move item:Duplicate
+wait 0.3
+key down
+wait 0.3
+native: move row14 -180 0
+slak: move row7 -140 0
+wait 0.3
+key down
+wait 0.3
+key escape
+
+[R43-popup]
+title The highlight on opening: the popup and the pull-down by a click, the pointer left where it is; then Down
+env SLIM_READING_MENUS=1
+click popup
+wait 0.8
+key down
+key escape
+wait 0.5
+click pulldown
+wait 0.8
+key down
+key escape
+
+[R43-kbd]
+title With Keyboard navigation on: the popup opened by Space, Down and Up, the pull-down by Space and Down
+keyboard-navigation
+env SLIM_READING_MENUS=1
+move background
+click row2
+key tab
+key space
+wait 0.5
+key escape
+wait 0.4
+key down
+wait 0.5
+key escape
+wait 0.4
+key up
+wait 0.5
+key escape
+wait 0.4
+key tab
+key space
+wait 0.5
+key escape
+wait 0.4
+key down
+wait 0.5
+key escape
+wait 0.4
+key return
+wait 0.5
+key escape
+
+[R43-contextkey]
+title The context menu from the keyboard: Control-Return with a row selected, then with none in view
+env SLIM_READING_MENUS=1
+click row3
+wait 0.7
+key ctrl+return
+wait 0.8
+key escape
+wait 0.5
+native: move list
+native: flick -40
+wait 0.3
+key ctrl+return
+wait 0.8
+key escape
+
+[R44-delay]
+title Rest on a submenu's parent; on the next parent; on an ordinary item; on the parent again, then off the menu
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+move item:More
+wait 1.2
+move item:Share
+wait 1.2
+move item:Duplicate
+wait 1.2
+move item:More
+wait 1.2
+native: move row14 -180 0
+slak: move row7 -140 0
+wait 1.2
+key escape
+wait 0.3
+key escape
+
+# Toward an open submenu: straight at an item low in it, which crosses the
+# parent's siblings, at three speeds, then halfway and resting there.
+[R44-path]
+title With a submenu open: the pointer carried to its last item in 0.25 s, 0.6 s and 1.5 s; then halfway there, and rested; then straight down
+env SLIM_READING_MENUS=1 SLIM_READING_MENU_MOVES=1
+click row2 right
+wait 0.6
+move item:More
+wait 1
+sweep 0.25 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 0.6 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 0.6 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 0.4 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 1 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 1.5 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 0.6 item:Details
+wait 0.6
+move item:More
+wait 0.6
+move item:More 60 0
+wait 0.3
+sweep 0.4 item:Print
+wait 0.6
+move item:More
+wait 0.6
+move item:More 60 0
+wait 0.3
+sweep 0.8 item:Print
+wait 0.6
+move item:More
+wait 0.6
+sweep 0.2 item:Duplicate 50 0
+wait 1.5
+move item:More
+wait 1
+sweep 0.2 item:Duplicate -50 0
+wait 1.5
+key escape
+wait 0.3
+key escape
+
+[R45-arrows]
+title In a context menu: Up; Down; Down past the end and round; Home, End, Page Up, Page Down, Option and Command arrows; Tab and Shift-Tab
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key up
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key home
+key end
+key pageup
+key pagedown
+key opt+up
+key opt+down
+key cmd+up
+key cmd+up
+key cmd+down
+key cmd+down
+key cmd+up
+key tab
+key shift+tab
+key escape
+
+[R45-submenu]
+title In a context menu: Down to More, Right, Down, Left, Right, Right, Left; Return on the parent; Escape twice
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key down
+key down
+key down
+key left
+key right
+key down
+wait 0.8
+key right
+wait 0.4
+key down
+key down
+key right
+key left
+wait 0.6
+key right
+key left
+key left
+key return
+wait 0.6
+key escape
+wait 0.5
+key escape
+
+[R45-pick]
+title Down and Return; Down and Space; Escape; Command-period; Return with nothing highlighted, then Escape; Return in a submenu
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key down
+key return
+wait 0.8
+click row2 right
+wait 0.6
+key down
+key space
+wait 0.8
+click row2 right
+wait 0.6
+key down
+key escape
+wait 0.8
+click row2 right
+wait 0.6
+key down
+key cmd+.
+wait 0.8
+click row2 right
+wait 0.6
+key return
+wait 0.6
+key escape
+wait 0.6
+click row2 right
+wait 0.6
+key down
+key down
+key down
+key down
+key right
+key return
+wait 0.8
+
+[R45-type]
+title Type-select: d; d again; d and e; wait, then d, e, t; a letter no item has; the disabled item's letter; d and e further and further apart
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key d
+wait 1.5
+key d
+wait 1.5
+key d
+key e
+wait 1.5
+key d
+key e
+key t
+wait 1.5
+key z
+wait 1.5
+key r
+wait 1.5
+key s
+wait 1.5
+key m
+wait 1.5
+key d
+wait 0.15
+key e
+wait 1.5
+key d
+wait 0.25
+key e
+wait 1.5
+key d
+wait 0.35
+key e
+wait 1.5
+key d
+wait 0.42
+key e
+wait 1.5
+key d
+wait 0.5
+key e
+wait 1.5
+key escape
+
+[R45-chord]
+title Command chords with a context menu open: its own item's, the menu bar's Select All, one nothing has; then the Shift key alone
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key cmd+o
+wait 0.8
+click row2 right
+wait 0.6
+key cmd+a
+wait 0.8
+key escape
+wait 0.5
+click row2 right
+wait 0.6
+key cmd+j
+wait 0.8
+key shift+a
+wait 0.5
+key escape
+
+# What a pick looks like: the menu's windows are pictured as fast as they
+# can be, so the blink and the leaving are both in the log.
+[R46-look]
+title Click an item; Return on an item; an item of a submenu; an item of the popup; Escape
+env SLIM_READING_MENUS=1 SLIM_READING_MENU_LOOKS=1
+click row2 right
+wait 0.8
+move item:Duplicate
+wait 0.5
+click item:Duplicate
+wait 1
+click row2 right
+wait 0.8
+key down
+wait 0.3
+key return
+wait 1
+click row2 right
+wait 0.8
+move item:More
+wait 1
+move item:Mail
+wait 0.5
+click item:Mail
+wait 1
+click popup
+wait 0.8
+move item:Alpha
+wait 0.5
+click item:Alpha
+wait 1
+click row2 right
+wait 0.8
+key escape
+wait 0.8
+
+[R47-outside]
+title With a context menu open: press the button; press another row; right-press another row, then Escape; press the title bar; a popup and a pull-down open, press the button; press the close button
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+click button
+wait 0.8
+click row2 right
+wait 0.6
+native: click row14 -180 0
+slak: click row7 -140 0
+wait 0.8
+click row2 right
+wait 0.6
+native: click row14 -180 0 right
+slak: click row7 -140 0 right
+wait 0.8
+key escape
+wait 0.6
+click row2 right
+wait 0.6
+click window
+wait 0.8
+click pulldown
+wait 0.6
+click button
+wait 0.8
+click popup
+wait 0.6
+click button
+wait 0.8
+# The window is closed by its button with the menu open.
+click row2 right
+wait 0.6
+
+[R47-wheel]
+title With a context menu open: the wheel outside it over the list; the wheel on it; a two-finger scroll outside it
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+native: move row14 -180 0
+slak: move row7 -140 0
+wheel -3
+wait 0.6
+move item:Duplicate
+wheel -3
+wait 0.6
+native: move row14 -180 0
+slak: move row7 -140 0
+scroll -120 0.4
+wait 0.6
+key escape
+
+[R47-app]
+title With a context menu open: another app made active; again, its window clicked; again, Command-Tab
+env SLIM_READING_MENUS=1
+other show
+click window
+wait 0.6
+click row2 right
+wait 0.6
+other front
+wait 1
+click window
+wait 0.8
+click row2 right
+wait 0.6
+click other
+wait 1
+click window
+wait 0.8
+click row2 right
+wait 0.6
+cmdtab
+wait 1
+
+[R47-close]
+title The window closed by its owner with a context menu open
+env SLIM_READING_MENUS=1
+menu Close soon
+click row2 right
+wait 3
+
+[R48-edges]
+title The window at each edge: the context menu near the right, the bottom and the corner; its submenu near the right; the popup and the pull-down near the bottom
+env SLIM_READING_MENUS=1
+click row2 right
+wait 0.6
+key escape
+wait 0.4
+place right
+native: click row2 100 0 right
+slak: click background 200 0 right
+wait 0.6
+move item:More
+wait 1
+key escape
+wait 0.4
+click row2 right
+wait 0.6
+move item:More
+wait 1
+sweep 0.4 item:Print
+wait 0.6
+key escape
+wait 0.4
+place bottom
+native: click row16 right
+slak: click row7 right
+wait 0.6
+move item:More
+wait 1
+key escape
+wait 0.4
+native: click row16 100 0 right
+slak: click row7 100 0 right
+wait 0.6
+key escape
+wait 0.4
+place left
+click popup
+wait 0.6
+key escape
+wait 0.4
+click pulldown
+wait 0.6
+key escape
+
+[R48-low]
+title The popup and the pull-down with the window pushed below the screen's bottom edge
+env SLIM_READING_MENUS=1
+place low
+click popup
+wait 0.8
+key escape
+wait 0.4
+click pulldown
+wait 0.8
+move item:Further
+wait 0.8
+key escape
+wait 0.4
+place top
+wait 0.4
+
+[R48-tall]
+title A context menu too tall for the screen: the pointer rested on its lower end, moved off, on its upper end; the wheel; End, Home, Page Down
+env SLIM_READING_MENUS=1
+click hover right
+wait 0.8
+move menu1-bottom
+wait 2.5
+move menu1
+wait 0.8
+move menu1-top
+wait 1.5
+move menu1
+wait 0.5
+wheel -3
+wait 0.6
+scroll -200 0.5
+wait 0.8
+key end
+wait 0.5
+key home
+wait 0.5
+key pagedown
+wait 0.5
+key pagedown
+wait 0.5
+key pageup
+wait 0.5
+key escape
+
+[R48-tallpopup]
+title The popup too tall for the screen, its checked item halfway: opened, Down, the lower end rested on, a pick
+env SLIM_READING_MENUS=1
+click tallpopup
+wait 0.8
+key down
+wait 0.5
+move menu1-bottom
+wait 1.5
+move menu1
+wait 0.5
+click menu1
+wait 0.8

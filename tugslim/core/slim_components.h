@@ -21,12 +21,14 @@
  * tugdeck/src/components/tugways/:
  *
  *   slim_push_button_draw        tug-push-button.tsx, internal/tug-button.css
+ *   slim_popup_button_draw       tug-popup-button.tsx, internal/tug-button.css
  *   slim_switch_draw             tug-switch.tsx, tug-switch.css
  *   slim_chip_draw               tug-chip.tsx, tug-chip.css
  *   slim_badge_draw              tug-badge.tsx, tug-badge.css
  *   slim_list_row_draw           tug-list-row.tsx, tug-list-row.css
  *   slim_segmented_control_draw  tug-segmented-control.tsx, tug-segmented-control.css
  *   slim_text_field_draw         tug-input.tsx, tug-input.css
+ *   slim_menu_draw               tug-popup-menu.tsx, tug-menu.css
  *
  * The canvas is the one piece that reads no token: the deck's ground wears
  * its workspace's palette, which the shell says per workspace, so its colours
@@ -121,6 +123,26 @@ typedef struct {
 
 slim_rect slim_push_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                                 const slim_push_button *button);
+
+/* ---- Popup button ---------------------------------------------------------- */
+
+/* The button a menu drops from: the outlined option look, its label in its
+ * own case, and a chevron. */
+typedef struct {
+    const char *label;
+    slim_size size; /* 2xs..lg; the component defaults to md */
+    /* Active is also its look for as long as its menu is open. */
+    slim_pointer pointer;
+    bool disabled;
+    /* `stableWidth`: every label it can come to show, so that it is as wide as
+     * the widest of them whichever it shows. None: as wide as its own. */
+    const char *const *labels;
+    int label_count;
+} slim_popup_button;
+
+/* The chevron is the child "chevron". */
+slim_rect slim_popup_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                                 const slim_popup_button *button);
 
 /* ---- Switch ---------------------------------------------------------------- */
 
@@ -307,6 +329,87 @@ typedef struct {
  * and whether or not it is edited. */
 slim_text_field_line slim_text_field_line_at(slim_ui *ui, slim_point origin, float width,
                                              const slim_text_field *field);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* ---- Menu ------------------------------------------------------------------ */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    SLIM_MENU_ITEM,
+    SLIM_MENU_SEPARATOR,
+    SLIM_MENU_LABEL, /* a section's label: it reads `label`, `icon` and `icon_size` */
+} slim_menu_kind;
+
+/* An item with a check state keeps the check's column whether or not it is
+ * on, so the labels of a single-select menu line up. */
+typedef enum {
+    SLIM_MENU_CHECK_NONE,
+    SLIM_MENU_CHECK_OFF,
+    SLIM_MENU_CHECK_ON,
+} slim_menu_check;
+
+struct slim_menu;
+
+typedef struct {
+    slim_menu_kind kind;
+    const char *label;
+    const char *icon; /* by its lucide name; NULL: none */
+    float icon_size;  /* in points, in a box 16 wide; 0: 12, what the deck's menus ask for */
+    slim_menu_check check;
+    const char *shortcut; /* text at the right, "⌘D"; NULL: none */
+    bool disabled;
+    const char *reason; /* why it is disabled, at the right; drawn only while it is */
+    const struct slim_menu *submenu; /* the item opens this one, and wears a chevron */
+} slim_menu_item;
+
+typedef struct slim_menu {
+    const slim_menu_item *items;
+    int count;
+} slim_menu;
+
+/* A menu's panel with its top-left corner at 0,0, and the box its shadow
+ * reaches, which holds the panel. */
+typedef struct {
+    slim_rect panel, cast;
+} slim_menu_size;
+
+/* Measures `menu` as `slim_menu_draw` draws it. `entries`, unless NULL, has
+ * room for a box for each entry: an item's or a label's row, a separator's
+ * line. */
+slim_menu_size slim_menu_measure(slim_ui *ui, const slim_menu *menu, slim_rect *entries);
+
+/* An open menu with its panel's top-left corner at `origin`, as wide as its
+ * widest entry, and the panel's box. The shadow falls outside that box.
+ * `highlighted` is the index of the entry under the pointer or the keys, or
+ * the one whose submenu is open; -1 for none. A disabled item, a separator and
+ * a label are never highlighted.
+ *
+ * The panel is `id` and each entry the indexed child of it, a box that takes
+ * the pointer whether or not it is highlighted. An entry's parts are its
+ * children "check", "icon", "label", "shortcut", "reason" and "chevron". */
+slim_rect slim_menu_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                         const slim_menu *menu, int highlighted);
+
+/* The two halves of that, for a menu too tall for its screen, which is cut and
+ * scrolls. The deck has none, so nothing here has a counterpart there.
+ *
+ * The panel alone, `panel` its box as cut, with an arrow in the strip at each
+ * end that has more beyond it: lucide's chevrons in the menu's own ink, the
+ * children "above" and "below" of `id`. */
+#define SLIM_MENU_ARROW 20.0f
+void slim_menu_draw_panel(slim_display_list *dl, slim_ui *ui, slim_id id, slim_rect panel, bool above,
+                          bool below);
+
+/* The entries alone, where `slim_menu_draw` puts them for a panel at `origin`,
+ * and that uncut panel's box. The caller cuts them to what shows. */
+slim_rect slim_menu_draw_entries(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                                 const slim_menu *menu, int highlighted);
 
 #ifdef __cplusplus
 }

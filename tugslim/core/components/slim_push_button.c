@@ -19,29 +19,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* SIZE_ROUNDED_DEFAULT in tug-button.tsx: 2xs→sm, xs→md, sm/md/lg→lg. */
-static const char *rounded_token(slim_size size) {
-    switch (size) {
-    case SLIM_SIZE_2XS:
-        return "tug-radius-sm";
-    case SLIM_SIZE_XS:
-        return "tug-radius-md";
-    default:
-        return "tug-radius-lg";
-    }
-}
-
-static const char *pointer_state(slim_pointer pointer) {
-    switch (pointer) {
-    case SLIM_POINTER_HOVER:
-        return "hover";
-    case SLIM_POINTER_ACTIVE:
-        return "active";
-    default:
-        return "rest";
-    }
-}
-
 slim_rect slim_push_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                                 const slim_push_button *b) {
     origin = slim_layout_point(origin);
@@ -50,7 +27,7 @@ slim_rect slim_push_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, 
     float height = slim_ui_number(ui, "tug-button-%s-height", sz);
     float padding = slim_ui_number(ui, "tug-button-%s-padding-inline", sz);
     float font_size = slim_ui_number(ui, "tug-button-%s-font-size", sz);
-    float radius = slim_ui_number(ui, "%s", rounded_token(size));
+    float radius = slim_ui_number(ui, "%s", slim_ui_button_radius(size));
     int weight = (int)slim_ui_number(ui, "tug-font-weight-semibold");
     const float border = 1;
 
@@ -59,7 +36,7 @@ slim_rect slim_push_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, 
      * toggle wears the tinted-accent wash whatever it rests in. */
     const char *emphasis = slim_emphasis_name(b->emphasis);
     const char *role = slim_role_name(b->role);
-    const char *state = b->disabled ? "rest" : pointer_state(b->pointer);
+    const char *state = b->disabled ? "rest" : slim_ui_pointer_state(b->pointer);
     if (b->disabled && b->emphasis == SLIM_EMPHASIS_FILLED) {
         emphasis = "outlined";
     }

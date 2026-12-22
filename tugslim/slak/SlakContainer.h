@@ -57,6 +57,9 @@ typedef NS_OPTIONS(NSUInteger, SlakTextFeatures) {
 + (SlakFieldEditor *)editorForWindow:(NSWindow *)window;
 /* The container it is editing in, or nil between edits. */
 @property(nonatomic, readonly, weak, nullable) SlakContainer *container;
+/* A press on the text, or beside it in its field, that asks for the menu. NO
+ * when there is none to open. */
+- (BOOL)openMenuByPress:(nullable NSEvent *)event;
 @end
 
 /* What an edit is of: where its text stands, and who hears the result. */
@@ -74,6 +77,9 @@ typedef NS_OPTIONS(NSUInteger, SlakTextFeatures) {
 /* Whether the text can be selected and copied and not changed, asked once as
  * the edit begins (R38-locked). Absent, it can be changed. */
 - (BOOL)editIsReadOnlyInSlakContainer:(SlakContainer *)container;
+/* What the edit's context menu is drawn with, which has to outlive it. Absent
+ * or NULL, there is no menu, and a Control-click is an ordinary click. */
+- (nullable slim_ui *)editMenuUiInSlakContainer:(SlakContainer *)container;
 /* What the edit has of the system's text features, asked once as it begins.
  * Absent, none. */
 - (SlakTextFeatures)editFeaturesInSlakContainer:(SlakContainer *)container;
@@ -135,6 +141,12 @@ typedef NS_OPTIONS(NSUInteger, SlakTextFeatures) {
 /* Gives the editor a left press on its field, which it follows to the
  * release. A press beside the line is one on the line at that x. */
 - (void)pressEditor:(NSEvent *)event;
+/* Opens the edit's context menu, by the press `event`, or under the selection
+ * when it is nil, and follows it until it is gone: Undo, Redo, Cut, Copy,
+ * Paste and Select All, each as the editor answers for it now, and done by the
+ * editor. The editor keeps the keyboard and its selection stays shown. NO,
+ * with nothing done, when there is no edit or its host has no menu. */
+- (BOOL)openMenuByPress:(nullable NSEvent *)event;
 /* Puts `text` in place of what is being edited, the caret at its end, as an
  * owner setting a value mid-edit does (R40-set). Tells the host nothing. */
 - (void)replaceEditedText:(NSString *)text;

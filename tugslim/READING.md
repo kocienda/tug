@@ -714,6 +714,7 @@ No difference is left standing. R35 and R37 were taken before the last of the fi
 | R41-hold | In the empty field: O held down 1.5 s with no repeats, then 1; E held 1.5 s with its repeats, then 1 | **A held letter's first repeat opens the accent popup**, and the 1 picks its first accent: "è" in place of "e". A key held with no repeats opens nothing, and the 1 is typed. A repeat typed past the input method (`insertText:` from `keyDown:`) opens no popup and the letter repeats, on all three systems, as it does with `ApplePressAndHoldEnabled` registered NO for the whole app; those two were read once with the reference changed for it, and are not in the section |
 | R41-cursor | The pointer across the field's edges, at rest and edited | The I-beam shows from about 3 points inside the field's edges, the same at rest and edited, and over the read-only field. Outside that, and on the bezel, the arrow |
 | R41-menu | Right-click at rest, right-click and Control-click while edited | A right-click at rest begins an edit with everything selected, and then the menu opens. While edited the menu opens and the edit stands |
+| R41-menu-pick | The menu by a right-click, then Cut; again, then Paste; by Control-Return, then Escape; by a right-click in the read-only field | Cut and Paste act on the edit as their chords do, telling did-change once each, after the menu has gone. Control-Return opens the same menu, and Escape leaves the edit as it was. In the read-only field a right-click begins an edit with everything selected |
 | R41-menu-refused | The same, `textView:menu:forEvent:atIndex:` answering nil | **No menu opens, on any of the three systems.** The right-click at rest still begins the edit; the refused Control-click goes on as an ordinary click and moves the caret |
 
 **The editing moments, in order.** Arriving sends the delegate nothing. The first change to the text asks `control:textShouldBeginEditing:` and tells did-begin and then did-change; each change after tells did-change. An end asks should-end only when the text was changed, and tells did-end at every end but a disabled field's. The action follows did-end, since a field made this way has `sendsActionOnEndEditing` set. For Return, Tab and Shift-Tab the key is first offered to `control:textView:doCommandBySelector:`, and the editor gives the keyboard to the window before did-end; for an end by the keyboard going elsewhere, did-end comes while the editor is still first responder.
@@ -751,7 +752,8 @@ The two sides are set in different type, and the native text starts 2 points fur
 | R41-compose | one difference, kept | one difference, kept | one difference, kept |
 | R41-hold | agrees | agrees | agrees |
 | R41-cursor | agrees | one difference, kept | one difference, kept |
-| R41-menu-refused | agrees | agrees | agrees |
+| R41-menu | agrees | agrees | agrees |
+| R41-menu-pick | agrees | agrees | agrees |
 
 **What the first take showed, and what slak now does.**
 
@@ -763,12 +765,102 @@ The two sides are set in different type, and the native text starts 2 points fur
 
 - **R41-compose: leaving in the middle of a composition.** The native field tells did-end first, and only then commits the composed text, so the delegate hears should-begin, did-begin, did-change and should-end of an edit it has already been told is over, with no second did-end. Slak commits the text, asks should-end, tells did-end and sends the action. The text kept is the same. An owner that saves or closes at did-end, as a rename's does, would be told of a change to a field it has put away.
 - **R41-cursor: an arrow on arrival, on 26 and 27.** As a click begins a native edit there the I-beam turns to the arrow under a pointer that has not moved, and is the I-beam again at the next move; on 15 it stays the I-beam. Slak's stays the I-beam on all three. On both sides the I-beam covers the same rect, at rest and edited, so the arrow says nothing true about where the pointer is.
-- **R41-menu: no context menu.** Slak's field has none yet, by the brief's [B11], so that section is AppKit's alone, and slak is compared with a native field whose menu is refused.
+- **R41-menu-refused is AppKit's alone.** When it was first taken slak's field had no menu, and was compared with a native field that refuses its own. It has had one since `briefs/slak-menus-brief.md` [B10], so R41-menu and R41-menu-pick set the two menus side by side instead, in the take under *Menus* below.
 - **R41-hold: the accent popup is the field's to ask for.** Every text feature is off until a field asks ([B10]), so the page turns the popup on for the field the reading holds a key in. With it off the letter repeats.
 - **R40-hide and R40-remove are AppKit's alone.** A part of a slak surface is neither hidden nor taken out. What does go from under an edit is the row a rename stands in, and that keeps the text and tells did-end as R40-remove does, with the keyboard the list's and not the window's, since the list it was in is still there (`tugslim/tests/test_slak_field_delegate.m`).
 - **A field under the pointer shows its hover**, as `TugInput` does and a native field does not, so R41-long takes the pointer off the fields before its last look.
 
 The readings are of more than one take. R38, R40 and R41 are from the last, with `just slim-oracle` beside them: every state of every primitive passed on each system, on both backends and in both themes. R39 is from the take before it, and only the shade of a selection in a window that is not key, and the page's layout, changed in slak since. `just test-slim` after all of it: 203 of 203 on each of 15, 26 and 27.
+
+## Menus (2026-12-22)
+
+**The question.** What does a native menu do from the press that opens it to the action it sends? `briefs/slak-menus-brief.md` [B02] asks it before slak's menus are built, since their behaviour is to be AppKit's. AppKit was read first, alone, and the table below is what it did. Slak's menus were built from that table and then read beside it (*Slak beside AppKit*, at the end of this section).
+
+**How they were taken.** R42 to R48, on macOS 15.7.7, 26.6.2 and 27.0 in the lab. Under `SLIM_READING_MENUS` the reference (`tugslim/reference/Menus.m`) has a context menu on its table with an item of every kind, a popup button with its third item checked, a pull-down button, and two menus of 80 items, a context menu on the hover view and a popup's. While a menu is open the log takes its delegate's calls, the events its loop takes from the queue, the highlighted item, and, from a thread of its own, each menu window's frame and opacity as the window server has them. Under `SLIM_READING_MENU_LOOKS` that thread also takes a signature of what each window shows, and under `SLIM_READING_MENU_MOVES` the pointer's moves are written too.
+
+**Aiming inside an open menu.** `NSMenu` publishes no frame for an item, but accessibility does, and it answers while the menu is tracked. The driver finds the menu's window in the window server's list, asks the app what stands at points down it (`AXUIElementCopyElementAtPosition`), and reads the frame of the item with the title a step names: `move item:Delete`. An item with a subtitle is named by the two together. In the process, an open item's `accessibilityFrame` gives the same rect.
+
+| | Gesture | What it showed, on all three systems unless it says |
+|---|---|---|
+| R42 | **The press.** Right-click, Control-click, a press on a popup and a pull-down; a press held, dragged and released | The menu opens at the press, in one step, with no fade. A press released **in place** leaves the menu open when it was held less than the double-click interval (0.5 s: 512 ms left it open, 543 ms did not) and closes it when held longer. On a popup, whose item is under the pointer, the longer hold picks that item. A press **dragged onto an item** and released picks it however short it was (175 ms). Released off the menu, it closes and nothing is sent. A click on a disabled item, a separator, a label or a submenu's parent does nothing and the menu stays. A Control-click asks `menuForEvent:` with the left press, and the release and the flags change after it do nothing |
+| R43 | **The highlight.** On opening, over each kind of item, off the menu, by the keyboard | A context menu and a pull-down open with nothing highlighted, by the pointer or by a key; a popup opens with its checked item highlighted. The highlight follows the pointer at once. Over a disabled item, a separator, a label or nothing it is none. After the pointer has left, Down starts again from the first item. Space, Down and Up each open a focused popup, and Space and Down a pull-down; Return does not open a pull-down. Control-Return opens the table's context menu through `menuForEvent:`, handed a made `rightMouseDown`, under the selected row: its left edge 1 point in from the row's and its top edge 1 point above the row's bottom. With that row scrolled out of view the menu still opens, held on the screen |
+| R44 | **Submenus.** Resting on a parent; the pointer's path toward an open submenu | A submenu opens 200 ms after its parent is highlighted (201 to 222), by the pointer or the keys. Moving to a sibling along the menu closes it at once. Moving **toward** it, the parent keeps the highlight across its siblings for about 400 ms after the pointer leaves it: a path that arrives by then enters the submenu (up to 363 ms), and one that has not, whether still moving or at rest, closes it (398 to 533 ms) and highlights the item under the pointer. Straight down, or away, closes it at once, and so does leaving the menu away from it |
+| R45 | **Keys** | Up with nothing highlighted takes the last item, Down the first. **They do not wrap.** They pass over disabled items, separators and labels. Home, Page Up, ⌥Up and ⌘Up take the first item, End, Page Down and ⌥Down the last; ⌘Down goes to the first item of the next group, and from the last group to the last item. Right on a parent opens its submenu, with no delay when it is not open yet, and highlights the first item; Left in it closes it and goes back to the parent; either does nothing elsewhere. Return and Space pick; Return on a parent opens its submenu as Right does; Return with nothing highlighted closes the menu. Escape and ⌘. close the whole menu, from a submenu too. A ⌘ chord of one of the menu's items picks it; any other, the menu bar's among them, does nothing and the menu stays |
+| R45 | **Type-select** | Keys less than 1 s apart make one search (991 ms joined, 1,037 did not). A search with no item beginning with it takes the first item **after** it in the alphabet, and the last in the alphabet when there is none: `z` and `r` took Share (Refused, disabled, is passed over), `e` took More. Of several that begin with it, the first in the menu is taken: `d` took Duplicate, above Delete. The same letter again stays where it is. Tab and Shift-Tab are taken as characters of the search, and so go to the alphabet's first item |
+| R46 | **A pick** | The highlight goes off at the release, comes back about 80 ms later (55 to 150), and about 150 ms after the release every open menu fades out together over 200 ms. Only then is the menu closed, and **the action is sent after that**, about 370 ms after the release. The same by the pointer, by Return, by a chord and in a submenu. Closing with no pick starts the same fade at once |
+| R47 | **What closes one** | A left press outside closes it with the fade and **is spent**: the button, the row and the title bar under it did nothing. The exception is the window's close button, where the menu went at once and the press closed the window. A right press outside closes it at once, with no fade, and goes on, opening the menu of what it landed on. The wheel outside it is spent and the menu stays. Another app made active, its window clicked, or ⌘Tab: the menu fades first, and the app gives up its active state after. Its window closed by its owner: the menu goes with it, with no fade. Its window is key throughout, and no first responder moves |
+| R48 | **Where it goes** | *A context menu:* its left edge 1 point right of the pointer and its top 6 above, so the pointer is at the first item's top edge. With no room to the right, its right edge is at the pointer. With no room below it is moved up, not flipped, to 4 to 6 points above the bottom of the screen's visible frame. *A submenu:* overlapping its parent's right edge by 5 points, its first item level with the parent; with no room, on the left, overlapping by 5; moved up as a menu is. *A popup:* the checked item over the button. *A pull-down:* 3 points under its button on 26 and 27 and 1 on 15; with no room, directly above, touching it |
+| R48 | **Too tall** | A context menu opens at the pointer and is cut at the bottom of the screen. The pointer resting on its lower arrow first **grows** it upward, an item at a time, until it stands 6 points from the top of the screen, over the menu bar, and only then scrolls it, an item about every 75 ms. The wheel moves it an item a notch; a two-finger scroll moves it by whole items too, 12 to 15 of them for 181 points. The item under the pointer is highlighted as it passes. End and Home scroll to the ends, Page Down and Page Up by a screenful, highlighting the last and the first item in view. A popup opens at the full height at once, the checked item over its button |
+
+**The rules.** `tugslim/slak/slak_menu.h` holds what slak's menus take from this table, with no window, and each case of `tugslim/tests/test_slak_menu.c` names the reading it comes from. Where nothing was read, the header says the choice is slak's own: how far a press moves before it is a drag, and the least a menu cut at the very bottom of the screen shows.
+
+**A menu too tall, in slak.** The arrows are lucide's chevrons in a strip 20 points tall, and the entries are cut clear of them. Its window is made as tall as the menu may grow, clear above it, so a menu growing under the pointer never resizes a window.
+
+**Differences between the systems.** Only sizes: an item is 24 points tall on 26 and 27 and 22 on 15, and a pull-down stands 3 points off its button or 1. Behaviour and timing agree throughout.
+
+**One thing with no rule found.** Of 27 paths aimed at an open submenu, six closed it on their first step off the parent, at 0.2 s to 0.6 s alike, when the same path at the same speed kept it open another time. Position, direction and speed do not tell them apart, so the grace in R44 is what is read as intended.
+
+**R46, a pick by the pointer** (macOS 15; `sig` is what the window shows, the second one the highlighted look come back):
+
+```text
+8786 event menuloop leftMouseUp
+8796 look menuwindow w1 sig=d2993701
+8878 look menuwindow w1 sig=26d558b3
+8954 the window's opacity begins to fall
+9130 and reaches 0
+9157 delegate menu menuDidClose: menu=context
+9157 action owner picked: item=Duplicate openMenus=0
+```
+
+### Slak beside AppKit
+
+**How slak's side was taken.** The same steps, on the gallery's live page (`just slim-gallery --backend slak`). Under `SLIM_READING_MENUS` its menus are the reference's item for item: the context menu on the list, a popup button, a pull-down, a popup and a context menu of 80. Slak's menus have no accessibility yet, so while one is open the log says where its panel and each item stand, and the driver aims by that. The windows' opacity is read from the window server on both sides, by the same code (`tugslim/slak/slak_window_watch.m`). `just slim-compare` sets the two beside each other a step at a time: what opened, what closed and whether it faded, what was picked, and the highlight left in each open menu. `bun tugslim/tools/transcript.ts times <Rn>...` prints the delays.
+
+**What the comparison changed in slak:**
+
+- **Type-select does not open a submenu.** A parent an arrow key lands on opens after the delay; one a typed letter lands on stays shut until Right or Return (R45-type). Slak opened both.
+- **The fade is not linear.** AppKit's opacity falls fast and then slowly, 0.71 a seventh of the way in, 0.22 half way, 0.04 at three quarters, and it starts about 130 ms after the release. Slak's was linear from 150.
+- **A context menu stands 6 points above the pointer, not 5**, its first item starting 1 point above the pointer.
+
+**How they compare now.** *As decided* is one of the kept differences below.
+
+| | macOS 15 | macOS 26 | macOS 27 |
+|---|---|---|---|
+| R42-click, R42-hold | agrees | agrees | agrees |
+| R42-brief | agrees but for one hold at the half second | agrees | agrees but for one hold at the half second |
+| R42-popup, R42-popuphold | as decided | as decided | as decided |
+| R43-context, R43-contextkey | agrees | agrees | agrees |
+| R43-popup, R43-kbd | as decided | as decided | as decided |
+| R44-delay | agrees | agrees | agrees |
+| R44-path | agrees, but for AppKit's two closings with no rule | the same, four | the same, three |
+| R45-arrows, R45-submenu, R45-pick, R45-chord | agrees | agrees | agrees |
+| R45-type | agrees | agrees | agrees but for one pair of keys at the second |
+| R46-look | agrees; the popup as decided | the same | the same |
+| R47-app, R47-wheel | agrees | agrees | agrees |
+| R47-outside | agrees; the popup as decided | the same | the same |
+| R47-close | one difference, kept | the same | the same |
+| R48-edges, R48-low | agrees; the popup as decided | the same | the same |
+| R48-tall | agrees but for the item's height | the same | the same |
+| R48-tallpopup | as decided | as decided | as decided |
+
+**Kept, each with its reason:**
+
+- **A popup opens below its button with nothing highlighted** ([B06], the deck's look). AppKit puts the checked item over the button, so the pointer is on it. Everything else that differs about a popup follows from that: Down takes the first item and not the one after the checked one; a press held longer than half a second and released in place closes it and picks nothing; the Up key does not open it, as on a pull-down; and the popup of 80 items opens beneath its button, on the side with more room, rather than at the screen's full height. This is R42-popup, R42-popuphold, R43-popup, R43-kbd, R46-look, R47-outside, R48-edges, R48-low and R48-tallpopup.
+- **An item is 25 points tall on every system**, by the deck's font and padding, where AppKit's is 22 or 24. So a menu of 80 holds a different number on screen, and a page or a notch lands on another item (R48-tall). It grows, scrolls and stops alike.
+- **A path to an open submenu is never dropped on its first step.** The closing with no rule found, above, is the only thing R44-path shows: AppKit did it on some of its sweeps and slak on none.
+- **A window closed by its owner** (R47-close): both menus go with it, with no fade. AppKit then tells the delegate nothing, and slak writes that its menu closed.
+
+**What is only the reading's.** Of R42-brief's seven holds one is let go within some tens of milliseconds of the half second that divides the two outcomes, so it falls on either side from take to take, as one pair of R45-type's keys does about the second that parts two searches. A pointer carried down the menu rests on a parent for 200 ms when the guest is slow, and that submenu then opens on the way, on either side. The flick in R43-contextkey is AppKit's alone, since the live page's list does not scroll.
+
+**The delays**, in milliseconds, over R42 to R47 on macOS 15 and 27, as the medians of the two and the range of all:
+
+| | AppKit | Slak |
+|---|---|---|
+| A parent highlighted, to its submenu open | 198 (165 to 223) | 239 to 249 (199 to 278) |
+| A pick, to the first of the fade seen | 141 to 165 (45 to 184) | 163 (141 to 192) |
+| A pick, to its action sent | 371 to 374 (276 to 419) | 342 to 349 (336 to 378) |
+
+A submenu's window is drawn when it is asked for, which is what slak's extra is; the timer is the same 200 ms.
 
 ## Icons and symbols (2026-12-22)
 

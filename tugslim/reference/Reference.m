@@ -68,8 +68,8 @@ const char *RefName(id object) {
     if ([object isKindOfClass:NSMenuItem.class] || [object isKindOfClass:NSMenu.class]) {
         return "menu";
     }
-    const char *field = RefFieldName(object);
-    return field ?: [object className].UTF8String;
+    const char *named = RefFieldName(object) ?: RefMenuName(object);
+    return named ?: [object className].UTF8String;
 }
 
 NSString *RefSelection(NSTableView *table) {
@@ -168,6 +168,14 @@ static const char *YesNo(BOOL value) {
         CALL(NAME, @"menuForEvent: event=%@ -> %s", [slak_trace_event(event) componentsSeparatedByString:@" "][0],     \
              menu ? "menu" : "nil");                                                                                   \
         return menu;                                                                                                   \
+    }                                                                                                                  \
+    -(void)willOpenMenu : (NSMenu *)menu withEvent : (NSEvent *)event {                                                \
+        CALL(NAME, @"willOpenMenu:withEvent:");                                                                        \
+        [super willOpenMenu:menu withEvent:event];                                                                     \
+    }                                                                                                                  \
+    -(void)didCloseMenu : (NSMenu *)menu withEvent : (NSEvent *)event {                                                \
+        CALL(NAME, @"didCloseMenu:withEvent:");                                                                        \
+        [super didCloseMenu:menu withEvent:event];                                                                     \
     }                                                                                                                  \
     -(BOOL)becomeFirstResponder {                                                                                      \
         BOOL became = [super becomeFirstResponder];                                                                    \
@@ -518,6 +526,9 @@ REF_LIFECYCLE("hover")
                            dequeue:(BOOL)dequeue {
     NSEvent *event = [super nextEventMatchingMask:mask untilDate:expiration inMode:mode dequeue:dequeue];
     slak_trace_next_event(mask, expiration, mode, dequeue, event);
+    if (dequeue) {
+        [gOwner menuLoopTook:event];
+    }
     [gOwner sampleLooks];
     return event;
 }
@@ -849,6 +860,9 @@ NSInteger RefRowCount(void) {
     if (RefFieldsOn()) {
         [self addFieldMenus:bar edit:editItem.submenu];
     }
+    if (RefMenusOn()) {
+        [self addMenusMenu:bar];
+    }
 
     NSApp.mainMenu = bar;
 }
@@ -902,7 +916,9 @@ NSInteger RefRowCount(void) {
     _hover = [[RefHover alloc] initWithFrame:NSMakeRect(20, 548, 420, 36)];
     _hover.autoresizingMask = NSViewMinYMargin | NSViewWidthSizable;
 
-    NSRect scrollFrame = RefFieldsOn() ? [self fieldsScrollFrame] : NSMakeRect(20, 20, 420, 516);
+    NSRect scrollFrame = RefFieldsOn()  ? [self fieldsScrollFrame]
+                         : RefMenusOn() ? [self menusScrollFrame]
+                                        : NSMakeRect(20, 20, 420, 516);
     _scroll = _legacyScroll ? [[RefLegacyScroll alloc] initWithFrame:scrollFrame]
                             : [[NSScrollView alloc] initWithFrame:scrollFrame];
     if (_legacyScroll) {
@@ -943,6 +959,9 @@ NSInteger RefRowCount(void) {
 
     if (RefFieldsOn()) {
         [self buildFields];
+    }
+    if (RefMenusOn()) {
+        [self buildMenus];
     }
 
     if (_disabled) {
@@ -1034,6 +1053,7 @@ NSInteger RefRowCount(void) {
     slak_parts_add(lines, @"hover", _hover, _hover.bounds);
     slak_parts_add(lines, @"list", _scroll, _scroll.bounds);
     [self addFieldParts:lines];
+    [self addMenuParts:lines];
     /* A spot of the content view's own, in the margin right of the list,
      * where no control is. */
     slak_parts_add(lines, @"background", _window.contentView, NSMakeRect(444, 300, 8, 8));
@@ -1056,7 +1076,10 @@ NSInteger RefRowCount(void) {
     if (notification.object != _window) {
         return;
     }
-    dispatch_async(dispatch_get_main_queue(), ^{
+    /* A menu open over a window that closes is given time to say what it
+     * does then. */
+    int64_t linger = RefMenusOn() ? (int64_t)(1.5 * NSEC_PER_SEC) : 0;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, linger), dispatch_get_main_queue(), ^{
         self->_window = nil;
         dispatch_async(dispatch_get_main_queue(), ^{
             [self stopObserving];
@@ -1068,6 +1091,7 @@ NSInteger RefRowCount(void) {
 - (void)applicationWillTerminate:(NSNotification *)notification {
     [_lookTimer invalidate];
     [self stopFields];
+    [self stopMenus];
     [self stopObserving];
     slak_trace_close();
 }

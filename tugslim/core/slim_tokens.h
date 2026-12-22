@@ -26,6 +26,9 @@ typedef enum {
     SLIM_TOKEN_DURATION, /* number: milliseconds, at the default timing */
     SLIM_TOKEN_NUMBER,   /* number */
     SLIM_TOKEN_STRING,   /* string: the CSS value's text */
+    /* color, and string: the x offset, y offset, blur and spread in points, as
+     * numbers with a space between. */
+    SLIM_TOKEN_SHADOW,
 } slim_token_kind;
 
 typedef struct {

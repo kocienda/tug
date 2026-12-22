@@ -36,6 +36,14 @@ typedef void (^SlakPressStep)(void);
  * nothing but the view's own press keeping it. */
 BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray *steps);
 
+/* The same stand-in for a menu's loop, which `open` starts by whichever way in
+ * the test is of. A menu's loop takes keys, so with nothing left of the
+ * script it is given Escape, and this returns NO. The blink and the fade are
+ * run through without waiting. */
+BOOL slak_test_menu(void (^open)(void), NSArray *steps);
+/* How many waits the last menu's blink and fade asked for. */
+int slak_test_menu_waits(void);
+
 /* What the loop asked for, the last time it asked: its mask and mode. */
 NSEventMask slak_test_press_last_mask(void);
 NSRunLoopMode _Nullable slak_test_press_last_mode(void);

@@ -26,6 +26,7 @@ import "./css-imports";
 
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { ChevronRight } from "lucide-react";
 import { PieceMount, type GalleryPiece, type GalleryStandaloneReadings } from "./gallery-piece-mount";
 import { applyTheme } from "./contexts/theme-provider";
 import { flushSync, installGestureScope } from "./lib/gesture-scope";
@@ -35,16 +36,33 @@ import { TugInput } from "./components/tugways/tug-input";
 import { TUG_ACTIONS } from "./components/tugways/action-vocabulary";
 import { TugListRow } from "./components/tugways/tug-list-row";
 import { TugNamedIcon } from "./components/tugways/tug-named-icon";
+import { TugMenuItemContent } from "./components/tugways/tug-popup-menu";
 import { operatorIconNode } from "./components/tugways/tug-icons";
 import { TugPushButton } from "./components/tugways/tug-push-button";
+import { TugPopupButton } from "./components/tugways/tug-popup-button";
 import { TugSegmentedControl } from "./components/tugways/tug-segmented-control";
 import { TugSpriteIcon } from "./components/tugways/tug-sprite-icon";
 import { TugSwitch } from "./components/tugways/tug-switch";
+
+/** One entry of an open menu; `check` null is an item with no check column. */
+interface OracleMenuEntry {
+  kind: "item" | "separator" | "label";
+  label: string | null;
+  icon: string | null;
+  iconSize: number;
+  check: boolean | null;
+  shortcut: string | null;
+  disabled: boolean;
+  reason: string | null;
+  submenu: boolean;
+}
 
 /** What one state is: the web component's props, as slim recorded them. */
 type OracleSpec =
   /** `label` null with an icon is the icon-only button; `stroke` is in grid units. */
   | { c: "push-button"; label: string | null; icon: string | null; stroke: number; emphasis: string; role: string; size: string; pointer: string; disabled: boolean; toggle: boolean; on: boolean; plain: boolean }
+  /** `labels` are what a width-stabilized one can show; empty is one as wide as its own. */
+  | { c: "popup-button"; label: string; size: string; pointer: string; disabled: boolean; labels: string[] }
   | { c: "switch"; label: string | null; size: string; on: boolean; pointer: string; disabled: boolean; role: string | null }
   /** `pointer` is the ✕'s. */
   | { c: "chip"; label: string; removable: boolean; pointer: string }
@@ -52,6 +70,7 @@ type OracleSpec =
   | { c: "list-row"; title: string; subtitle: string | null; icon: string | null; iconSize: number; variant: string; selected: boolean; pointer: string }
   /** An item whose `label` is null is an icon-only segment; `at` is its icon's position. */
   | { c: "segmented-control"; items: { label: string | null; icon: string | null; at: "left" | "right" | "both" }[]; selected: number; hovered: number; size: string; disabled: boolean }
+  | { c: "menu"; highlighted: number; items: OracleMenuEntry[] }
   /** `name` as the deck writes it, `stroke` in grid units, `ink` a token. */
   | { c: "icon"; name: string; size: number; stroke: number; ink: string }
   | {
@@ -105,6 +124,62 @@ declare global {
   }
 }
 
+/**
+ * An open menu, standing still. The deck's own menus open into an overlay
+ * from a press, one at a time, so a page of them open cannot be had from the
+ * components. This is the panel they render, in the classes `tug-menu.css`
+ * styles, around the content every one of them draws its items with
+ * (`TugMenuItemContent`). The highlight is Radix's attribute, or the open
+ * state of a submenu's parent.
+ */
+function OracleMenu({ items, highlighted }: { items: OracleMenuEntry[]; highlighted: number }): React.ReactElement {
+  return (
+    <div className="tug-menu-content" role="menu">
+      {items.map((item, index) => {
+        const icon = item.icon === null ? undefined : <TugNamedIcon name={item.icon} size={item.iconSize} />;
+        if (item.kind === "separator") return <div key={index} className="tug-menu-separator" role="separator" />;
+        if (item.kind === "label") {
+          return (
+            <div key={index} className="tug-menu-label">
+              {icon !== undefined && (
+                <span className="tug-menu-item-icon" aria-hidden="true">
+                  {icon}
+                </span>
+              )}
+              {item.label}
+            </div>
+          );
+        }
+        const lit = index === highlighted;
+        return (
+          <div
+            key={index}
+            className={item.submenu ? "tug-menu-item tug-menu-sub-trigger" : "tug-menu-item"}
+            role="menuitem"
+            data-disabled={item.disabled ? "" : undefined}
+            data-highlighted={lit && !item.submenu ? "" : undefined}
+            data-state={item.submenu ? (lit ? "open" : "closed") : undefined}
+          >
+            <TugMenuItemContent
+              selected={item.check ?? undefined}
+              icon={icon}
+              label={item.label}
+              shortcut={item.shortcut ?? undefined}
+              description={item.reason ?? undefined}
+              disabled={item.disabled}
+            />
+            {item.submenu && (
+              <span className="tug-menu-sub-chevron" aria-hidden="true">
+                <ChevronRight size={12} />
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // The deck's components take narrow unions for these; the record carries
 // slim's names, which are the same words.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -125,6 +200,20 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
         >
           {spec.label}
         </TugPushButton>
+      );
+    case "popup-button":
+      // A press opens the menu, which would stand in the picture. The button
+      // looks the same while its menu is open as under the press, so its
+      // pressed look is drawn by the state an open menu puts on it.
+      return (
+        <TugPopupButton
+          label={spec.label}
+          items={spec.labels.map((label) => ({ action: TUG_ACTIONS.SET_VALUE, label }))}
+          size={spec.size as any}
+          stableWidth={spec.labels.length > 0}
+          disabled={spec.disabled}
+          ref={spec.pointer === "active" ? (button) => button?.setAttribute("data-state", "open") : undefined}
+        />
       );
     case "switch":
       return (
@@ -178,6 +267,8 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
           animated={false}
         />
       );
+    case "menu":
+      return <OracleMenu items={spec.items} highlighted={spec.highlighted} />;
     case "icon":
       return spec.name === "operator" ? (
         <TugSpriteIcon name="operator" node={operatorIconNode} size={spec.size} strokeWidth={spec.stroke} />

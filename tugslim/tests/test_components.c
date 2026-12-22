@@ -920,12 +920,212 @@ static void segmented_control_icons(void) {
     slim_dl_free(&dl);
 }
 
+/* A menu of `n` entries drawn at 10, 20 under id 5, `lit` highlighted. */
+static slim_rect draw_menu(slim_display_list *dl, slim_ui *ui, const slim_menu_item *items, int n, int lit) {
+    slim_dl_init(dl);
+    slim_ui_init(ui, ironclad(), &kFixed);
+    return slim_menu_draw(dl, ui, 5, (slim_point){10, 20}, &(slim_menu){items, n}, lit);
+}
+
+/* The box of the entry at `i`. */
+static slim_rect entry_box(const slim_display_list *dl, int i) {
+    const slim_element *e = slim_dl_find(dl, slim_id_index(5, (uint32_t)i));
+    return e ? e->quad.rect : (slim_rect){0};
+}
+
+static const slim_element *entry_part(const slim_display_list *dl, int i, const char *part) {
+    return slim_dl_find(dl, slim_id_child(slim_id_index(5, (uint32_t)i), part));
+}
+
+static void menu_panel_and_entries(void) {
+    slim_display_list dl;
+    slim_ui ui;
+    const slim_menu_item items[] = {{.label = "Open"},
+                                    {.kind = SLIM_MENU_SEPARATOR},
+                                    {.kind = SLIM_MENU_SEPARATOR},
+                                    {.kind = SLIM_MENU_LABEL, .label = "Recent"},
+                                    {.label = "Duplicate"}};
+    slim_rect r = draw_menu(&dl, &ui, items, 5, -1);
+    SLIM_CHECK(ui.missing == 0);
+    /* 9 characters of 6.5 and 6 of padding a side; 4 of padding and a 1px
+     * border around it. Items are 13 + 8 tall and the label 12 + 8. The two
+     * separators share the 4 between them. */
+    const float row_w = 9 * 6.5f + 12;
+    SLIM_CHECK(close_to(r.x, 10) && close_to(r.y, 20) && close_to(r.w, row_w + 10));
+    SLIM_CHECK(close_to(r.h, 21 + (4 + 1 + 4 + 1 + 4) + 20 + 21 + 10));
+    const slim_element *panel = slim_dl_find(&dl, 5);
+    SLIM_CHECK(close_to(panel->quad.radii.tl, 6) && close_to(panel->quad.border_width, 1));
+    SLIM_CHECK(same_color(panel->quad.fill, token(ironclad(), "tug7-surface-global-primary-normal-overlay-rest")));
+    const slim_element *shadow = slim_dl_find(&dl, slim_id_child(5, "shadow"));
+    SLIM_CHECK(shadow && shadow->kind == SLIM_EL_SHADOW && dl.elements[0].kind == SLIM_EL_SHADOW);
+    SLIM_CHECK(shadow->shadow.offset.y == 4 && shadow->shadow.blur == 16 && shadow->shadow.radius == 6);
+    SLIM_CHECK(close_to(shadow->shadow.color.a, 0.6f));
+    /* Every entry fills the content box; a separator fills the padding box. */
+    slim_rect first = entry_box(&dl, 0), line = entry_box(&dl, 1), last = entry_box(&dl, 4);
+    SLIM_CHECK(close_to(first.x, 15) && close_to(first.y, 25) && close_to(first.w, row_w) && close_to(first.h, 21));
+    SLIM_CHECK(close_to(line.x, 11) && close_to(line.w, r.w - 2) && close_to(line.y, 25 + 21 + 4) && close_to(line.h, 1));
+    SLIM_CHECK(close_to(entry_box(&dl, 2).y, line.y + 5));
+    SLIM_CHECK(close_to(last.y + last.h, r.y + r.h - 5) && close_to(last.w, row_w));
+    const slim_element *label = entry_part(&dl, 3, "label");
+    SLIM_CHECK(label && label->text.size == 12 && label->text.weight == 500);
+    /* Measured, it is what was drawn, from the panel's corner, in the box its
+     * shadow reaches. */
+    slim_rect measured[5];
+    const slim_menu_size size = slim_menu_measure(&ui, &(slim_menu){items, 5}, measured);
+    SLIM_CHECK(size.panel.x == 0 && size.panel.y == 0 && size.panel.w == r.w && size.panel.h == r.h);
+    SLIM_CHECK(size.cast.x < -4 && size.cast.y < 0 && size.cast.x + size.cast.w > r.w + 4 &&
+               size.cast.y + size.cast.h > r.h + 8);
+    for (int i = 0; i < 5; i++) {
+        const slim_rect drawn = entry_box(&dl, i), m = measured[i];
+        SLIM_CHECK(close_to(m.x + r.x, drawn.x) && close_to(m.y + r.y, drawn.y) && close_to(m.w, drawn.w) &&
+                   close_to(m.h, drawn.h));
+    }
+    SLIM_CHECK(same_color(label->text.color, token(ironclad(), "tug7-element-global-text-normal-subtle-rest")));
+    slim_dl_free(&dl);
+}
+
+static void menu_item_parts(void) {
+    slim_display_list dl;
+    slim_ui ui;
+    const slim_menu_item inner = {.label = "Mail"};
+    const slim_menu sub = {&inner, 1};
+    const slim_menu_item items[] = {
+        {.label = "Pin", .icon = "Pin", .check = SLIM_MENU_CHECK_ON, .shortcut = "PP", .disabled = true, .reason = "Why"},
+        {.label = "Go", .check = SLIM_MENU_CHECK_OFF, .reason = "Why"},
+        {.label = "Share", .submenu = &sub}};
+    draw_menu(&dl, &ui, items, 3, -1);
+    /* The widest: check 14, icon box 16, label 19.5, shortcut 12 and reason
+     * 18, with four gaps of 6. */
+    const slim_rect box = entry_box(&dl, 0);
+    SLIM_CHECK(close_to(box.w, 14 + 16 + 19.5f + 12 + 18 + 4 * 6 + 12));
+    SLIM_CHECK_MSG(close_to(box.h, 16 + 8), "the icon's box is taller than the line");
+    const float x = box.x + 6, right = box.x + box.w - 6;
+    const slim_element *check = entry_part(&dl, 0, "check"), *icon = entry_part(&dl, 0, "icon");
+    SLIM_CHECK(check && close_to(check->vector.rect.x, x) && close_to(check->vector.rect.y, box.y + 5));
+    SLIM_CHECK(icon && close_to(icon->vector.rect.x, x + 20) && close_to(icon->vector.rect.w, 12));
+    SLIM_CHECK_MSG(close_to(icon->vector.rect.y, box.y + 6), "centred up and down in its box");
+    SLIM_CHECK(close_to(entry_part(&dl, 0, "label")->text.origin.x, x + 42));
+    SLIM_CHECK(close_to(entry_part(&dl, 0, "reason")->text.origin.x, right - 18));
+    SLIM_CHECK(close_to(entry_part(&dl, 0, "shortcut")->text.origin.x, right - 18 - 6 - 12));
+    /* An item that is off keeps the check's column, and its reason to itself. */
+    SLIM_CHECK(!entry_part(&dl, 1, "check") && !entry_part(&dl, 1, "reason"));
+    SLIM_CHECK(close_to(entry_part(&dl, 1, "label")->text.origin.x, x + 20));
+    const slim_element *chevron = entry_part(&dl, 2, "chevron");
+    SLIM_CHECK(chevron && close_to(chevron->vector.rect.x, right - 12) && close_to(chevron->vector.rect.w, 12));
+    SLIM_CHECK(close_to(entry_part(&dl, 2, "label")->text.origin.x, x));
+    slim_dl_free(&dl);
+}
+
+static void menu_highlight_and_disabled(void) {
+    const slim_menu_item items[] = {{.label = "Open", .shortcut = "O"},
+                                    {.label = "Print", .disabled = true},
+                                    {.kind = SLIM_MENU_LABEL, .label = "More"}};
+    const slim_color fill = token(ironclad(), "tug7-surface-selection-primary-normal-selected-rest");
+    const slim_color ink = token(ironclad(), "tug7-element-selection-text-normal-selected-rest");
+    const slim_color subtle = token(ironclad(), "tug7-element-global-text-normal-subtle-rest");
+    for (int lit = -1; lit < 3; lit++) {
+        slim_display_list dl;
+        slim_ui ui;
+        draw_menu(&dl, &ui, items, 3, lit);
+        for (int i = 0; i < 3; i++) {
+            const slim_element *row = slim_dl_find(&dl, slim_id_index(5, (uint32_t)i));
+            SLIM_CHECK_MSG(i == 0 && lit == 0 ? same_color(row->quad.fill, fill) : row->quad.fill.a == 0,
+                           "only an item that can be picked is highlighted");
+            /* Highlighted or not, the entry is what a pointer over it finds. */
+            const slim_rect b = row->quad.rect;
+            SLIM_CHECK(slim_dl_hit(&dl, (slim_point){b.x + b.w / 2, b.y + b.h / 2}) == slim_id_index(5, (uint32_t)i));
+        }
+        SLIM_CHECK(lit != 0 || same_color(entry_part(&dl, 0, "label")->text.color, ink));
+        SLIM_CHECK_MSG(same_color(entry_part(&dl, 0, "shortcut")->text.color, subtle),
+                       "the shortcut keeps its ink under the highlight");
+        int groups = 0;
+        for (size_t i = 0; i < dl.count; i++) {
+            if (dl.elements[i].kind == SLIM_EL_GROUP) {
+                groups++;
+                SLIM_CHECK(dl.elements[i].id == slim_id_index(5, 1) && dl.elements[i].group.opacity == 0.5f);
+            }
+        }
+        SLIM_CHECK_MSG(groups == 1, "the disabled item alone is faded");
+        slim_dl_free(&dl);
+    }
+}
+
+/* The box is its paddings, its label, the gap and the chevron; the label
+ * keeps its case; and held to its widest label, nothing moves with the one
+ * it shows. */
+static void popup_button_geometry_and_paint(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_popup_button b = {.label = "Theme", .size = SLIM_SIZE_MD, .pointer = SLIM_POINTER_ACTIVE};
+    const slim_rect r = slim_popup_button_draw(&dl, &ui, 9, (slim_point){10, 20}, &b);
+    const slim_theme *t = ironclad();
+    const slim_element *box = slim_dl_find(&dl, 9);
+    const slim_element *label = slim_dl_find(&dl, slim_id_child(9, "label"));
+    const slim_element *chevron = slim_dl_find(&dl, slim_id_child(9, "chevron"));
+    SLIM_CHECK(box && label && chevron && ui.missing == 0);
+    SLIM_CHECK(strcmp(slim_dl_string(&dl, label->text.text), "Theme") == 0);
+    SLIM_CHECK(close_to(r.h, slim_token_number(t, "tug-button-md-height", 0)));
+    SLIM_CHECK_MSG(fabsf(label->text.origin.x - (10 + 1 + 12)) < 0.1f, "the label stands over its menu's");
+    const slim_rect mark = chevron->vector.rect;
+    SLIM_CHECK(close_to(mark.w, 16) && close_to(mark.y + 8, 20 + r.h / 2));
+    SLIM_CHECK(close_to(10 + r.w - (mark.x + 16), slim_token_number(t, "tug-button-md-padding-inline", 0) + 1));
+    SLIM_CHECK(same_color(box->quad.fill, token(t, "tug7-surface-control-primary-outlined-option-active")));
+    slim_color ink = token(t, "tug7-element-control-icon-outlined-option-active");
+    ink.a *= 0.6f;
+    SLIM_CHECK(same_color(chevron->vector.ink, ink));
+
+    const char *labels[] = {"Theme", "A much longer theme"};
+    b.labels = labels;
+    b.label_count = 2;
+    const slim_rect narrow = slim_popup_button_draw(&dl, &ui, 10, (slim_point){10, 20}, &b);
+    b.label = labels[1];
+    const slim_rect wide = slim_popup_button_draw(&dl, &ui, 11, (slim_point){10, 20}, &b);
+    SLIM_CHECK(narrow.w > r.w && close_to(narrow.w, wide.w));
+
+    b.disabled = true;
+    slim_dl_reset(&dl);
+    slim_popup_button_draw(&dl, &ui, 12, (slim_point){0, 0}, &b);
+    SLIM_CHECK_MSG(dl.elements[0].kind == SLIM_EL_GROUP &&
+                       close_to(dl.elements[0].group.opacity, slim_token_number(t, "tugx-control-disabled-opacity", -1)),
+                   "disabled, it fades whole");
+    SLIM_CHECK_MSG(same_color(slim_dl_find(&dl, 12)->quad.border,
+                              token(t, "tug7-element-control-border-outlined-option-rest")),
+                   "and rests whatever the pointer does");
+    slim_dl_free(&dl);
+}
+
+/* The two halves a cut menu is drawn from: the panel as cut, with its arrows,
+ * and the entries where the whole menu has them. */
+static void menu_in_halves(void) {
+    slim_display_list whole, half;
+    slim_ui ui;
+    const slim_menu_item items[] = {{.label = "Open"}, {.label = "Print", .disabled = true}, {.label = "Move"}};
+    const slim_rect r = draw_menu(&whole, &ui, items, 3, 0);
+    slim_dl_init(&half);
+    slim_menu_draw_panel(&half, &ui, 5, r, false, false);
+    SLIM_CHECK(half.count == 2);
+    slim_menu_draw_entries(&half, &ui, 5, (slim_point){10, 20}, &(slim_menu){items, 3}, 0);
+    SLIM_CHECK_MSG(slim_dl_equal(&whole, &half), "uncut, the halves are the menu");
+    slim_dl_reset(&half);
+    slim_menu_draw_panel(&half, &ui, 5, (slim_rect){10, 20, 100, 200}, true, true);
+    const slim_element *above = slim_dl_find(&half, slim_id_child(5, "above"));
+    const slim_element *below = slim_dl_find(&half, slim_id_child(5, "below"));
+    SLIM_CHECK(above && close_to(above->vector.rect.x, 10 + 44) && close_to(above->vector.rect.y, 20 + 4));
+    SLIM_CHECK(below && close_to(below->vector.rect.y, 20 + 200 - 20 + 4) && close_to(below->vector.rect.h, 12));
+    SLIM_CHECK(same_color(above->vector.ink, token(ironclad(), "tug7-element-global-text-normal-default-rest")));
+    slim_dl_free(&whole);
+    slim_dl_free(&half);
+}
+
 const slim_test_case slim_component_tests[] = {
     {"push button: box from its tokens, label uppercased and tracked", push_button_geometry_and_paint},
     {"push button: disabled filled falls back to outlined, faded", push_button_disabled_filled_falls_back},
     {"push button: a lit toggle is tinted accent", push_button_toggle_on_is_tinted_accent},
     {"push button: an icon alone is centred in a square", push_button_icon_alone_is_square},
     {"push button: an icon stands before its label", push_button_icon_before_its_label},
+    {"popup button: its box, its label and its chevron, and a width held", popup_button_geometry_and_paint},
     {"switch: track and thumb, off and on", switch_track_and_thumb},
     {"switch: the label sits after an 8px gap", switch_label_sits_beside},
     {"switch: a press draws the pressed track", switch_draws_its_press},
@@ -944,6 +1144,10 @@ const slim_test_case slim_component_tests[] = {
     {"text field: each state's fill, ink and border, and which wins", text_field_states},
     {"text field: the placeholder stands where the value will", text_field_placeholder},
     {"text field: a ghost is its line, an in-line field a box one line tall", text_field_stands_in_a_line},
+    {"menu: the panel, its shadow, and its entries down the content box", menu_panel_and_entries},
+    {"menu: an item's parts, from each end", menu_item_parts},
+    {"menu: the highlight, and a disabled item's fade", menu_highlight_and_disabled},
+    {"menu: its panel and its entries apart, and a cut one's arrows", menu_in_halves},
     {"every page in every theme: no missing token, no shared id", every_page_every_theme},
     {"every primitive page records its states for the oracle", every_page_records_its_states},
     {"drawing the same state twice gives the same list", drawing_is_deterministic},
