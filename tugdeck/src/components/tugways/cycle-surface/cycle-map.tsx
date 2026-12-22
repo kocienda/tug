@@ -742,7 +742,7 @@ function CycleMapPlane({
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               >
-                <TugSeal variant="tile" hue={seriesOf(sketch?.hue)} className="cycle-map-seal-face">
+                <TugSeal variant="tile" pressable hue={seriesOf(sketch?.hue)} className="cycle-map-seal-face">
                   {letter}
                 </TugSeal>
                 {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
@@ -927,7 +927,7 @@ function MapTile({
           : {})}
       >
         {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
-        <TileCallsign tile={tile} face={face} chosen={isChosen} />
+        <TileCallsign tile={tile} face={face} chosen={isChosen} pressable />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (
@@ -1082,14 +1082,40 @@ function useTileCopy(): TileCopy {
   const hideRef = useRef<() => void>(() => {});
   const api = useRef<TileCopy | null>(null);
   if (api.current === null) {
+    // The float a body card last sent, kept so a press can send it again
+    // wearing the pressed class.
+    let float: { html: string; className: string; style: string; x: number; y: number } | null = null;
+    // The copy covers its tile's callsign, so the tile's press is drawn on
+    // the copy: the callsign's own held class, a DOM write here and on the
+    // float's class in a body ([L06]).
+    const setPressed = (on: boolean): void => {
+      const was = ref.current;
+      if (was === null) return;
+      if (page.isBody) {
+        if (float !== null) {
+          cardFloat.set({ ...float, className: on ? "cycle-map-copy tug-callsign-held" : "cycle-map-copy" });
+        }
+      } else {
+        was.copy.classList.toggle("tug-callsign-held", on);
+      }
+    };
+    const down = (): void => setPressed(true);
+    const up = (): void => setPressed(false);
     const hide = (): void => {
       const was = ref.current;
       if (was === null) return;
       ref.current = null;
       was.tile.removeAttribute("data-covered");
       was.copy.removeAttribute("data-shown");
+      was.copy.classList.remove("tug-callsign-held");
+      was.tile.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
       document.removeEventListener("scroll", hideRef.current, true);
-      if (page.isBody) cardFloat.set(null);
+      if (page.isBody) {
+        float = null;
+        cardFloat.set(null);
+      }
     };
     hideRef.current = hide;
     const show = (tile: HTMLElement, copy: HTMLElement): void => {
@@ -1113,13 +1139,14 @@ function useTileCopy(): TileCopy {
         // sizing, at the callsign's corner in this page's viewport points.
         const at = ship.getBoundingClientRect();
         const scale = r.width > 0 ? at.width / r.width : 1;
-        cardFloat.set({
+        float = {
           html: copy.innerHTML,
           className: "cycle-map-copy",
           style: `min-width: ${r.width - shift}px;`,
           x: at.left + shift * scale,
           y: at.top,
-        });
+        };
+        cardFloat.set(float);
       } else {
         copy.setAttribute("data-shown", "");
       }
@@ -1133,6 +1160,9 @@ function useTileCopy(): TileCopy {
         if (t !== undefined && t !== null) a.startTime = t;
       });
       ref.current = { tile, copy };
+      tile.addEventListener("pointerdown", down);
+      document.addEventListener("pointerup", up, true);
+      document.addEventListener("pointercancel", up, true);
       // Any scroll moves the tile from under its copy, so it ends the copy.
       document.addEventListener("scroll", hideRef.current, true);
     };
@@ -1170,12 +1200,15 @@ function TileCallsign({
   face,
   chosen,
   copy = false,
+  pressable = false,
 }: {
   tile: CycleMapTile;
   face: TileLook;
   chosen: boolean;
   /** Draw the hover's copy: the callsign with its label. */
   copy?: boolean;
+  /** The callsign is the face of a button: it answers the pointer's hover and press. */
+  pressable?: boolean;
 }): React.ReactElement {
   const badge = TileBadge({ state: tile.state });
   const standing = STANDING[tile.state];
@@ -1187,6 +1220,9 @@ function TileCallsign({
       callsign={entryCallsign(tile.n, copy ? face.emblem : null)}
       tint={face.tint}
       selected={chosen}
+      pressable={pressable}
+      // The copy shows because its tile is hovered, so it is drawn hovered.
+      wash={copy}
       aria-hidden="true"
       {...(badge !== null ? { badge } : {})}
       {...(standing !== undefined ? { standing } : {})}
@@ -1232,6 +1268,7 @@ export function CycleMapTileFace({
   size = "compact",
   measures,
   copyLook,
+  pressable = false,
 }: {
   tile: CycleMapTile;
   /**
@@ -1242,6 +1279,8 @@ export function CycleMapTileFace({
   hues: readonly (number | undefined)[];
   /** Wear the chosen ring. */
   chosen?: boolean;
+  /** The face stands in a button of its host's, so it answers the pointer's hover and press. */
+  pressable?: boolean;
   /** The map size whose measures it is drawn at. */
   size?: CycleMapSize;
   /** Measures given whole, in place of `size`'s: how a spike draws a proposed tile. The CSS is still `size`'s. */
@@ -1279,7 +1318,7 @@ export function CycleMapTileFace({
             }
           : {})}
       >
-        <TileCallsign tile={tile} face={{ emblem: null, tint: null, height }} chosen={chosen} />
+        <TileCallsign tile={tile} face={{ emblem: null, tint: null, height }} chosen={chosen} pressable={pressable} />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (

@@ -44,7 +44,6 @@ import React, {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 
 import {
@@ -86,6 +85,7 @@ import type { SpikeDef } from "./spike-registry";
 import { SKETCH_TEXT } from "./spike-cycles-deck-card-sketches";
 import { laneHue } from "@/lib/arc-lane";
 import { useCycles } from "@/lib/cycle-store";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
@@ -637,9 +637,12 @@ function subscribeEngine(notify: () => void): () => void {
 function Face({
   entry,
   chosen = false,
+  pressable = false,
 }: {
   entry: Entry;
   chosen?: boolean;
+  /** The face is a button's whole content, so it answers hover and press itself. */
+  pressable?: boolean;
 }): React.ReactElement {
   return (
     <span className="cycle-map sp-cdc-face" data-size="full">
@@ -647,6 +650,7 @@ function Face({
         tile={mapTile(entry)}
         hues={[]}
         chosen={chosen}
+        pressable={pressable}
         size="full"
       />
     </span>
@@ -704,15 +708,62 @@ function RichMap({
   const openRef = useRef<HTMLDivElement | null>(null);
   const [openH, setOpenH] = useState(0);
   const chosenKey = inline ? ([...chosen][0] ?? null) : null;
+  // The mark drawn open, and how far it has grown, 0 to 1. A mark grows open
+  // and shrinks shut: the one drawn open stays so while it shrinks, after it
+  // is no longer the chosen one, and only then does the next one grow.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+  useLayoutEffect(() => {
+    if (openKey === null && chosenKey === null) return;
+    if (openKey === null) {
+      growRef.current = 0;
+      setGrow(0);
+      setOpenKey(chosenKey);
+      return;
+    }
+    const from = growRef.current;
+    const to = openKey === chosenKey ? 1 : 0;
+    const land = (): void => {
+      growRef.current = to;
+      setGrow(to);
+      if (to === 0) setOpenKey(chosenKey);
+    };
+    if (
+      from === to ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      land();
+      return;
+    }
+    const span = OPEN_MS * Math.abs(to - from);
+    let frame = 0;
+    let start: number | null = null;
+    const step = (now: number): void => {
+      start ??= now;
+      const t = Math.min(1, (now - start) / span);
+      // Ease in and out.
+      const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+      if (t >= 1) {
+        land();
+        return;
+      }
+      growRef.current = from + (to - from) * eased;
+      setGrow(growRef.current);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [chosenKey, openKey]);
   const geo = useMemo(() => {
     const keyOf = (b: { n: number; seal: boolean }): string =>
       b.seal ? sketchKey(letters.get(b.n)!) : entryKey(b.n);
     const topOf = (b: { top: number; height: number }): number =>
       b.top + (b.height - measures.tileH) / 2;
     const open =
-      chosenKey === null
+      openKey === null
         ? undefined
-        : geometry.boxes.find((b) => keyOf(b) === chosenKey);
+        : geometry.boxes.find((b) => keyOf(b) === openKey);
     if (open === undefined) {
       return {
         width: geometry.width,
@@ -726,8 +777,8 @@ function RichMap({
         })),
       };
     }
-    const dx = OPEN_W - measures.tileW;
-    const dy = Math.max(0, openH - measures.tileH);
+    const dx = (OPEN_W - measures.tileW) * grow;
+    const dy = Math.max(0, openH - measures.tileH) * grow;
     const right0 = open.left + measures.tileW;
     const bottom0 = topOf(open) + measures.tileH;
     // A wire out of another mark in the open one's column keeps its start,
@@ -756,26 +807,29 @@ function RichMap({
         top: sy(topOf(box)),
       })),
     };
-  }, [geometry, letters, measures, chosenKey, openH]);
+  }, [geometry, letters, measures, openKey, openH, grow]);
   useLayoutEffect(() => {
     const node = openRef.current;
     if (node === null) {
       setOpenH(0);
       return;
     }
-    // The open tile is watched, since its text can settle after it mounts.
-    const read = (): void => setOpenH(node.offsetHeight);
+    // The open tile's detail is watched, since its text can settle after it
+    // mounts. It is laid out at the full width whatever the tile has grown
+    // to, so its height is the height the tile grows to.
+    const read = (): void => setOpenH(node.offsetHeight + OPEN_PAD_Y);
     read();
     const watch = new ResizeObserver(read);
     watch.observe(node);
     return () => watch.disconnect();
-  }, [chosenKey, density, inline]);
+  }, [openKey, density, inline]);
   // A mark opened in place is brought into view, whole where the card can
   // hold it, once the map has made room for it: the pane scrolls to it, and
   // the scroll is animated.
   const richRef = useRef<HTMLDivElement | null>(null);
+  const grown = grow === 1;
   useLayoutEffect(() => {
-    if (chosenKey === null) return;
+    if (openKey === null || !grown) return;
     richRef.current
       ?.querySelector(".sp-cdc-tile-open")
       ?.scrollIntoView({
@@ -783,7 +837,7 @@ function RichMap({
         inline: "nearest",
         behavior: "smooth",
       });
-  }, [chosenKey, openH]);
+  }, [openKey, openH, grown]);
 
   const drawn = useMemo(
     () =>
@@ -857,22 +911,34 @@ function RichMap({
         </svg>
         {geo.places.map(({ box, key: placeKey, left, top }) => {
           // A seal's box is a circle a tile wide; its card is a tile, centred on the same row.
-          if (inline && chosen.has(placeKey)) {
+          if (inline && placeKey === openKey) {
             return (
               <div
                 key={box.n}
-                ref={openRef}
                 className="sp-cdc-tile sp-cdc-tile-open"
                 data-key={placeKey}
                 data-chosen
                 data-arc-lane={laneOfKey(placeKey)}
-                style={{ left, top, width: OPEN_W }}
+                style={{
+                  left,
+                  top,
+                  width: measures.tileW + (OPEN_W - measures.tileW) * grow,
+                  height:
+                    measures.tileH +
+                    Math.max(0, openH - measures.tileH) * grow,
+                }}
               >
-                <Detail
-                  pick={{ cycle: cycle.id, key: placeKey }}
-                  onPick={onPick}
-                  onClose={() => onPress(placeKey)}
-                />
+                <div
+                  ref={openRef}
+                  className="sp-cdc-open-inner"
+                  style={{ width: OPEN_W - OPEN_PAD_X }}
+                >
+                  <Detail
+                    pick={{ cycle: cycle.id, key: placeKey }}
+                    onPick={onPick}
+                    onClose={() => onPress(placeKey)}
+                  />
+                </div>
               </div>
             );
           }
@@ -1173,7 +1239,9 @@ function SketchRef({
           onPick({ cycle: cycle.id, key: sketchKey(sketch.letter) })
         }
       >
-        <TugSeal hue={HUE}>{sketch.letter}</TugSeal>
+        <TugSeal pressable hue={HUE}>
+          {sketch.letter}
+        </TugSeal>
       </TugPressable>
       <span>{sketch.want}</span>
     </span>
@@ -1226,6 +1294,11 @@ function Head({
 
 /** How wide a mark stands when it is opened in place. */
 const OPEN_W = 340;
+/** The open tile's own padding and border, across and down, round its detail. */
+const OPEN_PAD_X = 18;
+const OPEN_PAD_Y = 18;
+/** How long a mark takes to grow open or shrink shut, in ms. */
+const OPEN_MS = 220;
 
 function Detail({
   pick,
@@ -1274,7 +1347,12 @@ function Detail({
           onClose={onClose}
           mark={
             <span className="cycle-map sp-cdc-face" data-size="full">
-              <TugSeal variant="tile" hue={HUE} className="cycle-map-seal-face">
+              <TugSeal
+                variant="tile"
+                pressable={onClose !== undefined}
+                hue={HUE}
+                className="cycle-map-seal-face"
+              >
                 {sketch.letter}
               </TugSeal>
             </span>
@@ -1333,7 +1411,10 @@ function Detail({
   const sketch = cycle.sketches.find((s) => s.letter === entry.from);
   return (
     <DetailSurface>
-      <Head onClose={onClose} mark={<Face entry={entry} />}>
+      <Head
+        onClose={onClose}
+        mark={<Face entry={entry} pressable={onClose !== undefined} />}
+      >
         <span className="sp-cdc-detail-title">{entry.title}</span>
       </Head>
       <span className="sp-cdc-detail-standing" data-state={entry.state}>

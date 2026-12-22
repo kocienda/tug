@@ -646,7 +646,7 @@
     "padding-left": "0px",
     "padding-right": "0px",
     "padding-top": "0px",
-    "position": "relative",
+    "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
     "width": "415px"

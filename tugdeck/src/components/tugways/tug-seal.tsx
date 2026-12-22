@@ -44,12 +44,19 @@ export interface TugSealProps extends React.ComponentPropsWithoutRef<"span"> {
    * @default "ring"
    */
   variant?: TugSealVariant;
+  /**
+   * The seal is the face of a button: it washes lightly in its hue while the
+   * pointer is on the button and more strongly while it is pressed.
+   * @selector [data-pressable]
+   * @default false
+   */
+  pressable?: boolean;
   /** The seal's `data-slot`. Defaults to `"tug-seal"`. */
   "data-slot"?: string;
 }
 
 export const TugSeal = React.forwardRef<HTMLSpanElement, TugSealProps>(function TugSeal(
-  { hue, variant = "ring", "data-slot": dataSlot = "tug-seal", className, children, ...rest },
+  { hue, variant = "ring", pressable = false, "data-slot": dataSlot = "tug-seal", className, children, ...rest },
   ref,
 ) {
   return (
@@ -60,6 +67,7 @@ export const TugSeal = React.forwardRef<HTMLSpanElement, TugSealProps>(function 
       {...rest}
       data-hue={hue}
       data-variant={variant}
+      data-pressable={pressable ? "" : undefined}
     >
       {children}
     </span>

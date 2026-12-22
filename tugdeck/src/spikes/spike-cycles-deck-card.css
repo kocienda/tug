@@ -13,7 +13,7 @@
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-cdc-tile-title (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-cdc-tile-standing, .sp-cdc-tile-note, .sp-cdc-tile-want, joined and unbriefed titles (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-cdc-tile (border-color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-cdc-tile[data-chosen] (outline) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-cdc-tile[data-chosen] (border-color, box-shadow) |
  */
 
 /* spike-cycles-deck-card.css — the sidebar card and the deck card side by
@@ -246,11 +246,12 @@
   border-style: dotted;
 }
 
-/* The chosen tile: the map's own thin ring in the muted ink. */
+/* The chosen tile: its own border, bolder. The inset shadow doubles the
+   border's width in the same ink, so nothing in the tile moves. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .sp-cdc-tile[data-chosen] {
-  outline: 1px solid var(--tug7-element-global-text-normal-muted-rest);
-  outline-offset: 1px;
+  border-color: var(--tug7-element-global-text-normal-muted-rest);
+  box-shadow: inset 0 0 0 1px var(--tug7-element-global-text-normal-muted-rest);
 }
 
 .sp-cdc-tile-text {
@@ -313,14 +314,37 @@
      stands exactly where it did before the mark opened. */
   padding: 6px 10px 10px 6px;
   z-index: 1;
+  /* The tile grows to its detail and shrinks back; what has not yet been
+     made room for is clipped. */
+  overflow: hidden;
 }
 
-/* An entry's detail wears its lane down its leading edge, as the Session
-   card bound to the arc does on its title bar and the sidebar card's arc line
-   does on its section. An inset shadow, so nothing in the detail moves. */
-.sp-cdc-tile-open[data-arc-lane],
+/* An entry's detail wears its lane at its leading edge, as the Session card
+   bound to the arc does on its title bar and the sidebar card's arc line
+   does: beside the head that holds the number, and no further down. It hangs
+   from the head, out at the detail's own edge, so nothing in the detail
+   moves. */
+.sp-cdc-tile-open[data-arc-lane] {
+  --sp-cdc-lane-out: 6px;
+}
+
 .sp-cdc-detail[data-arc-lane] {
-  box-shadow: inset 4px 0 0 0 var(--sp-cdc-lane, transparent);
+  --sp-cdc-lane-out: var(--tug-space-md);
+}
+
+[data-arc-lane] > .sp-cdc-detail-body > .sp-cdc-detail-head,
+[data-arc-lane] > .sp-cdc-open-inner > .sp-cdc-detail-body > .sp-cdc-detail-head {
+  position: relative;
+}
+
+[data-arc-lane] > .sp-cdc-detail-body > .sp-cdc-detail-head::before,
+[data-arc-lane] > .sp-cdc-open-inner > .sp-cdc-detail-body > .sp-cdc-detail-head::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(-1 * var(--sp-cdc-lane-out)) -4px;
+  inset-inline-start: calc(-1 * var(--sp-cdc-lane-out));
+  inline-size: 4px;
+  background: var(--sp-cdc-lane, transparent);
 }
 
 .sp-cdc-card [data-arc-lane="1"] {
@@ -401,6 +425,29 @@
   gap: 10px;
   /* A row holding an opened promise is as tall as it; its neighbours keep their own height. */
   align-items: start;
+}
+
+/* A tile that presses answers the pointer: a light wash of the ink under the
+   pointer and a stronger one while pressed, on the tile's own ground. An
+   open tile is no button, so it takes neither. A disc or a circled letter
+   that presses on its own, in a detail, draws the map's two washes itself
+   (`pressable`). */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile:not(.sp-cdc-tile-open):hover {
+  background: color-mix(
+    in oklab,
+    var(--tug7-element-global-text-normal-default-rest) 6%,
+    var(--tug7-surface-global-primary-normal-raised-rest)
+  );
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile:not(.sp-cdc-tile-open):active {
+  background: color-mix(
+    in oklab,
+    var(--tug7-element-global-text-normal-default-rest) 14%,
+    var(--tug7-surface-global-primary-normal-raised-rest)
+  );
 }
 
 .sp-cdc-tile-promise {

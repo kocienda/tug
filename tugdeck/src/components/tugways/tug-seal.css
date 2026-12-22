@@ -80,6 +80,33 @@
   user-select: none;
 }
 
+/* Hover and press, for a seal that is the face of a button (`pressable`): a
+   light wash of its edge's hue while the pointer is on the button, and a
+   stronger one while the button is pressed. A tile washes over its own
+   ground; a ring has none, so it washes over what it stands on. Appearance
+   only ([L06]). */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+button:hover .tug-seal[data-pressable] {
+  background: color-mix(
+    in oklab,
+    var(--tugx-seal-hue, var(--tug7-element-tone-border-normal-data-rest)) 12%,
+    var(--tugx-seal-wash-ground, transparent)
+  );
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+button:active .tug-seal[data-pressable] {
+  background: color-mix(
+    in oklab,
+    var(--tugx-seal-hue, var(--tug7-element-tone-border-normal-data-rest)) 36%,
+    var(--tugx-seal-wash-ground, transparent)
+  );
+}
+
+.tug-seal[data-variant="tile"][data-pressable] {
+  --tugx-seal-wash-ground: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
 .tug-seal[data-variant="ring"] {
   inline-size: var(--tugx-seal-size, 22px);
   block-size: var(--tugx-seal-size, 22px);
@@ -97,40 +124,48 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="1"] {
-  border-color: var(--tug7-element-chart-fill-normal-series1-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="2"] {
-  border-color: var(--tug7-element-chart-fill-normal-series2-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="3"] {
-  border-color: var(--tug7-element-chart-fill-normal-series3-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="4"] {
-  border-color: var(--tug7-element-chart-fill-normal-series4-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="5"] {
-  border-color: var(--tug7-element-chart-fill-normal-series5-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="6"] {
-  border-color: var(--tug7-element-chart-fill-normal-series6-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series6-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="7"] {
-  border-color: var(--tug7-element-chart-fill-normal-series7-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series7-rest);
+  border-color: var(--tugx-seal-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-seal[data-hue="8"] {
-  border-color: var(--tug7-element-chart-fill-normal-series8-rest);
+  --tugx-seal-hue: var(--tug7-element-chart-fill-normal-series8-rest);
+  border-color: var(--tugx-seal-hue);
 }

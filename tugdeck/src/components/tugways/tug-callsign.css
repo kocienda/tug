@@ -378,6 +378,38 @@
   background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 24%, var(--tug-callsign-ground));
 }
 
+/* Hover and press, for a compact callsign that is the face of a button
+   (`pressable`): a light wash of its own hue while the pointer is on the
+   button, and a stronger one while the button is pressed. A selected one is
+   already washed, so its two stand a step above its wash. `wash` draws the
+   hover's wash with no pointer, for a copy shown because its original is
+   hovered, and a host holding that original down says so with the
+   `tug-callsign-held` class on an element round the copy. Appearance only
+   ([L06]). */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+button:hover .tug-callsign[data-form="compact"][data-pressable],
+.tug-callsign[data-form="compact"][data-wash] {
+  background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 12%, var(--tug-callsign-ground));
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+button:active .tug-callsign[data-form="compact"][data-pressable],
+.tug-callsign-held .tug-callsign[data-form="compact"][data-wash] {
+  background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 36%, var(--tug-callsign-ground));
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+button:hover .tug-callsign[data-form="compact"][data-pressable][data-selected],
+.tug-callsign[data-form="compact"][data-wash][data-selected] {
+  background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 32%, var(--tug-callsign-ground));
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+button:active .tug-callsign[data-form="compact"][data-pressable][data-selected],
+.tug-callsign-held .tug-callsign[data-form="compact"][data-wash][data-selected] {
+  background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 44%, var(--tug-callsign-ground));
+}
+
 /* ---- The emblem's tint ----------------------------------------------------- */
 
 /* A series hue on the emblem alone, in every form. */

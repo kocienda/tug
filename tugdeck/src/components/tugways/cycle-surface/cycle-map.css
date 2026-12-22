@@ -416,6 +416,27 @@
   color: var(--tug7-element-tone-icon-normal-success-rest);
 }
 
+/* ---- Hover and press ------------------------------------------------------- */
+
+/* Every mark of the map that presses answers the pointer the same way: a
+   light wash of its own hue under the pointer, and a stronger one while it is
+   pressed. A tile's callsign and a seal draw the two washes themselves
+   (`pressable` on `TugCallsign` and on `TugSeal`). A tile's hover also raises
+   its copy, which covers the tile's callsign, so the copy's callsign is drawn
+   hovered (`wash`) and wears the press while its tile is held, by the
+   `tug-callsign-held` class on the copy. A port draws its own, below. */
+
+/* A port: the same two washes, in its own muted ink, on the well's ground. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip:hover {
+  background: color-mix(in oklab, currentcolor 12%, transparent);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip:active {
+  background: color-mix(in oklab, currentcolor 30%, transparent);
+}
+
 /* The chosen seal: a thin ring in the muted ink, close to its shape. Its
    reach past the shape's edge, width and offset together, is what a wire's
    arrowhead stops short of (`CYCLE_MAP_WIRE_GAP` in the layout). A chosen

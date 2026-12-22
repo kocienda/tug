@@ -105,6 +105,20 @@ export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span">
    * @default false
    */
   selected?: boolean;
+  /**
+   * The compact form is the face of a button: it washes lightly in its hue
+   * while the pointer is on the button and more strongly while it is pressed.
+   * @selector [data-pressable]
+   * @default false
+   */
+  pressable?: boolean;
+  /**
+   * Draw the compact form's hover wash with no pointer on it: a copy shown
+   * because its original is hovered.
+   * @selector [data-wash]
+   * @default false
+   */
+  wash?: boolean;
   /** The callsign's `data-slot`. Defaults to `"tug-callsign"`. */
   "data-slot"?: string;
 }
@@ -126,6 +140,8 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
     label,
     standing,
     selected = false,
+    pressable = false,
+    wash = false,
     "data-slot": dataSlot = "tug-callsign",
     className,
     ...rest
@@ -153,6 +169,8 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
       data-tint={emblemTint(tint === undefined ? callsign.tint : tint) ?? undefined}
       data-standing={compact ? standing : undefined}
       data-selected={compact && selected ? "" : undefined}
+      data-pressable={compact && pressable ? "" : undefined}
+      data-wash={compact && wash ? "" : undefined}
       data-labelled={compact && label !== undefined ? "" : undefined}
       data-dotted={dot !== undefined && !compact ? "" : undefined}
     >
