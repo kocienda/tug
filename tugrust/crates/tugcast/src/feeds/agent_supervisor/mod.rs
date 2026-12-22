@@ -2075,7 +2075,7 @@ const ARC_DOOR_PREFIXES: [&str; 2] = ["/arc", "/tugplug:arc"];
 /// re-minted: a fresh id would defeat the deck's dedupe, which matches on
 /// the id it minted. Anything that is not a UUID reads as absent, and the
 /// dispatcher mints one.
-fn submission_id_of(payload: &[u8]) -> Option<(String, bool)> {
+pub(super) fn submission_id_of(payload: &[u8]) -> Option<(String, bool)> {
     let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
     let id = value.get("submission_id")?.as_str()?;
     let parsed = uuid::Uuid::parse_str(id).ok()?;

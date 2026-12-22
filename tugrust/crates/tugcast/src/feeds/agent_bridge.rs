@@ -31,8 +31,9 @@ use tracing::{debug, error, info, warn};
 use tugcast_core::protocol::{FeedId, Frame, TugSessionId};
 
 use super::agent_supervisor::{
-    LedgerEntry, SessionRecord, SessionsRecorder, SpawnState, build_session_state_frame,
-    offload_recorder, publish_turn_latch, write_turn_latch,
+    LedgerEntry, SessionRecord, SessionsRecorder, SpawnState, TurnOpener,
+    build_session_state_frame, offload_recorder, publish_turn_latch, submission_id_of,
+    write_turn_latch,
 };
 use super::attribution::{
     CMD_ORIGIN, CommandClaims, DeclaredPromotions, InspectedReplayBatch, InspectedToolResult,
@@ -2259,6 +2260,8 @@ async fn relay_session_io_tracked(
     // first, ahead of anything that arrived while the child was replaced.
     let mut awaiting_init = ledger_entry.lock().await.planned_restart;
     let mut backlog: VecDeque<Frame> = VecDeque::new();
+    // The next `user_message` is the one the last relay held.
+    let mut held_next = false;
 
     // Relay loop.
     loop {
@@ -2424,6 +2427,7 @@ async fn relay_session_io_tracked(
                                 let mut entry = ledger_entry.lock().await;
                                 entry.planned_restart = false;
                                 backlog.extend(entry.held_for_restart.take());
+                                held_next = !backlog.is_empty();
                             }
                             let claude_id = parse_engine_session_id(line.as_bytes());
                             tracing::info!(
@@ -4155,16 +4159,38 @@ async fn relay_session_io_tracked(
                     // turn, and a running child's token cannot be replaced.
                     // Between turns is the one moment a restart loses
                     // nothing, so the message is held for the next child.
+                    //
+                    // The dispatcher opens the turn before it forwards the
+                    // message, so an open turn is not by itself a running
+                    // one: a turn this message opened has not started yet.
+                    // One it joined has another message's id.
                     if is_user_message.is_some() {
+                        let submission = submission_id_of(json.as_bytes()).map(|(id, _)| id);
                         let mut entry = ledger_entry.lock().await;
+                        let opened_by_this =
+                            submission.is_some() && entry.turn_id() == submission.as_deref();
                         if engine_needs_token(entry.engine)
-                            && !entry.turn_active()
+                            && (!entry.turn_active() || opened_by_this)
                             && entry.token_needs_renewal()
                         {
                             entry.planned_restart = true;
                             drop(entry);
                             info!(session = %tug_session_id, "sign-in near expiry; restarting the child before the turn");
                             return RelayOutcome::PlannedRestart { held: Some(frame) };
+                        }
+                        // The old child's end closed the turn the held
+                        // message had opened. It starts here, so it is open
+                        // again under the same id.
+                        let reopen = held_next && !entry.turn_active();
+                        held_next = false;
+                        drop(entry);
+                        if reopen {
+                            write_turn_latch(sessions_recorder, ledger_entry, |entry| {
+                                entry.open_turn(submission);
+                                entry.turn_opener = Some(TurnOpener::Prompt);
+                                entry.touch_turn();
+                            })
+                            .await;
                         }
                     }
                     if let Some(text) = &is_user_message {
@@ -9143,6 +9169,25 @@ mod tests {
                 .unwrap();
         }
 
+        /// Send a prompt as the dispatcher does: the turn is opened under
+        /// the submission's id, or joined when one is open, and only then is
+        /// the message forwarded.
+        async fn dispatch_prompt(&self, text: &str, submission: &str) {
+            {
+                let mut entry = self.entry.lock().await;
+                if !entry.turn_active() {
+                    entry.stage_turn(Some(submission), true);
+                }
+            }
+            let line = format!(
+                r#"{{"type":"user_message","text":"{text}","submission_id":"{submission}"}}"#
+            );
+            self.input
+                .send(Frame::new(FeedId::CODE_INPUT, line.into_bytes()))
+                .await
+                .unwrap();
+        }
+
         /// Read what the bridge forwarded until a `turn_complete` passes.
         async fn forwarded_turn_complete(&mut self) -> String {
             loop {
@@ -9210,6 +9255,45 @@ mod tests {
         assert!(!entry.planned_restart);
         assert_eq!(entry.token_expires_at, Some(NOW + 3600));
         drop(entry);
+        life.finish().await;
+    }
+
+    const OPENER: &str = "11111111-1111-4111-8111-111111111111";
+    const JOINER: &str = "22222222-2222-4222-8222-222222222222";
+
+    /// The dispatcher opens the turn before the relay sees the message, so
+    /// this is the order every message a user sends arrives in.
+    #[tokio::test]
+    async fn a_prompt_whose_turn_the_dispatcher_opened_still_renews_the_sign_in() {
+        for text in ["hello", "/compact"] {
+            let mut life = TokenLife::start(vec![Ok(NOW - 1), Ok(NOW + 3600)]);
+            let mut first = life.first_child().await;
+            life.dispatch_prompt(text, OPENER).await;
+            assert_eq!(first.next_input().await, None, "{text}");
+
+            let mut second = life.children.recv().await.expect("a second spawn");
+            second.come_up("thread-1").await;
+            let got = second.next_input().await.expect("the held prompt");
+            assert!(got.contains(text), "{got}");
+            {
+                let entry = life.entry.lock().await;
+                assert!(entry.turn_active(), "the held prompt's turn is open again");
+                assert_eq!(entry.turn_id(), Some(OPENER));
+            }
+            assert!(life.control.try_recv().is_err(), "nothing failed");
+            life.finish().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_message_sent_into_a_running_turn_never_restarts_the_child() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 240)]);
+        let mut child = life.first_child().await;
+        life.entry.lock().await.stage_turn(Some(OPENER), true);
+        life.dispatch_prompt("steer", JOINER).await;
+        let got = child.next_input().await.expect("the message is forwarded");
+        assert!(got.contains("steer"), "{got}");
+        assert_eq!(life.requests.lock().len(), 1);
         life.finish().await;
     }
 
