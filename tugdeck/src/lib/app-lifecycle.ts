@@ -44,8 +44,9 @@
  * `DeckManager` construction — are best-effort. Control frames
  * dispatched by the Swift host before registration are dropped on the
  * floor. Consumers should not rely on receiving every app event in
- * the pre-mount window; the first post-mount `applicationDidBecomeActive`
- * on user interaction recovers state. If a future use case ever
+ * the pre-mount window; the host replays the CURRENT state on the first
+ * `frontendReady` of every launch, as it does after a reconnect (below),
+ * and that recovers it. If a future use case ever
  * requires a reliable "fire once at app start" signal, that signal
  * needs its own out-of-band delivery path — do not bolt it onto the
  * app-lifecycle channel.

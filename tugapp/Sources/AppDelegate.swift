@@ -131,18 +131,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// keep a flag: the first frontendReady is mount; every
     /// subsequent one is a reconnect.
     ///
-    /// Used to gate the post-reconnect lifecycle replay — re-fire
-    /// the current OS app-lifecycle state through the
-    /// `app-lifecycle` control frame so the tugdeck-side
-    /// `AppLifecycle` singleton converges on truth after frames
-    /// dropped during the outage. Not wanted on the initial mount:
-    /// the OS hasn't told tugdeck anything yet that needs replaying,
-    /// and the first paint is driven by `revealWebView` in
-    /// `MainWindow.bridgeFrontendReady`.
+    /// Both replay the current OS app-lifecycle state through the
+    /// `app-lifecycle` control frame, so the tugdeck-side `AppLifecycle`
+    /// singleton converges on truth: at mount because the launch's own
+    /// activation came before any control connection could carry it, and
+    /// on a reconnect because frames sent during the outage were dropped.
     var frontendHasLoadedOnce = false
-    /// Whether tugcast skipped a startup step on this launch
-    /// (`ProcessManager.startedWithSkippedSteps`).
-    var launchSkippedSteps: Bool { processManager.startedWithSkippedSteps }
     /// The launch's purge of WebKit's cache, begun beside tugcast's start;
     /// `onReady` loads the interface only once it has finished, so the first
     /// page never reads a record a prior build left. See `WebCachePurge`.
