@@ -46,7 +46,7 @@
  */
 
 import type React from "react";
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { GitBranch, Play } from "lucide-react";
 
@@ -66,7 +66,13 @@ import {
   arcAskEvidenceLead,
   arcAskRoute,
 } from "@/lib/arc-ask-question";
-import { PendingArcQuestionContext } from "@/lib/arc-pending-question";
+import {
+  NO_ARC_ANSWER,
+  PendingArcQuestionContext,
+  nextArcAnswerLatch,
+  resumeRefusalSeq,
+  type ArcAnswerLatch,
+} from "@/lib/arc-pending-question";
 import { arcStopOffer, type ArcStopOffer } from "@/lib/arc-stop-offer";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { arcNoteParts } from "@/lib/arc-note-command";
@@ -626,10 +632,56 @@ function ArcAskQuestion({
   );
 }
 
+/**
+ * Whether a resume of this row's stop has been accepted, from the answer until
+ * the transcript's own pick-up row supersedes the stop.
+ *
+ * The pick-up is written when the Wheel speaks to the stage, a settle window
+ * (five seconds) after the server took the resume. The press lets go well
+ * before that, as soon as the arc reads unstopped, so a row that waited for
+ * the pick-up offered a live Resume again over an arc already resumed. This is
+ * the ask dialog's latch ({@link nextArcAnswerLatch}) read for every stop: a
+ * press that ends without a refusal has answered the row, and one that ends
+ * with a refusal gives the offer back.
+ *
+ * It remembers this row's own press and reads nothing of the arc. An arc that
+ * stops again says so in a receipt of its own, and a press already out when
+ * that receipt mounts was made on the stop before it, so it answers nothing
+ * here: folding a stop nobody answered would lose the way back into the work.
+ */
+function useResumeAccepted(arc: string | null, exchangeId: string): boolean {
+  const resuming = useSyncExternalStore(
+    arcPressStore.subscribe,
+    () => arc !== null && arcPressStore.isPending(arc, "resume"),
+    () => false,
+  );
+  const refusalSeq = useSyncExternalStore(
+    arcPressStore.subscribe,
+    () => (arc === null ? 0 : resumeRefusalSeq(arcPressStore.state(), arc)),
+    () => 0,
+  );
+  // Advanced in render from the beat's primitives, as the card's latch is: a
+  // second render of one beat lands on the same latch.
+  const latchRef = useRef<ArcAnswerLatch>(NO_ARC_ANSWER);
+  const earlierPressRef = useRef(resuming);
+  if (!resuming) earlierPressRef.current = false;
+  latchRef.current = nextArcAnswerLatch(latchRef.current, {
+    exchangeId: arc === null ? null : exchangeId,
+    live: true,
+    resuming: resuming && !earlierPressRef.current,
+    refusalSeq,
+  });
+  return latchRef.current.answered === exchangeId;
+}
+
 export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactElement {
   // Read before any early return so the hook order holds for every row.
   const held = useContext(PendingArcQuestionContext);
   const parsed = parseArcReceipt(props.message.output);
+  const resumeAccepted = useResumeAccepted(
+    parsed !== null && arcStopOffer(parsed, props.superseded) !== null ? parsed.arc : null,
+    props.message.exchangeId,
+  );
   if (parsed === null) return <ShellExchangeBlock {...props} />;
   // A finished arc is a quiet line, not a receipt ([B04]). The record it used
   // to carry is not lost: it folds behind the `Joined` boundary once the arc
@@ -657,7 +709,9 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
   // server wrote, sitting in a body that arrives folded. A receipt is a frozen
   // record of that moment, so what changes is how loudly it is offered —
   // `error` says *do something about this*, and there is nothing left to do.
-  const demoted = props.superseded === true && parsed.outcome === "stopped";
+  // A resume the server accepted answers it just as well, and seconds sooner.
+  const answered = props.superseded === true || resumeAccepted;
+  const demoted = answered && parsed.outcome === "stopped";
   // The row's note, in the line's own grammar — the same vocabulary the strip
   // beside it reads in ([B08]). It is an override rather than the line's own
   // derivation because a receipt is a frozen record: its outcome is parsed
@@ -665,7 +719,7 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
   // arc was doing weeks ago. Only a stop reaches here; every other outcome
   // left above, as a quiet line.
   const note = arcReceiptNote(parsed);
-  const offer = arcStopOffer(parsed, props.superseded);
+  const offer = arcStopOffer(parsed, answered);
   // The row whose question holds the card cannot be folded away, as a turn's
   // live question cannot: a held card always shows what holds it.
   const holdsCard =
@@ -682,7 +736,11 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
     </span>
   );
   return (
+    // Keyed on the demotion so a row answered while it is on screen folds
+    // then: the collapse reads its default once, at mount. A fold the user
+    // set themselves is held by exchange id and survives the key.
     <ToolBlockHistoryCollapse
+      key={demoted ? "answered" : "standing"}
       toolUseId={props.message.exchangeId}
       defaultCollapsed={demoted}
     >

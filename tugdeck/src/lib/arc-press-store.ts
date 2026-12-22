@@ -553,7 +553,14 @@ export function shareArcPresses(
     shared.onProposal((patch) => {
       switch (patch.op) {
         case "press":
-          store.send(patch.arc, patch.verb, patch.actor, patch.answer);
+          // A body showed the press at once. One the shell could not send has
+          // to come back as a refusal, or it ends looking like an answer.
+          if (
+            !store.send(patch.arc, patch.verb, patch.actor, patch.answer) &&
+            !store.isPending(patch.arc, patch.verb)
+          ) {
+            store.refuse(patch.actor.tugSessionId, patch.arc, patch.verb, "not connected");
+          }
           return;
         case "refuse":
           store.refuse(patch.voice, patch.arc, patch.verb, patch.reason);

@@ -126,6 +126,8 @@ describe("a body's press", () => {
     await bus.flush();
     expect(card.store.isPending("alpha", "start")).toBe(false);
     expect(shell.store.isPending("alpha", "start")).toBe(false);
+    // And it is said: a press that only stopped waiting reads as answered.
+    expect(card.store.refusalFor("sess-card")?.reason).toBe("not connected");
   });
 
   test("a second press of a press already out is not a second frame", async () => {

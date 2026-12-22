@@ -288,6 +288,23 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
         note("at0476 resume frame", framing);
         expect(frame.layout).toBe("header");
         expect(frame.bottom).toBe(frame.top);
+        // Every change of the button from here on, recorded in the page: the
+        // gap this watches is the settle between the answer and the pick-up,
+        // and a sampler outside the page could step over it.
+        await app.body("A").evalJS<boolean>(`(() => {
+          const read = () => {
+            const button = document.querySelector(${JSON.stringify(RESUME_BUTTON)});
+            if (button === null) return "gone";
+            return button.getAttribute("aria-disabled") === "true" ? "busy" : "resume";
+          };
+          const seen = [read()];
+          window.__at0476Faces = seen;
+          new MutationObserver(() => {
+            const face = read();
+            if (face !== seen[seen.length - 1]) seen.push(face);
+          }).observe(document.body, { subtree: true, childList: true, attributes: true });
+          return true;
+        })()`);
         await app.body("A").nativeClickAtElement(RESUME_BUTTON);
 
         // The record is the reading, and it is a **moving target**: the press
@@ -368,6 +385,14 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
         note("at0476 seat after the resume", JSON.stringify(seat));
         note("at0476 card after the pick-up", (await app.screenshot()).path);
         expect(seatProblems(seat)).toEqual([]);
+
+        // Once pressed, the button is busy and then gone. It never offers a
+        // Resume again while the Wheel settles before speaking to the stage.
+        const faces = JSON.parse(
+          await app.body("A").evalJS<string>("JSON.stringify(window.__at0476Faces)"),
+        ) as string[];
+        note("at0476 the button's faces after the press", faces.join(" → "));
+        expect(faces).toEqual(["resume", "busy", "gone"]);
 
         // ── And the press was heard where it was made ─────────────────────
         //
