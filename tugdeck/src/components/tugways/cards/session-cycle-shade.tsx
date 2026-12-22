@@ -44,14 +44,14 @@ import "./session-cycle-shade.css";
 import React, { useCallback, useContext, useMemo } from "react";
 import { TugBadge } from "../tug-badge";
 
-import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
+import { ArcVerbsHost } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
+import { cycleActs, useCycleEntryVerbs } from "@/components/arcs/cycle-hosting";
 import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
-import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
+import { CYCLE_ITSELF, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { cycleCountText, cycleWireCounts } from "./session-cycle-shade-model";
-import { sendCycleProposal, type CycleProposalAnswer } from "@/lib/cycle-proposal";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { CardIdContext } from "@/lib/card-id-context";
@@ -187,33 +187,17 @@ export function SessionCycleShade({
   // The card they aim at is this one. This session's own arc has the verbs
   // this card performs.
   const rows = useMemo(() => cycleEntryRows(aggregate), [aggregate]);
+  const entryVerbs = useCycleEntryVerbs(rows);
   const verbsOf = useCallback(
-    (entry: CycleReadEntry): React.ReactNode => {
-      if (entry.where === "here" && hereVerbs !== undefined) return hereVerbs;
-      const owner = entry.ownerId;
-      if (owner === undefined) return null;
-      const arc = rows.arcs.get(owner) ?? null;
-      const plan = rows.plans.get(owner) ?? null;
-      return arc !== null || plan !== null ? <CycleEntryVerbs arc={arc} plan={plan} /> : null;
-    },
-    [rows, hereVerbs],
+    (entry: CycleReadEntry): React.ReactNode =>
+      entry.where === "here" && hereVerbs !== undefined ? hereVerbs : entryVerbs(entry),
+    [entryVerbs, hereVerbs],
   );
 
-  // An answer to a proposal is a control action on this cycle. It fills no
-  // prompt, and the record's change comes back on the cycle feed.
-  const answer = useCallback(
-    (letter: string, how: CycleProposalAnswer) => sendCycleProposal(cycle.project_dir, cycle.id, letter, how),
-    [cycle.project_dir, cycle.id],
-  );
-  // So is a drop: one item of this cycle, settled as work that will not run.
-  const drop = useCallback(
-    (item: string) => sendCycleDrop(cycle.project_dir, cycle.id, item),
-    [cycle.project_dir, cycle.id],
-  );
-  // And a drop of all of it: everything of this cycle that has not started.
-  const dropAll = useCallback(() => sendCycleDropAll(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
-  // And a shelve: the cycle out of view, with nothing dropped.
-  const shelve = useCallback(() => sendCycleShelve(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
+  // An answer to a proposal, a drop and a shelve are control actions on this
+  // cycle. None fills a prompt, and the record's change comes back on the
+  // cycle feed. The shade takes no Move To Completed: the card files a cycle.
+  const acts = useMemo(() => cycleActs(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
 
   return (
     <FollowedCardContext value={cardId}>
@@ -229,10 +213,10 @@ export function SessionCycleShade({
           onLower={onLower}
           lowerFocus={lowerSeat}
           onOpenSession={openCitedSession}
-          onProposal={answer}
-          onDrop={drop}
-          onDropAll={dropAll}
-          onShelve={shelve}
+          onProposal={acts.onProposal}
+          onDrop={acts.onDrop}
+          onDropAll={acts.onDropAll}
+          onShelve={acts.onShelve}
           {...(cardId !== null ? { onStart: start } : {})}
           {...(adjust !== null ? { adjust } : {})}
         />

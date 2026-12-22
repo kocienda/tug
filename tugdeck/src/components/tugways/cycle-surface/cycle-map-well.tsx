@@ -3,7 +3,9 @@
  * `CycleMap` every cycle surface shares.
  *
  * The well draws the map at its compact size unless the host asks for the
- * full one (the shade's Cycle page does), folded into bands at the host's width,
+ * full one (the shade's Cycle page does) or the titled one, whose marks say
+ * their words. A map of discs is folded into bands at the host's width, and a
+ * titled one, whose marks are too wide to fold, is one plane that pans; either comes
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, so the well takes that up and the map's one left edge,
@@ -45,7 +47,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Maximize2, Minimize2 } from "lucide-react";
 
 import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
-import { CYCLE_MAP_MEASURES } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
+import { CYCLE_MAP_MEASURES, type CycleMapSize } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
@@ -98,14 +101,20 @@ export interface CycleMapWellProps {
   onClear: () => void;
   /** The focus seat of the map's first mark. Absent, no mark joins a Tab walk. */
   focus?: CycleMapFocus;
+  /** The mark opened in place, or null for none. Absent, the map's marks do not open. */
+  open?: CycleMapOpen | null;
+  /** A press on an entry's port, on a map whose marks open: show that entry opened. */
+  onGoTo?: (key: string) => void;
   /** The well itself, for a host that looks a seal up to hang a reading from. */
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
   /**
    * The map's scale.
-   * @selector .cycle-map[data-size="full" | "compact"]
+   * @selector .cycle-map[data-size="full" | "compact" | "titled"]
    * @default "compact"
    */
-  size?: "compact" | "full";
+  size?: CycleMapSize;
+  /** The key the map's own scroll is saved under in its card's bag. Absent, a map that pans starts at its leading edge. */
+  scrollKey?: string;
   /**
    * The map's height set by hand. Absent, a host that passes `onHeight`
    * shows the whole map, and any other host the map's own cap.
@@ -126,8 +135,11 @@ export function CycleMapWell({
   onPress,
   onClear,
   focus,
+  open,
+  onGoTo,
   wellRef,
   size = "compact",
+  scrollKey,
   height: heightSet,
   onHeight,
   onRoom,
@@ -269,12 +281,15 @@ export function CycleMapWell({
         emblem={read.emblem ?? null}
         tint={read.tint ?? null}
         shelves={shelves}
-        wrap
+        wrap={size !== "titled"}
         size={size}
+        data-tug-scroll-key={scrollKey}
         chosen={chosen}
         onPress={onPress}
         onClear={onClear}
         onContextMenu={tileMenu}
+        open={open}
+        onGoTo={onGoTo}
         {...(focus !== undefined ? { focus } : {})}
       />
       {emblemMenu.menu}

@@ -772,13 +772,19 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         // Tab until the key view is the mark named: the walk is the lowering
         // control, the seal, the three tiles, the switch and the arc's
         // verbs, so sixteen presses go round it at least once.
+        // Each press is read once the key view has left the stop it was on: no
+        // two neighbours share a name, and a read before the move would name
+        // the stop before the one Return then presses.
+        const keyView = `(document.querySelector("[data-key-view]")?.getAttribute("aria-label") ?? "")`;
         const tabTo = async (label: string): Promise<string[]> => {
           const seen: string[] = [];
           for (let i = 0; i < 16; i += 1) {
+            const was = await app.body("A").evalJS<string>(keyView);
             await app.nativeKey("Tab");
-            const now = await app
+            await app
               .body("A")
-              .evalJS<string>(`document.querySelector("[data-key-view]")?.getAttribute("aria-label") ?? ""`);
+              .waitForCondition<boolean>(`${keyView} !== ${JSON.stringify(was)}`, { timeoutMs: 4_000 });
+            const now = await app.body("A").evalJS<string>(keyView);
             seen.push(now);
             if (now.startsWith(label)) break;
           }

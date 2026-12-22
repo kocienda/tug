@@ -36,7 +36,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Canvas.** The single macOS window's working area, on which Tug lays out a *deck* of *cards*. Also the name of the thing the *Layout* card controls.
 
-**Card.** The unit of the *deck*. There are cards for AI sessions, text files, diffs, images, PDFs, commits, settings, keyboard shortcuts and about, the *help* documents, and *sidebar cards* for Overview, Arcs, Jots, Workspaces and Layout. Every card has a *masthead* and lives in a *slot* at a width you set.
+**Card.** The unit of the *deck*. There are cards for AI sessions, text files, diffs, images, PDFs, commits, *cycles*, settings, keyboard shortcuts and about, the *help* documents, and *sidebar cards* for Overview, Arcs, Jots, Workspaces and Layout. Every card has a *masthead* and lives in a *slot* at a width you set.
 
 **Carry.** An option when creating an arc: move the uncommitted work already on the *base* into the new *worktree* and leave the base clean. For the case where you were halfway through a change before deciding it should be an arc.
 
@@ -62,7 +62,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Context.** The amount of the model's window a session has used. The *status row* reads it out.
 
-**Cycle.** A run of related work: the *sketches* it came from, and the *briefs* written from them, each carrying one *arc*. Every arc is on one, and a bare `/arc` makes a cycle of one. `/cycle` lays out work larger than one arc as a cycle: it shows the list of briefs it would write, each with its one arc, and writes them only once you say go. The Cycles & Arcs card draws each cycle's map.
+**Cycle.** A run of related work: the *sketches* it came from, and the *briefs* written from them, each carrying one *arc*. Every arc is on one, and a bare `/arc` makes a cycle of one. `/cycle` lays out work larger than one arc as a cycle: it shows the list of briefs it would write, each with its one arc, and writes them only once you say go. The Cycles & Arcs sidebar card draws each cycle's map, and a full-size Cycles & Arcs card draws the cycles you choose, each entry with its title, and opens any of them in place.
 
 **Deck.** The set of cards in one *workspace*, arranged on the *canvas* under *imposition*. The deck holds the arrangement, not you.
 

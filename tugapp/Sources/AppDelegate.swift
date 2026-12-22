@@ -1729,6 +1729,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sendControl("reload-from-disk")
     }
 
+    @objc func newCyclesCard(_ sender: Any) {
+        sendControl("new-cycles-card")
+    }
+
     @objc func newTextCard(_ sender: Any) {
         sendControl("new-text-card")
     }

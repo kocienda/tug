@@ -1,0 +1,180 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content
+  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                          | Role    | Context |
+ * |------------------------------------------------|--------------------------------------------------|---------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content | .cycles-card-mark, .cycles-card-mark-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content | .cycles-card-mark-standing, -rows dt, -section, -quiet (color) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | content | .cycles-card-mark-refused (color) |
+ */
+
+/* cycles-card-detail.css — what stands inside an opened mark's frame, on the
+   frame's raised ground.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
+   atoms, the verbs and the step list keep their own tokens. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  min-inline-size: 0;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: var(--tug-font-size-sm);
+  overflow-wrap: anywhere;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-refused {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+.cycles-card-mark-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--tug-space-sm);
+  align-items: start;
+  margin: 0;
+}
+
+/* Every row is at least 26px tall, a pill and its margins, and the first line
+   of whatever it holds is centred in those 26px, as the label is. So the
+   label stands on that line's baseline, and rows of text and of atoms are
+   spaced alike. An atom's own baseline is no use for this: a pill that leads
+   with a glyph has the glyph's. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-rows > dt {
+  line-height: 26px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.cycles-card-mark-rows > dd {
+  display: flex;
+  align-items: center;
+  min-block-size: 26px;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cycles-card-mark-atoms {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding-block: 2px;
+  min-inline-size: 0;
+}
+
+/* A row's words, 18px to a line. */
+.cycles-card-mark-words {
+  padding-block: 4px;
+  line-height: 18px;
+}
+
+.cycles-card-mark-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+/* The letter stays beside what the sketch wants, which wraps in a column of its own. */
+.cycles-card-mark-sketch {
+  display: inline-flex;
+  align-items: flex-start;
+  column-gap: 6px;
+  padding-block: 2px;
+  min-inline-size: 0;
+}
+
+.cycles-card-mark-letter {
+  flex: none;
+  display: inline-flex;
+}
+
+/* Centred on the 22px letter while it is one line. */
+.cycles-card-mark-want {
+  min-inline-size: 0;
+  padding-block: 2px;
+  line-height: 18px;
+}
+
+/* A link is text as well: a drag over it selects its words. It wears the
+   rule a confirmed reference wears (`tug-annotation.css`). */
+.cycles-card-mark-link {
+  line-height: 18px;
+  text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.cycles-card-mark-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-quiet {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A part under a heading of its own: an entry's steps, a sketch's text. */
+.cycles-card-mark-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycles-card-mark-section {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The heading, and the button that copies what is under it. */
+.cycles-card-mark-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Drop stands at the leading edge, where an opened entry's does. */
+.cycles-card-mark > .cycle-sketch-foot {
+  justify-content: flex-start;
+}
+
+/* An earlier version's heading is text as well as a press, as a link is. */
+.cycles-card-mark .cycle-surface-related-want {
+  user-select: text;
+  -webkit-user-select: text;
+}

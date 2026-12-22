@@ -34,7 +34,8 @@
  * The `…` menu holds the cycle's options: Hide Map or Show Map, which puts
  * the map away and leaves the lines; Show Whole Map or Limit Map Height;
  * Close All Arcs, which closes every open
- * line of the cycle; then Shelve and Drop All when they apply, and Move To
+ * line of the cycle; Open in Card, which opens the cycle in a full-size
+ * Cycles & Arcs card of its own; then Shelve and Drop All when they apply, and Move To
  * Completed last on a finished cycle. Drop All takes
  * two presses: its menu item raises a row at the cycle's foot with the words
  * for what will be dropped beside Drop All and Cancel, and Cancel, Escape or
@@ -164,6 +165,8 @@ interface CycleRailParts {
   onDrop?: (item: string) => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
+  /** Show an opened arc or a sketch, by its key, in a full-size card. Absent, neither has Show in Card. */
+  onShowInCard?: (key: string) => void;
 }
 
 export interface CycleRailBodyProps extends CycleRailParts {
@@ -213,6 +216,7 @@ export function CycleRailBody({
   onProposal,
   onDrop,
   onOpenSession,
+  onShowInCard,
   arcs,
   arcsSender,
   onArcs,
@@ -229,6 +233,8 @@ export function CycleRailBody({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const wellRef = useRef<HTMLDivElement | null>(null);
 
+  const [reading, setReading] = useState<Reading | null>(null);
+
   // An arc that left the cycle is not open, whatever the holder still says.
   const opened = cycleCardKeeps(read, arcs);
   const lines = cycleCardLines(read, opened);
@@ -241,6 +247,18 @@ export function CycleRailBody({
     if (ids.length > 0) onSeen(ids);
   }, [opened, read, seen, onSeen]);
 
+  // A sketch shown in the full-size card is read there, so its reading here
+  // comes down; what is open on this card is left as it is.
+  const showInCard = useMemo(
+    () =>
+      onShowInCard === undefined
+        ? undefined
+        : (key: string): void => {
+            setReading(null);
+            onShowInCard(key);
+          },
+    [onShowInCard],
+  );
   const hostParts = useMemo<CycleHostParts>(
     () => ({
       ...(verbs !== undefined ? { verbs } : {}),
@@ -248,12 +266,12 @@ export function CycleRailBody({
       ...(onProposal !== undefined ? { onProposal } : {}),
       ...(onDrop !== undefined ? { onDrop } : {}),
       ...(onStart !== undefined ? { onStart } : {}),
+      ...(showInCard !== undefined ? { onShowInCard: showInCard } : {}),
     }),
-    [verbs, onOpenSession, onProposal, onDrop, onStart],
+    [verbs, onOpenSession, onProposal, onDrop, onStart, showInCard],
   );
 
   // A sketch's reading. It changes no height and waits for nothing.
-  const [reading, setReading] = useState<Reading | null>(null);
   const readingSketch = reading !== null ? (read.sketches.find((s) => s.letter === reading.letter) ?? null) : null;
   // A sketch that left the cycle, or a map put away, takes its reading with it.
   useLayoutEffect(() => {
@@ -484,6 +502,8 @@ export interface CycleRailProps extends CycleRailParts {
   onShelve?: () => void;
   /** Move the finished cycle to Completed. Absent, the cycle has no band and no Move To Completed. */
   onComplete?: () => void;
+  /** Open the cycle in a full-size card of its own. Absent, the menu has no Open in Card. */
+  onOpenInCard?: () => void;
   /** What the card holds for this cycle. */
   hold: CycleRailHold;
 }
@@ -492,7 +512,7 @@ export interface CycleRailProps extends CycleRailParts {
  * One open cycle: a section of the card's accordion. Must stand inside the
  * card's `TugAccordion`, which holds whether it is open.
  */
-export function CycleRail({ onDropAll, onShelve, onComplete, hold, ...parts }: CycleRailProps): React.ReactElement {
+export function CycleRail({ onDropAll, onShelve, onComplete, onOpenInCard, hold, ...parts }: CycleRailProps): React.ReactElement {
   const { read } = parts;
   const itemRef = useRef<HTMLDivElement | null>(null);
   // Whether the whole-map toggle would change what the map shows, as its
@@ -550,6 +570,7 @@ export function CycleRail({ onDropAll, onShelve, onComplete, hold, ...parts }: C
       ? [{ id: "whole-map", label: mapWhole ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden || !mapRoom }]
       : []),
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
+    ...(onOpenInCard !== undefined ? [{ id: "open-in-card", label: "Open in Card" }] : []),
     // The door to the cycle's look that is not a right-click on a glyph ([B05]).
     { id: "change-emblem", label: "Change Emblem…" },
     ...(hold.onMove !== undefined
@@ -568,6 +589,7 @@ export function CycleRail({ onDropAll, onShelve, onComplete, hold, ...parts }: C
     if (id === "map") hold.onMapHidden(!hold.mapHidden, itemRef.current);
     else if (id === "whole-map") hold.onMapHeight?.(mapWhole ? "cap" : null, itemRef.current);
     else if (id === "close-arcs") hold.onArcs([], itemRef.current);
+    else if (id === "open-in-card") onOpenInCard?.();
     else if (id === "move-up") hold.onMove?.("up");
     else if (id === "move-down") hold.onMove?.("down");
     else if (id === "shelve") onShelve?.();

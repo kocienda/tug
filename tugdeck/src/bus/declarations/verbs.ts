@@ -14,7 +14,8 @@
  *   because what it acts on lives there: a press in, or the dismissal of,
  *   the surface the shell draws for it (`surface.*`); a chain action for the
  *   card's content (`card.contentAction`); a line revealed in a Text card
- *   (`text.revealLine`); a Settings section shown (`settings.reveal`); a
+ *   (`text.revealLine`); a mark shown in a full-size Cycles & Arcs card
+ *   (`cycles.show`); a Settings section shown (`settings.reveal`); a
  *   jot captured (`jots.newJot`); a session the shell decided for the card
  *   after handing it off (`session.intent`); a refusal its modal hold
  *   speaks (`card.refuseHold`); Escape's shrink of the Cards table
@@ -282,6 +283,13 @@ export const helpScrollTo = defineAction({
   id: "help.scrollTo",
   owner: "card",
   codec: obj({ anchor: str }),
+});
+
+/** A mark a full-size Cycles & Arcs card is to show: its cycle, taken in if the card lacks it, and its key. */
+export const cyclesShow = defineAction({
+  id: "cycles.show",
+  owner: "card",
+  codec: obj({ id: str, name: str, dir: str, mark: str }),
 });
 
 /** A section the Settings card is to show. Validated against the sections where it is shown. */

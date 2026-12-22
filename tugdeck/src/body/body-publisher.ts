@@ -49,6 +49,7 @@ import { getCardCloseGuard, watchCardCloseGuard } from "../lib/card-close-guard"
 import { cardMayFold } from "../lib/card-fold";
 import { cardModalHoldStore } from "../lib/card-modal-hold-store";
 import { ownLiveCardIdentity } from "../lib/card-identity";
+import { subscribeOpenCards } from "../lib/open-card-registry";
 import { paneTitleBarItemsStore } from "../lib/pane-title-bar-items-store";
 import { commandValidationSource } from "../lib/host-menu-state";
 import { commandEntry, validateCommand } from "../components/tugways/command-registry";
@@ -386,6 +387,9 @@ export function installBodyPublisher(
     // The card's arc binding, which the phase key's join offer reads.
     cardSessionBindingStore.subscribe(publish),
     cardTitleStore.subscribe(publish),
+    // The cycles a full-size Cycles & Arcs card is on, which its identity
+    // carries and its title need not show.
+    subscribeOpenCards("cycles", publish),
     // A save or reload on this page moves the file's time on disk, which the
     // facts' identity carries to the shell's Activity view.
     fileModifiedStore.subscribe(publish),

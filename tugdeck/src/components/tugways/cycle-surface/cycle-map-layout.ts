@@ -33,6 +33,10 @@
  * block's frame with a heading, holding its marks in number order with no
  * wire in or out. The fan rule above applies to briefed entries only.
  *
+ * A mark may open where it stands (`openCycleMap`, `openCycleMapShelf`). The
+ * seats never change: the pixels right of the mark and the pixels under it
+ * move over by what it gained, and everything drawn there goes with them.
+ *
  * Everything here is pure. `layoutCycleMap` works in whole-number columns and
  * rows, `cycleMapGeometry` turns those into pixels at one of the two sizes,
  * and `cycleMapBands` folds a graph deeper than a host's width into bands of
@@ -806,8 +810,12 @@ export function cycleMapTints(
 // Geometry
 // ---------------------------------------------------------------------------
 
-/** The two sizes the map is drawn at: the larger, and the compact one the Session card's shade draws. */
-export type CycleMapSize = "full" | "compact";
+/**
+ * What the map is drawn at: two sizes of disc, the larger and the compact one
+ * a sidebar draws, and `titled`, whose marks are wide enough to say their
+ * words beside the full size's disc.
+ */
+export type CycleMapSize = "full" | "compact" | "titled";
 
 /** A size's measures, in px. */
 export interface CycleMapMeasures {
@@ -822,6 +830,8 @@ export interface CycleMapMeasures {
    * seat's near side, so one taller than the tile reaches into the row gap.
    */
   seal: number;
+  /** A seal's height, where it is no circle but a card `seal` wide. */
+  sealH?: number;
   /** Around the whole map. */
   pad: number;
   /** How far a block's frame stands out from its tiles. */
@@ -854,10 +864,14 @@ export const CYCLE_DISC = 28;
  * digits, and a seal is the same circle. The full size keeps a 38 px wire gap
  * between columns and the compact size a 28 px one. A row's 10 px gap below
  * a tile is the want bars' room and the wires' turn.
+ *
+ * A titled mark is a card holding the full size's disc and two lines of words.
+ * A sketch's card is a tile's size, so its wires leave its right edge.
  */
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
   full: { colW: CYCLE_DISC + 38, rowH: 44, tileW: CYCLE_DISC, tileH: CYCLE_DISC, seal: CYCLE_DISC, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
   compact: { colW: CYCLE_DISC + 28, rowH: 38, tileW: CYCLE_DISC, tileH: CYCLE_DISC, seal: CYCLE_DISC, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
+  titled: { colW: 196 + 40, rowH: 44 + 14, tileW: 196, tileH: 44, seal: 196, sealH: 44, pad: 12, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
 };
 
 /**
@@ -878,7 +892,7 @@ export const measuresOf = (scale: CycleMapScale): CycleMapMeasures =>
  */
 export const CYCLE_MAP_WIRE_GAP = 3;
 
-/** Where one tile or seal is drawn. A seal is a circle `seal` across, centred on its row's middle at its seat's near side. */
+/** Where one tile or seal is drawn. A seal is `seal` across, and as tall unless its measures say otherwise, centred on its row's middle at its seat's near side. */
 export interface CycleMapBox {
   n: number;
   seal: boolean;
@@ -1052,6 +1066,7 @@ function wirePoints(
  */
 export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): CycleMapGeometry {
   const d = measuresOf(size);
+  const sealH = d.sealH ?? d.seal;
   const empty = layout.cols === 0 || layout.rows === 0;
   // One left edge: every first mark, a tile in a block's frame among them,
   // starts on the map's pad. A block's frame stands out from its tiles, so a
@@ -1082,9 +1097,9 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
         n: node.n,
         seal,
         left: columns.left(node.col) + (node.slot ?? 0) * d.colW,
-        top: d.pad + node.row * d.rowH + (seal ? (d.tileH - d.seal) / 2 : 0),
+        top: d.pad + node.row * d.rowH + (seal ? (d.tileH - sealH) / 2 : 0),
         width: seal ? d.seal : d.tileW,
-        height: seal ? d.seal : d.tileH,
+        height: seal ? sealH : d.tileH,
       };
     }),
     blocks: ends.map((end) => end.frame),
@@ -1102,6 +1117,151 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
     }),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Opening a mark in place
+// ---------------------------------------------------------------------------
+
+/** One mark opened where it stands, and how far along it is. */
+export interface CycleMapOpening {
+  /** The mark's number in the geometry: an entry's, or a seal's negative one. */
+  n: number;
+  /** Its size once open. A side smaller than the closed mark's leaves that side as it is. */
+  width: number;
+  height: number;
+  /** How far it has grown, from 0 (closed) to 1 (open). */
+  grown: number;
+}
+
+type Rect = { left: number; top: number; width: number; height: number };
+
+/** How an opened mark moves what is drawn around it. */
+interface Parting {
+  /** What the map gained across and down. */
+  dx: number;
+  dy: number;
+  x: (at: number) => number;
+  y: (at: number) => number;
+  box: (box: CycleMapBox) => CycleMapBox;
+}
+
+/**
+ * The parting an opened mark makes, or null when nothing moves: no such mark
+ * here, or none of it grown. Everything from the closed mark's right edge on
+ * moves right by its gain across, and everything from its bottom edge on moves
+ * down by its gain down, so the strip it grows into is empty by construction
+ * and two marks that stood apart still do.
+ */
+function partingOf(boxes: readonly CycleMapBox[], opening: CycleMapOpening): Parting | null {
+  const mark = boxes.find((box) => box.n === opening.n);
+  if (mark === undefined) return null;
+  const grown = Math.min(1, Math.max(0, opening.grown));
+  const dx = Math.max(0, opening.width - mark.width) * grown;
+  const dy = Math.max(0, opening.height - mark.height) * grown;
+  if (dx === 0 && dy === 0) return null;
+  // Half a pixel of slack, so an edge summed another way still counts as this one.
+  const right = mark.left + mark.width - 0.5;
+  const bottom = mark.top + mark.height - 0.5;
+  const x = (at: number): number => (at >= right ? at + dx : at);
+  const y = (at: number): number => (at >= bottom ? at + dy : at);
+  return {
+    dx,
+    dy,
+    x,
+    y,
+    box: (box) =>
+      box === mark
+        ? { ...box, width: box.width + dx, height: box.height + dy }
+        : { ...box, left: x(box.left), top: y(box.top) },
+  };
+}
+
+/** The rectangle around a set of boxes. */
+function around(boxes: readonly CycleMapBox[]): Rect {
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  return {
+    left,
+    top,
+    width: Math.max(...boxes.map((b) => b.left + b.width)) - left,
+    height: Math.max(...boxes.map((b) => b.top + b.height)) - top,
+  };
+}
+
+/**
+ * A frame drawn again around its marks where they stand now, standing out from
+ * them as far as it did. It is read from the marks rather than moved by its own
+ * edges, which stand past a mark's edges and would stretch it over nothing.
+ */
+function reframe(frame: Rect, was: readonly CycleMapBox[], now: readonly CycleMapBox[]): Rect {
+  const before = around(was);
+  const after = around(now);
+  return {
+    left: after.left - (before.left - frame.left),
+    top: after.top - (before.top - frame.top),
+    width: after.width + (frame.width - before.width),
+    height: after.height + (frame.height - before.height),
+  };
+}
+
+/**
+ * A plane's geometry with one mark opened in place, at any point of its
+ * growth: one function for every size, whole or folded. The mark's top-left
+ * corner stands still, so what it draws there, its disc, does too. Marks right
+ * of it and under it move by exactly what it gained; block frames are drawn
+ * around their marks again; and each wire keeps its turns, stretched across
+ * the room that was made, its ends on its marks. A wire meets the opened mark
+ * at the height it met the closed one, beside its disc.
+ *
+ * A band is a plane of its own, so opening a mark moves nothing on another
+ * band but the band's own top, as the planes stand one under another. The
+ * band keeps its columns and grows wider than its host: folding it again would
+ * move marks nobody pressed. An exit mark hangs from its tile's right edge
+ * into the gap after it, which moves over whole, so its room stays clear.
+ *
+ * With nothing grown, or no such mark on this plane, the answer is `geometry`
+ * itself.
+ */
+export function openCycleMap(geometry: CycleMapGeometry, opening: CycleMapOpening | null): CycleMapGeometry {
+  const parting = opening === null ? null : partingOf(geometry.boxes, opening);
+  if (parting === null) return geometry;
+  const { dx, dy, x, y } = parting;
+  const boxes = geometry.boxes.map(parting.box);
+  const at = new Map(boxes.map((box, i) => [box.n, { was: geometry.boxes[i]!, now: box }]));
+  const blocks = geometry.blocks.map((block) => {
+    const held = block.members.map((n) => at.get(n)!);
+    return {
+      members: block.members,
+      ...reframe(
+        block,
+        held.map((m) => m.was),
+        held.map((m) => m.now),
+      ),
+    };
+  });
+  const blockAt = new Map(blocks.map((block) => [block.members[0]!, block]));
+  return {
+    width: geometry.width + dx,
+    height: geometry.height + dy,
+    boxes,
+    blocks,
+    strokes: geometry.strokes.map((stroke) => {
+      // A wire starts on its own mark's right edge. Another mark in the opened
+      // one's column keeps that edge, and the wire's first run grows instead.
+      const source: Rect = (stroke.fromAll.length > 1 ? blockAt.get(stroke.from) : undefined) ?? at.get(stroke.from)!.now;
+      return {
+        ...stroke,
+        points: stroke.points.map(
+          ([px, py], i): CycleMapPoint => [i === 0 ? source.left + source.width : x(px), y(py)],
+        ),
+      };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The wires' pen
+// ---------------------------------------------------------------------------
 
 /**
  * The length of the diagram pen's arrowhead at its own scale, in px
@@ -1225,7 +1385,9 @@ export interface CycleMapShelfGeometry {
  * A shelf in pixels at one size: its heading on the first line, then its
  * marks on a grid as many across as the room the host's `cols` gives the
  * map's marks holds (all of them on a map that does not wrap), each a tile's
- * size, on a frame the size of a block's around them. No wire runs between a
+ * size, on a frame the size of a block's around them. A map that pans says
+ * how many its host shows at once (`most`, from `cycleMapShelfAcross`), so no
+ * promise stands out of view because the graph is wide. No wire runs between a
  * shelf's marks, so they stand at half the map's column and row gaps
  * ({@link cycleMapShelfPitch}).
  */
@@ -1233,13 +1395,14 @@ export function cycleMapShelfGeometry(
   members: readonly number[],
   cols: number | null,
   size: CycleMapScale,
+  most: number = members.length,
 ): CycleMapShelfGeometry {
   const d = measuresOf(size);
   const pitch = cycleMapShelfPitch(size);
   // The room the map's marks take at `cols` columns, filled at the shelf's
   // tighter pitch.
   const room = cols === null ? null : cols * d.colW - (d.colW - d.tileW);
-  const fits = room === null ? members.length : Math.floor((room + pitch.colW - d.tileW) / pitch.colW);
+  const fits = room === null ? most : Math.floor((room + pitch.colW - d.tileW) / pitch.colW);
   const across = Math.max(1, Math.min(members.length, fits));
   const down = Math.max(1, Math.ceil(members.length / across));
   const top = d.pad + d.shelfHead + d.blockPad;
@@ -1268,6 +1431,35 @@ export function cycleMapShelfGeometry(
       height: d.tileH,
     })),
   };
+}
+
+/**
+ * A shelf with one of its marks opened in place, by the rule the graph's marks
+ * open by ({@link openCycleMap}): the marks beside and under it move by what it
+ * gained, the frame is drawn around them again, and the heading stays. The
+ * shelf itself when the mark is not on it or has not grown.
+ */
+export function openCycleMapShelf(
+  shelf: CycleMapShelfGeometry,
+  opening: CycleMapOpening | null,
+): CycleMapShelfGeometry {
+  const parting = opening === null ? null : partingOf(shelf.boxes, opening);
+  if (parting === null) return shelf;
+  const boxes = shelf.boxes.map(parting.box);
+  return {
+    width: shelf.width + parting.dx,
+    height: shelf.height + parting.dy,
+    head: shelf.head,
+    frame: reframe(shelf.frame, shelf.boxes, boxes),
+    boxes,
+  };
+}
+
+/** How many of a shelf's marks stand side by side in a host `width` px wide, at least one. */
+export function cycleMapShelfAcross(width: number, size: CycleMapScale): number {
+  const d = measuresOf(size);
+  const pitch = cycleMapShelfPitch(size);
+  return Math.max(1, Math.floor((width - d.pad * 2 + pitch.colW - d.tileW) / pitch.colW));
 }
 
 /**

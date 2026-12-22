@@ -1165,6 +1165,9 @@ export const TUG_ACTIONS = {
   // NEW_TEXT_CARD:           payload — none. Open an untitled manual
   //                          buffer in its own Text card; no file exists
   //                          until the first Save. File ▸ New Text File.
+  // NEW_CYCLES_CARD:         payload — none. Open a full-size Cycles & Arcs
+  //                          card on all open cycles. File ▸ New Cycles &
+  //                          Arcs Card.
   // OPEN_QUICKLY:            payload — none. Open the deck-global
   //                          file-search popup. File ▸ Open Quickly.
   // CLEAR_RECENT_DOCUMENTS:  payload — none. Empty the MRU list and
@@ -1178,6 +1181,7 @@ export const TUG_ACTIONS = {
   //                          The Window menu's Workspaces list and the
   //                          Workspaces card's rows.
   NEW_TEXT_CARD:          "new-text-card",
+  NEW_CYCLES_CARD:        "new-cycles-card",
   OPEN_QUICKLY:           "open-quickly",
   CLEAR_RECENT_DOCUMENTS: "clear-recent-documents",
   FOCUS_PANE:             "focus-pane",
@@ -1421,6 +1425,18 @@ export const TUG_ACTIONS = {
   //                         `action-dispatch.ts`, which calls
   //                         `openHelpInCard`.
   OPEN_HELP:              "open-help",
+  // OPEN_CYCLES_CARD:       payload — `{ id: string, name: string, dir: string }`,
+  //                         the cycle and its checkout, plus an optional
+  //                         `mark` (the key of an entry or a sketch) and an
+  //                         optional `originCardId`. With a mark it is Show in
+  //                         Card: the full-size Cycles & Arcs card used last
+  //                         comes forward, takes the cycle in if it lacks it
+  //                         and opens the mark. Without one it is Open in
+  //                         Card: a card on that cycle alone. Either makes a
+  //                         new card when none answers. Registry handler in
+  //                         `action-dispatch.ts`, which calls
+  //                         `openCycleInCard`.
+  OPEN_CYCLES_CARD:       "open-cycles-card",
   // REVEAL_ARCS:            no payload. Show the Arcs rail and bring the
   //                         keyboard to it, never hide it — what a link to
   //                         an arc means, as distinct from the Show Arcs

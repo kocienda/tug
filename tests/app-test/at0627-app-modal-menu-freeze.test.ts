@@ -11,7 +11,7 @@
  * enablement tiers, and this test is the one place both tiers are read
  * through the real `NSMenuItemValidation` path at once:
  *
- *   - **Tier 1, the registry gate.** `file.newTextCard`, `file.openFile`,
+ *   - **Tier 1, the registry gate.** `file.newTextCard`, `file.newCyclesCard`, `file.openFile`,
  *     `file.openQuickly`, `file.closeCard`, `file.closeAllCardTabs` and
  *     `file.openRecent.clear` carry `changesCardCount: true`, so the
  *     frontend publishes `enabled: false` for the span the wizard is up.
@@ -75,6 +75,7 @@ const CHECK_FOR_UPDATES = "app.checkForUpdates";
 /** Items answered by the registry gate — `changesCardCount` entries. */
 const REGISTRY_TIER = [
   "file.newTextCard",
+  "file.newCyclesCard",
   "file.openFile",
   "file.openQuickly",
   "file.closeCard",

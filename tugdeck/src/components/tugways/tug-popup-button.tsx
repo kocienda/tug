@@ -183,6 +183,11 @@ export interface TugPopupButtonItem<V extends TugPopupButtonPayload = never> {
   icon?: React.ReactNode;
   /** Whether this item is disabled. Disabled items are not interactive. */
   disabled?: boolean;
+  /**
+   * Checkmark state, for a menu that shows what is chosen. Set it on every
+   * item of such a menu, so the labels align; omit it for no check column.
+   */
+  selected?: boolean;
 }
 
 /**
@@ -291,6 +296,7 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
     label: item.label,
     icon: item.icon,
     disabled: item.disabled,
+    selected: item.selected,
   }));
 
   const trigger = (

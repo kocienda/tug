@@ -81,6 +81,10 @@ export interface CycleSurfaceProps {
    * is filed.
    */
   onComplete?: () => void;
+  /** Show an entry or a sketch, by its key, in a full-size card. The shade takes none. */
+  onShowInCard?: (key: string) => void;
+  /** Open the cycle in a full-size card of its own. Absent, its `…` menu has no Open in Card. The shade takes none. */
+  onOpenInCard?: () => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
   /**
@@ -104,7 +108,7 @@ export interface CycleSurfaceProps {
  * both from the one read and the same parts.
  */
 export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
-  const { read, seen, onSeen, verbs, onStart, onProposal, onDrop, onDropAll, onShelve, onComplete, onOpenSession, adjust } =
+  const { read, seen, onSeen, verbs, onStart, onProposal, onDrop, onDropAll, onShelve, onComplete, onShowInCard, onOpenInCard, onOpenSession, adjust } =
     props;
   if (props.host !== "rail") {
     const { body, onLower, lowerFocus } = props;
@@ -138,6 +142,8 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
     ...(onDropAll !== undefined ? { onDropAll } : {}),
     ...(onShelve !== undefined ? { onShelve } : {}),
     ...(onComplete !== undefined ? { onComplete } : {}),
+    ...(onShowInCard !== undefined ? { onShowInCard } : {}),
+    ...(onOpenInCard !== undefined ? { onOpenInCard } : {}),
     ...(onOpenSession !== undefined ? { onOpenSession } : {}),
   };
   return props.rail !== undefined ? <CycleRail {...parts} hold={props.rail} /> : <CycleRailAlone {...parts} />;

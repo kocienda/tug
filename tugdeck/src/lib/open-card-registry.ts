@@ -15,6 +15,7 @@
  * @module lib/open-card-registry
  */
 
+import type { CyclesCardScope } from "./cycles-scope";
 import type { DiffDescriptor } from "./git-diff-store";
 import { createSubscribable } from "./subscribable";
 
@@ -126,6 +127,13 @@ export interface HelpCardOpenEntry {
   scrollToAnchor(anchor: string): void;
 }
 
+export interface CyclesCardOpenEntry {
+  /** The cycles the card is on now, which its saved bag may trail. */
+  getScope(): CyclesCardScope;
+  /** Take `cycle` in if the card lacks it, open its mark `mark`, and scroll to it. */
+  show(cycle: { id: string; name: string; dir: string }, mark: string): void;
+}
+
 /** Each kind of document card, and the entry it registers. */
 export interface OpenCardEntries {
   commit: CommitCardOpenEntry;
@@ -133,6 +141,7 @@ export interface OpenCardEntries {
   "file-view": FileViewOpenEntry;
   text: TextCardOpenEntry;
   help: HelpCardOpenEntry;
+  cycles: CyclesCardOpenEntry;
 }
 
 export type OpenCardKind = keyof OpenCardEntries;

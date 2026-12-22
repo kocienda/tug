@@ -1,0 +1,69 @@
+/* @tug-pairings {
+  --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role       | Context |
+ * |------------------------------------------------|---------------------------------------------------|------------|---------|
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycles-card-bar, .cycles-card-cycle + .cycles-card-cycle (border) |
+ */
+
+/* cycles-card.css — the full-size Cycles & Arcs card: the row of choices,
+   which stays put, over the one scroller the cycles stand in. The maps, the
+   emblems and the headings paint themselves.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide. */
+
+.cycles-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycles-card-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--tug-space-sm) var(--tug-space-lg);
+  padding: var(--tug-space-sm) var(--tug-space-lg);
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* A choice and its caption stay on one line when the row wraps. */
+.cycles-card-bar-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-inline-size: 0;
+}
+
+.cycles-card-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.cycles-card-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  min-inline-size: 0;
+  padding: var(--tug-space-lg);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycles-card-cycle + .cycles-card-cycle {
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.cycles-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}

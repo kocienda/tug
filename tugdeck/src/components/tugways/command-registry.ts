@@ -473,8 +473,8 @@ export interface CommandEntry {
    * while an app-modal wizard is up ([B01]–[B03]).
    *
    * The flag ANDs `!menu.appModalOpen` into whatever the entry's own
-   * enablement says, and it also forces a gate to be published: three of the
-   * six items carrying it — New Text File, Open File, Clear Menu — have no
+   * enablement says, and it also forces a gate to be published: some of the
+   * items carrying it — New Text File, Open File, Clear Menu — have no
    * predicate of their own and are not {@link mirrored}. That is safe
    * precisely because the gate is published as `enabled: false` ONLY under a
    * modal and omitted otherwise, so an unmirrored item never gains a
@@ -1518,6 +1518,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     changesCardCount: true,
   },
   {
+    id: TUG_ACTIONS.NEW_CYCLES_CARD,
+    title: "New Cycles & Arcs Card",
+    routing: "first-responder",
+    menuItemId: "file.newCyclesCard",
+    changesCardCount: true,
+  },
+  {
     id: TUG_ACTIONS.OPEN_FILE,
     title: "Open File…",
     routing: "first-responder",
@@ -1558,6 +1565,14 @@ export const COMMANDS: readonly CommandEntry[] = [
     // help documents, and an Overview help ref — no chord of its own.
     id: TUG_ACTIONS.OPEN_HELP,
     title: "Open Help",
+    routing: "registry",
+    internal: true,
+  },
+  {
+    // Its doors are Show in Card, on what is opened in the Cycles & Arcs
+    // sidebar card, and Open in Card, in a cycle's `…` menu there.
+    id: TUG_ACTIONS.OPEN_CYCLES_CARD,
+    title: "Open Cycle in Card",
     routing: "registry",
     internal: true,
   },

@@ -43,6 +43,8 @@ export interface CycleHostParts {
   onDrop?: (item: string) => void;
   /** Start a ready entry. A host with no card to fill passes none, and gets no Start. */
   onStart?: (entry: CycleReadEntry) => void;
+  /** Show an entry or a sketch, by its key, in a full-size Cycles & Arcs card. The sidebar card alone passes it. */
+  onShowInCard?: (key: string) => void;
 }
 
 export const CycleHostPartsContext = React.createContext<CycleHostParts>({});

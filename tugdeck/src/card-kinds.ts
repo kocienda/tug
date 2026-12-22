@@ -25,6 +25,7 @@ import { registerOverviewCard } from "./components/overview/overview-card-regist
 import { registerCardsCard } from "./components/cards/cards-card-registration";
 import { registerLayoutCard } from "./components/layout/layout-card-registration";
 import { registerArcsCard } from "./components/arcs/arcs-card-registration";
+import { registerCyclesCard } from "./components/arcs/cycles-card-registration";
 import { registerLookoutCard } from "./components/lookout/lookout-card-registration";
 import { registerTextCard } from "./components/tugways/cards/text-card-registration";
 import { registerFileViewCard } from "./components/tugways/cards/file-view-card-registration";
@@ -109,6 +110,7 @@ export function registerCardKinds(options: { maker: MakerTooling | null }): void
   registerDiffCard();
   registerCommitCard();
   registerHelpCard();
+  registerCyclesCard();
   options.maker?.registerGalleryCards();
   options.maker?.registerSpikeCards();
   options.maker?.registerFixtureCards();

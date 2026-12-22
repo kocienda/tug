@@ -25,6 +25,7 @@ import AppKit
     func lastTurn(_ sender: Any?)
     func logOut(_ sender: Any?)
     func newComponentGalleryCard(_ sender: Any?)
+    func newCyclesCard(_ sender: Any)
     func newHelloWorldCard(_ sender: Any)
     func newJot(_ sender: Any)
     func newSessionCard(_ sender: Any)
@@ -264,6 +265,10 @@ struct MenuBarBuilder {
         // New Text File (⌥⌘N): a new untitled manual buffer — no file
         // exists until the first Save.
         fileMenu.addItem(NSMenuItem(title: "New Text File", action: #selector(MenuBarActions.newTextCard(_:)), keyEquivalent: "n", modifierMask: [.command, .option]).identified("file.newTextCard"))
+
+        // New Cycles & Arcs Card: the full-size card, on every open cycle.
+        // It has no chord.
+        fileMenu.addItem(NSMenuItem(title: "New Cycles & Arcs Card", action: #selector(MenuBarActions.newCyclesCard(_:)), keyEquivalent: "").identified("file.newCyclesCard"))
 
         // New Jot (⌘J): capture a thought into the Jots rail, revealing it if
         // hidden. Built with no key equivalent so `applyCommandChords` writes

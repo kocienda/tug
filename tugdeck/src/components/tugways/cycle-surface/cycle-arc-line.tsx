@@ -76,6 +76,7 @@ import "./cycle-surface.css";
 import "./cycle-arc-line.css";
 
 import React from "react";
+import { AppWindow } from "lucide-react";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
@@ -126,7 +127,8 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { laneHue } from "@/lib/arc-lane";
 import { useFocusable } from "@/components/tugways/use-focusable";
-import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
+import { useCycleEntrySteps } from "@/components/tugways/cycle-surface/use-cycle-entry-steps";
+import type { ArcRecord } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
 
@@ -290,12 +292,9 @@ export function CycleArcLine({
   const stopId = React.useId();
   useFocusable({ id: stopId, group: focus?.group ?? "", order: focus?.order ?? 0, register: focus !== undefined });
   const title = cycleLineTitle(entry);
-  // Every arc opens to its steps. A running one has them on the frame; any
-  // other asks for its record, which for an ended arc is its archive. It is
-  // asked for at the pick, so it is usually in hand when the opening shows.
-  const arcName = cycleArcRecordName(entry);
-  const record = useArcRead(entry.arcProject ?? read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
-  const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
+  // Every arc opens to its steps. A record is asked for at the pick, so it is
+  // usually in hand when the opening shows.
+  const { steps, record, awaiting } = useCycleEntrySteps(entry, read, open || picked);
   // The line is named by its number and its whole title, and a running line
   // by how its track reads too.
   const named =
@@ -315,7 +314,7 @@ export function CycleArcLine({
       data-open={open || undefined}
       // Open and still waiting on a record it asked for: its height is not
       // yet its own. An arc with no name to ask by waits on nothing.
-      data-awaiting={(open && entry.state !== "running" && arcName !== undefined && record === undefined) || undefined}
+      data-awaiting={(open && awaiting) || undefined}
     >
       <TugFoldHeader
         className="cycle-arc-line"
@@ -454,22 +453,11 @@ export function CycleArcItem({
 
 /**
  * What an open arc section holds. Mounted only while the section is open, so
- * the arc's record is asked for while it is: a running arc has its steps on
- * the frame, and any other reads its record, which for an ended arc is its
- * archive.
+ * the arc's record is asked for while it is.
  */
 function CycleArcItemOpen({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const record = useArcRead(entry.arcProject ?? read.projectDir, cycleArcRecordName(entry), entry.arcCreated, entry.state !== "running");
-  const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
+  const { steps, record } = useCycleEntrySteps(entry, read, true);
   return <CycleArcOpen entry={entry} read={read} host="rail" steps={steps} record={record} />;
-}
-
-/**
- * The name an arc's record is asked for by. An unbriefed entry has no arc,
- * so it asks for none.
- */
-function cycleArcRecordName(entry: CycleReadEntry): string | undefined {
-  return entry.state === "unbriefed" ? undefined : (entry.arc ?? entry.name);
 }
 
 /**
@@ -502,7 +490,8 @@ export interface CycleArcOpenProps {
 
 /**
  * An arc's verbs, one row: Drop, on an arc that has not started, always
- * alone at the leading edge, then the host's verbs as icons that open into
+ * alone at the leading edge, then Show in Card, on the sidebar card alone,
+ * then the host's verbs as icons that open into
  * their words under the pointer, and the next step (Start on a ready arc,
  * Brief on an unbriefed entry, which opens a new session, or the host's Stop
  * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
@@ -516,13 +505,13 @@ export function CycleArcVerbs({
   entry: CycleReadEntry;
   read: CycleRead;
 }): React.ReactElement | null {
-  const { verbs, onStart, onDrop } = React.useContext(CycleHostPartsContext);
+  const { verbs, onStart, onDrop, onShowInCard } = React.useContext(CycleHostPartsContext);
   const verbRow = verbs?.(entry);
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && onStart !== undefined;
   const drop = cycleMayDrop(entry) && onDrop !== undefined;
   const brief = entry.state === "unbriefed";
-  if (!start && !hosted && !drop && !brief) return null;
+  if (!start && !hosted && !drop && !brief && onShowInCard === undefined) return null;
   return (
     <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs">
       {drop ? (
@@ -530,6 +519,19 @@ export function CycleArcVerbs({
           <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>
             Drop
           </TugPushButton>
+        </span>
+      ) : null}
+      {onShowInCard !== undefined ? (
+        <span className="cycle-arc-show" data-slot="cycle-arc-show">
+          <TugPushButton
+            size="xs"
+            subtype="icon"
+            emphasis="ghost"
+            icon={<AppWindow />}
+            tip="Show in Card"
+            aria-label="Show in Card"
+            onClick={() => onShowInCard(entry.key)}
+          />
         </span>
       ) : null}
       {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}

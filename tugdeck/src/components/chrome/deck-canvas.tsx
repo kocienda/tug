@@ -137,6 +137,7 @@ import { useDeckManager } from "@/deck-manager-context";
 import { cardDragCoordinator } from "@/card-drag-coordinator";
 import { copySelectionAsPlainText } from "@/lib/copy-as-plain-text";
 import { openFileInCard } from "@/lib/open-file-in-card";
+import { openNewCyclesCard } from "@/lib/open-cycles-in-card";
 import { openDroppedFiles } from "@/lib/open-dropped-files";
 import {
   hostDraggedFiles,
@@ -1308,6 +1309,7 @@ const DECK_CANVAS_VALIDATED_ACTIONS: ReadonlySet<string> = new Set([
   TUG_ACTIONS.TOGGLE_BULLSEYE,
   TUG_ACTIONS.TOGGLE_CARD_FOLD,
   TUG_ACTIONS.NEW_TEXT_CARD,
+  TUG_ACTIONS.NEW_CYCLES_CARD,
   TUG_ACTIONS.OPEN_QUICKLY,
   TUG_ACTIONS.CLEAR_RECENT_DOCUMENTS,
   TUG_ACTIONS.FOCUS_PANE,
@@ -2913,6 +2915,9 @@ export function DeckCanvas(_props: DeckCanvasProps) {
           store,
           commitMutation: () => store.activateCard(newId),
         });
+      },
+      [TUG_ACTIONS.NEW_CYCLES_CARD]: (_event: ActionEvent) => {
+        openNewCyclesCard(store);
       },
       [TUG_ACTIONS.OPEN_QUICKLY]: (_event: ActionEvent) => {
         openOpenQuickly();

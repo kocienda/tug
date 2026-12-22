@@ -121,6 +121,7 @@ final class MenuBarBuilderTests: XCTestCase {
         "Bar | File ▸ | - | - | -",
         "File | New Session | ⌘n | newSessionCard: | file.newSessionCard",
         "File | New Text File | ⌥⌘n | newTextCard: | file.newTextCard",
+        "File | New Cycles & Arcs Card | - | newCyclesCard: | file.newCyclesCard",
         "File | New Jot | - | newJot: | file.newJot",
         "File | Open File… | ⌘o | openFileInEditor: | file.openFile",
         "File | Open Quickly… | ⇧⌘o | openQuickly: | file.openQuickly",

@@ -204,6 +204,7 @@ import { CARDS_CARD_ID } from "../lib/cards-card-id";
 import { OVERVIEW_CARD_ID } from "../lib/overview-card-id";
 import { retellOverviewDraft } from "../lib/overview-composer-draft";
 import { ARCS_CARD_ID } from "../lib/arcs-card-id";
+import { CYCLES_CARD_ID } from "../lib/cycles-card-id";
 import { installHmrLanded } from "../lib/hmr-landed";
 import { installScopedReload } from "../lib/scoped-reload";
 import { createBodyCardDeck, createDeckView, type BodyCardDeck } from "./body-card-deck";
@@ -218,10 +219,11 @@ import { attachDiagnostics, DECK_READINGS_TOOL, registerDiagnostic } from "../li
 
 /**
  * The kinds that list other cards' sessions — the Cards card's rows, the
- * Overview's posts, the Arcs card's workers — and so are shown every ledger
+ * Overview's posts, the workers on the Arcs card and on the full-size Cycles
+ * & Arcs card — and so are shown every ledger
  * row push and the whole bindings list (`bodyCardFilter`'s `lists`).
  */
-const LISTS_SESSIONS: ReadonlySet<string> = new Set([CARDS_CARD_ID, OVERVIEW_CARD_ID, ARCS_CARD_ID]);
+const LISTS_SESSIONS: ReadonlySet<string> = new Set([CARDS_CARD_ID, OVERVIEW_CARD_ID, ARCS_CARD_ID, CYCLES_CARD_ID]);
 
 /**
  * The page's own surface as sRGB bytes `[r, g, b, a]`, a = 0–255: the

@@ -217,13 +217,16 @@ const ArcVerbsContext = React.createContext<ArcVerbs | null>(null);
 /**
  * The row an element sits in — the anchor every confirm hangs off: a loose
  * row's section on the Cycles & Arcs card (`.arcs-row`), a list cell where a
- * surface lists its arcs, or a cycle's entry. Never the pressed control: the
+ * surface lists its arcs, or a cycle's entry, whether a line of its list or
+ * its mark opened on a map. Never the pressed control: the
  * confirm outlives the press, and a recycled cell would strand a popover hung
  * off a control inside it.
  */
 export function cellOf(element: HTMLElement | null): HTMLElement | null {
   return (
-    (element?.closest('.arcs-row, .tug-list-view-cell, [data-slot="cycle-surface-asset"]') as HTMLElement | null) ?? null
+    (element?.closest(
+      '.arcs-row, .tug-list-view-cell, [data-slot="cycle-surface-asset"], [data-slot="cycle-map-opened"]',
+    ) as HTMLElement | null) ?? null
   );
 }
 

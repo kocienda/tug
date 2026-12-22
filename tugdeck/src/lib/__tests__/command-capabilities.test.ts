@@ -890,7 +890,7 @@ describe("computeCommandCapabilities", () => {
       expect(inside["file.openFile"].enabled).toBe(false);
     });
 
-    test("the shipped table dims exactly the six card-count items", () => {
+    test("the shipped table dims exactly the seven card-count items", () => {
       const chain = new ResponderChainManager();
       const gates = computeCommandCapabilities(source(chain, { appModalOpen: true }));
       const dark = Object.entries(gates)
@@ -899,6 +899,7 @@ describe("computeCommandCapabilities", () => {
 
       for (const id of [
         "file.newTextCard",
+        "file.newCyclesCard",
         "file.openFile",
         "file.openQuickly",
         "file.openRecent.clear",

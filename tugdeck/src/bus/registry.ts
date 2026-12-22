@@ -150,6 +150,7 @@ import {
   surfaceDismissed,
   textRevealLine,
   helpScrollTo,
+  cyclesShow,
 } from "./declarations/verbs";
 import type { RoutedAction } from "./routed-action";
 import type { Request } from "./request";
@@ -278,6 +279,7 @@ export const ROUTED_ACTIONS: readonly RoutedAction<any>[] = [
   cardFlash,
   textRevealLine,
   helpScrollTo,
+  cyclesShow,
   settingsReveal,
   jotsNewJot,
   sessionIntent,

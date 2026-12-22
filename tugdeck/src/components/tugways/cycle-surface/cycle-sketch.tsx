@@ -2,7 +2,7 @@
  * CycleSketch — a sketch of a cycle as a seal that presses, and the reading a
  * press raises.
  *
- * No sketch text is drawn inline on either cycle surface. A sketch is its
+ * No sketch text is drawn inline on the sidebar or the shade. A sketch is its
  * seal: a control and a keyboard stop, ringed in its want's colour, wearing
  * the corner dot its seal on the map wears. A press raises the sketch to be
  * read, and the reading is the only place a sketch's text stands.
@@ -17,8 +17,8 @@
  *     it); the text; a waiting proposal with its two answers, or why the
  *     sketch is a want of its own; the turns it was written from; the sketch
  *     it follows and those that follow it; its earlier versions, each
- *     opening in place; the keeper's account; and Drop, for a sketch no entry
- *     came from. Mounting it is opening the sketch: the keeper's changes to
+ *     opening in place; the keeper's account; and, last, Show in Card, on the sidebar card,
+ *     and Drop, for a sketch no entry came from. Mounting it is opening the sketch: the keeper's changes to
  *     that sketch are marked seen.
  *   - `CycleSketchPopover`: the reading as a popover hung from the pressed
  *     seal, as wide as `CYCLE_READING_WIDTH` and as tall as its text up to
@@ -33,6 +33,11 @@
  *     (`lib/surface-mirror.ts`), so it is never boxed to the sidebar's
  *     width. A press in the drawn copy is a press on the reading's own
  *     tree. In a page with no overlay to draw through, it is the popover.
+ *
+ * What the reading is made of, the full-size card's opened sketch mounts too:
+ * `CycleSketchWant` (a waiting proposal and its answers, or why the sketch is
+ * a want of its own), `CycleSketchVersions`, `CycleSketchDrop`, and the words
+ * a dropped sketch wears.
  *
  * Laws: [L02] reads a drop's refusal through its hook; [L03] the drawn
  *       reading is shown in a layout effect, so the overlay hears of it in
@@ -139,6 +144,105 @@ export function CycleSketchSeal({
 }
 
 // ---------------------------------------------------------------------------
+// What a sketch's reading is made of
+// ---------------------------------------------------------------------------
+
+/** What a dropped sketch says of itself. */
+export const CYCLE_SKETCH_DROPPED = "Dropped. No arc will come from it unless an entry names it.";
+
+/**
+ * A waiting proposal that a sketch is a want of its own, with its two answers;
+ * or, once the user confirmed one, why it is. A host that takes no answer, as
+ * a closed cycle's on the full-size card does not, is offered none.
+ */
+export function CycleSketchWant({
+  sketch,
+  read,
+}: {
+  sketch: CycleReadSketch;
+  read: CycleRead;
+}): React.ReactElement | null {
+  const { onProposal } = React.useContext(CycleHostPartsContext);
+  const own = cycleSketchOwnWant(sketch, cycleSketchRelated(read, sketch).parent);
+  if (own === null) return null;
+  if (own.kind === "confirmed") {
+    return (
+      <div className="cycle-surface-block" data-slot="cycle-sketch-own">
+        <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">A want of its own because</TugLabel>
+        <span className="cycle-surface-line">{own.reason}</span>
+        <span className="cycle-surface-line cycle-surface-quiet">{own.words}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="cycle-surface-block" data-slot="cycle-sketch-proposal">
+      <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Proposed as a want of its own</TugLabel>
+      <span className="cycle-surface-line cycle-surface-quiet">{own.reason}</span>
+      {onProposal !== undefined ? (
+        <span className="cycle-surface-line">
+          <TugPushButton size="2xs" subtype="text" emphasis="outlined" onClick={() => onProposal(sketch.letter, "own")}>
+            Make it a want of its own
+          </TugPushButton>
+          <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onProposal(sketch.letter, "follows")}>
+            {`Keep following ${own.parent}`}
+          </TugPushButton>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A sketch's earlier versions, newest first, each opening in place. Nothing for a sketch with one text. */
+export function CycleSketchVersions({ sketch }: { sketch: CycleReadSketch }): React.ReactElement | null {
+  const [open, setOpen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const versions = sketch.versions ?? [];
+  if (versions.length === 0) return null;
+  const toggle = (id: string): void =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  return (
+    <div className="cycle-surface-block" data-slot="cycle-sketch-versions">
+      <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Earlier versions</TugLabel>
+      {versions.map((version, i) => (
+        <CycleVersionRow
+          key={version.id}
+          version={version}
+          n={versions.length - i}
+          open={open.has(version.id)}
+          onToggle={() => toggle(version.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Drop, for a sketch no entry came from, and why the last one was refused. */
+export function CycleSketchDrop({ sketch, read }: { sketch: CycleReadSketch; read: CycleRead }): React.ReactElement {
+  const { onDrop } = React.useContext(CycleHostPartsContext);
+  const item = cycleDropName(sketch);
+  const refusal = useCycleDropRefusal(read.id, item);
+  return (
+    <>
+      {cycleMayDrop(sketch) && onDrop !== undefined ? (
+        <span className="cycle-sketch-foot" data-slot="cycle-surface-drop">
+          <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
+            Drop
+          </TugPushButton>
+        </span>
+      ) : null}
+      {refusal !== null ? (
+        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The reading
 // ---------------------------------------------------------------------------
 
@@ -198,24 +302,13 @@ export function CycleSketchReading({
   onSeen,
   onSketch,
 }: CycleSketchReadingProps): React.ReactElement {
-  const { onProposal, onDrop } = React.useContext(CycleHostPartsContext);
-  const [versionsOpen, setVersionsOpen] = useState<ReadonlySet<string>>(NO_PICKS);
   // The reading is up, so the keeper's changes to this sketch have been shown.
   useEffect(() => {
     const ids = cycleSketchUnseen(read, seen, sketch);
     if (ids.length > 0) onSeen(ids);
   }, [read, seen, sketch, onSeen]);
-  const item = cycleDropName(sketch);
-  const refusal = useCycleDropRefusal(read.id, item);
   const { parent, followers } = cycleSketchRelated(read, sketch);
-  const own = cycleSketchOwnWant(sketch, parent);
-  const versions = sketch.versions ?? [];
-  const toggleVersion = (id: string): void =>
-    setVersionsOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const { onShowInCard } = React.useContext(CycleHostPartsContext);
   return (
     <div className="cycle-sketch-reading" data-slot="cycle-sketch-reading" data-sketch={sketch.letter}>
       <div className="cycle-sketch-head" data-slot="cycle-sketch-head">
@@ -237,36 +330,7 @@ export function CycleSketchReading({
       <div className="cycle-sketch-text" data-slot="cycle-sketch-text">
         {recordBody(sketch.text)}
       </div>
-      {own?.kind === "proposed" ? (
-        <div className="cycle-surface-block" data-slot="cycle-sketch-proposal">
-          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Proposed as a want of its own</TugLabel>
-          <span className="cycle-surface-line cycle-surface-quiet">{own.reason}</span>
-          <span className="cycle-surface-line">
-            <TugPushButton
-              size="2xs"
-              subtype="text"
-              emphasis="outlined"
-              onClick={() => onProposal?.(sketch.letter, "own")}
-            >
-              Make it a want of its own
-            </TugPushButton>
-            <TugPushButton
-              size="2xs"
-              subtype="text"
-              emphasis="ghost"
-              onClick={() => onProposal?.(sketch.letter, "follows")}
-            >
-              {`Keep following ${own.parent}`}
-            </TugPushButton>
-          </span>
-        </div>
-      ) : own?.kind === "confirmed" ? (
-        <div className="cycle-surface-block" data-slot="cycle-sketch-own">
-          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">A want of its own because</TugLabel>
-          <span className="cycle-surface-line">{own.reason}</span>
-          <span className="cycle-surface-line cycle-surface-quiet">{own.words}</span>
-        </div>
-      ) : null}
+      <CycleSketchWant sketch={sketch} read={read} />
       {sketch.sources !== undefined && sketch.sources.length > 0 ? (
         <div className="cycle-surface-block" data-slot="cycle-sketch-sources">
           <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Written from</TugLabel>
@@ -283,38 +347,21 @@ export function CycleSketchReading({
           ))}
         </div>
       ) : null}
-      {versions.length > 0 ? (
-        <div className="cycle-surface-block" data-slot="cycle-sketch-versions">
-          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Earlier versions</TugLabel>
-          {versions.map((version, i) => (
-            <CycleVersionRow
-              key={version.id}
-              version={version}
-              n={versions.length - i}
-              open={versionsOpen.has(version.id)}
-              onToggle={() => toggleVersion(version.id)}
-            />
-          ))}
-        </div>
-      ) : null}
+      <CycleSketchVersions sketch={sketch} />
       <CycleKeeperBlocks read={read} on={sketch.key} />
       {sketch.dropped === true ? (
-        <span className="cycle-surface-line cycle-surface-quiet">
-          Dropped. No arc will come from it unless an entry names it.
-        </span>
+        <span className="cycle-surface-line cycle-surface-quiet">{CYCLE_SKETCH_DROPPED}</span>
       ) : null}
-      {cycleMayDrop(sketch) && onDrop !== undefined ? (
-        <span className="cycle-sketch-foot" data-slot="cycle-surface-drop">
-          <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
-            Drop
-          </TugPushButton>
-        </span>
-      ) : null}
-      {refusal !== null ? (
-        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
-          {refusal}
-        </span>
-      ) : null}
+      <div className="cycle-sketch-acts">
+        {onShowInCard !== undefined ? (
+          <span data-slot="cycle-sketch-show">
+            <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onShowInCard(sketch.key)}>
+              Show in Card
+            </TugPushButton>
+          </span>
+        ) : null}
+        <CycleSketchDrop sketch={sketch} read={read} />
+      </div>
     </div>
   );
 }

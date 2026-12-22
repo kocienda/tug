@@ -61,6 +61,7 @@ describe("the card kinds every page registers", () => {
       "registerDiffCard",
       "registerCommitCard",
       "registerHelpCard",
+      "registerCyclesCard",
       "registerGalleryCards",
       "registerSpikeCards",
       "registerFixtureCards",

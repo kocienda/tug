@@ -4912,6 +4912,9 @@ export class DeckManager implements IDeckManagerStore {
     );
   }
 
+  /** The cards activated, most recent first, each once. A closed one may still be named. */
+  public recentCardIds = (): readonly string[] => this._activationHistory;
+
   /** Move `cardId` to the front of {@link _activationHistory}. */
   private _noteActivation(cardId: string): void {
     const history = this._activationHistory.filter((id) => id !== cardId);

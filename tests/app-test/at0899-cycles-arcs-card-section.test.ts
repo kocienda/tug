@@ -88,6 +88,7 @@ import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 import { CENSUS_DEFAULT_PROPERTIES, censusRead, expectCensus } from "./_harness/style-census";
 import { CYCLE_OPTIONS_MENU, chooseCycleOption, cycleOptionItem, cycleOptions, cycleOptionsButton, openCycleOptions } from "./cycle-rail-options-fixture";
+import { restoreSettled } from "./overlay-fixture";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -201,6 +202,9 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         // scratch repo as a workspace, so its cycles reach the aggregate.
         await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
         await app.awaitEngineReady("A", { timeoutMs: 15000 });
+        // The resume stands the restore gate, whose claim on the window takes
+        // the first native press anywhere: the `…` menu's, below.
+        await restoreSettled(app, "A");
 
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
@@ -322,6 +326,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           { id: "map", label: "Hide Map" },
           { id: "whole-map", label: "Limit Map Height" },
           { id: "close-arcs", label: "Close All Arcs" },
+          { id: "open-in-card", label: "Open in Card" },
           { id: "change-emblem", label: "Change Emblem…" },
           { id: "move-up", label: "Move Up" },
           { id: "move-down", label: "Move Down" },

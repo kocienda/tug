@@ -1,6 +1,7 @@
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-raised-rest | content
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-raised-rest | content
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest | decorative
   --tug7-element-tone-icon-normal-accent-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-icon-normal-success-rest         | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-border-normal-data-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
@@ -48,6 +49,9 @@
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile (color)                                     |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | [data-chosen] seal (outline)                                |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words (color); a titled mark's hover and press (background) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words[data-quiet] (color); a chosen titled mark and .cycle-map-opened (border-color, box-shadow) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-tile-titled, .cycle-map-seal-titled (border-color) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="ready"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="joined"] (color), on the callsign's badge disc |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color) |
@@ -146,6 +150,12 @@
      which a host measuring its content then (click, then adjust) would keep
      as blank room under the cycle. */
   overflow-x: hidden;
+}
+
+/* A mark open on a folded map makes its band wider than the map, which keeps
+   its bands and pans instead. */
+.cycle-map[data-wrap][data-opened] {
+  overflow-x: auto;
 }
 
 /* A want's colour, by its series number, on whatever wears it. */
@@ -463,6 +473,207 @@
   flex: 1 1 0;
   border-radius: 1px;
   background: var(--tugx-cycle-map-hue, transparent);
+}
+
+/* ---- Titled marks ---------------------------------------------------------- */
+
+/* Titled: one plane as wide as its graph, which pans, over its shelves. */
+.cycle-map[data-size="titled"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-map-row-gap, var(--tug-space-xs));
+}
+
+/* A titled mark: its disc or its circled letter, then its words, on a card of
+   the raised ground. The card is the edge the wires meet, so it wears the
+   standing's dash or dot as the disc does. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-tile.cycle-map-tile-titled,
+.cycle-map-seal.cycle-map-seal-titled {
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 10px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  text-align: start;
+}
+
+.cycle-map-tile.cycle-map-tile-titled[data-state="waiting"],
+.cycle-map-tile.cycle-map-tile-titled[data-state="dropped"] {
+  border-style: dashed;
+}
+
+.cycle-map-tile.cycle-map-tile-titled[data-state="unbriefed"] {
+  border-style: dotted;
+}
+
+/* A titled mark answers the pointer as one piece: a light wash of the ink
+   under the pointer and a stronger one while pressed, over its own ground.
+   Its disc and its letter draw no wash of their own. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-tile.cycle-map-tile-titled:hover,
+.cycle-map-seal.cycle-map-seal-titled:hover {
+  background: color-mix(
+    in oklab,
+    var(--tug7-element-global-text-normal-default-rest) 6%,
+    var(--tug7-surface-global-primary-normal-raised-rest)
+  );
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-tile.cycle-map-tile-titled:active,
+.cycle-map-seal.cycle-map-seal-titled:active {
+  background: color-mix(
+    in oklab,
+    var(--tug7-element-global-text-normal-default-rest) 14%,
+    var(--tug7-surface-global-primary-normal-raised-rest)
+  );
+}
+
+/* Chosen: its own edge, bolder. The inset shadow doubles the edge in the same
+   ink, so nothing in the mark moves and no second ring is drawn. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-tile.cycle-map-tile-titled[data-chosen],
+.cycle-map-seal.cycle-map-seal-titled[data-chosen] {
+  outline: none;
+  border-color: var(--tug7-element-global-text-normal-muted-rest);
+  box-shadow: inset 0 0 0 1px var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The disc, or a sketch's letter, keeps the full size's circle; a disc's want
+   bars hang under it. */
+.cycle-map-mark-disc {
+  position: relative;
+  flex: none;
+  display: flex;
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-mark-words {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.25;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-mark-words[data-quiet] {
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- An opened mark ------------------------------------------------------ */
+
+/* The frame a mark opens into, under the mark's own button. Its box and how
+   far it has grown (`--tugx-cycle-map-grown`, 0 to 1) are written on every
+   frame of the motion (`cycle-map-opening.tsx`). Its edge is the chosen
+   mark's, and no second ring is drawn. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-opened {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--tug7-element-global-text-normal-muted-rest);
+  /* A disc stands in the frame's corner, so the corner is the disc's own. */
+  border-radius: 14px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  box-shadow: inset 0 0 0 1px var(--tug7-element-global-text-normal-muted-rest);
+  /* Nothing of the frame shows round a disc that is shut. */
+  opacity: calc(var(--tugx-cycle-map-grown, 0) * 8);
+}
+
+.cycle-map[data-size="titled"] .cycle-map-opened {
+  border-radius: 10px;
+  opacity: 1;
+}
+
+.cycle-map-opened-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* What the shut mark says, where it says it, fading as the detail comes in. */
+.cycle-map-opened-words {
+  position: absolute;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  opacity: calc(1 - var(--tugx-cycle-map-grown, 0) * 3);
+}
+
+.cycle-map-opened-detail {
+  position: relative;
+  box-sizing: border-box;
+  opacity: calc(var(--tugx-cycle-map-grown, 0) * 1.5 - 0.3);
+}
+
+.cycle-map-opened-head {
+  position: relative;
+  padding-inline-end: 12px;
+}
+
+/* The mark's lane, down the frame's leading edge beside the head that holds
+   its number, and no further. */
+.cycle-map-opened-head[data-hue]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0 -4px;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--tugx-cycle-map-hue);
+}
+
+/* The title stands beside the disc, centred on it while it is one line. */
+.cycle-map-opened-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 28px;
+}
+
+.cycle-map-opened-body {
+  padding: 8px 12px 12px;
+}
+
+/* An opened mark's button is its disc alone. The frame under it draws the
+   card's edge, ground and words. */
+.cycle-map-tile.cycle-map-tile-titled[data-open],
+.cycle-map-seal.cycle-map-seal-titled[data-open] {
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+}
+
+.cycle-map-tile[data-open] .cycle-map-mark-words,
+.cycle-map-seal[data-open] .cycle-map-mark-words {
+  display: none;
+}
+
+.cycle-map-tile.cycle-map-tile-titled[data-open]:hover,
+.cycle-map-seal.cycle-map-seal-titled[data-open]:hover,
+.cycle-map-tile.cycle-map-tile-titled[data-open]:active,
+.cycle-map-seal.cycle-map-seal-titled[data-open]:active {
+  background: none;
+}
+
+.cycle-map-seal[data-open][data-chosen] {
+  outline: none;
 }
 
 /* ---- The fold ----------------------------------------------------------- */

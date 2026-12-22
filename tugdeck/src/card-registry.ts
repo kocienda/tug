@@ -142,6 +142,8 @@ export interface CardIdentityFacts {
   tugSessionId?: string | null;
   /** That session's project directory. */
   projectDir?: string | null;
+  /** The id of the one cycle this card is on, for the kind that holds cycles; null when it is on several, all or none. */
+  onCycle?: string | null;
   /** A lucide icon name, when the card's own content names one. */
   icon?: string | null;
   /** The card wears its unsaved-changes mark. */

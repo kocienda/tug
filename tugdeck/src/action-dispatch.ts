@@ -42,6 +42,7 @@ import { SETTINGS_SECTION_IDS, type SettingsSectionId } from "./lib/settings-sec
 import { openDiffInCard } from "@/lib/open-diff-in-card";
 import { openCommitInCard } from "@/lib/open-commit-in-card";
 import { openHelpInCard } from "@/lib/open-help-in-card";
+import { openCycleInCard } from "@/lib/open-cycles-in-card";
 import { isHelpDocName } from "@/lib/help-docs";
 import {
   _resetActionRegistryForTest,
@@ -1572,6 +1573,23 @@ function wireActionDispatch(
             ...(dateIso !== undefined ? { dateIso } : {}),
           };
     openCommitInCard(deckManager, { root, sha }, seeded, originOf(payload));
+  });
+
+  // open-cycles-card: a cycle, or one mark of it, in a full-size Cycles & Arcs
+  // card. Dispatched from the sidebar card of the same title.
+  registerAction(TUG_ACTIONS.OPEN_CYCLES_CARD, (payload) => {
+    const { id, name, dir, mark } = payload;
+    if (typeof id !== "string" || id === "" || typeof name !== "string" || typeof dir !== "string") {
+      console.warn("open-cycles-card: missing or invalid cycle", payload);
+      return;
+    }
+    openCycleInCard(
+      deckManager,
+      deckManager.recentCardIds(),
+      { id, name, dir },
+      typeof mark === "string" ? mark : null,
+      originOf(payload),
+    );
   });
 
   // open-help: raise a help document in its card, at an anchor when one is

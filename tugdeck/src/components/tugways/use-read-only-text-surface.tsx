@@ -37,6 +37,7 @@ import React, { useCallback, useId, useLayoutEffect, useRef } from "react";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { ActionHandlerResult } from "@/components/tugways/responder-chain";
+import type { UseAnnotationMenuResult } from "@/components/tugways/use-annotation-menu";
 import { attachSelectionExtension } from "@/components/tugways/selection-extension";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { useTextSurfaceContextMenu } from "@/components/tugways/use-text-surface-context-menu";
@@ -62,6 +63,20 @@ export interface ReadOnlyTextSurface {
   menu: React.ReactNode;
 }
 
+/** What a surface may add to the menu it opens. */
+export interface ReadOnlyTextSurfaceOptions {
+  /**
+   * The annotation menu (`useAnnotationMenu`), on a surface whose text holds
+   * atoms: a right-click on one offers what that entity offers anywhere.
+   */
+  annotation?: UseAnnotationMenuResult;
+  /**
+   * A selector for the parts that open a context menu of their own. The
+   * surface opens none over them.
+   */
+  ownMenus?: string;
+}
+
 /** Whether the document selection is a range touching `root`. */
 function selectionTouches(root: HTMLElement): boolean {
   const sel = window.getSelection();
@@ -71,6 +86,7 @@ function selectionTouches(root: HTMLElement): boolean {
 
 export function useReadOnlyTextSurface(
   rootRef: React.RefObject<HTMLElement | null>,
+  { annotation, ownMenus }: ReadOnlyTextSurfaceOptions = {},
 ): ReadOnlyTextSurface {
   // Select All returns a continuation so the selection lands after the
   // menu's activation blink; the root is sampled now, inside the gesture,
@@ -99,6 +115,7 @@ export function useReadOnlyTextSurface(
   const { ResponderScope, responderRef } = useOptionalResponder({
     id: useId(),
     actions: {
+      ...annotation?.actions,
       [TUG_ACTIONS.CUT]: handleAbsorb,
       [TUG_ACTIONS.COPY]: handleCopy,
       [TUG_ACTIONS.PASTE]: handleAbsorb,
@@ -116,20 +133,32 @@ export function useReadOnlyTextSurface(
       const root = rootRef.current;
       return root !== null && selectionTouches(root);
     },
+    ...(annotation !== undefined
+      ? {
+          extraEntries: annotation.extraEntries,
+          hideStandardItems: annotation.hideStandardItems,
+          wholeEntityTarget: annotation.wholeEntityTarget,
+        }
+      : {}),
   });
 
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (root === null) return;
     root.setAttribute(READ_ONLY_TEXT_ATTR, "");
-    root.addEventListener("contextmenu", onContextMenu);
+    const openMenu = (event: MouseEvent): void => {
+      const over = event.target instanceof Element ? event.target : null;
+      if (ownMenus !== undefined && over !== null && over.closest(ownMenus) !== null) return;
+      onContextMenu(event);
+    };
+    root.addEventListener("contextmenu", openMenu);
     const detachExtension = attachSelectionExtension(root);
     return () => {
       detachExtension();
-      root.removeEventListener("contextmenu", onContextMenu);
+      root.removeEventListener("contextmenu", openMenu);
       root.removeAttribute(READ_ONLY_TEXT_ATTR);
     };
-  }, [rootRef, onContextMenu]);
+  }, [rootRef, onContextMenu, ownMenus]);
 
   return {
     ResponderScope,

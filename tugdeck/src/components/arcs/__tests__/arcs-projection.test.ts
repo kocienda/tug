@@ -87,7 +87,6 @@ describe("projectArcsCard — no cycles", () => {
     const projection = projectArcsCard({ projects: [] }, NOBODY);
     expect(projection).toEqual({
       cycles: [],
-      dirs: new Map(),
       rows: { arcs: new Map(), plans: new Map() },
       arcs: [],
       plans: [],
@@ -213,7 +212,6 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const other = cycleWith([GOLDEN_CYCLE.entries[2]!], { id: "0000aaaa", name: "Other" });
     const projection = projectArcsCard(withCycles([shelved, other]), NOBODY);
     expect(projection.cycles.map((c) => c.id)).toEqual(["0000aaaa"]);
-    expect([...projection.dirs.keys()]).toEqual(["0000aaaa"]);
     expect(projection.arcs.map((r) => r.ownerId)).not.toContain(RUNNING_KEY);
     // It is listed apart, with what its row in the disclosure reads.
     expect(projection.shelved).toEqual([
@@ -468,10 +466,11 @@ describe("projectArcsCard — lineage and the keeper, from the wire", () => {
   });
 
   test("the card knows each cycle's checkout, which an answer to a proposal names", () => {
-    expect(projection.dirs.get(lineage.id)).toBe("/Users/dev/src/tugtool");
+    const drawn = projection.cycles.find((c) => c.id === lineage.id)!;
+    expect(drawn.projectDir).toBe("/Users/dev/src/tugtool");
     expect(cycleProposalAction("own")).toBe("cycle_confirm_want");
     expect(cycleProposalAction("follows")).toBe("cycle_keep_following");
-    expect(cycleProposalParams(projection.dirs.get(lineage.id)!, lineage.id, "B")).toEqual({
+    expect(cycleProposalParams(drawn.projectDir, drawn.id, "B")).toEqual({
       project_dir: "/Users/dev/src/tugtool",
       cycle: "3f9a1c2e",
       letter: "B",

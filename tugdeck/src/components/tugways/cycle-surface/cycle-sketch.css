@@ -132,6 +132,27 @@
   min-width: 0;
 }
 
+/* The reading's acts, last: Show in Card at the leading edge and Drop at the
+   trailing one, and a refused Drop's reason on a line of its own. */
+.cycle-sketch-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}
+
+.cycle-sketch-acts:empty {
+  display: none;
+}
+
+.cycle-sketch-acts > .cycle-sketch-foot {
+  margin-inline-start: auto;
+}
+
+.cycle-sketch-acts > .cycle-surface-note {
+  flex: 1 0 100%;
+}
+
 /* Drop, at the reading's trailing edge, last. */
 .cycle-sketch-foot {
   display: flex;

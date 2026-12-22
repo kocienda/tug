@@ -24,6 +24,7 @@ import {
   cardSeedPrompt,
   cardsShrink,
   commandForCard,
+  cyclesShow,
   devtoolsLogEntries,
   focusEnter,
   focusExit,
@@ -51,6 +52,7 @@ import { requestSettingsReveal } from "../lib/settings-reveal";
 import { SETTINGS_SECTION_IDS, type SettingsSectionId } from "../lib/settings-sections-pref";
 import { getOpenCard } from "../lib/open-card-registry";
 import { scrollOpenHelpCard } from "../lib/open-help-in-card";
+import { showInOpenCyclesCard } from "../lib/open-cycles-in-card";
 import { seedCommandHere, seedPromptHere } from "../components/tugways/seed-command-in-card";
 import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
 import { TUG_DEV_LOG_LEVELS, type TugDevLogEntry, type TugDevLogLevel } from "../lib/tug-dev-log-store/types";
@@ -151,6 +153,11 @@ export function answerBodyVerbs(bus: PageBus, host: BodyVerbHost): () => void {
     // passage it asked for is scrolled to in this card.
     helpScrollTo.on(bus).handle(({ anchor }) => {
       scrollOpenHelpCard(cardId, anchor);
+    }),
+    // Show in Card, from the sidebar: this card opens the mark. A page made
+    // again for an evicted card hears it before the card has mounted.
+    cyclesShow.on(bus).handle(({ id, name, dir, mark }) => {
+      void host.mounted.then(() => showInOpenCyclesCard(cardId, { id, name, dir }, mark));
     }),
     // A reveal the shell parked for the Settings card, now that this page
     // holds it: the card's own consumer takes it.

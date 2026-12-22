@@ -97,6 +97,7 @@ import { NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CYCLE_SHADE_TURN_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 import { CycleArcLine, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CYCLE_MAP_ORDER_ROOM } from "@/components/tugways/cycle-surface/cycle-map";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   cycleKeeperTrouble,
@@ -196,7 +197,7 @@ const DROP_ALL_ORDER = 2;
 const CANCEL_ORDER = 3;
 const MAP_ORDER = 10;
 /** Past every mark of the map, however many rows it wraps to. */
-const LINE_ORDER = 1_000_000_000;
+const LINE_ORDER = MAP_ORDER + CYCLE_MAP_ORDER_ROOM;
 /** Past the line and everything its opening seats after it: the switch stands in the foot. */
 const PAGER_ORDER = LINE_ORDER + 100;
 /** How far a page that turns slides in from, in px. */

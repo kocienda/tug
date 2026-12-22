@@ -7,6 +7,7 @@
   --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-content-rest | decorative
   --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-overlay-rest | content
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-raised-rest  | content
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-overlay-rest | content
 } */
 
@@ -23,6 +24,7 @@
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -related (border) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | `.session-arc-record-text`, a sketch's want (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-overlay-rest | content       | `.session-arc-record-text`, the approach and parts under the want (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | `.session-arc-record-text` in a sketch opened on the full-size card (color) |
  *
  * Every class in the Context column is `.cycle-surface` plus the suffix
  * shown. What an arc opens to stands on its host's ground, which both hosts
@@ -159,8 +161,9 @@
    earlier version opened there: its want in the text's full ink, and the
    approach and its parts under it quieter, so the want is what the eye takes
    first. The reading stands on the overlay surface of the popover or the
-   panel that holds it. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+   panel that holds it; a sketch opened on the full-size card, on the raised
+   surface of its frame. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest, --tug7-surface-global-primary-normal-raised-rest */
 .session-arc-record-text {
   display: flex;
   flex-direction: column;
@@ -174,7 +177,7 @@
   margin: 0;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest, --tug7-surface-global-primary-normal-raised-rest */
 .session-arc-record-text > :not(:first-child) {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
@@ -202,7 +205,8 @@
    stands 4px lower in its scroller, the full size's 10px in all, so the
    badge clears the top. */
 .cycle-rail .cycle-surface-map,
-.cycle-rail-section .cycle-surface-map {
+.cycle-rail-section .cycle-surface-map,
+.cycles-card-cycle .cycle-surface-map {
   padding-block-start: 4px;
 }
 

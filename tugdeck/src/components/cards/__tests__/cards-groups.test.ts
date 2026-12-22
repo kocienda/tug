@@ -33,6 +33,7 @@ import { registerDevtoolsCard } from "@/components/devtools/devtools-card";
 import { registerJotsCard } from "@/components/jots/jots-card-registration";
 import { registerOverviewCard } from "@/components/overview/overview-card-registration";
 import { registerArcsCard } from "@/components/arcs/arcs-card-registration";
+import { registerCyclesCard } from "@/components/arcs/cycles-card-registration";
 import { registerCardsCard } from "@/components/cards/cards-card-registration";
 import { registerLayoutCard } from "@/components/layout/layout-card-registration";
 import { registerTextCard } from "@/components/tugways/cards/text-card-registration";
@@ -61,6 +62,7 @@ beforeAll(() => {
   registerJotsCard();
   registerOverviewCard();
   registerArcsCard();
+  registerCyclesCard();
   registerCardsCard();
   registerLayoutCard();
   registerTextCard();
@@ -86,6 +88,7 @@ const PINS: ReadonlyArray<{
   { componentId: "about", group: "tools", via: "fallback" },
   { componentId: "devtools", group: "tools", via: "fallback" },
   { componentId: "hello", group: "tools", via: "fallback" },
+  { componentId: "cycles", group: "tools", via: "fallback" },
   { componentId: "jots", group: "none", via: "explicit cardsGroup" },
   { componentId: "overview", group: "none", via: "explicit cardsGroup" },
   { componentId: "dashes", group: "none", via: "explicit cardsGroup" },

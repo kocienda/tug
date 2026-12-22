@@ -32,6 +32,8 @@ Type `/cycle` once the conversation has settled work that is bigger than one arc
 
 Press Control-Command-R to show the Arcs sidebar. It lists every arc in every open project, nearest to done first, each with its stage and a row of verbs: its next step, then **Changes**, **Bind** or **Unbind**, **Replay** and **Discard**. Waiting plan documents follow beneath the arcs. **Changes** fronts the card working the arc and shows its Changes tab, and a right-click on a row offers the same housekeeping verbs. From a shell, `tugtool arc list` and `tugtool arc status <name>` read the same facts.
 
+To look closely at one cycle, choose **Open in Card** in its `…` menu in the sidebar. It opens as a full-size card on the deck, where a click on any entry or sketch opens it in place with everything Tug knows about it. File > New Cycles & Arcs Card opens one on every open cycle.
+
 ### Stop an arc
 <!-- source: tugdeck/src/lib/arc-verbs.ts (Stop); tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-lane.tsx; tugrust/crates/tugtool/src/arc.rs (run_arc_stop); tugdeck/src/lib/slash-commands.ts -->
 

@@ -34,6 +34,7 @@ import {
   cycleMapCols,
   cycleMapGapLanes,
   cycleMapPortEntry,
+  cycleMapShelfAcross,
   cycleMapShelfGeometry,
   cycleMapShelfPitch,
   cycleMapShelves,
@@ -46,10 +47,13 @@ import {
   headsOf,
   isCycleMapPort,
   layoutCycleMap,
+  openCycleMap,
+  openCycleMapShelf,
   reducedWaits,
   sealCycleMap,
   sketchKey,
   type CycleMapBand,
+  type CycleMapBox,
   type CycleMapEntry,
   type CycleMapGeometry,
   type CycleMapLayout,
@@ -603,6 +607,49 @@ describe("cycle-map-layout — geometry", () => {
 
   it("draws the empty cycle at no size", () => {
     expect(cycleMapGeometry(layoutCycleMap([]), "full")).toEqual({ width: 0, height: 0, boxes: [], blocks: [], strokes: [] });
+  });
+});
+
+// The titled map is the same layout at a card's measures, so what is pinned is
+// what those measures have to give: marks of one size on one pitch, a sketch's
+// card a tile's size, and wires that leave and reach the cards' edges.
+describe("cycle-map-layout — titled marks", () => {
+  const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
+  const g = cycleMapGeometry(layout, "titled");
+  const boxOf = (n: number) => g.boxes.find((b) => b.n === n)!;
+
+  it("seats every mark where the disc map does, each a 196 × 44 card on a 236 × 58 pitch", () => {
+    expect(g.boxes).toHaveLength(layout.nodes.length);
+    for (const box of g.boxes) {
+      const seat = seatOf(layout, box.n);
+      expect([box.left, box.top, box.width, box.height]).toEqual([12 + seat.col * 236, 12 + seat.row * 58, 196, 44]);
+    }
+    expect([g.width, g.height]).toEqual([24 + layout.cols * 236 - 40, 24 + layout.rows * 58 - 14]);
+  });
+
+  it("runs each wire from its mark's right edge to just short of the next one's left", () => {
+    expect(g.strokes).toHaveLength(layout.wires.length);
+    for (const stroke of g.strokes) {
+      const from = boxOf(stroke.from);
+      const to = boxOf(stroke.to);
+      expect(stroke.points[0]).toEqual([from.left + from.width, from.top + from.height / 2]);
+      expect(stroke.points[stroke.points.length - 1]).toEqual([to.left - CYCLE_MAP_WIRE_GAP, to.top + to.height / 2]);
+    }
+  });
+
+  it("turns a wire only between columns, never over a mark it does not join", () => {
+    for (const stroke of g.strokes) {
+      for (const [i, [x, y]] of stroke.points.slice(0, -1).entries()) {
+        const [x2, y2] = stroke.points[i + 1]!;
+        for (const box of g.boxes) {
+          if (box.n === stroke.from || box.n === stroke.to) continue;
+          const over =
+            Math.max(x, x2) > box.left && Math.min(x, x2) < box.left + box.width &&
+            Math.max(y, y2) > box.top && Math.min(y, y2) < box.top + box.height;
+          expect(over).toBe(false);
+        }
+      }
+    }
   });
 });
 
@@ -1365,8 +1412,232 @@ describe("the shelves of entries with no brief", () => {
     }
   });
 
+  it("breaks a panning map's shelf at what its host shows, not at the graph's width", () => {
+    // Two 196 px cards 20 px apart, and the pad either side: 436 px.
+    expect(cycleMapShelfAcross(436, "titled")).toBe(2);
+    expect(cycleMapShelfAcross(435, "titled")).toBe(1);
+    expect(cycleMapShelfAcross(0, "titled")).toBe(1);
+    const g = cycleMapShelfGeometry([4, 5, 6], null, "titled", cycleMapShelfAcross(436, "titled"));
+    expect(g.width).toBe(436);
+    expect(g.boxes.map((b) => [b.left, b.top - g.boxes[0]!.top])).toEqual([[12, 0], [228, 0], [12, 52]]);
+  });
+
   it("stands every mark on one line on a map that does not wrap", () => {
     const g = cycleMapShelfGeometry([1, 2, 3], null, "full");
     expect(new Set(g.boxes.map((b) => b.top)).size).toBe(1);
+  });
+});
+
+describe("cycle-map-layout — a mark opened in place", () => {
+  const WIDE = 340;
+  const TALL = 500;
+  const GROWTH = [0.01, 0.3, 0.5, 0.99, 1];
+  const chainLetters = ["A", "B"];
+  const chainFollows = new Map([["B", "A"]]);
+  // Nine heads and what waits on them, with a tile under the block in its column.
+  const fan: readonly CycleMapSource[] = [
+    ...heads(1, 9, "A"),
+    { n: 10, waits: span(1, 9), from: ["A"] },
+    { n: 11, waits: [], from: ["B"] },
+    { n: 12, waits: [10, 11], from: ["B"] },
+  ];
+  const plane = (
+    sources: readonly CycleMapSource[],
+    size: "full" | "titled",
+    cols?: number,
+    sketches?: readonly string[],
+    follows?: ReadonlyMap<string, string>,
+  ): CycleMapGeometry =>
+    cycleMapGeometry(
+      layoutCycleMap(sealCycleMap(sources, sketches, follows).entries, cols === undefined ? { size } : { cols, size }),
+      size,
+    );
+  const folded = cycleMapBands(CHAIN, chainLetters, chainFollows, 4, "full");
+  const planes: ReadonlyArray<readonly [string, CycleMapGeometry]> = [
+    ["eight entries, titled", plane(EIGHT, "titled")],
+    ["eight entries, discs", plane(EIGHT, "full")],
+    ["a block, discs", plane(fan, "full", 7)],
+    ["a block one across, discs", plane(fan, "full", 4)],
+    ...folded.map(
+      (band, i) =>
+        [`band ${i} of a folded chain`, plane(band.sources, "full", 4, band.sketches, chainFollows)] as const,
+    ),
+  ];
+  const at = (g: { boxes: readonly CycleMapBox[] }, n: number): CycleMapBox => g.boxes.find((b) => b.n === n)!;
+  const open = (g: CycleMapGeometry, n: number, grown: number): CycleMapGeometry =>
+    openCycleMap(g, { n, width: WIDE, height: TALL, grown });
+  type Rect = { left: number; top: number; width: number; height: number };
+  const overlap = (a: Rect, b: Rect): boolean =>
+    a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+  const holds = (outer: Rect, inner: Rect): boolean =>
+    outer.left <= inner.left &&
+    outer.top <= inner.top &&
+    outer.left + outer.width >= inner.left + inner.width &&
+    outer.top + outer.height >= inner.top + inner.height;
+  /** Every mark of every plane, opened to every growth. */
+  const each = (check: (was: CycleMapGeometry, now: CycleMapGeometry, n: number, grown: number, at: string) => void): void => {
+    for (const [name, was] of planes) {
+      for (const { n } of was.boxes) {
+        for (const grown of GROWTH) check(was, open(was, n, grown), n, grown, `${name}, mark ${n} at ${grown}`);
+      }
+    }
+  };
+
+  it("covers blocks, ports and exits", () => {
+    expect(planes.filter(([, g]) => g.blocks.length > 0)).toHaveLength(2);
+    expect(planes.some(([, g]) => g.boxes.some((b) => isCycleMapPort(b.n)))).toBe(true);
+    expect(folded.some((band) => band.exits.size > 0)).toBe(true);
+  });
+
+  it("moves nothing at zero growth, with nothing open, or with a mark that is not here", () => {
+    for (const [, g] of planes) {
+      for (const { n } of g.boxes) expect(open(g, n, 0)).toBe(g);
+      expect(openCycleMap(g, null)).toBe(g);
+      expect(open(g, 999, 1)).toBe(g);
+    }
+  });
+
+  it("grows the mark from its top-left corner to its open size, and holds growth to its ends", () => {
+    each((was, now, n, grown) => {
+      const a = at(was, n);
+      const b = at(now, n);
+      expect([b.left, b.top]).toEqual([a.left, a.top]);
+      expect(b.width).toBeCloseTo(a.width + (WIDE - a.width) * grown, 6);
+      expect(b.height).toBeCloseTo(a.height + (TALL - a.height) * grown, 6);
+    });
+    const g = planes[0]![1];
+    expect(open(g, 4, 1.2)).toEqual(open(g, 4, 1));
+    expect(open(g, 4, -0.2)).toBe(g);
+  });
+
+  it("never shrinks a mark that is already wider or taller than it opens to", () => {
+    const g = plane(EIGHT, "titled");
+    const box = at(openCycleMap(g, { n: 4, width: 100, height: 200, grown: 1 }), 4);
+    expect([box.width, box.height]).toEqual([196, 200]);
+  });
+
+  it("moves marks to the right and below by exactly the gain, and no other mark", () => {
+    each((was, now, n) => {
+      const a = at(was, n);
+      const dx = at(now, n).width - a.width;
+      const dy = at(now, n).height - a.height;
+      for (const before of was.boxes) {
+        if (before.n === n) continue;
+        const after = at(now, before.n);
+        expect(after.left).toBe(before.left + (before.left > a.left ? dx : 0));
+        expect(after.top).toBe(before.top + (before.top > a.top ? dy : 0));
+        expect([after.width, after.height]).toEqual([before.width, before.height]);
+      }
+      expect([now.width, now.height]).toEqual([was.width + dx, was.height + dy]);
+    });
+  });
+
+  it("overlaps no two marks at any growth, and keeps every one on the map", () => {
+    each((_was, now, _n, _grown, where) => {
+      const map = { left: 0, top: 0, width: now.width, height: now.height };
+      now.boxes.forEach((box, i) => {
+        expect(holds(map, box) ? "" : where).toBe("");
+        for (const other of now.boxes.slice(i + 1)) expect(overlap(box, other) ? where : "").toBe("");
+      });
+    });
+  });
+
+  it("frames a block's marks as closely as before, and no other mark", () => {
+    each((_was, now, _n, _grown, where) => {
+      for (const block of now.blocks) {
+        const members = now.boxes.filter((b) => block.members.includes(b.n));
+        const pad = CYCLE_MAP_MEASURES.full.blockPad;
+        expect(block.left).toBeCloseTo(Math.min(...members.map((b) => b.left)) - pad, 6);
+        expect(block.top).toBeCloseTo(Math.min(...members.map((b) => b.top)) - pad, 6);
+        expect(block.left + block.width).toBeCloseTo(Math.max(...members.map((b) => b.left + b.width)) + pad, 6);
+        expect(block.top + block.height).toBeCloseTo(Math.max(...members.map((b) => b.top + b.height)) + pad, 6);
+        for (const box of now.boxes) {
+          if (!block.members.includes(box.n)) expect(overlap(block, box) ? where : "").toBe("");
+        }
+      }
+    });
+  });
+
+  it("keeps every wire right-angled and running right, its ends on its marks and clear of the rest", () => {
+    each((_was, now, _n, _grown, where) => {
+      const endOf = (n: number, all: readonly number[]): Rect =>
+        all.length > 1 ? now.blocks.find((b) => b.members.includes(n))! : at(now, n);
+      for (const stroke of now.strokes) {
+        const from = endOf(stroke.from, stroke.fromAll);
+        const to = endOf(stroke.to, stroke.toAll);
+        const [sx, sy] = stroke.points[0]!;
+        const [ex, ey] = stroke.points[stroke.points.length - 1]!;
+        expect(sx).toBeCloseTo(from.left + from.width, 6);
+        expect(ex).toBeCloseTo(to.left - CYCLE_MAP_WIRE_GAP, 6);
+        expect(sy > from.top && sy < from.top + from.height ? "" : where).toBe("");
+        expect(ey > to.top && ey < to.top + to.height ? "" : where).toBe("");
+        for (const [i, [x, y]] of stroke.points.slice(0, -1).entries()) {
+          const [x2, y2] = stroke.points[i + 1]!;
+          expect((x === x2 || y === y2) && x2 >= x ? "" : where).toBe("");
+          const run = { left: x, top: Math.min(y, y2), width: x2 - x, height: Math.abs(y2 - y) };
+          for (const box of now.boxes) {
+            if (stroke.fromAll.includes(box.n) || stroke.toAll.includes(box.n)) continue;
+            expect(overlap(run, box) ? where : "").toBe("");
+          }
+        }
+      }
+    });
+  });
+
+  it("meets an opened mark where its wires met it closed, beside its disc", () => {
+    const g = plane(EIGHT, "titled");
+    const mid = at(g, 4).top + 22;
+    const now = open(g, 4, 1);
+    for (const s of now.strokes.filter((s) => s.from === 4)) expect(s.points[0]).toEqual([at(g, 4).left + WIDE, mid]);
+    for (const s of now.strokes.filter((s) => s.to === 4)) expect(s.points[s.points.length - 1]![1]).toBe(mid);
+  });
+
+  it("keeps an exit mark's room clear beside its tile", () => {
+    for (const [i, band] of folded.entries()) {
+      const g = planes.find(([name]) => name === `band ${i} of a folded chain`)![1];
+      for (const { n } of g.boxes) {
+        for (const grown of GROWTH) {
+          const now = open(g, n, grown);
+          for (const exit of band.exits.keys()) {
+            const tile = at(now, exit);
+            const room = { left: tile.left + tile.width, top: tile.top, width: CYCLE_MAP_EXIT_REACH, height: tile.height + 8 };
+            for (const box of now.boxes) if (box.n !== exit) expect(overlap(room, box)).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("opens a mark on a shelf by the same rule: its neighbours move by the gain, the heading stays, the frame holds them", () => {
+    for (const size of ["full", "titled"] as const) {
+      const pad = CYCLE_MAP_MEASURES[size].blockPad;
+      const shelf = cycleMapShelfGeometry([4, 5, 6, 7, 8], null, size, 2);
+      for (const { n } of shelf.boxes) {
+        expect(openCycleMapShelf(shelf, { n, width: WIDE, height: TALL, grown: 0 })).toBe(shelf);
+        for (const grown of GROWTH) {
+          const now = openCycleMapShelf(shelf, { n, width: WIDE, height: TALL, grown });
+          const a = at(shelf, n);
+          const dx = (WIDE - a.width) * grown;
+          const dy = (TALL - a.height) * grown;
+          for (const before of shelf.boxes) {
+            const after = at(now, before.n);
+            expect(after.left).toBe(before.left + (before.left > a.left ? dx : 0));
+            expect(after.top).toBe(before.top + (before.top > a.top ? dy : 0));
+            for (const other of now.boxes) if (other.n !== after.n) expect(overlap(after, other)).toBe(false);
+            expect(holds(now.frame, after)).toBe(true);
+          }
+          expect(now.head).toEqual(shelf.head);
+          expect([now.width, now.height]).toEqual([shelf.width + dx, shelf.height + dy]);
+          // The frame stands out by the same pad, and stays on the shelf.
+          const right = Math.max(...now.boxes.map((b) => b.left + b.width));
+          expect(now.frame.left + now.frame.width).toBeCloseTo(right + pad, 6);
+          expect(now.frame.left + now.frame.width).toBeLessThanOrEqual(now.width);
+          expect(now.frame.top + now.frame.height).toBeLessThanOrEqual(now.height);
+        }
+      }
+    }
+    const shelf = cycleMapShelfGeometry([4, 5], null, "titled", 2);
+    expect(openCycleMapShelf(shelf, { n: 9, width: WIDE, height: TALL, grown: 1 })).toBe(shelf);
+    expect(openCycleMapShelf(shelf, null)).toBe(shelf);
   });
 });

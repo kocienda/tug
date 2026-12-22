@@ -119,6 +119,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { openCitedSession } from "@/lib/session-open";
+import { requestCycleCard } from "@/lib/open-cycles-in-card";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
@@ -173,7 +174,6 @@ import {
 import {
   arcRowWaiting,
   ArcVerbsHost,
-  CycleEntryVerbs,
   PlanVerbRow,
   useArcJoinReading,
   useArcRowVerbs,
@@ -186,18 +186,15 @@ import {
   cycleWhenText,
   readCycle,
   type CycleRead,
-  type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
+import { useCycleHosting } from "@/components/arcs/cycle-hosting";
 import { CycleRailBody, CycleRailEmblem, CycleRailHeading, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import {
   CYCLE_ITSELF,
-  sendCycleComplete,
-  sendCycleDrop,
   sendCycleDropAll,
-  sendCycleShelve,
   sendCycleUncomplete,
   sendCycleUnshelve,
   useCycleDropRefusal,
@@ -205,11 +202,8 @@ import {
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { CLOSED_PAGE_SIZE, closedCyclePagesStore, useClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type { ClosedCycle, ClosedMore, ShelvedCycle } from "./arcs-projection";
-import { sendCycleProposal } from "@/lib/cycle-proposal";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
-import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
-import { dispatchCommand } from "@/command-dispatch";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
@@ -459,9 +453,10 @@ function ArcsCycle({
   read,
   ...surface
 }: Omit<React.ComponentProps<typeof CycleSurface>, "host" | "seen" | "onSeen">): React.ReactElement {
+  const doors = useCycleCardDoors({ id: read.id, name: read.name, dir: read.projectDir });
   const seen = useCycleSeen(read.id);
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(read.id, ids), [read.id]);
-  return <CycleSurface {...surface} read={read} host="rail" seen={seen} onSeen={markSeen} />;
+  return <CycleSurface {...surface} {...doors} read={read} host="rail" seen={seen} onSeen={markSeen} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -724,6 +719,22 @@ function SectionTitle({ slot, title, count }: { slot: string; title: string; cou
   );
 }
 
+/** Show in Card and Open in Card for one cycle: its full-size card, placed from the card this one follows. */
+function useCycleCardDoors(cycle: { id: string; name: string; dir: string }): {
+  onShowInCard: (key: string) => void;
+  onOpenInCard: () => void;
+} {
+  const followedCardId = useContext(FollowedCardContext);
+  const { id, name, dir } = cycle;
+  return useMemo(
+    () => ({
+      onShowInCard: (key) => requestCycleCard({ id, name, dir }, key, followedCardId),
+      onOpenInCard: () => requestCycleCard({ id, name, dir }, null, followedCardId),
+    }),
+    [id, name, dir, followedCardId],
+  );
+}
+
 /**
  * The head of the card's accordion: one section for each open cycle, and the
  * Arcs section, in the order the user set them down (`order`, which holds
@@ -731,7 +742,6 @@ function SectionTitle({ slot, title, count }: { slot: string; title: string; cou
  */
 function ArcsHead({
   cycles,
-  dirs,
   rows,
   port,
   order,
@@ -739,7 +749,6 @@ function ArcsHead({
   onMovePointerDown,
 }: {
   cycles: readonly CycleRead[];
-  dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
   port: ArcsOpenPort;
   order: readonly string[];
@@ -747,37 +756,7 @@ function ArcsHead({
   loose: React.ReactNode;
   onMovePointerDown: (section: string, event: React.PointerEvent<HTMLDivElement>) => void;
 }): React.ReactElement {
-  // Start opens a new Session card on the cycle's project with the ready
-  // entry's arc command in its prompt, unsent, on the deck's default model:
-  // the user reads it, changes the model if they want, and presses Return.
-  // The card is rung where it lands ([P04]), placed from the card this one
-  // follows when there is one.
-  const followedCardId = useContext(FollowedCardContext);
-  const start = useCallback(
-    (entry: CycleReadEntry, projectDir: string) => {
-      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
-        name: ARC_COMMAND,
-        args: arcCommandArgs(entryStatedArc(entry)),
-        ...(projectDir !== "" ? { projectDir } : {}),
-        ...(followedCardId !== null ? { originCardId: followedCardId } : {}),
-      });
-    },
-    [followedCardId],
-  );
-
-  // An open arc row's verbs: the ones the arc has as a loose row, from the
-  // row behind the entry's owner key.
-  const verbsOf = useCallback(
-    (entry: CycleReadEntry): React.ReactNode => {
-      const owner = entry.ownerId;
-      if (owner === undefined) return null;
-      const arc = rows.arcs.get(owner) ?? null;
-      const plan = rows.plans.get(owner) ?? null;
-      return arc !== null || plan !== null ? <CycleEntryVerbs arc={arc} plan={plan} /> : null;
-    },
-    [rows],
-  );
-
+  const hosting = useCycleHosting(rows);
   const bySection = useMemo(() => new Map(cycles.map((read) => [cycleSection(read.id), read])), [cycles]);
   return (
     <>
@@ -808,29 +787,7 @@ function ArcsHead({
             key={read.id}
             read={read}
             rail={hold}
-            verbs={verbsOf}
-            onOpenSession={openCitedSession}
-            onProposal={(letter, answer) => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
-            }}
-            onDrop={(item) => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleDrop(dir, read.id, item);
-            }}
-            onDropAll={() => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleDropAll(dir, read.id);
-            }}
-            onShelve={() => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleShelve(dir, read.id);
-            }}
-            onComplete={() => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleComplete(dir, read.id);
-            }}
-            onStart={(entry) => start(entry, read.projectDir || (dirs.get(read.id) ?? ""))}
+            {...hosting(read)}
           />
         );
       })}
@@ -980,7 +937,8 @@ function ArcsShelved({ shelved, open }: { shelved: readonly ShelvedCycle[]; open
 
 /**
  * A closed cycle, read-only, as every cycle on the card is drawn: its map and
- * a line for each arc pressed open, every atom live and no control. No Start,
+ * a line for each arc pressed open, every atom live and no control but Show
+ * in Card, which changes nothing of the cycle's. No Start,
  * Drop, Drop All, Shelve, proposal answer or arc verb is passed, so the cycle
  * draws none; a closed cycle is a record, and nothing undrops.
  */
@@ -1009,6 +967,7 @@ function ArcsClosedLedger({
   const seen = useCycleSeen(cycle.id);
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
   const arcsSender = cycleArcsSet(cycle.id);
+  const { onShowInCard } = useCycleCardDoors(cycle);
   return (
     <CycleRailBody
       read={read}
@@ -1016,6 +975,7 @@ function ArcsClosedLedger({
       seen={seen}
       onSeen={markSeen}
       onOpenSession={openCitedSession}
+      onShowInCard={onShowInCard}
       arcs={setOf(port.open, arcsSender)}
       arcsSender={arcsSender}
       onArcs={(next, subject) => port.applySet(arcsSender, next, subject)}
@@ -1032,7 +992,7 @@ function ArcsClosedLedger({
  * One closed cycle: a section whose header is its name, its project, how
  * much landed and when it closed, and whose content is the cycle's ledger.
  * The header's live parts are the cycle's name and a `…` menu holding the
- * map items and, on a Completed row, Move Back first: it clears the move and
+ * map items, Open in Card and, on a Completed row, Move Back first: it clears the move and
  * the cycle returns to the open cycles, where its band offers the move
  * again. A Dropped row has no Move Back, since nothing landed on it and it
  * would close again at once; it is reopened only by new work, and nothing
@@ -1050,6 +1010,7 @@ function ArcsClosedItem({
   const itemRef = useRef<HTMLDivElement | null>(null);
   const mapHidden = port.open.mapsHidden.includes(cycle.id);
   const refusal = useCycleDropRefusal(cycle.id, CYCLE_ITSELF);
+  const { onOpenInCard } = useCycleCardDoors(cycle);
   // A cycle with no height set shows its whole map.
   const whole = (port.open.mapHeights[cycle.id] ?? "whole") === "whole";
   // Whether the whole-map toggle would change what the map shows.
@@ -1090,9 +1051,11 @@ function ArcsClosedItem({
                 ...(slot === "completed" ? [{ id: "move-back", label: "Move Back" }, { type: "separator" } as const] : []),
                 { id: "map", label: mapHidden ? "Show Map" : "Hide Map" },
                 { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden || !mapRoom },
+                { id: "open-in-card", label: "Open in Card" },
               ]}
               onSelect={(id) => {
                 if (id === "move-back") sendCycleUncomplete(cycle.dir, cycle.id);
+                else if (id === "open-in-card") onOpenInCard();
                 else if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? "cap" : null, itemRef.current);
                 else port.applyMaps([cycle.id], !mapHidden, itemRef.current);
               }}
@@ -1358,7 +1321,6 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               >
                 <ArcsHead
                   cycles={projection.cycles}
-                  dirs={projection.dirs}
                   rows={projection.rows}
                   port={port}
                   order={movable}

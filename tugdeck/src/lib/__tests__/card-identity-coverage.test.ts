@@ -42,6 +42,7 @@ import { registerDevtoolsCard } from "@/components/devtools/devtools-card";
 import { registerJotsCard } from "@/components/jots/jots-card-registration";
 import { registerOverviewCard } from "@/components/overview/overview-card-registration";
 import { registerArcsCard } from "@/components/arcs/arcs-card-registration";
+import { registerCyclesCard } from "@/components/arcs/cycles-card-registration";
 import { registerCardsCard } from "@/components/cards/cards-card-registration";
 import { registerLayoutCard } from "@/components/layout/layout-card-registration";
 import { registerTextCard } from "@/components/tugways/cards/text-card-registration";
@@ -89,6 +90,7 @@ beforeAll(() => {
   registerDiffCard();
   registerCommitCard();
   registerHelpCard();
+  registerCyclesCard();
   registerGalleryCards();
   registerSpikeCards();
   registerFixtureCards();
@@ -167,6 +169,12 @@ const DECLARING: readonly DeclaringPin[] = [
     via: "the persisted bag's document, through the card's own coercion",
     bag: { doc: "glossary" },
     title: "Glossary",
+  },
+  {
+    componentId: "cycles",
+    via: "the persisted bag's scope, naming the cycles it is on",
+    bag: { scope: { all: false, held: [{ id: "3f9a1c2e", name: "Search", dir: "/w/repo" }] } },
+    title: "Search",
   },
   {
     componentId: "diff",

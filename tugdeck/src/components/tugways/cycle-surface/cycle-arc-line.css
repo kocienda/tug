@@ -341,7 +341,8 @@
 }
 
 /* The host's row fills what is left, so its own next step reaches the
-   trailing edge; beside Start it holds only the verbs that stand before it. */
+   trailing edge; beside Start or Show in Card it is only as wide as its verbs,
+   so the row stays one cluster. */
 .cycle-arc-verbs-host {
   flex: 1 1 auto;
   display: flex;
@@ -361,7 +362,12 @@
   margin-inline-end: auto;
 }
 
-.cycle-arc-verbs:has(> .cycle-arc-start) > .cycle-arc-verbs-host {
+.cycle-arc-show {
+  display: inline-flex;
+}
+
+.cycle-arc-verbs:has(> .cycle-arc-start) > .cycle-arc-verbs-host,
+.cycle-arc-verbs:has(> .cycle-arc-show) > .cycle-arc-verbs-host {
   flex: 0 1 auto;
 }
 
