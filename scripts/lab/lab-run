@@ -7,6 +7,10 @@
 #   --no-graphics            headless (no window)
 #   --dir=tug:/path/on/host  share a host folder into the guest (e.g. the Tug.app dmg)
 #
+# The clipboard is not shared: a guest echoes each copy made on this Mac back
+# as bare text, which strips the atoms from a copy made in the user's own Tug.
+# LAB_CLIPBOARD=1 shares it, for pasting into the guest by hand.
+#
 # LAB_ROOT (default /Volumes/Lab-A) is the lab disk; TART_HOME defaults to
 # $LAB_ROOT/tart.
 
@@ -24,4 +28,5 @@ vm_exists() {
 if ! vm_exists "$name"; then
   echo "no such run: $name (make one with: lab-new <base> $run)" >&2; exit 1
 fi
+[ "${LAB_CLIPBOARD:-0}" = 1 ] || set -- --no-clipboard "$@"
 exec tart run "$name" "$@"

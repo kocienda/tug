@@ -91,7 +91,7 @@ The first runs failed in three ways, and each shaped a step above.
 The app's stderr goes to `tests/app-test/logs/<test>.log` inside the guest.
 When a run fails before the deck loads, rerun with `--keep`, boot the clone
 under the `run-apptest-<os>-kept-<n>` name the run prints
-(`TART_HOME=/Volumes/Lab-A/tart tart run <that name> --no-graphics`), and
+(`TART_HOME=/Volumes/Lab-A/tart tart run <that name> --no-graphics --no-clipboard`), and
 read that log with `tart exec`. tugcast's panics are there, and nowhere else.
 
 ## The lab flag

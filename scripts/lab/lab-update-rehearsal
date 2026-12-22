@@ -153,7 +153,9 @@ scripts/lab/lab-new "$BASE" "$RUN" >/dev/null
 
 bash "$REPORT" lab-update-rehearsal 3 "boot"
 echo "==> booting $VM headless"
-tart run "$VM" --no-graphics --no-audio --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
+# No shared clipboard: a guest echoes each copy made on this Mac back as bare
+# text, which strips the atoms from a copy made in the user's own Tug.
+tart run "$VM" --no-graphics --no-audio --no-clipboard --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
 TART_PID=$!
 waited=0
 until tart exec "$VM" true >/dev/null 2>&1; do
