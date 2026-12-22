@@ -116,9 +116,12 @@ lab_webkit_platform() {
 # The guest gets the build as one archive because a tart shared folder does
 # not carry a framework's symlinks: copied out of the share they fail ("Too
 # many levels of symbolic links") and WebKit's page process cannot start. The
-# archive is remade whenever anything in the build is newer than it.
+# archive is remade whenever anything in the build is newer than it, and
+# `.links`, which every install touches, is not the build. Two guests may
+# share one platform's archive, so each writes a name of its own and moves it
+# into place.
 lab_fetch_webkit() {
-    local platform dir tar_dir
+    local platform dir tar_dir tmp
     platform="$(lab_webkit_platform "$1")" || return 1
     dir="$LAB_ROOT/cache/playwright/$platform"
     mkdir -p "$dir"
@@ -126,10 +129,11 @@ lab_fetch_webkit() {
         bunx playwright install webkit) >&2 || { echo "error: could not fetch WebKit for $platform" >&2; return 1; }
     tar_dir="$LAB_ROOT/cache/playwright-tar/$platform"
     mkdir -p "$tar_dir"
-    if [ ! -f "$tar_dir/webkit.tar" ] || [ -n "$(find "$dir" -newer "$tar_dir/webkit.tar" -print -quit)" ]; then
+    if [ ! -f "$tar_dir/webkit.tar" ] || [ -n "$(find "$dir" -mindepth 1 -name .links -prune -o -newer "$tar_dir/webkit.tar" -print -quit)" ]; then
         echo "==> archiving WebKit for $platform" >&2
-        if ! tar -cf "$tar_dir/webkit.tar.tmp" -C "$dir" . || ! mv "$tar_dir/webkit.tar.tmp" "$tar_dir/webkit.tar"; then
-            rm -f "$tar_dir/webkit.tar.tmp"
+        tmp="$(mktemp "$tar_dir/webkit.tar.XXXXXX")" || return 1
+        if ! tar -cf "$tmp" -C "$dir" . || ! mv "$tmp" "$tar_dir/webkit.tar"; then
+            rm -f "$tmp"
             echo "error: could not archive WebKit for $platform" >&2
             return 1
         fi

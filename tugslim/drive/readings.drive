@@ -1098,3 +1098,461 @@ menu Pair: remove 2, insert 0
 wait 0.7
 menu Remove the selected row
 wait 0.7
+
+# A text field (R38 to R41): the gallery's fields page beside the fields that
+# SLIM_READING_FIELDS adds (tugslim/reference/Fields.m). `first` reads "alpha
+# beta gamma" and is 200 wide, so 57 points left of its middle is inside its
+# first words. Each arrival is made with the keyboard on the table, which a
+# click on row 1 puts there. The two sides are set in different type, and the
+# native text starts 2 points further left on macOS 15, so each aim is at a
+# place that is beside the same letter in all of them, a point or more from
+# where it would be beside the next.
+
+[R38-click]
+title Click a field; click it again; from the list, double-click it; triple-click it; click the next field; click past the first's text
+page fields
+env SLIM_READING_FIELDS=1
+click first -57 0
+wait 0.7
+click first -38 0
+wait 0.7
+click row1
+wait 0.7
+click first -76 0 x2
+wait 0.7
+click row1
+wait 0.7
+click first -76 0 x3
+wait 0.7
+click second -60 0
+wait 0.7
+click first 80 0
+
+[R38-drag]
+title From the list, press in a field, drag along its text and release; press past its text and drag back over it
+page fields
+env SLIM_READING_FIELDS=1
+down first -69 0
+drag first -33 0
+up
+wait 0.7
+click row1
+wait 0.7
+down first 80 0
+drag first -57 0
+up
+
+[R38-tab]
+title Tab into a field and on; Shift-Tab back; type; Tab; an owner's selectText:, from the list and while edited
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+wait 0.3
+key tab
+wait 0.3
+key shift+tab
+wait 0.3
+key x
+key y
+key tab
+wait 0.3
+click row1
+menu Select first
+wait 0.3
+key right
+menu Select first
+wait 0.3
+menu End editing
+
+[R38-locked]
+title The read-only field: click it, double-click it; type; Right; Escape; Tab; from the list, drag along it, then click a row
+page fields
+env SLIM_READING_FIELDS=1
+click locked -57 0
+wait 0.7
+click locked -76 0 x2
+wait 0.7
+key x
+key right
+key escape
+wait 0.7
+key tab
+wait 0.3
+click row1
+wait 0.5
+down locked -68 0
+drag locked -40 0
+up
+wait 0.7
+key cmd+a
+key return
+wait 0.3
+click row1
+
+[R39-keys]
+title In a field, untouched: the arrows, Home, End, Page Down, with Shift, Option and Command; Return twice; Escape twice
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key right
+key left
+key up
+key down
+key home
+key end
+key pagedown
+key shift+left
+key opt+left
+key cmd+left
+key return
+wait 0.3
+key return
+wait 0.3
+key escape
+wait 0.3
+key escape
+
+[R39-typed]
+title After typing: Return; type and Escape twice; type and Tab; type and Shift-Tab; Return
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key x
+key return
+wait 0.3
+key y
+key escape
+wait 0.7
+key escape
+wait 0.7
+key z
+key tab
+wait 0.3
+key x
+key shift+tab
+wait 0.3
+key return
+
+# Shift-Tab with a caret and nothing typed, then with one letter typed just
+# before, a letter typed a while before, and two letters typed.
+[R39-backtab]
+title In the second field: Right, Shift-Tab; Tab, type a letter, Shift-Tab; click back, type, wait, Shift-Tab; click back, type two, Shift-Tab
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key tab
+key right
+key shift+tab
+wait 0.3
+key tab
+key x
+key shift+tab
+wait 0.5
+click row1
+click second 80 0
+key x
+wait 2
+key shift+tab
+wait 0.5
+click row1
+click second 80 0
+key x
+key y
+key shift+tab
+wait 0.5
+
+# A lab guest's own setting is on, so off is set here, with the window up;
+# `keyboard-navigation` has the setting put back after.
+[R39-order]
+title Keyboard navigation switched off; Tab seven times from the list, then Shift-Tab three times
+page fields
+keyboard-navigation
+env SLIM_READING_FIELDS=1
+navigation off
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key shift+tab
+key shift+tab
+key shift+tab
+
+[R39-order-kbd]
+title With Keyboard navigation on, Tab nine times from the list
+page fields
+keyboard-navigation
+env SLIM_READING_FIELDS=1
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+key tab
+
+[R40-click]
+title Edit a field and type; click the background; the button; a segment; then a row; edit again untouched and click a row
+page fields
+env SLIM_READING_FIELDS=1
+click first -57 0
+key x
+click background
+wait 0.5
+key y
+click button
+wait 0.5
+key z
+click segment1
+wait 0.5
+click row1
+wait 0.5
+click first -57 0
+wait 0.5
+click row1
+
+[R40-window]
+title Edit and type; another app and back; type; another window of the app and back; type; minimize and restore; type
+page fields
+env SLIM_READING_FIELDS=1
+other show
+click window
+click first -57 0
+key x
+click other
+wait 0.7
+click window
+wait 0.5
+key y
+menu New Window
+wait 0.5
+click window
+wait 0.5
+key z
+minimize
+restore
+key x
+
+[R40-disable]
+title Edit and type; the owner disables the field; type; Tab
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key x
+menu Disable first
+wait 0.5
+key y
+key tab
+
+# A slak part is neither hidden nor taken out, so these two are AppKit's alone.
+[R40-hide]
+title Edit and type; the owner hides the field; type; Tab
+sides native
+env SLIM_READING_FIELDS=1
+key tab
+key x
+menu Hide first
+wait 0.5
+key y
+key tab
+
+[R40-remove]
+title Edit and type; the owner removes the field; type; Tab
+sides native
+env SLIM_READING_FIELDS=1
+key tab
+key x
+menu Remove first
+wait 0.5
+key y
+key tab
+
+[R40-set]
+title Edit and type; the owner sets the field's string; type; click a row
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key x
+menu Set first
+wait 0.5
+key y
+click row1
+
+[R40-refuse]
+title Edit and type with the end refused: click a row; Tab; Return; click another field; then allowed, click a row
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key x
+menu Refuse the end
+click row1
+wait 0.5
+key tab
+wait 0.3
+key return
+wait 0.3
+click second
+wait 0.5
+menu Refuse the end
+click row1
+
+[R41-undo]
+title Type two letters, move, type one; Undo three times, Redo; type, end the edit, Undo; edit the next field, type, Undo twice
+page fields
+env SLIM_READING_FIELDS=1
+key tab
+key right
+key x
+key y
+key left
+key z
+key cmd+z
+key cmd+z
+key cmd+z
+key shift+cmd+z
+key x
+click row1
+wait 0.5
+key cmd+z
+wait 0.5
+click second -60 0
+key x
+key cmd+z
+key cmd+z
+
+[R41-long]
+title A long line: look; click it, Command-Right, look; type, end the edit, look; press in it, drag past its right edge and hold; Tab into it
+page fields
+env SLIM_READING_FIELDS=1
+menu Look
+click long -44 0
+wait 0.3
+key cmd+right
+wait 0.3
+menu Look
+key x
+click row1
+wait 0.5
+menu Look
+down long -26 0
+drag long 120 0
+wait 1
+up
+wait 0.3
+click second
+wait 0.3
+key tab
+wait 0.5
+# Off the fields, since slak's show the pointer over them.
+move background
+menu Look
+
+[R41-paste]
+title Paste text with line breaks and a tab over a selected field; Return; end the edit; look
+page fields
+env SLIM_READING_FIELDS=1
+menu Copy lines
+key tab
+menu Paste
+wait 0.5
+key return
+wait 0.3
+click row1
+wait 0.5
+menu Look
+
+[R41-compose]
+title In an empty field with a placeholder, a look after each: arrive; Option-E; E; Undo; Option-E, then click away
+page fields
+env SLIM_READING_FIELDS=1
+menu Look
+click empty -60 0
+wait 0.3
+menu Look
+key opt+e
+wait 0.3
+menu Look
+key e
+wait 0.3
+menu Look
+key cmd+z
+wait 0.3
+menu Look
+key opt+e
+wait 0.3
+click row1
+wait 0.5
+menu Look
+
+[R41-cursor]
+title The pointer across a field's left and top edges at rest, then while it is edited; then over the read-only field
+page fields
+env SLIM_READING_FIELDS=1
+move first -112 0
+move first -104 0
+move first -98 0
+move first -90 0
+move first 0 0
+move first 0 -8
+move first 0 -16
+wait 0.3
+click first -4 0
+move first -90 0
+move first -98 0
+move first -104 0
+move first -112 0
+wait 0.3
+move first 0 0
+move first 0 -8
+move first 0 -16
+wait 0.3
+move locked
+
+[R41-hold]
+title In the empty field: hold a letter down with no repeats, then 1; hold one with its repeats, then 1
+page fields
+env SLIM_READING_FIELDS=1
+click empty -60 0
+wait 0.5
+keydown o
+wait 1.5
+keyup o
+key 1
+wait 0.5
+hold e 1.5
+wait 0.3
+key 1
+
+# Slak's field has no context menu yet, so this one is AppKit's alone.
+[R41-menu]
+title Right-click a field at rest, Escape; right-click it edited, Escape; Control-click it, Escape
+sides native
+env SLIM_READING_FIELDS=1
+click first -57 0 right
+wait 0.7
+key escape
+wait 0.5
+click first -57 0 right
+wait 0.7
+key escape
+wait 0.5
+click first -57 0 ctrl
+wait 0.7
+key escape
+
+[R41-menu-refused]
+title With the menu refused by nil: right-click a field at rest; right-click it edited; Control-click it; type
+page fields
+env SLIM_READING_FIELDS=1
+menu Refuse the menu
+click first -57 0 right
+wait 0.7
+click first -57 0 right
+wait 0.7
+click first -57 0 ctrl
+wait 0.7
+key x

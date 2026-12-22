@@ -13,7 +13,10 @@
  * Pointer states are not drawn here: a state whose spec says `hover` or
  * `active` is drawn at rest, and the driver puts the real pointer on it
  * before it reads that state, because the deck draws those looks from
- * `:hover` and `:active` and nothing else.
+ * `:hover` and `:active` and nothing else. A field's focus is the same: it is
+ * drawn at rest, and the driver focuses it before it reads that state. Such a
+ * field is recorded empty, so what is judged is its box, and never the text
+ * and caret the browser's own editor would put in it.
  *
  * `window.__slimOracle.mounted` turns true once the one render has
  * committed, or `error` says why it did not.
@@ -28,6 +31,7 @@ import { applyTheme } from "./contexts/theme-provider";
 import { flushSync, installGestureScope } from "./lib/gesture-scope";
 import { TugBadge } from "./components/tugways/tug-badge";
 import { TugChip } from "./components/tugways/tug-chip";
+import { TugInput } from "./components/tugways/tug-input";
 import { TugListRow } from "./components/tugways/tug-list-row";
 import { TugPushButton } from "./components/tugways/tug-push-button";
 import { TugSegmentedControl } from "./components/tugways/tug-segmented-control";
@@ -40,7 +44,25 @@ type OracleSpec =
   | { c: "chip"; label: string }
   | { c: "badge"; label: string; emphasis: string; role: string; size: string; disabled: boolean }
   | { c: "list-row"; title: string; subtitle: string | null; variant: string; selected: boolean; pointer: string }
-  | { c: "segmented-control"; items: string[]; selected: number; hovered: number; size: string; disabled: boolean };
+  | { c: "segmented-control"; items: string[]; selected: number; hovered: number; size: string; disabled: boolean }
+  | {
+      c: "text-field";
+      value: string | null;
+      placeholder: string | null;
+      size: string;
+      validation: string;
+      pointer: string;
+      focused: boolean;
+      disabled: boolean;
+      readOnly: boolean;
+      border: boolean;
+      ghost: boolean;
+      inline: boolean;
+      /** The weight knob; 0 leaves it unset. */
+      weight: number;
+      /** The line of text a ghost or inline field stands in, lengths in points and its ink a token. */
+      line: { size: number; weight: number; lineHeight: number; tracking: number; ink: string } | null;
+    };
 
 /** One state slim drew: its name, its box in points, and what it is. */
 export interface OracleState {
@@ -131,9 +153,41 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
           animated={false}
         />
       );
+    case "text-field":
+      return (
+        <TugInput
+          defaultValue={spec.value ?? undefined}
+          placeholder={spec.placeholder ?? undefined}
+          size={spec.size as any}
+          validation={spec.validation as any}
+          disabled={spec.disabled}
+          readOnly={spec.readOnly}
+          showBorder={spec.border}
+          emphasis={spec.ghost ? "ghost" : "filled"}
+          layout={spec.inline ? "inline" : "block"}
+        />
+      );
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** What a state's wrapper gives the component from outside: a field's weight knob, and the line of text it stands in. */
+function surroundings(spec: OracleSpec): React.CSSProperties {
+  if (spec.c !== "text-field") return {};
+  const style: Record<string, string | number> = {};
+  if (spec.weight > 0) style["--tugx-input-weight"] = spec.weight;
+  if (spec.line !== null) {
+    style.fontSize = `${spec.line.size}px`;
+    style.fontWeight = spec.line.weight;
+    style.lineHeight = `${spec.line.lineHeight}px`;
+    style.letterSpacing = `${spec.line.tracking}px`;
+    style.color = `var(--${spec.line.ink})`;
+  }
+  return style as React.CSSProperties;
+}
+
+/** The components that fill their container's width, so their wrapper is slim's box wide. */
+const FILLS_WIDTH: ReadonlySet<OracleSpec["c"]> = new Set(["list-row", "text-field"]);
 
 /**
  * Every state, each at its box's top-left, on the page's ground. Each
@@ -151,7 +205,7 @@ function OraclePage({ record }: { record: OracleRecord }): React.ReactElement {
         <div
           key={state.name}
           data-oracle-state={state.name}
-          style={{ position: "absolute", display: "flex", alignItems: "flex-start", left: state.x, top: state.y, width: state.spec.c === "list-row" ? state.w : "max-content" }}
+          style={{ position: "absolute", display: "flex", alignItems: "flex-start", left: state.x, top: state.y, width: FILLS_WIDTH.has(state.spec.c) ? state.w : "max-content", ...surroundings(state.spec) }}
         >
           <OracleComponent spec={state.spec} width={state.w} />
         </div>

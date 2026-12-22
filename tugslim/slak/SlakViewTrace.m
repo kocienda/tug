@@ -138,6 +138,10 @@ static const char *yes_no(BOOL value) {
     CALL(@"viewDidMoveToSuperview superview=%s window=%s", slak_trace_place(self.superview),
          slak_trace_place(self.window));
     [super viewDidMoveToSuperview];
+}
+
+- (void)followScrollView {
+    [super followScrollView];
     [self watchScrollView];
 }
 

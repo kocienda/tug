@@ -8,6 +8,7 @@
  * since a list is one stop.
  */
 #import "SlakSurface.h"
+#import "SlakContainer.h"
 #import "SlakSurfaceRows.h"
 #import "slak_trace.h"
 
@@ -22,7 +23,7 @@ typedef struct {
     int row;
 } SlakElement;
 
-@interface SlakPart () {
+@interface SlakPart () <SlakEditHost> {
   @package
     /* A list's row keys (`SlakSurfaceRows.h`); empty for any other part. */
     slak_row_keys _rowKeys;
@@ -75,7 +76,38 @@ typedef struct {
 @property(nonatomic) int searchStop;
 @property(nonatomic) BOOL searchFailed;
 @property(nonatomic) double searchLast;
+/* What a field is drawn with; NULL for any other part. */
+@property(nonatomic) slim_ui *ui;
+/* A field's text as the edit under way began, or as its owner last set it,
+ * which is what it goes back to if the edit is dropped. */
+@property(nonatomic, copy) NSString *keptValue;
+/* Whether the editor shows text an input method is composing, which is not
+ * yet the field's and hides its placeholder all the same (R41-compose). */
+@property(nonatomic) BOOL composing;
+/* The list a row field stands in, and its place from a row's corner. */
+@property(nonatomic, weak, nullable) SlakPart *list;
+@property(nonatomic) slim_point rowOffset;
+/* The field's row taken as it is given, with nothing moved or drawn. */
+- (void)takeRow:(int)row;
+/* The field as it is drawn with `look`. Its strings live as long as the
+ * current autorelease pool. */
+- (slim_text_field)fieldAs:(SlakLook)look;
 @end
+
+@interface SlakSurface ()
+- (void)fieldChanged:(SlakPart *)field;
+- (void)field:(SlakPart *)field endedWith:(NSString *)text movement:(NSTextMovement)movement;
+- (void)fieldDisabled:(SlakPart *)field;
+- (BOOL)dropEditOf:(SlakPart *)field;
+- (void)field:(SlakPart *)field toRow:(int)row;
+- (void)textBoxesChanged;
+@end
+
+/* The first line of `text`, which is all a field of one line shows. */
+static NSString *first_line(NSString *text) {
+    NSRange end = [text rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet];
+    return end.location == NSNotFound ? text : [text substringToIndex:end.location];
+}
 
 NSNotificationName const SlakListSelectionIsChangingNotification = @"SlakListSelectionIsChangingNotification";
 NSNotificationName const SlakListSelectionDidChangeNotification = @"SlakListSelectionDidChangeNotification";
@@ -91,9 +123,186 @@ NSString *const SlakListKey = @"SlakList";
         _clickedRow = -1;
         _searchAnchor = -1;
         _owedPressRow = -1;
+        _row = -1;
+        _stringValue = @"";
     }
     return self;
 }
+
+#pragma mark - A field
+
+- (slim_text_field)fieldAs:(SlakLook)look {
+    slim_text_field f = _fieldLook;
+    f.value = first_line(_stringValue).UTF8String;
+    f.placeholder = _stringValue.length > 0 || _composing ? NULL : _placeholder.UTF8String;
+    f.pointer = look.pointer;
+    f.disabled = !look.enabled;
+    f.focused = f.edited = look.edited;
+    return f;
+}
+
+- (void)setStringValue:(NSString *)stringValue {
+    _stringValue = [stringValue copy] ?: @"";
+    _keptValue = _stringValue;
+    _composing = NO;
+    SlakSurface *surface = self.surface;
+    if (surface.editedField == self) {
+        [(SlakContainer *)surface.view.superview replaceEditedText:_stringValue];
+    }
+    [surface fieldChanged:self];
+}
+
+- (void)setEnabled:(BOOL)enabled {
+    if (enabled == _enabled) {
+        return;
+    }
+    _enabled = enabled;
+    if (_kind == SlakPartField) {
+        if (!enabled) {
+            [self.surface fieldDisabled:self];
+        }
+        [self.surface textBoxesChanged];
+    }
+}
+
+- (void)setPlaceholder:(NSString *)placeholder {
+    _placeholder = [placeholder copy];
+    [self.surface fieldChanged:self];
+}
+
+- (void)setFieldLook:(slim_text_field)fieldLook {
+    /* The surface says these, and two hold strings that are not kept. */
+    fieldLook.value = fieldLook.placeholder = NULL;
+    _fieldLook = fieldLook;
+    if (_kind == SlakPartField) {
+        [self.surface remeasure:self];
+    }
+}
+
+- (void)setFieldWidth:(float)fieldWidth {
+    if (fieldWidth != _fieldWidth) {
+        _fieldWidth = fieldWidth;
+        if (_kind == SlakPartField) {
+            [self.surface remeasure:self];
+        }
+    }
+}
+
+- (BOOL)editIsReadOnlyInSlakContainer:(SlakContainer *)container {
+    (void)container;
+    return _fieldLook.read_only;
+}
+
+- (slim_text_field_line)editLineInSlakContainer:(SlakContainer *)container {
+    (void)container;
+    SlakLook look = {.enabled = _enabled, .edited = true};
+    slim_text_field f = [self fieldAs:look];
+    return slim_text_field_line_at(_ui, _origin, _fieldWidth, &f);
+}
+
+- (SlakTextFeatures)editFeaturesInSlakContainer:(SlakContainer *)container {
+    (void)container;
+    SlakTextFeatures features = 0;
+    features |= _continuousSpellCheckingEnabled ? SlakTextContinuousSpellChecking : 0;
+    features |= _grammarCheckingEnabled ? SlakTextGrammarChecking : 0;
+    features |= _automaticSpellingCorrectionEnabled ? SlakTextSpellingCorrection : 0;
+    features |= _automaticQuoteSubstitutionEnabled ? SlakTextQuoteSubstitution : 0;
+    features |= _automaticDashSubstitutionEnabled ? SlakTextDashSubstitution : 0;
+    features |= _automaticTextReplacementEnabled ? SlakTextReplacement : 0;
+    features |= _automaticLinkDetectionEnabled ? SlakTextLinkDetection : 0;
+    features |= _automaticDataDetectionEnabled ? SlakTextDataDetection : 0;
+    features |= _smartInsertDeleteEnabled ? SlakTextSmartInsertDelete : 0;
+    features |= _automaticTextCompletionEnabled ? SlakTextCompletion : 0;
+    features |= _inlinePredictionEnabled ? SlakTextInlinePrediction : 0;
+    features |= _mathExpressionCompletionEnabled ? SlakTextMathCompletion : 0;
+    features |= _writingToolsEnabled ? SlakTextWritingTools : 0;
+    features |= _accentPopupEnabled ? SlakTextAccentPopup : 0;
+    return features;
+}
+
+- (CGRect)editBoxInSlakContainer:(SlakContainer *)container {
+    if (_list && _row < 0) {
+        return CGRectZero;
+    }
+    slim_rect clip = [self editLineInSlakContainer:container].clip;
+    return CGRectMake(clip.x, clip.y, clip.w, clip.h);
+}
+
+- (void)slakContainer:(SlakContainer *)container didChangeText:(NSString *)text undone:(BOOL)undone {
+    (void)container;
+    _stringValue = [text copy];
+    _composing = NO;
+    [self.surface fieldChanged:self];
+    id<SlakFieldDelegate> delegate = _fieldDelegate;
+    if (!undone && [delegate respondsToSelector:@selector(slakFieldDidChange:)]) {
+        [delegate slakFieldDidChange:self];
+    }
+}
+
+- (void)slakContainer:(SlakContainer *)container composedLeavingText:(BOOL)holdsText {
+    (void)container;
+    if (holdsText != _composing) {
+        _composing = holdsText;
+        [self.surface fieldChanged:self];
+    }
+}
+
+- (void)slakContainer:(SlakContainer *)container
+        didEndEditing:(NSString *)text
+             movement:(NSTextMovement)movement {
+    (void)container;
+    [self.surface field:self endedWith:text movement:movement];
+}
+
+- (BOOL)slakContainerShouldBeginEditing:(SlakContainer *)container {
+    id<SlakFieldDelegate> delegate = _fieldDelegate;
+    return ![delegate respondsToSelector:@selector(slakField:textShouldBeginEditing:)] ||
+           [delegate slakField:self textShouldBeginEditing:container.editor];
+}
+
+- (void)slakContainerDidBeginEditing:(SlakContainer *)container {
+    (void)container;
+    id<SlakFieldDelegate> delegate = _fieldDelegate;
+    if ([delegate respondsToSelector:@selector(slakFieldDidBeginEditing:)]) {
+        [delegate slakFieldDidBeginEditing:self];
+    }
+}
+
+- (BOOL)slakContainerShouldEndEditing:(SlakContainer *)container {
+    id<SlakFieldDelegate> delegate = _fieldDelegate;
+    return ![delegate respondsToSelector:@selector(slakField:textShouldEndEditing:)] ||
+           [delegate slakField:self textShouldEndEditing:container.editor];
+}
+
+- (BOOL)slakContainer:(SlakContainer *)container doCommandBySelector:(SEL)command {
+    id<SlakFieldDelegate> delegate = _fieldDelegate;
+    return [delegate respondsToSelector:@selector(slakField:textView:doCommandBySelector:)] &&
+           [delegate slakField:self textView:container.editor doCommandBySelector:command];
+}
+
+- (void)selectText:(id)sender {
+    (void)sender;
+    SlakSurface *surface = self.surface;
+    if (surface.editedField != self || [surface endEditing]) {
+        [surface beginEditing:self];
+    }
+}
+
+- (BOOL)abortEditing {
+    return [self.surface dropEditOf:self];
+}
+
+- (void)takeRow:(int)row {
+    _row = row;
+}
+
+- (void)setRow:(int)row {
+    if (_list && row != _row) {
+        [self.surface field:self toRow:row];
+    }
+}
+
+#pragma mark - A list
 
 - (void)dealloc {
     slak_row_keys_free(&_rowKeys);
@@ -222,7 +431,7 @@ NSString *const SlakListKey = @"SlakList";
 static bool looks_equal(SlakLook a, SlakLook b) {
     return a.pointer == b.pointer && a.enabled == b.enabled && a.on == b.on && a.selected == b.selected &&
            a.hovered == b.hovered && a.pressed == b.pressed && a.row == b.row &&
-           a.emphasized == b.emphasized;
+           a.emphasized == b.emphasized && a.edited == b.edited;
 }
 
 @implementation SlakSurface {
@@ -326,7 +535,8 @@ static bool looks_equal(SlakLook a, SlakLook b) {
                       .hovered = -1,
                       .pressed = -1,
                       .row = row,
-                      .emphasized = _lit.emphasized};
+                      .emphasized = _lit.emphasized,
+                      .edited = part == _editedField};
 }
 
 - (SlakPart *)newPart:(SlakPartKind)kind id:(slim_id)partId at:(slim_point)origin draw:(SlakPartDraw)draw {
@@ -402,11 +612,288 @@ static int element_count(SlakPart *part) {
     return part;
 }
 
+- (SlakPart *)addFieldWithId:(slim_id)partId
+                          at:(slim_point)origin
+                       width:(float)width
+                          ui:(slim_ui *)ui
+                        look:(slim_text_field)look {
+    SlakPart *part = [self newPart:SlakPartField id:partId at:origin draw:nil];
+    __weak SlakPart *weakPart = part;
+    part.draw = ^slim_rect(slim_display_list *list, slim_id itemId, slim_point at, SlakLook drawn) {
+      SlakPart *field = weakPart;
+      if (!field) {
+          return (slim_rect){at.x, at.y, 0, 0};
+      }
+      slim_text_field f = [field fieldAs:drawn];
+      return slim_text_field_draw(list, field.ui, itemId, at, field.fieldWidth, &f);
+    };
+    part.ui = ui;
+    /* Measured here once, and not by each setter. */
+    part.surface = nil;
+    part.fieldWidth = width;
+    part.fieldLook = look;
+    part.surface = self;
+    part.box = [self measure:part row:-1 at:origin];
+    [self append:part];
+    return part;
+}
+
+- (SlakPart *)addRowFieldWithId:(slim_id)partId
+                           list:(SlakPart *)list
+                         offset:(slim_point)offset
+                          width:(float)width
+                             ui:(slim_ui *)ui
+                           look:(slim_text_field)look {
+    NSAssert(list.kind == SlakPartList && list.surface == self, @"a row field stands in a list of its surface");
+    SlakPart *part = [self addFieldWithId:partId at:offset width:width ui:ui look:look];
+    part.list = list;
+    part.rowOffset = offset;
+    [self standField:part];
+    return part;
+}
+
+/* A field's text, placeholder or look changed: the item that draws it is
+ * drawn again if what it shows did. A field in a row is drawn by its row's,
+ * which the view holds only near what is seen. */
+- (void)fieldChanged:(SlakPart *)field {
+    if (_itemsStale) {
+        return;
+    }
+    SlakPart *list = field.list;
+    if (!list) {
+        [_view updateItem:field.partId];
+    } else if (field.row >= 0 && field.row < list.count) {
+        [_view updateItem:[self itemIdOfRow:field.row inList:list]];
+    }
+}
+
+/* Puts a row field where its row is, or nowhere: with no row it has no box
+ * for the pointer or the editor, and the keyboard it held is its list's. */
+- (void)standField:(SlakPart *)field {
+    SlakPart *list = field.list;
+    if (field.row >= 0 && field.row < list.count) {
+        slim_rect row = [self boxOf:list row:field.row];
+        field.origin = (slim_point){row.x + field.rowOffset.x, row.y + field.rowOffset.y};
+        field.box = [self measure:field row:-1 at:field.origin];
+    } else {
+        [field takeRow:-1];
+        field.box = (slim_rect){0, 0, 0, 0};
+        if (self.keyPart == field) {
+            [self moveToStop:(int)[_parts indexOfObject:list]];
+        }
+    }
+    [self textBoxesChanged];
+}
+
+- (void)standFieldsOf:(SlakPart *)list {
+    for (SlakPart *part in _parts) {
+        if (part.list == list) {
+            [self standField:part];
+        }
+    }
+}
+
+/* The row left is drawn without the field and the row taken with it, and an
+ * edit goes along, or ends when the field is in no row. */
+- (void)field:(SlakPart *)field toRow:(int)row {
+    if (row < 0 || row >= field.list.count) {
+        row = -1;
+    }
+    int was = field.row;
+    if (row == was) {
+        return;
+    }
+    [field takeRow:row];
+    [self standField:field];
+    if (!_itemsStale && was >= 0) {
+        [_view updateItem:[self itemIdOfRow:was inList:field.list]];
+    }
+    [self fieldChanged:field];
+    if (field == _editedField) {
+        /* Neither row need be one the view holds. */
+        [self.container placeEditorOver:0];
+    }
+    if (!_itemsStale) {
+        [self findHover];
+        [self refresh];
+    }
+}
+
+- (nullable SlakContainer *)container {
+    NSView *around = _view.superview;
+    return [around isKindOfClass:SlakContainer.class] ? (SlakContainer *)around : nil;
+}
+
+/* Whether the editor can stand in the part, by a press or its owner's word.
+ * A read-only field's text can be selected and copied, as a native one's, and
+ * Tab passes it by (R38-locked, R39-order). */
+static bool takes_editor(SlakPart *part) {
+    return part.kind == SlakPartField && part.enabled && (!part.list || part.row >= 0);
+}
+
+- (BOOL)beginEditing:(SlakPart *)field {
+    if (field.surface != self || !takes_editor(field)) {
+        return NO;
+    }
+    if (field == _editedField) {
+        return YES;
+    }
+    /* An edit before this one ends inside, and its field hears first. */
+    if (![self.container beginEditing:field.stringValue host:field]) {
+        return NO;
+    }
+    _editedField = field;
+    field.keptValue = field.stringValue;
+    [self moveToStop:(int)[_parts indexOfObject:field]];
+    [self refresh];
+    return YES;
+}
+
+- (BOOL)endEditing {
+    return !_editedField || [self.container endEditing];
+}
+
+/* The owner is told, then the field's action goes, then the keyboard moves
+ * on, in the native field's order; either may have given the keyboard
+ * elsewhere, begun another edit or taken the field out of its row.
+ *
+ * Return, Tab and Shift-Tab leave the keyboard with the view, and it goes
+ * where a native field sends it: Return back into the field with everything
+ * selected (R39-keys), and the Tabs on to the next stop or the last, in the
+ * view or past it (R39-typed). Any other end leaves the keyboard where what
+ * ended the edit put it. */
+- (void)field:(SlakPart *)field endedWith:(NSString *)text movement:(NSTextMovement)movement {
+    if (_editedField == field) {
+        _editedField = nil;
+    }
+    field.stringValue = text;
+    [self refresh];
+    id<SlakFieldDelegate> delegate = field.fieldDelegate;
+    if ([delegate respondsToSelector:@selector(slakField:didEndEditing:)]) {
+        [delegate slakField:field didEndEditing:movement];
+    }
+    [self send:field.action from:field row:-1];
+    if (_editedField || !_view.focused) {
+        return;
+    }
+    if (movement == NSTextMovementReturn) {
+        [self beginEditing:field];
+    } else if (movement == NSTextMovementTab || movement == NSTextMovementBacktab) {
+        BOOL backward = movement == NSTextMovementBacktab;
+        int from = _stop;
+        [_view stepKeyboardBackward:backward];
+        if (_view.focused && !_editedField && _stop == from) {
+            /* The window has no other key view: the walk comes round to this
+             * one, as it does to a lone field. */
+            [self slakView:_view focusEnteredBackward:backward byKeyboard:YES];
+        }
+    }
+}
+
+/* A field disabled under its edit drops it, text and all, and the keyboard is
+ * the window's (R40-disable). */
+- (void)fieldDisabled:(SlakPart *)field {
+    [self dropEditOf:field];
+}
+
+- (BOOL)dropEditOf:(SlakPart *)field {
+    if (field != _editedField) {
+        return NO;
+    }
+    _editedField = nil;
+    [self.container abortEditing];
+    field.stringValue = field.keptValue;
+    [self refresh];
+    return YES;
+}
+
+/* The window asks for the I-beam's rects again. */
+- (void)textBoxesChanged {
+    [_view.window invalidateCursorRectsForView:_view];
+}
+
+- (BOOL)slakView:(SlakView *)view editAt:(NSPoint)point event:(NSEvent *)event {
+    (void)view;
+    int segment;
+    SlakPart *field = [self partOfElement:[self elementAt:point segment:&segment]];
+    SlakContainer *container = self.container;
+    if (!field || !container || !takes_editor(field)) {
+        return NO;
+    }
+    _hoverSuspended = NO;
+    if (field != _editedField) {
+        if (![self beginEditing:field]) {
+            /* The edit before it would not end, and the click does nothing
+             * (R40-refuse). */
+            return YES;
+        }
+        /* A press on selected text would drag it: arriving by a click, the
+         * field has nothing selected but what the click makes (R38-click). */
+        [container.editor setSelectedRange:NSMakeRange(0, 0)];
+        _byKeyboard = NO;
+    }
+    [container pressEditor:event];
+    if ([self findHover]) {
+        [self refresh];
+    }
+    return YES;
+}
+
+/* A right click on a field at rest begins an edit with everything selected,
+ * and on one being edited leaves the edit as it stands, as a native field
+ * whose menu is refused does (R41-menu-refused). */
+- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point {
+    (void)view;
+    int segment;
+    SlakPart *field = [self partOfElement:[self elementAt:point segment:&segment]];
+    if (!field || field.kind != SlakPartField) {
+        return NO;
+    }
+    if (field != _editedField && [self beginEditing:field]) {
+        _byKeyboard = NO;
+        [self refresh];
+    }
+    return YES;
+}
+
+- (BOOL)slakView:(SlakView *)view clickTakesKeyboardAt:(NSPoint)point {
+    (void)view;
+    int segment;
+    SlakPart *part = [self partOfElement:[self elementAt:point segment:&segment]];
+    /* A field takes it as its edit begins, and not before. */
+    return part ? slak_click_takes_keyboard(stop_kind(part)) && part.kind != SlakPartField
+                : [self listBelow:point] != nil;
+}
+
+/* The native field's I-beam covers its text's area, which begins about 3
+ * points inside its edges, read-only or not (R41-cursor). A ghost has no edge
+ * to stand inside. */
+- (NSArray<NSValue *> *)slakViewTextBoxes:(SlakView *)view {
+    (void)view;
+    NSMutableArray<NSValue *> *boxes = [NSMutableArray array];
+    for (SlakPart *part in _parts) {
+        if (part.kind == SlakPartField && part.enabled) {
+            CGFloat in = part.fieldLook.ghost ? 0 : 3;
+            slim_rect b = part.box;
+            [boxes addObject:[NSValue valueWithRect:NSInsetRect(NSMakeRect(b.x, b.y, b.w, b.h), in, in)]];
+        }
+    }
+    return boxes;
+}
+
 - (void)remeasure:(SlakPart *)part {
     if (part.kind == SlakPartList) {
         return;
     }
+    if (part.list) {
+        [self standField:part];
+        [self fieldChanged:part];
+        return;
+    }
     part.box = [self measure:part row:-1 at:part.origin];
+    if (part.kind == SlakPartField) {
+        [self textBoxesChanged];
+    }
     _view.needsLayout = YES;
     if (_itemsStale) {
         return;
@@ -422,6 +909,11 @@ static int element_count(SlakPart *part) {
 }
 
 - (void)movePart:(SlakPart *)part to:(slim_point)origin {
+    if (part.list) {
+        part.rowOffset = origin;
+        [self remeasure:part];
+        return;
+    }
     float dx = origin.x - part.origin.x, dy = origin.y - part.origin.y;
     if (dx == 0 && dy == 0) {
         return;
@@ -429,6 +921,12 @@ static int element_count(SlakPart *part) {
     part.origin = origin;
     slim_rect b = part.box;
     part.box = (slim_rect){b.x + dx, b.y + dy, b.w, b.h};
+    if (part.kind == SlakPartField) {
+        [self textBoxesChanged];
+    }
+    if (part.kind == SlakPartList) {
+        [self standFieldsOf:part];
+    }
     if (_itemsStale) {
         return;
     }
@@ -461,8 +959,8 @@ static int element_count(SlakPart *part) {
  * 10 points unless told otherwise; so a surface whose view is what a scroll
  * view scrolls tells it its first list's row height. */
 - (void)takeLineScroll {
-    NSScrollView *scrollView = _view.enclosingScrollView;
-    if (!scrollView || scrollView.documentView != _view) {
+    NSScrollView *scrollView = _view.documentScrollView;
+    if (!scrollView) {
         return;
     }
     for (SlakPart *part in _parts) {
@@ -501,15 +999,21 @@ static int element_count(SlakPart *part) {
     return el.row < 0 ? part.partId : [self itemIdOfRow:el.row inList:part];
 }
 
-/* An element's item frame: its box with room around it. A row is flush
- * with its neighbours and casts nothing, so it takes no margin and the rows
- * tile without overlapping. */
+/* An element's item frame: its box with room around it, out to whole points,
+ * so its layer stands on the pixels its bitmap was drawn for: a label's box
+ * or a field in a line is a fraction of a point wide or tall, and a layer of
+ * that size would stretch its bitmap and blur it. A row is flush with its
+ * neighbours and casts nothing, so it takes no margin and the rows tile
+ * without overlapping. */
 - (CGRect)frameOf:(int)e {
     SlakElement el = [self element:e];
     SlakPart *part = _parts[(NSUInteger)el.part];
     slim_rect b = [self boxOf:part row:el.row];
-    float m = part.kind == SlakPartList ? 0 : _margin;
-    return CGRectMake(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m);
+    if (part.kind == SlakPartList) {
+        return CGRectMake(b.x, b.y, b.w, b.h);
+    }
+    float m = _margin;
+    return CGRectIntegral(CGRectMake(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m));
 }
 
 - (SlakLook)lookOf:(int)e {
@@ -542,8 +1046,9 @@ static int element_count(SlakPart *part) {
     return look;
 }
 
-/* An item for each part but a list, whose rows are row items made as they
- * come near what is seen, then the ring and the caret. A part's item draws
+/* An item for each part but a row field, which its row's item draws, and a
+ * list, whose rows are row items made as they come near what is seen, then
+ * the ring and the caret. A part's item draws
  * the part wherever its elements are numbered when it draws. */
 - (void)buildItems {
     NSMutableArray<SlakItem *> *items = [NSMutableArray arrayWithCapacity:_parts.count + 2];
@@ -551,7 +1056,7 @@ static int element_count(SlakPart *part) {
     __weak SlakSurface *weakSelf = self;
     for (NSUInteger p = 0; p < _parts.count; p++) {
         SlakPart *part = _parts[p];
-        if (part.kind == SlakPartList) {
+        if (part.kind == SlakPartList || part.list) {
             [_partItems addObject:NSNull.null];
             continue;
         }
@@ -634,6 +1139,15 @@ static int element_count(SlakPart *part) {
     }
     slim_point local = {origin.x - (float)frame.origin.x, origin.y - (float)frame.origin.y};
     part.draw(list, [self itemIdOf:e], local, [self lookOf:e]);
+    if (row < 0) {
+        return;
+    }
+    for (SlakPart *field in _parts) {
+        if (field.list == part && field.row == row) {
+            slim_point at = {field.rowOffset.x, field.rowOffset.y};
+            field.draw(list, field.partId, at, [self lookOf:field.element]);
+        }
+    }
 }
 
 - (void)refresh {
@@ -642,6 +1156,7 @@ static int element_count(SlakPart *part) {
     if (_itemsStale) {
         _itemsStale = NO;
         [self buildItems];
+        [self textBoxesChanged];
         for (NSUInteger p = 0; p < _parts.count; p++) {
             if (_parts[p].kind != SlakPartList) {
                 _partLooks[p] = [self lookOf:_parts[p].element];
@@ -660,7 +1175,11 @@ static int element_count(SlakPart *part) {
             SlakLook look = [self lookOf:part.element];
             if (!looks_equal(look, _partLooks[p])) {
                 _partLooks[p] = look;
-                [_view updateItem:part.partId];
+                if (part.list) {
+                    [self fieldChanged:part];
+                } else {
+                    [_view updateItem:part.partId];
+                }
             }
         }
         for (SlakRowEntry *entry in _rows.allValues) {
@@ -698,13 +1217,14 @@ static int element_count(SlakPart *part) {
  * there and the view holds the keyboard, and takes it away otherwise: a
  * ring round a control, round its marked segment on a segmented control,
  * and a caret on a list's cursor row. With nothing selected the caret
- * stands on the first row, where Down will land. */
+ * stands on the first row, where Down will land. A field being edited has a
+ * caret of its own and no mark beside it. */
 - (void)placeMarks {
     SlakItem *ring = _ringItem;
     SlakItem *caret = _caretItem;
     CGRect ringFrame = CGRectZero, caretFrame = CGRectZero;
     SlakPart *part = self.keyPart;
-    if (part && part.enabled && _byKeyboard && _lit.keyboard) {
+    if (part && part.enabled && part != _editedField && _byKeyboard && _lit.keyboard) {
         if (part.kind == SlakPartList) {
             int cursor = part.selected >= 0 ? part.selected : 0;
             slim_rect r = slak_focus_caret_rect([self boxOf:part row:cursor]);
@@ -757,6 +1277,10 @@ static int element_count(SlakPart *part) {
 }
 
 #pragma mark - The pointer
+
+static slak_stop_kind stop_kind(SlakPart *part) {
+    return part.kind == SlakPartList ? SLAK_STOP_LIST : part.kind == SlakPartField ? SLAK_STOP_FIELD : SLAK_STOP_CONTROL;
+}
 
 /* The element under `point`, and the segment under it on a segmented
  * control, or -1. A shown part and a disabled part take no pointer. */
@@ -856,7 +1380,7 @@ static int element_count(SlakPart *part) {
             /* A click takes the keyboard to a list, as a table becomes first
              * responder; on a control it leaves the keyboard where it was,
              * as the native controls do (R30). */
-            if (slak_click_takes_keyboard(part.kind == SlakPartList ? SLAK_STOP_LIST : SLAK_STOP_CONTROL)) {
+            if (part.kind != SlakPartField && slak_click_takes_keyboard(stop_kind(part))) {
                 [self moveToStop:[self element:hit].part];
                 _byKeyboard = NO;
             }
@@ -1019,6 +1543,7 @@ static int element_count(SlakPart *part) {
     case SlakPartMomentary:
         break;
     case SlakPartShown:
+    case SlakPartField:
         return;
     }
     [self refresh];
@@ -1250,18 +1775,18 @@ static bool search_takes_row(int row, void *ctx) {
 
 #pragma mark - The keyboard
 
-/* Which parts are stops Tab reaches now: a list always, a control only
- * while macOS's Keyboard navigation is on, and never a shown or disabled
- * part. Read at each Tab, as the setting has no notification. */
+/* Which parts are stops Tab reaches now: a list always, a field that can be
+ * edited always, a control only while macOS's Keyboard navigation is on, and
+ * never a shown or disabled part. Read at each Tab, as the setting has no
+ * notification. */
 - (bool *)reachable {
     int n = (int)_parts.count;
     bool *reachable = malloc(sizeof *reachable * (size_t)(n > 0 ? n : 1));
     BOOL access = _view.fullKeyboardAccess;
     for (int i = 0; i < n; i++) {
         SlakPart *part = _parts[(NSUInteger)i];
-        reachable[i] = part.kind != SlakPartShown && part.enabled &&
-                       slak_stop_reachable(part.kind == SlakPartList ? SLAK_STOP_LIST : SLAK_STOP_CONTROL,
-                                           access);
+        reachable[i] = part.kind != SlakPartShown && part.enabled && slak_stop_reachable(stop_kind(part), access) &&
+                       (part.kind != SlakPartField || (takes_editor(part) && !part.fieldLook.read_only && self.container));
     }
     return reachable;
 }
@@ -1312,15 +1837,24 @@ static bool search_takes_row(int row, void *ctx) {
     (void)view;
     _byKeyboard = byKeyboard;
     if (byKeyboard) {
-        [self moveToStop:[self stepFrom:-1 backward:backward]];
+        [self arriveAtStop:[self stepFrom:-1 backward:backward]];
     }
     [self refresh];
+}
+
+/* The keyboard comes to part `stop` by a key, and into its text if it is a
+ * field, everything selected (R38-tab). */
+- (void)arriveAtStop:(int)stop {
+    [self moveToStop:stop];
+    if (self.keyPart.kind == SlakPartField) {
+        [self beginEditing:self.keyPart];
+    }
 }
 
 - (void)slakViewOpenedOnIt:(SlakView *)view {
     (void)view;
     if (_stop < 0) {
-        [self moveToStop:[self stepFrom:-1 backward:NO]];
+        [self arriveAtStop:[self stepFrom:-1 backward:NO]];
         _byKeyboard = NO;
         [self refresh];
     }
@@ -1337,8 +1871,8 @@ static bool search_takes_row(int row, void *ctx) {
     if (next < 0) {
         return NO;
     }
-    [self moveToStop:next];
     _byKeyboard = YES;
+    [self arriveAtStop:next];
     [self refresh];
     return YES;
 }
@@ -1364,8 +1898,7 @@ static bool search_takes_row(int row, void *ctx) {
  * scroll view scrolls, by the view's own `scrollRectToVisible:`, so the
  * clip view and its notifications see the move as they see any other. */
 - (void)reveal:(SlakPart *)part row:(int)row {
-    NSScrollView *scrollView = _view.enclosingScrollView;
-    if (!scrollView || scrollView.documentView != _view || row < 0) {
+    if (!_view.documentScrollView || row < 0) {
         return;
     }
     slim_rect r = [self boxOf:part row:row];
@@ -1383,8 +1916,13 @@ static bool search_takes_row(int row, void *ctx) {
     if (_stop < 0) {
         /* The view holds the keyboard and no part does yet, as when the
          * window made it first responder: the key goes to the first stop,
-         * as a table made first responder answers its arrows. */
-        [self moveToStop:[self stepFrom:-1 backward:NO]];
+         * as a table made first responder answers its arrows. A field is not
+         * begun by a command. */
+        int first = [self stepFrom:-1 backward:NO];
+        if (first >= 0 && _parts[(NSUInteger)first].kind == SlakPartField) {
+            return NO;
+        }
+        [self moveToStop:first];
     }
     SlakPart *part = self.keyPart;
     if (!part || !part.enabled) {
@@ -1437,6 +1975,7 @@ static bool search_takes_row(int row, void *ctx) {
         }
         break;
     case SlakPartShown:
+    case SlakPartField:
         return NO;
     }
     _byKeyboard = YES;
@@ -1526,7 +2065,13 @@ static bool search_takes_row(int row, void *ctx) {
     for (int row = 0; row < n; row++) {
         [self askHeightOfRow:row inList:list];
     }
-    /* Every row is new: none of the old rows' layers stands for one. */
+    /* Every row is new: no field stands in one, and none of the old rows'
+     * layers stands for one. */
+    for (SlakPart *part in _parts) {
+        if (part.list == list) {
+            [part takeRow:-1];
+        }
+    }
     for (SlakRowEntry *entry in _rows.allValues) {
         if (entry.list == list && entry.row >= 0) {
             entry.reloaded = YES;
@@ -1582,10 +2127,16 @@ static bool search_takes_row(int row, void *ctx) {
         slak_row_heights_move(rh, a, b);
         [self askHeightOfRow:b inList:list];
     }
-    /* The rows the view holds follow theirs, a removed one to -1. */
+    /* The rows the view holds follow theirs, a removed one to -1, and so does
+     * a field standing in one. */
     for (SlakRowEntry *entry in _rows.allValues) {
         if (entry.list == list && entry.row >= 0) {
             entry.row = slak_row_index_after(change, a, b, entry.row);
+        }
+    }
+    for (SlakPart *part in _parts) {
+        if (part.list == list && part.row >= 0) {
+            [part takeRow:slak_row_index_after(change, a, b, part.row)];
         }
     }
     if (*pressRow >= 0) {
@@ -1810,6 +2361,7 @@ static bool search_takes_row(int row, void *ctx) {
         e += element_count(part);
     }
     _elementCount = e;
+    [self standFieldsOf:list];
     if (pressedPart >= 0) {
         /* A press follows its part, and a press on this list its row: the
          * row the change carried it to, or the nearest that is left. */
@@ -1853,6 +2405,11 @@ static bool search_takes_row(int row, void *ctx) {
         }
     }
     [self refresh];
+    if (_editedField.list == list && _editedField.row < 0) {
+        /* The rows are not placed until the next layout, and the row edited
+         * is gone now. */
+        [self.container placeEditorOver:0];
+    }
 }
 
 #pragma mark - Rows near what is seen

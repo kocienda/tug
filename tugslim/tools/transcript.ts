@@ -31,6 +31,11 @@
  *   transcript.ts compare <section> <slak.log>       the replay against .expected
  *   transcript.ts lab <Rn>...                        each system's native log against its slak log
  *
+ * A text field's readings (R38 to R41) are read a step at a time instead:
+ * each press, key and menu item, what the delegate was asked and told and
+ * the owner sent in it, in order, and then where it left the edit, the
+ * values and the cursor (`fieldFacts`).
+ *
  * `lab` compares loosely: the gallery's rows are taller than the table's, so
  * which rows stand at the view's edge differs, and the census, the rows
  * made and dropped below the first three, and the model's echo are left
@@ -125,6 +130,129 @@ function fact(line: string): string | null {
         return `animate ${on} ${m[3]} ${m[4]}s curve=${m[5]}`;
     }
     return null;
+}
+
+/* A field's line as a fact in the step it happened in, or null. */
+function fieldFact(line: string): string | null {
+    let m: RegExpMatchArray | null;
+    if ((m = line.match(/^delegate (\w+) (?:control|slakField):textShouldBeginEditing: -> (\w+)$/))) {
+        return `  ${m[1]} should-begin -> ${m[2]}`;
+    }
+    if ((m = line.match(/^delegate (\w+) (?:controlText|slakField)Did(BeginEditing|Change):$/))) {
+        return `  ${m[1]} ${m[2] === "Change" ? "did-change" : "did-begin"}`;
+    }
+    if ((m = line.match(/^delegate (\w+) (?:control|slakField):textShouldEndEditing: (text='.*' -> \w+)$/))) {
+        return `  ${m[1]} should-end ${m[2]}`;
+    }
+    if ((m = line.match(/^delegate (\w+) (?:controlTextDidEndEditing:|slakField:didEndEditing:) movement=(\w+)$/))) {
+        return `  ${m[1]} did-end ${m[2]}`;
+    }
+    if ((m = line.match(/^delegate (\w+) (?:control|slakField):textView:doCommandBySelector: (\S+ -> \w+)$/))) {
+        return `  ${m[1]} command ${m[2]}`;
+    }
+    if ((m = line.match(/^action owner (field|button|segments|switch)Action: sender=(\w+)/))) {
+        return `  ${m[1]} action of ${m[2]}`;
+    }
+    if (/^note contextmenu NSMenuDidBeginTrackingNotification /.test(line)) {
+        return "  a context menu opens";
+    }
+    const shared = fact(line);
+    return shared && /^(should-|is-changing|did-change|action|double-action)/.test(shared) ? `  list ${shared}` : null;
+}
+
+/* Which step a line begins, or null for one inside a step. A held key's
+ * repeats are its first press's. */
+function fieldStep(line: string): string | null {
+    let m: RegExpMatchArray | null;
+    if ((m = line.match(/^event \w+ (left|right)MouseDown .*\bclicks=(\d+)/))) {
+        return `${m[1]} press ${m[2]}`;
+    }
+    if ((m = line.match(/^event \w+ keyDown code=(\d+) char=(\S+) repeat=0 mods=(\S+)$/))) {
+        return `key ${m[1]} ${m[2]} ${m[3]}`;
+    }
+    if ((m = line.match(/^call menu (.+)$/))) {
+        return `menu ${m[1]}`;
+    }
+    return null;
+}
+
+/* The log less every cursor shape that was gone, or gone back, in 150 ms. */
+function heldCursors(text: string): string {
+    const lines = text.split("\n");
+    const at = lines.flatMap((l, i) => (/ state cursor /.test(l) ? [{ i, t: Number(l.trim().split(/\s+/)[0]), shape: l.match(/cursor (\w+)/)?.[1] }] : []));
+    const drop = new Set<number>();
+    let shown: string | undefined;
+    at.forEach((c, n) => {
+        if ((n + 1 < at.length && at[n + 1].t - c.t < 150) || c.shape === shown) {
+            drop.add(c.i);
+        } else {
+            shown = c.shape;
+        }
+    });
+    return lines.filter((_, i) => !drop.has(i)).join("\n");
+}
+
+/* A text field's log, a step at a time. What an instant of a step looked
+ * like is the sampler's luck, so of its samples only the last is kept. The
+ * column a line is scrolled to is the font's, and is left as scrolled or not
+ * (a native clip rests a few points in); the cursor turns wherever the
+ * pointer crosses a field on its way, so only a reading of it keeps it, and
+ * only a shape that held 150 ms; a look is what kind of ink there is, and
+ * whether a field at rest shows what it first did. The last step is the
+ * driver closing the window. */
+export function fieldFacts(text: string, cursors = false): string[] {
+    const steps: { head: string; facts: string[]; edit: string; values: string }[] = [];
+    let edit = "", values = "", edited = "none";
+    for (const raw of (cursors ? heldCursors(text) : text).split("\n")) {
+        const line = raw.replace(/^\s*[0-9.]+\s+/, "");
+        const head = fieldStep(line);
+        if (head) {
+            steps.push({ head, facts: [], edit, values });
+            continue;
+        }
+        const step = steps[steps.length - 1];
+        let m: RegExpMatchArray | null;
+        if ((m = line.match(/^state fields (editing=(\w+).*)$/))) {
+            edited = m[2];
+            edit = `  ${m[1].replace(/ typing=\w+/, "").replace(/ clipX=(\S+)/, (_, x) => (Number(x) > 6 ? " scrolled" : ""))}`;
+        } else if ((m = line.match(/^state fields values (.*)$/))) {
+            values = `  ${m[1]}`;
+        } else if (step && cursors && (m = line.match(/^state cursor (\w+)/))) {
+            step.facts.push(`  cursor ${m[1]}`);
+        } else if (step && (m = line.match(/^look (\w+) (\w+) sig=\w+ ink=(-?[\d.]+)\.\.(-?[\d.]+)$/))) {
+            const width = Number(m[4]) - Number(m[3]);
+            const ink = Number(m[3]) < 0 ? "nothing" : width < 12 ? "a letter" : "text";
+            step.facts.push(`  look ${m[1]} ${ink}${m[1] === edited ? "" : ` ${m[2]}`}`);
+        } else if (step) {
+            const f = fieldFact(line);
+            if (f) {
+                step.facts.push(f);
+            }
+        }
+        if (step) {
+            step.edit = edit;
+            step.values = values;
+        }
+    }
+    const facts: string[] = [];
+    let lastEdit = "", lastValues = "";
+    for (const step of steps.slice(0, -1)) {
+        facts.push(step.head, ...step.facts);
+        if (step.edit !== lastEdit) {
+            facts.push((lastEdit = step.edit));
+        }
+        if (step.values !== lastValues) {
+            facts.push((lastValues = step.values));
+        }
+    }
+    return facts;
+}
+
+const isFieldLog = (text: string) => /^\s*[0-9.]+ +state fields /m.test(text);
+
+/* One side of a lab take, as the two sides are compared. */
+function labSide(section: string, text: string): string[] {
+    return isFieldLog(text) ? fieldFacts(text, section === "R41-cursor") : settled(loose(normalize(text)));
 }
 
 export function normalize(text: string): string[] {
@@ -313,8 +441,8 @@ function lab(names: string[]): number {
                     console.log(`native-only ${system} ${section}`);
                     continue;
                 }
-                const a = settled(loose(normalize(readFileSync(join(dir, `${section}-native.log`), "utf8"))));
-                const b = settled(loose(normalize(readFileSync(slak, "utf8"))));
+                const a = labSide(section, readFileSync(join(dir, `${section}-native.log`), "utf8"));
+                const b = labSide(section, readFileSync(slak, "utf8"));
                 const d = diff(`${section} AppKit ${system}`, a, `${section} slak ${system}`, b);
                 if (d === null) {
                     console.log(`agrees  ${system} ${section}  ${a.length} facts`);
@@ -332,7 +460,8 @@ function lab(names: string[]): number {
 if (import.meta.main) {
     const [verb, ...rest] = process.argv.slice(2);
     if (verb === "normalize" && rest.length === 1) {
-        console.log(normalize(readFileSync(rest[0], "utf8")).join("\n"));
+        const text = readFileSync(rest[0], "utf8");
+        console.log((isFieldLog(text) ? fieldFacts(text) : normalize(text)).join("\n"));
     } else if (verb === "freeze" && rest.length > 0) {
         process.exit(freeze(rest));
     } else if (verb === "compare" && rest.length === 2) {

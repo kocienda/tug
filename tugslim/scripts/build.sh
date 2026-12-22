@@ -105,7 +105,7 @@ objects gallery "$SLIM"/gallery/*.c "$SLIM"/gallery/*.m
 "${CC[@]}" -target "$TARGET" "${BUILT[@]}" "$OUT/libtugslim.a" "${FRAMEWORKS[@]}" \
     -o "$OUT/tugslim-gallery"
 
-objects tests "$SLIM"/tests/*.c "$SLIM"/tests/*.m "$SLIM"/gallery/pages.c "$SLIM"/gallery/live.m "$SLIM"/gallery/scroll.m "$SLIM"/gallery/scroll_changes.m "$SLIM"/gallery/status.m
+objects tests "$SLIM"/tests/*.c "$SLIM"/tests/*.m "$SLIM"/gallery/pages.c "$SLIM"/gallery/live.m "$SLIM"/gallery/fields.m "$SLIM"/gallery/scroll.m "$SLIM"/gallery/scroll_changes.m "$SLIM"/gallery/status.m
 "${CC[@]}" -target "$TARGET" "${BUILT[@]}" "$OUT/libtugslim.a" "${FRAMEWORKS[@]}" \
     -o "$OUT/tugslim-tests"
 

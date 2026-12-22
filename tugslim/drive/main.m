@@ -45,7 +45,7 @@
  * section opens with directives and then lists its steps:
  *
  *   title <text>              the gesture, shown in the window's title
- *   page live|scroll          the slak page (default live)
+ *   page live|scroll|fields   the slak page (default live)
  *   sides native legacy slak  which windows to open (default native slak);
  *                             `legacy` is the reference with --legacy-scroll
  *   other-window              the slak window opens with a second beside it
@@ -428,7 +428,7 @@ static const struct {
     {"d", 2},        {"f", 3},      {"h", 4},       {"g", 5},       {"z", 6},        {"x", 7},          {"c", 8},
     {"v", 9},        {"b", 11},     {"q", 12},      {"w", 13},      {"e", 14},       {"r", 15},         {"y", 16},
     {"t", 17},       {"o", 31},     {"u", 32},      {"i", 34},      {"p", 35},       {"l", 37},         {"j", 38},
-    {"k", 40},       {"n", 45},     {"m", 46},
+    {"k", 40},       {"n", 45},     {"m", 46},       {"1", 18},
 };
 
 static const struct {
@@ -483,10 +483,16 @@ static void post_key(CGKeyCode code, BOOL down, CGEventFlags flags, BOOL repeat)
      * Function (Globe) flag, which a keyboard sets only on the arrows, the
      * page and function keys (codes 96 and up). On a letter it makes a Globe
      * shortcut: on macOS 26 a `d` so posted started dictation and never
-     * reached the list (R29). */
+     * reached the list (R29). They can carry the numeric-pad flag too, which
+     * a keyboard sets on the arrows and the keypad (65 to 92): with it a
+     * Shift-Tab matched no key binding, and typed a tab into the field it
+     * should have left (R39). */
     CGEventFlags inherited = CGEventGetFlags(event);
     if (code < 96) {
         inherited &= ~(CGEventFlags)kCGEventFlagMaskSecondaryFn;
+        if (code < 65 || code > 92) {
+            inherited &= ~(CGEventFlags)kCGEventFlagMaskNumericPad;
+        }
     }
     CGEventSetFlags(event, inherited | flags);
     if (repeat) {

@@ -138,3 +138,8 @@ const char *slim_role_name(slim_role role) {
     static const char *const names[] = {"accent", "action", "agent", "data", "danger"};
     return (unsigned)role < 5 ? names[role] : "action";
 }
+
+const char *slim_validation_name(slim_validation validation) {
+    static const char *const names[] = {"default", "invalid", "valid", "warning"};
+    return (unsigned)validation < 4 ? names[validation] : "default";
+}

@@ -153,6 +153,29 @@ static const char *spec_segmented(char *out, size_t n, const slim_segmented_cont
     return out;
 }
 
+/* `ink` is the token the line's ink was read from: the web side paints with
+ * the token, not the colour. The line is written only for a field that reads
+ * one. */
+static const char *spec_text_field(char *out, size_t n, const slim_text_field *f, const char *ink) {
+    char value[96], placeholder[64], line[160] = "null";
+    if (f->ghost || f->in_line) {
+        snprintf(line, sizeof(line),
+                 "{\"size\":%g,\"weight\":%d,\"lineHeight\":%g,\"tracking\":%g,\"ink\":\"%s\"}",
+                 (double)f->line.size, f->line.weight, (double)f->line.line_height,
+                 (double)f->line.tracking, ink);
+    }
+    snprintf(out, n,
+             "{\"c\":\"text-field\",\"value\":%s,\"placeholder\":%s,\"size\":\"%s\","
+             "\"validation\":\"%s\",\"pointer\":\"%s\",\"focused\":%s,\"disabled\":%s,"
+             "\"readOnly\":%s,\"border\":%s,\"ghost\":%s,\"inline\":%s,\"weight\":%d,\"line\":%s}",
+             json_text(value, sizeof(value), f->value),
+             json_text(placeholder, sizeof(placeholder), f->placeholder), slim_size_name(f->size),
+             slim_validation_name(f->validation), pointer_name(f->pointer), json_bool(f->focused),
+             json_bool(f->disabled), json_bool(f->read_only), json_bool(!f->borderless),
+             json_bool(f->ghost), json_bool(f->in_line), f->weight, line);
+    return out;
+}
+
 /* ---- pipelines ------------------------------------------------------------ */
 
 static void build_pipelines(slim_display_list *list, slim_ui *ui, float width, float height,
@@ -553,6 +576,86 @@ static void build_segmented_control(slim_display_list *list, slim_ui *ui, float 
     }
 }
 
+/* ---- text-field ----------------------------------------------------------- */
+
+/* A focused field is drawn empty: what the editor puts in the box, its text,
+ * selection and caret, is not the look's, and the pixel oracle judges the box
+ * without them. */
+static void build_text_field(slim_display_list *list, slim_ui *ui, float width, float height,
+                             slim_page_states *marks) {
+    (void)width;
+    (void)height;
+    static const char *const ink = "tug7-element-global-text-normal-default-rest";
+    static const float kField = 128;
+    slim_id page = slim_id_child(slim_id_root(), "text-field");
+    const slim_type_line line = {
+        .size = 14,
+        .weight = 500,
+        .line_height = 14 * 1.4f,
+        .tracking = 0.14f,
+        .ink = slim_token_color(ui->theme, ink, slim_rgba(1, 0, 1, 1)),
+    };
+    enum { REST, HOVER, FOCUS, DISABLED, READ_ONLY, READ_ONLY_FOCUS, PLACEHOLDER, STATES };
+    static const char *const names[STATES] = {"rest",      "hover",           "focus",      "disabled",
+                                              "read-only", "read-only-focus", "placeholder"};
+    /* A row per look, each in every state. */
+    const struct {
+        const char *name;
+        slim_text_field field;
+    } looks[] = {
+        {"plain", {.size = SLIM_SIZE_MD}},
+        {"invalid", {.size = SLIM_SIZE_MD, .validation = SLIM_VALIDATION_INVALID}},
+        {"valid", {.size = SLIM_SIZE_MD, .validation = SLIM_VALIDATION_VALID}},
+        {"warning", {.size = SLIM_SIZE_MD, .validation = SLIM_VALIDATION_WARNING}},
+        {"borderless", {.size = SLIM_SIZE_MD, .borderless = true}},
+        {"ghost", {.size = SLIM_SIZE_MD, .ghost = true, .line = line}},
+        {"inline", {.size = SLIM_SIZE_MD, .in_line = true, .line = line}},
+    };
+    char spec[512];
+    float y = kMargin;
+    for (size_t l = 0; l < sizeof(looks) / sizeof(looks[0]); l++) {
+        slim_id row = slim_id_child(page, looks[l].name);
+        float h = 0;
+        for (int s = 0; s < STATES; s++) {
+            slim_text_field f = looks[l].field;
+            f.focused = s == FOCUS || s == READ_ONLY_FOCUS;
+            f.value = f.focused || s == PLACEHOLDER ? NULL : "Main thread";
+            f.placeholder = s == PLACEHOLDER ? "Search files" : NULL;
+            f.pointer = s == HOVER ? SLIM_POINTER_HOVER : SLIM_POINTER_REST;
+            f.disabled = s == DISABLED;
+            f.read_only = s == READ_ONLY || s == READ_ONLY_FOCUS;
+            slim_point at = {kMargin + (float)s * (kField + kGap), y};
+            slim_rect r = slim_text_field_draw(list, ui, slim_id_child(row, names[s]), at, kField, &f);
+            mark(marks, r, spec_text_field(spec, sizeof(spec), &f, ink), "text-field/%s/%s",
+                 looks[l].name, names[s]);
+            h = r.h;
+        }
+        y += h + kGap;
+    }
+    /* Every size, a value too long for its box, the weight knob, and an empty
+     * disabled and read-only field's placeholder. */
+    const struct {
+        const char *name;
+        slim_text_field field;
+    } rest[] = {
+        {"sm", {.value = "Main thread", .size = SLIM_SIZE_SM}},
+        {"md", {.value = "Main thread", .size = SLIM_SIZE_MD}},
+        {"lg", {.value = "Main thread", .size = SLIM_SIZE_LG}},
+        {"long", {.value = "A value longer than the field it stands in", .size = SLIM_SIZE_MD}},
+        {"semibold", {.value = "Main thread", .size = SLIM_SIZE_MD, .weight = 600}},
+        {"disabled-placeholder", {.placeholder = "Search files", .size = SLIM_SIZE_MD, .disabled = true}},
+        {"read-only-placeholder", {.placeholder = "Search files", .size = SLIM_SIZE_MD, .read_only = true}},
+    };
+    slim_id row = slim_id_child(page, "sizes");
+    for (size_t i = 0; i < sizeof(rest) / sizeof(rest[0]); i++) {
+        slim_point at = {kMargin + (float)i * (kField + kGap), y};
+        slim_rect r =
+            slim_text_field_draw(list, ui, slim_id_child(row, rest[i].name), at, kField, &rest[i].field);
+        mark(marks, r, spec_text_field(spec, sizeof(spec), &rest[i].field, ink), "text-field/sizes/%s",
+             rest[i].name);
+    }
+}
+
 const slim_page slim_pages[] = {
     {"pipelines", "one quad, one shadow and one line of text", 400, 170,
      "tug7-surface-global-primary-normal-default-rest", build_pipelines},
@@ -567,6 +670,8 @@ const slim_page slim_pages[] = {
      "tug7-surface-global-primary-normal-default-rest", build_list_row},
     {"segmented-control", "rest, hovered, disabled and every size", 820, 330,
      "tug7-surface-global-primary-normal-default-rest", build_segmented_control},
+    {"text-field", "every look in every state, sizes, a long value and the weight knob", 1040, 400,
+     "tug7-surface-global-primary-normal-default-rest", build_text_field},
     {0},
 };
 

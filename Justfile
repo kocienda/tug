@@ -384,7 +384,10 @@ slim-build:
 # `--list` names the pages. `--backend slak` opens the live page instead: the
 # primitives in slak views, answering the pointer, Tab and the arrow keys;
 # `--backend slak --page scroll` opens 600 rows scrolled by AppKit with its
-# scrollers hidden, beside a scroller slak draws. `--backend slak --page
+# scrollers hidden, beside a scroller slak draws, and `--backend slak --page
+# fields` opens live text fields: a form, a list renamed by a double click, and
+# a field with each of the system's text features on a switch. The page of a
+# field's every look is `--page text-field`. `--backend slak --page
 # <name> --measure <json>` reads a slak window's memory and drawing in about
 # ten seconds, shown without taking focus (`tugslim/READING.md`).
 # Open the slim gallery's window, or draw a page offscreen with `--page --out`.

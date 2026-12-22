@@ -33,6 +33,8 @@
 #            none      slak only
 #   page     scroll    600 rows in an NSScrollView
 #            live      the controls and a short list
+#            fields    text fields and a list, as the reference has them under
+#                      SLIM_READING_FIELDS, which is set for both
 set -u
 
 SLIM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -78,6 +80,10 @@ R34|default|scroll|The search's second pass: an empty list and a list of one row
 R35|default|scroll|Lists that change: each NSTableView verb singly and inside begin/end pairs, from the Rows menu, with the selection, the cursor, a held type-select search, a held press and the scroll position across them
 R36|default|scroll|Lists that change: which rows keep a view at rest and through scrolls, and when a delegate that gives heights is asked them
 R37|default|scroll|Lists that change: each animation option on an insert and a remove, the moves and a pair, the row views sampled through each
+R38|default|fields|A text field: what a click, a double and a triple click, a drag, a Tab and an owner's select leave selected on arrival, and the order of the editing moments
+R39|default|fields|A text field: Return, Tab, Shift-Tab, Escape and the arrows, untouched and after typing, the movement each reports; the fields' place in the Tab order with Keyboard navigation off and on
+R40|default|fields|A text field: what ends an edit and what does not: a click on a row, the background and the button, the window losing key, the field disabled, hidden, removed or set, and an end its owner refuses
+R41|default|fields|A text field: undo, a line longer than its field, pasted line breaks, composed text over the placeholder, the I-beam's rect, and the context menu, shown and refused
 TABLE
 }
 
@@ -225,6 +231,9 @@ if [ "$#" -eq 1 ]; then
     report finish "reading-$name"
     exit "$status"
 fi
+
+# A driven section says this for itself (readings.drive, `env`).
+[ "$page" = fields ] && export SLIM_READING_FIELDS=1
 
 # One window, open until a person closes it; its log is whole when it has.
 take() {

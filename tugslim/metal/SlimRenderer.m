@@ -144,6 +144,11 @@ typedef struct {
 
 @interface SlimGlyphAtlas : NSObject
 @property(nonatomic, readonly) id<MTLTexture> texture;
+/* How many bitmaps it holds. */
+@property(nonatomic, readonly) NSUInteger count;
+/* Set when a bitmap that would fit an empty atlas found no room in this one.
+ * Cells are never freed, so the renderer answers with a new atlas. */
+@property(nonatomic) BOOL full;
 - (instancetype)initWithDevice:(id<MTLDevice>)device;
 - (BOOL)slot:(SlimGlyphSlot *)slot
         font:(CTFontRef)font
@@ -180,6 +185,27 @@ typedef struct {
         _penY = 1;
     }
     return self;
+}
+
+- (NSUInteger)count {
+    return _slots.count;
+}
+
+/* Moves the pen to where a `w` × `h` cell goes. NO when there is no room. */
+- (BOOL)makeRoomForWidth:(size_t)w height:(size_t)h {
+    if (w + 2 > kAtlasSize || h + 2 > kAtlasSize) {
+        return NO;
+    }
+    if (_penX + w + 1 > kAtlasSize) {
+        _penX = 1;
+        _penY += _rowHeight + 1;
+        _rowHeight = 0;
+    }
+    if (_penY + h + 1 > kAtlasSize) {
+        _full = YES;
+        return NO;
+    }
+    return YES;
 }
 
 /* One glyph drawn by Core Graphics in `rgb` (0xRRGGBB, opaque) over an opaque
@@ -224,15 +250,7 @@ static uint8_t *draw_glyph(CTFontRef font, CGGlyph glyph, CGPoint at, size_t w, 
         [cached getValue:slot size:sizeof(*slot)];
         return YES;
     }
-    if (w == 0 || h == 0 || w + 2 > kAtlasSize) {
-        return NO;
-    }
-    if (_penX + w + 1 > kAtlasSize) {
-        _penX = 1;
-        _penY += _rowHeight + 1;
-        _rowHeight = 0;
-    }
-    if (_penY + h + 1 > kAtlasSize) {
+    if (w == 0 || h == 0 || ![self makeRoomForWidth:w height:h]) {
         return NO;
     }
     uint8_t *pixels = draw();
@@ -279,12 +297,7 @@ static uint8_t *draw_glyph(CTFontRef font, CGGlyph glyph, CGPoint at, size_t w, 
         size_t w = (size_t)(x1 - x0);
         size_t h = (size_t)(y1 - y0);
 
-        if (_penX + w + 1 > kAtlasSize) {
-            _penX = 1;
-            _penY += _rowHeight + 1;
-            _rowHeight = 0;
-        }
-        if (_penY + h + 1 > kAtlasSize) {
+        if (![self makeRoomForWidth:w height:h]) {
             return NO;
         }
 
@@ -590,13 +603,8 @@ typedef struct {
 
 static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; }
 
-- (void)encodeList:(const slim_display_list *)list
-     commandBuffer:(id<MTLCommandBuffer>)commandBuffer
-            target:(id<MTLTexture>)target
-             clear:(slim_color)clear
-             scale:(float)scale {
-    dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);
-
+/* Turns `list` into instances and draws, placing what it needs in the atlas. */
+- (void)buildList:(const slim_display_list *)list scale:(float)scale {
     _quads.length = 0;
     _shadows.length = 0;
     _glyphs.length = 0;
@@ -688,6 +696,26 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
             [self noteGroup:DRAW_GROUP_END opacity:1];
             break;
         }
+    }
+}
+
+- (void)encodeList:(const slim_display_list *)list
+     commandBuffer:(id<MTLCommandBuffer>)commandBuffer
+            target:(id<MTLTexture>)target
+             clear:(slim_color)clear
+             scale:(float)scale {
+    dispatch_semaphore_wait(_inFlight, DISPATCH_TIME_FOREVER);
+
+    /* A list that finds the atlas full of what earlier lists drew starts it
+     * over and is built again, since its first cells are in the old one. A
+     * frame in flight keeps the old texture through its command buffer. A
+     * list too large for an atlas of its own loses what does not fit. */
+    BOOL held = _atlas.count > 0;
+    _atlas.full = NO;
+    [self buildList:list scale:scale];
+    if (held && _atlas.full) {
+        _atlas = nil;
+        [self buildList:list scale:scale];
     }
 
     NSUInteger quadOffset = 0;

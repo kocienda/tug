@@ -14,6 +14,12 @@
  *                                             open a list of 600 rows scrolled
  *                                             by AppKit with its scrollers
  *                                             hidden, beside slak's scroller
+ *   tugslim-gallery --backend slak --page fields
+ *                                             open live text fields: a form, a
+ *                                             list renamed by a double click,
+ *                                             and a field with each of the
+ *                                             system's text features on a
+ *                                             switch
  *   tugslim-gallery --page <name> --out <png> [--theme <name>] [--scale <n>]
  *                   [--states <json>] [--backend metal|slak]
  *                                             draw the page offscreen to a PNG
@@ -59,6 +65,7 @@
 #import "SlimRenderer.h"
 #import "SlimView.h"
 #import "canvas.h"
+#import "fields.h"
 #import "live.h"
 #import "scroll.h"
 #import "measure.h"
@@ -168,6 +175,9 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
 @property(nonatomic, strong) SlakLivePage *live;
 /* Slak's scrolling page, when it is the one named. */
 @property(nonatomic) BOOL scrollPage;
+/* Slak's page of live text fields, when it is the one named. */
+@property(nonatomic) BOOL fieldsPage;
+@property(nonatomic, strong) SlakFieldsPage *fields;
 /* Words shown in a slak window's title after its name: the gesture a
  * reading asks for (`--title`). */
 @property(nonatomic, copy) NSString *note;
@@ -281,6 +291,14 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
         if (changes) {
             NSApp.mainMenu = changes;
         }
+    } else if (self.fieldsPage) {
+        self.fields = [[SlakFieldsPage alloc] initWithTheme:theme];
+        self.window = [self windowWithContentSize:self.fields.contentSize
+                                            title:[NSString stringWithFormat:@"slak — fields — %s",
+                                                                             theme->name]];
+        self.window.contentView = self.fields.view;
+        self.window.initialFirstResponder = self.fields.initialFirstResponder;
+        NSApp.mainMenu = self.fields.menuBar;
     } else if (!page) {
         self.live = [[SlakLivePage alloc] initWithTheme:theme segmentsNone:self.segmentsNone];
         self.window = [self windowWithContentSize:self.live.contentSize
@@ -337,10 +355,12 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
     }
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activate];
-    if (self.partsPath && (self.scroll || self.live)) {
+    if (self.partsPath && (self.scroll || self.live || self.fields)) {
         /* After the window has been shown and laid out. */
         dispatch_async(dispatch_get_main_queue(), ^{
-            NSString *lines = self.scroll ? [self.scroll partLines] : [self.live partLines];
+            NSString *lines = self.scroll   ? [self.scroll partLines]
+                              : self.fields ? [self.fields partLines]
+                                            : [self.live partLines];
             slak_parts_write(lines, self.partsPath.UTF8String);
         });
     }
@@ -421,7 +441,8 @@ int main(int argc, const char *argv[]) {
         /* Slak's reading is of a named page or the scroll page. */
         if (!(scale > 0) || (statesPath && !out) || (measurePath && out) ||
             !(slak || strcmp(backend, "metal") == 0) ||
-            (slak && measurePath && (!pageName || strcmp(pageName, "live") == 0))) {
+            (slak && measurePath &&
+             (!pageName || strcmp(pageName, "live") == 0 || strcmp(pageName, "fields") == 0))) {
             return usage();
         }
         if (canvas || memoryPath) {
@@ -458,7 +479,9 @@ int main(int argc, const char *argv[]) {
         /* Slak's window opens on the live page unless a page is named, and
          * has a scrolling page of its own. */
         BOOL scrollPage = slak && !out && pageName && strcmp(pageName, "scroll") == 0;
-        BOOL slakOwn = scrollPage || (slak && !out && (!pageName || strcmp(pageName, "live") == 0));
+        BOOL fieldsPage = slak && !out && pageName && strcmp(pageName, "fields") == 0;
+        BOOL slakOwn = scrollPage || fieldsPage ||
+                       (slak && !out && (!pageName || strcmp(pageName, "live") == 0));
         const slim_page *page =
             slakOwn ? NULL : pageName ? slim_page_named(pageName) : &slim_pages[0];
         if (!page && !slakOwn) {
@@ -476,6 +499,7 @@ int main(int argc, const char *argv[]) {
         delegate.theme = resolved;
         delegate.slak = slak;
         delegate.scrollPage = scrollPage;
+        delegate.fieldsPage = fieldsPage;
         delegate.note = title ? [NSString stringWithUTF8String:title] : nil;
         delegate.partsPath = partsPath ? [NSString stringWithUTF8String:partsPath] : nil;
         delegate.wantsOtherWindow = otherWindow;

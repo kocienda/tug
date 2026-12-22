@@ -26,6 +26,7 @@
  *   slim_badge_draw              tug-badge.tsx, tug-badge.css
  *   slim_list_row_draw           tug-list-row.tsx, tug-list-row.css
  *   slim_segmented_control_draw  tug-segmented-control.tsx, tug-segmented-control.css
+ *   slim_text_field_draw         tug-input.tsx, tug-input.css
  *
  * The canvas is the one piece that reads no token: the deck's ground wears
  * its workspace's palette, which the shell says per workspace, so its colours
@@ -193,6 +194,85 @@ typedef struct {
 
 slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_id id,
                                       slim_point origin, const slim_segmented_control *control);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* ---- Text field ------------------------------------------------------------ */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* What a field's owner says of its value. It colours the border alone. */
+typedef enum {
+    SLIM_VALIDATION_DEFAULT,
+    SLIM_VALIDATION_INVALID,
+    SLIM_VALIDATION_VALID,
+    SLIM_VALIDATION_WARNING,
+} slim_validation;
+
+const char *slim_validation_name(slim_validation validation);
+
+/* The line of text a ghost field is, or an in-line field stands in: what CSS
+ * hands down to it from its container. Lengths are in points. */
+typedef struct {
+    float size;
+    int weight;
+    float line_height;
+    float tracking;
+    slim_color ink;
+} slim_type_line;
+
+typedef struct {
+    const char *value;       /* NULL or empty: the placeholder shows */
+    const char *placeholder; /* NULL: none */
+    slim_size size;          /* sm..lg; the component defaults to md */
+    slim_validation validation;
+    slim_pointer pointer; /* pressed draws as hovered: the stylesheet has no :active */
+    /* The field is being edited: the focus fill and border, and no ring. */
+    bool focused;
+    /* An editor over the field draws the value, so the field does not. The
+     * placeholder is still the field's, while the value is empty. */
+    bool edited;
+    bool disabled;
+    bool read_only;
+    bool borderless; /* `showBorder={false}` */
+    /* `emphasis="ghost"`: a bare text line in `line`'s type and ink. */
+    bool ghost;
+    /* `layout="inline"`: a box one line tall, in `line`'s size, leading and
+     * tracking. Its weight stays the field's own. */
+    bool in_line;
+    int weight; /* the weight knob; 0: the component's regular */
+    slim_type_line line; /* read only by a ghost or in-line field */
+} slim_text_field;
+
+/* A field fills `width`, as the component's `width: 100%` fills its row. The
+ * box is `id`; its text is the child "text", or "placeholder" when it is
+ * empty, cut to the box's padding. */
+slim_rect slim_text_field_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                               float width, const slim_text_field *field);
+
+/* The one line of text a field holds, as `slim_text_field_draw` places and
+ * paints it: what an editor standing over the field sets its own type by, so
+ * the two draw the same glyphs in the same place. */
+typedef struct {
+    slim_rect clip;    /* the content box, which cuts the line */
+    slim_point origin; /* where the baseline starts */
+    const char *family; /* the theme's own string */
+    float size;
+    int weight;
+    float tracking;
+    slim_color ink;
+    /* `::selection`, in a card that has the keyboard. */
+    slim_color selection, selection_ink;
+} slim_text_field_line;
+
+/* The line `field` would draw its value on at `origin`, whatever its value
+ * and whether or not it is edited. */
+slim_text_field_line slim_text_field_line_at(slim_ui *ui, slim_point origin, float width,
+                                             const slim_text_field *field);
 
 #ifdef __cplusplus
 }

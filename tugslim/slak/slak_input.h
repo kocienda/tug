@@ -163,6 +163,8 @@ typedef struct {
     bool shown;
     bool app_active;
     bool window_key;
+    /* The view is the window's first responder, or the editor of one of its
+     * fields is. */
     bool first_responder;
 } slak_lit_facts;
 
@@ -179,9 +181,10 @@ typedef struct {
 
 /*
  * The rule: lit for the keyboard and emphasized while the window is key and
- * the view is its first responder; lit for the pointer while the view is
- * shown and the app active, in any of the app's windows, as a tracking area
- * active in the active app reports. Whether the window is main says nothing.
+ * the view, or the editor over it, is its first responder; lit for the
+ * pointer while the view is shown and the app active, in any of the app's
+ * windows, as a tracking area active in the active app reports. Whether the
+ * window is main says nothing.
  */
 slak_lit slak_lit_from(slak_lit_facts facts);
 
@@ -210,6 +213,9 @@ typedef enum {
     /* A button, a switch, a chip or a segmented control, which Tab reaches
      * only while macOS's Keyboard navigation is on. */
     SLAK_STOP_CONTROL,
+    /* A text field that can be edited, which Tab always reaches (R39-order).
+     * A read-only one is no stop. */
+    SLAK_STOP_FIELD,
 } slak_stop_kind;
 
 /* Whether Tab reaches a stop of `kind`, given the user's Keyboard
@@ -218,7 +224,8 @@ typedef enum {
 bool slak_stop_reachable(slak_stop_kind kind, bool full_keyboard_access);
 
 /* Whether a click on a stop of `kind` takes the keyboard to it. A click on
- * a table makes it first responder; a click on a button, a segmented
+ * a table makes it first responder, and one on a text field begins an edit
+ * (R38-click); a click on a button, a segmented
  * control or a switch leaves the keyboard where it was, with Keyboard
  * navigation on or off (R30). */
 bool slak_click_takes_keyboard(slak_stop_kind kind);

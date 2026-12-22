@@ -18,7 +18,7 @@
 typedef struct {
     char name[96];
     slim_rect rect;
-    char spec[320];
+    char spec[512];
 } slim_page_state;
 
 typedef struct {

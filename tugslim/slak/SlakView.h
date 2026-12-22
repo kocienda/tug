@@ -144,6 +144,20 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 /* Whether the surface has a stop Tab reaches now. NO keeps the view out of
  * the window's key-view loop. Absent, YES. */
 - (BOOL)slakViewHasKeyStop:(SlakView *)view;
+/* A left press at `point`, before the view does anything with it. YES: it
+ * was on a text field, whose editor has taken the press and followed it to
+ * its release, and the view leaves it alone. */
+- (BOOL)slakView:(SlakView *)view editAt:(NSPoint)point event:(NSEvent *)event;
+/* A right press at `point`. YES: it was on a text field, which has taken it,
+ * and it goes no further. */
+- (BOOL)slakView:(SlakView *)view rightPressAt:(NSPoint)point;
+/* Whether a click at `point` takes the keyboard from a field being edited,
+ * which a click on a list does and one on a control or on nothing does not
+ * (R40-click). Absent, YES. */
+- (BOOL)slakView:(SlakView *)view clickTakesKeyboardAt:(NSPoint)point;
+/* Where the I-beam shows, as `NSValue` rects in the view's points. Asked as
+ * the window sets its cursor rects. */
+- (NSArray<NSValue *> *)slakViewTextBoxes:(SlakView *)view;
 /* Tab or Shift-Tab (`insertTab:`, `insertBacktab:`) while the view holds
  * the keyboard. YES: the surface moved to a stop of its own. NO: the walk
  * leaves the view for the next key view. */
@@ -252,6 +266,13 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * blank.
  */
 @property(nonatomic, readonly) slak_lit_facts litFacts;
+/* Reads the four facts afresh and hands them over if they changed. The
+ * view's container calls it as an editor comes and goes: the view counts as
+ * holding the keyboard while a field of its own is edited. */
+- (void)reportLit;
+/* Goes on from the surface's stop to its next, or its last, as Tab and
+ * Shift-Tab do, and out of the view when it has none that way. */
+- (void)stepKeyboardBackward:(BOOL)backward;
 /* Stand in for what the app, the window and its occlusion report where no
  * active app can report them, as in a test, where an off-screen window of an
  * app that is never active is never key and never visible. nil, the
@@ -279,6 +300,25 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * scale, taken on arrival and followed on every change. 1 until the view is
  * in a window; set it directly only where there is none. */
 @property(nonatomic) CGFloat scale;
+
+/*
+ * The scroll view this view's content is the document of, or nil: the
+ * enclosing one, when its document is this view or the `SlakContainer` that
+ * holds it. What is seen, the page keys, Home and End and a row's reveal are
+ * read against it.
+ */
+@property(nonatomic, readonly, nullable) NSScrollView *documentScrollView;
+/* Follows the enclosing scroll view's bounds and live scrolls, and lets
+ * them go. The view does both as its own superview changes; its container
+ * does them when the container's does, which AppKit does not tell the view. */
+- (void)followScrollView;
+- (void)stopFollowingScrollView;
+
+/* Gives the view the keyboard back from an editor of its own. It arrives
+ * from nowhere, so the surface stays on the stop it was on: the window goes
+ * on saying which way a Tab was going while the editor it ended lets go. NO
+ * when the window would not move the keyboard. */
+- (BOOL)takeKeyboardBack;
 
 /* The items, bottom to top. Setting them adds a layer for each new id,
  * removes the layer of each id that is gone, keeps the rest, and updates.

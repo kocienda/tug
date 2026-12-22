@@ -4,6 +4,8 @@
 #import "SlakView.h"
 
 #import "SlakBackend.h"
+#import "SlakContainer.h"
+#import "SlakMotion.h"
 #import "SlakViewTrace.h"
 #import "slak_trace.h"
 
@@ -109,6 +111,8 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     /* Whether an item changed while the view was not shown, and is owed
      * the one update that draws it when the view is shown again. */
     BOOL _owed;
+    /* The keyboard is coming back from an editor of the view's own. */
+    BOOL _takingBack;
     /* Whether the window has reported its occlusion since the view arrived.
      * Until it has, its occlusion state reads not visible for a window
      * already on screen, so the view takes itself as visible. */
@@ -187,6 +191,7 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     }
     /* A view that does not scroll sees its bounds, which may have grown. */
     [self placeRows:NO];
+    [self tellPlaced:0];
 }
 
 /* Each step of a live resize drew what it changed; at the end, the rows
@@ -284,6 +289,7 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     }
     [CATransaction commit];
     [self placeRows:YES];
+    [self tellPlaced:0];
 }
 
 - (void)updateItem:(slim_id)itemId {
@@ -296,6 +302,16 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     [CATransaction setDisableActions:YES];
     [self refresh:item];
     [CATransaction commit];
+    [self tellPlaced:0];
+}
+
+/* Tells the container that items may have moved, over `duration` seconds,
+ * so an editor standing over one goes with it. */
+- (void)tellPlaced:(NSTimeInterval)duration {
+    NSView *around = self.superview;
+    if ([around isKindOfClass:SlakContainer.class]) {
+        [(SlakContainer *)around placeEditorOver:duration];
+    }
 }
 
 /* Moves the item's layer to its frame and redraws it if its list, its size
@@ -403,12 +419,22 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
     [self update];
 }
 
+- (NSScrollView *)documentScrollView {
+    NSScrollView *scrollView = self.enclosingScrollView;
+    NSView *document = scrollView.documentView;
+    if (!document) {
+        return nil;
+    }
+    BOOL held = document == self.superview && [document isKindOfClass:SlakContainer.class];
+    return document == self || held ? scrollView : nil;
+}
+
 /* The part of the view on screen: its clip view's bounds when it scrolls,
  * else all of it. Read from the view geometry alone, so it holds with no
  * window. */
 - (CGRect)seenRect {
-    NSClipView *clip = self.enclosingScrollView.contentView;
-    if (clip && clip.documentView == self) {
+    NSClipView *clip = self.documentScrollView.contentView;
+    if (clip) {
         return [self convertRect:clip.bounds fromView:clip];
     }
     return self.bounds;
@@ -452,10 +478,12 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
 
 - (void)reloadRows {
     [self placeRows:YES motion:nil];
+    [self tellPlaced:0];
 }
 
 - (void)reloadRowsWithMotion:(SlakRowMotion *)motion {
     [self placeRows:YES motion:motion];
+    [self tellPlaced:motion.duration];
 }
 
 - (void)placeRows:(BOOL)redraw {
@@ -472,22 +500,6 @@ const NSTimeInterval SlakRowSettleSeconds = 0.25;
         layers[@(row.item.itemId)] = row.layer;
     }
     return layers;
-}
-
-/* A motion's animation of `keyPath` on `layer` from `from` to the layer's
- * own value, on the table's ease-out curve. */
-static void slak_row_animate(CALayer *layer, NSString *keyPath, id from, NSTimeInterval duration) {
-    CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:keyPath];
-    animation.fromValue = from;
-    animation.duration = duration;
-    animation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-    [layer addAnimation:animation forKey:keyPath];
-}
-
-/* Where `layer` is shown now: mid-motion, where its animation has it. */
-static CGPoint slak_shown_position(CALayer *layer) {
-    CALayer *shown = layer.presentationLayer;
-    return shown && [layer animationForKey:@"position"] ? shown.position : layer.position;
 }
 
 /* The clip a sliding row is wiped through: pinned to the row's top, as
@@ -744,6 +756,10 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
 
 - (void)viewWillMoveToSuperview:(NSView *)newSuperview {
     [super viewWillMoveToSuperview:newSuperview];
+    [self stopFollowingScrollView];
+}
+
+- (void)stopFollowingScrollView {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[
              NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
@@ -760,6 +776,10 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
 
 - (void)viewDidMoveToSuperview {
     [super viewDidMoveToSuperview];
+    [self followScrollView];
+}
+
+- (void)followScrollView {
     NSClipView *clip = self.enclosingScrollView.contentView;
     if (!clip) {
         return;
@@ -849,8 +869,9 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
 
 /* Only the left button presses. A Control-click is a left press: AppKit
  * asks `menuForEvent:` first, `NSView` answers nil, and the press goes on
- * as an ordinary one, as it does on a native control. The right and other
- * buttons are not taken, and travel the responder chain.
+ * as an ordinary one, as it does on a native control. A text field alone
+ * takes the right button; otherwise it and the other buttons travel the
+ * responder chain.
  *
  * A press on a part is followed here, in a tracking loop, as AppKit's own
  * controls follow theirs: `mouseDown:` pulls the press's events itself, in
@@ -870,13 +891,29 @@ static BOOL slak_effect_wipes(SlakRowAnimation effect) {
      * press is over. */
     __attribute__((objc_precise_lifetime)) SlakView *hold = self;
     (void)hold;
-    if (!_focused && self.window) {
-        [self.window makeFirstResponder:self];
+    id<SlakViewInput> input = self.input;
+    NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+    if ([input respondsToSelector:@selector(slakView:editAt:event:)] && [input slakView:self editAt:at event:event]) {
+        return;
+    }
+    if (!_focused && self.window && [self clickTakesKeyboardAt:at] && ![self.window makeFirstResponder:self]) {
+        /* What holds the keyboard would not give it up, and the click does
+         * nothing, as a table selects no row then (R40-refuse). */
+        return;
     }
     _pressing = YES;
     _clickCount = event.clickCount;
     [self send:SlakMouseDown event:event];
     [self trackPress];
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakView:rightPressAt:)] &&
+        [input slakView:self rightPressAt:[self convertPoint:event.locationInWindow fromView:nil]]) {
+        return;
+    }
+    [super rightMouseDown:event];
 }
 
 static const NSRunLoopMode SlakDragCoalescingMode = @"NSDragTrackerEventCoalescingRunLoopMode";
@@ -1246,6 +1283,12 @@ static NSEventMask press_mask(slak_tracking tracking) {
     [self reportLit];
 }
 
+/* Whether the container's editor is over the view. */
+- (BOOL)edited {
+    NSView *around = self.superview;
+    return [around isKindOfClass:SlakContainer.class] && ((SlakContainer *)around).editor;
+}
+
 /* All four facts, read afresh: the order AppKit reports them in is not
  * fixed, so none is carried from an earlier report. */
 - (slak_lit_facts)readLitFacts {
@@ -1260,7 +1303,7 @@ static NSEventMask press_mask(slak_tracking tracking) {
         .shown = visible && !self.isHiddenOrHasHiddenAncestor,
         .app_active = active,
         .window_key = key,
-        .first_responder = _focused,
+        .first_responder = _focused || self.edited,
     };
 }
 
@@ -1327,8 +1370,35 @@ static NSEventMask press_mask(slak_tracking tracking) {
 
 #pragma mark - The keyboard
 
+/* The window offers the keyboard to whatever a click lands on before the
+ * view hears of the click, so a click that would leave it where it is says no
+ * here. */
 - (BOOL)acceptsFirstResponder {
+    NSEvent *event = NSApp.currentEvent;
+    if (event.type == NSEventTypeLeftMouseDown && event.window && event.window == self.window) {
+        return [self clickTakesKeyboardAt:[self convertPoint:event.locationInWindow fromView:nil]];
+    }
     return YES;
+}
+
+/* A click takes the keyboard for the view, but not from a field being edited
+ * unless it lands on something that wants it (R40-click). */
+- (BOOL)clickTakesKeyboardAt:(NSPoint)point {
+    id<SlakViewInput> input = self.input;
+    if (![self.window.firstResponder isKindOfClass:SlakFieldEditor.class] ||
+        ![input respondsToSelector:@selector(slakView:clickTakesKeyboardAt:)]) {
+        return YES;
+    }
+    return [input slakView:self clickTakesKeyboardAt:point];
+}
+
+- (void)resetCursorRects {
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakViewTextBoxes:)]) {
+        for (NSValue *box in [input slakViewTextBoxes:self]) {
+            [self addCursorRect:box.rectValue cursor:NSCursor.IBeamCursor];
+        }
+    }
 }
 
 - (BOOL)fullKeyboardAccess {
@@ -1349,6 +1419,13 @@ static NSEventMask press_mask(slak_tracking tracking) {
            [input slakViewHasKeyStop:self];
 }
 
+- (BOOL)takeKeyboardBack {
+    _takingBack = YES;
+    BOOL took = [self.window makeFirstResponder:self];
+    _takingBack = NO;
+    return took;
+}
+
 - (BOOL)becomeFirstResponder {
     _focused = YES;
     [self reportLit];
@@ -1356,7 +1433,8 @@ static NSEventMask press_mask(slak_tracking tracking) {
         self.window ? self.window.keyViewSelectionDirection : NSDirectSelection;
     /* A window opening reports a direction with no key pressed, so the
      * keyboard brought the view only when a key-down is what is happening. */
-    BOOL byKeyboard = slak_arrived_by_keyboard(direction != NSDirectSelection,
+    BOOL byKeyboard = !_takingBack &&
+                      slak_arrived_by_keyboard(direction != NSDirectSelection,
                                                NSApp.currentEvent.type == NSEventTypeKeyDown);
     id<SlakViewInput> input = self.input;
     if ([input respondsToSelector:@selector(slakView:focusEnteredBackward:byKeyboard:)]) {
@@ -1537,25 +1615,27 @@ static NSEventMask press_mask(slak_tracking tracking) {
     }
 }
 
+- (void)stepKeyboardBackward:(BOOL)backward {
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakView:tabBackward:)] && [input slakView:self tabBackward:backward]) {
+        return;
+    }
+    if (backward) {
+        [self.window selectPreviousKeyView:self];
+    } else {
+        [self.window selectNextKeyView:self];
+    }
+}
+
 - (BOOL)perform:(slak_command)command {
     id<SlakViewInput> input = self.input;
     switch (command) {
     case SLAK_COMMAND_NONE:
         return NO;
     case SLAK_COMMAND_NEXT_STOP:
-    case SLAK_COMMAND_PREVIOUS_STOP: {
-        BOOL backward = command == SLAK_COMMAND_PREVIOUS_STOP;
-        BOOL moved = [input respondsToSelector:@selector(slakView:tabBackward:)] &&
-                     [input slakView:self tabBackward:backward];
-        if (!moved) {
-            if (backward) {
-                [self.window selectPreviousKeyView:self];
-            } else {
-                [self.window selectNextKeyView:self];
-            }
-        }
+    case SLAK_COMMAND_PREVIOUS_STOP:
+        [self stepKeyboardBackward:command == SLAK_COMMAND_PREVIOUS_STOP];
         return YES;
-    }
     default:
         break;
     }
@@ -1574,8 +1654,8 @@ static NSEventMask press_mask(slak_tracking tracking) {
  * of the page's own), or jump while Reduce motion is on. Outside a scroll
  * view, nothing. */
 - (BOOL)scrollFor:(slak_command)command {
-    NSScrollView *scrollView = self.enclosingScrollView;
-    if (!scrollView || scrollView.documentView != self) {
+    NSScrollView *scrollView = self.documentScrollView;
+    if (!scrollView) {
         return NO;
     }
     NSClipView *clip = scrollView.contentView;

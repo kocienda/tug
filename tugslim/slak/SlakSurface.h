@@ -14,15 +14,33 @@
  * flips `on`. Select-one (a segmented control) selects the segment under
  * the pointer at the release, or the keyboard's marked segment on Space. A
  * list selects the row clicked, and its selection is its cursor, as a
- * table's is. A shown part (a badge, a note) is drawn and takes nothing.
+ * table's is. A shown part (a badge, a note) is drawn and takes nothing. A
+ * field holds a line of text, which slak draws until the field is edited; the
+ * field editor of the view's `SlakContainer` then draws it, and slak only the
+ * box and, while it is empty, the placeholder.
+ *
+ * A field is edited as a native one is (R38 to R41). A click on it puts the
+ * caret where it lands, and Tab arrives with everything selected. Return ends
+ * the edit and begins it again, all selected; Tab and Shift-Tab end it and go
+ * on to the next stop or the last. A click on a list or another field ends it,
+ * and one on a control or on nothing leaves it as it was. The surface counts
+ * as holding the keyboard while a field of its own is edited.
+ *
+ * What an edit means is its owner's: a field tells its `fieldDelegate` what
+ * `NSControl` tells its own, in the same order, and offers it each command
+ * before the editor takes it. A field can stand in a row of a list, as a
+ * rename does: it is drawn with the row, and scrolls, moves and goes with it.
  *
  * Every part but a shown one is a stop of the key-view walk inside the view,
  * in the order the parts were added; a list is one stop. Tab reaches a list
- * always and a control only while macOS's Keyboard navigation is on, and
- * never a disabled part. A disabled part takes no hover, no press and no
+ * and a field always and a control only while macOS's Keyboard navigation is on, and
+ * never a disabled part or a read-only field, whose text a press still
+ * selects (R38-locked). A disabled part takes no hover, no press and no
  * key, and is drawn with `enabled` false in its look.
  *
- * The owner draws: each part carries a block that fills a display list from
+ * The owner draws, all but a field, whose look the editor has to match and
+ * which the surface therefore draws itself from a `slim_text_field`: each
+ * other part carries a block that fills a display list from
  * the part's look, the state the surface worked out for it. The surface
  * calls it to measure the part when it is added and to draw it after.
  * After the owner changes a part itself, it calls `refresh`, which redraws
@@ -97,12 +115,35 @@ extern NSString *const SlakListKey;
 - (int)numberOfRowsInSlakList:(SlakPart *)list;
 @end
 
+/* A field's delegate, asked and told what `NSControl` asks and tells its own,
+ * in the order the native field was read to (R38 to R41). Arriving in a field
+ * says nothing. The first change asks should-begin, NO refusing the change,
+ * and tells did-begin; each change tells did-change, and an undo tells
+ * nothing. An end asks should-end only when the text was changed, and NO
+ * leaves the edit as it was. Did-end is told at every end, whether or not
+ * did-begin was, with the field's text the editor's last; then the field
+ * sends its action; and then the keyboard moves, on for the Tabs and back
+ * into the field for Return, unless the owner gave it elsewhere. An edit that
+ * is dropped, by `abortEditing` or by disabling its field, tells nothing. */
+@protocol SlakFieldDelegate <NSObject>
+@optional
+- (BOOL)slakField:(SlakPart *)field textShouldBeginEditing:(NSText *)editor;
+- (void)slakFieldDidBeginEditing:(SlakPart *)field;
+- (void)slakFieldDidChange:(SlakPart *)field;
+- (BOOL)slakField:(SlakPart *)field textShouldEndEditing:(NSText *)editor;
+- (void)slakField:(SlakPart *)field didEndEditing:(NSTextMovement)movement;
+/* A command a key became, as `control:textView:doCommandBySelector:`: YES
+ * when the delegate took it and the editor is to do nothing. */
+- (BOOL)slakField:(SlakPart *)field textView:(NSTextView *)editor doCommandBySelector:(SEL)command;
+@end
+
 typedef NS_ENUM(NSInteger, SlakPartKind) {
     SlakPartMomentary,
     SlakPartToggle,
     SlakPartSelectOne,
     SlakPartList,
     SlakPartShown,
+    SlakPartField,
 };
 
 /* What a part shows at a moment, worked out by the surface. */
@@ -130,6 +171,8 @@ typedef struct {
      * its selection differently in a window that is not foreground reads
      * it; the rest leave it alone. */
     bool emphasized;
+    /* A field being edited: the editor draws its text. */
+    bool edited;
 } SlakLook;
 
 /* Fills `list` with the part, or with one row of a list, at `origin` under
@@ -238,6 +281,57 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * pointer is (R33); a toggle push button released off it changes nothing.
  * 0 as added. */
 @property(nonatomic) float slideWidth;
+/* A field's text, empty as added. While the field is edited it is the
+ * editor's text as it stands, less what an input method is composing, and
+ * setting it changes that. Line breaks and tabs pasted into it are kept, and
+ * the field shows the first line (R41-paste). Disabling the field while it is
+ * edited drops what was typed since the edit began or the text was last set
+ * (R40-disable). */
+@property(nonatomic, copy) NSString *stringValue;
+/* What an empty field shows, nil for nothing. */
+@property(nonatomic, copy, nullable) NSString *placeholder;
+/* A field's look: its size, validation, borders, weight and line. Its value,
+ * placeholder, pointer, focused, edited and disabled are the surface's to
+ * say, and are not read here. */
+@property(nonatomic) slim_text_field fieldLook;
+@property(nonatomic) float fieldWidth;
+/* A field's delegate. Not retained. */
+@property(nonatomic, weak, nullable) id<SlakFieldDelegate> fieldDelegate;
+/* The system's text features in a field, each off as added, whatever the
+ * system's own setting is, and most named as `NSTextView` names them. They
+ * are the editor's from the next edit begun, and reach no other field. The
+ * accent popup is what a held letter opens; without it the letter repeats. */
+@property(nonatomic) BOOL continuousSpellCheckingEnabled;
+@property(nonatomic) BOOL grammarCheckingEnabled;
+@property(nonatomic) BOOL automaticSpellingCorrectionEnabled;
+@property(nonatomic) BOOL automaticQuoteSubstitutionEnabled;
+@property(nonatomic) BOOL automaticDashSubstitutionEnabled;
+@property(nonatomic) BOOL automaticTextReplacementEnabled;
+@property(nonatomic) BOOL automaticLinkDetectionEnabled;
+@property(nonatomic) BOOL automaticDataDetectionEnabled;
+@property(nonatomic) BOOL smartInsertDeleteEnabled;
+@property(nonatomic) BOOL automaticTextCompletionEnabled;
+@property(nonatomic) BOOL inlinePredictionEnabled;
+@property(nonatomic) BOOL mathExpressionCompletionEnabled;
+@property(nonatomic) BOOL writingToolsEnabled;
+@property(nonatomic) BOOL accentPopupEnabled;
+/* Edits a field with everything selected, as a native field's. A field being
+ * edited ends that edit first, its action and all, and begins another
+ * (R38-tab). */
+- (void)selectText:(nullable id)sender;
+/* Drops a field's edit and what was typed since it began or its owner last
+ * set its text, telling nobody, and leaves the keyboard with the window, as
+ * `NSControl`'s does. NO when the field is not being edited. */
+- (BOOL)abortEditing;
+/* The list a field stands in a row of, nil for any other part, and that row,
+ * -1 for none, as added. The row is the owner's to set and follows its row
+ * through the list's changes. In no row the field is not drawn, takes nothing
+ * and is no stop, and the keyboard, if it was the field's, is the list's. An
+ * edit goes where the row goes, in view or out of it, and ends with its text
+ * kept when the row is removed, the list is reloaded or the owner takes the
+ * field out (R40-remove). */
+@property(nonatomic, readonly, weak, nullable) SlakPart *list;
+@property(nonatomic) int row;
 @end
 
 @interface SlakSurface : NSObject <SlakViewInput>
@@ -274,6 +368,34 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
                       width:(float)width
                        draw:(SlakPartDraw)draw;
 
+/* A text field `width` wide. `ui` is kept and not copied, and has to outlive
+ * the surface; after giving it another theme, update the view. */
+- (SlakPart *)addFieldWithId:(slim_id)partId
+                          at:(slim_point)origin
+                       width:(float)width
+                          ui:(slim_ui *)ui
+                        look:(slim_text_field)look;
+/* A field that stands in one row of `list` at a time, `offset` from the row's
+ * corner, over what the list's own block draws there. It is in no row until
+ * its `row` is set. `movePart:to:` gives it another offset. */
+- (SlakPart *)addRowFieldWithId:(slim_id)partId
+                           list:(SlakPart *)list
+                         offset:(slim_point)offset
+                          width:(float)width
+                             ui:(slim_ui *)ui
+                           look:(slim_text_field)look;
+
+/* Puts the container's editor over `field`, holding its text all selected,
+ * and gives it the keyboard. NO when the view is in no `SlakContainer` or window, when the
+ * field is disabled, or when the keyboard could not be had. A read-only
+ * field's text can be selected and copied there and not changed. */
+- (BOOL)beginEditing:(SlakPart *)field;
+/* Ends the edit under way, whose text is then the field's. YES when there is
+ * none. */
+- (BOOL)endEditing;
+/* The field being edited, or nil. */
+@property(nonatomic, readonly, nullable) SlakPart *editedField;
+
 @property(nonatomic, readonly) NSArray<SlakPart *> *parts;
 
 /* Measures `part` again, as after its label changed, and moves its item to
@@ -287,8 +409,9 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * when its parts change. Nil, the parts stay where they were added.
  */
 @property(nonatomic, copy, nullable) void (^layout)(SlakSurface *surface, CGSize size);
-/* Moves `part` so it is drawn at `origin`. Its item's layer moves, and it is
- * not drawn again: a part whose size did not change draws the same list. */
+/* Moves `part` so it is drawn at `origin`. Its item's layer moves, and by
+ * whole points it is not drawn again: a part whose size did not change draws
+ * the same list. A fraction of a point is drawn into its bitmap. */
 - (void)movePart:(SlakPart *)part to:(slim_point)origin;
 
 /* Redraws the items whose look changed since they were last drawn, and

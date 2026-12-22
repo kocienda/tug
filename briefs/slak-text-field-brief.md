@@ -33,7 +33,7 @@ Taking the entry up left eight questions, each with a recommendation. The user a
 
 **[F06] A field editor reports how editing ended.** `NSText.h`: `fieldEditor` "Indicates whether to end editing on CR, TAB, etc.", and the did-end notification carries an `NSTextMovement` (return, tab, backtab, the arrows, cancel, other). The delegate also has `textView:doCommandBySelector:`, `textView:shouldChangeTextInRange:replacementString:` and `undoManagerForTextView:`. **(verified, the headers)**
 
-**[F07] The delegate can refuse the context menu.** `textView:menu:forEvent:atIndex:` returns a nullable menu. Whether nil shows nothing on all three systems is unread. **(the signature verified, the effect not)**
+**[F07] The delegate can refuse the context menu.** `textView:menu:forEvent:atIndex:` returns a nullable menu. Nil shows nothing on macOS 15, 26 and 27: read in R41. **(verified)**
 
 **[F08] Each system text feature is a property of `NSTextView`.** `NSTextView.h` has continuous spell checking, grammar checking, spelling correction, quote, dash and text replacement, link and data detection, smart insert and delete, text completion, inline prediction, math completion and Writing Tools. Some take a boolean and some a three-way trait whose default is the system's choice. **(verified, the headers)**
 
@@ -70,19 +70,64 @@ Taking the entry up left eight questions, each with a recommendation. The user a
 
 Slak matches each on macOS 15, 26 and 27, and a difference left is written down with a compelling reason, by the rule of `briefs/slak-appkit-parity-brief.md` [B01].
 
+*Read 2026-12-21 (R38 to R41, `tugslim/READING.md`, "A text field"), alike on all three systems:*
+
+- **Arrival.** A click puts the caret where it lands, a double click selects the word, a triple click everything, and a drag selects from the press. Tab, Shift-Tab and `selectText:` select everything.
+- **Keys.** Return ends the edit, sends the action and begins again with everything selected. Tab and Shift-Tab end it and move on. Escape does nothing unless the delegate takes `cancelOperation:`. Up and Down go to the line's start and end, and no arrow ends an edit or reports a movement.
+- **Ending.** Only the keyboard going elsewhere ends an edit: a click on a row or another field does, and a click on the background or a control that takes no keyboard does not, nor does the window losing key. Disabling the field drops the edit and its text with no notice; hiding or removing it keeps the text and tells did-end. An end the delegate refuses leaves everything as it was.
+- **Order.** Should-begin, did-begin and did-change come with the first change and not on arrival. Should-end is asked only of a changed text. Did-end is told at every end but a disabled field's, and the action follows it.
+- **Undo.** Typing groups until the caret moves, and nothing is left to undo once the edit ends, Return included.
+- **A long line** shows from its start at rest, scrolls while edited, and shows from its start again after.
+- **The placeholder** shows while the text is empty, edited or not, and goes while text is composed.
+- **The I-beam** covers the text's area, a few points inside the field, at rest and edited, read-only too.
+- **Pasted line breaks and tabs are kept** in the value, and the field shows the first line.
+- **Tab reaches** an editable field whether Keyboard navigation is on or off, which settles [B08], and never a read-only one.
+
+*Built in `tugslim/slak/SlakSurface.m` and `SlakContainer.m`, each behaviour with a test that names its reading (`tugslim/tests/test_slak_field_edit.m`).* What the readings left to settle:
+
+- **A press is read at the height of the line.** `TugInput`'s box is taller than its line, and the text system takes a point above the glyphs as before all the text and one below as past it. So a click anywhere in the box puts the caret at its x.
+- **The I-beam** covers the box from 3 points inside its edges, the native distance, and the whole of a ghost, which has no edge. A disabled field shows the arrow; that was not read.
+- **Undo** belongs to the edit and not to the window, so an edit's end empties it. An undo tells the delegate nothing, and the field takes its text all the same.
+- **A read-only field is edited in every way but one**, as the native one was read to be at the close (R38-locked): a press puts the editor over it, its text can be selected and copied, its keys and its ends are told, and nothing typed changes it. Tab still passes it by.
+
+*Read again at the close, slak beside the native field, on three systems (`tugslim/READING.md`, "Slak beside the native field").* They agree fact for fact, to the letter a click lands by, save two differences kept for the reasons written there: a native field left in the middle of a composition tells its delegate of a change after it has said the edit is over, and on 26 and 27 a click that begins a native edit turns the I-beam to an arrow until the pointer moves. The take found one fault the tests had passed over: a Tab pressed in a real window went back to the first field.
+
 **[B06] Nothing shifts when editing begins or ends.** The glyphs slak draws and the glyphs the editor draws land on the same pixels, for every size, both themes and 1x and 2x. A test draws a field each way with the caret hidden and compares them. This is the hard part of [B01]: letter spacing, the font, the baseline and smoothing are set by two different pieces of code. Slak's drawing matches WebKit already, so the editor is moved to meet it, not the reverse. A difference that cannot be closed is recorded with its size.
 
+*Settled by the agreement test (`tugslim/tests/test_slak_field.m`).* The two draw the same pixels at every size, in a dark and a light theme, at 1x and 2x, for plain and accented text, Japanese, a line longer than its field, a heavy weight, a ghost and an in-line field. The editor takes the line slak would draw (`slim_text_field_line_at`), cuts it on the same device pixels and puts its baseline on the one slak rounds to. Three differences remain:
+
+- **Rounding.** AppKit draws the editor on clear and lays it over the field, which can round a glyph's edge by up to 2 levels of 255. No glyph moves.
+- **Arabic.** In "مرحبا abc", 8 to 19 pixels of some 230 to 950 differ, by up to 128 levels, read on macOS 27 outside the test. The cause was not found.
+- **The selection in a window that is not key.** AppKit paints its own grey there whatever colour it is given, so the `plain-inactive` token of [F04] is not used. The grey is light or dark by the view's appearance, so the editor takes the one the theme's ink can be read on, whatever the system's is.
+
 **[B07] A field tells its owner what `NSControl` tells its delegate.** The part takes a delegate with should-begin, did-begin, did-change, should-end and did-end, the last carrying the movement, and a command hook shaped as `control:textView:doCommandBySelector:`. It has a string value, target and action, and `selectText:`. Policy stays with the owner: that Return or a click away commits a rename and Escape cancels it is written by the rename's host, as it is in `cards-space-header.tsx` today, and the gallery shows that case.
+
+*Built as `SlakFieldDelegate` and the field's `selectText:` and `abortEditing` (`tugslim/slak/SlakSurface.h`), in the order read, with tests that name their readings (`tugslim/tests/test_slak_field_delegate.m`).* What it settled:
+
+- **A field in a row belongs to the row.** A list's field stands in one row at a time, by its `row`, and is drawn into that row's item, so it scrolls, animates and goes as the row does and its number follows the list's changes. In no row it is nowhere, and the keyboard it held is the list's.
+- **The rename's policy is all in its owner.** Did-end keeps the name and takes the field out of its row, which is also what stops Return from beginning the edit again. The command hook takes `cancelOperation:`, drops the edit with `abortEditing` and gives the keyboard back to the view, since `abortEditing` leaves it with the window as `NSControl`'s does.
+- **A click away is a click that takes the keyboard**, by [B05]: on a row, beside the field in its own row, or on another view. One on a control or the background leaves the rename open, as it leaves a native field.
+- **When what is edited is gone** (its row removed, the list reloaded, the view out of its window) should-end is asked in the native order and its answer changes nothing. What a native field does with a refusal there was not read.
 
 **[B08] The keyboard passes from the `SlakView` to the editor and back.** A field is a stop in the surface's Tab order, reached whatever the Keyboard navigation setting says if the native field is. While it is edited the editor is first responder and the surface still counts as holding the keyboard, so it stays lit. Tab ends the edit and goes on to the surface's next stop, and out of the view after the last.
 
 **[B09] The looks built are the whole of `TugInput`'s.** The three sizes, the four validation states, placeholder, hover, focus, disabled, read-only, borderless, ghost, inline and the weight knob, drawn by a `slim_text_field_draw` in `tugslim/core/components/`. The selection takes the tokens of [F04]. The caret is the system's own shape and blink, in the field's text colour. A field being edited shows the focus fill and border and no ring [F03]. The 80 ms cross-fade is left out, as the other primitives' transitions are judged at rest.
 
+Where two states meet, `slim_text_field_draw` keeps the stylesheet's cascade, as WebKit draws it. Disabled and read-only repaint everything, so they cover a validation border and a focus, and a borderless field shows their border. The pointer's border covers a validation border, and a focus does not. A ghost field draws its container's line and nothing else in every state. **(verified, the oracle's states on three systems)**
+
 **[B10] Every system text feature is a setting on the field, and every one is off by default.** The user: "all the things should be configurable. all off by default." The set is [F08]'s, each with its own property on the part, applied to the editor as an edit begins and set explicitly to off, never left at the system's default. Input methods, dead keys and dictation are how text is entered and not features in this sense, so they stay. The press-and-hold accent popup is counted with them.
+
+*Built as fourteen properties on the field's part (`tugslim/slak/SlakSurface.h`), handed to the editor as an edit begins.* One changed while its field is edited is the next edit's. Writing Tools asked for is the complete behaviour, never the system's own choice. The accent popup has no property on `NSTextView`, only a default for the whole app; it opens on a held letter's first repeat (R41-hold), so a field without it types the repeat itself, past the input method. A repeat with Option goes the ordinary way, since such a chord may be bound to a command, and whether one can open the popup was not read.
 
 **[B11] There is no context menu.** The user: "no context menus yet". A right click or Control-click in a field shows nothing, by the delegate's nil if [F07] holds and by the editor's own class if it does not. Cut, copy, paste, select all, undo and redo work from their keys and the menu bar, through the responder chain. Entry 6 of the cycle brings the menu.
 
+*Built by the delegate's nil.* A right click the editor has no menu for climbs to the views around it, so the container stops one on the field's text, and the surface one on any field, from raising a menu that belongs to what the field stands in. A right click on a field at rest begins its edit, as the native field's does. Undo and Redo are answered by the editor itself: AppKit has only the window answer them, with the window's undo manager, and an edit's is its own (R41-undo).
+
 **[B12] It is shown and judged where slak's other pieces are.** The gallery gains a page of every look and a live page of fields: a plain form, a rename inside a scrolling list, and the features of [B10] switched on one by one. The oracle judges the looks against `TugInput`, and gains a focused state [F11] judged on the box with the text and caret left out. Behaviour is compared log against log in the lab, never on the host. Nothing in `Tug.app` changes.
+
+*The live page is `tugslim-gallery --backend slak --page fields` (`tugslim/gallery/fields.m`), and the page of looks `--page text-field`.*
+
+A focused state is recorded empty and the driver focuses the deck's field with the caret hidden, so the whole box is compared with nothing masked out of it.
 
 **[B13] The arc closes without waiting on the user.** It ends when its checks pass. The user then tries the field in the gallery window and makes their own edits on `main`.
 
@@ -90,7 +135,7 @@ Slak matches each on macOS 15, 26 and 27, and a difference left is written down 
 
 ## Open Questions {#open-questions}
 
-None that wait on the user. Three things are unread, each with the step that settles it: whether a sibling editor holds up in a scrolled list [B04], whether the two drawings can be made to agree exactly [B06], and whether a nil menu shows nothing on all three systems [B11].
+None. The two drawings agree, with the differences listed under [B06]. A sibling editor holds up in a scrolled list [B04], and a nil menu shows nothing on all three systems [B11].
 
 ---
 

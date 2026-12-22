@@ -115,6 +115,30 @@ NSString *RefRowTitle(NSInteger row);
 - (void)addChangesMenus:(NSMenu *)bar;
 @end
 
+/*
+ * Native text fields in the window (Fields.m). With SLIM_READING_FIELDS set
+ * the table is made shorter and five fields stand above it, in the key-view
+ * loop between the table and the button: `first` and `second` with a few
+ * words, `long` with more than it can show, `empty` with a placeholder and
+ * `locked`, read-only. The Edit menu gains undo, redo and the pasteboard,
+ * and a Fields menu does to `first` what an owner might while it is edited.
+ * The log gains the fields' calls and their delegate's, and the editor's
+ * text and selection as they change. Without the variable none of this is on.
+ */
+BOOL RefFieldsOn(void);
+/* The name of a field or of a field editor (`editor`), or NULL. */
+const char *_Nullable RefFieldName(id object);
+
+@interface RefOwner (Fields)
+/* The table's frame while the fields stand above it. */
+- (NSRect)fieldsScrollFrame;
+- (void)buildFields;
+- (void)addFieldParts:(NSMutableString *)lines;
+- (void)addFieldMenus:(NSMenu *)bar edit:(NSMenu *)edit;
+- (void)sampleFields;
+- (void)stopFields;
+@end
+
 @interface RefOwner (Script)
 /* Sends the window keys and presses made in the process, each under a line
  * naming it, then quits. It shows that the tool works; it cannot show what a

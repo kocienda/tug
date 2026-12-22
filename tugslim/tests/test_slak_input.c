@@ -246,6 +246,8 @@ static void tab_reaches_what_the_setting_says(void) {
     SLIM_CHECK(slak_stop_reachable(SLAK_STOP_LIST, true));
     SLIM_CHECK(!slak_stop_reachable(SLAK_STOP_CONTROL, false));
     SLIM_CHECK(slak_stop_reachable(SLAK_STOP_CONTROL, true));
+    SLIM_CHECK_MSG(slak_stop_reachable(SLAK_STOP_FIELD, false) && slak_stop_reachable(SLAK_STOP_FIELD, true),
+                   "a field is a stop either way (R39-order)");
 
     /* Four controls and a list, as the gallery's live page; the setting off. */
     bool off[] = {false, false, false, false, true};
@@ -268,6 +270,8 @@ static void tab_reaches_what_the_setting_says(void) {
     SLIM_CHECK_MSG(slak_click_takes_keyboard(SLAK_STOP_LIST), "a click on a list takes the keyboard, as on a table");
     SLIM_CHECK_MSG(!slak_click_takes_keyboard(SLAK_STOP_CONTROL),
                    "a click on a control leaves it, Keyboard navigation on or off (R30)");
+
+    SLIM_CHECK_MSG(slak_click_takes_keyboard(SLAK_STOP_FIELD), "a click on a field edits it (R38-click)");
 
     SLIM_CHECK(slak_arrived_by_keyboard(true, true));
     SLIM_CHECK_MSG(!slak_arrived_by_keyboard(true, false), "a window opening is not the keyboard");

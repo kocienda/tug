@@ -19,6 +19,25 @@ typedef struct {
 void slim_test_fail(const char *file, int line, const char *message);
 void slim_test_skip(const char *reason);
 
+#ifdef __OBJC__
+@class NSWindow;
+@class NSString;
+/* Waits until a press posted to `window` comes back at the point it was made
+ * for. The window server places a posted click, and until it has put a window
+ * just ordered in where it goes, the click is off by as much as the window is
+ * or, while macOS 26 animates it in, by up to 3 points. */
+void slim_test_await_clicks(NSWindow *window);
+/* Leaves the application with no press or key as its current event, as when a
+ * window opens by itself: a view given the keyboard asks what brought it, and
+ * an event of an earlier case would answer. */
+void slim_test_clear_event(void);
+/* Presses a key in `window`: posted, taken from the queue and given to the
+ * first responder, so it is the application's current event while it is
+ * handled, as a hand's is, and no longer is once this returns. `flags` are
+ * `NSEventModifierFlags`. */
+void slim_test_press_key(NSWindow *window, NSString *characters, unsigned short code, unsigned long flags);
+#endif
+
 #define SLIM_CHECK(cond)                                                                \
     do {                                                                                \
         if (!(cond)) {                                                                  \
@@ -42,6 +61,12 @@ extern const slim_test_case slim_display_list_tests[];
 extern const slim_test_case slim_fidelity_tests[];
 extern const slim_test_case slim_pipeline_tests[];
 extern const slim_test_case slak_backend_tests[];
+extern const slim_test_case slak_editor_tests[];
+extern const slim_test_case slak_field_tests[];
+extern const slim_test_case slak_field_edit_tests[];
+extern const slim_test_case slak_field_delegate_tests[];
+extern const slim_test_case slak_field_features_tests[];
+extern const slim_test_case slak_fields_page_tests[];
 extern const slim_test_case slak_input_tests[];
 extern const slim_test_case slak_live_tests[];
 extern const slim_test_case slak_scroll_tests[];

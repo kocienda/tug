@@ -68,7 +68,8 @@ const char *RefName(id object) {
     if ([object isKindOfClass:NSMenuItem.class] || [object isKindOfClass:NSMenu.class]) {
         return "menu";
     }
-    return [object className].UTF8String;
+    const char *field = RefFieldName(object);
+    return field ?: [object className].UTF8String;
 }
 
 NSString *RefSelection(NSTableView *table) {
@@ -506,6 +507,7 @@ REF_LIFECYCLE("hover")
     _eventDepth--;
     [gOwner noteSegmentMark];
     [gOwner sampleLooks];
+    [gOwner sampleFields];
 }
 
 /* While a press is watched, each event a tracking loop asks for is a line:
@@ -844,6 +846,9 @@ NSInteger RefRowCount(void) {
     if (RefChangesOn()) {
         [self addChangesMenus:bar];
     }
+    if (RefFieldsOn()) {
+        [self addFieldMenus:bar edit:editItem.submenu];
+    }
 
     NSApp.mainMenu = bar;
 }
@@ -897,7 +902,7 @@ NSInteger RefRowCount(void) {
     _hover = [[RefHover alloc] initWithFrame:NSMakeRect(20, 548, 420, 36)];
     _hover.autoresizingMask = NSViewMinYMargin | NSViewWidthSizable;
 
-    NSRect scrollFrame = NSMakeRect(20, 20, 420, 516);
+    NSRect scrollFrame = RefFieldsOn() ? [self fieldsScrollFrame] : NSMakeRect(20, 20, 420, 516);
     _scroll = _legacyScroll ? [[RefLegacyScroll alloc] initWithFrame:scrollFrame]
                             : [[NSScrollView alloc] initWithFrame:scrollFrame];
     if (_legacyScroll) {
@@ -935,6 +940,10 @@ NSInteger RefRowCount(void) {
     _segments.nextKeyView = _toggle;
     _toggle.nextKeyView = _table;
     _window.initialFirstResponder = _table;
+
+    if (RefFieldsOn()) {
+        [self buildFields];
+    }
 
     if (_disabled) {
         _button.enabled = NO;
@@ -1024,6 +1033,7 @@ NSInteger RefRowCount(void) {
     slak_parts_add(lines, @"switch", _toggle, _toggle.bounds);
     slak_parts_add(lines, @"hover", _hover, _hover.bounds);
     slak_parts_add(lines, @"list", _scroll, _scroll.bounds);
+    [self addFieldParts:lines];
     /* A spot of the content view's own, in the margin right of the list,
      * where no control is. */
     slak_parts_add(lines, @"background", _window.contentView, NSMakeRect(444, 300, 8, 8));
@@ -1057,6 +1067,7 @@ NSInteger RefRowCount(void) {
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
     [_lookTimer invalidate];
+    [self stopFields];
     [self stopObserving];
     slak_trace_close();
 }

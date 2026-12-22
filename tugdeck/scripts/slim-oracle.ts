@@ -29,7 +29,9 @@
  *    pressed, a hovered segment) is then read again with the real pointer on
  *    it, held down for a press, and that state's crop is pasted into the web
  *    picture, because the deck draws those looks from `:hover` and `:active`
- *    alone.
+ *    alone. A focused field is read the same way, with the browser's focus
+ *    put on it; it is recorded empty and the screenshot hides the caret, so
+ *    what is judged is its box.
  * 4. Each state is compared over the union of slim's box and the web
  *    component's box, padded, by `diffRegion`, and judged by `judge`: its
  *    box exact to half a layout unit, its flat areas within two levels, and
@@ -83,7 +85,7 @@ const LOAD_TIMEOUT_MS = 15_000;
 /** Points of margin around a state's boxes when comparing it: room for a shadow, a ring, a box a few points off. */
 const PAD = 6;
 const DEFAULT_THEMES = ["ironclad", "sloop"];
-const DEFAULT_PAGES = ["push-button", "switch", "chip", "badge", "list-row", "segmented-control"];
+const DEFAULT_PAGES = ["push-button", "switch", "chip", "badge", "list-row", "segmented-control", "text-field"];
 const BACKENDS = ["metal", "slak"] as const;
 type Backend = (typeof BACKENDS)[number];
 
@@ -188,9 +190,16 @@ function pointerTarget(state: OracleState): { selector: string; press: boolean }
       return spec.pointer === "rest" ? null : { selector: `${at} .tug-list-row`, press: spec.pointer === "active" };
     case "segmented-control":
       return spec.hovered < 0 ? null : { selector: `${at} .tug-segmented-control-item >> nth=${spec.hovered}`, press: false };
+    case "text-field":
+      return spec.pointer === "rest" ? null : { selector: `${at} .tug-input`, press: false };
     default:
       return null;
   }
+}
+
+/** The element in a focused state that takes the focus. */
+function focusTarget(state: OracleState): string | null {
+  return state.spec.c === "text-field" && state.spec.focused ? `[data-oracle-state="${state.name}"] .tug-input` : null;
 }
 
 async function shoot(page: Page, record: OracleRecord): Promise<Picture> {
@@ -334,6 +343,18 @@ async function readOne(
       if (target.press) await page.mouse.up();
       await page.mouse.move(record.width - 1, record.height - 1);
       paste(web, held, box);
+    }
+    // The focused states, the same way, with the focus put on each in turn.
+    for (const state of record.states) {
+      const target = focusTarget(state);
+      if (target === null) continue;
+      const field = page.locator(target);
+      await field.focus({ timeout: LOAD_TIMEOUT_MS });
+      if (!(await field.evaluate((el) => document.activeElement === el))) throw new Error(`${state.name} did not take the focus`);
+      const focused = await shoot(page, record);
+      await field.blur();
+      // The padded box, not the field's own: a ring is drawn outside it.
+      paste(web, focused, deviceBox(union(state, boxes[state.name] ?? null), record.scale, web));
     }
     if (logs.length > 0) throw new Error(`the page logged: ${logs[0]}`);
     const missing = record.states.filter((s) => boxes[s.name] === undefined).map((s) => s.name);

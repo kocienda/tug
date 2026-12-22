@@ -1,5 +1,5 @@
 /*
- * test_components.c — the six primitives, read back from their lists.
+ * test_components.c — the primitives, read back from their lists.
  *
  * A fixed-advance measurer (every character half an em wide, plus its
  * tracking; ascent 0.8 em, descent 0.2 em) makes each primitive's geometry
@@ -392,6 +392,206 @@ static void segmented_control_draws_its_press(void) {
     slim_dl_free(&dl);
 }
 
+/* A field's box and line at each size: the height is the size's, border
+ * included, and the text sits after the border and the padding, its 1.4 em
+ * line centred, cut to the content box. */
+static void text_field_box_and_line(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    static const struct {
+        slim_size size;
+        float height, pad, font;
+    } want[] = {{SLIM_SIZE_SM, 28, 8, 12}, {SLIM_SIZE_MD, 32, 10, 13}, {SLIM_SIZE_LG, 36, 12, 14}};
+    for (size_t i = 0; i < 3; i++) {
+        slim_dl_reset(&dl);
+        slim_text_field f = {.value = "main", .size = want[i].size};
+        slim_rect r = slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 200, &f);
+        SLIM_CHECK(ui.missing == 0);
+        SLIM_CHECK_MSG(r.x == 10 && r.y == 20 && r.w == 200 && r.h == want[i].height,
+                       "fills its width at the size's height");
+        const slim_element *q = slim_dl_find(&dl, 6);
+        SLIM_CHECK(q && q->kind == SLIM_EL_QUAD && close_to(q->quad.border_width, 1));
+        SLIM_CHECK(close_to(q->quad.radii.tl, slim_token_number(ironclad(), "tug-radius-sm", -1)));
+        SLIM_CHECK(same_color(q->quad.fill, token(ironclad(), "tug7-surface-field-primary-normal-plain-rest")));
+        const slim_element *t = slim_dl_find(&dl, slim_id_child(6, "text"));
+        SLIM_CHECK(t && t->kind == SLIM_EL_TEXT);
+        SLIM_CHECK(close_to(t->text.size, want[i].font) && t->text.weight == 400);
+        SLIM_CHECK(close_to(t->text.tracking, 0.01f * want[i].font));
+        SLIM_CHECK(close_to(t->text.origin.x, 10 + 1 + want[i].pad));
+        /* The fixed line is one em, 0.8 of it above the baseline. */
+        SLIM_CHECK_MSG(fabsf(t->text.origin.y - (20 + want[i].height / 2 + 0.3f * want[i].font)) < 0.03f,
+                       "the line is centred in the box");
+        SLIM_CHECK(t->text.clipped && close_to(t->text.clip.x, 10 + 1 + want[i].pad) &&
+                   close_to(t->text.clip.w, 200 - 2 * (1 + want[i].pad)));
+    }
+    slim_dl_free(&dl);
+}
+
+/* While an editor holds a field's text the field draws its box alone, or its
+ * placeholder when there is no text; and the line it tells the editor is the
+ * one it draws, whatever the value. */
+static void text_field_edited(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_text_field f = {.value = "main", .placeholder = "Name", .size = SLIM_SIZE_LG, .weight = 600, .focused = true};
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 200, &f);
+    const slim_element *t = slim_dl_find(&dl, slim_id_child(6, "text"));
+    SLIM_CHECK(t != NULL);
+    slim_text drawn = t->text;
+    f.edited = true;
+    slim_dl_reset(&dl);
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 200, &f);
+    SLIM_CHECK_MSG(dl.count == 1, "the box alone");
+    f.value = "";
+    slim_text_field_line line = slim_text_field_line_at(&ui, (slim_point){10, 20}, 200, &f);
+    SLIM_CHECK_MSG(line.origin.x == drawn.origin.x && line.origin.y == drawn.origin.y && line.size == drawn.size &&
+                       line.weight == 600 && drawn.weight == 600 && line.tracking == drawn.tracking &&
+                       same_color(line.ink, drawn.color),
+                   "the line is the text's as it was drawn");
+    SLIM_CHECK(line.clip.x == drawn.clip.x && line.clip.y == drawn.clip.y && line.clip.w == drawn.clip.w &&
+               line.clip.h == drawn.clip.h);
+    slim_dl_reset(&dl);
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 200, &f);
+    SLIM_CHECK_MSG(slim_dl_find(&dl, slim_id_child(6, "placeholder")) != NULL, "emptied, the placeholder");
+    SLIM_CHECK(ui.missing == 0);
+    slim_dl_free(&dl);
+}
+
+/* The fill, ink and border of each state, and which wins where they meet. */
+static void text_field_states(void) {
+#define FILL(s) "tug7-surface-field-primary-normal-plain-" s
+#define EDGE(s) "tug7-element-field-border-normal-" s
+#define INK(s) "tug7-element-field-text-normal-plain-" s
+    static const struct {
+        const char *what;
+        slim_text_field f;
+        const char *fill, *edge, *ink; /* a NULL edge is a clear border */
+    } cases[] = {
+        {"rest", {0}, FILL("rest"), EDGE("plain-rest"), INK("rest")},
+        {"hover", {.pointer = SLIM_POINTER_HOVER}, FILL("hover"), EDGE("plain-hover"), INK("rest")},
+        {"focus", {.focused = true}, FILL("focus"), EDGE("plain-active"), INK("rest")},
+        {"focus under the pointer", {.focused = true, .pointer = SLIM_POINTER_HOVER},
+         FILL("focus"), EDGE("plain-active"), INK("rest")},
+        {"disabled", {.disabled = true}, FILL("disabled"), EDGE("plain-disabled"), INK("disabled")},
+        {"read-only", {.read_only = true}, FILL("readonly"), EDGE("plain-readonly"), INK("readonly")},
+        {"read-only, focused", {.read_only = true, .focused = true},
+         FILL("readonly"), EDGE("plain-readonly"), INK("readonly")},
+        {"invalid", {.validation = SLIM_VALIDATION_INVALID}, FILL("rest"), EDGE("danger-rest"), INK("rest")},
+        {"valid", {.validation = SLIM_VALIDATION_VALID}, FILL("rest"), EDGE("success-rest"), INK("rest")},
+        {"warning", {.validation = SLIM_VALIDATION_WARNING}, FILL("rest"), EDGE("caution-rest"), INK("rest")},
+        {"invalid holds through focus", {.validation = SLIM_VALIDATION_INVALID, .focused = true},
+         FILL("focus"), EDGE("danger-rest"), INK("rest")},
+        {"invalid gives way to the pointer", {.validation = SLIM_VALIDATION_INVALID, .pointer = SLIM_POINTER_HOVER},
+         FILL("hover"), EDGE("plain-hover"), INK("rest")},
+        {"invalid gives way to disabled", {.validation = SLIM_VALIDATION_INVALID, .disabled = true},
+         FILL("disabled"), EDGE("plain-disabled"), INK("disabled")},
+        {"borderless", {.borderless = true}, FILL("rest"), NULL, INK("rest")},
+        {"borderless, focused", {.borderless = true, .focused = true}, FILL("focus"), NULL, INK("rest")},
+        {"borderless, disabled", {.borderless = true, .disabled = true},
+         FILL("disabled"), EDGE("plain-disabled"), INK("disabled")},
+    };
+#undef FILL
+#undef EDGE
+#undef INK
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        slim_dl_reset(&dl);
+        slim_text_field f = cases[i].f;
+        f.size = SLIM_SIZE_MD;
+        f.value = "main";
+        slim_text_field_draw(&dl, &ui, 6, (slim_point){0, 0}, 120, &f);
+        SLIM_CHECK(ui.missing == 0);
+        const slim_element *q = slim_dl_find(&dl, 6);
+        const slim_element *t = slim_dl_find(&dl, slim_id_child(6, "text"));
+        SLIM_CHECK(q && t);
+        SLIM_CHECK_MSG(same_color(q->quad.fill, token(ironclad(), cases[i].fill)), cases[i].what);
+        SLIM_CHECK_MSG(cases[i].edge ? same_color(q->quad.border, token(ironclad(), cases[i].edge))
+                                     : q->quad.border.a == 0,
+                       cases[i].what);
+        SLIM_CHECK_MSG(same_color(t->text.color, token(ironclad(), cases[i].ink)), cases[i].what);
+        SLIM_CHECK_MSG(dl.count == 2, "a field is its box and its line: no ring");
+    }
+    slim_dl_free(&dl);
+}
+
+static void text_field_placeholder(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_id text = slim_id_child(6, "text"), placeholder = slim_id_child(6, "placeholder");
+    slim_text_field f = {.value = "", .placeholder = "Search", .size = SLIM_SIZE_MD};
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){0, 0}, 120, &f);
+    const slim_element *p = slim_dl_find(&dl, placeholder);
+    SLIM_CHECK(p && !slim_dl_find(&dl, text));
+    SLIM_CHECK(same_color(p->text.color, token(ironclad(), "tug7-element-field-text-normal-placeholder-rest")));
+    slim_point at = p->text.origin;
+    slim_dl_reset(&dl);
+    f.disabled = true;
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){0, 0}, 120, &f);
+    SLIM_CHECK(same_color(slim_dl_find(&dl, placeholder)->text.color,
+                          token(ironclad(), "tug7-element-field-text-normal-plain-disabled")));
+    slim_dl_reset(&dl);
+    f.disabled = false;
+    f.value = "main";
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){0, 0}, 120, &f);
+    const slim_element *t = slim_dl_find(&dl, text);
+    SLIM_CHECK_MSG(t && !slim_dl_find(&dl, placeholder), "a value takes the placeholder's place");
+    SLIM_CHECK(t->text.origin.x == at.x && t->text.origin.y == at.y);
+    slim_dl_reset(&dl);
+    f.value = NULL;
+    f.placeholder = NULL;
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){0, 0}, 120, &f);
+    SLIM_CHECK_MSG(dl.count == 1, "an empty field with no placeholder is its box alone");
+    SLIM_CHECK(ui.missing == 0);
+    slim_dl_free(&dl);
+}
+
+/* A ghost field is its container's line of text, and an in-line one is a box
+ * exactly that line's height. */
+static void text_field_stands_in_a_line(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_color ink = {0.25f, 0.5f, 0.75f, 1};
+    slim_type_line line = {.size = 20, .weight = 600, .line_height = 30, .tracking = 0.5f, .ink = ink};
+    slim_id text = slim_id_child(6, "text");
+    slim_text_field ghost = {.value = "main", .size = SLIM_SIZE_MD, .ghost = true, .line = line,
+                             .validation = SLIM_VALIDATION_INVALID, .focused = true};
+    slim_rect r = slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 120, &ghost);
+    SLIM_CHECK(r.h == 30 && r.w == 120);
+    const slim_element *q = slim_dl_find(&dl, 6);
+    SLIM_CHECK_MSG(q->quad.fill.a == 0 && q->quad.border_width == 0, "a ghost paints no box");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){100, 30}) == 6, "and its box still takes the pointer");
+    const slim_element *t = slim_dl_find(&dl, text);
+    SLIM_CHECK(t->text.origin.x == 10 && close_to(t->text.origin.y, 20 + 5 + 16));
+    SLIM_CHECK(t->text.size == 20 && t->text.weight == 600 && close_to(t->text.tracking, 0.5f));
+    SLIM_CHECK(same_color(t->text.color, ink));
+    slim_dl_reset(&dl);
+    slim_text_field in_line = {.value = "main", .size = SLIM_SIZE_MD, .in_line = true, .line = line};
+    r = slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 120, &in_line);
+    SLIM_CHECK_MSG(r.h == 30, "one line tall, border included");
+    t = slim_dl_find(&dl, text);
+    SLIM_CHECK_MSG(close_to(t->text.origin.x, 10 + 1 + 10), "half an em of padding inside the border");
+    SLIM_CHECK_MSG(close_to(t->text.origin.y, 20 + 5 + 16), "on the line's own baseline");
+    SLIM_CHECK_MSG(t->text.weight == 400, "its weight is the field's own");
+    SLIM_CHECK(same_color(t->text.color, token(ironclad(), "tug7-element-field-text-normal-plain-rest")));
+    slim_dl_reset(&dl);
+    in_line.weight = 700;
+    slim_text_field_draw(&dl, &ui, 6, (slim_point){10, 20}, 120, &in_line);
+    SLIM_CHECK_MSG(slim_dl_find(&dl, text)->text.weight == 700, "until the weight knob sets it");
+    SLIM_CHECK(ui.missing == 0);
+    slim_dl_free(&dl);
+}
+
 /* Every page, in every theme: no token the primitives ask for is absent and
  * no two elements share an id. */
 static void every_page_every_theme(void) {
@@ -526,6 +726,11 @@ const slim_test_case slim_component_tests[] = {
     {"list row: flush at rest, then pill selected with ground and wash", list_row_layers},
     {"segmented control: equal columns, the selected pill, the pipes", segmented_control_equal_columns},
     {"segmented control: a press draws the pressed segment", segmented_control_draws_its_press},
+    {"text field: each size's box, its line centred and cut to the padding", text_field_box_and_line},
+    {"text field: edited, it draws no text and tells the editor its line", text_field_edited},
+    {"text field: each state's fill, ink and border, and which wins", text_field_states},
+    {"text field: the placeholder stands where the value will", text_field_placeholder},
+    {"text field: a ghost is its line, an in-line field a box one line tall", text_field_stands_in_a_line},
     {"every page in every theme: no missing token, no shared id", every_page_every_theme},
     {"every primitive page records its states for the oracle", every_page_records_its_states},
     {"drawing the same state twice gives the same list", drawing_is_deterministic},

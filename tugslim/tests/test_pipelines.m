@@ -282,6 +282,41 @@ static void group_fades_once(void) {
     SLIM_CHECK_MSG(c[0] == 87 && c[1] == 87 && c[2] == 87, "the inner quad hides the outer");
 }
 
+/* The glyph atlas is one texture whose cells are never freed. A renderer that
+ * has filled it still draws a line as a new renderer does:
+ * a full atlas is started over, not drawn without the glyphs that miss it. */
+static void full_atlas_starts_over(void) {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    SlimRenderer *used = [[SlimRenderer alloc] initWithDevice:device error:NULL];
+    SLIM_CHECK(used != nil);
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    /* Six glyphs near 100 px square, in a colour of its own each time: about
+     * 45,000 texels a line of the atlas's four million, so it fills near the
+     * ninetieth line. */
+    for (int i = 0; i < 200; i++) {
+        slim_dl_reset(&dl);
+        slim_color ink = slim_rgba((float)(i + 50) / 255.0f, 1, 1, 1);
+        slim_dl_text(&dl, 1, (slim_point){10, 110}, "system", 100, 400, ink, "MWQGOD");
+        SlimPixels *got = SlimDrawOffscreen(used, &dl, 600, 140, 1.0f, kBackground, NULL);
+        SLIM_CHECK(got != nil);
+        if (i % 10 != 9) {
+            continue;
+        }
+        SlimRenderer *fresh = [[SlimRenderer alloc] initWithDevice:device error:NULL];
+        SlimPixels *want = SlimDrawOffscreen(fresh, &dl, 600, 140, 1.0f, kBackground, NULL);
+        SLIM_CHECK(want != nil);
+        static char msg[96];
+        snprintf(msg, sizeof(msg), "line %d draws as a new renderer draws it", i + 1);
+        SLIM_CHECK_MSG([got.data isEqualToData:want.data], msg);
+    }
+    slim_dl_free(&dl);
+}
+
 /* The canvas is plain quads, so a renderer that has drawn only canvases has
  * made no glyph atlas; the first label it draws makes one. */
 static void canvas_makes_no_atlas(void) {
@@ -322,6 +357,7 @@ const slim_test_case slim_pipeline_tests[] = {
     {"a quad draws an inside border over a gradient", quad_border_and_gradient},
     {"a shadow is half at its edge and falls off", shadow_falls_off},
     {"a group fades its elements together", group_fades_once},
+    {"a full glyph atlas is started over, and every glyph still draws", full_atlas_starts_over},
     {"text draws its glyphs on the baseline", text_draws_glyphs},
     {"elements draw in list order", order_is_painters},
     {"a canvas draws with no glyph atlas; a label makes one", canvas_makes_no_atlas},

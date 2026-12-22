@@ -683,3 +683,89 @@ No difference is left standing. R35 and R37 were taken before the last of the fi
 - **The gallery, not slak.** The page's height delegate answered 0 for every row as the list first loaded, before the list had a height of its own, so under `SLIM_READING_HEIGHTS` slak made no rows until the first reload. It answers -1, the list's own height.
 
 **The pre-check that made this quick.** A lab take of the three readings is over ten minutes, and the first of these fixes were each checked by one. What replaced that loop is `just slim-replay [sections]`, which runs on this Mac in seconds and is the one slim check that does: `tugslim-tests --replay` makes a section's steps against the gallery's scroll page in no window, posting no input and taking no pointer, with its rows tiled at the table's 24 points in the table's 520-point clip, on a clock of its own that gives each step the driver's cost, fires a change named "in 1.5 s" as the clock passes it and ticks a held press through its waits (`tugslim/tests/slak_replay.m`). What slak wrote is set beside AppKit's side of the section, frozen from a lab take's three systems at `tugslim/readings/<section>.expected` by `bun tugslim/tools/transcript.ts freeze`, which refuses a section whose systems disagree. Because the rows are the table's size the comparison is strict: every row made and let go, and the census. It is a pre-check and never a verdict: it says nothing of 15 or 26, it runs no Core Animation, and a section that scrolls (R35-scroll, R36-kept, R36-heights) is the lab's alone. With slak as it now stands it agrees on all six sections it replays. The order of work is: change slak, replay until it agrees, then take the readings once in the lab and compare.
+
+## A text field (2026-12-21)
+
+**The question.** What does a native text field do when it is clicked, tabbed into, typed in, left, disabled, removed or given more than it can show? `briefs/slak-text-field-brief.md` [B05] gives a field's behaviour to AppKit, so slak's field takes each of its answers from these readings.
+
+**How it was taken.** R38 to R41, by `just slim-reading` in the lab on macOS 15, 26 and 27, first native alone, and again with slak beside it (below). Under `SLIM_READING_FIELDS` the reference's table is shorter and five fields stand above it, in the key-view loop between the table and the button (`tugslim/reference/Fields.m`): `first` ("alpha beta gamma") and `second`, `long` with more text than it can show, `empty` with a placeholder, and `locked`, read-only. Each is an `NSTextField` as `+textFieldWithString:` makes it, edited by the window's own field editor, neither changed. A field logs its calls, its delegate what it is told, and a sampler the field being edited with its text, selection, marked text, scroll and undo each time one changes. A Fields menu does to `first` what an owner might. What a field draws is written when the menu's Look item asks: the columns its ink spans and a signature, set against the first look.
+
+**On three systems.** Every section agrees on 15, 26 and 27 in the calls, the delegate's questions and notices, the movements, the text and what ends an edit. Two things differ. The text starts 2 points in from the clip view's edge on 15 and 4 on 26 and 27, so a click aimed at a boundary between two letters can fall one letter apart; and hiding an edited field on 15 and 26 logs one more `makeFirstResponder: nil` than on 27, with the same end.
+
+| | Gesture | What it showed |
+|---|---|---|
+| R38-click | From the list: click, click again, double-click, triple-click; click the next field; click past the text | **The first click puts the caret where it lands** and selects nothing; the field becomes first responder, `selectText:` hands the keyboard to the editor, and only then is `mouseDown:` entered. A second click moves the caret, a double click selects the word, a triple click everything, each also as an arrival. A click past the text puts the caret at its end. A click in another field ends the first edit before the second begins |
+| R38-drag | From the list, press and drag along the text; press past the end and drag back | The arriving press selects by character as it is dragged, either way |
+| R38-tab | Tab in, on, Shift-Tab back, type, Tab; `selectText:` from the list and while edited | **Tab, Shift-Tab and `selectText:` select everything on arrival.** `selectText:` on a field being edited ends that edit, action and all, and begins another |
+| R38-locked | The read-only field: click, double-click; type; Right, Escape, Tab; drag along it; Command-A, Return; click a row | **It is edited in every way but one.** A click puts an insertion point in it, a double click selects a word, a drag selects, Command-A selects all, and a letter typed changes nothing. Its keys are offered to its delegate, Return ends the edit and begins it again, Tab goes on to the next stop, and each end is told and sends the action. Nothing asks or tells should-begin or did-begin, since the text never changes |
+| R39-keys | Untouched: arrows, Home, End, Page Down, with modifiers; Return twice; Escape twice | Right from a whole selection goes to its end. **Up goes to the start and Down to the end; no arrow leaves the field or ends the edit.** Home, End and Page Down are offered to the delegate as `scrollToBeginningOfDocument:`, `scrollToEndOfDocument:` and `scrollPageDown:` and move nothing. **Return ends the edit with movement return, sends the action, and begins again with everything selected**, the keyboard still in the field. **Escape does nothing**: the delegate is offered `cancelOperation:` and then `cancel:`, and refusing both leaves the text, the selection and the edit as they were |
+| R39-typed, R39-backtab | Type, then Return, Escape, Tab, Shift-Tab | Escape after typing does nothing either: the typed text stays. Tab and Shift-Tab end the edit with movements tab and backtab and go to the next and previous stop, whether the field holds a selection or a caret, typed in or not |
+| R39-order, -kbd | Tab round the window with Keyboard navigation off, and on | **A field is a stop either way.** Off, the loop is the table and the four editable fields; on, the button, the segments and the switch join it. The read-only field is no stop in either |
+| R40-click | Type, then click the background, the button, a segment, a row | **A click that takes no keyboard ends nothing**: after the background, the button (which sends its action) and the segment, typing goes on in the field. A click on a row ends the edit, movement other |
+| R40-window | Type, then another app and back; another window of the app and back; minimize and restore | **The window losing key ends nothing.** The text, the caret and the edit are there on return and typing goes on |
+| R40-disable | The owner disables the field | **The edit is dropped**: `abortEditing`, the text back to what it was, no should-end, no did-end, no action. The keyboard is the window's, and the next Tab goes to the window's first stop |
+| R40-hide, R40-remove | The owner hides or removes the field | **The edit is kept**: should-end, did-end with movement other, the typed text in the field, the action sent. The keyboard is the window's, as above |
+| R40-set | The owner sets the string while it is edited | The editor shows the new string with the caret at its end, and the edit goes on. No did-change |
+| R40-refuse | Should-end answered NO; click a row, Tab, Return, click another field | Each asks once and does nothing: the editor keeps the keyboard, the selection and the text, no did-end and no action, and the row clicked is not selected |
+| R41-undo | Type two letters, move, type one; undo and redo; end the edit, undo | Letters typed together undo together, and a move of the caret starts a new group. Undo puts the caret back where the group began. **Undo does not outlive the edit**: ending it, by a click or by Return, leaves nothing to undo, so a later Command-Z changes nothing in this field or the next |
+| R41-long | A long line at rest, scrolled to its end, ended, dragged past its edge, tabbed into | At rest the line shows from its start, cut at the field's edge with no ellipsis. While edited it scrolls to keep the caret in view, and **after the edit it shows from its start again**. A press held past the right edge selects on and scrolls, about 42 points each 0.1 s, to the line's end. Tab into it selects everything and does not scroll |
+| R41-paste | Paste "one", "two", "three⇥four" on lines of their own | **The breaks and the tab are kept** in the text and in the field's value, exactly as pasted. The field shows the first line alone |
+| R41-compose | In the empty field: Option-E, E; undo; Option-E and click away | **The placeholder shows while the field is empty, edited or not, and goes as soon as there is composed text.** Composing sends did-begin and no did-change; the finished letter sends did-change. Leaving mid-composition keeps the composed text as typed |
+| R41-hold | In the empty field: O held down 1.5 s with no repeats, then 1; E held 1.5 s with its repeats, then 1 | **A held letter's first repeat opens the accent popup**, and the 1 picks its first accent: "è" in place of "e". A key held with no repeats opens nothing, and the 1 is typed. A repeat typed past the input method (`insertText:` from `keyDown:`) opens no popup and the letter repeats, on all three systems, as it does with `ApplePressAndHoldEnabled` registered NO for the whole app; those two were read once with the reference changed for it, and are not in the section |
+| R41-cursor | The pointer across the field's edges, at rest and edited | The I-beam shows from about 3 points inside the field's edges, the same at rest and edited, and over the read-only field. Outside that, and on the bezel, the arrow |
+| R41-menu | Right-click at rest, right-click and Control-click while edited | A right-click at rest begins an edit with everything selected, and then the menu opens. While edited the menu opens and the edit stands |
+| R41-menu-refused | The same, `textView:menu:forEvent:atIndex:` answering nil | **No menu opens, on any of the three systems.** The right-click at rest still begins the edit; the refused Control-click goes on as an ordinary click and moves the caret |
+
+**The editing moments, in order.** Arriving sends the delegate nothing. The first change to the text asks `control:textShouldBeginEditing:` and tells did-begin and then did-change; each change after tells did-change. An end asks should-end only when the text was changed, and tells did-end at every end but a disabled field's. The action follows did-end, since a field made this way has `sendsActionOnEndEditing` set. For Return, Tab and Shift-Tab the key is first offered to `control:textView:doCommandBySelector:`, and the editor gives the keyboard to the window before did-end; for an end by the keyboard going elsewhere, did-end comes while the editor is still first responder.
+
+**Two things the driver got wrong first.** Its keys carried a stray numeric-pad flag, under which Shift-Tab matched no key binding and typed a tab into the field; no keyboard sends that, and the driver now takes it off. And a lab guest's own Keyboard navigation is on, so a section that wants it off switches it off itself (`navigation off`). The rows above are the takes after both.
+
+`just test-slim` with the reference's fields built in: 160 of 160 on each of 15, 26 and 27. With `SLIM_READING_FIELDS` unset the reference is the window every earlier reading read.
+
+### Slak beside the native field (2026-12-21)
+
+**How it was taken.** The gallery gained a page of live fields (`--backend slak --page fields`, `tugslim/gallery/fields.m`): a form, a scrolling list whose rows a double click renames, and a field with each of the system's text features on a switch. Under `SLIM_READING_FIELDS` it leaves the features out, stands its form and its list where the reference has its own, under the same names and in the same key-view loop, adds the same Fields menu, and writes the same lines. R38 to R41 were then taken with both sides on 15, 26 and 27, and `just slim-compare R38 R39 R40 R41` set each system's two logs side by side: `tugslim/tools/transcript.ts` reads a field's log a step at a time, a press, a key or a menu item with what the delegate was asked and told and the owner sent in it, in order, and then the field being edited, its text, its selection, its marked text, whether its line is scrolled, what holds the keyboard, whether there is anything to undo, and every field's value.
+
+The two sides are set in different type, and the native text starts 2 points further left on 15, so the first aims fell one letter apart between systems and between sides. Each is now at a place beside the same letter in all of them, and the comparison is of the very letter a click lands by. Two things are not compared as numbers: how far a line is scrolled, and the columns a field's ink spans, which are the type's; a look says whether there is nothing, a letter or a line of text, and whether a field at rest shows what it first did. The cursor is compared by the shapes that held 150 ms, since the pointer crosses other fields on its way.
+
+**The agreement.** Fact for fact, on every system:
+
+| Section | 15 | 26 | 27 |
+|---|---|---|---|
+| R38-click | agrees | agrees | agrees |
+| R38-drag | agrees | agrees | agrees |
+| R38-tab | agrees | agrees | agrees |
+| R38-locked | agrees | agrees | agrees |
+| R39-keys | agrees | agrees | agrees |
+| R39-typed | agrees | agrees | agrees |
+| R39-backtab | agrees | agrees | agrees |
+| R39-order, -kbd | agrees | agrees | agrees |
+| R40-click | agrees | agrees | agrees |
+| R40-window | agrees | agrees | agrees |
+| R40-disable | agrees | agrees | agrees |
+| R40-set | agrees | agrees | agrees |
+| R40-refuse | agrees | agrees | agrees |
+| R41-undo | agrees | agrees | agrees |
+| R41-long | agrees | agrees | agrees |
+| R41-paste | agrees | agrees | agrees |
+| R41-compose | one difference, kept | one difference, kept | one difference, kept |
+| R41-hold | agrees | agrees | agrees |
+| R41-cursor | agrees | one difference, kept | one difference, kept |
+| R41-menu-refused | agrees | agrees | agrees |
+
+**What the first take showed, and what slak now does.**
+
+- **A Tab pressed went back to the first field.** Slak's own tests walked the fields with the command a Tab becomes, and passed. In a window the Tab's key-down is the current event and the window goes on saying which way the keyboard is moving while the editor lets go, so the slak view, handed the keyboard back by its own editor, took itself as tabbed into and began at its first stop, or for Shift-Tab its last. The view now takes the keyboard back from its editor as itself (`takeKeyboardBack`), and a test presses the key.
+- **A read-only field could not be selected.** What a native one does had not been read. Slak's now does what R38-locked shows.
+- **A selection could not be read in a window that is not key**, under a dark theme on a Mac in light mode. No reading showed it; the page drawn off screen did. AppKit paints its own grey there, by the view's appearance, and leaves the ink as given, so the editor now takes the appearance its theme's ink asks for.
+
+**Differences kept, each with its reason.**
+
+- **R41-compose: leaving in the middle of a composition.** The native field tells did-end first, and only then commits the composed text, so the delegate hears should-begin, did-begin, did-change and should-end of an edit it has already been told is over, with no second did-end. Slak commits the text, asks should-end, tells did-end and sends the action. The text kept is the same. An owner that saves or closes at did-end, as a rename's does, would be told of a change to a field it has put away.
+- **R41-cursor: an arrow on arrival, on 26 and 27.** As a click begins a native edit there the I-beam turns to the arrow under a pointer that has not moved, and is the I-beam again at the next move; on 15 it stays the I-beam. Slak's stays the I-beam on all three. On both sides the I-beam covers the same rect, at rest and edited, so the arrow says nothing true about where the pointer is.
+- **R41-menu: no context menu.** Slak's field has none yet, by the brief's [B11], so that section is AppKit's alone, and slak is compared with a native field whose menu is refused.
+- **R41-hold: the accent popup is the field's to ask for.** Every text feature is off until a field asks ([B10]), so the page turns the popup on for the field the reading holds a key in. With it off the letter repeats.
+- **R40-hide and R40-remove are AppKit's alone.** A part of a slak surface is neither hidden nor taken out. What does go from under an edit is the row a rename stands in, and that keeps the text and tells did-end as R40-remove does, with the keyboard the list's and not the window's, since the list it was in is still there (`tugslim/tests/test_slak_field_delegate.m`).
+- **A field under the pointer shows its hover**, as `TugInput` does and a native field does not, so R41-long takes the pointer off the fields before its last look.
+
+The readings are of more than one take. R38, R40 and R41 are from the last, with `just slim-oracle` beside them: every state of every primitive passed on each system, on both backends and in both themes. R39 is from the take before it, and only the shade of a selection in a window that is not key, and the page's layout, changed in slak since. `just test-slim` after all of it: 203 of 203 on each of 15, 26 and 27.

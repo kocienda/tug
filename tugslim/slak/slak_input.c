@@ -148,11 +148,11 @@ int slak_focus_step_among(int current, const bool *reachable, int count, bool ba
 }
 
 bool slak_stop_reachable(slak_stop_kind kind, bool full_keyboard_access) {
-    return kind == SLAK_STOP_LIST || full_keyboard_access;
+    return kind != SLAK_STOP_CONTROL || full_keyboard_access;
 }
 
 bool slak_click_takes_keyboard(slak_stop_kind kind) {
-    return kind == SLAK_STOP_LIST;
+    return kind != SLAK_STOP_CONTROL;
 }
 
 bool slak_arrived_by_keyboard(bool selecting, bool current_event_is_key_down) {
