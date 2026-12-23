@@ -52,7 +52,7 @@ body {
 }
 
 .session-card-transcript-quiet-row {
-  padding-inline-start: calc(var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap));
+  padding-inline: calc(var(--tugx-transcript-column-start) + var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap)) var(--tugx-transcript-column-end);
 }
 
 /* The two seats' wrappers. The between-turns row keeps its inset above — it

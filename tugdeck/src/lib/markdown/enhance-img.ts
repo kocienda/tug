@@ -19,6 +19,12 @@
  *  - `TugMarkdownBlock` calls this right after it assigns `innerHTML`,
  *    so every rendered image is enhanced the same way.
  *
+ * A paragraph of the block's own that holds only images is a **figure**: it
+ * is marked `data-tugx-figure` and carries the width its images ask for, once
+ * they have loaded, which is what lets a host with width to spare give it
+ * room past the prose (`tugx-md.css`). An image among words is not one, and
+ * neither is an image in a list or a quote, which keeps its parent's width.
+ *
  * Idempotent: an `<img>` already marked with
  * `data-tugx-img-enhanced="true"` is skipped on re-walks.
  *
@@ -40,12 +46,71 @@ import { buildPressable } from "@/lib/pressable-dom";
 
 const ENHANCED_ATTR = "data-tugx-img-enhanced";
 
+/** On a top-level paragraph that holds only images. */
+export const IMAGE_FIGURE_ATTR = "data-tugx-figure";
+
+/** The width, a CSS length, the images of such a paragraph ask for. */
+const IMAGE_FIGURE_WIDTH_PROPERTY = "--tugx-image-figure-w";
+
+/**
+ * The width the widest of `lines` asks for, each the widths of the images
+ * that stand on it, with a space between neighbours. An image not loaded
+ * yet has a width of zero and asks for nothing.
+ */
+export function imageFigureWidth(lines: ReadonlyArray<readonly number[]>): string {
+  const each = lines.map((widths) => {
+    const shown = widths.filter((w) => w > 0);
+    return `${shown.reduce((sum, w) => sum + w, 0)}px + ${Math.max(0, shown.length - 1)}ch`;
+  });
+  return each.length === 0 ? "0px" : `max(${each.join(", ")})`;
+}
+
+/** The images of `paragraph` by the line they stand on, or null when it holds anything but images. */
+function imagesAlone(paragraph: Element): HTMLImageElement[][] | null {
+  const lines: HTMLImageElement[][] = [[]];
+  for (const node of Array.from(paragraph.childNodes)) {
+    if (node.nodeName === "BR") {
+      lines.push([]);
+      continue;
+    }
+    // An image that is a link is still an image.
+    const inner = node.nodeName === "A" && node.childNodes.length === 1 ? node.firstChild : node;
+    if (inner?.nodeName === "IMG") lines[lines.length - 1].push(inner as HTMLImageElement);
+    else if (node.nodeName !== "#text" || (node.textContent ?? "").trim() !== "") return null;
+  }
+  return lines.some((line) => line.length > 0) ? lines : null;
+}
+
+/** What one image asks for: the width its markup names, else its own. */
+function askedWidth(img: HTMLImageElement): number {
+  const named = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/.exec(img.getAttribute("width") ?? "");
+  return named !== null ? Number(named[1]) : img.naturalWidth;
+}
+
+function markImageFigures(container: HTMLElement): void {
+  for (const paragraph of container.querySelectorAll<HTMLElement>(":scope > p")) {
+    if (paragraph.querySelector("img") === null) continue;
+    const lines = imagesAlone(paragraph);
+    if (lines === null) continue;
+    const tell = (): void => {
+      paragraph.style.setProperty(
+        IMAGE_FIGURE_WIDTH_PROPERTY,
+        imageFigureWidth(lines.map((line) => line.map(askedWidth))),
+      );
+    };
+    paragraph.setAttribute(IMAGE_FIGURE_ATTR, "");
+    tell();
+    for (const img of lines.flat()) img.addEventListener("load", tell);
+  }
+}
+
 /**
  * Walk every `<img>` in `container` and apply the inline-image
  * affordances described in the module docstring. Skips images that
  * have already been enhanced.
  */
 export function enhanceImg(container: HTMLElement): void {
+  markImageFigures(container);
   const images = container.querySelectorAll<HTMLImageElement>(
     `img:not([${ENHANCED_ATTR}])`,
   );

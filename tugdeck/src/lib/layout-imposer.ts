@@ -1326,6 +1326,48 @@ export function resolveContentWidthPx(
   return maxWidth === undefined ? width : Math.min(width, Math.max(maxWidth, minWidth));
 }
 
+/** The two widths a pane in bullseye is drawn by, in px. */
+export interface BullseyeWidths {
+  /** The card's own width. */
+  readonly card: number;
+  /** The width its text is held to, centered on the card. Never over `card`. */
+  readonly column: number;
+}
+
+/**
+ * The widths a pane takes in bullseye.
+ *
+ * Without `figures` both are Comfy, held between the pane's bounds. With it —
+ * a pane whose transcript can hold a figure that needs the room — the card is
+ * Wide, or its own width when that is wider, and never wider than the band;
+ * its text column is Comfy, or its own width when that is wider. So bullseye
+ * never draws a card's text narrower than the card already had it, and only
+ * the band may narrow it further. A band no wider than Comfy, or one nobody
+ * has measured (`null`), leaves the card at Comfy.
+ *
+ * The answer reads nothing in the transcript, so the card holds still while
+ * figures arrive. It is a resolved number of pixels, because the rail width
+ * preview carries the frame by it (`railTravelOf`).
+ */
+export function resolveBullseyeWidths(facts: {
+  /** The width the pane paints at outside bullseye. */
+  readonly ownWidth: number;
+  /** The band's width, or `null` when there is none to report. */
+  readonly band: number | null;
+  readonly minWidth: number;
+  readonly maxWidth?: number;
+  readonly figures: boolean;
+}): BullseyeWidths {
+  const { ownWidth, band, minWidth, maxWidth, figures } = facts;
+  const comfy = resolveContentWidthPx("comfy", minWidth, maxWidth);
+  if (!figures || band === null || band <= comfy) {
+    return { card: comfy, column: comfy };
+  }
+  const wide = resolveContentWidthPx("wide", minWidth, maxWidth);
+  const card = Math.min(Math.max(wide, ownWidth), Math.floor(band));
+  return { card, column: Math.min(Math.max(comfy, ownWidth), card) };
+}
+
 /**
  * How long the deck takes to settle into a new arrangement, in milliseconds.
  *

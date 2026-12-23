@@ -63,8 +63,6 @@ import {
   type SidebarSide,
   impositionGapPx,
   type ImposedPlacement,
-  DEFAULT_CONTENT_WIDTH,
-  resolveContentWidthPx,
 } from "@/lib/layout-imposer";
 import { adoptSlotProperties } from "./place-properties";
 import { cardTitleStore } from "@/lib/card-title-store";
@@ -199,15 +197,16 @@ export interface TugPaneProps {
    */
   placement?: ImposedPlacement;
   /**
-   * True while this pane stands in bullseye — centered in the band at the
-   * comfy width, over the full vertical run, with every other pane receded.
+   * Set while this pane stands in bullseye — centered in the band over the
+   * full vertical run, with every other pane receded — to the width it stands
+   * at (`bullseyeWidthsOf`). Absent on every other pane.
    *
    * A presentation over whichever geometry mode the pane already holds, not a
    * fourth mode: it takes precedence over both derived modes while it lasts,
    * and the pane's stored `position` / `size` / `slot` / `widthPreset` are
    * untouched throughout, so leaving bullseye restores nothing.
    */
-  bullseye?: boolean;
+  bullseyeWidthPx?: number;
   /**
    * Set while ANOTHER pane stands in bullseye and this one is a content pane
    * — so this pane gets out of the way. The value is the bullseyed pane's
@@ -346,12 +345,13 @@ function TugPaneImpl({
   railParked,
   departing = false,
   isSidebarPane = false,
-  bullseye = false,
+  bullseyeWidthPx,
   bullseyeExit,
   slotMember,
   arriving,
   folded = false,
 }: TugPaneProps) {
+  const bullseye = bullseyeWidthPx !== undefined;
   const sidebarSide = sidebarStack?.side;
   // A PARKED member keeps its rail edge: the frame is inert and hidden, and
   // swapping its one edge for a free pane's eight would be a change the show
@@ -679,13 +679,6 @@ function TugPaneImpl({
     sidebarSide === undefined &&
     arriving === undefined;
   const heldSlotHeight = slotHeightApplies ? stackState.slotHeight : undefined;
-  // Bullseye's width is `comfy`, held between the stack's own bounds by the
-  // same `resolveContentWidthPx` call the width doors make ([D130]).
-  const bullseyeWidth = resolveContentWidthPx(
-    DEFAULT_CONTENT_WIDTH,
-    sizePolicy.min.width,
-    sizePolicy.max?.width,
-  );
 
   // Three geometry modes, and one presentation over them. A pinned sidebar
   // holds one side of the canvas; an imposed pane pins to its place in the
@@ -695,8 +688,8 @@ function TugPaneImpl({
   // Bullseye is not a fourth mode: it supersedes whichever mode the pane
   // holds, for as long as the pane holds focus, and writes nothing — so the
   // branch below it is what the frame returns to on exit, unchanged.
-  const modeStyle: CSSProperties = bullseye
-    ? imposeStyle({ slot: 0, count: 1 }, bullseyeWidth, pinnedFrame)
+  const modeStyle: CSSProperties = bullseyeWidthPx !== undefined
+    ? imposeStyle({ slot: 0, count: 1 }, bullseyeWidthPx, pinnedFrame)
     : sidebarSide !== undefined
       ? imposeSidebarStyle(sidebarSide, renderWidth, railMember)
       : railParked !== undefined
@@ -725,8 +718,8 @@ function TugPaneImpl({
   // What this frame's imposed `left` is a function of, stamped beside it so a
   // rail width preview can carry the frame by transform instead of
   // re-resolving the deck's styles every frame (`rail-width-draft.ts`).
-  const railTravel = bullseye
-    ? railTravelOf({ slot: 0, count: 1 }, bullseyeWidth)
+  const railTravel = bullseyeWidthPx !== undefined
+    ? railTravelOf({ slot: 0, count: 1 }, bullseyeWidthPx)
     : sidebarSide === undefined && imposed && placement !== undefined
       ? railTravelOf(placement, slotWidth)
       : undefined;

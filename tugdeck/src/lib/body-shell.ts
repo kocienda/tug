@@ -480,6 +480,7 @@ export function paneChromeOf(deck: IDeckManagerStore, cardId: string): PaneChrom
     titleOf: (id) => cardTitleStore.get(id),
     waives: (id) => bodyFactsStore.waives(id),
     spaces: { list: spaces.spaces, ownSpaceId: spaceId ?? spaces.activeSpaceId },
+    band: () => deck.getBandWidth(),
   });
 }
 

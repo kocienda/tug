@@ -502,7 +502,7 @@ export const TUG_ACTIONS = {
   //                 I am in". Both land on `setPaneWidth`, so the clamp and
   //                 the `widthPreset` stamp are the same on either door.
   // TOGGLE_BULLSEYE: payload — none. Deck-level: put the SELECTED card's
-  //                 pane in bullseye — centered in the band at the comfy
+  //                 pane in bullseye — centered in the band at a reading
   //                 width, with every other pane receded — or take it out
   //                 when it is already there. Used by ⌃⌘B (View ▸
   //                 Bullseye), handled by the deck canvas, which owns the

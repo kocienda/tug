@@ -525,6 +525,16 @@ export function restoreRefSet(figure: HTMLElement): void {
   for (const gone of [kept, ...evicted]) retireMark(gone);
 }
 
+/**
+ * Mark again what `figure`'s standing panel is about, after its picture was
+ * replaced above the panel. The panel itself is not touched.
+ */
+export function remarkRefSet(figure: HTMLElement): void {
+  const data = chartFigureData(figure);
+  const o = opens.get(figure);
+  if (data !== undefined && o !== undefined) mark(figure, o.target, data.table);
+}
+
 /** Figures whose listeners are attached; a figure is attached once. */
 const attached = new WeakSet<HTMLElement>();
 

@@ -158,19 +158,22 @@ describe.skipIf(!SHOULD_RUN)(
             await chooseWidth(app, "p1", "wide", "A");
           });
 
-          // ── Door 2: bullseye in, a 400-odd pixel narrowing. ──────────────
+          // ── Door 2: the popup again, the other way. ──────────────────────
+          await holdsThrough("slim", async () => {
+            await chooseWidth(app, "p1", "slim", "A");
+          });
+
+          // ── Door 3: bullseye in. From Slim, because that is the card whose
+          //    text bullseye re-wraps: a Session card there is Wide with its
+          //    text at Comfy or its own width, so a Wide card would not change
+          //    at all and a Comfy one would keep every line. ────────────────
           await holdsThrough("bullseye on", async () => {
             await app.nativeKey("b", ["ctrl", "cmd"]);
           });
 
-          // ── Door 3: bullseye out, the same distance back. ────────────────
+          // ── Door 4: bullseye out, the same distance back. ────────────────
           await holdsThrough("bullseye off", async () => {
             await app.nativeKey("b", ["ctrl", "cmd"]);
-          });
-
-          // ── Door 4: the popup again, the other way. ──────────────────────
-          await holdsThrough("slim", async () => {
-            await chooseWidth(app, "p1", "slim", "A");
           });
 
           // ── The guard. ───────────────────────────────────────────────────

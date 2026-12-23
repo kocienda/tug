@@ -483,7 +483,7 @@ export interface IDeckManagerStore extends DeckView {
   setGap: (preset: GapPreset) => void;
 
   /**
-   * Put a pane in bullseye — centered in the band at the comfy width, with
+   * Put a pane in bullseye — centered in the band at the width `bullseyeWidthsOf` derives, with
    * every other pane receded — or take it out when it is already there.
    * Refuses a missing pane and a sidebar pane. Writes no geometry, so leaving
    * bullseye restores nothing: nothing was disturbed.

@@ -188,7 +188,10 @@ export async function claimSubject(page: App | BodyApp, scroller: string): Promi
       var node = walker.nextNode();
       while (node !== null) {
         var r = node.getBoundingClientRect();
-        if (r.top >= top && r.height > 4 && r.height < el.clientHeight && node.childElementCount === 0) {
+        // The drawn scrollbar stands in the list too, and its thumb is not
+        // something a reader is reading.
+        var chrome = node.closest('[data-slot="tug-list-view-scroll-rail"]') !== null;
+        if (!chrome && r.top >= top && r.height > 4 && r.height < el.clientHeight && node.childElementCount === 0) {
           window.__at0430subject = node;
           var cell = node.closest("[data-tug-list-cell-index]");
           return {

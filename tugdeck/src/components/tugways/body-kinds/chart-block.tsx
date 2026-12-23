@@ -95,6 +95,12 @@ export interface ChartBlockProps {
    * chip prose gets. Absent, every ref is shown as written.
    */
   annotation?: AnnotationContext;
+  /**
+   * Called with the figure's root each time a render reaches a terminal
+   * state, before the paint that shows it, so a frame around the figure can
+   * read the natural width it carries (`FIGURE_NATURAL_WIDTH_PROPERTY`).
+   */
+  onDrawn?: (figure: HTMLElement) => void;
 }
 
 export const ChartBlock: React.FC<ChartBlockProps> = ({
@@ -104,17 +110,22 @@ export const ChartBlock: React.FC<ChartBlockProps> = ({
   findable = false,
   thumbnail = false,
   annotation,
+  onDrawn,
 }) => {
   const ref = React.useRef<HTMLDivElement | null>(null);
   const { onAnnotated, portals } = useAnnotationPortals(annotation);
   // Live-ref'd, so a fresh callback per render does not re-run the effects ([L07]).
   const onAnnotatedRef = React.useRef(onAnnotated);
   onAnnotatedRef.current = onAnnotated;
+  const onDrawnRef = React.useRef(onDrawn);
+  onDrawnRef.current = onDrawn;
 
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (el === null) return;
-    void renderChartInto(el, source, { layers, thumbnail, annotation });
+    void renderChartInto(el, source, { layers, thumbnail, annotation }).then(() => {
+      if (el.isConnected) onDrawnRef.current?.(el);
+    });
   }, [source, layers, thumbnail, annotation]);
 
   // The figure's hosts reach the portals two ways. The renderer annotates a

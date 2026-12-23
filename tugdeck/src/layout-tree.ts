@@ -395,9 +395,10 @@ export interface DeckState {
    */
   hasFocus: boolean;
   /**
-   * The pane standing in bullseye — centered in the band at the comfy
-   * width, with every other pane receded. Not serialized — session state
-   * only, so a reload always comes back un-bullseyed.
+   * The pane standing in bullseye — centered in the band at the width
+   * `bullseyeWidthsOf()` derives, with every other pane receded. Not
+   * serialized — session state only, so a reload always comes back
+   * un-bullseyed.
    *
    * Read through `bullseyePaneIdOf()` (or `DeckManager.getBullseyePaneId()`,
    * which delegates to it), never directly: the accessor derives, and a raw

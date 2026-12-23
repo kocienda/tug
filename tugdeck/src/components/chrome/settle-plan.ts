@@ -15,6 +15,7 @@
 
 import {
   bullseyePaneIdOf,
+  bullseyeWidthsOf,
   deckSlotsOf,
   placeAllocationTerm,
   type PlaceRuns,
@@ -132,9 +133,11 @@ export interface ArrangementSignature {
  *
  * The bullseye term is the DERIVED id, not the raw field, because that is
  * what the render path places from. Entering and leaving bullseye re-places
- * and re-widths a frame — a one-up placement at comfy on the way in, the
- * pane's own mode and width on the way out — which is exactly the kind of
- * moment the settle exists for. Reading the raw field would miss every
+ * and re-widths a frame — a one-up placement at its bullseye width on the way
+ * in, the pane's own mode and width on the way out — which is exactly the kind
+ * of moment the settle exists for. That width is in the term too, because it
+ * moves while bullseye is held: a window made wider, a session that binds.
+ * Reading the raw field would miss every
  * focus-shaped exit: clicking another pane ends bullseye through the
  * derivation with the field untouched, and that exit would cut rather than
  * cross. Deriving also keeps activation from arming a pointless window — the
@@ -175,7 +178,9 @@ export function arrangementSignature(
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const panes = paneTerms.map((pane) => `${pane.id}:${pane.slot}:${pane.size}`);
   const panesSize = paneTerms.map((pane) => `${pane.id}:${pane.size}`);
-  const bullseye = bullseyePaneIdOf(state) ?? "";
+  const bullseyeWidths = bullseyeWidthsOf(state, runs.band ?? null);
+  const bullseye =
+    bullseyeWidths === null ? "" : `${bullseyePaneIdOf(state)}:${bullseyeWidths.card}`;
   const rails = sidebarRailsOf(state, runs)
     .map(
       (rail) =>

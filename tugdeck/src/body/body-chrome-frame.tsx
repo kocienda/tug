@@ -37,6 +37,8 @@ import { pageZoomStore } from "../lib/page-zoom-store";
 import { answerPageCall, onHostMessage, postToHost } from "../host/channel";
 import { paintedToHost, railEdgeCall } from "../host/declarations/lifecycle";
 import { readRailEdge } from "./rail-edge";
+import { holdBullseyeColumn } from "./bullseye-column";
+import { noteBullseyeTurn } from "../lib/bullseye-column-signal";
 import { cardInsetsToPage } from "../host/declarations/geometry";
 import { getCardCloseGuard } from "../lib/card-close-guard";
 import { cardModalHoldStore, isCardHeld } from "../lib/card-modal-hold-store";
@@ -84,6 +86,23 @@ type Insets = Record<keyof typeof INSET_PROPERTIES, number>;
  */
 let cardInsets: Insets = { top: CARD_APRON_PX, left: CARD_APRON_PX, bottom: CARD_APRON_PX, right: CARD_APRON_PX };
 const insetListeners = new Set<() => void>();
+
+/** The pane's outer width in this page's layout px: the view's, less the insets. */
+function paneWidthNow(): number {
+  return (window.innerWidth - cardInsets.left - cardInsets.right) / pageZoomStore.getFactor();
+}
+
+function subscribePaneWidth(listener: () => void): () => void {
+  window.addEventListener("resize", listener);
+  insetListeners.add(listener);
+  const release = pageZoomStore.subscribe(listener);
+  return () => {
+    window.removeEventListener("resize", listener);
+    insetListeners.delete(listener);
+    release();
+  };
+}
+
 onHostMessage(cardInsetsToPage, (next) => {
   cardInsets = { top: next.top, left: next.left, bottom: next.bottom, right: next.right };
   for (const listener of [...insetListeners]) listener();
@@ -113,6 +132,8 @@ function fallbackChrome(cardId: string, componentId: string): PaneChromeValue {
     fillHeight: null,
     placeArrangement: null,
     bullseye: null,
+    bullseyeColumn: null,
+    outerWidth: null,
     spaces: [],
     ownSpaceId: null,
     slotStack: [],
@@ -199,6 +220,20 @@ export function BodyChromeFrame({
       for (const property of Object.values(INSET_PROPERTIES)) root.style.removeProperty(property);
     };
   }, []);
+
+  // The text column a card in bullseye keeps, told to the page's stylesheets.
+  useLayoutEffect(
+    () =>
+      holdBullseyeColumn(document.documentElement, {
+        column: () => paneChrome.getSnapshot()?.bullseyeColumn ?? null,
+        outerWidth: () => paneChrome.getSnapshot()?.outerWidth ?? null,
+        subscribeColumn: paneChrome.subscribe,
+        paneWidth: paneWidthNow,
+        subscribePaneWidth,
+        onTurn: noteBullseyeTurn,
+      }),
+    [],
+  );
 
   // A rail width drag's edge is the host's to draw: it asks for the edge's
   // colours as the press lands, read off the frame as it stands. Answered

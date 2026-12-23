@@ -12,6 +12,7 @@ import { describe, test, expect } from "bun:test";
 import type { CardState, DeckState, TugPaneState } from "../layout-tree";
 import {
   bullseyePaneIdOf,
+  bullseyeWidthsOf,
   slotBadgeFactsOf,
   deckSlotsOf,
   deckFlowStrip,
@@ -1403,6 +1404,95 @@ describe("isUnboundMember derives the unbound form from deck state", () => {
       sheetReservations: { railcard: RESERVED },
     };
     expect(isUnboundMember(state, "railcard")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// bullseyeWidthsOf — the card's width and its text column's
+// ---------------------------------------------------------------------------
+
+describe("bullseyeWidthsOf: Wide for an open, bound session, Comfy otherwise", () => {
+  const BAND = 1800;
+
+  function held(
+    componentIds: readonly string[],
+    width: number,
+    extra: Partial<DeckState> = {},
+    paneExtra: Partial<TugPaneState> = {},
+  ): DeckState {
+    _resetForTest();
+    for (const componentId of ["session", "plain"]) {
+      registerCard({
+        componentId,
+        contentFactory: () => null,
+        defaultMeta: { title: componentId, closable: true },
+        sizePolicy: {
+          min: { width: 400, height: 600 },
+          preferred: { width: 600, height: 1200 },
+        },
+        ...(componentId === "session" ? { openingForm: () => null } : {}),
+      });
+    }
+    const cardIds = componentIds.map((_, i) => `card-${i}`);
+    return {
+      cards: componentIds.map((componentId, i) => makeCard(`card-${i}`, componentId)),
+      panes: [
+        {
+          ...makePane("pane-a", cardIds, "card-0"),
+          size: { width, height: 700 },
+          ...paneExtra,
+        },
+      ],
+      activePaneId: "pane-a",
+      bullseyePaneId: "pane-a",
+      imposition: { sidebars: {} },
+      hasFocus: true,
+      ...extra,
+    };
+  }
+
+  test("a session's card is Wide, and its text is as wide as it was, never under Comfy", () => {
+    const widths = (width: number) => bullseyeWidthsOf(held(["session"], width), BAND);
+    expect(widths(675)).toEqual({ card: 1230, column: 800 });
+    expect(widths(800)).toEqual({ card: 1230, column: 800 });
+    expect(widths(1000)).toEqual({ card: 1230, column: 1000 });
+    expect(widths(1230)).toEqual({ card: 1230, column: 1230 });
+    expect(widths(1500)).toEqual({ card: 1500, column: 1500 });
+  });
+
+  test("the band bounds both, down to Comfy and no further", () => {
+    const at = (width: number, band: number | null) =>
+      bullseyeWidthsOf(held(["session"], width), band);
+    expect(at(800, 1000.6)).toEqual({ card: 1000, column: 800 });
+    expect(at(1500, 1000)).toEqual({ card: 1000, column: 1000 });
+    expect(at(1230, 700)).toEqual({ card: 800, column: 800 });
+    expect(at(1230, null)).toEqual({ card: 800, column: 800 });
+  });
+
+  test("a folded card, one at its picker, and any other card stay at Comfy", () => {
+    const comfy = { card: 800, column: 800 };
+    expect(bullseyeWidthsOf(held(["plain"], 1230), BAND)).toEqual(comfy);
+    expect(bullseyeWidthsOf(held(["session"], 1230, {}, { folded: true }), BAND)).toEqual(comfy);
+    expect(
+      bullseyeWidthsOf(held(["session"], 1230, { sheetReservations: { "pane-a": 524 } }), BAND),
+    ).toEqual(comfy);
+  });
+
+  test("a mixed stack answers the same whichever tab is in front", () => {
+    const front = held(["plain", "session"], 800);
+    const switched: DeckState = {
+      ...front,
+      panes: [{ ...front.panes[0], activeCardId: "card-1" }],
+    };
+    expect(bullseyeWidthsOf(front, BAND)).toEqual({ card: 1230, column: 800 });
+    expect(bullseyeWidthsOf(switched, BAND)).toEqual({ card: 1230, column: 800 });
+    // The stack's one session is at its picker: nothing in it has a transcript.
+    const picking = { ...front, sheetReservations: { "pane-a": 524 } };
+    expect(bullseyeWidthsOf(picking, BAND)).toEqual({ card: 800, column: 800 });
+  });
+
+  test("null when no pane stands in bullseye", () => {
+    expect(bullseyeWidthsOf(held(["session"], 800, { bullseyePaneId: undefined }), BAND)).toBeNull();
   });
 });
 

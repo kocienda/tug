@@ -1704,6 +1704,7 @@ export function useSettleEngine({
       const next = arrangementSignature(state, {
         rail: store.getRailRunHeight(),
         slot: store.getSlotRunHeight(),
+        band: store.getBandWidth(),
       });
       const change = readArmChange(
         {

@@ -72,6 +72,19 @@ describe("arrangementSignature: what a commit is read against", () => {
     expect(sig(raised)).toEqual(sig(before));
   });
 
+  test("the width a held bullseye stands at is a term, and the band is one only through it", () => {
+    const held = deck([pane("a")], {
+      cards: [{ id: "card-a", componentId: "session", title: "a", closable: true }],
+      bullseyePaneId: "a",
+    });
+    const at = (state: DeckState, band: number) =>
+      arrangementSignature(state, { ...RUNS, band });
+    expect(at(held, 1000).size).not.toBe(at(held, 1100).size);
+    // Past Wide the card has the width it asks for, so more band moves nothing.
+    expect(at(held, 1400)).toEqual(at(held, 1900));
+    expect(at(base(), 1000)).toEqual(at(base(), 1100));
+  });
+
   test("a pane's width and its folded flag are terms, in the size half too", () => {
     const wider = deck([pane("a", { size: { width: 500, height: 300 } }), pane("b"), pane("c")]);
     const folded = deck([pane("a", { folded: true }), pane("b"), pane("c")]);

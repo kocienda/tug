@@ -106,6 +106,7 @@ import {
 import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
 import { ChartBlock } from "@/components/tugways/body-kinds/chart-block";
 import { splitChartLines } from "@/lib/chart/chart-lines";
+import { FIGURE_NATURAL_WIDTH_PROPERTY } from "@/lib/chart/render-chart";
 import { parseUnifiedDiffText } from "@/lib/diff/parse-unified-diff";
 import type { DiffHunk } from "@/lib/diff/types";
 import {
@@ -424,6 +425,24 @@ export const BashJobProgress: React.FC<{ toolUseId: string }> = ({ toolUseId }) 
 // Component
 // ---------------------------------------------------------------------------
 
+/**
+ * Write on a Bash block's root the widest natural width among its figures,
+ * read off the figure that has just drawn and its neighbours. The CSS widens
+ * the frame by it where the card has room to spare ([L06]).
+ */
+function tellBlockItsWidestFigure(figure: HTMLElement): void {
+  const block = figure.closest<HTMLElement>('[data-slot="bash-tool-block"]');
+  const region = figure.parentElement;
+  if (block === null || region === null) return;
+  let widest = 0;
+  for (const child of region.children) {
+    if (!(child instanceof HTMLElement)) continue;
+    widest = Math.max(widest, Number.parseFloat(child.style.getPropertyValue(FIGURE_NATURAL_WIDTH_PROPERTY)) || 0);
+  }
+  if (widest === 0) block.style.removeProperty(FIGURE_NATURAL_WIDTH_PROPERTY);
+  else block.style.setProperty(FIGURE_NATURAL_WIDTH_PROPERTY, `${widest}px`);
+}
+
 export const BashToolBlock: React.FC<ToolBlockProps> = ({
   toolUseId,
   toolName,
@@ -634,7 +653,14 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
     !preview && status !== "streaming" && commit === null && terminalData.charts.length > 0 ? (
       <div data-slot="bash-tool-block-charts" className="bash-tool-block-charts">
         {terminalData.charts.map((source, i) => (
-          <ChartBlock key={i} source={source} layers="any" findable annotation={chartAnnotation} />
+          <ChartBlock
+            key={i}
+            source={source}
+            layers="any"
+            findable
+            annotation={chartAnnotation}
+            onDrawn={tellBlockItsWidestFigure}
+          />
         ))}
         {terminalData.chartsDropped > 0 ? (
           <span data-slot="bash-tool-block-charts-dropped" className="bash-tool-block-charts-dropped">

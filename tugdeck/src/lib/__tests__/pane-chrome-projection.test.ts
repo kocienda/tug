@@ -31,6 +31,11 @@ registerCard({
   defaultMeta: { title: "Rail", closable: true },
   layoutRole: "sidebar",
 });
+registerCard({
+  componentId: "session",
+  contentFactory: () => null,
+  defaultMeta: { title: "Session", closable: true },
+});
 
 const READERS: PaneChromeReaders = {
   titleOf: (id) => (id === "named" ? "notes.md" : null),
@@ -62,6 +67,34 @@ function card(id: string, componentId: string) {
 }
 
 describe("paneChromeFor", () => {
+  test("a session card in bullseye is told its text column, bounded by the band, and no other pane asks for one", () => {
+    const deck = (bullseye: boolean, width: number): DeckState => ({
+      cards: [card("s", "session"), card("d", "chrome-proj-doc")],
+      panes: [pane("p1", ["s"], { size: { width, height: 500 } }), pane("p2", ["d"])],
+      imposition: { sidebars: {} },
+      activePaneId: "p1",
+      hasFocus: true,
+      ...(bullseye ? { bullseyePaneId: "p1" } : {}),
+    });
+    let asked = 0;
+    const readers: PaneChromeReaders = {
+      ...READERS,
+      band: () => {
+        asked += 1;
+        return 1400;
+      },
+    };
+    expect(paneChromeFor(deck(false, 1000), "s", readers)!.bullseyeColumn).toBeNull();
+    expect(paneChromeFor(deck(true, 1000), "d", readers)!.bullseyeColumn).toBeNull();
+    expect(asked, "the band is measured only for the pane in bullseye").toBe(0);
+    expect(paneChromeFor(deck(true, 1000), "s", readers)!.bullseyeColumn).toBe(1000);
+    expect(paneChromeFor(deck(true, 675), "s", readers)!.bullseyeColumn).toBe(800);
+    expect(paneChromeFor(deck(true, 1500), "s", readers)!.bullseyeColumn).toBe(1400);
+    // The width the pane is bound for: bullseye's while it is held, its own once it is let go.
+    expect(paneChromeFor(deck(true, 1000), "s", readers)!.outerWidth).toBe(1230);
+    expect(paneChromeFor(deck(false, 1000), "s", readers)!.outerWidth).toBe(1000);
+  });
+
   test("a two-tab content pane lists both tabs by card, asks before its × closes them, and gives each card the chrome it shows in front", () => {
     const deck: DeckState = {
       cards: [card("named", "chrome-proj-doc"), card("b", "chrome-proj-confirm")],

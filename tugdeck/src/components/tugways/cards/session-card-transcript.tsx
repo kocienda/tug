@@ -88,6 +88,7 @@ import React, {
 } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { PendingArcQuestionContext } from "@/lib/arc-pending-question";
+import { relayFiguresAtRest } from "@/lib/chart/chart-at-rest";
 import {
   AlarmClock,
   Milestone,
@@ -3701,6 +3702,11 @@ export const SessionTranscriptHost = forwardRef<
     followingBottomRef.current = following;
     writeStillAnchor();
   }, [writeStillAnchor]);
+  // A chart the card's width cut short is laid out again once a bullseye rests.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return root === null ? undefined : relayFiguresAtRest(root);
+  }, []);
   // The list view surfaces its initial intent from its own mount effect, which
   // runs before this component's root ref is attached — so the write above
   // finds no card then, and this one, after the refs, carries it.
@@ -3770,7 +3776,11 @@ export const SessionTranscriptHost = forwardRef<
               // The live edge: an un-indexed element after the last row,
               // inside the scroller, so it rides the bottom of the
               // conversation rather than floating over it.
-              trailing={liveEdgeContent ?? undefined}
+              trailing={
+                liveEdgeContent == null ? undefined : (
+                  <div className="session-card-transcript-live-edge">{liveEdgeContent}</div>
+                )
+              }
               // Freeze the per-commit scroll battery across the restore
               // replay, each load-previous bracket, and the post-reveal
               // height settle ([L04] via `listViewDidSettleBatch`) — the heavy

@@ -123,6 +123,7 @@ import {
   type DeckSlot,
   findSidebarPanes,
   isSidebarParked,
+  bullseyeWidthsOf,
   isUnboundMember,
   placeMembers,
   type PlaceRuns,
@@ -1402,6 +1403,8 @@ interface LayerArrangement {
   readonly placementFor: (pane: TugPaneState) => PanePlacement | undefined;
   readonly contentWidthPx: number;
   readonly bullseyePaneId: string | null;
+  /** The width the pane in bullseye stands at; `null` when none does. */
+  readonly bullseyeWidthPx: number | null;
   readonly bullseyeAnchorCentre: string | undefined;
   /** The panes the shown deck is carrying out, rendered `departing` at the
    *  place they stood ({@link deriveShownArrangement}). Empty on every other
@@ -1572,6 +1575,8 @@ function deriveLayerArrangement(
   // line so each leaves by the side it was already on and no crossing is
   // possible by construction.
   const bullseyePaneId = bullseyePaneIdOf(deck);
+  const bullseyeWidthPx =
+    bullseyeWidthsOf(deck, placeRuns.band ?? null)?.card ?? null;
   const bullseyeAnchorCentre = ((): string | undefined => {
     if (bullseyePaneId === null) return undefined;
     const pane = panes.find((p) => p.id === bullseyePaneId);
@@ -1618,6 +1623,7 @@ function deriveLayerArrangement(
     placementFor,
     contentWidthPx,
     bullseyePaneId,
+    bullseyeWidthPx,
     bullseyeAnchorCentre,
     departingPaneIds: NO_DEPARTING,
   };
@@ -2170,7 +2176,11 @@ const LayerPanes = memo(function LayerPanes({
             // hidden layer does NOT take is interaction: no drop zones,
             // no close, no reveal, no move menu.
             placement={arr.placementFor(stackState)}
-            bullseye={arr.bullseyePaneId === stackState.id}
+            bullseyeWidthPx={
+              arr.bullseyePaneId === stackState.id
+                ? (arr.bullseyeWidthPx ?? undefined)
+                : undefined
+            }
             // Every OTHER content pane leaves the canvas while bullseye
             // holds — receding a card that is still sitting there is not
             // what "distraction-free" means. Rails are excluded and stay at
@@ -2268,6 +2278,15 @@ export function DeckCanvas(_props: DeckCanvasProps) {
   // Every field but `CANVAS_UNREAD_FIELDS` commits; a window focus or blur,
   // which moves only `hasFocus`, does not.
   const picture = useStoreDerived(pictureStore, canvasDeck, canvasDeckEqual);
+  // The width a pane in bullseye stands at is read off the band, which is a
+  // measurement and no field of the deck, so a window resize that moves
+  // nothing else reads as the same deck above. Subscribed to in its own right,
+  // so the canvas renders when that width moves and not on every resize
+  // ([L02]). The arrangement below derives the number it draws.
+  useSyncExternalStore(
+    store.subscribe,
+    () => bullseyeWidthsOf(store.getSnapshot(), store.getBandWidth())?.card ?? null,
+  );
   const deckState = standingDeck(picture);
   const panes = deckState.panes;
   // Whether a layout selection stands — read as a boolean, so the canvas
@@ -2342,17 +2361,19 @@ export function DeckCanvas(_props: DeckCanvasProps) {
   }, [spacesSnapshot, picture]);
   // The shown deck's arrangement — one derivation the whole body reads from,
   // and the same one every hidden layer takes from its own parked deck in the
-  // render below. `placeRuns` are the canvas's measured run heights, the same
-  // for every layer because every layer stands in the same canvas.
+  // render below. `placeRuns` are the canvas's measured run heights and the
+  // band's width, the same for every layer because every layer stands in the
+  // same canvas.
   const placeRuns: PlaceRuns = {
     rail: store.getRailRunHeight(),
     slot: store.getSlotRunHeight(),
+    band: store.getBandWidth(),
   };
   const shownArrangement = useMemo(
     () => deriveShownArrangement(picture, placeRuns),
-    // `placeRuns` is minted per render; its two numbers are the dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `placeRuns` is minted per render; its two numbers are the dependency
-    [picture, placeRuns.rail, placeRuns.slot],
+    // `placeRuns` is minted per render; its three numbers are the dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `placeRuns` is minted per render; its three numbers are the dependency
+    [picture, placeRuns.rail, placeRuns.slot, placeRuns.band],
   );
   // The window's rail as the shown deck holds it, which every parked layer is
   // arranged against ([B09]).

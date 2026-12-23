@@ -243,7 +243,7 @@ final class MenuStateSync: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         // Bullseye — the focused card's POSTURE rather than its size: a
-        // temporary reading stance, centred in the band at comfy with every
+        // temporary reading stance, centred in the band with every
         // other surface receded, reversible by pressing again. It follows the
         // width rows because those set a number that persists and this sets a
         // stance that does not. ⌃⌘B, same Tug tier as the width row, and the

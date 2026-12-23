@@ -3,7 +3,7 @@
  *
  * The rule is stated over WHAT CHANGED, not over which caller changed it:
  * a gesture saying "this pane is exactly this wide, here" and a posture
- * saying "this pane is comfy, centered" cannot both be true, and the
+ * saying "this pane is centered, at bullseye's width" cannot both be true, and the
  * explicit gesture wins. `DeckManager._clearBullseyeFor` is its one
  * implementation, and four paths write a pane's `position`, `size`, or
  * `slot`:

@@ -16,8 +16,11 @@
  * and the whole point is lost
  * (`arc/jul30-perf-brief.md#i1-sparkline-exception`). A width change past
  * the smear cap crosses by real `width` keyframes, main-thread by design
- * ([D135]) — in a resize BEAT of its own, before or after the move beat, so
- * that no effect ever carries a size term and a translate together.
+ * ([D135]). Under the one-clock policy (`ONE_CLOCK_SETTLE`) every term of a
+ * frame rides one `room` beat, so a frame that changes width and place carries
+ * both in one effect; a frame that only moves is still transform-only. The
+ * partition into shrink, move and grow that the policy sets aside is held by
+ * `pane-flip.test.ts`.
  *
  * The frames must land where the imposer says, which is hand-computable from
  * `imposeRect`'s rule: the band is the span inset by a gap at each end, and a
@@ -74,6 +77,7 @@
 
 import type { App } from "./_harness";
 import { flowBandEdges } from "../../tugdeck/src/lib/layout-imposer";
+import { ONE_CLOCK_SETTLE } from "../../tugdeck/src/lib/pane-flip";
 
 export const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 export const TEST_TIMEOUT_MS = 90_000;
@@ -98,6 +102,10 @@ export const SETTLE_MS = 300;
 export const AFTER_LAND_MS = 900;
 
 export const FRAMES = ".tug-pane[data-pane-id]";
+
+/** The beat a frame that only moves crosses on: the one fused beat every
+ *  settle runs under the one-clock policy, and the move beat without it. */
+export const TRAVEL_BEAT = ONE_CLOCK_SETTLE ? "room" : "move";
 
 export function deckShape() {
   const card = (id: string, componentId: string, title: string) => ({
@@ -296,25 +304,13 @@ export async function retargets(
   );
 }
 
-/** The beat the settle is running — `shrink`, `move` or `grow` — or null. */
+/** The beat the settle is running (`BeatKind`), or null. */
 export async function runningBeat(app: App): Promise<string | null> {
   return app.evalJS<string | null>(
     `(function () {
       var el = document.querySelector("[data-imposer-beat]");
       return el ? el.getAttribute("data-imposer-beat") : null;
     })()`,
-  );
-}
-
-/** The inline (not computed) `width` of every frame, by pane id — where a
- *  growing axis is held at its First size until its grow beat runs. */
-export async function inlineWidths(app: App): Promise<Record<string, string>> {
-  return app.evalJS<Record<string, string>>(
-    `Array.from(document.querySelectorAll(${JSON.stringify(FRAMES)}))
-      .reduce(function (out, el) {
-        out[el.getAttribute("data-pane-id")] = el.style.width || "";
-        return out;
-      }, {})`,
   );
 }
 

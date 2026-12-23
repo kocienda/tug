@@ -1118,6 +1118,22 @@ body {
   image-orientation: from-image;
 }
 
+/* A paragraph holding only images is a figure (`enhanceImg` marks it and says
+ * how wide its images are): it widens past the prose's column by what they
+ * need, as far as the host offers room. The terms are a diagram's own, in
+ * `chart-block.css`, and every length is zero without room or need. */
+.tugx-md-block p[data-tugx-figure] {
+  --tugx-figure-out: max(min(50% - var(--tugx-image-figure-w, 0px) / 2, 0px), var(--tugx-figure-room, 0px) / -2);
+  margin-inline: calc(
+      var(--tugx-figure-out) +
+        max(min(100000% - 1000 * var(--tugx-image-figure-w, 0px), 0px), -1 * var(--tugx-figure-shift, 0px))
+    )
+    calc(
+      var(--tugx-figure-out) +
+        min(max(1000 * var(--tugx-image-figure-w, 0px) - 100000%, 0px), var(--tugx-figure-shift, 0px))
+    );
+}
+
 /* `enhanceImg` adds `.tugx-md-img` to every `<img>` after parse —
  * the class is the click-to-zoom affordance hook. The image looks
  * the same; the cursor + click handler are added imperatively. */

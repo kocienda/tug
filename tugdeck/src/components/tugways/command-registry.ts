@@ -2682,7 +2682,7 @@ export const COMMANDS: readonly CommandEntry[] = [
   ...FOCUS_CARD_COMMANDS,
   ...RAIL_TOGGLE_COMMANDS,
   ...CARD_WIDTH_COMMANDS,
-  // ⌃⌘B — bullseye: put the focused card in a centered, comfy-width reading
+  // ⌃⌘B — bullseye: put the focused card in a centered reading
   // posture with every other surface receded, and take it back out.
   //
   // **The tier, derived** (tuglaws/chord-tiers.md): a card's posture on the

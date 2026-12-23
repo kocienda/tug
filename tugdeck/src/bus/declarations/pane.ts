@@ -83,6 +83,10 @@ export interface PaneChromeValue {
   placeArrangement: PaneChromePlace | null;
   /** Whether the pane stands in bullseye; null when the verb is not offered (a rail). */
   bullseye: boolean | null;
+  /** The outer width, in layout px, of the card whose text column the pane's text keeps in bullseye; null out of it. */
+  bullseyeColumn: number | null;
+  /** The outer width, in layout px, the pane stands at or is on its way to, in bullseye or out of it; null for a rail. */
+  outerWidth: number | null;
   /** The workspaces the move control lists; empty when it is not offered (a rail). */
   spaces: Array<{ id: string; name: string }>;
   /** The workspace the pane's layer shows, which the move control leaves out. */
@@ -126,6 +130,8 @@ export const paneChrome = defineSharedStore<PaneChromeValue | null>({
         }),
       ),
       bullseye: nullable(bool),
+      bullseyeColumn: nullable(num),
+      outerWidth: nullable(num),
       spaces: arr(obj({ id: str, name: str })),
       ownSpaceId: nullable(str),
       slotStack: arr(obj({ paneId: str, cardId: str, selected: bool })),

@@ -65,12 +65,17 @@
  * @knob --tugx-transcript-icon-nudge (inherits) — how far the gutter glyph sits below the header's top, to meet a host's type
  * @knob --tugx-transcript-icon-column-width (inherits) — the gutter's width, which also moves where the body column begins
  * @knob --tugx-transcript-controls-margin-top (inherits) — the gap between the body and the controls row
+ * @knob --tugx-transcript-column-start (inherits) — how far in from the entry's leading edge its column, which holds the gutter and the body, begins; the entry itself still spans its host
+ * @knob --tugx-transcript-column-end (inherits) — the same at the trailing edge
  */
 
 body {
   --tugx-transcript-row-gap:            var(--tug-space-xl);
   --tugx-transcript-icon-column-width:  36px;
   --tugx-transcript-icon-column-gap:    var(--tug-space-xs);
+  /* Both zero: the column is the entry's own width unless a host narrows it. */
+  --tugx-transcript-column-start:       0px;
+  --tugx-transcript-column-end:         0px;
   /* Where the body column begins is the gutter plus the gap after it, and it
    * is never declared as a token of its own. A surface at the transcript's
    * live edge, with no entry grid to inherit, lines up with the body column by
@@ -215,6 +220,7 @@ body {
   display: grid;
   grid-template-columns: var(--tugx-transcript-icon-column-width) 1fr;
   column-gap: var(--tugx-transcript-icon-column-gap);
+  padding-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
   align-items: start;
   background: var(--tugx-transcript-header-bg);
 }
@@ -233,6 +239,7 @@ body {
  * read as one two-column grid. */
 .tug-transcript-entry__content {
   display: grid;
+  padding-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
   grid-template-columns: var(--tugx-transcript-icon-column-width) 1fr;
   column-gap: var(--tugx-transcript-icon-column-gap);
 }

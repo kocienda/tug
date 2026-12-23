@@ -46,8 +46,16 @@
  * the body kind's; the markdown door (`tug-markdown-block.tsx`) imports it
  * beside its own, since a lib module imports nothing from components.
  *
- * There is no recompile on resize. The SVG carries `max-width: 100%` and
- * `height: auto`, so a narrower card scales the figure down.
+ * **A resize scales a figure; only a bullseye lays one out again.** The SVG
+ * carries `max-width: 100%` and `height: auto`, so a narrower card scales
+ * the figure down and a wider one leaves it as it was. The exception is a
+ * chart that asked for more width than the card had: the root carries the
+ * width it asked for, and once the card is at rest in bullseye, or out of it
+ * again, `chart-at-rest` has {@link relayFigure} compile it for the width it
+ * has now. That replaces the picture alone, so there is no entrance, and the
+ * header, the view, the table and an open report stay as they stand. A chart
+ * with the width it asked for is left alone ({@link relayWidth}), and a
+ * diagram never needs it: it is always laid out at its natural width.
  *
  * **Entrances play once per source per page, and none in the dark.** The
  * first time a source hash is rendered the figure gets
@@ -89,12 +97,12 @@ import {
   REF_SET_ATTR,
 } from "@/lib/annotator/chart-refs";
 import type { AnnotationContext } from "@/lib/annotator/types";
-import { CHART_ANNOTATED_EVENT, setChartFigureData } from "@/lib/chart/chart-figure-data";
+import { CHART_ANNOTATED_EVENT, chartFigureData, setChartFigureData } from "@/lib/chart/chart-figure-data";
 import { attachChartHover, endChartHoverIn } from "@/lib/chart/chart-hover";
-import { awaitRoleFaces, ensureRoleProbes, probeMeasurer, roleFacesLoaded, runMeasureLoop } from "@/lib/chart/chart-measure";
+import { awaitRoleFaces, dropRoleProbes, ensureRoleProbes, probeMeasurer, roleFacesLoaded, runMeasureLoop, type FinishedRound } from "@/lib/chart/chart-measure";
 import { attachRefLight } from "@/lib/chart/chart-ref-light";
 import { recallOpenMark } from "@/lib/chart/chart-open-memory";
-import { attachRefSets, detachRefSetIn, restoreRefSet } from "@/lib/chart/chart-ref-set";
+import { attachRefSets, detachRefSetIn, remarkRefSet, restoreRefSet } from "@/lib/chart/chart-ref-set";
 import { recallChartView, rememberChartView, type ChartView } from "@/lib/chart/chart-view-memory";
 import {
   canReport,
@@ -190,6 +198,36 @@ export function pictureWidth(figureWidth: number, keyed: boolean): number {
   const width = Math.ceil(figureWidth);
   return keyed ? Math.max(width, PICTURE_KEYED_FLOOR) : width;
 }
+
+/** Every figure that stands drawn, for `chart-at-rest`'s pass. */
+export const RENDERED_CHART_SELECTOR = `.${CHART_CLASS}[${CHART_STATE_ATTR}="rendered"]`;
+
+/** Under this much, two widths are one: `clientWidth` is whole px. */
+const SAME_WIDTH_PX = 1;
+
+/**
+ * The width to lay a chart out at again, or null to leave it alone. `asked`
+ * is what its spec or its form wants, `laid` what it was drawn at, and
+ * `avail` what its host has now. A host with no width is not on screen.
+ */
+export function relayWidth(asked: number, laid: number, avail: number): number | null {
+  if (avail <= 0) return null;
+  return Math.abs(Math.min(asked, avail) - laid) > SAME_WIDTH_PX ? avail : null;
+}
+
+/** What a drawn chart needs to be laid out again. */
+interface LaidChart {
+  source: string;
+  layers: ChartLayers;
+  annotation: AnnotationContext | undefined;
+  form: string;
+  /** The width the spec or the form wants. */
+  asked: number;
+  /** The width it was drawn at. */
+  laid: number;
+}
+
+const laidCharts = new WeakMap<HTMLElement, LaidChart>();
 
 /** The figure's record and its annotated event, which the set list shares. */
 export { CHART_ANNOTATED_EVENT, chartFigureData, type ChartFigureData } from "@/lib/chart/chart-figure-data";
@@ -292,11 +330,13 @@ function sourceBlock(source: string): HTMLPreElement {
 const COLLAPSED_ATTR = "data-collapsed";
 
 /**
- * The custom property a diagram's body carries its figure's natural width
- * in, in px. `chart-block.css` scales a diagram wider than its card down to
- * a floor of that width and scrolls it sideways past the floor.
+ * The custom property a figure's root carries its natural width in, in px:
+ * what a diagram or a drawing is laid out at whatever its host's, and what a
+ * chart asked for, whether or not it got it. `chart-block.css` widens the
+ * frame to it as far as the host offers room, scales a diagram past that
+ * down to a floor of it, and scrolls it sideways past the floor.
  */
-export const DIAGRAM_NATURAL_WIDTH_PROPERTY = "--tg-diagram-natural-w";
+export const FIGURE_NATURAL_WIDTH_PROPERTY = "--tg-figure-natural-w";
 
 /**
  * A figure that has not drawn: one header line saying so, and behind its
@@ -748,6 +788,7 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
   const current = (): boolean => renders.get(el) === token;
   endChartHoverIn(el);
   detachRefSetIn(el);
+  laidCharts.delete(el);
 
   el.classList.add(CHART_CLASS);
   el.removeAttribute(CHART_PENDING_ATTR);
@@ -756,6 +797,7 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
   el.removeAttribute(CHART_UNTITLED_ATTR);
   el.removeAttribute(CHART_KIND_ATTR);
   el.removeAttribute(DIAGRAM_CHECKED_ATTR);
+  el.style.removeProperty(FIGURE_NATURAL_WIDTH_PROPERTY);
   el.toggleAttribute(CHART_THUMBNAIL_ATTR, thumbnail);
   el.toggleAttribute(CHART_PICTURE_ATTR, picture);
   el.toggleAttribute(CHART_PRESENTED_ATTR, presented);
@@ -805,15 +847,32 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
   const avail = el.clientWidth;
   // A picture names no width: a chart takes its spec's or its form's default.
   const width = thumbnail ? THUMBNAIL_LAYOUT_WIDTH : !picture && avail > 0 ? avail : undefined;
-  const round = runMeasureLoop(
-    (table) =>
-      engine.compile_round(
-        source,
-        { width, id_prefix: idPrefix, motion: animate, layers, figure_title: picture },
-        table,
-      ),
-    measure,
-  );
+  const compileAt = (at: number | undefined): FinishedRound =>
+    runMeasureLoop(
+      (table) =>
+        engine.compile_round(
+          source,
+          { width: at, id_prefix: idPrefix, motion: animate, layers, figure_title: picture },
+          table,
+        ),
+      measure,
+    );
+  let drawn = compileAt(width);
+  // A chart as wide as its host may have been cut to it. Laid out at no
+  // width it answers what it asked for, and a host with room past its column
+  // gives some of it once the root says so.
+  let asked = drawn.status === "done" ? drawn.width : 0;
+  const chart = drawn.status === "done" && !diagram && !thumbnail && !picture && hasTable(drawn.table);
+  if (chart && avail > 0 && asked >= avail) {
+    const whole = compileAt(undefined);
+    if (whole.status === "done") {
+      asked = whole.width;
+      el.style.setProperty(FIGURE_NATURAL_WIDTH_PROPERTY, `${asked}px`);
+      const room = el.clientWidth;
+      if (room > avail) drawn = asked <= room ? whole : compileAt(room);
+    }
+  }
+  const round = drawn;
   if (!current()) return;
   if (round.status === "invalid") {
     showInvalid(el, source, round.errors, diagram);
@@ -901,10 +960,9 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
   const body = document.createElement("div");
   body.className = "tugx-chart-body";
   body.innerHTML = round.svg;
-  // A diagram takes its natural width whatever the card's, so the CSS needs
-  // that width to hold the figure at a size its text can be read at ([L06]).
-  if (diagram) body.style.setProperty(DIAGRAM_NATURAL_WIDTH_PROPERTY, `${round.width}px`);
-  if (diagram && presented) el.style.setProperty(DIAGRAM_NATURAL_WIDTH_PROPERTY, `${round.width}px`);
+  // The CSS needs the width the figure wants, to give it room and to hold a
+  // diagram at a size its text can be read at ([L06]).
+  el.style.setProperty(FIGURE_NATURAL_WIDTH_PROPERTY, `${chart ? asked : round.width}px`);
   if (withTable) attachChartHover(body, round.table);
   // One answer for the whole figure: whether the recipe that drew it can be
   // asked for a mark's members from this surface.
@@ -930,6 +988,7 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
     canReport: reports,
     hash,
   });
+  if (chart) laidCharts.set(el, { source, layers, annotation: options.annotation, form, asked, laid: round.width });
   if (refs !== undefined) {
     attachRefSets(el);
     attachRefLight(el);
@@ -937,6 +996,53 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
     restoreRefSet(el);
   }
   annotateFigure(el, options.annotation, diagram);
+}
+
+/** The width `el`'s chart is to be laid out at again in its host as it stands, or null. */
+export function figureRelayWidth(el: HTMLElement): number | null {
+  const chart = laidCharts.get(el);
+  return chart === undefined ? null : relayWidth(chart.asked, chart.laid, el.clientWidth);
+}
+
+/**
+ * Lay a drawn chart out again at `width`, in place. The picture is replaced
+ * and nothing else is: the header, the table, the view and an open report are
+ * the same nodes they were, so focus and a scroller's anchor survive it. The
+ * new marks are stamped, annotated and lit as the old ones were. A compile
+ * that fails leaves the figure as it stands.
+ */
+export function relayFigure(el: HTMLElement, width: number): void {
+  const chart = laidCharts.get(el);
+  const data = chartFigureData(el);
+  const body = el.querySelector<HTMLElement>(":scope > .tugx-chart-body");
+  const engine = getTuggraphicsSync();
+  if (chart === undefined || data === undefined || body === null || engine === null) return;
+  const probes = ensureRoleProbes(el);
+  const measure = probeMeasurer(probes);
+  nextId += 1;
+  const idPrefix = `tgc${nextId}`;
+  const round =
+    measure === null
+      ? null
+      : runMeasureLoop(
+          (table) =>
+            engine.compile_round(
+              chart.source,
+              { width, id_prefix: idPrefix, motion: false, layers: chart.layers, figure_title: false },
+              table,
+            ),
+          measure,
+        );
+  dropRoleProbes(probes);
+  if (round === null || round.status === "invalid") return;
+  endChartHoverIn(el);
+  el.removeAttribute(CHART_ANIMATE_ATTR);
+  body.innerHTML = round.svg;
+  chart.laid = round.width;
+  if (data.table.refs === undefined) return;
+  markHits(body, data.table.refs, data.canReport, chart.form);
+  remarkRefSet(el);
+  annotateFigure(el, chart.annotation, false);
 }
 
 /**

@@ -46,12 +46,14 @@ import {
   isSidebarSeated,
   RAIL_SEAM_PX,
   railWeightOf,
+  resolveBullseyeWidths,
   sidebarSide,
   stripPositions,
   impositionLayout,
   resolveContentWidthPx,
   slotCount,
   vacancyExtent,
+  type BullseyeWidths,
   type SlotMode,
   type FlowSlotExtent,
   type FlowStrip,
@@ -59,6 +61,9 @@ import {
   type PlaceMember,
   type SidebarSide,
 } from "./lib/layout-imposer";
+
+/** The registered `componentId` of a Session card. */
+export const SESSION_COMPONENT_ID = "session";
 
 /**
  * `isFocusDestination(cardId, state)` — returns true iff `cardId`
@@ -371,6 +376,56 @@ export function paneRenderWidthOf(
 }
 
 /**
+ * Whether `pane` holds a Session card that is open and bound, so its
+ * transcript may hold a figure that needs more room than text does.
+ *
+ * Asked of the whole stack rather than the front card, so switching tabs in
+ * bullseye does not move the frame. A folded pane shows no transcript. A
+ * reservation standing on the pane is a Session card's own picker, by the
+ * rule {@link isUnboundMember} rests on, so it accounts for one unbound
+ * Session card and the pane needs another beside it.
+ */
+function holdsOpenSession(state: DeckState, pane: TugPaneState): boolean {
+  if (pane.folded === true) return false;
+  const sessions = state.cards.filter(
+    (card) =>
+      card.componentId === SESSION_COMPONENT_ID && pane.cardIds.includes(card.id),
+  ).length;
+  const unbound = state.sheetReservations?.[pane.id] !== undefined ? 1 : 0;
+  return sessions > unbound;
+}
+
+/**
+ * `bullseyeWidthsOf(state, band)` — the widths the pane standing in bullseye
+ * is drawn by, or `null` when none stands there. `band` is
+ * `DeckManager.getBandWidth()`.
+ *
+ * Derived at every read and stored nowhere ([D131]): it follows the band while
+ * bullseye is held, and leaving restores nothing.
+ */
+export function bullseyeWidthsOf(
+  state: DeckState,
+  band: number | null,
+): BullseyeWidths | null {
+  const paneId = bullseyePaneIdOf(state);
+  const pane = state.panes.find((p) => p.id === paneId);
+  if (pane === undefined) return null;
+  const policy = getStackSizePolicy(
+    state.cards
+      .filter((card) => pane.cardIds.includes(card.id))
+      .map((card) => card.componentId),
+    { folded: pane.folded === true, unbound: isUnboundMember(state, pane.id) },
+  );
+  return resolveBullseyeWidths({
+    ownWidth: Math.max(pane.size.width, policy.min.width),
+    band,
+    minWidth: policy.min.width,
+    maxWidth: policy.max?.width,
+    figures: holdsOpenSession(state, pane),
+  });
+}
+
+/**
  * `deckFlowStrip(state)` — where the occupied slots stand when the deck is in
  * flow, or `null` when it is not.
  *
@@ -608,10 +663,15 @@ export function equalizableSlotsOf(state: DeckState): readonly number[] {
  * `null` is a canvas with no height to speak of: a place with no run has no
  * allocation, and the frames fall back to the equal division their `var()`
  * fallbacks have always carried.
+ *
+ * `band` is the one horizontal measurement beside them: the width between the
+ * rails, which a pane in bullseye is sized within ({@link bullseyeWidthsOf}).
+ * Only the readers that draw or settle that frame give it.
  */
 export interface PlaceRuns {
   rail: number | null;
   slot: number | null;
+  band?: number | null;
 }
 
 /**

@@ -114,6 +114,11 @@ body {
 body {
   --tugx-chart-margin:           var(--tugx-block-margin);
   --tugx-chart-body-padding:     var(--tug-space-sm) var(--tug-space-md);
+  /* A host with width to spare past the figure's own column offers it here,
+   * and says how far a figure that takes some of it stands toward the
+   * leading edge. Both zero: a figure is as wide as its host. */
+  --tugx-figure-room:            0px;
+  --tugx-figure-shift:           0px;
   --tugx-chart-source-font:      var(--tug-font-family-mono);
   --tugx-chart-source-font-size: var(--tug-font-size-sm);
   --tugx-chart-note-color:       var(--tugx-block-text-color-muted);
@@ -153,6 +158,49 @@ body {
   /* Clips to the radius without forming a scroll container, which would
    * capture the header's sticky positioning. */
   overflow: clip;
+}
+
+/* ---- A figure wider than its column ----
+ *
+ * `renderChartInto` writes the figure's natural width on the root (a
+ * diagram's or a drawing's own, the one a chart asked for), and a host may offer
+ * `--tugx-figure-room` past the column the figure stands in. The frame takes
+ * what it needs of that room, half on each side, and its padding gives the
+ * same back, so what is inside it still stands in the column: the keyed
+ * table is text and stays there, centred beneath the figure. The header and
+ * the picture reach out over the padding to the frame's edges.
+ *
+ * What is taken on a side is worked out from either side of the frame,
+ * because a percentage is of the containing block: outside it is the column,
+ * inside it is the column less the frame's borders. Nothing is measured, so
+ * the figure follows the card frame by frame and at any zoom. With no room,
+ * or a figure that fits, every length here is zero.
+ *
+ * Each length is halved and negated term by term, never as a whole: under
+ * CSS `zoom`, which the transcript has, WebKit applies the zoom twice to the
+ * px inside a `min()` that mixes them with a percentage when the `min()` is
+ * itself multiplied. A sum of such terms is right.
+ *
+ * @knob --tugx-figure-room (inherits) — how far past its column a figure may widen, both sides together
+ * @knob --tugx-figure-shift (inherits) — how far toward the leading edge a widened figure stands from its column's centre
+ */
+.tugx-chart {
+  --tugx-figure-need: calc(var(--tg-figure-natural-w, 0px) + 2 * var(--tug-space-md));
+  --tugx-figure-frame: calc(var(--tugx-figure-need) + 2px);
+  --tugx-figure-out: max(min(50% - var(--tugx-figure-frame) / 2, 0px), var(--tugx-figure-room) / -2);
+  /* The shift is whole as soon as the figure is wider than its column at all. */
+  margin-inline: calc(
+      var(--tugx-figure-out) +
+        max(min(100000% - 1000 * var(--tugx-figure-frame), 0px), -1 * var(--tugx-figure-shift))
+    )
+    calc(
+      var(--tugx-figure-out) +
+        min(max(1000 * var(--tugx-figure-frame) - 100000%, 0px), var(--tugx-figure-shift))
+    );
+  padding-inline: min(max(var(--tugx-figure-frame) / 2 - 50%, 0px), var(--tugx-figure-room) / 2);
+}
+.tugx-chart > :is(.tugx-md-chrome-header, .tugx-chart-body) {
+  margin-inline: max(min(50% - var(--tugx-figure-need) / 2, 0px), var(--tugx-figure-room) / -2);
 }
 
 /* The fold, for a chart on any door: the markdown chrome's own rule needs a
@@ -253,24 +301,24 @@ body {
  * as its text stays readable, and past that floor it keeps its size and
  * the body scrolls sideways. The keyed table beneath is outside the body,
  * so it neither scales nor scrolls. The natural width is written on the
- * body by `renderChartInto`; the floor is three quarters of it, which
+ * root by `renderChartInto`; the floor is three quarters of it, which
  * holds the smallest face, 11 px, above 8 px. */
 .tugx-chart[data-tugx-chart-kind="diagram"] > .tugx-chart-body {
   overflow-x: auto;
 }
 .tugx-chart[data-tugx-chart-kind="diagram"] > .tugx-chart-body > .tugx-chart-svg {
-  min-width: calc(var(--tg-diagram-natural-w, 0px) * 0.75);
+  min-width: calc(var(--tg-figure-natural-w, 0px) * 0.75);
 }
 
 /* A bullseyed diagram (`figure-bullseye-overlay.tsx`) is as wide as its
  * figure, or as the keyed table's floor beneath a narrow one, and never wider
  * than the panel it stands in: past that it scales down to fit, with no floor
  * and no sideways scroll. `renderChartInto` writes the natural width on the
- * host as well as the body, for the host's own width. */
+ * host. */
 .tugx-chart[data-tugx-chart-presented] {
   margin: 0;
   width: max(
-    calc(var(--tg-diagram-natural-w, 0px) + 2 * var(--tugx-chart-body-padding) + 2px),
+    calc(var(--tg-figure-natural-w, 0px) + 2 * var(--tugx-chart-body-padding) + 2px),
     560px
   );
   max-width: 100%;

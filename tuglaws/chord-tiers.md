@@ -298,7 +298,7 @@ Recorded so a reader takes them as debt rather than as precedent.
 
 ## The bullseye chord
 
-⌃⌘B puts the focused card in **bullseye** — centred in the band at the comfy width with every other surface receded — and takes it back out ([D131]).
+⌃⌘B puts the focused card in **bullseye** — centred in the band at a reading width, with every other surface receded — and takes it back out ([D131]).
 
 | Command | Chord | Derivation |
 |---|---|---|

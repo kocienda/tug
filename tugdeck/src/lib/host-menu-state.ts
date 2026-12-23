@@ -33,6 +33,7 @@ import {
   bullseyePaneIdOf,
   equalizableSlotsOf,
   isSidebarStanding,
+  SESSION_COMPONENT_ID,
   slotStackOf,
 } from "../deck-store-selectors";
 import { paneTitleBarTextFor } from "./pane-title";
@@ -448,9 +449,6 @@ const PANE_SECTION_ORDER: Record<MenuStatePaneSection, number> = {
   session: 1,
   other: 2,
 };
-
-/** The Session card's component id — the one kind with a section of its own. */
-const SESSION_COMPONENT_ID = "session";
 
 /**
  * One workspace row for the Window menu's Workspaces section ([P12], [B10]).

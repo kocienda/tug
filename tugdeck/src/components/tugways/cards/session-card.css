@@ -676,6 +676,78 @@
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
 }
 
+/* ---- The text column in bullseye ----
+   A card in bullseye may stand wider than its text should run, so the page
+   says how much of its width is over (`--tug-bullseye-slack`, the share on
+   each side, in layout px: `body/bullseye-column.ts`) and everything textual
+   keeps the column it would have in a card without it. The slack is divided
+   by the transcript's zoom, which scales every length in here, so a line
+   breaks where it did before bullseye at any zoom.
+
+   The drawn scrollbar's lane stands at the trailing edge alone, so half of it
+   moves from one side to the other and the column's margins on the card come
+   out equal. A card with no slack keeps its text exactly where it was.
+
+   What holds the text spans the card, and only what is inside it is held to
+   the column: the sticky speaker line hides what scrolls beneath it across
+   the whole card, and a markdown block, which clips its own paint
+   (`contain: content`), has the card's width to paint in. */
+html[data-bullseye-column] .session-card-transcript {
+  /* `tug.css`'s scrollbar width, which the drawn bar's lane keeps. */
+  --session-transcript-lane: 12px;
+  --session-transcript-slack: calc(var(--tug-bullseye-slack, 0px) / var(--transcript-zoom, 1));
+  --session-transcript-lane-share: min(var(--session-transcript-slack), var(--session-transcript-lane) / 2);
+  --tugx-transcript-column-start: calc(var(--session-transcript-slack) + var(--session-transcript-lane-share));
+  --tugx-transcript-column-end: calc(var(--session-transcript-slack) - var(--session-transcript-lane-share));
+}
+
+/* An entry's own markdown, the user's prompt and the assistant's messages: the
+   class is theirs alone, so a tool block's markdown never matches. Each block
+   reaches back over the gutter and out to both of the entry's edges, and pads
+   its content into the column. */
+html[data-bullseye-column]
+  .session-card-transcript
+  .session-card-transcript-code-body
+  > .tugx-md-block {
+  --session-transcript-block-start: calc(
+    var(--tugx-transcript-column-start) + var(--tugx-transcript-icon-column-width) +
+      var(--tugx-transcript-icon-column-gap)
+  );
+  width: calc(100% + var(--session-transcript-block-start) + var(--tugx-transcript-column-end));
+  margin-inline-start: calc(-1 * var(--session-transcript-block-start));
+  padding-inline: var(--session-transcript-block-start) var(--tugx-transcript-column-end);
+}
+
+/* A figure of an entry's own, a fence's, an image's or a command's, may take
+   the card: the gutter, and the width over the column on both sides, by the
+   narrower side so that a figure as wide as it can be is still centred on
+   the card, as the column with its gutter is. One inside a list, a quote or
+   another block's body is offered nothing and keeps its parent's width. The
+   gutter is written in px, the 2.5em above at the
+   transcript's 14px root, because a figure's parts read these at type sizes
+   of their own and an em would be a different length in each. */
+html[data-bullseye-column] .session-card-transcript {
+  --session-transcript-gutter: calc(2.5 * 14px + var(--tugx-transcript-icon-column-gap));
+}
+html[data-bullseye-column]
+  .session-card-transcript
+  :is(
+    .session-card-transcript-code-body > .tugx-md-block > :is(.tugx-chart, p[data-tugx-figure]),
+    [data-slot="bash-tool-block"]:not(.tool-block-chrome .tool-block-chrome)
+  ) {
+  --tugx-figure-room: calc(2 * var(--tugx-transcript-column-end) + var(--session-transcript-gutter));
+  --tugx-figure-shift: calc(var(--session-transcript-gutter) / 2);
+}
+
+/* What stands in the transcript outside any entry. */
+html[data-bullseye-column] .session-card-transcript .session-boundary:not([data-in-turn]) {
+  width: auto;
+  margin-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
+}
+.session-card-transcript-live-edge {
+  padding-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
+}
+
 /* Shell row's `• cwd` clause, trailing the exec timestamp in the
    timestamp slot. A native `<button>` reset to read as inline text:
    it inherits the timestamp's muted color and 0.85em size (it nests

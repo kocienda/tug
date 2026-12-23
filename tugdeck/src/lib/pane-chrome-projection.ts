@@ -35,12 +35,14 @@ import { panePlaceFactsOf } from "./pane-place-facts";
 import { slotBadgeCharacter } from "./slot-badge";
 import {
   bullseyePaneIdOf,
+  bullseyeWidthsOf,
   slotDrawsSplit,
   deckSlotsOf,
   deckFlowStrip,
   findSidebarPanes,
   isSidebarParked,
   isUnboundMember,
+  paneRenderWidthOf,
   sidebarRailsOf,
   type PlaceRuns,
 } from "../deck-store-selectors";
@@ -129,6 +131,8 @@ export interface PaneChromeReaders {
   spaces: { list: ReadonlyArray<{ id: string; name: string }>; ownSpaceId: string | null };
   /** The place runs, when the caller has measured them. */
   runs?: PlaceRuns;
+  /** The band's width, asked only for a pane in bullseye, whose text column it bounds. */
+  band?: () => number | null;
 }
 
 const UNMEASURED_RUNS: PlaceRuns = { rail: null, slot: null };
@@ -250,6 +254,9 @@ export function paneChromeFor(deck: DeckState, cardId: string, readers: PaneChro
   const meta: CardMeta = registration?.defaultMeta ?? { title: "" };
   const isRail = registration?.layoutRole === "sidebar";
 
+  const bullseyeWidths =
+    !isRail && bullseyePaneIdOf(state) === pane.id ? bullseyeWidthsOf(state, readers.band?.() ?? null) : null;
+
   const tabs: PaneChromeTab[] = paneCards.map((card) => ({ cardId: card.id }));
 
   const title = composePaneTitleBarText({
@@ -308,6 +315,8 @@ export function paneChromeFor(deck: DeckState, cardId: string, readers: PaneChro
     fillHeight: barSide === undefined && slotHeightApplies ? { fills: pane.slotHeight === undefined } : null,
     placeArrangement,
     bullseye: isRail ? null : bullseyed,
+    bullseyeColumn: bullseyeWidths?.column ?? null,
+    outerWidth: isRail ? null : (bullseyeWidths?.card ?? paneRenderWidthOf(state, pane)),
     spaces: isRail ? [] : readers.spaces.list.map((s) => ({ id: s.id, name: s.name })),
     ownSpaceId: readers.spaces.ownSpaceId,
     slotStack,

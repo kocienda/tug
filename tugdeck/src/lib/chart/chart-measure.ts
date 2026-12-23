@@ -67,6 +67,11 @@ export function ensureRoleProbes(host: HTMLElement): RoleProbes {
   return probes;
 }
 
+/** Take the probes out of a host whose children are not about to be replaced. */
+export function dropRoleProbes(probes: RoleProbes): void {
+  for (const role of CHART_TYPE_ROLES) probes[role].remove();
+}
+
 /**
  * Waits for every role's face, or for the deadline — whichever is first.
  * Never rejects: a face that is not there by the deadline is measured on

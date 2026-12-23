@@ -89,6 +89,49 @@
   color: var(--tugx-block-footer-color);
 }
 
+/* A figure wider than the block's column widens the block, as far as its host
+   offers room (`--tugx-figure-room`, `chart-block.css`): the frame takes half
+   on each side and gives the same back as padding, so the header's text, the
+   terminal and the footer stand where they stood. Only the charts' region
+   reaches out to the frame's edges, and pads itself back, so each figure in
+   it takes the room it needs from the same column. Zero in every length when
+   there is no room or no such figure, and each halved and negated term by
+   term for the reason `chart-block.css` gives. The natural width is written on the
+   root by `tellBlockItsWidestFigure`; what is added to it is this region's
+   padding and the figure's own frame. */
+[data-slot="bash-tool-block"] {
+  --bash-figure-need: calc(var(--tg-figure-natural-w, 0px) + 2 * var(--tug-space-md) + 2px + 24px);
+  --bash-figure-in: min(max(var(--bash-figure-need) / 2 - 50%, 0px), var(--tugx-figure-room, 0px) / 2);
+  --bash-figure-out: max(min(50% - var(--bash-figure-need) / 2, 0px), var(--tugx-figure-room, 0px) / -2);
+  margin-inline: calc(
+      var(--bash-figure-out) +
+        max(min(100000% - 1000 * var(--bash-figure-need), 0px), -1 * var(--tugx-figure-shift, 0px))
+    )
+    calc(
+      var(--bash-figure-out) +
+        min(max(1000 * var(--bash-figure-need) - 100000%, 0px), var(--tugx-figure-shift, 0px))
+    );
+  padding-inline: var(--bash-figure-in);
+}
+[data-slot="bash-tool-block"] > .bash-tool-block-charts {
+  /* The block has moved toward the leading edge; its figures stand centred in it. */
+  --tugx-figure-shift: 0px;
+  margin-inline: var(--bash-figure-out);
+  padding-inline: calc(12px + var(--bash-figure-in));
+}
+/* The pinned header hides what scrolls beneath it, and a widened figure
+   reaches past the header's own box: its ground and its rule run on to the
+   frame's edges. Collapsed, the header is not pinned and nothing passes it. */
+[data-slot="bash-tool-block"]:not([data-block-collapsed="true"]) > .tool-call-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 var(--bash-figure-out) -1px;
+  background: var(--tugx-block-strip-bg);
+  border-bottom: inherit;
+  pointer-events: none;
+}
+
 /* With no body above, the header draws no bottom rule, so the charts take
  * the header-to-content divider themselves. */
 [data-slot="bash-tool-block"]:is([data-block-collapsed="true"], [data-empty-body]) > .bash-tool-block-charts {

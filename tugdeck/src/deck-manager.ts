@@ -115,6 +115,7 @@ import {
   type RailRoom,
   placeMembers,
   placeRunsMoved,
+  SESSION_COMPONENT_ID,
   type PlaceRuns,
 } from "./deck-store-selectors";
 import { resolveCloseSuccessor } from "./lib/close-successor";
@@ -311,16 +312,6 @@ import {
   transferFocusAfterMove,
   transferFocusForActivation,
 } from "./focus-transfer";
-
-/**
- * The registered `componentId` of a Session card.
- *
- * Spelled here rather than imported from `lib/session-restore.ts`, which holds
- * the same constant for its own use: that module reaches back into this one
- * through the services store, and a value import would close the loop for the
- * sake of a five-character string.
- */
-const SESSION_COMPONENT_ID = "session";
 
 /**
  * Whether a cached bindings-ledger row ([P08]) describes a session worth
@@ -2301,7 +2292,7 @@ export class DeckManager implements IDeckManagerStore {
    * exit door. Stated over the mutation rather than the caller: every path
    * that writes a pane's `position`, `size`, or `slot` calls this for the
    * pane it wrote, because an explicit "this pane is exactly this wide,
-   * here" and a posture saying "this pane is comfy, centered" cannot both be
+   * here" and a posture saying "this pane is centered, at bullseye's width" cannot both be
    * true, and the explicit gesture wins.
    *
    * `grep _clearBullseyeFor` lists every path honoring the rule. A new
@@ -4527,8 +4518,17 @@ export class DeckManager implements IDeckManagerStore {
     // every allocation, so the run's own commit is the case where no width
     // moved and it carries `retuneRails: false` — there is nothing to re-solve
     // in the widths, only heights to re-allocate.
-    if (!runMoved) return;
-    this._commitImposition(imposition, panes, { retuneRails: false });
+    if (runMoved) {
+      this._commitImposition(imposition, panes, { retuneRails: false });
+      return;
+    }
+    // A pane in bullseye is sized within the band, which the canvas just
+    // changed, and no commit above has said so. Its width is derived at
+    // render, by subscribers that read the band, so telling them is all it
+    // needs: no geometry, no save.
+    if (this.getBullseyePaneId() === null) return;
+    this.deckState = { ...this.deckState };
+    this.notify("retuneSidebarAllocation");
   }
 
   /**

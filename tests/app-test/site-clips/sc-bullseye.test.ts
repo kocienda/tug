@@ -11,7 +11,7 @@
  * Flow at Slim width, no rails — a Harbor file, the `picker-keys` Session
  * card, and another file — with the Session card focused. On an imposed deck
  * every card already stands at the band's full height, so the press into
- * bullseye is one motion, the card widening to Comfy and sliding to the
+ * bullseye is one motion, the card widening to Wide and sliding to the
  * centre as its neighbours leave by their own sides; a free pane would grow
  * in height as a second motion after the slide, which reads as a judder.
  * The scene is a rest, the press into bullseye, a hold, the press out and

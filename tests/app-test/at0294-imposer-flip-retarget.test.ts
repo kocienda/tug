@@ -24,6 +24,7 @@ import {
   AFTER_LAND_MS,
   FRAMES,
   SETTLE_MS,
+  TRAVEL_BEAT,
   deckShape,
   expectedLeft,
   frameAnimations,
@@ -74,15 +75,15 @@ describe.skipIf(!SHOULD_RUN)(
             expect(new Set(ids).size).toBe(ids.length);
           }
           // The retarget was velocity-matched, and it read the velocity off
-          // the beat that was running — a rail-side flip is a move-only
-          // settle, so the interrupted beat is the move, and the crossing it
-          // relaunched is the one beat the velocity is handed to.
+          // the beat that was running — a rail-side flip only moves frames,
+          // so the interrupted beat is the one that carries travel, and the
+          // crossing it relaunched is the one beat the velocity is handed to.
           {
             const seen = await retargets(app);
             expect(seen.length).toBeGreaterThan(0);
             for (const r of seen) {
               expect(r.mode).toBe("matched");
-              expect(r.beat).toBe("move");
+              expect(r.beat).toBe(TRAVEL_BEAT);
             }
           }
 
