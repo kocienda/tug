@@ -10,7 +10,8 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { WorkspaceSnapshot } from "@/lib/session-ledger-store";
+import type { Folder } from "@/lib/folder-store";
+import { PACED_LISTINGS, type WorkspaceSnapshot } from "@/lib/session-ledger-store";
 import type { SessionRow } from "@/protocol";
 
 import {
@@ -18,6 +19,8 @@ import {
   isRecentGroup,
   pickerGroupFrom,
   pickerGroupSpecsFrom,
+  refreshPickerListings,
+  type PickerGroupSpec,
 } from "../session-picker-groups";
 
 function row(id: string, opts: { live?: boolean; terminal?: boolean } = {}): SessionRow {
@@ -125,6 +128,126 @@ describe("pickerGroupSpecsFrom — which projects the sheet shows", () => {
   });
 });
 
+/** `/code`, where projects live, holding `names`. */
+function holder(...names: string[]): Folder {
+  return {
+    path: "/code",
+    kind: "projects",
+    source: names.length > 0 ? "disk" : "user",
+    repositories: names.map((name) => ({ name, path: `/code/${name}` })),
+    partial: false,
+  };
+}
+
+const inFolder = (
+  workspace: string[],
+  recents: string[],
+  folder: Folder,
+  typed = "",
+): PickerGroupSpec[] =>
+  pickerGroupSpecsFrom(workspace, recents, "/code", typed, undefined, folder);
+
+describe("pickerGroupSpecsFrom — when projects live in the default directory", () => {
+  it("lists its repositories after the projects already there, and the folder last", () => {
+    expect(inFolder(["/tug"], ["/notes"], holder("atlas", "mast"))).toEqual([
+      { projectDir: "/tug", inWorkspace: true },
+      { projectDir: "/notes", inWorkspace: false },
+      { projectDir: "/code/atlas", inWorkspace: false, folder: "inside" },
+      { projectDir: "/code/mast", inWorkspace: false, folder: "inside" },
+      { projectDir: "/code", inWorkspace: false, folder: "itself" },
+    ]);
+  });
+
+  it("repeats neither a project nor the folder where it is already listed", () => {
+    const specs = inFolder(["/code/mast"], ["/code", "/code/atlas"], holder("atlas", "mast"));
+    expect(specs).toEqual([
+      { projectDir: "/code/mast", inWorkspace: true },
+      { projectDir: "/code", inWorkspace: false },
+      { projectDir: "/code/atlas", inWorkspace: false },
+    ]);
+  });
+
+  it("matches a recent to a repository by the recent's canonical spelling", () => {
+    const canonicalOf = (p: string): string => p.replace("/link", "/code");
+    const specs = pickerGroupSpecsFrom([], ["/link/atlas"], "/code", "", canonicalOf, holder("atlas"));
+    expect(specs.map((s) => s.projectDir)).toEqual(["/code/atlas", "/code"]);
+    expect(isRecentGroup(specs[0])).toBe(true);
+  });
+
+  it("puts a typed directory before the folder itself", () => {
+    const dirs = inFolder([], [], holder("atlas"), "/elsewhere").map((s) => s.projectDir);
+    expect(dirs).toEqual(["/code/atlas", "/elsewhere", "/code"]);
+  });
+
+  it("offers only the folder itself, quietly, when it is empty", () => {
+    expect(inFolder([], [], holder())).toEqual([
+      { projectDir: "/code", inWorkspace: false, folder: "itself" },
+    ]);
+  });
+
+  it("changes nothing for a folder that is one project, unknown, or unanswered", () => {
+    const plain = [{ projectDir: "/code", inWorkspace: false, fallback: true }];
+    const one: Folder = { ...holder(), kind: "project" };
+    const unknown: Folder = { ...holder(), kind: null, source: null };
+    for (const folder of [one, unknown, null, undefined]) {
+      expect(pickerGroupSpecsFrom([], [], "/code", "", undefined, folder)).toEqual(plain);
+    }
+  });
+
+  it("is removable from the recents in none of its groups", () => {
+    expect(inFolder([], [], holder("atlas")).some(isRecentGroup)).toBe(false);
+  });
+});
+
+describe("refreshPickerListings — once per opening, a few at a time", () => {
+  /** A store holding a settled listing for each of `dirs`. */
+  function settledStore(dirs: string[]) {
+    const held = new Map<string, WorkspaceSnapshot>(
+      dirs.map((dir) => [dir, { status: "ready", rows: [], scanning: false }]),
+    );
+    const asked: string[] = [];
+    const settle = (dir: string): void => {
+      held.set(dir, { status: "ready", rows: [], scanning: false });
+    };
+    const refresh = (dir: string): void => {
+      asked.push(dir);
+      held.set(dir, { status: "ready", rows: [], scanning: true });
+    };
+    return { peek: (dir: string) => held.get(dir), refresh, settle, asked };
+  }
+
+  it("asks for every project at once but the folder's repositories in turn", () => {
+    const names = Array.from({ length: PACED_LISTINGS + 1 }, (_, i) => `r${i}`);
+    const specs = inFolder(["/tug"], ["/notes"], holder(...names));
+    const store = settledStore(specs.map((s) => s.projectDir));
+    const refreshed = new Set<string>();
+
+    refreshPickerListings(store, specs, refreshed);
+    refreshPickerListings(store, specs, refreshed);
+    const turn = names.slice(0, PACED_LISTINGS).map((name) => `/code/${name}`);
+    expect(store.asked).toEqual(["/tug", "/notes", ...turn]);
+
+    store.settle("/code/r0");
+    refreshPickerListings(store, specs, refreshed);
+    store.settle("/code/r1");
+    refreshPickerListings(store, specs, refreshed);
+    store.settle("/code/r2");
+    refreshPickerListings(store, specs, refreshed);
+    expect(store.asked.slice(2 + PACED_LISTINGS)).toEqual([`/code/r${PACED_LISTINGS}`, "/code"]);
+  });
+
+  it("leaves a repository never listed to its first ask", () => {
+    const store = settledStore([]);
+    const refreshed = new Set<string>();
+    const specs = inFolder([], [], holder("atlas"));
+    refreshPickerListings(store, specs, refreshed);
+    // Its first listing has since landed: that was this opening's fresh one.
+    store.settle("/code/atlas");
+    refreshPickerListings(store, specs, refreshed);
+    expect(store.asked).toEqual([]);
+  });
+});
+
 describe("isRecentGroup — which bands offer to leave the recents", () => {
   it("is only the recents: not the workspace's, the typed directory, or the fallback", () => {
     const [workspace, recent, typed] = pickerGroupSpecsFrom(["/tug"], ["/notes"], "", "/elsewhere");
@@ -196,6 +319,17 @@ describe("defaultOpenDirs — which groups open unfolded", () => {
 
   it("opens the first group when no card is bound", () => {
     expect(defaultOpenDirs(pickerGroupSpecsFrom([], ["/c", "/d"]))).toEqual(["/c"]);
+  });
+});
+
+describe("defaultOpenDirs — in the folder projects live in", () => {
+  it("opens none of its repositories, nor the folder", () => {
+    expect(defaultOpenDirs(inFolder([], [], holder("atlas", "mast")))).toEqual([]);
+    expect(defaultOpenDirs(inFolder([], [], holder()))).toEqual([]);
+  });
+
+  it("still opens a project the user has worked in", () => {
+    expect(defaultOpenDirs(inFolder([], ["/notes"], holder("atlas")))).toEqual(["/notes"]);
   });
 });
 

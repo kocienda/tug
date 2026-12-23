@@ -106,6 +106,8 @@ One command is shown, never a choice of several. Homebrew is found by looking fo
 
 For `gh`, Tug fills in the newest version and the Mac's processor, reading the version from GitHub when the fold is open, `gh` is missing and there is no Homebrew. If it can't, the row offers Download, which opens GitHub's install page. A long command is cut to one line in the row, and Copy takes all of it.
 
+Lookout never asks GitHub for the version itself. On a Mac without Homebrew it offers Download until Configure Tug has read the version, and then shows the same command.
+
 **[B19] Tug looks for both tools in `~/.local/bin`.** Without it, a user who follows the offer and presses Recheck could still be told the tool is missing ([F14]). When `gh` is somewhere the terminal's `PATH` may not reach, the login row's command names it by its full path.
 
 **[B09] GitHub is a fold, closed by default, headed "GitHub, for Lookout".** It holds two rows: Install the GitHub CLI, then Log in to GitHub, each showing its command with Copy and Recheck, and each settling to a check. It never holds the wizard back. The commands come from `tugcore::host_tools`, by [B08], so Lookout and Configure Tug cannot disagree, and Lookout stops telling a Mac without Homebrew to use it. An unknown state shows its reason and Recheck, and never claims `gh` is missing.
@@ -124,15 +126,25 @@ For `gh`, Tug fills in the newest version and the Mac's processor, reading the v
 
 The question has two answers, "One project" and "Where my projects live", with neither preselected and Choose disabled until one is picked. The row settles to the path and the finding. The look is one level deep, reads directory entries rather than running git per child, and is bounded, so a huge or slow folder cannot hold up setup. The step keeps its label, "Choose a default project directory".
 
+The look passes over folders whose names start with a dot, which are tools' own checkouts such as `~/.oh-my-zsh`. When the folder is the home directory it also passes over the ones macOS guards, such as Documents, because a silent look must not raise a permission dialog. A look that stops at its bound says so, and still counts what it found.
+
+A folder the user has already answered for shows the question with that answer picked when setup is opened again, since that is the one place to change it. When the server cannot say anything about a folder, nothing is asked, because no answer could be kept, and the folder is chosen as one project. While Choose is disabled no button wears Return's ring.
+
 **[B12] The user's answer is stored with the path it was given for, and disk outranks it.** It is used only while [B11] finds nothing. A different directory chosen in Settings › General ([F13]) does not inherit it. A folder that is unknown and unanswered behaves as one project, which is today's behaviour, so existing users see no change they did not cause. Every surface below asks the same one answer; none works it out for itself.
 
 **[B13] Where projects live, Start opens Choose Session instead of a session.** Its row says "Choose a project next". For one project, Start spawns straight into the folder as it does now.
 
 **[B14] Choose Session lists the repositories inside that folder.** They are groups in the existing sheet, after the ones it already shows and without repeating any of them by canonical path. Ones that never had a session are included. None of them is selected for the user when the sheet is opened from setup. A session in the folder itself stays possible, as a quiet last option: the user holds that working across several repositories at once is a real use.
 
+The sheet need not know that setup opened it: a group that is there only because of the folder is never unfolded or selected for the user, wherever the sheet is opened from. A project they already have open, or a recent one, still leads and is selected as before. The folder's own group reads "whole folder".
+
 **[B15] New project in *folder*… makes a project inside it.** The user names it; Tug creates the subfolder, initializes a repository and opens the session there. In an empty folder it is the first thing seen. The server does the create and the initialize as one operation: it takes the parent and a single folder name, refuses a name that already exists rather than adopting it, and says why when it fails. It is a new operation because the existing one works only on open projects ([F11]), and that guard should stay. With no usable git the offer gives way to the existing notice about installing it.
 
+The offer is a row of the list, at the head of the folder's own groups. Picking it puts a name field where the project directory field stands, and Open makes the project. It is selected for the user only when the folder holds no repository and nothing else is listed, because then there is nothing to choose among. The row stays on a Mac with no usable git and the notice takes the name field's place, so a user who skipped git in setup meets it when they ask for a project and not every time the sheet opens. A name starting with a dot is refused, since [B11] would never list it, and so is a folder inside a repository.
+
 **[B16] The Changes and History tabs stop offering Initialize on a folder where projects live.** They say that it holds repositories and offer to choose one, which opens Choose Session. When the folder is known to be for projects and is still empty, they say so and offer the same door. History is included because it draws the same notice ([F12]). The server refuses to initialize such a folder as well, so a stale button cannot do it.
+
+The notice reads whichever folder the session is in, not only the default project directory, and looks again each time it opens and when Initialize is refused. Until the first look answers it offers nothing, so Initialize never shows on such a folder and then goes. The button opens a new Session card on its sheet, as ⌘N does, and is live while a turn runs, since it touches nothing in the folder. By [B14] the folder leads that sheet when a session is open in it, with its repositories listed after it.
 
 ### Finishing
 

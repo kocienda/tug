@@ -71,9 +71,17 @@ const SIGNED_IN = {
   account: "someone",
   detail: null,
   offer: null,
+  download: null,
 };
 
-const MISSING = { state: "missing" as const, path: null, account: null, detail: null, offer: "brew install gh" };
+const MISSING = {
+  state: "missing" as const,
+  path: null,
+  account: null,
+  detail: null,
+  offer: "brew install gh",
+  download: null,
+};
 
 const clock = (ms: number): string => `@${ms}`;
 
@@ -175,21 +183,24 @@ describe("ghStop", () => {
     expect(missing?.message).toContain("Run this in a terminal, then check again.");
     const out = ghStop(
       snap({
-        gh: { state: "signedOut", path: "/x/gh", account: null, detail: "not logged in", offer: "gh auth login" },
+        gh: { state: "signedOut", path: "/x/gh", account: null, detail: "not logged in", offer: "gh auth login", download: null },
       }),
     );
     expect(out).toMatchObject({ kind: "signedOut", title: "Sign in to GitHub", command: "gh auth login" });
   });
 
   test("with no command to offer, the stop does not tell the user to run one", () => {
-    const missing = ghStop(snap({ gh: { ...MISSING, offer: null } }));
+    const page = "https://example.com/install";
+    const missing = ghStop(snap({ gh: { ...MISSING, offer: null, download: page } }));
+    expect(missing?.download).toBe(page);
     expect(missing?.command).toBeNull();
     expect(missing?.message).not.toContain("Run this");
+    expect(missing?.message).toContain("Download it from GitHub, then check again.");
   });
 
   test("unknown says what gh said, offers no command, and is the danger tone", () => {
     const stop = ghStop(
-      snap({ gh: { state: "unknown", path: "/x/gh", account: null, detail: "timed out", offer: null } }),
+      snap({ gh: { state: "unknown", path: "/x/gh", account: null, detail: "timed out", offer: null, download: null } }),
     );
     expect(stop).toMatchObject({ kind: "unknown", tone: "danger", command: null, detail: "timed out", action: "Try Again" });
   });

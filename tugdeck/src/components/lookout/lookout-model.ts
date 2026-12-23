@@ -135,6 +135,8 @@ export interface LookoutStop {
   message: string;
   /** The command that fixes it, to be run in a terminal. */
   command: string | null;
+  /** The page to install `gh` from, when there is no command for it. */
+  download: string | null;
   /** What `gh` said, when it said something. */
   detail: string | null;
   /** The button's words; it reads again. */
@@ -155,8 +157,11 @@ export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
         kind: "missing",
         tone: "caution",
         title: "Install the GitHub CLI",
-        message: `Lookout reads your pull requests through gh, GitHub's command-line tool.${run(gh.offer)}`,
+        message: `Lookout reads your pull requests through gh, GitHub's command-line tool.${
+          gh.download !== null ? " Download it from GitHub, then check again." : run(gh.offer)
+        }`,
         command: gh.offer,
+        download: gh.download,
         detail: null,
         action: "Check Again",
       };
@@ -167,6 +172,7 @@ export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
         title: "Sign in to GitHub",
         message: `gh is installed but not signed in to any account.${run(gh.offer)}`,
         command: gh.offer,
+        download: null,
         detail: null,
         action: "Check Again",
       };
@@ -177,6 +183,7 @@ export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
         title: "The GitHub CLI isn't answering",
         message: `Lookout asked gh whether it is signed in and got no answer.${gh.detail ? " gh said:" : ""}`,
         command: null,
+        download: null,
         detail: gh.detail ?? null,
         action: "Try Again",
       };

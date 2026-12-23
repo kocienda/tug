@@ -431,7 +431,7 @@ export const HOST_TOOLS_SKIP_KEY = "host-tools-skipped";
 
 /**
  * Read the deferred-git flag from the TugbankClient cache. `true` once the user
- * has pressed **Skip for now** on ConfigureTug's git row, which retires that
+ * has pressed **Skip** on ConfigureTug's git row, which retires that
  * row on every later launch: the Command Line Tools are about 3 GB, and
  * demanding them before a user has seen the app work once is too much to ask of
  * a first session that may well be a chat in a scratch directory.

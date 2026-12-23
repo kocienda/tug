@@ -11,6 +11,10 @@ Tug needs a Mac with Apple silicon and macOS 15 Sequoia or later, including macO
 - A paid Claude plan that includes Claude Code (Pro or Max; the free plan does not). First launch installs the `claude` program if needed and logs you in.
 - `git`, for changes and commits. If it is missing, setup offers to install Apple's Command Line Tools (about 3 GB). You can skip this at first and add `git` before your first commit.
 
+Two more things are optional, and setup never waits for them. To run sessions on OpenAI Codex, install `codex` with the command setup shows, then sign in with ChatGPT or add an OpenAI API key; Settings > Sessions has the engine a new session starts on, with a **Configure** button that brings you back here. The **GitHub, for Lookout** fold holds the command that installs GitHub's `gh` and the one that logs you in, for Lookout, the sidebar card that follows your pull requests. Each command is chosen to suit your Mac, and Tug does not run it for you.
+
+Setup also asks for a default project directory, and says what it finds there. A repository is **one project**, and Start opens a session in it. A folder that holds repositories is **where projects live**, and Start opens the list of them for you to choose from. When Tug can't tell, as in an empty folder, it asks which of the two it is. Where projects live, the Command-N list shows every repository in the folder, ones you have never opened included, and offers **New project in** the folder: type a name, and Tug makes the project, starts a git repository in it and opens a session there. You can still work in the whole folder at once, from the last group in the list.
+
 Press Command-N, or choose File > New Session, for a session card, and pick a project or an earlier session from the list it opens. Tug > Configure Tug runs setup again, and Tug > Log Out or `/logout` logs you out and returns you to it. Tug > Check for Updates fetches a new version; a build that cannot replace itself does not show the item. When a new version needs a newer Claude Code than the one you have, the update says so before it installs anything, naming both versions, and offers to update Claude Code first; decline and the Tug you have stays in place. Escape closes the update panel, and Configure Tug when you opened it yourself. Tug is beta software: expect rough edges and frequent changes.
 
 ## The window: canvas, deck, cards
@@ -207,6 +211,8 @@ Control-Command-C shows the Changes tab on a session card. It sorts the checkout
 - A commit takes exactly this session's work by default. Anything unattributed or shared starts unchecked, so nothing lands that you did not decide on.
 - **Generate a Commit Message** (Control-Command-M) drafts one from the diff and the session's prompts, word by word into the composer: a subject, a paragraph, and bullets. Edit it or send it as is.
 - Press Commit. The tab drops and the commit's receipt lands in the transcript with its hash, message and files. The commit itself carries the session that made it, and the arc if any, as trailers.
+
+In a directory that is not a repository, the tab offers **Initialize** to make it one. In the folder where your projects live it offers **Choose Session** instead, since a repository there would take in the ones inside it. The commit history does the same.
 
 **Push** in the header, showing only while the branch is ahead of its upstream, is the same act as `/push`, and a button opens the whole diff in a card. Control-Command-C, `/commit` or Session > Commit Changes enters the commit editor, setting aside a prompt you had typed; Control-Command-P or Escape leaves it and brings the prompt back. A commit is never made by a chord alone.
 

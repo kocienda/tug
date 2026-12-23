@@ -128,6 +128,7 @@ import {
   applyOpenaiAuthPayload,
   applyOpenaiModelsPayload,
 } from "./lib/openai-auth-store";
+import { applyGhResultPayload } from "./lib/gh-setup-store";
 import { getConnection } from "./lib/connection-singleton";
 import {
   applyHostToolsResultPayload,
@@ -2043,6 +2044,12 @@ export function registerSetupActions(): void {
   // Apple's installer started — the re-probe is what says git arrived.
   registerAction("host_tools_offer_result", (payload) => {
     applyHostToolsOfferResultPayload(payload);
+  });
+
+  // gh_result: tugcast's answer to `check_gh` — whether GitHub's `gh` is here
+  // and signed in, and the command that fixes it when not.
+  registerAction("gh_result", (payload) => {
+    applyGhResultPayload(payload);
   });
 
   // claude_logout_result: outcome of `claude_logout` (the re-probe arrives

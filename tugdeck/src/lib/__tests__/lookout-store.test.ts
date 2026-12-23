@@ -157,6 +157,7 @@ describe("parseLookoutFrame", () => {
       },
     });
     expect(snap?.gh).toEqual({
+      download: null,
       state: "signedOut",
       path: "/opt/homebrew/bin/gh",
       account: null,

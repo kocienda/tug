@@ -32,6 +32,7 @@ pub mod filesystem;
 pub mod filetree;
 pub mod find_index;
 pub mod fuzzy_scorer;
+pub mod gh_setup;
 pub mod git;
 pub mod git_watch;
 pub mod host_tools;

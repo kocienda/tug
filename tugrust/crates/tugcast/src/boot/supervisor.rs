@@ -308,6 +308,7 @@ pub(crate) async fn supervisor(
                 })
         })
     };
+    supervisor.set_bank(bank_client.clone());
     supervisor.set_paid_login_gate(feeds::agent_supervisor::PaidLoginGate {
         login: Arc::new(|dir| Box::pin(feeds::claude_auth::session_paid_login(dir))),
         confirmed: paid_login_confirmed,
@@ -1217,6 +1218,10 @@ pub(crate) async fn supervisor(
         shell_ledger
             .as_ref()
             .map(|shell| shell.watch_session_activity()),
+    ));
+    tokio::spawn(feeds::lookout::run_gh(
+        Arc::clone(&lookout_feed),
+        feeds::gh_setup::answers(),
     ));
     tokio::spawn(feeds::lookout::run_input(lookout_feed, lookout_input_rx));
     // SESSION_SIDEBAND and session_init snapshots moved to supervisor (Step 8).

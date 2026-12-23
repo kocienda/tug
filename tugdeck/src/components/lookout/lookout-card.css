@@ -352,6 +352,7 @@
 
 .lookout-stop-actions {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   margin-block-start: 6px;
 }

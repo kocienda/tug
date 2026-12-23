@@ -2,8 +2,8 @@
 //! and GitHub's `gh` — plus the offer that gets git onto the machine.
 //!
 //! `gh` is the simpler of the two and is probed apart, by [`gh_probe`], so
-//! nothing about it can reach the git probe's order: it is resolved on `PATH`
-//! the way `claude` is, then asked whether it is signed in. Tug holds no GitHub
+//! nothing about it can reach the git probe's order: it is resolved by
+//! [`tool_executable`], then asked whether it is signed in. Tug holds no GitHub
 //! token; the user's `gh` holds the sign-in, and the answer here is only
 //! whether that `gh` is there and can speak for them.
 //!
@@ -176,7 +176,7 @@ fn git_on_path() -> Option<PathBuf> {
 /// The path with its symlinks followed and `.`/`..` resolved, or the path
 /// unchanged when it cannot be resolved — a name that does not resolve is not
 /// the shim either way, and losing it would lose the report.
-fn follow_links(path: &Path) -> PathBuf {
+pub fn follow_links(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
@@ -364,12 +364,68 @@ pub fn refusal(tools: &HostTools) -> Option<String> {
     }
 }
 
-/// Where `gh` lands when it was installed by a package manager whose directory
-/// the login `PATH` may not carry yet. Tug.app caches the login shell's `PATH`
-/// across launches, so a `gh` installed into a directory new to it is not seen
-/// until the cache is refreshed; these are the two places Homebrew puts it,
-/// tried after `PATH` the way `claude`'s native-installer directory is.
-const GH_FALLBACKS: [&str; 2] = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"];
+/// Homebrew's two prefixes: Apple silicon's, then Intel's.
+const HOMEBREW_BIN_DIRS: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
+
+/// Where a tool with no package manager behind it goes, under the home
+/// directory: OpenAI's Codex installer puts `codex` here, and Tug's own line
+/// for `gh` does the same.
+const LOCAL_BIN_DIR: &str = ".local/bin";
+
+/// Where a tool the user installs lands when `PATH` may not carry its
+/// directory yet. Tug.app caches the login shell's `PATH` across launches, so
+/// a tool installed into a directory new to it is not seen until the cache is
+/// refreshed. `~/.local/bin` is first because an installer that uses it puts
+/// it at the front of the shell's `PATH`, so this finds the copy the user's
+/// terminal does.
+fn fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
+    home.map(|home| home.join(LOCAL_BIN_DIR))
+        .into_iter()
+        .chain(HOMEBREW_BIN_DIRS.map(PathBuf::from))
+        .collect()
+}
+
+/// Find `name`: the first on `path`, else the first in `fallbacks`. Pure over
+/// its inputs, so the order is a testable fact. Nothing is run.
+pub fn find_tool(
+    name: &str,
+    path: Option<&std::ffi::OsStr>,
+    fallbacks: &[PathBuf],
+    exists: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    path.map(|path| std::env::split_paths(path).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .iter()
+        .chain(fallbacks)
+        .map(|dir| dir.join(name))
+        .find(|candidate| exists(candidate))
+}
+
+/// Where this machine's `name` is, for a tool the user installs: `PATH`, then
+/// `~/.local/bin`, then Homebrew's prefixes. Never for `git`, whose order is
+/// [`route`]'s.
+pub fn tool_executable(name: &str) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    find_tool(
+        name,
+        std::env::var_os("PATH").as_deref(),
+        &fallback_dirs(home.as_deref()),
+        Path::is_file,
+    )
+}
+
+/// Whether this Mac has Homebrew, which decides whether an install offer may
+/// name it: Tug never suggests taking Homebrew on. `brew` is looked for and
+/// not run.
+pub fn has_homebrew() -> bool {
+    find_tool(
+        "brew",
+        std::env::var_os("PATH").as_deref(),
+        &HOMEBREW_BIN_DIRS.map(PathBuf::from),
+        Path::is_file,
+    )
+    .is_some()
+}
 
 /// How long `gh auth status` may run. It checks the stored token against
 /// github.com, so it is a network round trip: a healthy one answers in about a
@@ -377,13 +433,89 @@ const GH_FALLBACKS: [&str; 2] = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"];
 /// be a wait with no end on the path to drawing a card.
 const GH_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// The command a signed-out `gh` is fixed by, run in a terminal because it
-/// asks questions and opens a browser.
-pub const GH_SIGN_IN_COMMAND: &str = "gh auth login";
+/// The command a missing `gh` is installed by on a Mac that has Homebrew.
+const GH_BREW_INSTALL: &str = "brew install gh";
 
-/// The command a missing `gh` is installed by. GitHub lists other ways at
-/// cli.github.com; this is the one a Mac with Homebrew takes.
-pub const GH_INSTALL_COMMAND: &str = "brew install gh";
+/// Where a missing `gh` is had from when there is no command to show for it.
+pub const GH_INSTALL_PAGE: &str = "https://github.com/cli/cli/blob/trunk/docs/install_macos.md";
+
+/// The page that redirects to `gh`'s newest release, whose address carries the
+/// version ([`gh_version_from_release_url`]). A download's name has the version
+/// in it, so there is no fixed address for the newest one.
+pub const GH_LATEST_RELEASE: &str = "https://github.com/cli/cli/releases/latest";
+
+/// The version a release's address ends in: `…/releases/tag/v2.108.0` is
+/// `2.108.0`. Three numbers and nothing else, because the answer goes into a
+/// command somebody runs.
+pub fn gh_version_from_release_url(url: &str) -> Option<String> {
+    let (_, version) = url.split_once("/releases/tag/v")?;
+    let parts: Vec<&str> = version.split('.').collect();
+    let numeric = |part: &&str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    (parts.len() == 3 && parts.iter().all(numeric)).then(|| version.to_string())
+}
+
+/// The line that puts GitHub's own signed `gh` in `~/.local/bin`, with no
+/// package manager and no administrator password. The `chmod` is needed: a file
+/// unpacked from a pipe is not executable. `None` for a processor GitHub does
+/// not build for.
+fn gh_download_command(version: &str, arch: &str) -> Option<String> {
+    let build = match arch {
+        "aarch64" => "arm64",
+        "x86_64" => "amd64",
+        _ => return None,
+    };
+    Some(format!(
+        "mkdir -p ~/{LOCAL_BIN_DIR} && curl -fsSL https://github.com/cli/cli/releases/download/v{version}/gh_{version}_macOS_{build}.zip | tar -xf - -C ~/{LOCAL_BIN_DIR} --strip-components 2 '*/bin/gh' && chmod +x ~/{LOCAL_BIN_DIR}/gh"
+    ))
+}
+
+/// What about a Mac decides the command that fixes its `gh`.
+#[derive(Debug, Clone, Copy)]
+pub struct GhMac<'a> {
+    pub homebrew: bool,
+    /// The processor, as `std::env::consts::ARCH` names it.
+    pub arch: &'a str,
+    /// The newest `gh` release, when GitHub has been asked and answered.
+    pub newest: Option<&'a str>,
+    /// The login shell's `PATH`, which is what a terminal looks a name up on.
+    pub path: Option<&'a std::ffi::OsStr>,
+}
+
+/// `path` as one word of a shell command, quoted only when it has to be.
+fn shell_word(path: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "/._-+@".contains(c);
+    if path.chars().all(plain) {
+        path.to_string()
+    } else {
+        format!("'{}'", path.replace('\'', r"'\''"))
+    }
+}
+
+/// The one command that fixes `state` on this Mac, run by the user in a
+/// terminal and never by Tug, or `None` when there is nothing to fix or no
+/// command to show. Pure, so each Mac's command is a testable fact.
+///
+/// Homebrew's is shown only where Homebrew is. The sign-in names `gh` by its
+/// full path when the terminal would not find it by name.
+pub fn gh_offer_command(state: &GhState, mac: &GhMac<'_>) -> Option<String> {
+    match state {
+        GhState::Missing if mac.homebrew => Some(GH_BREW_INSTALL.to_string()),
+        GhState::Missing => gh_download_command(mac.newest?, mac.arch),
+        GhState::SignedOut { path, .. } => {
+            let dir = Path::new(path).parent();
+            let by_name = mac
+                .path
+                .is_some_and(|p| std::env::split_paths(p).any(|d| Some(d.as_path()) == dir));
+            let gh = if by_name {
+                "gh".to_string()
+            } else {
+                shell_word(path)
+            };
+            Some(format!("{gh} auth login"))
+        }
+        GhState::SignedIn { .. } | GhState::Unknown { .. } => None,
+    }
+}
 
 /// What the host's `gh` can do for Tug, as [`gh_probe`] found it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -416,45 +548,20 @@ impl GhState {
         matches!(self, GhState::SignedIn { .. })
     }
 
-    /// The command that fixes this state, run in a terminal, or `None` when
-    /// there is nothing to fix or no one command fixes it.
-    pub fn offer_command(&self) -> Option<&'static str> {
+    /// Where `gh` is, or `None` when it is missing.
+    pub fn path(&self) -> Option<&str> {
         match self {
-            GhState::Missing => Some(GH_INSTALL_COMMAND),
-            GhState::SignedOut { .. } => Some(GH_SIGN_IN_COMMAND),
-            GhState::SignedIn { .. } | GhState::Unknown { .. } => None,
+            GhState::Missing => None,
+            GhState::SignedOut { path, .. }
+            | GhState::SignedIn { path, .. }
+            | GhState::Unknown { path, .. } => Some(path),
         }
     }
-}
-
-/// Resolve `gh`: the first `gh` on `path`, else the first fallback that exists.
-/// Pure over its inputs, so the order is a testable fact. Nothing is run.
-fn resolve_gh(
-    path: Option<&std::ffi::OsStr>,
-    fallbacks: &[&str],
-    exists: impl Fn(&Path) -> bool,
-) -> Option<PathBuf> {
-    if let Some(path) = path {
-        if let Some(found) = std::env::split_paths(path)
-            .map(|dir| dir.join("gh"))
-            .find(|candidate| exists(candidate))
-        {
-            return Some(found);
-        }
-    }
-    fallbacks
-        .iter()
-        .map(PathBuf::from)
-        .find(|candidate| exists(candidate))
 }
 
 /// Where this machine's `gh` is, or `None` when it has none.
 pub fn gh_executable() -> Option<PathBuf> {
-    resolve_gh(
-        std::env::var_os("PATH").as_deref(),
-        &GH_FALLBACKS,
-        Path::is_file,
-    )
+    tool_executable("gh")
 }
 
 /// A `gh` command that never prompts and never prints the update notice, so
@@ -466,6 +573,15 @@ pub fn gh_command(gh: &Path) -> Command {
         .env("NO_COLOR", "1")
         .stdin(std::process::Stdio::null());
     cmd
+}
+
+/// The version `gh` answers, read out of `gh version 2.108.0 (2026-12-16)`.
+pub fn gh_version(gh: &Path) -> Option<String> {
+    let output = gh_command(gh).arg("--version").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_version_after_words(&String::from_utf8_lossy(&output.stdout), 2)
 }
 
 /// How a `gh auth status` run ended, as [`classify_gh_auth`] reads it.
@@ -758,25 +874,41 @@ mod tests {
     }
 
     #[test]
-    fn gh_is_found_on_path_before_the_fallbacks() {
+    fn a_tool_is_found_on_path_before_the_fallbacks() {
         let path = std::env::join_paths(["/nix/bin", "/usr/bin"]).expect("join");
-        let present =
-            |p: &Path| p == Path::new("/usr/bin/gh") || p == Path::new("/opt/homebrew/bin/gh");
+        let present = |p: &Path| p == Path::new("/usr/bin/gh") || p.starts_with("/Users/a");
         assert_eq!(
-            resolve_gh(Some(&path), &GH_FALLBACKS, present),
+            find_tool(
+                "gh",
+                Some(&path),
+                &fallback_dirs(Some(Path::new("/Users/a"))),
+                present
+            ),
             Some(PathBuf::from("/usr/bin/gh"))
         );
     }
 
     #[test]
-    fn a_gh_missing_from_path_is_found_where_homebrew_puts_it() {
+    fn a_tool_missing_from_path_is_found_where_an_installer_puts_it() {
         let path = std::env::join_paths(["/usr/bin", "/bin"]).expect("join");
-        let present = |p: &Path| p == Path::new("/usr/local/bin/gh");
+        let fallbacks = fallback_dirs(Some(Path::new("/Users/a")));
+        let only = |held: &'static [&'static str]| {
+            let held = move |p: &Path| held.iter().any(|h| p == Path::new(h));
+            find_tool("codex", Some(&path), &fallbacks, held)
+        };
         assert_eq!(
-            resolve_gh(Some(&path), &GH_FALLBACKS, present),
-            Some(PathBuf::from("/usr/local/bin/gh"))
+            only(&["/usr/local/bin/codex"]),
+            Some(PathBuf::from("/usr/local/bin/codex"))
         );
-        assert_eq!(resolve_gh(None, &GH_FALLBACKS, |_| false), None);
+        // The installer that writes here leads the shell's PATH with it.
+        assert_eq!(
+            only(&["/opt/homebrew/bin/codex", "/Users/a/.local/bin/codex"]),
+            Some(PathBuf::from("/Users/a/.local/bin/codex"))
+        );
+        assert_eq!(only(&[]), None);
+        // With no home directory the prefixes are still looked in.
+        assert_eq!(fallback_dirs(None), HOMEBREW_BIN_DIRS.map(PathBuf::from));
+        assert_eq!(find_tool("codex", None, &[], |_| true), None);
     }
 
     fn exited(code: i32, output: &str) -> GhAuthRun {
@@ -810,7 +942,6 @@ mod tests {
             ),
         );
         assert!(matches!(none, GhState::SignedOut { .. }));
-        assert_eq!(none.offer_command(), Some(GH_SIGN_IN_COMMAND));
 
         let refused = classify_gh_auth(
             gh,
@@ -839,7 +970,8 @@ mod tests {
             ),
         );
         assert!(matches!(offline, GhState::Unknown { .. }));
-        assert_eq!(offline.offer_command(), None);
+        let mac = mac(true, "aarch64", Some("2.108.0"));
+        assert_eq!(gh_offer_command(&offline, &mac), None);
         assert!(!offline.is_ready());
 
         let slow = classify_gh_auth(gh, GhAuthRun::TimedOut);
@@ -856,7 +988,89 @@ mod tests {
             },
         );
         assert_eq!(state, GhState::Missing);
-        assert_eq!(state.offer_command(), Some(GH_INSTALL_COMMAND));
+    }
+
+    fn mac<'a>(homebrew: bool, arch: &'a str, newest: Option<&'a str>) -> GhMac<'a> {
+        GhMac {
+            homebrew,
+            arch,
+            newest,
+            path: None,
+        }
+    }
+
+    #[test]
+    fn a_missing_gh_is_offered_homebrew_only_where_homebrew_is() {
+        let offer = |homebrew, arch, newest| {
+            gh_offer_command(&GhState::Missing, &mac(homebrew, arch, newest))
+        };
+        assert_eq!(
+            offer(true, "aarch64", None).as_deref(),
+            Some("brew install gh")
+        );
+        // Homebrew's is the one command even when the version is known.
+        assert_eq!(
+            offer(true, "x86_64", Some("2.108.0")).as_deref(),
+            Some("brew install gh")
+        );
+        assert_eq!(
+            offer(false, "aarch64", Some("2.108.0")).as_deref(),
+            Some(
+                "mkdir -p ~/.local/bin && curl -fsSL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_arm64.zip | tar -xf - -C ~/.local/bin --strip-components 2 '*/bin/gh' && chmod +x ~/.local/bin/gh"
+            )
+        );
+        assert!(
+            offer(false, "x86_64", Some("2.108.0"))
+                .is_some_and(|c| c.contains("/gh_2.108.0_macOS_amd64.zip "))
+        );
+        // With no version, or no build, there is no command to show.
+        assert_eq!(offer(false, "aarch64", None), None);
+        assert_eq!(offer(false, "riscv64", Some("2.108.0")), None);
+    }
+
+    #[test]
+    fn the_sign_in_names_gh_by_its_path_when_the_terminal_would_not_find_it() {
+        let path = std::env::join_paths(["/usr/bin", "/opt/homebrew/bin"]).expect("join");
+        let offer = |gh: &str| {
+            gh_offer_command(
+                &GhState::SignedOut {
+                    path: gh.into(),
+                    detail: String::new(),
+                },
+                &GhMac {
+                    path: Some(&path),
+                    ..mac(false, "aarch64", None)
+                },
+            )
+        };
+        assert_eq!(
+            offer("/opt/homebrew/bin/gh").as_deref(),
+            Some("gh auth login")
+        );
+        assert_eq!(
+            offer("/Users/a/.local/bin/gh").as_deref(),
+            Some("/Users/a/.local/bin/gh auth login")
+        );
+        assert_eq!(
+            offer("/Users/a b/it's/gh").as_deref(),
+            Some(r"'/Users/a b/it'\''s/gh' auth login")
+        );
+    }
+
+    #[test]
+    fn a_release_address_gives_up_a_version_and_nothing_else() {
+        let read =
+            |tag: &str| gh_version_from_release_url(&format!("https://github.com/cli/cli/{tag}"));
+        assert_eq!(read("releases/tag/v2.108.0").as_deref(), Some("2.108.0"));
+        for other in [
+            "releases",
+            "releases/tag/v2.108",
+            "releases/tag/v2.108.0-rc.1",
+            "releases/tag/v2.108.0;rm",
+            "releases/tag/v2..0",
+        ] {
+            assert_eq!(read(other), None, "{other}");
+        }
     }
 
     #[test]

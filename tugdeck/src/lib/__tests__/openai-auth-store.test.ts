@@ -268,7 +268,7 @@ describe("the API key and the choice of account", () => {
 
   test("a key OpenAI refuses, and text that is no key, each say so", () => {
     for (const [code, message] of [
-      ["key_refused", "OpenAI didn’t accept that key, so it wasn’t added."],
+      ["key_refused", "OpenAI didn’t accept that key."],
       ["not_a_key", "That isn’t an OpenAI API key."],
     ] as const) {
       const connection = recording();

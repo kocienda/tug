@@ -9,7 +9,8 @@
  *      Return home per render: the first `active`/`error` row's button wears
  *      the double ring (`data-default-ring`), and Done does not. On an
  *      on-demand visit the project-directory row reopens, so its Choose is
- *      the home.
+ *      the home. The directory is seeded with a repository, since Choose is
+ *      held, and rings nothing, over a folder the row has to ask about.
  *   2. **The pulse means activity.** An `active` row is the user's turn, not
  *      work in flight, so its dot is `paused` — full, blue, and animating
  *      nothing.
@@ -31,7 +32,11 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { launchTugApp, note } from "./_harness";
+import { testTmpDir } from "./_harness/test-cleanup";
+import { mkSeededTugbank, rmTempTugbank } from "./_harness/tugbank-helpers";
 import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -89,7 +94,15 @@ describe.skipIf(!SHOULD_RUN)("AT0598: ConfigureTug's ring, dots, and Log Out…"
   test(
     "rings the active row, keeps its dot still, and offers a cancellable logout",
     async () => {
-      const app = await launchTugApp({ testName: "at0598-configure-tug-ring-dots-logout" });
+      const repo = realpathSync(testTmpDir("at0598-repo-"));
+      mkdirSync(join(repo, ".git"));
+      const tugbank = mkSeededTugbank([
+        { domain: "dev.tugapp.app", key: "default-project-path", type: "string", value: repo },
+      ]);
+      const app = await launchTugApp({
+        testName: "at0598-configure-tug-ring-dots-logout",
+        env: { TUGBANK_PATH: tugbank },
+      });
       try {
         await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
         await app.waitForCondition<boolean>(
@@ -180,6 +193,7 @@ describe.skipIf(!SHOULD_RUN)("AT0598: ConfigureTug's ring, dots, and Log Out…"
         throw err;
       } finally {
         await app.close();
+        rmTempTugbank(tugbank);
       }
     },
     TEST_TIMEOUT_MS,

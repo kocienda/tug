@@ -25,21 +25,7 @@ import { Subscribable } from "./subscribable";
 import { FeedId } from "../protocol";
 import type { TugConnection } from "../connection";
 import { getConnection } from "./connection-singleton";
-
-/** What the host's `gh` can do, as tugcast's probe found it. */
-export type GhStateName = "missing" | "signedOut" | "signedIn" | "unknown";
-
-export interface LookoutGh {
-  state: GhStateName;
-  /** Where `gh` is; absent when it is missing. */
-  path: string | null;
-  /** The signed-in account, when `gh` named one. */
-  account: string | null;
-  /** `gh`'s own words when it is signed out or did not say. */
-  detail: string | null;
-  /** The command that fixes this state, run in a terminal. */
-  offer: string | null;
-}
+import { parseGhView, type GhView } from "./gh-view";
 
 export type CheckOutcome = "pending" | "passed" | "failed" | "cancelled" | "skipped" | "neutral";
 
@@ -125,7 +111,7 @@ export interface LookoutSnapshot {
    */
   prsReadAtMs: number | null;
   /** Null until the first read probes `gh`. */
-  gh: LookoutGh | null;
+  gh: GhView | null;
   repos: LookoutRepo[];
   prs: LookoutPr[];
   /** Open PRs the search matched past those a read carries. */
@@ -168,7 +154,6 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const strs = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
 
-const GH_STATES: ReadonlySet<string> = new Set(["missing", "signedOut", "signedIn", "unknown"]);
 const OUTCOMES: ReadonlySet<string> = new Set([
   "pending",
   "passed",
@@ -177,17 +162,6 @@ const OUTCOMES: ReadonlySet<string> = new Set([
   "skipped",
   "neutral",
 ]);
-
-function parseGh(v: unknown): LookoutGh | null {
-  if (!isRec(v) || typeof v.state !== "string" || !GH_STATES.has(v.state)) return null;
-  return {
-    state: v.state as GhStateName,
-    path: str(v.path),
-    account: str(v.account),
-    detail: str(v.detail),
-    offer: str(v.offer),
-  };
-}
 
 function parseCheck(v: unknown): LookoutCheck | null {
   if (!isRec(v)) return null;
@@ -271,7 +245,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     reading: payload.reading,
     readAtMs: num(payload.readAtMs),
     prsReadAtMs: num(payload.prsReadAtMs),
-    gh: parseGh(payload.gh),
+    gh: parseGhView(payload.gh),
     repos: Array.isArray(payload.repos)
       ? payload.repos
           .filter(isRec)

@@ -19,7 +19,8 @@
  *      button, because a settings panel shows its settings. Only the scope
  *      line differs. There is no OK because there is nothing to batch: a deck
  *      default respawns nothing, so each move writes at once, like every other
- *      control on this panel.
+ *      control on this panel. Above it stands the Default Engine, with a
+ *      button that opens Configure Tug, where an engine is set up.
  *   4. **Compaction** — the lightest model family `/compact-then` compacts
  *      on when the conversation's cache has gone cold, one choice per family
  *      the live catalog serves (`lib/model-families.ts`), stored as a family
@@ -55,6 +56,7 @@ import { TugSegmentedControl } from "../tug-segmented-control";
 import { TugSegmentedBadge } from "../tug-segmented-badge";
 import { TugLabel } from "../tug-label";
 import { TugSlider } from "../tug-slider";
+import { TugPushButton } from "../tug-push-button";
 import { TugSwitch } from "../tug-switch";
 import { useResponderForm } from "../use-responder-form";
 import { AiConfigEditor } from "./ai-config-editor";
@@ -87,7 +89,7 @@ import {
   MODEL_DEFAULT_DOMAIN,
 } from "@/lib/model";
 import { modelFamilyChoices } from "@/lib/model-families";
-import { CodexSetupRows } from "@/components/chrome/codex-setup-rows";
+import { dispatchCommand } from "@/command-dispatch";
 import {
   AUTO_RESUME_BATTERY_FLOOR_KEY,
   AUTO_RESUME_DOMAIN,
@@ -515,6 +517,17 @@ export function SettingsSessionCardBody() {
                 aria-label="Default Engine"
                 items={defaultEngineBadgeItems(engineReadiness({ claudeInstalled, openai }))}
               />
+              {/* An engine is chosen here and set up in Configure Tug, so one
+                  that is not ready has a way forward from where it is seen. */}
+              <TugPushButton
+                size="sm"
+                emphasis="outlined"
+                role="action"
+                data-testid="settings-configure-engine"
+                onClick={() => dispatchCommand("configure-tug")}
+              >
+                Configure
+              </TugPushButton>
             </TugSettingsRow>
             <AiConfigEditor
               sources={aiSources}
@@ -524,15 +537,6 @@ export function SettingsSessionCardBody() {
               focusGroup={aiFocusGroup}
             />
           </div>
-        </TugSettingsGroup>
-
-        <TugSettingsGroup
-          label="OpenAI Codex"
-          data-testid="settings-codex-group"
-        >
-          {/* The optional engine's install, ChatGPT sign-in and API key, the same rows
-              Configure Tug shows after Claude's ([B14], [B23]). */}
-          <CodexSetupRows />
         </TugSettingsGroup>
 
         <TugSettingsGroup

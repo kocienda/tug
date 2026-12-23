@@ -30,7 +30,6 @@ import {
   isLoginOnlyWizard,
   hostToolsCopy,
   returnHomeStepKey,
-  COMMAND_LINE_TOOLS_SIZE,
   authOfflineCopy,
   deriveProbingHold,
   deriveConfigureTugRequired,
@@ -45,14 +44,68 @@ import {
   OPENAI_ACCOUNT_LABEL,
   OPENAI_USAGE_LINK,
   MANAGE_USAGE_URL,
-  CODEX_INSTALL_COMMANDS,
-  chatgptPlanLabel,
+  chatgptPlanName,
   chatgptSignInRowCopy,
   codexInstallRowCopy,
   OPENAI_ENVIRONMENT_KEY_NOTE,
   openaiKeyRowCopy,
+  ghInstallRowCopy,
+  ghLoginRowCopy,
+  folderAnswer,
+  folderFinding,
 } from "../configure-tug-copy";
+import type { Folder } from "@/lib/folder-store";
+import { ghVersionWanted, type GhSetupSnapshot } from "@/lib/gh-setup-store";
+import type { GhView } from "@/lib/gh-view";
 import type { OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
+
+describe("what a folder turned out to be", () => {
+  const folder = (found: Partial<Folder>, repositories = 0): Folder => ({
+    path: "/code",
+    kind: null,
+    source: null,
+    partial: false,
+    ...found,
+    repositories: Array.from({ length: repositories }, (_, i) => ({ name: `r${i}`, path: `/code/r${i}` })),
+  });
+
+  test("nothing is said until something is known", () => {
+    expect(folderFinding(undefined)).toBeUndefined();
+    expect(folderFinding(null)).toBeUndefined();
+    expect(folderFinding(folder({}))).toBeUndefined();
+  });
+
+  test("one project reads the same whoever said so", () => {
+    expect(folderFinding(folder({ kind: "project", source: "disk" }))).toBe("One project");
+    expect(folderFinding(folder({ kind: "project", source: "user" }))).toBe("One project");
+  });
+
+  test("where projects live counts what the look found, or repeats the answer", () => {
+    const found = { kind: "projects", source: "disk" } as const;
+    expect(folderFinding(folder(found, 14))).toBe("Holds 14 repositories");
+    expect(folderFinding(folder(found, 1))).toBe("Holds 1 repository");
+    expect(folderFinding(folder({ ...found, partial: true }, 200))).toBe("Holds at least 200 repositories");
+    expect(folderFinding(folder({ kind: "projects", source: "user" }))).toBe("Where projects live");
+  });
+});
+
+describe("the answer that stands for a folder", () => {
+  const kept: Folder = { path: "/a", kind: "projects", source: "user", repositories: [], partial: false };
+
+  test("the user's own, given now or on an earlier visit", () => {
+    expect(folderAnswer("/a", null, kept)).toBe("projects");
+    expect(folderAnswer("/a", { path: "/a", kind: "project" }, kept)).toBe("project");
+  });
+
+  test("none for a path whose look has not landed, or that another path was answered for", () => {
+    expect(folderAnswer("/b", null, undefined)).toBeNull();
+    expect(folderAnswer("/b", { path: "/a", kind: "projects" }, undefined)).toBeNull();
+  });
+
+  test("none from the disk", () => {
+    expect(folderAnswer("/a", null, { ...kept, source: "disk" })).toBeNull();
+  });
+});
 
 describe("the shell's auth variables", () => {
   test("no variable, no note", () => {
@@ -61,7 +114,7 @@ describe("the shell's auth variables", () => {
 
   test("an API key: the line says what, the (i) says why and what differs", () => {
     expect(shellAuthVarsCopy(["ANTHROPIC_API_KEY"])).toEqual({
-      line: "Tug doesn’t use the API key your shell sets.",
+      line: "Your shell’s API key isn’t used.",
       info: [
         "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key.",
         "claude in a terminal still uses it, so it may be logged in to a different account.",
@@ -73,14 +126,14 @@ describe("the shell's auth variables", () => {
     expect(
       shellAuthVarsCopy(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]),
     ).toEqual({
-      line: "Tug doesn’t use the Claude login your shell sets.",
+      line: "Your shell’s Claude login isn’t used.",
       info: [
         "Your shell sets ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Tug leaves them out of your sessions, so they run on the login you make here.",
         "claude in a terminal still uses them, so it may be logged in to a different account.",
       ],
     });
     expect(shellAuthVarsCopy(["CLAUDE_CODE_OAUTH_TOKEN"])?.line).toBe(
-      "Tug doesn’t use the Claude login your shell sets.",
+      "Your shell’s Claude login isn’t used.",
     );
   });
 });
@@ -251,7 +304,7 @@ describe("signedInRowCopy", () => {
   test("unknown is said plainly, and says it may be billed per token", () => {
     expect(signedInRowCopy({ email: null, loginSource: "unknown", authMethod: "oauth_token" })).toEqual({
       label: "Logged in to Claude",
-      detail: "Tug can’t tell which account. It may be billed per token.",
+      detail: "Unknown account. It may be billed per token.",
     });
   });
 
@@ -320,16 +373,16 @@ describe("compareVersions", () => {
 });
 
 describe("claudeInstalledCopy", () => {
-  test("behind the channel → names both versions and offers the update", () => {
+  test("behind the channel → names the installed version and offers the update", () => {
     expect(claudeInstalledCopy("2.1.222", "2.1.226")).toEqual({
-      detail: "Version 2.1.222 — 2.1.226 is available.",
+      detail: "Version 2.1.222",
       updatable: true,
     });
   });
 
-  test("current → says so, with nothing to press", () => {
+  test("current → the version, with nothing to press", () => {
     expect(claudeInstalledCopy("2.1.226", "2.1.226")).toEqual({
-      detail: "Version 2.1.226 — up to date.",
+      detail: "Version 2.1.226",
       updatable: false,
     });
   });
@@ -337,7 +390,7 @@ describe("claudeInstalledCopy", () => {
   test("ahead of the channel reads as current, never as behind", () => {
     // A locally built or pre-release `claude` must not be offered a downgrade.
     expect(claudeInstalledCopy("2.2.0", "2.1.226")).toEqual({
-      detail: "Version 2.2.0 — up to date.",
+      detail: "Version 2.2.0",
       updatable: false,
     });
   });
@@ -349,13 +402,13 @@ describe("claudeInstalledCopy", () => {
     });
   });
 
-  test("nothing probed yet → the plain ready line", () => {
+  test("nothing probed yet → no version to claim, and nothing offered", () => {
     expect(claudeInstalledCopy(null, null)).toEqual({
-      detail: "Claude Code is ready.",
+      detail: undefined,
       updatable: false,
     });
     expect(claudeInstalledCopy(null, "2.1.226")).toEqual({
-      detail: "Claude Code is ready.",
+      detail: undefined,
       updatable: false,
     });
   });
@@ -384,19 +437,19 @@ describe("minimum Claude Code version", () => {
 
   test("the row names the floor and what is installed", () => {
     expect(claudeTooOldCopy("2.1.200")).toBe(
-      "Requires Claude Code 2.1.285 or later. This Mac has 2.1.200 — update to continue.",
+      "Version 2.1.200 · Tug needs 2.1.285 or later",
     );
   });
 
   test("offline, the row names the network as why the update cannot run, and keeps its button", () => {
     const copy = claudeTooOldOfflineCopy("2.1.200");
     expect(copy.label).toBe("Can't update Claude Code right now");
-    expect(copy.detail).toContain("Requires Claude Code 2.1.285 or later");
+    expect(copy.detail).toContain("needs 2.1.285 or later");
     expect(copy.detail).toContain("This Mac has 2.1.200");
     expect(copy.detail).toContain("offline");
     // What is still possible, and what is not — never a bare failure.
-    expect(copy.detail).toContain("keep reading your existing sessions");
-    expect(copy.detail).toContain("starting a turn needs the update");
+    expect(copy.detail).toContain("can read your sessions");
+    expect(copy.detail).toContain("a turn needs");
     expect(copy.cta).toBe("Update");
   });
 
@@ -445,11 +498,11 @@ describe("pendingOpenStepCopy", () => {
   test("cards open → 'Continue working' preview with a pluralized count", () => {
     expect(pendingOpenStepCopy(1)).toEqual({
       label: "Continue working",
-      detail: "You'll return to your 1 open card.",
+      detail: "1 open card",
     });
     expect(pendingOpenStepCopy(3)).toEqual({
       label: "Continue working",
-      detail: "You'll return to your 3 open cards.",
+      detail: "3 open cards",
     });
   });
 });
@@ -481,9 +534,9 @@ describe("hostToolsCopy", () => {
     expect(copy.label).toBe("Install git");
     // The number is the point: an Install button that does not say what it
     // costs is an ambush.
-    expect(copy.detail).toContain(COMMAND_LINE_TOOLS_SIZE);
+    expect(copy.detail).toBe("From Apple, about 3 GB");
     expect(copy.cta).toBe("Install");
-    expect(copy.secondaryCta).toBe("Skip for now");
+    expect(copy.secondaryCta).toBe("Skip");
   });
 
   test("a git at the floor is settled and asks nothing", () => {
@@ -528,14 +581,16 @@ describe("hostToolsCopy", () => {
   test("an accepted offer waits with Apple's installer and offers a recheck", () => {
     const copy = hostToolsCopy({ ...probed, offering: true });
     expect(copy.status).toBe("busy");
-    expect(copy.detail).toContain(COMMAND_LINE_TOOLS_SIZE);
+    expect(copy.detail).toBe("Installing from Apple…");
+    // The bar and the detail say it is working; the only button is the way out.
+    expect(copy.cta).toBeUndefined();
     expect(copy.secondaryCta).toBe("Recheck");
   });
 
   test("an offer that genuinely failed says so and offers a retry", () => {
     const copy = hostToolsCopy({ ...probed, offerError: "no network" });
     expect(copy.status).toBe("error");
-    expect(copy.detail).toContain("no network");
+    expect(copy.detail).toBe("no network");
     expect(copy.cta).toBe("Retry");
   });
 
@@ -889,11 +944,11 @@ describe("OpenAI's required surfaces ([B23])", () => {
     expect(API_SPEND_LIMIT_TITLE).toBe("API spend limit reached");
   });
 
-  test("a plan is named formally, and an unknown one not at all", () => {
-    expect(chatgptPlanLabel("plus")).toBe("ChatGPT Plus plan");
-    expect(chatgptPlanLabel("pro")).toBe("ChatGPT Pro plan");
-    expect(chatgptPlanLabel(null)).toBeUndefined();
-    expect(chatgptPlanLabel("  ")).toBeUndefined();
+  test("a plan is named, and an unknown one not at all", () => {
+    expect(chatgptPlanName("plus")).toBe("Plus");
+    expect(chatgptPlanName("pro")).toBe("Pro");
+    expect(chatgptPlanName(null)).toBeUndefined();
+    expect(chatgptPlanName("  ")).toBeUndefined();
   });
 });
 
@@ -901,6 +956,7 @@ describe("the optional Codex rows ([B14])", () => {
   const known: OpenaiAuthSnapshot = {
     installed: "0.179.0",
     floor: "0.166.0",
+    command: null,
     versionProbed: true,
     signedIn: false,
     email: null,
@@ -920,25 +976,44 @@ describe("the optional Codex rows ([B14])", () => {
     firstSignInNotice: false,
   };
 
-  test("no codex: the README's commands to run, and a Recheck — never an Install", () => {
-    const row = codexInstallRowCopy({ ...known, installed: null });
-    expect(row.label).toBe("Install OpenAI Codex");
-    expect(row.commands).toEqual(["brew install --cask codex", "npm install -g @openai/codex"]);
-    expect(CODEX_INSTALL_COMMANDS).toEqual(row.commands!);
-    expect(row.cta).toEqual({ label: "Recheck", action: "recheck" });
+  test("no codex: the one command tugcast chose, to run — never an Install", () => {
+    const row = codexInstallRowCopy({ ...known, installed: null, command: "brew install --cask codex" });
+    expect(row).toEqual({
+      status: "active",
+      label: "Install OpenAI Codex",
+      detail: "Optional. Run in a terminal:",
+      command: "brew install --cask codex",
+    });
   });
 
-  test("below the floor: an update to run", () => {
-    const row = codexInstallRowCopy({ ...known, installed: "0.150.0" });
+  test("below the floor: the update tugcast chose, and what Tug needs", () => {
+    const command = "npm install -g @openai/codex@latest";
+    const row = codexInstallRowCopy({ ...known, installed: "0.150.0", command });
     expect(row.label).toBe("Update OpenAI Codex");
-    expect(row.detail).toContain("0.150.0 is older than 0.166.0");
-    expect(row.commands).toBeDefined();
+    expect(row.detail).toBe("Version 0.150.0 · Tug needs 0.166.0 or later. Run in a terminal:");
+    expect(row.command).toBe(command);
+  });
+
+  test("with no command to show, the row still rechecks", () => {
+    expect(codexInstallRowCopy({ ...known, installed: null }).cta).toEqual({ label: "Recheck", action: "recheck" });
+  });
+
+  test("until codex is installed, the account rows are dimmed and offer nothing", () => {
+    for (const versionProbed of [true, false]) {
+      const none = { ...known, installed: null, versionProbed, environmentKey: true };
+      expect(chatgptSignInRowCopy(none)).toEqual({ status: "pending", label: "Sign in with ChatGPT" });
+      expect(openaiKeyRowCopy(none)).toEqual({ status: "pending", label: "Use an OpenAI API key" });
+    }
+    // An account already here can still be signed out of, or removed.
+    const held = { ...known, installed: null, signedIn: true, reason: null, keyLastFour: "wxyz", account: "plan" as const };
+    expect(chatgptSignInRowCopy(held).secondaryCta?.action).toBe("sign-out");
+    expect(openaiKeyRowCopy(held).secondaryCta?.action).toBe("remove-key");
   });
 
   test("installed and current: settled, no button", () => {
     const row = codexInstallRowCopy(known);
     expect(row.status).toBe("done");
-    expect(row.detail).toBe("Codex 0.179.0");
+    expect(row.detail).toBe("Version 0.179.0");
     expect(row.cta).toBeUndefined();
   });
 
@@ -962,7 +1037,7 @@ describe("the optional Codex rows ([B14])", () => {
       reason: null,
     });
     expect(row.status).toBe("done");
-    expect(row.detail).toBe("a@example.com · ChatGPT Plus plan");
+    expect(row.detail).toBe("a@example.com · Plus");
     expect(row.secondaryCta).toEqual({ label: "Sign Out", action: "sign-out" });
     expect(row.cta).toBeUndefined();
   });
@@ -973,7 +1048,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(failed.status).toBe("error");
     expect(failed.cta?.label).toBe("Continue with ChatGPT");
     const noPlan = chatgptSignInRowCopy({ ...known, reason: "no_plan_usage" });
-    expect(noPlan.detail).toContain("no plan");
+    expect(noPlan.detail).toContain("plan doesn’t include Codex");
     expect(noPlan.cta?.label).toBe("Continue with ChatGPT");
     const unknown = chatgptSignInRowCopy({ ...known, signedIn: null, reason: "probe_failed" });
     expect(unknown.status).toBe("error");
@@ -986,7 +1061,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(waiting.secondaryCta).toEqual({ label: "Cancel", action: "cancel-sign-in" });
     expect(waiting.detail).toBe("Waiting for the browser…");
     const open = chatgptSignInRowCopy({ ...known, signingIn: true, signInAlreadyOpen: true });
-    expect(open.detail).toBe("A sign-in is already open in your browser. Finish it there.");
+    expect(open.detail).toBe("Finish the sign-in already open in your browser.");
     expect(open.secondaryCta?.action).toBe("cancel-sign-in");
   });
 
@@ -1000,21 +1075,20 @@ describe("the optional Codex rows ([B14])", () => {
     expect(why.cta?.action).toBe("sign-in");
   });
 
-  test("a ChatGPT account without a usable plan points to the API key", () => {
+  test("a ChatGPT account without a usable plan says so", () => {
     const noPlan = { ...known, reason: "no_plan_usage" };
-    const pointed = "This ChatGPT account has no plan that includes Codex. You can use an API key instead.";
-    expect(chatgptSignInRowCopy(noPlan).detail).toBe(pointed);
+    const said = "This account’s plan doesn’t include Codex.";
+    expect(chatgptSignInRowCopy(noPlan)).toMatchObject({ status: "error", detail: said });
     // The sign-in that found it out finished with no error of its own.
-    expect(chatgptSignInRowCopy({ ...noPlan, signInFailed: true }).detail).toBe(pointed);
-    // On a key already, nothing is wrong and there is nothing to point to.
+    expect(chatgptSignInRowCopy({ ...noPlan, signInFailed: true }).detail).toBe(said);
+    // On a key already, nothing is wrong.
     const onKey = chatgptSignInRowCopy({ ...noPlan, account: "key", keyLastFour: "wxyz" });
-    expect(onKey.status).toBe("active");
-    expect(onKey.detail).toBe("This ChatGPT account has no plan that includes Codex.");
+    expect(onKey).toMatchObject({ status: "active", detail: said });
   });
 
   test("signing in while on a key says that it moves sessions to the plan", () => {
     expect(chatgptSignInRowCopy({ ...known, account: "key", keyLastFour: "wxyz" }).detail).toBe(
-      "Optional. Signing in moves Codex sessions to your ChatGPT plan.",
+      "Moves Codex to your ChatGPT plan",
     );
   });
 
@@ -1023,7 +1097,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(row).toEqual({
       status: "active",
       label: "Use an OpenAI API key",
-      detail: "Optional. Billed per token to your OpenAI account.",
+      detail: "Billed per token",
       note: undefined,
       keyField: "ready",
     });
@@ -1038,7 +1112,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(openaiKeyRowCopy(onPlan)).toMatchObject({
       status: "done",
       detail: "Ends in wxyz · Not in use",
-      cta: { label: "Use API Key", action: "use-key" },
+      cta: { label: "Use", action: "use-key" },
       secondaryCta: { label: "Remove", action: "remove-key" },
     });
     const onKey = { ...both, account: "key" as const };
@@ -1046,7 +1120,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(openaiKeyRowCopy(onKey).cta).toBeUndefined();
     expect(chatgptSignInRowCopy(onKey)).toMatchObject({
       detail: "a@example.com · Not in use",
-      cta: { label: "Use ChatGPT Plan", action: "use-plan" },
+      cta: { label: "Use", action: "use-plan" },
       secondaryCta: { label: "Sign Out", action: "sign-out" },
     });
   });
@@ -1055,12 +1129,12 @@ describe("the optional Codex rows ([B14])", () => {
     expect(openaiKeyRowCopy({ ...known, keyLastFour: "wxyz" })).toMatchObject({
       status: "active",
       detail: "Ends in wxyz · Not in use",
-      cta: { label: "Use API Key", action: "use-key" },
+      cta: { label: "Use", action: "use-key" },
     });
   });
 
   test("a refusal is said, and the field or the buttons stay", () => {
-    const refused = { request: "add_key" as const, message: "OpenAI didn’t accept that key, so it wasn’t added." };
+    const refused = { request: "add_key" as const, message: "OpenAI didn’t accept that key." };
     expect(openaiKeyRowCopy({ ...known, accountError: refused })).toMatchObject({
       status: "error",
       detail: refused.message,
@@ -1077,10 +1151,79 @@ describe("the optional Codex rows ([B14])", () => {
 
   test("a key that could not be checked, and a key in the environment, are both said", () => {
     expect(openaiKeyRowCopy({ ...known, account: "key", keyLastFour: "wxyz", keyUnchecked: true }).detail).toBe(
-      "Ends in wxyz · Billed per token. Tug couldn’t check it with OpenAI.",
+      "Ends in wxyz · Billed per token · Not checked with OpenAI",
     );
     for (const facts of [known, { ...known, keyLastFour: "wxyz" }]) {
       expect(openaiKeyRowCopy({ ...facts, environmentKey: true }).note).toBe(OPENAI_ENVIRONMENT_KEY_NOTE);
     }
+  });
+});
+
+describe("the GitHub rows", () => {
+  const PAGE = "https://example.com/install";
+  const answer = (gh: Partial<GhView>, rest: Partial<GhSetupSnapshot> = {}): GhSetupSnapshot => ({
+    gh: { state: "missing", path: null, account: null, detail: null, offer: null, download: null, ...gh },
+    version: null,
+    versionAsked: false,
+    checking: false,
+    ...rest,
+  });
+
+  test("before an answer the row looks, and with nobody looking it offers to", () => {
+    const none = { gh: null, version: null, versionAsked: false, checking: false };
+    expect(ghInstallRowCopy({ ...none, checking: true })).toMatchObject({ status: "busy", detail: "Looking for gh…" });
+    expect(ghInstallRowCopy(none)).toMatchObject({ status: "active", recheck: true });
+    expect(ghLoginRowCopy(none)).toEqual({ status: "pending", label: "Log in to GitHub" });
+  });
+
+  test("a missing gh shows the one command, and the login waits on it", () => {
+    const missing = answer({ offer: "brew install gh" });
+    expect(ghInstallRowCopy(missing)).toEqual({
+      status: "active",
+      label: "Install the GitHub CLI",
+      detail: "Run in a terminal:",
+      command: "brew install gh",
+    });
+    expect(ghLoginRowCopy(missing).status).toBe("pending");
+  });
+
+  test("with no command the version is wanted once, and Download stands in when GitHub can't say", () => {
+    const unasked = answer({ download: PAGE });
+    expect(ghVersionWanted(unasked)).toBe(true);
+    expect(ghInstallRowCopy({ ...unasked, checking: true })).toMatchObject({
+      status: "busy",
+      detail: "Finding the newest version…",
+    });
+    const asked = answer({ download: PAGE }, { versionAsked: true });
+    expect(ghVersionWanted(asked)).toBe(false);
+    expect(ghInstallRowCopy(asked)).toMatchObject({ status: "active", download: PAGE });
+    expect(ghVersionWanted(answer({ offer: "brew install gh" }))).toBe(false);
+  });
+
+  test("a gh that is here settles the install row, and signed out shows its command", () => {
+    const out = answer({ state: "signedOut", offer: "/Users/a/.local/bin/gh auth login" }, { version: "2.108.0" });
+    expect(ghInstallRowCopy(out)).toEqual({
+      status: "done",
+      label: "GitHub CLI installed",
+      detail: "Version 2.108.0",
+    });
+    expect(ghLoginRowCopy(out)).toMatchObject({ status: "active", command: "/Users/a/.local/bin/gh auth login" });
+    expect(ghLoginRowCopy(answer({ state: "signedIn", account: "octo" }))).toEqual({
+      status: "done",
+      label: "Logged in to GitHub",
+      detail: "octo",
+    });
+  });
+
+  test("an unknown state gives its reason and a recheck, and never says gh is missing", () => {
+    const unknown = answer({ state: "unknown", detail: "error connecting to api.github.com" });
+    expect(ghInstallRowCopy(unknown).status).toBe("done");
+    expect(ghLoginRowCopy(unknown)).toEqual({
+      status: "error",
+      label: "Couldn’t check your GitHub login",
+      detail: "error connecting to api.github.com",
+      recheck: true,
+    });
+    expect(ghLoginRowCopy({ ...unknown, checking: true })).toMatchObject({ status: "busy" });
   });
 });

@@ -829,7 +829,8 @@ impl AgentSupervisor {
     ///
     /// Guards, in order: `project_dir` must match a current
     /// `WorkspaceRegistry` entry (never init an arbitrary path off the wire),
-    /// and it must not already be inside a git working tree. On success the
+    /// it must not already be inside a git working tree, and projects must not
+    /// live in it, since a repository there would swallow theirs. On success the
     /// process-global aggregate bump is fired so the card's section
     /// self-heals to a clean repo on the next recompute — there is no
     /// client-side state transition. Broadcasts `changeset_git_init_ok` /
@@ -853,34 +854,27 @@ impl AgentSupervisor {
             return;
         }
 
-        let output = tokio::process::Command::from(tugcore::git_command())
-            .arg("-C")
-            .arg(dir)
-            .args(["init", "-b", "main"])
-            .output()
-            .await;
+        // Guard 3: refuse the folder projects live in.
+        let canonical = tugcore::pathform::resolve_to_claude_form(dir);
+        let folder = crate::folder::folder_at(canonical, self.bank.clone()).await;
+        if folder.kind == Some(crate::folder::FolderKind::Projects) {
+            Self::send_changeset_git_init_err(
+                &self.control_tx,
+                project_dir,
+                "projects live in this folder",
+            );
+            return;
+        }
 
-        match output {
-            Ok(out) if out.status.success() => {
+        match crate::feeds::git::init_repository(dir).await {
+            Ok(()) => {
                 // The next aggregate recompute sees a repo and the section
                 // flips to a clean changeset — self-healing, no client flip.
                 self.registry.changeset_all_bump().notify_one();
                 Self::send_changeset_git_init_ok(&self.control_tx, project_dir);
             }
-            Ok(out) => {
-                let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                Self::send_changeset_git_init_err(
-                    &self.control_tx,
-                    project_dir,
-                    if detail.is_empty() {
-                        "git init failed"
-                    } else {
-                        &detail
-                    },
-                );
-            }
-            Err(e) => {
-                Self::send_changeset_git_init_err(&self.control_tx, project_dir, &e.to_string());
+            Err(detail) => {
+                Self::send_changeset_git_init_err(&self.control_tx, project_dir, &detail);
             }
         }
     }

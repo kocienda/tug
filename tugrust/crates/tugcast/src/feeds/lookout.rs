@@ -33,7 +33,8 @@
 //!
 //! **Tug holds no token.** `gh` holds the sign-in; when it is missing or
 //! signed out, the snapshot says so with the command that fixes it
-//! ([`tugcore::host_tools::GhState`]) and no read is attempted.
+//! ([`super::gh_setup::GhView`]) and no read is attempted. What the setup wizard
+//! learns of `gh` reaches a card that has stopped for want of it ([`run_gh`]).
 //!
 //! **A PR is tied to a session by what Tug saw, never by a guess.** The
 //! strongest tie is the session whose Bash call ran `gh pr create` and whose
@@ -57,6 +58,7 @@ use tracing::{debug, warn};
 use tugcast_core::{FeedId, Frame};
 use tugcore::host_tools::GhState;
 
+use super::gh_setup::{self, GhView};
 use super::lookout_modes::{
     self, HeadsSeen, ListenerExit, PrPulse, TimerState, UpdateMode, Wake, note_heads,
     plan_listeners, timer_state, wake_reads, watching,
@@ -179,26 +181,6 @@ pub struct LookoutSession {
     /// The line's name, when it has one.
     pub name: Option<String>,
     pub via: LinkVia,
-}
-
-/// What `gh` can do, as the card shows it: the probe's state and the command
-/// that fixes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GhView {
-    #[serde(flatten)]
-    pub state: GhState,
-    /// The command to run in a terminal, when one fixes this state.
-    pub offer: Option<String>,
-}
-
-impl GhView {
-    fn of(state: GhState) -> Self {
-        Self {
-            offer: state.offer_command().map(str::to_string),
-            state,
-        }
-    }
 }
 
 /// The rate-limit reading the last read reported.
@@ -955,9 +937,9 @@ fn now_ms() -> i64 {
 /// Where the open projects are.
 type ProjectSource = Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
 
-/// How `gh` is probed: [`tugcore::host_tools::gh_probe`] in the product, a
-/// fixed answer in a test, which must not reach the network.
-type GhProber = Arc<dyn Fn() -> GhState + Send + Sync>;
+/// How `gh` is probed: [`gh_setup::probe`] in the product, a fixed answer in a
+/// test, which must not reach the network.
+type GhProber = Arc<dyn Fn() -> GhView + Send + Sync>;
 
 /// How a listener on one PR is run: [`lookout_modes::run_listener`] in the
 /// product, a stand-in in a test, which must not reach the network. It is
@@ -1116,7 +1098,7 @@ impl LookoutFeed {
                         .map(|(dir, _)| dir)
                         .collect()
                 }),
-                prober: Arc::new(tugcore::host_tools::gh_probe),
+                prober: Arc::new(gh_setup::probe),
                 listener: Arc::new(
                     |gh: PathBuf, url: String, on_read: Arc<dyn Fn() + Send + Sync>| {
                         Box::pin(async move {
@@ -1228,21 +1210,11 @@ impl LookoutFeed {
     async fn read_once(&self) {
         self.publish(|s| s.reading = true);
 
-        let known_ready = self
-            .snapshot
-            .lock()
-            .gh
-            .as_ref()
-            .is_some_and(|g| g.state.is_ready());
-        let mut gh = if known_ready {
-            self.snapshot.lock().gh.clone().map(|g| g.state)
-        } else {
-            None
+        let known = self.snapshot.lock().gh.clone();
+        let gh = match known.filter(|g| g.state.is_ready()) {
+            Some(gh) => gh,
+            None => self.probe_gh().await,
         };
-        if gh.is_none() {
-            gh = Some(self.probe_gh().await);
-        }
-        let gh = gh.unwrap_or(GhState::Missing);
 
         let dirs = (self.sources.projects)();
         let mut origins = Vec::new();
@@ -1253,7 +1225,7 @@ impl LookoutFeed {
         }
         let repos = repo_set(&origins);
 
-        let path = match &gh {
+        let path = match &gh.state {
             GhState::SignedIn { path, .. } => Some(PathBuf::from(path)),
             _ => None,
         };
@@ -1262,7 +1234,7 @@ impl LookoutFeed {
             self.publish(|s| {
                 s.reading = false;
                 s.read_at_ms = Some(now_ms());
-                s.gh = Some(GhView::of(gh));
+                s.gh = Some(gh);
                 s.repos = repos;
                 s.prs.clear();
                 s.prs_read_at_ms = None;
@@ -1276,7 +1248,7 @@ impl LookoutFeed {
             self.publish(|s| {
                 s.reading = false;
                 s.read_at_ms = Some(now_ms());
-                s.gh = Some(GhView::of(gh));
+                s.gh = Some(gh);
                 s.repos = repos;
                 s.prs.clear();
                 s.prs_read_at_ms = None;
@@ -1314,7 +1286,7 @@ impl LookoutFeed {
         self.publish(|s| {
             s.reading = false;
             s.read_at_ms = Some(now_ms());
-            s.gh = Some(GhView::of(gh));
+            s.gh = Some(gh);
             s.repos = repos;
             match outcome {
                 Ok(((prs, rate_limit), hidden)) => {
@@ -1525,11 +1497,42 @@ fn pulse(pr: &LookoutPr) -> PrPulse {
 }
 impl LookoutFeed {
     /// Probe `gh` off the runtime: the probe runs a process and waits on it.
-    async fn probe_gh(&self) -> GhState {
+    async fn probe_gh(&self) -> GhView {
         let prober = Arc::clone(&self.sources.prober);
         tokio::task::spawn_blocking(move || prober())
             .await
-            .unwrap_or(GhState::Missing)
+            .unwrap_or_else(|_| gh_setup::stopped())
+    }
+
+    /// Take what the setup wizard learned of `gh`, when this feed has asked
+    /// and been stopped by it: the card shows the same command the wizard
+    /// does, and a `gh` that is ready now finishes the read that could not be
+    /// made. A feed that has never read, or whose `gh` works, takes nothing.
+    fn hear_gh(self: &Arc<Self>, heard: GhView) {
+        let ready = heard.state.is_ready();
+        let mut taken = false;
+        self.publish_if(|s| {
+            taken =
+                s.gh.as_ref()
+                    .is_some_and(|known| !known.state.is_ready() && *known != heard);
+            if taken {
+                s.gh = Some(heard);
+            }
+            taken
+        });
+        if taken && ready {
+            self.request_read();
+        }
+    }
+}
+
+/// Hand the feed each answer the setup wizard gets about `gh`.
+pub async fn run_gh(feed: Arc<LookoutFeed>, mut answers: watch::Receiver<Option<GhView>>) {
+    while answers.changed().await.is_ok() {
+        let heard = answers.borrow_and_update().clone();
+        if let Some(heard) = heard {
+            feed.hear_gh(heard);
+        }
     }
 }
 
@@ -2140,10 +2143,14 @@ mod tests {
     #[test]
     fn the_snapshot_wears_the_names_the_deck_reads() {
         let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic);
-        snapshot.gh = Some(GhView::of(GhState::SignedOut {
-            path: "/opt/homebrew/bin/gh".into(),
-            detail: "You are not logged into any GitHub hosts.".into(),
-        }));
+        snapshot.gh = Some(GhView {
+            state: GhState::SignedOut {
+                path: "/opt/homebrew/bin/gh".into(),
+                detail: "You are not logged into any GitHub hosts.".into(),
+            },
+            offer: Some("gh auth login".into()),
+            download: None,
+        });
         snapshot.timer = Some(TimerState::Running);
         let json: Value = serde_json::to_value(&snapshot).expect("serialize");
         assert_eq!(json["reading"], false);
@@ -2157,17 +2164,26 @@ mod tests {
         assert_eq!(json["prs"], serde_json::json!([]));
     }
 
-    /// Sources with no projects, `gh` signed in at a path nothing runs, and a
-    /// bank holding `kept` that records every mode saved to it.
+    /// A `gh` signed in at a path nothing runs.
+    fn ready_gh() -> GhView {
+        GhView {
+            state: GhState::SignedIn {
+                path: "/opt/homebrew/bin/gh".into(),
+                account: Some("octo".into()),
+            },
+            offer: None,
+            download: None,
+        }
+    }
+
+    /// Sources with no projects, a [`ready_gh`], and a bank holding `kept`
+    /// that records every mode saved to it.
     fn quiet_sources(kept: Option<UpdateMode>) -> (Sources, Arc<Mutex<Vec<UpdateMode>>>) {
         let saved = Arc::new(Mutex::new(Vec::new()));
         let saver = Arc::clone(&saved);
         let sources = Sources {
             projects: Arc::new(Vec::new),
-            prober: Arc::new(|| GhState::SignedIn {
-                path: "/opt/homebrew/bin/gh".into(),
-                account: Some("octo".into()),
-            }),
+            prober: Arc::new(ready_gh),
             // A listener that never ends and a retirer that does nothing:
             // no test reaches GitHub.
             listener: Arc::new(|_gh, _url, _on_read| Box::pin(std::future::pending())),
@@ -2330,6 +2346,38 @@ mod tests {
         assert_eq!((p.checks, p.pending), (41, true));
     }
 
+    #[tokio::test]
+    async fn what_setup_learns_of_gh_reaches_a_card_stopped_for_want_of_it() {
+        let missing = |offer: Option<&str>| GhView {
+            state: GhState::Missing,
+            offer: offer.map(str::to_string),
+            download: offer.is_none().then_some("https://example.com"),
+        };
+        let (feed, mut rx) = LookoutFeed::with_sources(quiet_sources(None).0, None);
+        // A feed that has not asked is told nothing: its first read asks.
+        feed.hear_gh(missing(None));
+        assert_eq!(frame_where(&mut rx, |_| true).await["gh"], Value::Null);
+
+        // Stopped, it shows the command the wizard came to show.
+        feed.snapshot.lock().gh = Some(missing(None));
+        feed.hear_gh(missing(Some("install it")));
+        let s = frame_where(&mut rx, |s| s["gh"]["state"] == "missing").await;
+        assert_eq!(s["gh"]["offer"], "install it");
+        assert_eq!(s["readAtMs"], Value::Null, "and it does not read");
+
+        // Ready, it makes the read it could not make.
+        feed.hear_gh(ready_gh());
+        let s = frame_where(&mut rx, settled).await;
+        assert_eq!(s["gh"]["state"], "signedIn");
+
+        // A `gh` that works is not undone by a check that went wrong.
+        feed.hear_gh(gh_setup::stopped());
+        assert_eq!(
+            frame_where(&mut rx, |_| true).await["gh"]["state"],
+            "signedIn"
+        );
+    }
+
     /// A timer-mode feed holding one PR whose check is `outcome`, signed in.
     fn holding(outcome: CheckOutcome) -> (Arc<LookoutFeed>, watch::Receiver<Frame>) {
         holding_with(quiet_sources(Some(UpdateMode::Automatic)).0, outcome)
@@ -2343,10 +2391,7 @@ mod tests {
         let (feed, rx) = LookoutFeed::with_sources(sources, None);
         {
             let mut s = feed.snapshot.lock();
-            s.gh = Some(GhView::of(GhState::SignedIn {
-                path: "/opt/homebrew/bin/gh".into(),
-                account: Some("octo".into()),
-            }));
+            s.gh = Some(ready_gh());
             let mut pr = bare_pr("o/r", 1, "b", &[]);
             pr.head_oid = "abc".into();
             pr.checks = vec![check(outcome)];

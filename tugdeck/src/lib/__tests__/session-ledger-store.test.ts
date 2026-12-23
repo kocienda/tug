@@ -13,6 +13,7 @@ import { FeedId } from "@/protocol";
 import { sessionTurnEndUnseen, type SessionRow } from "@/protocol";
 import { TestFrameChannel } from "@/lib/code-session-store/testing/mock-feed-store";
 import {
+  PACED_LISTINGS,
   SessionLedgerStore,
 } from "@/lib/session-ledger-store";
 import {
@@ -79,6 +80,38 @@ describe("SessionLedgerStore", () => {
       action: "list_sessions",
       project_dir: "ws-1",
     });
+    store.dispose();
+  });
+
+  it("asks for paced listings a few at a time, the next as one settles", () => {
+    const { store, conn } = newStore();
+    const inside = Array.from({ length: PACED_LISTINGS + 2 }, (_, i) => `/code/${i}`);
+    const dirs = ["/recent", ...inside];
+    const paced = new Set(inside);
+    const asked = (): string[] =>
+      conn.recordedFrames.map(
+        (f) => JSON.parse(new TextDecoder().decode(f.decoded as Uint8Array)).project_dir,
+      );
+
+    // The unpaced path takes none of the room, and re-reading asks for no more.
+    const first = store.getSnapshots(dirs, paced);
+    store.getSnapshots(dirs, paced);
+    expect(asked()).toEqual(["/recent", ...inside.slice(0, PACED_LISTINGS)]);
+    expect(first.map((s) => s.status)).toEqual([
+      ...dirs.slice(0, PACED_LISTINGS + 1).map(() => "pending" as const),
+      "idle",
+      "idle",
+    ]);
+
+    // Rows without the scan are not a settled listing; the scan's end is.
+    const answer = { dir_exists: true, project_dir: inside[0], sessions: [] };
+    publishListSessionsOk({ ...answer, scanning: true });
+    store.getSnapshots(dirs, paced);
+    expect(asked()).toHaveLength(PACED_LISTINGS + 1);
+    publishListSessionsOk({ ...answer, scanning: false });
+    store.getSnapshots(dirs, paced);
+    expect(asked().slice(-1)).toEqual([inside[PACED_LISTINGS]]);
+    expect(asked()).toHaveLength(PACED_LISTINGS + 2);
     store.dispose();
   });
 

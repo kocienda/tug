@@ -47,6 +47,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, note } from "./_harness";
+import { expectRoom, rowRooms } from "./configure-tug-fixture";
 import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -151,26 +152,14 @@ describe.skipIf(!SHOULD_RUN)("AT0441: the git row offers the tools it needs", ()
         note(`at0441 offer: ${JSON.stringify(offer)}`);
         expect(offer, "the offer says what it costs").toContain("3 GB");
         // The offer is the longest prose the row carries, and it has to fit
-        // the plinth ConfigureTug allocates: a detail that wraps past the
-        // row's floor grows the row and pushes every step below it down. What
-        // the plinth allocates is the floor plus the row's own padding: the
-        // floor is a `min-height` on a content-box row, and the 4px of edge
-        // room under it is padding (`tug-step-row.css`).
-        const fit = await overlay.evalJS<{ row: number; floor: number }>(`(function () {
-          var row = document.querySelector(${JSON.stringify(GIT_ROW)});
-          var cs = getComputedStyle(row);
-          var h = parseFloat(cs.getPropertyValue("--tugx-step-row-h"));
-          return {
-            row: row.offsetHeight,
-            floor: cs.boxSizing === "border-box" ? h : h + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom),
-          };
-        })()`);
+        // the plinth: the row grows with what it holds and keeps its room.
+        const fit = (await rowRooms(overlay)).filter((r) => r.key === "host-tools");
         note(`at0441 offer fit: ${JSON.stringify(fit)}`);
-        expect(fit.row, "the offer fits the row's allocated height").toBeLessThanOrEqual(fit.floor);
+        expectRoom(fit, "the git offer");
         expect(
           await overlay.evalJS<string>(text(GIT_SECONDARY)),
           "the offer is deferrable",
-        ).toBe("Skip for now");
+        ).toBe("Skip");
 
         // 4. A missing git never blocks the wizard — the rows below it stand.
         expect(

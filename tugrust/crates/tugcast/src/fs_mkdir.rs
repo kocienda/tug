@@ -58,7 +58,7 @@ fn mkdir(raw: &str) -> Result<Value, (StatusCode, Value)> {
 
 /// A stable, client-readable name for the failure. The frontend only branches
 /// on "did it work"; the name goes into its warning so a report says why.
-fn io_error_kind(err: &std::io::Error) -> &'static str {
+pub(crate) fn io_error_kind(err: &std::io::Error) -> &'static str {
     match err.kind() {
         std::io::ErrorKind::PermissionDenied => "permission_denied",
         std::io::ErrorKind::NotFound => "not_found",

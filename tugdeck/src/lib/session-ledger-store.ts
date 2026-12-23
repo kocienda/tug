@@ -125,6 +125,18 @@ interface RowLocation {
   projectDir: string;
 }
 
+/**
+ * How many paced listings may be on the wire at once. A folder projects live
+ * in can hold a hundred repositories, and each listing scans a directory of
+ * transcripts on the host.
+ */
+export const PACED_LISTINGS = 4;
+
+/** Whether a listing has been asked for and has not finished arriving. */
+export function listingInFlight(snapshot: WorkspaceSnapshot | undefined): boolean {
+  return snapshot?.status === "pending" || snapshot?.scanning === true;
+}
+
 export class SessionLedgerStore extends Subscribable {
   private readonly conn: TugConnection;
   private readonly snapshots = new Map<string, WorkspaceSnapshot>();
@@ -194,6 +206,28 @@ export class SessionLedgerStore extends Subscribable {
     this.requestList(projectDir);
     return PENDING_SNAPSHOT;
   };
+
+  /** The snapshot held for `projectDir`, asking for nothing. */
+  peek = (projectDir: string): WorkspaceSnapshot | undefined => this.snapshots.get(projectDir);
+
+  /**
+   * {@link getSnapshot} over several paths, in order; the empty path is idle.
+   * A path in `paced` that has never been asked about waits, idle, while
+   * {@link PACED_LISTINGS} of them are in flight. Each settle notifies, and the
+   * read that follows asks for the next.
+   */
+  getSnapshots(projectDirs: readonly string[], paced?: ReadonlySet<string>): WorkspaceSnapshot[] {
+    let inFlight = 0;
+    for (const dir of paced ?? []) if (listingInFlight(this.peek(dir))) inFlight += 1;
+    return projectDirs.map((dir) => {
+      if (dir.length === 0) return IDLE_SNAPSHOT;
+      if (paced?.has(dir) === true && this.peek(dir) === undefined) {
+        if (inFlight >= PACED_LISTINGS) return IDLE_SNAPSHOT;
+        inFlight += 1;
+      }
+      return this.getSnapshot(dir);
+    });
+  }
 
   /**
    * Stale-while-revalidate re-fetch for an already-settled path. The
@@ -716,20 +750,22 @@ export function useSessionLedger(projectDir: string): WorkspaceSnapshot {
  * while every path's snapshot is, which is what `useSyncExternalStore` needs;
  * the store's snapshots are themselves stable until a settle. `projectDirs`
  * should itself be stable across renders that did not change it, or the read
- * is rebuilt each time and its first answer is a fresh array.
+ * is rebuilt each time and its first answer is a fresh array. So should
+ * `paced`, the paths whose first listing may wait its turn
+ * ({@link SessionLedgerStore.getSnapshots}).
  */
 export function useSessionLedgers(
   projectDirs: readonly string[],
+  paced?: ReadonlySet<string>,
 ): readonly WorkspaceSnapshot[] {
   const read = useMemo(() => {
     let last: readonly WorkspaceSnapshot[] = [];
     return (): readonly WorkspaceSnapshot[] => {
       const store = _activeStore;
-      const next = projectDirs.map((dir) =>
-        dir.length === 0 || store === null
-          ? IDLE_SNAPSHOT
-          : store.getSnapshot(dir),
-      );
+      const next =
+        store === null
+          ? projectDirs.map(() => IDLE_SNAPSHOT)
+          : store.getSnapshots(projectDirs, paced);
       if (
         next.length !== last.length ||
         next.some((snapshot, i) => snapshot !== last[i])
@@ -738,7 +774,7 @@ export function useSessionLedgers(
       }
       return last;
     };
-  }, [projectDirs]);
+  }, [projectDirs, paced]);
   return useSyncExternalStore(
     projectDirs.length === 0 ? NOOP_SUBSCRIBE : subscribeToLedger,
     read,

@@ -25,6 +25,8 @@
  *  - `more` — "Show 20 more · 20 of 143", ending a project that holds more
  *    sessions than it shows. Its click pages the next ones in (and is
  *    swallowed, as a band's is).
+ *  - `project-new` — "New project in X…", for the folder projects live in. Its
+ *    click picks it and moves the keyboard to the name field.
  *
  * Sessions cells:
  *  - `session-new` — single-row "New session". Selected when
@@ -91,6 +93,7 @@ import type {
   SessionsRow,
   SessionsDataSource,
 } from "@/lib/session-picker-data-source";
+import { basename } from "@/lib/display-path";
 import { formatFailedRowSubtitle } from "@/lib/session-picker-format";
 import {
   sessionIdentityContextFrom,
@@ -100,6 +103,7 @@ import type { SessionRow } from "@/protocol";
 
 import { isRecentGroup, type PickerGroup } from "./session-picker-groups";
 import {
+  pickerRowId,
   showMoreLabel,
   type PickerRow,
   type PickerRowsDataSource,
@@ -434,6 +438,8 @@ interface GroupedPickerCellContextValue {
   readonly onRemoveRecent: (projectDir: string, anchor: HTMLElement) => void;
   /** Page in a project's next sessions. A Show more row's click, swallowed like a band's. */
   readonly onShowMore: (projectDir: string) => void;
+  /** Ask for a new project's name: the row's click, which the list also reads as a pick. */
+  readonly onNewProject: (parent: string) => void;
 }
 
 const GROUPED_NULL_CONTEXT: GroupedPickerCellContextValue = {
@@ -444,6 +450,7 @@ const GROUPED_NULL_CONTEXT: GroupedPickerCellContextValue = {
   onToggleGroup: () => {},
   onRemoveRecent: () => {},
   onShowMore: () => {},
+  onNewProject: () => {},
 };
 
 const GroupedPickerCellContext =
@@ -475,7 +482,8 @@ function groupFacts(group: PickerGroup): string {
       const count = group.rows.length;
       const sessions =
         count === 0 ? "no sessions" : count === 1 ? "1 session" : `${count} sessions`;
-      return group.live > 0 ? `${group.live} live · ${sessions}` : sessions;
+      const facts = group.live > 0 ? `${group.live} live · ${sessions}` : sessions;
+      return group.folder === "itself" ? `whole folder · ${facts}` : facts;
     }
   }
 }
@@ -653,6 +661,28 @@ export const PickerMoreCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   );
 };
 
+/** The row that makes a project in the folder projects live in. */
+export const PickerNewProjectCell: TugListViewCellRenderer<PickerRowsDataSource> = (
+  props,
+) => {
+  const ctx = useContext(GroupedPickerCellContext);
+  const r = rowOf(props, "project-new");
+  if (r === null) return null;
+  return (
+    <TugListRow
+      minHeight="two-line"
+      // The New session rows' column and strength: it starts something too.
+      selectedGlyph="blank"
+      titleVolume="strong"
+      title={`New project in ${basename(r.parent) || r.parent}…`}
+      selected={ctx.selectedRowId === pickerRowId(r)}
+      data-testid="session-card-picker-project-new"
+      data-parent-dir={r.parent}
+      onClick={() => ctx.onNewProject(r.parent)}
+    />
+  );
+};
+
 export const GROUPED_CELL_RENDERERS: Record<
   PickerRow["kind"],
   TugListViewCellRenderer<PickerRowsDataSource>
@@ -661,4 +691,5 @@ export const GROUPED_CELL_RENDERERS: Record<
   "session-new": PickerNewCell,
   "session-resume": PickerResumeCell,
   more: PickerMoreCell,
+  "project-new": PickerNewProjectCell,
 };

@@ -68,12 +68,17 @@ import {
   TUG_SESSION_ROW_INDICATOR_SIZE,
   TugSessionRow,
 } from "@/components/tugways/tug-session-row";
+import { TugCallsign } from "@/components/tugways/tug-callsign";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { useSeedPath } from "@/components/tugways/cards/session-picker-seed";
 import { projectLeafName } from "@/lib/session-identity";
 import { joinSessionPair } from "@/lib/session-atom-shape";
+import type { Callsign } from "@/lib/callsign";
+
+/** A card with no session has neither an emblem nor a lane. */
+const NO_CALLSIGN: Callsign = { emblem: null, tint: null, lane: null, cycleId: null };
 
 /**
  * How many lines the description may wrap to on a Workspaces row before it
@@ -263,16 +268,22 @@ export function CardsUnconnectedSessionRow({
       selected={selected}
       className="session-row-content cards-row"
       subAlign="edge"
+      // The capsule a connected row leads with, holding the dot alone.
       indicator={
-        <TugProgressIndicator
-          variant="pulsing-dot"
-          size={TUG_SESSION_ROW_INDICATOR_SIZE}
-          tone="inherit"
-          state="stopped"
-          aria-hidden
+        <TugCallsign
+          callsign={NO_CALLSIGN}
+          dot={
+            <TugProgressIndicator
+              variant="pulsing-dot"
+              size={16}
+              tone="inherit"
+              state="stopped"
+              aria-hidden
+            />
+          }
         />
       }
-      indicatorSize={TUG_SESSION_ROW_INDICATOR_SIZE}
+      indicatorFit="content"
       name={renderFilterHighlight(title, filterQuery)}
       // The connected row's standing line, held empty: nothing stands yet.
       standing={null}

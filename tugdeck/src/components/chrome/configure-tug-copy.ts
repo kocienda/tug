@@ -8,6 +8,8 @@
 
 import type { AuthAccount } from "@/lib/auth-store";
 import { CLAUDE_CODE_FLOOR_VERSION } from "@/lib/claude-code-versions";
+import type { FolderKind, FolderReading } from "@/lib/folder-store";
+import type { GhSetupSnapshot } from "@/lib/gh-setup-store";
 import { compareDottedVersions, type OpenaiAccount, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
@@ -150,7 +152,7 @@ export function signedInRowCopy(account: LoginFacts | null): {
   if (account.loginSource === "unknown") {
     return {
       label: "Logged in to Claude",
-      detail: "Tug can’t tell which account. It may be billed per token.",
+      detail: "Unknown account. It may be billed per token.",
     };
   }
   const label =
@@ -313,8 +315,8 @@ export function shellAuthVarsCopy(
   const keyOnly = vars.length === 1 && vars[0] === "ANTHROPIC_API_KEY";
   return {
     line: keyOnly
-      ? "Tug doesn’t use the API key your shell sets."
-      : "Tug doesn’t use the Claude login your shell sets.",
+      ? "Your shell’s API key isn’t used."
+      : "Your shell’s Claude login isn’t used.",
     info: [
       keyOnly
         ? "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key."
@@ -356,7 +358,9 @@ export function compareVersions(a: string, b: string): number {
  * and whether the `latest` channel has a newer one. Every field is optional on
  * the wire — a machine with no network knows its own version but not the
  * channel's, and a version lookup that has not answered yet knows neither — so
- * the row says only what it actually knows rather than guessing.
+ * the row says only what it actually knows rather than guessing. The detail is
+ * the version alone: the Update button, or the check in its place, already
+ * says whether there is a newer one.
  *
  * `updatable` is what drives the Update CTA: it is true only when both versions
  * are known AND the installed one is genuinely older. A locally built or
@@ -365,17 +369,12 @@ export function compareVersions(a: string, b: string): number {
 export function claudeInstalledCopy(
   installed: string | null,
   latest: string | null,
-): { detail: string; updatable: boolean } {
-  if (installed === null) {
-    return { detail: "Claude Code is ready.", updatable: false };
-  }
-  if (latest === null) {
-    return { detail: `Version ${installed}`, updatable: false };
-  }
-  if (compareVersions(installed, latest) < 0) {
-    return { detail: `Version ${installed} — ${latest} is available.`, updatable: true };
-  }
-  return { detail: `Version ${installed} — up to date.`, updatable: false };
+): { detail: string | undefined; updatable: boolean } {
+  if (installed === null) return { detail: undefined, updatable: false };
+  return {
+    detail: `Version ${installed}`,
+    updatable: latest !== null && compareVersions(installed, latest) < 0,
+  };
 }
 
 /**
@@ -409,7 +408,7 @@ export function claudeTooOldCopy(
   installed: string,
   minimum: string = MIN_CLAUDE_CODE_VERSION,
 ): string {
-  return `Requires Claude Code ${minimum} or later. This Mac has ${installed} — update to continue.`;
+  return `Version ${installed} · Tug needs ${minimum} or later`;
 }
 
 /** What the install row says when Claude Code is below the floor and there is no network. */
@@ -437,7 +436,7 @@ export function claudeTooOldOfflineCopy(
 ): ClaudeTooOldOfflineCopy {
   return {
     label: "Can't update Claude Code right now",
-    detail: `Requires Claude Code ${minimum} or later. This Mac has ${installed}, and the update downloads from Anthropic, which can't finish while you're offline. You can keep reading your existing sessions; starting a turn needs the update.`,
+    detail: `You’re offline. You can read your sessions, but a turn needs ${minimum} or later. This Mac has ${installed}.`,
     cta: "Update",
   };
 }
@@ -528,13 +527,50 @@ export function pendingOpenStepCopy(cardCount: number): {
   detail?: string;
 } {
   if (cardCount > 0) {
-    const plural = cardCount === 1 ? "card" : "cards";
     return {
       label: "Continue working",
-      detail: `You'll return to your ${cardCount} open ${plural}.`,
+      detail: `${cardCount} open ${cardCount === 1 ? "card" : "cards"}`,
     };
   }
   return { label: "Start a session" };
+}
+
+/** What the project directory row asks of a folder nothing on disk explains. */
+export const FOLDER_QUESTION = "What is this folder?";
+
+/** The question's two answers. */
+export const FOLDER_ANSWERS: readonly { value: FolderKind; label: string }[] = [
+  { value: "project", label: "One project" },
+  { value: "projects", label: "Where my projects live" },
+];
+
+/**
+ * The answer that stands for `path`: the one just given for it, or else the one
+ * the user gave on an earlier visit, which `reading` carries. `reading` is that
+ * path's own, `undefined` until its look lands, since another folder's answer
+ * says nothing about this one.
+ */
+export function folderAnswer(
+  path: string,
+  given: { path: string; kind: FolderKind } | null,
+  reading: FolderReading,
+): FolderKind | null {
+  if (given?.path === path) return given.kind;
+  return reading?.source === "user" ? reading.kind : null;
+}
+
+/**
+ * What a folder turned out to be, in a few words, or `undefined` while nothing
+ * is known. A look that stopped at its bound counts what it found and says
+ * there may be more.
+ */
+export function folderFinding(folder: FolderReading): string | undefined {
+  if (folder == null || folder.kind === null) return undefined;
+  if (folder.kind === "project") return "One project";
+  if (folder.source === "user") return "Where projects live";
+  const count = folder.repositories.length;
+  const noun = count === 1 ? "repository" : "repositories";
+  return `Holds ${folder.partial ? "at least " : ""}${count} ${noun}`;
 }
 
 /**
@@ -542,7 +578,7 @@ export function pendingOpenStepCopy(cardCount: number): {
  * does not say what it costs is an ambush: a user on a metered connection or a
  * nearly-full disk deserves the number before they press it, not after.
  */
-export const COMMAND_LINE_TOOLS_SIZE = "~3 GB";
+export const COMMAND_LINE_TOOLS_SIZE = "about 3 GB";
 
 /** The lifecycle a ConfigureTug row's dot encodes ([D106]). */
 export type HostToolsStepStatus = "active" | "busy" | "error" | "done";
@@ -551,7 +587,7 @@ export type HostToolsStepStatus = "active" | "busy" | "error" | "done";
 export interface HostToolsCopy {
   status: HostToolsStepStatus;
   label: string;
-  detail: string;
+  detail?: string;
   /** Primary CTA label, or `undefined` when the row asks for nothing. */
   cta?: string;
   /** Quieter alternative — declining the offer, or re-checking. */
@@ -604,7 +640,7 @@ export function hostToolsCopy(tools: {
     return {
       status: "busy",
       label: "Check for git",
-      detail: "Looking for git on this machine…",
+      detail: "Looking for git…",
     };
   }
 
@@ -612,7 +648,7 @@ export function hostToolsCopy(tools: {
     return {
       status: "error",
       label: "Install git",
-      detail: `Install failed: ${tools.offerError}`,
+      detail: tools.offerError,
       cta: "Retry",
     };
   }
@@ -621,8 +657,7 @@ export function hostToolsCopy(tools: {
     return {
       status: "done",
       label: "git installed",
-      detail:
-        tools.gitVersion !== null ? `Version ${tools.gitVersion}` : "git is ready.",
+      ...(tools.gitVersion !== null ? { detail: `Version ${tools.gitVersion}` } : {}),
     };
   }
 
@@ -630,8 +665,7 @@ export function hostToolsCopy(tools: {
     return {
       status: "busy",
       label: "Install git",
-      detail: `Apple's installer is running — ${COMMAND_LINE_TOOLS_SIZE} to download.`,
-      cta: "Installing…",
+      detail: "Installing from Apple…",
       secondaryCta: "Recheck",
     };
   }
@@ -644,8 +678,8 @@ export function hostToolsCopy(tools: {
       status: "error",
       label: "Update git",
       detail: applesGit
-        ? `Version ${tools.gitVersion} — requires git ${floor} or newer.`
-        : `Version ${tools.gitVersion} at ${tools.gitPath ?? "an unknown path"} — requires git ${floor} or newer.`,
+        ? `Version ${tools.gitVersion} · Tug needs ${floor} or later`
+        : `Version ${tools.gitVersion} at ${tools.gitPath ?? "an unknown path"} · Tug needs ${floor} or later`,
       ...(applesGit ? { cta: "Install" } : {}),
     };
   }
@@ -653,9 +687,9 @@ export function hostToolsCopy(tools: {
   return {
     status: "active",
     label: "Install git",
-    detail: `Comes with Apple Command Line Tools, ${COMMAND_LINE_TOOLS_SIZE}. Install now or later, as needed.`,
+    detail: `From Apple, ${COMMAND_LINE_TOOLS_SIZE}`,
     cta: "Install",
-    secondaryCta: "Skip for now",
+    secondaryCta: "Skip",
   };
 }
 
@@ -851,7 +885,7 @@ export function authOfflineCopy(reading: AuthOfflineReading): AuthOfflineCopy {
     return {
       label: "Couldn’t check your login",
       detail: "Claude Code didn’t answer.",
-      cta: "Try Again",
+      cta: "Retry",
     };
   }
   return {
@@ -886,14 +920,6 @@ export const API_USAGE_LABEL = "API usage";
 /** Where {@link API_USAGE_LABEL} goes: what the key's organization has spent. */
 export const API_USAGE_URL = "https://platform.openai.com/usage";
 
-/**
- * The install commands from Codex's README ([F34]), offered as text to run.
- * Tug never runs them: `codex` is the user's to install ([B14]).
- */
-export const CODEX_INSTALL_COMMANDS: readonly string[] = [
-  "brew install --cask codex",
-  "npm install -g @openai/codex",
-];
 
 /** OpenAI's one-time notice, shown after the first sign-in on this machine ([B23]). */
 export const OPENAI_FIRST_SIGN_IN_NOTICE = {
@@ -924,13 +950,13 @@ export const OPENAI_USAGE_LINK: Readonly<Record<OpenaiAccount, { label: string; 
 };
 
 /**
- * Formal label for a ChatGPT plan (`plus` → "ChatGPT Plus plan"). `undefined`
- * when unknown, so the row omits it rather than saying a bare "plan".
+ * A ChatGPT plan's name (`plus` → "Plus"), beside an account on a row whose
+ * label already says ChatGPT. `undefined` when unknown, so the row omits it.
  */
-export function chatgptPlanLabel(planType: string | null | undefined): string | undefined {
+export function chatgptPlanName(planType: string | null | undefined): string | undefined {
   const normalized = (planType ?? "").trim();
   if (normalized === "") return undefined;
-  return `ChatGPT ${normalized.replace(/^\w/, (c) => c.toUpperCase())} plan`;
+  return normalized.replace(/^\w/, (c) => c.toUpperCase());
 }
 
 /** What a Codex setup row asks of its button. */
@@ -948,11 +974,8 @@ export interface CodexRowCopy {
   status: "pending" | "active" | "busy" | "error" | "done";
   label: string;
   detail?: string;
-  /**
-   * The install commands, shown after {@link detail} as text to copy and run,
-   * joined by "or".
-   */
-  commands?: readonly string[];
+  /** A command to run in a terminal, shown on the row's second line with Copy and Recheck. */
+  command?: string;
   /** A second line under {@link detail}, true whatever the row's state. */
   note?: string;
   cta?: { label: string; action: CodexRowAction };
@@ -961,47 +984,54 @@ export interface CodexRowCopy {
   keyField?: "ready" | "waiting";
 }
 
+/** The two account rows before there is a `codex` to use an account with: a label, dimmed. */
+function awaitingCodex(label: string): CodexRowCopy {
+  return { status: "pending", label };
+}
+
 /**
  * The Codex install row: installed and current, installed below the floor, or
- * missing. Missing and too old offer the README's commands to run and a
- * Recheck; Tug installs nothing ([B14]).
+ * missing. Missing and too old show the command tugcast chose for this Mac
+ * and a Recheck; Tug installs nothing ([B14]).
  */
 export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   if (!snapshot.versionProbed) {
-    return { status: "busy", label: "OpenAI Codex", detail: "Looking for Codex…" };
+    return { status: "busy", label: "Install OpenAI Codex", detail: "Looking for Codex…" };
   }
+  // Recheck stands beside the command; with none to show it is the row's button.
+  const offer: Partial<CodexRowCopy> =
+    snapshot.command !== null
+      ? { command: snapshot.command }
+      : { cta: { label: "Recheck", action: "recheck" } };
   if (snapshot.installed === null) {
     return {
       status: "active",
       label: "Install OpenAI Codex",
-      detail: "Optional. In a terminal, run",
-      commands: CODEX_INSTALL_COMMANDS,
-      cta: { label: "Recheck", action: "recheck" },
+      detail: "Optional. Run in a terminal:",
+      ...offer,
     };
   }
   if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
     return {
       status: "active",
       label: "Update OpenAI Codex",
-      detail: `Codex ${snapshot.installed} is older than ${snapshot.floor}. In a terminal, run`,
-      commands: CODEX_INSTALL_COMMANDS,
-      cta: { label: "Recheck", action: "recheck" },
+      detail: `Version ${snapshot.installed} · Tug needs ${snapshot.floor} or later. Run in a terminal:`,
+      ...offer,
     };
   }
   return {
     status: "done",
     label: "OpenAI Codex installed",
-    detail: `Codex ${snapshot.installed}`,
+    detail: `Version ${snapshot.installed}`,
   };
 }
 
 /**
  * The ChatGPT sign-in row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
  * wherever it offers a sign-in; signed in, the row names the account and its
- * plan and offers Sign Out, and Use ChatGPT Plan when sessions are not
- * running on it. While it waits on the browser it offers Cancel, and says so
- * when the wait is on a sign-in that was already open. An account without a
- * usable plan is pointed at the API key.
+ * plan and offers Sign Out, and Use when sessions are not running on it.
+ * While it waits on the browser it offers Cancel, and says so when the wait is
+ * on a sign-in that was already open.
  */
 export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   const label = "Sign in with ChatGPT";
@@ -1011,44 +1041,43 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
       status: "busy",
       label,
       detail: snapshot.signInAlreadyOpen
-        ? "A sign-in is already open in your browser. Finish it there."
+        ? "Finish the sign-in already open in your browser."
         : "Waiting for the browser…",
       secondaryCta: { label: "Cancel", action: "cancel-sign-in" },
     };
   }
+  if (snapshot.installed === null && snapshot.signedIn !== true) return awaitingCodex(label);
   if (!snapshot.authProbed) {
-    return { status: "busy", label, detail: "Checking your ChatGPT sign-in…" };
+    return { status: "busy", label, detail: "Checking your sign-in…" };
   }
   if (snapshot.signedIn === true) {
-    const plan = chatgptPlanLabel(snapshot.planType);
-    const who = snapshot.email ?? "Signed in";
+    const plan = chatgptPlanName(snapshot.planType);
+    const who = snapshot.email ?? "Unknown account";
     const inUse = snapshot.account === "plan";
     return {
       status: "done",
       label: "Signed in with ChatGPT",
       detail: [who, plan, inUse ? undefined : "Not in use"].filter((part) => part !== undefined).join(" · "),
-      cta: inUse ? undefined : { label: "Use ChatGPT Plan", action: "use-plan" },
+      cta: inUse ? undefined : { label: "Use", action: "use-plan" },
       secondaryCta: { label: "Sign Out", action: "sign-out" },
     };
   }
   if (snapshot.signedIn === null) {
     return {
       status: "error",
-      label: "Couldn’t check your ChatGPT sign-in",
-      detail: "Try signing in again.",
+      label,
+      detail: "Couldn’t check your sign-in.",
       cta: signIn,
     };
   }
   // Ahead of a failure with no reason of its own: a sign-in that finished on
   // an account with no plan is one, and this is its reason.
   if (snapshot.reason === "no_plan_usage" && snapshot.signInError === null) {
-    const onKey = snapshot.account === "key";
     return {
-      status: onKey ? "active" : "error",
+      // On a key already, nothing is wrong.
+      status: snapshot.account === "key" ? "active" : "error",
       label,
-      detail: `This ChatGPT account has no plan that includes Codex.${
-        onKey ? "" : " You can use an API key instead."
-      }`,
+      detail: "This account’s plan doesn’t include Codex.",
       cta: signIn,
     };
   }
@@ -1063,16 +1092,13 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
   return {
     status: "active",
     label,
-    detail:
-      snapshot.account === "key"
-        ? "Optional. Signing in moves Codex sessions to your ChatGPT plan."
-        : "Optional. Codex sessions run on your ChatGPT plan.",
+    detail: snapshot.account === "key" ? "Moves Codex to your ChatGPT plan" : "Uses your ChatGPT plan",
     cta: signIn,
   };
 }
 
 /** The line for an `OPENAI_API_KEY` that is set where Tug runs. */
-export const OPENAI_ENVIRONMENT_KEY_NOTE = "Tug doesn’t use the OPENAI_API_KEY in your environment.";
+export const OPENAI_ENVIRONMENT_KEY_NOTE = "Your shell’s OPENAI_API_KEY isn’t used.";
 
 /**
  * The API-key row, beside the ChatGPT one: a field to paste a key into, then
@@ -1083,11 +1109,12 @@ export const OPENAI_ENVIRONMENT_KEY_NOTE = "Tug doesn’t use the OPENAI_API_KEY
 export function openaiKeyRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   const label = "Use an OpenAI API key";
   const note = snapshot.environmentKey ? OPENAI_ENVIRONMENT_KEY_NOTE : undefined;
+  if (snapshot.installed === null && snapshot.keyLastFour === null) return awaitingCodex(label);
   if (!snapshot.authProbed) {
-    return { status: "busy", label, detail: "Checking for an API key…" };
+    return { status: "busy", label, detail: "Checking for a key…" };
   }
   if (snapshot.addingKey) {
-    return { status: "busy", label, detail: "Checking the key with OpenAI…", note, keyField: "waiting" };
+    return { status: "busy", label, detail: "Checking the key…", note, keyField: "waiting" };
   }
   const error = snapshot.accountError;
   if (snapshot.keyLastFour === null) {
@@ -1096,7 +1123,7 @@ export function openaiKeyRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
       : {
           status: "active",
           label,
-          detail: "Optional. Billed per token to your OpenAI account.",
+          detail: "Billed per token",
           note,
           keyField: "ready",
         };
@@ -1110,9 +1137,88 @@ export function openaiKeyRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
     detail:
       error !== null
         ? error.message
-        : `${ending} · ${standing}${snapshot.keyUnchecked ? ". Tug couldn’t check it with OpenAI." : ""}`,
+        : `${ending} · ${standing}${snapshot.keyUnchecked ? " · Not checked with OpenAI" : ""}`,
     note,
-    cta: inUse ? undefined : { label: "Use API Key", action: "use-key" },
+    cta: inUse ? undefined : { label: "Use", action: "use-key" },
     secondaryCta: { label: "Remove", action: "remove-key" },
   };
+}
+
+// ---------------------------------------------------------------------------
+// GitHub, for Lookout — the rows behind the fold
+// ---------------------------------------------------------------------------
+
+/** The fold's heading, which says who the rows are for. */
+export const GITHUB_FOLD_LABEL = "GitHub, for Lookout";
+
+/** One GitHub row's copy: the row's state, words, and what it offers. */
+export interface GhRowCopy {
+  status: "pending" | "active" | "busy" | "error" | "done";
+  label: string;
+  detail?: string;
+  /** A command to run in a terminal, shown on the second line with Copy and Recheck. */
+  command?: string;
+  /** A page to install from, offered as Download beside Recheck. */
+  download?: string;
+  /** Recheck is the row's own button, there being nothing else to press. */
+  recheck?: true;
+}
+
+/**
+ * The install row. A `gh` that is here settles it whatever its sign-in, so a
+ * check that could not tell never reads as a missing `gh`. Missing, it shows
+ * the command tugcast chose for this Mac, or the install page when there is
+ * none, once GitHub has been asked the version that command needs.
+ */
+export function ghInstallRowCopy({ gh, version, checking }: GhSetupSnapshot): GhRowCopy {
+  const label = "Install the GitHub CLI";
+  if (gh === null) {
+    return checking
+      ? { status: "busy", label, detail: "Looking for gh…" }
+      : { status: "active", label, recheck: true };
+  }
+  if (gh.state !== "missing") {
+    return {
+      status: "done",
+      label: "GitHub CLI installed",
+      detail: version !== null ? `Version ${version}` : undefined,
+    };
+  }
+  if (gh.offer !== null) {
+    return { status: "active", label, detail: "Run in a terminal:", command: gh.offer };
+  }
+  if (checking || gh.download === null) {
+    return { status: "busy", label, detail: "Finding the newest version…" };
+  }
+  return { status: "active", label, detail: "From GitHub", download: gh.download };
+}
+
+/**
+ * The login row, dimmed until there is a `gh` to log in with. When `gh` did
+ * not say whether it is logged in, the row gives its reason and looks again.
+ */
+export function ghLoginRowCopy({ gh, checking }: GhSetupSnapshot): GhRowCopy {
+  const label = "Log in to GitHub";
+  switch (gh?.state) {
+    case undefined:
+    case "missing":
+      return { status: "pending", label };
+    case "signedIn":
+      return { status: "done", label: "Logged in to GitHub", detail: gh?.account ?? undefined };
+    case "signedOut":
+      return {
+        status: "active",
+        label,
+        ...(gh?.offer ? { detail: "Run in a terminal:", command: gh.offer } : { recheck: true }),
+      };
+    case "unknown":
+      return checking
+        ? { status: "busy", label, detail: "Checking your login…" }
+        : {
+            status: "error",
+            label: "Couldn’t check your GitHub login",
+            detail: gh?.detail ?? undefined,
+            recheck: true,
+          };
+  }
 }

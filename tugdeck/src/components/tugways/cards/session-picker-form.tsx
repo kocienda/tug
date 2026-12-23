@@ -17,7 +17,10 @@
  * field and its chevron — always: with nothing edited the field shows the
  * directory Open goes to and follows the list's selection, and an edit or a
  * Browse makes the field the selection, which is how a session starts in a
- * directory the list does not know. Which groups, which rows, and where a
+ * directory the list does not know. When projects live in the default project
+ * directory the list also carries a "New project in X…" row, and while that is
+ * the selection a name field takes the strip's place: Open then makes the
+ * project and starts the session in it. Which groups, which rows, and where a
  * stale selection falls back to are pure functions in
  * `session-picker-groups.ts` and `session-picker-rows.ts`; this component
  * holds the user's choices and draws.
@@ -70,6 +73,8 @@ import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { putSessionRecentProjects } from "@/settings-api";
 import { getSessionLedgerStore } from "@/lib/session-ledger-store";
 import { makeDirectory } from "@/lib/fs-mkdir";
+import { useHostTools } from "@/lib/host-tools-store";
+import { makeProject } from "@/lib/new-project";
 import { useCanonicalDirs } from "@/lib/canonical-dir-store";
 import {
   GROUPED_CELL_RENDERERS,
@@ -78,8 +83,12 @@ import {
 import {
   defaultOpenDirs,
   isLiveSessionRow,
+  refreshPickerListings,
+  useNewProjectParent,
   usePickerGroups,
 } from "./session-picker-groups";
+import { NewProjectField } from "./session-picker-new-project";
+import { shouldShowNoGitNotice } from "./repo-notice";
 import {
   effectiveSelection,
   groupOfSelection,
@@ -146,8 +155,9 @@ const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map<string, number>();
 
 /**
- * The one key a band or a Show more row takes from the picker's default
- * action: Enter folds the band, and pages in the row's next sessions.
+ * The one key a band, a Show more row or the New project row takes from the
+ * picker's default action: Enter folds the band, pages in the row's next
+ * sessions, or moves to the project's name.
  */
 const BAND_CAPTURE_KEYS: readonly string[] = ["Enter"];
 
@@ -176,7 +186,8 @@ function formatScanProgressValue(value: number, max: number): string {
  * contract the app-tests address by string, so the stops kept from the
  * single-project sheet keep their numbers. The strip sits between Sessions and
  * Trash on screen, so it takes fractional orders there: Browse leads the
- * field, as it does on the line.
+ * field, as it does on the line. A new project's name field stands in the
+ * strip's place, so it is the path field's stop.
  */
 const PICKER_CYCLE_GROUP = "session-picker-cycle";
 const PICKER_ORDER_FILTER = 1;
@@ -302,9 +313,10 @@ export function SessionProjectPickerForm({
     [shownCounts],
   );
 
+  const newProjectParent = useNewProjectParent();
   const rows = useMemo(
-    () => pickerRowsFrom(groups, isExpanded, filterQuery, shownCount),
-    [groups, isExpanded, filterQuery, shownCount],
+    () => pickerRowsFrom(groups, isExpanded, filterQuery, shownCount, newProjectParent),
+    [groups, isExpanded, filterQuery, shownCount, newProjectParent],
   );
   const dataSource = usePickerRowsDataSource(rows);
 
@@ -386,15 +398,14 @@ export function SessionProjectPickerForm({
   useLayoutEffect(() => {
     const store = getSessionLedgerStore();
     if (store === null) return;
+    refreshPickerListings(store, groups, refreshedDirsRef.current);
+    // A repository the reader has unfolded does not wait its turn.
     for (const group of groups) {
-      // A group the server has not named yet has no listing to refresh, and
-      // a refresh under its raw spelling would key one ([L29]).
-      if (group.unresolved === true) continue;
-      if (refreshedDirsRef.current.has(group.projectDir)) continue;
-      refreshedDirsRef.current.add(group.projectDir);
-      store.refresh(group.projectDir);
+      if (group.folder !== undefined && isExpanded(group.projectDir)) {
+        store.getSnapshot(group.projectDir);
+      }
     }
-  }, [groups]);
+  }, [groups, isExpanded]);
 
   // ---- Trash: one session ----
   //
@@ -576,10 +587,74 @@ export function SessionProjectPickerForm({
         : selection.projectDir;
   const openGroup = fieldOwns ? typedGroup : selectedGroup;
   const dirMissing = openGroup?.status === "missing";
-  const openDisabled = openDir === "" || dirMissing;
+
+  // ---- New project: name it, make it, open a session in it ----
+  const namesProject = selection?.kind === "project-new";
+  const [projectName, setProjectName] = useState("");
+  const [makingProject, setMakingProject] = useState(false);
+  // Why the last name was refused; an edit of the name takes it away.
+  const [projectRefusal, setProjectRefusal] = useState<string | null>(null);
+  const noGit = shouldShowNoGitNotice(useHostTools());
+  const editProjectName = useCallback((name: string): void => {
+    setProjectName(name);
+    setProjectRefusal(null);
+  }, []);
+  // The row's click and its Enter move the keyboard to the name field, which
+  // the pick may only now be drawing: the effect places it once it is there.
+  const wantsNameRef = useRef(false);
+  const askProjectName = useCallback((parent: string): void => {
+    wantsNameRef.current = true;
+    selectRowRef.current({ kind: "project-new", projectDir: parent });
+  }, []);
+  useLayoutEffect(() => {
+    if (!wantsNameRef.current || !namesProject) return;
+    wantsNameRef.current = false;
+    if (noGit) return;
+    focusManager?.place(null, {
+      kind: "focus-key",
+      focusKey: pickerFocusKey(PICKER_ORDER_PATH),
+    });
+  }, [chosen, namesProject, noGit, focusManager]);
+  // Two presses of Return before a render are one project.
+  const makingRef = useRef(false);
+  // Cancel stays live while the project is made, and a sheet that has gone
+  // opens nothing: the project is on disk, for the next sheet to list.
+  const mountedRef = useRef(false);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const openNewProject = async (parent: string): Promise<void> => {
+    const name = projectName.trim();
+    if (name === "" || makingRef.current) return;
+    makingRef.current = true;
+    setMakingProject(true);
+    const made = await makeProject(parent, name);
+    makingRef.current = false;
+    if (!mountedRef.current) return;
+    setMakingProject(false);
+    if ("refusal" in made) {
+      setProjectRefusal(made.refusal);
+      return;
+    }
+    const sessionId = crypto.randomUUID();
+    logSessionLifecycle("picker.submit", {
+      project_dir: made.path,
+      session_mode: "new",
+      session_id: sessionId,
+      resume_candidate_id: null,
+    });
+    onOpen(made.path, "new", sessionId);
+  };
+
+  const openDisabled = namesProject
+    ? noGit || makingProject || projectName.trim() === ""
+    : openDir === "" || dirMissing;
 
   // ---- Create: make the missing directory, then re-list it ----
-  // The button is always in the row and enabled only while the directory Open
+  // The button is in the row unless a new project is being named, and enabled only while the directory Open
   // would go to is missing. A success re-asks the directory's listing, whose
   // `dir_exists` flips the group out of `missing` and so dims the button and
   // enables Open; a failure says so where the missing-directory label sits.
@@ -597,8 +672,12 @@ export function SessionProjectPickerForm({
   }, [dirMissing, openDir]);
   const createFailed = dirMissing && createFailedDir === openDir;
 
-  const submit = useCallback((): void => {
+  const submit = (): void => {
     if (selection === null || openDisabled) return;
+    if (selection.kind === "project-new") {
+      void openNewProject(selection.projectDir);
+      return;
+    }
     let mode: CardSessionMode = "new";
     let sessionId: string = crypto.randomUUID();
     let resumeCandidateId: string | null = null;
@@ -622,7 +701,7 @@ export function SessionProjectPickerForm({
       resume_candidate_id: resumeCandidateId,
     });
     onOpen(openDir, mode, sessionId, display);
-  }, [selection, openDisabled, openDir, findSessionRow, onOpen]);
+  };
   // The delegate is not memoized on `submit`, so a double-click
   // reaches the latest `submit` through this ref rather than a stale closure.
   const submitRef = useRef(submit);
@@ -665,7 +744,8 @@ export function SessionProjectPickerForm({
   );
 
   // Enter on a band folds or unfolds it, as a disclosure row's does, and on a
-  // Show more row pages in its next sessions. The list captures Enter only
+  // Show more row pages in its next sessions; on the New project row it moves
+  // to the name field. The list captures Enter only
   // while one of those is the selection; on every other row it falls through
   // to the picker's default action, Open.
   //
@@ -675,12 +755,16 @@ export function SessionProjectPickerForm({
   // band, which keeps its index: it is above every row the fold removes. While
   // a filter holds a query every matching group is shown open and the fold
   // state is not what the reader sees, so the pair stands down.
-  const onBand = selection?.kind === "group" || selection?.kind === "more";
+  const takesEnter = selection?.kind === "group" || selection?.kind === "more" || namesProject;
   const handleListKey = useCallback(
     (event: KeyboardEvent): boolean => {
       if (event.key === "Enter") {
         if (selection?.kind === "more") {
           showMore(selection.projectDir);
+          return true;
+        }
+        if (selection?.kind === "project-new") {
+          askProjectName(selection.projectDir);
           return true;
         }
         if (selection?.kind !== "group") return false;
@@ -696,7 +780,8 @@ export function SessionProjectPickerForm({
         event.shiftKey ||
         filterQuery.trim() !== "" ||
         selection === null ||
-        selection.kind === "field"
+        selection.kind === "field" ||
+        selection.kind === "project-new"
       ) {
         return false;
       }
@@ -710,7 +795,15 @@ export function SessionProjectPickerForm({
       }
       return true;
     },
-    [selection, toggleGroup, setGroupExpanded, filterQuery, dataSource, showMore],
+    [
+      selection,
+      toggleGroup,
+      setGroupExpanded,
+      filterQuery,
+      dataSource,
+      showMore,
+      askProjectName,
+    ],
   );
 
   // ---- The list ----
@@ -748,6 +841,7 @@ export function SessionProjectPickerForm({
       onToggleGroup: toggleGroup,
       onRemoveRecent: requestRemoveRecent,
       onShowMore: showMore,
+      onNewProject: askProjectName,
     }),
     [
       selectedRowId,
@@ -757,6 +851,7 @@ export function SessionProjectPickerForm({
       toggleGroup,
       requestRemoveRecent,
       showMore,
+      askProjectName,
     ],
   );
 
@@ -792,7 +887,9 @@ export function SessionProjectPickerForm({
   const typedGroupRowCount =
     typedBandIndex === undefined || typedGroup === null
       ? 0
-      : rows.filter((r) => r.group.projectDir === typedGroup.projectDir).length;
+      : rows.filter(
+          (r) => r.kind !== "project-new" && r.group.projectDir === typedGroup.projectDir,
+        ).length;
   useEffect(() => {
     if (typedBandIndex === undefined) return;
     const list = pickerListRef.current;
@@ -951,7 +1048,7 @@ export function SessionProjectPickerForm({
                       ? undefined
                       : dataSource.indexOfId(selectedRowId)
                   }
-                  captureKeys={onBand ? BAND_CAPTURE_KEYS : undefined}
+                  captureKeys={takesEnter ? BAND_CAPTURE_KEYS : undefined}
                   onRenderedRangeChange={pickerDrew}
                 />
               ) : (
@@ -966,30 +1063,43 @@ export function SessionProjectPickerForm({
                 </TugStateLine>
               )}
             </div>
-            <label
-              className="session-card-picker-field"
-              data-testid="session-card-picker-directory"
-              data-owns-selection={fieldOwns ? "true" : undefined}
-            >
-              <span className="session-card-picker-label">
-                Project directory
-              </span>
-              <DirectoryHost>
-                <TugFileChooser
-                  size="sm"
-                  inputRef={inputRef}
-                  value={fieldValue}
-                  base={fieldValue.trim() !== "" ? fieldValue.trim() : "/"}
-                  kind="directory"
-                  placeholder="/path/to/project"
-                  aria-label="Project directory"
-                  focusGroup={PICKER_CYCLE_GROUP}
-                  focusOrder={PICKER_ORDER_PATH}
-                  browseFocusOrder={PICKER_ORDER_BROWSE}
-                  chevronFocusOrder={PICKER_ORDER_CHEVRON}
-                />
-              </DirectoryHost>
-            </label>
+            {namesProject ? (
+              <NewProjectField
+                value={projectName}
+                onChange={editProjectName}
+                onSubmit={submit}
+                refused={projectRefusal !== null}
+                making={makingProject}
+                noGit={noGit}
+                focusGroup={PICKER_CYCLE_GROUP}
+                focusOrder={PICKER_ORDER_PATH}
+              />
+            ) : (
+              <label
+                className="session-card-picker-field"
+                data-testid="session-card-picker-directory"
+                data-owns-selection={fieldOwns ? "true" : undefined}
+              >
+                <span className="session-card-picker-label">
+                  Project directory
+                </span>
+                <DirectoryHost>
+                  <TugFileChooser
+                    size="sm"
+                    inputRef={inputRef}
+                    value={fieldValue}
+                    base={fieldValue.trim() !== "" ? fieldValue.trim() : "/"}
+                    kind="directory"
+                    placeholder="/path/to/project"
+                    aria-label="Project directory"
+                    focusGroup={PICKER_CYCLE_GROUP}
+                    focusOrder={PICKER_ORDER_PATH}
+                    browseFocusOrder={PICKER_ORDER_BROWSE}
+                    chevronFocusOrder={PICKER_ORDER_CHEVRON}
+                  />
+                </DirectoryHost>
+              </label>
+            )}
             <div
               className="session-card-picker-trash-all"
               data-disabled={trashable === 0 ? "true" : undefined}
@@ -1020,18 +1130,22 @@ export function SessionProjectPickerForm({
         </GroupedPickerCellProvider>
         <TugSheetActions>
           <div className="session-card-picker-dir-create">
-            <TugPushButton
-              size="sm"
-              emphasis="outlined"
-              role="action"
-              onClick={() => void handleCreate()}
-              disabled={createDisabled}
-              focusGroup={PICKER_CYCLE_GROUP}
-              focusOrder={PICKER_ORDER_CREATE}
-              data-testid="session-card-picker-create"
-            >
-              Create
-            </TugPushButton>
+            {/* It makes a missing directory; beside a new project's name it
+                would read as the way to make the project, which is Open. */}
+            {!namesProject && (
+              <TugPushButton
+                size="sm"
+                emphasis="outlined"
+                role="action"
+                onClick={() => void handleCreate()}
+                disabled={createDisabled}
+                focusGroup={PICKER_CYCLE_GROUP}
+                focusOrder={PICKER_ORDER_CREATE}
+                data-testid="session-card-picker-create"
+              >
+                Create
+              </TugPushButton>
+            )}
             {dirMissing && (
               <TugLabel
                 className="session-card-picker-dir-warning"
@@ -1041,6 +1155,16 @@ export function SessionProjectPickerForm({
                 {createFailed
                   ? "Couldn't create directory"
                   : "Directory doesn't exist"}
+              </TugLabel>
+            )}
+            {namesProject && projectRefusal !== null && (
+              <TugLabel
+                className="session-card-picker-dir-warning"
+                volume="calm"
+                maxLines={2}
+                data-testid="session-card-picker-project-refusal"
+              >
+                {projectRefusal}
               </TugLabel>
             )}
           </div>

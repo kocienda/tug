@@ -96,3 +96,18 @@ export const NON_REPO_NOTICE_COPY: Readonly<RepoNoticeCopy & { action: string; t
   action: "Initialize",
   turnGateHint: "Unavailable while a turn is running",
 };
+
+/**
+ * What the shades say in the folder projects live in, which is not a
+ * repository and must not be made one: a repository there would swallow the
+ * ones inside it. Both readings offer Choose Session, which lists what the
+ * folder holds and can make a new project in it.
+ */
+export function projectsFolderNoticeCopy(folder: {
+  repositories: readonly unknown[];
+}): RepoNoticeCopy & { action: string } {
+  const action = "Choose Session";
+  return folder.repositories.length > 0
+    ? { title: "This folder holds repositories.", detail: "Choose one of them to work in", action }
+    : { title: "This folder is for projects.", detail: "There are none in it yet", action };
+}

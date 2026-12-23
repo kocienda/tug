@@ -1,12 +1,12 @@
 /**
- * at1004-codex-api-key-row.test.ts — the API-key row of the optional OpenAI
- * Codex section, in Configure Tug and in Settings.
+ * at1004-codex-api-key-row.test.ts — the API-key row of Configure Tug's
+ * optional OpenAI Codex rows, and the way there from Settings.
  *
  * What is pinned:
  *   1. With a ChatGPT sign-in and a key both stored, sessions are on the plan
- *      and the key row names its last four characters alone. Use API Key and
- *      Use ChatGPT Plan each move the choice, through tugcast and the
- *      credential file, and exactly one row offers to be used at a time.
+ *      and the key row names its last four characters alone. Each row's Use
+ *      moves the choice, through tugcast and the credential file, and exactly
+ *      one row offers to be used at a time.
  *   2. Remove takes the key away and moves nothing onto the plan: the
  *      sign-in row offers it.
  *   3. The field that takes a key's place is masked. Return in it adds, never
@@ -14,7 +14,8 @@
  *      with the field emptied. The text is too short to be a key, so tugcast
  *      refuses it without asking OpenAI, and the test needs no network.
  *   4. A set `OPENAI_API_KEY` is said to be unused.
- *   5. Settings draws the same row, and a press there reaches its own page.
+ *   5. Settings draws none of the rows. Its Default Engine row has a
+ *      Configure button, which opens the wizard they are in.
  *
  * The key is made up, and lives in this launch's own credential file
  * (`TUG_OPENAI_CREDENTIAL_FILE`).
@@ -25,6 +26,7 @@
  * @covers tugdeck/src/components/chrome/codex-setup-rows.css
  * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  * @covers tugdeck/src/lib/openai-auth-store.ts
+ * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugrust/crates/tugcast/src/feeds/openai_auth.rs
  * @covers tugrust/crates/tugopenai/src/account.rs
  */
@@ -44,7 +46,8 @@ const USE_PLAN = `${PLAN_ROW} [data-testid="codex-signin-cta"]`;
 const USE_KEY = `${KEY_ROW} [data-testid="codex-key-cta"]`;
 const REMOVE = `${KEY_ROW} [data-testid="codex-key-secondary"]`;
 const FIELD = `${KEY_ROW} [data-testid="codex-key-field"]`;
-const NOTE = `${KEY_ROW} [data-testid="codex-key-detail-note"]`;
+const CONFIGURE = '[data-testid="settings-configure-engine"]';
+const NOTE = `${KEY_ROW} [data-testid="codex-key-note"]`;
 
 const FAKE_KEY = "sk-at1004-made-up-key-0000wxyz";
 
@@ -98,11 +101,16 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the Codex API-key row", () => {
         const overlay = await overlayReady(app);
         await app.evalJS<null>(`(window.__tug.dispatchControlAction("configure-tug", {}), null)`);
         await settledOn(overlay, "plan");
+        // A machine with no codex dims the row the field is in, so this one
+        // has it, whatever the real probe says.
+        await overlay.evalJS<null>(
+          `(window.tugdeck.lab.answer("codex_version_result", { installed: "0.179.0", floor: "0.166.0", latest: "0.179.0", path: null, command: null }), null)`,
+        );
         const atRest = await overlay.evalJS<{ key: string; note: string; page: string }>(
           `({ key: ${detail(KEY_ROW)}, note: document.querySelector(${JSON.stringify(NOTE)}).textContent, page: document.documentElement.outerHTML })`,
         );
         expect(atRest.key).toStartWith("Ends in wxyz · Not in use");
-        expect(atRest.note).toBe("Tug doesn’t use the OPENAI_API_KEY in your environment.");
+        expect(atRest.note).toBe("Your shell’s OPENAI_API_KEY isn’t used.");
         expect(atRest.page.includes(FAKE_KEY), "the key itself reaches no page").toBe(false);
 
         await overlay.nativeClickAtElement(USE_KEY);
@@ -158,7 +166,7 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the Codex API-key row", () => {
   );
 
   test(
-    "Settings: the same row, and a press there moves the choice",
+    "Settings: no Codex rows, and Configure opens the wizard they are in",
     async () => {
       const app = await launchTugApp({ testName: `${SID}-settings`, openaiCredential: BOTH_ACCOUNTS });
       try {
@@ -169,13 +177,28 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the Codex API-key row", () => {
         // A mounted body may not be placed yet, and a native click then misses it.
         await waitForBodyPainted(app, "settings");
         await settings.nativeClickAtElement(section);
-        await settledOn(settings, "plan");
+        await settings.waitForCondition<boolean>(present(CONFIGURE), { timeoutMs: 8000 });
+        expect(
+          await settings.evalJS<number>(`document.querySelectorAll('[data-slot="tug-step-row"]').length`),
+          "Codex is set up in the wizard alone",
+        ).toBe(0);
         await settings.evalJS<null>(
-          `(document.querySelector(${JSON.stringify(USE_KEY)}).scrollIntoView({ block: "center" }), null)`,
+          `(document.querySelector(${JSON.stringify(CONFIGURE)}).scrollIntoView({ block: "center" }), null)`,
         );
-        await settings.nativeClickAtElement(USE_KEY);
-        await settledOn(settings, "key");
-        expect(await settings.evalJS<string>(detail(KEY_ROW))).toBe("Ends in wxyz · Billed per token");
+        const beside = await settings.evalJS<{ badge: number; button: number; right: number; window: number }>(
+          `(function () {
+            var mid = function (el) { var r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2); };
+            var button = document.querySelector(${JSON.stringify(CONFIGURE)});
+            var badge = document.querySelector('[data-testid="settings-default-engine"] [data-slot="tug-segmented-badge"]');
+            return { badge: mid(badge), button: mid(button), right: Math.round(button.getBoundingClientRect().right), window: window.innerWidth };
+          })()`,
+        );
+        note(`at1004 settings row: ${JSON.stringify(beside)}`);
+        expect(Math.abs(beside.badge - beside.button), "Configure stands beside the engines").toBeLessThanOrEqual(2);
+        expect(beside.right, "Configure is in the card").toBeLessThan(beside.window);
+        const overlay = await overlayReady(app);
+        await settings.nativeClickAtElement(CONFIGURE);
+        await settledOn(overlay, "plan");
       } catch (err) {
         process.stderr.write(`\n[${SID}-settings] log tail:\n${app.tailLog(200)}\n`);
         throw err;

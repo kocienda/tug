@@ -16,7 +16,7 @@
  *      stands at the same horizontal place in both. Height alone passed a row
  *      whose slots were pushed inward by a close box the connected row does
  *      not carry and which drew no tape.
- *   2. **The name reads like a connected row's.** `<project>/unconnected-session`,
+ *   2. **The name reads like a connected row's.** `<project>:unconnected-session`,
  *      where the project is the leaf of the path the card's picker opens on —
  *      here the seeded `default-project-path`, since a fresh tugbank has no
  *      recents to outrank it.
@@ -207,7 +207,7 @@ describe.skipIf(!SHOULD_RUN)("at0658 — an unconnected Session card's row", () 
           )}).textContent`,
         );
         expect(title, "named for the project its picker opens on").toBe(
-          `${basename(project)}/unconnected-session`,
+          `${basename(project)}:unconnected-session`,
         );
 
         // ---- 3. Connecting does not move it. ----------------------------

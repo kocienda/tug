@@ -14,11 +14,10 @@
  * What is pinned:
  *   1. The row settles on a version line, not the version-less fallback: the
  *      probe answered and the deck rendered its answer.
- *   2. The row's two settled readings are consistent with their affordance —
- *      "up to date." shows the success check and NO Update button; "is
- *      available." shows the Update button and no check. Whichever the machine
- *      is in, the other is unreachable, so both branches are asserted against
- *      the reading the row actually took.
+ *   2. The row's two settled readings, told apart by their affordance: current
+ *      shows the success check and NO Update button; behind shows the Update
+ *      button and no check. The machine is in one of them, so both are then
+ *      driven, each with a version pair that can only read one way.
  *   3. The rest of the wizard reads in the current vocabulary — the project
  *      directory and session rows, whose copy is the same edit.
  *   4. A `claude_auth_result` carrying `loggedIn: null, reason: "probe_failed"`
@@ -75,8 +74,8 @@ const SIGNIN_LABEL = `${SIGNIN_ROW} .tug-step-row-label`;
 const SIGNIN_DETAIL = `${SIGNIN_ROW} .tug-step-row-detail`;
 const SIGNIN_CTA = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
 
-/** `Version 2.1.222`, `… — up to date.`, `… — 2.1.226 is available.` */
-const VERSION_LINE = /^Version \d+\.\d+\.\d+/;
+/** `Version 2.1.222`, and no more: the button or the check says the rest. */
+const VERSION_LINE = /^Version \d+\.\d+\.\d+$/;
 
 function deckShape() {
   return {
@@ -141,18 +140,27 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
           VERSION_LINE,
         );
 
-        const cta = await overlay.evalJS<string>(text(INSTALL_CTA));
-        const hasCheck = await overlay.evalJS<boolean>(present(INSTALL_CHECK));
-        if (/is available\./.test(detail)) {
-          // Behind the channel: the offer takes the success check's slot.
-          expect(cta.trim(), "a behind row offers the update").toBe("Update");
-          expect(hasCheck, "the offer replaces the check").toBe(false);
-        } else {
-          expect(detail, "a settled row is either current or behind").toMatch(
-            /up to date\.$|^Version \d+\.\d+\.\d+$/,
+        // As the machine has it: the offer or the check, never both or neither.
+        const offers = (await overlay.evalJS<string>(text(INSTALL_CTA))).trim();
+        const checked = await overlay.evalJS<boolean>(present(INSTALL_CHECK));
+        expect(offers, "a settled row offers the update or nothing").toBe(checked ? "" : "Update");
+
+        for (const { installed, latest, behind } of [
+          { installed: "2.1.900", latest: "2.1.901", behind: true },
+          { installed: "2.1.901", latest: "2.1.901", behind: false },
+        ]) {
+          await overlay.evalJS<null>(
+            `(window.tugdeck.lab.dispatch("claude_version_result", ${JSON.stringify({ installed, latest })}), null)`,
           );
-          expect(cta.trim(), "a current row has nothing to press").toBe("");
-          expect(hasCheck, "a current row keeps its check").toBe(true);
+          await overlay.waitForCondition<boolean>(
+            `${text(INSTALL_DETAIL)} === ${JSON.stringify(`Version ${installed}`)}`,
+            { timeoutMs: 5000 },
+          );
+          const cta = (await overlay.evalJS<string>(text(INSTALL_CTA))).trim();
+          const hasCheck = await overlay.evalJS<boolean>(present(INSTALL_CHECK));
+          // Behind the channel, the offer takes the success check's slot.
+          expect(cta, `${installed} against ${latest}: the offer`).toBe(behind ? "Update" : "");
+          expect(hasCheck, `${installed} against ${latest}: the check`).toBe(!behind);
         }
 
         // The rest of the wizard speaks the same vocabulary as this edit.
@@ -215,7 +223,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
           `(window.tugdeck.lab.dispatch("claude_version_result", { installed: "2.1.200", latest: "2.1.290" }), null)`,
         );
         await overlay.waitForCondition<boolean>(
-          `${text(INSTALL_DETAIL)}.indexOf("Requires Claude Code") !== -1`,
+          `${text(INSTALL_DETAIL)}.indexOf("Tug needs") !== -1`,
           { timeoutMs: 5000 },
         );
         const detail = await overlay.evalJS<string>(text(INSTALL_DETAIL));
@@ -227,7 +235,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
         note(`at0440 too-old row: ${JSON.stringify({ detail, cta, status })}`);
 
         expect(detail, "the row names the floor and the installed version").toBe(
-          "Requires Claude Code 2.1.285 or later. This Mac has 2.1.200 — update to continue.",
+          "Version 2.1.200 · Tug needs 2.1.285 or later",
         );
         expect(cta.trim(), "the row offers the update").toBe("Update");
         expect(hasCheck, "a too-old install is not a settled step").toBe(false);

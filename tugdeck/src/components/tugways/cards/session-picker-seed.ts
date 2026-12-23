@@ -14,6 +14,7 @@ import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { hostFactsStore, useHostFacts } from "@/lib/host-facts-store";
 import { useWorkspaceProjectDirs } from "@/lib/frontmost-project";
+import { holdsProjects, useFolder } from "@/lib/folder-store";
 import {
   DEFAULT_PROJECT_PATH_DOMAIN,
   DEFAULT_PROJECT_PATH_KEY,
@@ -115,11 +116,7 @@ export function fallbackProjectDirFrom(
 export function readFallbackProjectDir(): string {
   const client = getTugbankClient();
   return fallbackProjectDirFrom(
-    client === null
-      ? ""
-      : parseString(
-          client.get(DEFAULT_PROJECT_PATH_DOMAIN, DEFAULT_PROJECT_PATH_KEY),
-        ),
+    readDefaultProjectDir(),
     client === null
       ? ""
       : parseString(
@@ -129,14 +126,27 @@ export function readFallbackProjectDir(): string {
   );
 }
 
-/** {@link fallbackProjectDirFrom}, live ([L02]). */
-export function useFallbackProjectDir(): string {
-  const defaultProjectPath = useTugbankValue(
+/** The default project directory the user chose, live ([L02]); `""` when unset. */
+export function useDefaultProjectDir(): string {
+  return useTugbankValue(
     DEFAULT_PROJECT_PATH_DOMAIN,
     DEFAULT_PROJECT_PATH_KEY,
     parseString,
     "",
   );
+}
+
+/** {@link useDefaultProjectDir}, read outside a render. */
+export function readDefaultProjectDir(): string {
+  const client = getTugbankClient();
+  return client === null
+    ? ""
+    : parseString(client.get(DEFAULT_PROJECT_PATH_DOMAIN, DEFAULT_PROJECT_PATH_KEY));
+}
+
+/** {@link fallbackProjectDirFrom}, live ([L02]). */
+export function useFallbackProjectDir(): string {
+  const defaultProjectPath = useDefaultProjectDir();
   const initialProjectPath = useTugbankValue(
     INITIAL_PROJECT_PATH_DOMAIN,
     INITIAL_PROJECT_PATH_KEY,
@@ -179,11 +189,13 @@ export function useRecents(): string[] {
  * yet is about to open, without being the picker: the Workspaces card names
  * such a card by this path's project. It is the project of the group the
  * picker OPENS on — the first group, which holds the initial selection — not
- * whatever the user has since picked in it.
+ * whatever the user has since picked in it. A picker offering only what is in
+ * the folder projects live in opens on none of them, and this is `""`.
  */
 export function useSeedPath(): string {
   const workspaceDirs = useWorkspaceProjectDirs();
   const recents = useRecents();
   const fallback = useFallbackProjectDir();
-  return seedPathFrom(workspaceDirs, recents, fallback, "", undefined);
+  const opensOnNone = holdsProjects(useFolder(useDefaultProjectDir()));
+  return seedPathFrom(workspaceDirs, recents, opensOnNone ? "" : fallback, "", undefined);
 }

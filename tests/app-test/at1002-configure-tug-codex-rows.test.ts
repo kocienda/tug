@@ -9,13 +9,15 @@
  *      "Signed in with ChatGPT", the account's email, and Sign Out — no
  *      Continue with ChatGPT.
  *   2. With no credential file the same round trip offers the sign-in, and
- *      its button reads exactly "Continue with ChatGPT" ([B23]).
- *   3. With no `codex` found, the install row offers the README's commands as
- *      text to run and a Recheck — never an Install button, because Tug does
- *      not install Codex ([B14]). tugcast finds `codex` on `PATH` and then in
- *      Homebrew's two prefixes, so a harness `PATH` cannot hide one this
+ *      its button reads exactly "Continue with ChatGPT", case included
+ *      ([B23]).
+ *   3. With no `codex` found, the install row shows the one command tugcast
+ *      chose, with Copy and Recheck beside it — never an Install button,
+ *      because Tug does not install Codex ([B14]) — and the two account rows
+ *      are dimmed and offer nothing. Copy says when it has copied. tugcast
+ *      looks for `codex` past `PATH`, so a harness `PATH` cannot hide one this
  *      machine has; the `codex_version_result` a machine without one gets is
- *      dispatched in the overlay page after the real probe has landed.
+ *      given in the overlay page in the real probe's place.
  *   4. The optional rows never take Return's home: their buttons carry no
  *      persistent default ring.
  *
@@ -27,13 +29,15 @@
  *
  * @covers tugdeck/src/components/chrome/configure-tug.tsx
  * @covers tugdeck/src/components/chrome/codex-setup-rows.tsx
+ * @covers tugdeck/src/components/chrome/setup-command.tsx
+ * @covers tugdeck/src/components/chrome/setup-command.css
  * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  * @covers tugdeck/src/lib/openai-auth-store.ts
  * @covers tugrust/crates/tugcast/src/feeds/openai_auth.rs
  */
 
 import { describe, expect, test } from "bun:test";
-import { launchTugApp, note, type App } from "./_harness";
+import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { overlayPage, overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -49,7 +53,12 @@ const SIGNIN_SECONDARY = `${SIGNIN_ROW} [data-testid="codex-signin-secondary"]`;
 const INSTALL_ROW = `${SETUP} .configure-tug-step[data-step-key="codex-install"]`;
 const INSTALL_LABEL = `${INSTALL_ROW} .tug-step-row-label`;
 const INSTALL_CTA = `${INSTALL_ROW} [data-testid="codex-install-cta"]`;
-const INSTALL_COMMANDS = `${INSTALL_ROW} [data-testid="codex-install-command"]`;
+const INSTALL_COMMAND = `${INSTALL_ROW} [data-testid="codex-install-command"]`;
+const INSTALL_COPY = `${INSTALL_ROW} [data-slot="setup-command-copy"]`;
+const INSTALL_RECHECK = `${INSTALL_ROW} [data-testid="codex-install-recheck"]`;
+const KEY_ROW = `${SETUP} .configure-tug-step[data-step-key="codex-key"]`;
+
+const INSTALLER = "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
 
 /** A ChatGPT sign-in with the plan scope, as tugopenai's file store keeps it. */
 const SIGNED_IN = {
@@ -111,15 +120,22 @@ async function openWizard(app: App, suffix: string) {
   await overlayReady(app);
   await app.evalJS<null>(`(window.__tug.dispatchControlAction("configure-tug", {}), null)`);
   await overlay.waitForCondition<boolean>(present(SIGNIN_ROW), { timeoutMs: 8000 });
-  // The row starts on "Checking…" and settles when `openai_auth_result` lands.
+  // The account rows are dimmed without a codex, so this machine has one; the
+  // sign-in row then settles when the real `openai_auth_result` lands.
+  await codexIs(overlay, "0.179.0", null);
   await overlay.waitForCondition<boolean>(
-    `(function () {
-      var row = document.querySelector(${JSON.stringify(SIGNIN_ROW)});
-      return row !== null && row.getAttribute("data-state") !== "busy";
-    })()`,
+    `["active", "done"].indexOf(document.querySelector(${JSON.stringify(SIGNIN_ROW)}).getAttribute("data-state")) !== -1`,
     { timeoutMs: 15_000 },
   );
   return overlay;
+}
+
+/** Answer the version check as a machine with this `codex` would, in the real probe's place. */
+async function codexIs(overlay: BodyApp, installed: string | null, command: string | null): Promise<void> {
+  const payload = { installed, floor: "0.166.0", latest: "0.179.0", path: null, command };
+  await overlay.evalJS<null>(
+    `(window.tugdeck.lab.answer("codex_version_result", ${JSON.stringify(payload)}), null)`,
+  );
 }
 
 describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
@@ -149,7 +165,7 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
   );
 
   test(
-    "no sign-in offers Continue with ChatGPT; no codex offers the commands",
+    "no sign-in offers Continue with ChatGPT; no codex shows the one command and dims the accounts",
     async () => {
       const app = await launchTugApp({ testName: `${SID}-signed-out` });
       try {
@@ -164,28 +180,40 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
         expect(cta.trim(), "the button is exactly OpenAI's").toBe("Continue with ChatGPT");
         expect(ringed, "an optional row is never Return's home").toBe(false);
 
-        // Let the real version probe land first, or it overwrites the frame.
-        await overlay.waitForCondition<boolean>(
-          `(function () {
-            var row = document.querySelector(${JSON.stringify(INSTALL_ROW)});
-            return row !== null && row.getAttribute("data-state") !== "busy";
-          })()`,
-          { timeoutMs: 15_000 },
+        const drawnCase = await overlay.evalJS<string>(
+          `getComputedStyle(document.querySelector(${JSON.stringify(SIGNIN_CTA)})).textTransform`,
         );
-        await overlay.evalJS<null>(
-          `(window.tugdeck.lab.dispatch("codex_version_result", { installed: null, floor: "0.166.0", latest: "0.179.0", path: null }), null)`,
-        );
+        expect(drawnCase, "OpenAI's case is kept").toBe("none");
+
+        await codexIs(overlay, null, INSTALLER);
         await overlay.waitForCondition<boolean>(
           `${text(INSTALL_LABEL)} === "Install OpenAI Codex"`,
           { timeoutMs: 5000 },
         );
         const commands = await overlay.evalJS<string[]>(
-          `Array.from(document.querySelectorAll(${JSON.stringify(INSTALL_COMMANDS)})).map(function (n) { return n.textContent; })`,
+          `Array.from(document.querySelectorAll(${JSON.stringify(INSTALL_COMMAND)})).map(function (n) { return n.textContent; })`,
         );
-        const installCta = await overlay.evalJS<string>(text(INSTALL_CTA));
-        note(`at1002 install row: ${JSON.stringify({ commands, installCta })}`);
-        expect(commands).toEqual(["brew install --cask codex", "npm install -g @openai/codex"]);
-        expect(installCta.trim(), "Tug offers a recheck, never an install").toBe("Recheck");
+        const recheck = await overlay.evalJS<string>(text(INSTALL_RECHECK));
+        const accounts = await overlay.evalJS<{ state: string; buttons: number }[]>(
+          `[${JSON.stringify(SIGNIN_ROW)}, ${JSON.stringify(KEY_ROW)}].map(function (selector) {
+            var row = document.querySelector(selector);
+            return { state: row.getAttribute("data-state"), buttons: row.querySelectorAll("button, input").length };
+          })`,
+        );
+        note(`at1002 install row: ${JSON.stringify({ commands, recheck, accounts })}`);
+        expect(commands, "one command, never a choice of several").toEqual([INSTALLER]);
+        expect(recheck.trim(), "Tug offers a recheck").toBe("Recheck");
+        expect(await overlay.evalJS<boolean>(present(INSTALL_CTA)), "never an install").toBe(false);
+        expect(accounts).toEqual([
+          { state: "pending", buttons: 0 },
+          { state: "pending", buttons: 0 },
+        ]);
+
+        await overlay.nativeClickAtElement(INSTALL_COPY);
+        await overlay.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(INSTALL_COPY)}).getAttribute("data-tug-confirming") === "true"`,
+          { timeoutMs: 5000 },
+        );
       } catch (err) {
         process.stderr.write(`\n[${SID}-signed-out] log tail:\n${app.tailLog(200)}\n`);
         throw err;

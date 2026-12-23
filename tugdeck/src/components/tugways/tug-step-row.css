@@ -10,9 +10,10 @@
  * work is in flight puts it in the `edge` slot, which is absolutely positioned
  * chrome on the plinth and costs no height — and an app-test that
  * walks every stage measuring each row against the panel as it opened is what
- * defends the discipline. A host whose row legitimately stacks a
- * control under its detail line raises `--tugx-step-row-h` on that row and
- * holds the taller value across every state that row can be in.
+ * defends the discipline. A host whose rows stack a control under their detail
+ * line, or say a longer thing in one state than in another, sets
+ * `--tugx-step-row-pad` instead: its rows grow with what they hold and keep
+ * their margins.
  */
 
 /* Knobs — the tokens this component offers a host to set; any other library
@@ -93,8 +94,8 @@
 
 /* The slot below the detail line, occupied by content instead of text. It
  * STACKS — a row carrying both is taller than one carrying neither — so a host
- * that uses it raises `--tugx-step-row-h` on that row to pay for the line. A
- * progress indicator does not belong here; it belongs in `edge`. */
+ * that uses it sets `--tugx-step-row-pad`, and the grown row keeps its margins.
+ * A progress indicator does not belong here; it belongs in `edge`. */
 .tug-step-row-body {
   padding-left: calc(var(--tugx-step-row-dot) + var(--tugx-step-row-headline-gap));
   min-height: calc(13px * 1.45);

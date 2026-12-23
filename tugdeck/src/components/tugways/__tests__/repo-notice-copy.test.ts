@@ -1,5 +1,5 @@
 /**
- * Pure-logic coverage for the repo notice's copy, both kinds. Every machine
+ * Pure-logic coverage for the repo notice's copy, every reading. Every machine
  * that runs this corpus has git, so none of the no-git readings can be
  * produced by probing the host — they are pinned here instead.
  */
@@ -10,6 +10,7 @@ import {
   noGitNoticeCopy,
   COMMAND_LINE_TOOLS_SIZE,
   NON_REPO_NOTICE_COPY,
+  projectsFolderNoticeCopy,
 } from "../cards/repo-notice-copy";
 
 const NO_GIT = {
@@ -80,5 +81,15 @@ describe("the non-repo notice", () => {
     expect(NON_REPO_NOTICE_COPY.title).toBe("Not a git repository.");
     expect(NON_REPO_NOTICE_COPY.action).toBe("Initialize");
     expect(NON_REPO_NOTICE_COPY.turnGateHint).toBe("Unavailable while a turn is running");
+  });
+});
+
+describe("the notice where projects live", () => {
+  test("says whether the folder holds repositories, and offers Choose Session either way", () => {
+    const holds = projectsFolderNoticeCopy({ repositories: [{}] });
+    const empty = projectsFolderNoticeCopy({ repositories: [] });
+    expect(holds.title).toBe("This folder holds repositories.");
+    expect(empty.title).toBe("This folder is for projects.");
+    for (const copy of [holds, empty]) expect(copy.action).toBe("Choose Session");
   });
 });

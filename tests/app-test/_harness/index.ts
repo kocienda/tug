@@ -2612,10 +2612,11 @@ export class BodyApp implements HarnessCaller {
  * Wait until the window's first-responder page reports `document.hasFocus()`.
  * Only that page can: the shell's when the shell holds the keyboard, a body's
  * when the restored deck gave a body view the keyboard. So the shell is read
- * first, then every bound body, until one says yes or `timeoutMs` passes.
+ * first, then every bound body, until one says yes or `timeoutMs` passes. With
+ * setup kept live (`overlay`), the overlay page may hold it from the start.
  * Harness lifecycle timing, like the rest of the launch ([D12] note below).
  */
-async function waitForFocusedPage(rpc: RpcClient, timeoutMs: number): Promise<void> {
+async function waitForFocusedPage(rpc: RpcClient, timeoutMs: number, overlay: boolean): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   const focused = async (card?: string): Promise<boolean> => {
     try {
@@ -2628,6 +2629,7 @@ async function waitForFocusedPage(rpc: RpcClient, timeoutMs: number): Promise<vo
   };
   for (;;) {
     if (await focused()) return;
+    if (overlay && (await focused("deck-overlay"))) return;
     let listed: Array<{ cardId: string | null; state: string }> = [];
     try {
       listed = await rpc.call<Array<{ cardId: string | null; state: string }>>({ method: "bodies" } as Parameters<RpcClient["call"]>[0]);
@@ -2931,7 +2933,7 @@ export async function launchTugApp(
   // body view the keyboard, since only the first responder's page can.
   if (resolved.env.TUGAPP_NATIVE_EVENT_MODE === "pid" && !resolved.skipInterfaceSettle) {
     try {
-      await waitForFocusedPage(rpc, PID_FOCUS_SETTLE_TIMEOUT_MS);
+      await waitForFocusedPage(rpc, PID_FOCUS_SETTLE_TIMEOUT_MS, opts.keepSetup === true);
     } catch (err) {
       if (hostPid > 0) {
         try { processKillNative(hostPid, "SIGKILL"); } catch { /* already dead */ }

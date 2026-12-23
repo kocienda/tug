@@ -27,8 +27,8 @@
  * ## Why it measures rather than inspects
  *
  * A static check could refuse the two slots on one row, and it would be wrong:
- * ConfigureTug's file-chooser row legitimately has both and pays for the line by
- * raising `--tugx-step-row-h` on itself. What a static check cannot see at all is
+ * ConfigureTug's file-chooser row legitimately has both, and its rows are padded
+ * and grow with what they hold. What a static check cannot see at all is
  * the case that has nothing to do with slots — a detail line that grows a word
  * longer and wraps at some width, which is a second line arriving by a route no
  * lint is watching. Measuring the rendered box catches the class; reading the

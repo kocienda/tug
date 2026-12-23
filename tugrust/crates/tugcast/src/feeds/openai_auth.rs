@@ -7,9 +7,10 @@
 //! listener while the user is in the browser), so every function here that
 //! is not `async` is meant for `tokio::task::spawn_blocking`.
 //!
-//! Codex is installed by the user and never bundled. It is found the way
-//! `claude` is, asked its version, and held to the floor in
-//! `capabilities-codex/FLOOR`.
+//! Codex is installed by the user and never bundled. It is found where
+//! `tugcore::host_tools` looks for any tool the user installs, asked its
+//! version, and held to the floor in `capabilities-codex/FLOOR`. When it is
+//! missing or too old, the deck is given the one command that suits this Mac.
 //!
 //! Nothing here logs a token or a key, and no value that leaves this module
 //! for the deck carries one: of a key, a surface is told the last four
@@ -26,6 +27,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::watch;
+use tugcore::host_tools;
 use tugcore::instance::Paths;
 use tugopenai::{Account, AccountCredential, SignInCancel, SignInOptions, SignInPrompt};
 use tugopenai_core::stream::Model;
@@ -678,28 +680,61 @@ pub async fn spawn_credential() -> Result<OpenaiCredential, Readiness> {
 // Codex
 // ---------------------------------------------------------------------------
 
-fn codex_in(path: Option<OsString>, fallbacks: &[&Path]) -> Option<PathBuf> {
-    if let Some(path) = path {
-        for dir in std::env::split_paths(&path) {
-            let candidate = dir.join("codex");
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    fallbacks
-        .iter()
-        .map(|dir| dir.join("codex"))
-        .find(|candidate| candidate.is_file())
+/// Where `codex` is, when it is anywhere Tug looks: `PATH`, then
+/// `~/.local/bin`, then Homebrew's two prefixes. A GUI launch's `PATH` is
+/// launchd's, which holds none of them.
+pub fn codex_path() -> Option<PathBuf> {
+    host_tools::tool_executable("codex")
 }
 
-/// Where `codex` is, when it is anywhere Tug looks: `PATH`, then Homebrew's
-/// two prefixes. A GUI launch's `PATH` is launchd's, which holds neither.
-pub fn codex_path() -> Option<PathBuf> {
-    codex_in(
-        std::env::var_os("PATH"),
-        &[Path::new("/opt/homebrew/bin"), Path::new("/usr/local/bin")],
-    )
+/// OpenAI's own installer, which needs nothing else on the Mac. It puts
+/// `codex` in `~/.local/bin`, and run again it updates it.
+const CODEX_INSTALLER: &str = "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
+const CODEX_BREW_INSTALL: &str = "brew install --cask codex";
+
+/// The command that updates the `codex` at `followed`, its symlinks followed,
+/// by the way it was installed: a second copy installed another way could lose
+/// to this one on `PATH`, and nothing would have changed.
+fn codex_update_command(followed: &Path) -> &'static str {
+    let parts: Vec<_> = followed.iter().collect();
+    let has = |name: &str| parts.iter().any(|part| *part == name);
+    let in_brew = |cellar: &str| {
+        parts
+            .windows(2)
+            .any(|pair| pair[0] == cellar && pair[1] == "codex")
+    };
+    if in_brew("Caskroom") {
+        "brew upgrade --cask codex"
+    } else if in_brew("Cellar") {
+        "brew upgrade codex"
+    } else if has(".bun") {
+        "bun install -g @openai/codex@latest"
+    } else if has("node_modules") {
+        "npm install -g @openai/codex@latest"
+    } else {
+        CODEX_INSTALLER
+    }
+}
+
+/// The one command to show for `codex`, run by the user in a terminal and
+/// never by Tug: the install that suits this Mac when there is none, the
+/// update for the one that is here when it is too old or does not answer, and
+/// nothing when it is fine. `followed` is where it is, its symlinks followed.
+pub fn codex_command(
+    version: &CodexVersion,
+    followed: Option<&Path>,
+    homebrew: bool,
+) -> Option<&'static str> {
+    if let CodexVersion::Installed(installed) = version
+        && !below_floor(installed)
+    {
+        return None;
+    }
+    Some(match followed {
+        Some(followed) => codex_update_command(followed),
+        None if homebrew => CODEX_BREW_INSTALL,
+        None => CODEX_INSTALLER,
+    })
 }
 
 /// The `codex` to run: its resolved path, else the bare name, which fails
@@ -751,6 +786,15 @@ fn version_triple(version: &str) -> Option<(u64, u64, u64)> {
     Some((major, minor, patch))
 }
 
+/// Whether `installed` is older than Tug runs against. A version that cannot
+/// be read as numbers is not held against it.
+fn below_floor(installed: &str) -> bool {
+    matches!(
+        (version_triple(installed), version_triple(CODEX_FLOOR)),
+        (Some(have), Some(floor)) if have < floor
+    )
+}
+
 /// Whether a Codex session can start, from what the version probe and the
 /// store answered. An install problem is told before an account one, since
 /// signing in does not help a machine with no Codex. An account that is held
@@ -758,18 +802,13 @@ fn version_triple(version: &str) -> Option<(u64, u64, u64)> {
 pub fn readiness_from(version: &CodexVersion, auth: &AuthStatus) -> Readiness {
     match version {
         CodexVersion::Missing => return Readiness::Missing,
-        CodexVersion::Installed(installed) => {
-            match (version_triple(installed), version_triple(CODEX_FLOOR)) {
-                (Some(have), Some(floor)) if have < floor => {
-                    return Readiness::BelowFloor {
-                        installed: installed.clone(),
-                        floor: CODEX_FLOOR.to_string(),
-                    };
-                }
-                _ => {}
-            }
+        CodexVersion::Installed(installed) if below_floor(installed) => {
+            return Readiness::BelowFloor {
+                installed: installed.clone(),
+                floor: CODEX_FLOOR.to_string(),
+            };
         }
-        CodexVersion::Unreadable => {}
+        CodexVersion::Installed(_) | CodexVersion::Unreadable => {}
     }
     match (auth.signed_in, auth.account) {
         (None, _) => Readiness::Unknown,
@@ -793,8 +832,10 @@ pub async fn codex_readiness() -> Readiness {
     readiness_from(&version, &auth)
 }
 
-/// The `codex_version_result` body.
-pub fn version_result_body(version: &CodexVersion, path: Option<&Path>) -> Value {
+/// The `codex_version_result` body: what `codex` is here, beside the command
+/// that installs or updates it when it has to be.
+pub fn version_result_body(version: &CodexVersion, path: Option<&Path>, homebrew: bool) -> Value {
+    let followed = path.map(host_tools::follow_links);
     json!({
         "action": "codex_version_result",
         "installed": match version {
@@ -804,6 +845,7 @@ pub fn version_result_body(version: &CodexVersion, path: Option<&Path>) -> Value
         "floor": CODEX_FLOOR,
         "latest": CODEX_LATEST,
         "path": path.map(|p| p.to_string_lossy().into_owned()),
+        "command": codex_command(version, followed.as_deref(), homebrew),
     })
 }
 
@@ -1130,21 +1172,74 @@ mod tests {
     }
 
     #[test]
-    fn openai_codex_is_found_on_the_path_before_the_fallbacks() {
-        let on_path = tempfile::tempdir().unwrap();
-        let fallback = tempfile::tempdir().unwrap();
-        std::fs::write(fallback.path().join("codex"), "").unwrap();
-        let path = Some(on_path.path().as_os_str().to_owned());
+    fn openai_codex_install_names_homebrew_only_to_a_mac_that_has_it() {
+        let missing = CodexVersion::Missing;
         assert_eq!(
-            codex_in(path.clone(), &[fallback.path()]),
-            Some(fallback.path().join("codex"))
+            codex_command(&missing, None, true),
+            Some("brew install --cask codex")
         );
-        std::fs::write(on_path.path().join("codex"), "").unwrap();
         assert_eq!(
-            codex_in(path, &[fallback.path()]),
-            Some(on_path.path().join("codex"))
+            codex_command(&missing, None, false),
+            Some("curl -fsSL https://chatgpt.com/codex/install.sh | sh")
         );
-        assert_eq!(codex_in(None, &[]), None);
+    }
+
+    #[test]
+    fn openai_an_old_codex_is_updated_the_way_it_was_installed() {
+        let old = installed("0.150.0");
+        for (followed, command) in [
+            (
+                "/opt/homebrew/Caskroom/codex/0.150.0/bin/codex",
+                "brew upgrade --cask codex",
+            ),
+            (
+                "/usr/local/Cellar/codex/0.150.0/bin/codex",
+                "brew upgrade codex",
+            ),
+            // npm's prefix is Homebrew's when its node is, and is npm's still.
+            (
+                "/opt/homebrew/lib/node_modules/@openai/codex/bin/codex.js",
+                "npm install -g @openai/codex@latest",
+            ),
+            (
+                "/Users/a/.bun/install/global/node_modules/@openai/codex/bin/codex.js",
+                "bun install -g @openai/codex@latest",
+            ),
+            (
+                "/Users/a/.codex/packages/standalone/releases/0.150.0/bin/codex",
+                CODEX_INSTALLER,
+            ),
+        ] {
+            for homebrew in [true, false] {
+                assert_eq!(
+                    codex_command(&old, Some(Path::new(followed)), homebrew),
+                    Some(command),
+                    "{followed}"
+                );
+            }
+        }
+        let cask = Path::new("/opt/homebrew/Caskroom/codex/0.179.0/bin/codex");
+        assert_eq!(codex_command(&installed("0.179.0"), Some(cask), true), None);
+        // One that is here and does not answer is put right the same way.
+        assert_eq!(
+            codex_command(&CodexVersion::Unreadable, Some(cask), true),
+            Some("brew upgrade --cask codex")
+        );
+    }
+
+    #[test]
+    fn openai_the_version_answer_reads_the_install_through_its_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("lib/node_modules/@openai/codex/bin");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("codex.js"), "").unwrap();
+        let link = dir.path().join("codex");
+        std::os::unix::fs::symlink(real.join("codex.js"), &link).unwrap();
+        let body = version_result_body(&installed("0.150.0"), Some(&link), true);
+        assert_eq!(body["path"], link.to_string_lossy().as_ref());
+        assert_eq!(body["command"], "npm install -g @openai/codex@latest");
+        let current = version_result_body(&installed("0.179.0"), Some(&link), true);
+        assert_eq!(current["command"], Value::Null);
     }
 
     #[test]

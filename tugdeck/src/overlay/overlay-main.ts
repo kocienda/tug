@@ -236,9 +236,14 @@ follow(deckFacts, (facts) => {
   // ⌘Q over a modal standing here: the request goes to the host, which asks the
   // shell, so a wizard holding the app can still be quit.
   registerAction("quit-application", () => requestQuit());
+  // The actions a test has answered itself (`lab.answer`, below): empty in a
+  // build that has no lab.
+  const answeredByTest = new Set<unknown>();
   connection.onFrame(FeedId.CONTROL, (payload) => {
     try {
-      dispatchAction(JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>);
+      const frame = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
+      if (answeredByTest.has(frame.action)) return;
+      dispatchAction(frame);
     } catch (error) {
       console.error("overlay: failed to parse a Control frame", error);
     }
@@ -262,12 +267,19 @@ follow(deckFacts, (facts) => {
 
   // The shell's `lab.dispatch`, in this page, in dev and test builds: a test
   // injects a setup frame where the wizard reads it, as tugcast's broadcast
-  // reaches it here.
+  // reaches it here. `lab.answer` is a frame that stands: every page asks its
+  // own probes as it connects and tugcast tells every page the answer, so a
+  // real one can land at any time after an injected one and undo it. From an
+  // `answer` on, tugcast's frames of that action are not heard here.
   if (import.meta.env.DEV || window.__tugTestMode === true) {
     window.tugdeck = {
       ...tugdeckPageCalls(),
       lab: {
         dispatch: (action: string, payload?: Record<string, unknown>) => dispatchAction({ ...payload, action }),
+        answer: (action: string, payload?: Record<string, unknown>) => {
+          answeredByTest.add(action);
+          dispatchAction({ ...payload, action });
+        },
       },
     } as unknown as typeof window.tugdeck;
   }

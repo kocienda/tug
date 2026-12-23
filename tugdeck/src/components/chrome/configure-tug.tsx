@@ -13,8 +13,8 @@
  *      shells out to `git` everywhere and ships none of its own (git is
  *      GPLv2-only and Tug takes on no GPL obligations), so the row reads
  *      {@link hostToolsStore} and offers Apple's Command Line Tools — about
- *      3 GB, said out loud — where the machine has no usable git. **Skip for
- *      now** persists under `dev.tugapp.app` and the row does not return;
+ *      3 GB, said out loud — where the machine has no usable git. **Skip**
+ *      persists under `dev.tugapp.app` and the row does not return;
  *      the Changes and History shades and the `tugtool arc` verbs carry the
  *      same offer, which is what makes the skip a deferral rather than a dead
  *      end. The probe order behind it is load-bearing and must not be
@@ -22,7 +22,7 @@
  *      `tugcore::host_tools`.
  *   1. Claude Code — Tug-managed install + recheck, then the version it landed
  *      against the newest release on the `latest` channel, with an Update offer when it's
- *      behind. Below {@link MIN_CLAUDE_CODE_VERSION} the offer becomes the
+ *      behind. Below `MIN_CLAUDE_CODE_VERSION` the offer becomes the
  *      step: the wizard claims the app, the rows after it hold, and the user
  *      updates to continue. The updater IS the installer (it always lands
  *      the newest build on `latest`, the version the row names), so both
@@ -36,26 +36,41 @@
  *      would be nothing behind it.
  *   2. Logged in to Claude — browser OAuth shell-out.
  *   3. Choose a default project directory — a path chooser prefilled with
- *      `~/tug`. Confirming creates the directory and writes it to tugbank as
- *      the app-wide default project directory.
- *   4. Start a session — pops the first Session card. First-run only:
- *      a set-up user whose deck goes empty mid-life is left alone with it.
+ *      `~/tug`, which says what the folder is and asks when looking can't tell
+ *      (`project-dir-row.tsx`). Confirming creates the directory and writes it
+ *      to tugbank as the app-wide default project directory.
+ *   4. Start a session — opens the first Session card in that folder when it
+ *      is one project, and on Choose Session when projects live there.
+ *      First-run only: a set-up user whose deck goes empty mid-life is left
+ *      alone with it.
  *
- * Last stands the optional OpenAI Codex section (`codex-setup-rows.tsx`): an
- * install row offering the README's commands as text to run, a "Continue
- * with ChatGPT" sign-in row ([B14], [B23]), and an API-key row. Its buttons are outlined and never
- * Return's home, and nothing in `required` reads it, so a user who skips it is
- * not held back. It goes at the end rather than after Claude's sign-in so the
- * first row waiting on the user is always a required one — the row that wears
- * the ring — and an optional offer never reads as the step the wizard is on.
+ * Last stand the optional OpenAI Codex rows (`codex-setup-rows.tsx`): an
+ * install row showing the one command that suits this Mac, a "Continue with
+ * ChatGPT" sign-in row ([B14], [B23]), and an API-key row. This is the one
+ * place Codex is set up; Settings has a button that opens it. The buttons are
+ * outlined and never Return's home, and nothing in `required` reads the rows,
+ * so a user who skips them is not held back. They go at the end rather than
+ * after Claude's sign-in so the first row waiting on the user is always a
+ * required one — the row that wears the ring — and an optional offer never
+ * reads as the step the wizard is on.
  *
  * A logged-out revisit of an app that is already configured (the Log Out
  * gesture, or a relaunch with the login revoked) shows only steps 1 and 2:
  * steps 3 and 4 belong to the first run, which already happened, so
  * re-presenting them would be two rows the user cannot act on. A genuine first
- * run still gets the whole checklist — and its directory step says out loud
- * that the choice can be changed later in Settings → General, so it never
- * reads as ask-once-live-with-forever.
+ * run still gets the whole checklist.
+ *
+ * After every other row a fold headed "GitHub, for Lookout" holds two more,
+ * from `gh-setup-rows.tsx`. It is closed on every visit and nothing waits on
+ * it. `gh` is asked about when the wizard opens and on Recheck, never on a
+ * timer; GitHub is asked `gh`'s newest version only while the fold is open and
+ * the install command needs it.
+ *
+ * What a row says and where its controls go follow one rule. A detail is a few
+ * words, or is not there; a button is one word or two and never narrates work,
+ * which the bar and the detail do; a failure's detail is its reason alone.
+ * Every button stands on the row's trailing edge, except the one beside a
+ * field or a command, which take the row's second line together.
  *
  * The projects-folder step gates the one below it: where projects live decides
  * what Open Quickly and the session picker reach for, so that answer is settled
@@ -84,7 +99,7 @@
  *   - install failed → `authStore.installError` → an error row + Retry;
  *   - sign-in cancelled / browser never returned → `authStore.signInFailed`
  *     (set when an attempt resolves still-logged-out, or by the local timeout)
- *     → an error row + Try Again;
+ *     → an error row + Retry;
  *   - transport down mid-setup → `transportStateStore` → a calm "Reconnecting…"
  *     body (only swaps an already-open wizard; never pops setup on a set-up
  *     user — the app-wide reconnect banner owns that);
@@ -117,18 +132,12 @@ import {
   readSetupSeen,
   readSetupSuppressed,
   putSetupSeen,
-  putDefaultProjectPath,
   putHostToolsSkipped,
   HOST_TOOLS_SKIP_DOMAIN,
   HOST_TOOLS_SKIP_KEY,
-  DEFAULT_PROJECT_PATH_DOMAIN,
-  DEFAULT_PROJECT_PATH_KEY,
-  DEFAULT_PROJECT_DIR_LEAF,
 } from "@/settings-api";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
-import { useHostFacts } from "@/lib/host-facts-store";
-import { makeDirectory } from "@/lib/fs-mkdir";
-import type { TaggedValue } from "@/lib/tugbank-client";
+import { folderStore, holdsProjects } from "@/lib/folder-store";
 import {
   useConfigureTugOnDemand,
   closeConfigureTugOnDemand,
@@ -146,6 +155,7 @@ import {
   useClaudeVersion,
 } from "@/lib/claude-version-store";
 import { hostToolsStore, useHostTools } from "@/lib/host-tools-store";
+import { ghSetupStore, ghVersionWanted, useGhSetup } from "@/lib/gh-setup-store";
 import { useNetworkPath } from "@/lib/network-path-store";
 import { formatBytes } from "@/lib/transfer-rate";
 import {
@@ -155,7 +165,6 @@ import {
   claudeTooOldCopy,
   claudeTooOldOfflineCopy,
   isClaudeBelowMinimum,
-  MIN_CLAUDE_CODE_VERSION,
   isLoginOnlyWizard,
   hostToolsCopy,
   returnHomeStepKey,
@@ -164,12 +173,13 @@ import {
   deriveConfigureTugRequired,
   deriveFirstRunComplete,
   shellAuthVarsCopy,
+  CHATGPT_SIGN_IN_LABEL,
   CONFIGURE_TUG_PROBE_DEADLINE_MS,
+  GITHUB_FOLD_LABEL,
 } from "./configure-tug-copy";
 import { TugPushButton } from "../tugways/tug-push-button";
 import { TugIconButton } from "../tugways/tug-icon-button";
 import { TugPopover, TugPopoverContent, TugPopoverTrigger } from "../tugways/tug-popover";
-import { TugFileChooser, useFileChooserHost } from "../tugways/tug-file-chooser";
 import { type TugStepRowState } from "../tugways/tug-step-row";
 import { TugWizard, TugWizardStepCheck, type TugWizardStep } from "../tugways/tug-wizard";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
@@ -177,7 +187,9 @@ import {
   ClaudeDownloadBar,
   ClaudeDownloadDetail,
 } from "./claude-download-progress";
-import { codexRowTrailing, useCodexSetupRows } from "./codex-setup-rows";
+import { useCodexSetupRows } from "./codex-setup-rows";
+import { useGhSetupRows } from "./gh-setup-rows";
+import { useProjectDirRow } from "./project-dir-row";
 import "./configure-tug.css";
 
 // TEMP dev affordance (dev builds only): flip to a state to force the wizard
@@ -196,14 +208,6 @@ type StepStatus = TugStepRowState;
  */
 const SIGN_IN_TIMEOUT_MS = 600_000;
 
-/** Read the explicit default project path out of a tugbank entry. */
-function parseProjectPath(entry: TaggedValue | undefined): string {
-  if (entry && entry.kind === "string" && typeof entry.value === "string") {
-    return entry.value;
-  }
-  return "";
-}
-
 /**
  * What a stopped download is holding, said on the paused row.
  *
@@ -221,8 +225,8 @@ function ClaudeHeldBytes(): ReactElement {
       const { receivedBytes, expectedBytes } = authStore.getSnapshot();
       el.textContent =
         expectedBytes > 0
-          ? `Paused at ${formatBytes(receivedBytes)} of ${formatBytes(expectedBytes)} — Resume picks up where it stopped.`
-          : "Paused. Resume picks up where it stopped.";
+          ? `Paused at ${formatBytes(receivedBytes)} of ${formatBytes(expectedBytes)}`
+          : "Paused";
     };
     paint();
     return authStore.subscribe(paint);
@@ -271,6 +275,12 @@ function InfoButton({
   );
 }
 
+/** A quiet button on a row's trailing edge, before its answer or its check. */
+interface QuietCta {
+  label: string;
+  onClick: () => void;
+}
+
 /**
  * One wizard step: ConfigureTug's own trailing slot composed for the wizard's
  * row — the CTA pair, or the green check on a settled step. The plinth, the
@@ -283,10 +293,10 @@ function wizardStep({
   detail,
   body,
   cta,
-  secondaryCta,
+  secondaryCtas,
   edge,
   returnHome,
-  trailingOverride,
+  optional,
 }: {
   stepKey: string;
   status: StepStatus;
@@ -304,43 +314,52 @@ function wizardStep({
      */
     pressWhileBusy?: boolean;
   };
-  secondaryCta?: { label: string; onClick: () => void };
+  secondaryCtas?: readonly QuietCta[];
   /** This row's button is Return's home and wears the double ring. */
   returnHome: boolean;
   /** The strip along the plinth's bottom — the download's bar. Costs no height. */
   edge?: ReactNode;
-  /** A row that draws its own trailing slot (the optional Codex rows). */
-  trailingOverride?: ReactNode;
+  /** Setup does not wait on this row, so its offer is never the filled one. */
+  optional?: boolean;
 }): TugWizardStep {
-  const secondary = secondaryCta && (
-    <TugPushButton size="sm" emphasis="ghost" onClick={secondaryCta.onClick}>
-      {secondaryCta.label}
+  const secondary = secondaryCtas?.map(({ label: words, onClick }) => (
+    <TugPushButton
+      key={words}
+      size="sm"
+      emphasis="ghost"
+      neverDefaultButton
+      data-testid={`${stepKey}-secondary`}
+      onClick={onClick}
+    >
+      {words}
     </TugPushButton>
-  );
+  ));
   // A settled step normally shows the green check. When it carries a CTA
   // anyway — the installed-but-updatable row — the offer takes the slot: the
   // dot already says "done", and a check next to an Update button would be two
   // answers to the same question. A secondary CTA is not an answer — the
   // logged-in row's Log Out… — so it rides to the left of the check.
   const trailing =
-    trailingOverride !== undefined ? (
-      trailingOverride
-    ) : status === "done" && !cta ? (
+    status === "done" && !cta ? (
       <>
         {secondary}
         {/* `at0440` reads the check by this class. */}
         <TugWizardStepCheck className="configure-tug-step-check" />
       </>
-    ) : cta || secondaryCta ? (
+    ) : cta || secondaryCtas ? (
       <>
         {secondary}
         {cta && (
           <TugPushButton
             size="sm"
-            // A settled row's offer is optional, so it stays quieter than the
-            // filled CTA of the step the user is actually on.
-            emphasis={status === "error" || status === "done" ? "outlined" : "filled"}
+            // An offer setup does not wait on, a settled row's included, stays
+            // quieter than the filled CTA of the step the user is actually on.
+            emphasis={optional || status === "error" || status === "done" ? "outlined" : "filled"}
             role={status === "error" ? "danger" : "action"}
+            // OpenAI's button reads exactly as its guidelines give it, case
+            // included ([B23]); every other one takes the default case.
+            labelCase={cta.label === CHATGPT_SIGN_IN_LABEL ? "plain" : undefined}
+            data-testid={`${stepKey}-cta`}
             disabled={status === "busy" && cta.pressWhileBusy !== true}
             persistentDefaultRing={returnHome}
             neverDefaultButton={!returnHome}
@@ -396,15 +415,6 @@ export function ConfigureTug(): ReactElement {
   // the time this flips.
   const onDemand = useConfigureTugOnDemand();
   const hostTools = useHostTools();
-  // The projects-folder step. The stored path is external state [L02]; the
-  // chooser's in-flight text is a draft that exists only until the user
-  // confirms, and `null` means "showing the resolved default".
-  const storedProjectPath = useTugbankValue(
-    DEFAULT_PROJECT_PATH_DOMAIN,
-    DEFAULT_PROJECT_PATH_KEY,
-    parseProjectPath,
-    "",
-  );
   // The pay-per-token login the user confirmed sessions may run on ([B08]),
   // which the on-demand visit offers to forget.
   const confirmedPaidLogin = useTugbankValue(
@@ -413,25 +423,6 @@ export function ConfigureTug(): ReactElement {
     parseConfirmedIdentity,
     null,
   );
-  const hostFacts = useHostFacts();
-  const resolvedProjectPath =
-    storedProjectPath !== ""
-      ? storedProjectPath
-      : hostFacts?.home
-        ? `${hostFacts.home.replace(/\/+$/, "")}/${DEFAULT_PROJECT_DIR_LEAF}`
-        : "";
-  const [projectPathDraft, setProjectPathDraft] = useState<string | null>(null);
-  const ProjectDirHost = useFileChooserHost({
-    onChange: setProjectPathDraft,
-    onSubmit: () => handleConfirmProjectDir(),
-  });
-  const projectPathValue = projectPathDraft ?? resolvedProjectPath;
-  // Confirmed during this wizard's lifetime — the same latch shape the
-  // local-AI skip uses, so an on-demand revisit can change the answer and
-  // still see the row settle.
-  const [projectDirConfirmed, setProjectDirConfirmed] = useState(false);
-  const [projectDirBusy, setProjectDirBusy] = useState(false);
-  const [projectDirError, setProjectDirError] = useState<string | null>(null);
 
   const forced = import.meta.env.DEV ? SESSION_FORCE_SETUP : false;
   const forcedLoggedIn = forced === "open_session";
@@ -504,16 +495,6 @@ export function ConfigureTug(): ReactElement {
   );
   const [hostToolsSkippedNow, setHostToolsSkippedNow] = useState(false);
   const hostToolsSkipped = hostToolsSkipPersisted || hostToolsSkippedNow;
-
-  // Each on-demand visit starts fresh: the wizard is the gesture for changing
-  // an answer, so nothing latched in a previous visit outlives it.
-  useEffect(() => {
-    if (onDemand) {
-      setProjectDirConfirmed(false);
-      setProjectDirError(null);
-      setProjectPathDraft(null);
-    }
-  }, [onDemand]);
 
   // Sign-in safety net: the CLI's `claude auth login` blocks on its own browser
   // OAuth callback with no backend timeout, so a user who abandons the browser
@@ -630,6 +611,38 @@ export function ConfigureTug(): ReactElement {
   if (open && showingOnDemand !== onDemand) setShowingOnDemand(onDemand);
   const dismissible = showingOnDemand && !required;
 
+  // Where the user's projects live. Always ends up persisted explicitly: the
+  // session picker's seed chain reads the explicit value, so a post-setup user
+  // who never touches Settings still gets their folder rather than falling
+  // through to the launch hint.
+  const projectDir = useProjectDirRow({
+    active: open && effectiveLoggedIn,
+    onDemand,
+    revisiting: showingOnDemand,
+  });
+
+  // The GitHub fold starts closed on every visit. Closed on the way in rather
+  // than on the way out, so the panel keeps its height through the exit fade.
+  const [githubOpen, setGithubOpen] = useState(false);
+  const [visiting, setVisiting] = useState(false);
+  if (open !== visiting) {
+    setVisiting(open);
+    if (open) setGithubOpen(false);
+  }
+
+  // Ask about `gh` as the wizard opens, and again when a lost connection comes
+  // back under it, since the answer it was waiting on went with the wire.
+  const online = transport === "online";
+  useEffect(() => {
+    if (open && online) ghSetupStore.requestCheck(getConnection(), false);
+  }, [open, online]);
+  // With the fold open and no command to show, GitHub is asked for the version
+  // the command needs. The answer, whichever it is, settles the want.
+  const versionWanted = ghVersionWanted(useGhSetup()) && githubOpen && open && online;
+  useEffect(() => {
+    if (versionWanted) ghSetupStore.requestCheck(getConnection(), true);
+  }, [versionWanted]);
+
   // Escape and ⌘. — `cancelDialog`, answered by the panel's `responder`
   // cancel (#173). A wizard the user opened themselves
   // closes, the same act as Done; required setup has no exit, so the press is
@@ -701,35 +714,17 @@ export function ConfigureTug(): ReactElement {
     authStore.setSigningIn(true);
     getConnection()?.sendControlFrame("claude_sign_in");
   };
-  const handleConfirmProjectDir = (): void => {
-    const path = projectPathValue.trim();
-    if (path === "") return;
-    setProjectDirBusy(true);
-    setProjectDirError(null);
-    void makeDirectory(path)
-      .then((created) => (created ? putDefaultProjectPath(path) : null))
-      .then((storedPath) => {
-        setProjectDirBusy(false);
-        // Confirmed means tugbank holds it. A directory we made but couldn't
-        // record is not a setting, and the step must not tick over as if the
-        // choice took.
-        if (storedPath === null) {
-          setProjectDirError(path);
-          return;
-        }
-        setProjectPathDraft(null);
-        setProjectDirConfirmed(true);
-      });
-  };
-  // The wizard already has the answer the picker would ask for — the projects
-  // folder confirmed one row above — so the session starts here rather than in
-  // a "Choose Session" sheet that would make the user say it a second time.
-  // The deck spawns it (`lib/shell-gate-deck.ts`): the `new`-mode frame, with
-  // the card held on the quiet restoring backdrop for the bind round-trip, so
-  // the picker never flashes. Without a path there is nothing to spawn with;
-  // the card still opens and presents its picker, the honest fallback.
-  const handleOpenSession = (): void => {
-    deck.openFirstSession(projectPathValue.trim());
+  // For one project the wizard already has the answer the picker would ask
+  // for — the folder confirmed one row above — so the session starts here
+  // rather than in a "Choose Session" sheet that would make the user say it a
+  // second time. The deck spawns it (`lib/shell-gate-deck.ts`): the `new`-mode
+  // frame, with the card held on the quiet restoring backdrop for the bind
+  // round-trip, so the picker never flashes. Where projects live the folder is
+  // not the answer, so the card opens on its picker, as it does without a path.
+  const handleOpenSession = async (): Promise<void> => {
+    const { path } = projectDir;
+    const folder = projectDir.folder === undefined ? await folderStore.refresh(path) : projectDir.folder;
+    deck.openFirstSession(holdsProjects(folder) ? "" : path);
     setOpenedFirstSession(true);
   };
 
@@ -741,23 +736,18 @@ export function ConfigureTug(): ReactElement {
     status: StepStatus;
     label: string;
     detail?: ReactNode;
-    /** Extra content under the detail line — the project directory's chooser. */
+    /** Extra content under the detail line — a field or a command, and what goes with it. */
     body?: (returnHome: boolean) => ReactElement;
     cta?: { label: string; onClick: () => void; pressWhileBusy?: boolean };
-    /** A quieter alternative to the primary CTA, e.g. declining an offer. */
-    secondaryCta?: { label: string; onClick: () => void };
+    /** Quieter alternatives to the primary CTA, e.g. declining an offer. */
+    secondaryCtas?: readonly QuietCta[];
     /**
      * Chrome along the bottom of the plinth — the download's bar. It goes here
      * rather than in {@link body} because a stacking slot costs the row a line,
      * and a row that grows mid-install moves every step under it.
      */
     edge?: ReactNode;
-    /**
-     * The optional Codex rows draw their own trailing slot — outlined,
-     * plain-case, never Return's home — so they never compete with the step
-     * the wizard is waiting on.
-     */
-    trailing?: ReactNode;
+    /** Setup never waits on this row: its buttons are outlined and never Return's home. */
     optional?: boolean;
   };
 
@@ -799,13 +789,15 @@ export function ConfigureTug(): ReactElement {
       : {}),
     ...(toolsCopy.secondaryCta
       ? {
-          secondaryCta: {
-            label: toolsCopy.secondaryCta,
-            onClick:
-              toolsCopy.secondaryCta === "Recheck"
-                ? handleRecheckHostTools
-                : handleSkipHostTools,
-          },
+          secondaryCtas: [
+            {
+              label: toolsCopy.secondaryCta,
+              onClick:
+                toolsCopy.secondaryCta === "Recheck"
+                  ? handleRecheckHostTools
+                  : handleSkipHostTools,
+            },
+          ],
         }
       : {}),
   };
@@ -837,7 +829,7 @@ export function ConfigureTug(): ReactElement {
         label,
         detail: <ClaudeHeldBytes />,
         cta: { label: "Resume", onClick: handleResumeDownload },
-        secondaryCta: { label: "Cancel", onClick: handleCancelDownload },
+        secondaryCtas: [{ label: "Cancel", onClick: handleCancelDownload }],
       };
     }
     if (installing || verifyingInstall) {
@@ -859,20 +851,20 @@ export function ConfigureTug(): ReactElement {
         // still carries the progress while the sentence stands.
         detail: downloadRestarted ? (
           <span data-testid="configure-tug-restarted">
-            A newer version arrived — starting the download over.
+            Starting over with a newer version
           </span>
         ) : counting ? (
           <ClaudeDownloadDetail testId="configure-tug-progress" />
         ) : (
-          "This can take a moment."
+          "Installing…"
         ),
         edge: <ClaudeDownloadBar testId="configure-tug-bar" />,
         // Pause is only Pause where there are bytes to keep. The script
         // fallback owns its own transfer and the post-download install step
         // is not one, so neither offers it.
-        cta: counting
-          ? { label: "Pause", onClick: handlePauseDownload, pressWhileBusy: true }
-          : { label: "Installing…", onClick: handleInstall },
+        ...(counting
+          ? { cta: { label: "Pause", onClick: handlePauseDownload, pressWhileBusy: true } }
+          : {}),
       };
     }
     if (installError) {
@@ -880,7 +872,7 @@ export function ConfigureTug(): ReactElement {
         key,
         status: "error",
         label: "Install Claude Code",
-        detail: `Install failed: ${installError}`,
+        detail: installError,
         cta: { label: "Retry", onClick: handleInstall },
       };
     }
@@ -889,7 +881,6 @@ export function ConfigureTug(): ReactElement {
         key,
         status: "active",
         label: "Install Claude Code",
-        detail: "It will be installed for you.",
         cta: { label: "Install", onClick: handleInstall },
       };
     }
@@ -898,8 +889,7 @@ export function ConfigureTug(): ReactElement {
         key,
         status: "busy",
         label: "Update Claude Code",
-        detail: latest !== null ? `Installing ${latest}…` : "Installing the update…",
-        cta: { label: "Updating…", onClick: handleUpdate },
+        detail: latest !== null ? `Installing ${latest}…` : "Installing…",
       };
     }
     if (updateError !== null) {
@@ -907,7 +897,7 @@ export function ConfigureTug(): ReactElement {
         key,
         status: "error",
         label: "Update Claude Code",
-        detail: `Update failed: ${updateError}`,
+        detail: updateError,
         cta: { label: "Retry", onClick: handleUpdate },
       };
     }
@@ -953,30 +943,15 @@ export function ConfigureTug(): ReactElement {
   // alert Log Out opens says how to undo it — Logout owns the confirm for a
   // subscription, the `ant` CLI's command (with Copy) for a Console profile,
   // and where a key, token or helper is set for those.
-  const signInWayOut: Partial<Step> = {
-    secondaryCta: { label: "Log Out…", onClick: requestLogout },
-  };
+  const logOutCta: QuietCta = { label: "Log Out…", onClick: requestLogout };
   // A confirmed pay-per-token login is revocable here ([B08]): forgetting it
   // makes the next session ask again before it bills per token.
-  const signInRevoke: Partial<Step> =
+  const signInWayOut: Partial<Step> =
     confirmedPaidLogin === null
-      ? {}
+      ? { secondaryCtas: [logOutCta] }
       : {
-          body: () => (
-            <>
-              <span className="configure-tug-step-note">
-                You allowed this.
-              </span>
-              <TugPushButton
-                size="sm"
-                emphasis="ghost"
-                neverDefaultButton
-                onClick={() => void revokePaidLogin()}
-              >
-                Ask Again
-              </TugPushButton>
-            </>
-          ),
+          body: () => <span className="configure-tug-step-note">You allowed this.</span>,
+          secondaryCtas: [{ label: "Ask Again", onClick: () => void revokePaidLogin() }, logOutCta],
         };
   // The shell's auth variables ([B05]): named on the sign-in row when the user
   // came to look, or when Tug finds no login the shell may well have. The line
@@ -991,14 +966,14 @@ export function ConfigureTug(): ReactElement {
           key: "signin",
           status: "pending",
           label: "Log in to Claude",
-          detail: "After the update.",
+          detail: "After the update",
         }
     : signingIn
       ? {
           key: "signin",
           status: "busy",
           label: "Log in to Claude",
-          cta: { label: "Logging In…", onClick: handleSignIn },
+          detail: "Waiting for the browser…",
         }
       : (probeFailed || loggedOutOffline) && !effectiveLoggedIn
         ? // Two readings, one row. Either Tug could not tell (`probe_failed`)
@@ -1026,7 +1001,7 @@ export function ConfigureTug(): ReactElement {
             // confirm for a subscription; a Console profile's way out is the
             // `ant` CLI's own command, offered to copy; a key, token or helper
             // has no button, and the detail says where it is set.
-            ...(showingOnDemand ? { ...signInWayOut, ...signInRevoke } : {}),
+            ...(showingOnDemand ? signInWayOut : {}),
           }
           : signInFailed
             ? {
@@ -1034,15 +1009,12 @@ export function ConfigureTug(): ReactElement {
               status: "error",
               label: "Log in to Claude",
               detail: "Login didn’t finish.",
-              cta: { label: "Try Again", onClick: handleSignIn },
+              cta: { label: "Retry", onClick: handleSignIn },
             }
             : {
               key: "signin",
               status: "active",
               label: "Log in to Claude",
-              // The shell's line takes the generic one's place: it is the one
-              // thing worth knowing before pressing Log In.
-              ...(showShellNote ? {} : { detail: "Uses your Claude plan." }),
               cta: { label: "Log In", onClick: handleSignIn },
             };
 
@@ -1068,121 +1040,29 @@ export function ConfigureTug(): ReactElement {
           ),
         };
 
-  // Where the user's projects live. Always ends up persisted explicitly: the
-  // session picker's seed chain reads the explicit value, so a post-setup user
-  // who never touches Settings still gets their folder rather than falling
-  // through to the launch hint.
-  const projectDirStep: Step = (() => {
-    const key = "project-dir";
-    if (!effectiveLoggedIn) {
-      return { key, status: "pending", label: "Choose a default project directory" };
-    }
-    // Settled: confirmed just now, or already chosen on a previous run. An
-    // on-demand visit is the gesture for changing it, so it re-opens there.
-    if (projectDirConfirmed || (storedProjectPath !== "" && !showingOnDemand)) {
-      return {
-        key,
-        status: "done",
-        label: "Default project directory",
-        detail: projectDirConfirmed ? projectPathValue : storedProjectPath,
-      };
-    }
-    // The chooser and its confirm button ride the body together on one
-    // full-width line, rather than the button hanging in the row's action
-    // slot. The action slot would take a fixed column out of the row's width,
-    // and the field — the thing this step is actually about — would get what
-    // was left. On its own line it gets the whole row.
-    const chooser = (label: string) => (returnHome: boolean): ReactElement => (
-      <>
-        <ProjectDirHost>
-        <TugFileChooser
-          className="configure-tug-chooser"
-          value={projectPathValue}
-          base={projectPathValue !== "" ? projectPathValue : (hostFacts?.home ?? "/")}
-          kind="directory"
-          size="md"
-          disabled={projectDirBusy}
-          aria-label="Default project directory"
-        />
-        </ProjectDirHost>
-        <TugPushButton
-          size="sm"
-          emphasis={projectDirError !== null ? "outlined" : "filled"}
-          role={projectDirError !== null ? "danger" : "action"}
-          disabled={projectDirBusy}
-          persistentDefaultRing={returnHome}
-          neverDefaultButton={!returnHome}
-          onClick={handleConfirmProjectDir}
-        >
-          {label}
-        </TugPushButton>
-      </>
-    );
-    if (projectDirBusy) {
-      return {
-        key,
-        status: "busy",
-        label: "Choose a default project directory",
-        detail: "Creating the folder…",
-        body: chooser("Creating…"),
-      };
-    }
-    if (projectDirError !== null) {
-      return {
-        key,
-        status: "error",
-        label: "Choose a default project directory",
-        detail: `Couldn't create ${projectDirError}.`,
-        body: chooser("Retry"),
-      };
-    }
-    return {
-      key,
-      status: "active",
-      label: "Choose a default project directory",
-      detail:
-        "New sessions open in this directory by default. You can change it later in Settings → General.",
-      body: chooser("Choose"),
-    };
-  })();
-
+  const projectDirStep: Step = effectiveLoggedIn
+    ? projectDir.row
+    : { key: "project-dir", status: "pending", label: "Choose a default project directory" };
   const projectDirSettled = projectDirStep.status === "done";
 
-  // The optional OpenAI Codex section, last ([B14]) — see the module doc.
-  const codexSteps: Step[] = useCodexSetupRows().map((row) => ({
-    key: row.key,
-    status: row.status,
-    label: row.label,
-    detail: row.detail,
-    trailing: codexRowTrailing(row),
-    optional: true,
-  }));
+  // The optional OpenAI Codex rows, last ([B14]) — see the module doc.
+  const codexSteps: Step[] = useCodexSetupRows().map((row) => ({ ...row, optional: true }));
+
+  const githubSteps: Step[] = useGhSetupRows().map((row) => ({ ...row, optional: true }));
 
   const openStep: Step = !effectiveLoggedIn
     ? // Pending (logged-out) preview: with cards already open — the
       // logout-with-work case — this reads "Continue working" and re-login
       // auto-closes the wizard back to them, rather than nudging a new card.
       { key: "open", status: "pending", ...pendingOpenStepCopy(cardCount) }
-      : claudeTooOld
-        ? {
-            key: "open",
-            status: "pending",
-            label: "Start a session",
-            detail: `Waiting for Claude Code ${MIN_CLAUDE_CODE_VERSION} or later.`,
-          }
-      : !projectDirSettled
-        ? {
-            key: "open",
-            status: "pending",
-            label: "Start a session",
-            detail: "Waiting for a default project directory.",
-          }
+      : claudeTooOld || !projectDirSettled
+        ? { key: "open", status: "pending", label: "Start a session" }
         : {
           key: "open",
           status: "active",
           label: "Start a session",
-          detail: "Start working in a new session.",
-          cta: { label: "Start", onClick: handleOpenSession },
+          detail: holdsProjects(projectDir.folder) ? "Choose a project next" : undefined,
+          cta: { label: "Start", onClick: () => void handleOpenSession() },
         };
 
   const probingSteps: Step[] = [
@@ -1202,7 +1082,7 @@ export function ConfigureTug(): ReactElement {
       key: "reconnect",
       status: "busy",
       label: "Reconnecting…",
-      detail: "Lost the connection to Tug. Setup will resume automatically.",
+      detail: "Lost the connection to Tug. Setup will resume.",
     },
   ];
 
@@ -1234,6 +1114,9 @@ export function ConfigureTug(): ReactElement {
             ...codexSteps,
           ];
 
+  // The fold stands wherever the whole checklist does.
+  const wholeChecklist = !transportDown && !probing && !loginOnly;
+
   // One Return home per render: the first row that wants something from the
   // user, or Done when none does. Every other button opts out, so the button
   // Return presses and the button wearing the ring are the same one.
@@ -1245,6 +1128,20 @@ export function ConfigureTug(): ReactElement {
       hasAction: step.optional !== true && (step.cta !== undefined || step.body !== undefined),
     })),
   );
+
+  const drawn = (step: Step): TugWizardStep =>
+    wizardStep({
+      stepKey: step.key,
+      status: step.status,
+      label: step.label,
+      detail: step.detail,
+      body: step.body,
+      cta: step.cta,
+      secondaryCtas: step.secondaryCtas,
+      edge: step.edge,
+      returnHome: step.key === homeKey,
+      optional: step.optional,
+    });
 
   return (
     <TugWizard
@@ -1264,20 +1161,17 @@ export function ConfigureTug(): ReactElement {
       title="Configure Tug"
       className="configure-tug"
       data-slot="configure-tug"
-      steps={steps.map((step) =>
-        wizardStep({
-          stepKey: step.key,
-          status: step.status,
-          label: step.label,
-          detail: step.detail,
-          body: step.body,
-          cta: step.cta,
-          secondaryCta: step.secondaryCta,
-          edge: step.edge,
-          returnHome: step.key === homeKey,
-          trailingOverride: step.trailing,
-        }),
-      )}
+      steps={steps.map(drawn)}
+      fold={
+        wholeChecklist
+          ? {
+              label: GITHUB_FOLD_LABEL,
+              open: githubOpen,
+              onOpenChange: setGithubOpen,
+              steps: githubSteps.map(drawn),
+            }
+          : undefined
+      }
       stepsClassName="configure-tug-steps"
       footer={
         dismissible ? (

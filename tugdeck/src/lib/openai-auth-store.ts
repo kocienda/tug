@@ -49,6 +49,11 @@ export interface OpenaiAuthSnapshot {
   installed: string | null;
   /** The oldest `codex` Tug runs against. */
   floor: string | null;
+  /**
+   * The one command that installs `codex` on this Mac, or updates the one
+   * here; `null` when there is nothing to run. tugcast chooses it.
+   */
+  command: string | null;
   /** True once a `codex_version_result` has landed. */
   versionProbed: boolean;
   /** Whether a ChatGPT sign-in with plan usage is held; `null` when the check failed. */
@@ -111,6 +116,7 @@ export interface SignInAnswer {
 const INITIAL: OpenaiAuthSnapshot = {
   installed: null,
   floor: null,
+  command: null,
   versionProbed: false,
   signedIn: null,
   email: null,
@@ -208,7 +214,7 @@ function accountRefusal(code: string | null, error: string | null): string {
     case "not_a_key":
       return "That isn’t an OpenAI API key.";
     case "key_refused":
-      return "OpenAI didn’t accept that key, so it wasn’t added.";
+      return "OpenAI didn’t accept that key.";
     default:
       return error === null ? "The change couldn’t be made." : sentence(error);
   }
@@ -296,8 +302,8 @@ class OpenaiAuthStore extends Subscribable {
     this.notify();
   }
 
-  applyVersion(installed: string | null, floor: string | null): void {
-    this._snapshot = { ...this._snapshot, installed, floor, versionProbed: true };
+  applyVersion(installed: string | null, floor: string | null, command: string | null): void {
+    this._snapshot = { ...this._snapshot, installed, floor, command, versionProbed: true };
     this.notify();
   }
 
@@ -501,9 +507,9 @@ export function useOpenaiAuth(): OpenaiAuthSnapshot {
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
-/** Apply a `codex_version_result` CONTROL payload (`{installed, floor, latest, path}`). */
+/** Apply a `codex_version_result` CONTROL payload (`{installed, floor, latest, path, command}`). */
 export function applyCodexVersionPayload(payload: Record<string, unknown>): void {
-  openaiAuthStore.applyVersion(str(payload.installed), str(payload.floor));
+  openaiAuthStore.applyVersion(str(payload.installed), str(payload.floor), str(payload.command));
 }
 
 /**

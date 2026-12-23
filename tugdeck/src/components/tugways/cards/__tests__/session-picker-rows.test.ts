@@ -8,7 +8,8 @@
  * longer on screen: never to something hidden, and with nothing picked, to
  * the first group's New session row — the project the sheet opens on. The
  * project directory field's selection names no row, so it stands whatever the
- * list shows. And how a long project is paged: its newest sessions a page at a
+ * list shows. The New project row is chosen for the reader only when there is
+ * nothing else in the folder. And how a long project is paged: its newest sessions a page at a
  * time, a Show more row while it holds more, and a filter that reads only the
  * sessions paged in.
  */
@@ -55,10 +56,14 @@ function row(id: string, prompt: string, opts: { live?: boolean } = {}): Session
 function group(
   dir: string,
   rows: SessionRow[],
-  opts: { inWorkspace?: boolean; status?: "pending" | "missing" } = {},
+  opts: {
+    inWorkspace?: boolean;
+    status?: "pending" | "missing";
+    folder?: "inside" | "itself";
+  } = {},
 ): PickerGroup {
   return pickerGroupFrom(
-    { projectDir: dir, inWorkspace: opts.inWorkspace ?? false },
+    { projectDir: dir, inWorkspace: opts.inWorkspace ?? false, folder: opts.folder },
     opts.status === "pending"
       ? { status: "pending", rows: [] }
       : { status: "ready", rows, dirExists: opts.status !== "missing" },
@@ -78,6 +83,46 @@ const openOnly =
   (...dirs: string[]) =>
   (dir: string): boolean =>
     dirs.includes(dir);
+
+describe("the New project row", () => {
+  const ATLAS = group("/code/atlas", [], { folder: "inside" });
+  const CODE = group("/code", [], { folder: "itself" });
+  const rowsIn = (groups: PickerGroup[], filter = "", ...open: string[]): PickerRow[] =>
+    pickerRowsFrom(groups, openOnly(...open), filter, undefined, "/code");
+  const OFFER = { kind: "project-new", projectDir: "/code" } as const;
+
+  it("heads the folder's own groups, after the projects already there", () => {
+    expect(ids(rowsIn([EUCIT, ATLAS, CODE]))).toEqual([
+      "group:/src/eucit",
+      "project-new:/code",
+      "group:/code/atlas",
+      "group:/code",
+    ]);
+    expect(ids(rowsIn([EUCIT]))).toEqual(["group:/src/eucit", "project-new:/code"]);
+  });
+
+  it("is absent where projects do not live, and under a filter", () => {
+    expect(ids(pickerRowsFrom([EUCIT], openOnly(), ""))).toEqual(["group:/src/eucit"]);
+    expect(ids(rowsIn([EUCIT, ATLAS, CODE], "people"))).toEqual(["group:/src/eucit", "resume:e2"]);
+  });
+
+  it("is chosen for the reader in an empty folder, and only there", () => {
+    expect(effectiveSelection(rowsIn([CODE]), null)).toEqual(OFFER);
+    expect(effectiveSelection(rowsIn([ATLAS, CODE]), null)).toBeNull();
+    // Unfolding the folder says where a session goes.
+    expect(effectiveSelection(rowsIn([CODE], "", "/code"), null)).toEqual({
+      kind: "session-new",
+      projectDir: "/code",
+    });
+  });
+
+  it("stays chosen while it is shown, and is no pick of the whole folder when it is not", () => {
+    expect(effectiveSelection(rowsIn([ATLAS, CODE]), OFFER)).toBe(OFFER);
+    const gone = pickerRowsFrom([TUG, CODE], openOnly("/src/tug", "/code"), "");
+    expect(effectiveSelection(gone, OFFER)).toEqual({ kind: "session-new", projectDir: "/src/tug" });
+    expect(groupOfSelection([CODE], OFFER)).toBeNull();
+  });
+});
 
 describe("pickerRowsFrom — the rows the list shows", () => {
   it("shows every band, and an open group's New session row and sessions", () => {

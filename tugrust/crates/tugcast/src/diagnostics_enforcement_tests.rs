@@ -151,6 +151,16 @@ const ROUTES: &[(&str, Class, &str)] = &[
         Class::Product,
         "makes a directory the user asked for",
     ),
+    (
+        "/api/fs/project",
+        Class::Product,
+        "makes a project the user named",
+    ),
+    (
+        "/api/fs/folder",
+        Class::Product,
+        "whether a folder is a project or holds them",
+    ),
     ("/api/fs/stat", Class::Product, "a path's metadata"),
     ("/api/help/{name}", Class::Product, "a help document"),
     ("/api/attachments", Class::Product, "a prompt's attachments"),
@@ -195,7 +205,7 @@ const ROUTES: &[(&str, Class, &str)] = &[
 
 /// The number of routes tugcast serves. A scan that read nothing would
 /// otherwise pass with an empty table.
-const ROUTE_COUNT: usize = 43;
+const ROUTE_COUNT: usize = 45;
 
 /// The number of action names a tell can reach: the deck's registered
 /// actions and tugcast's own. A new one is a decision about whether it joins
@@ -223,7 +233,10 @@ const ROUTE_COUNT: usize = 43;
 /// At 232: `open-cycles-card` raises a cycle in a full-size Cycles & Arcs
 /// card. It is dispatched from inside the deck, as `open-commit`, `open-diff`
 /// and `open-help` are, and stays out with them.
-const NAMEABLE_ACTION_COUNT: usize = 232;
+///
+/// At 234: `check_gh` asks whether GitHub's `gh` is here and signed in, and
+/// `gh_result` is tugcast's answer. Neither joins, as Codex's pair does not.
+const NAMEABLE_ACTION_COUNT: usize = 234;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

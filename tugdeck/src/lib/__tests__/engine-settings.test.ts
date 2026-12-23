@@ -81,6 +81,7 @@ describe("codexAvailability", () => {
   const base: OpenaiAuthSnapshot = {
     installed: "0.179.0",
     floor: "0.166.0",
+    command: null,
     versionProbed: true,
     signedIn: true,
     email: null,

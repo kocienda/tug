@@ -983,7 +983,7 @@
   min-height: 0;
 }
 
-/* The picker action row's leading group: the Create button, always present
+/* The picker action row's leading group: the Create button, present unless a new project is being named
    (dimmed while the folder exists), then the "Directory doesn't exist"
    warning. `margin-right: auto` claims the row's free space so Cancel and
    Open stay pinned to the right edge. */

@@ -11,6 +11,8 @@
  * region caps it and scrolls, and the cap follows the window so a short one
  * still has room for the rows and the Close button. Spaced as the rows are. */
 .update-tug-notes {
+  /* Its cap is its answer to a short window; the step list gives way. */
+  flex: none;
   max-height: min(12rem, 25vh);
   overflow-y: auto;
   margin-bottom: var(--tugx-block-stack-gap);

@@ -183,6 +183,9 @@ control_actions! {
     OpenaiRemoveKey => "openai_remove_key",
     OpenaiChooseAccount => "openai_choose_account",
     CheckCodexVersion => "check_codex_version",
+
+    // `dispatch_action`: GitHub's `gh`, for the setup wizard.
+    CheckGh => "check_gh",
     SharedAgentClassify => "shared_agent_classify",
 }
 

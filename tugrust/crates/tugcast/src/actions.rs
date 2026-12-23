@@ -701,7 +701,8 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
         }
         Ok(A::CheckCodexVersion) => {
             // What `codex` is installed here, beside the oldest Tug runs
-            // against and the newest it has captured.
+            // against, the newest it has captured, and the command to run
+            // when it is missing or too old.
             info!("dispatch_action: codex version check requested");
             let cat = stream_outputs
                 .get(&FeedId::CONTROL)
@@ -710,10 +711,26 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 use crate::feeds::openai_auth;
                 let version = openai_auth::codex_installed_version().await;
                 let path = openai_auth::codex_path();
+                let homebrew = tugcore::host_tools::has_homebrew();
                 send_if_listening(
                     &cat,
-                    openai_auth::version_result_body(&version, path.as_deref()),
+                    openai_auth::version_result_body(&version, path.as_deref(), homebrew),
                 );
+            });
+        }
+        Ok(A::CheckGh) => {
+            // Whether GitHub's `gh` is here and signed in, with the command
+            // that fixes it when not. GitHub is asked its newest version only
+            // when the payload says a command is on show that needs it.
+            let read_version = serde_json::from_slice::<serde_json::Value>(raw_payload)
+                .is_ok_and(|p| p["readVersion"] == true);
+            info!(read_version, "dispatch_action: gh check requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                let body = crate::feeds::gh_setup::check(read_version).await;
+                send_if_listening(&cat, body);
             });
         }
         Ok(A::ClaudeLogout) => {

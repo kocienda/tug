@@ -5,8 +5,8 @@
  * A `claude_auth_result` naming `ANTHROPIC_API_KEY` among the shell's auth
  * variables is injected into the overlay after the real probe has landed, on
  * a wizard the user opened themselves (where the line shows on a logged-in
- * row too). The row then carries one short line — "Tug doesn’t use the API
- * key your shell sets." — and an (i). Pressing the (i) opens a popover whose
+ * row too). The row then carries one short line — "Your shell’s API key
+ * isn’t used." — and an (i). Pressing the (i) opens a popover whose
  * text says why. The popover portals beside the wizard's modal dialog rather
  * than inside it, so the test reads the element at the popover's own centre:
  * if the popover drew beneath the wizard, that element would be the wizard's.
@@ -119,7 +119,7 @@ describe.skipIf(!SHOULD_RUN)("AT0930: the shell-key line's (i) explains it, abov
         );
         await overlay.waitForCondition<boolean>(present(SHELL_NOTE), { timeoutMs: 5000 });
         const line = (await overlay.evalJS<string>(text(SHELL_NOTE))).trim();
-        expect(line).toBe("Tug doesn’t use the API key your shell sets.");
+        expect(line).toBe("Your shell’s API key isn’t used.");
         expect(await overlay.evalJS<boolean>(present(INFO)), "the why is behind the (i)").toBe(false);
 
         await overlay.nativeClickAtElement(INFO_BUTTON);

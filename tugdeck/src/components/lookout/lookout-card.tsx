@@ -265,6 +265,7 @@ function CommandWell({ command }: { command: string }): React.ReactElement {
 
 /** The stop is the card: nothing else can be shown while `gh` cannot read. */
 function StopCard({ stop, onAgain }: { stop: LookoutStop; onAgain: () => void }): React.ReactElement {
+  const { download } = stop;
   return (
     <div className="lookout-stop" data-slot="lookout-gh-notice" data-stop={stop.kind} data-tone={stop.tone} role="alert">
       <div className="lookout-stop-head">
@@ -277,6 +278,18 @@ function StopCard({ stop, onAgain }: { stop: LookoutStop; onAgain: () => void })
       {stop.command !== null ? <CommandWell command={stop.command} /> : null}
       {stop.detail !== null ? <code className="lookout-stop-detail">{stop.detail}</code> : null}
       <div className="lookout-stop-actions">
+        {download !== null ? (
+          <TugPushButton
+            size="sm"
+            emphasis="outlined"
+            role="action"
+            className="lookout-download"
+            focusGroup={LOOKOUT_FOCUS_GROUP}
+            onClick={() => openUrlInOS(download)}
+          >
+            Download
+          </TugPushButton>
+        ) : null}
         <TugPushButton
           size="sm"
           emphasis="filled"

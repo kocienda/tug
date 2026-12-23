@@ -565,6 +565,48 @@ async fn changeset_git_init_inits_non_repo_and_guards() {
     cancel.cancel();
 }
 
+/// A folder that holds repositories, and an empty one the user said is for
+/// projects, are never made repositories themselves.
+#[tokio::test]
+async fn changeset_git_init_refuses_the_folder_projects_live_in() {
+    use crate::folder::{FolderKind, store_answer};
+
+    let (mut sup, _state_rx, _meta_rx, mut control_rx) = make_supervisor_with_store();
+    let settings = tempfile::tempdir().unwrap();
+    let bank = tugbank_core::TugbankClient::open(settings.path().join("bank.db")).unwrap();
+    let holds = tempfile::tempdir().unwrap();
+    let answered = tempfile::tempdir().unwrap();
+    let roots = [&holds, &answered].map(|d| tugcore::pathform::resolve_to_claude_form(d.path()));
+    std::fs::create_dir_all(roots[0].join("atlas/.git")).unwrap();
+    store_answer(&bank, &roots[1], FolderKind::Projects).unwrap();
+    sup.set_bank(Some(Arc::new(bank)));
+
+    let cancel = CancellationToken::new();
+    for root in &roots {
+        let _entry = sup.registry.get_or_create(root, cancel.clone()).unwrap();
+        let payload = serde_json::to_vec(&serde_json::json!({
+            "action": "changeset_git_init",
+            "project_dir": root,
+        }))
+        .unwrap();
+        sup.handle_control("changeset_git_init", &payload, 1).await;
+        let refused = loop {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(5), control_rx.recv())
+                .await
+                .expect("control response within timeout")
+                .expect("sender alive");
+            let body: serde_json::Value = serde_json::from_slice(&frame.payload).unwrap();
+            if body["project_dir"] == serde_json::json!(root) && body["detail"].is_string() {
+                break body;
+            }
+        };
+        assert_eq!(refused["action"], "changeset_git_init_err");
+        assert_eq!(refused["detail"], "projects live in this folder");
+        assert!(!root.join(".git").exists(), "nothing was initialized");
+    }
+    cancel.cancel();
+}
+
 #[tokio::test]
 async fn changeset_refresh_fires_the_aggregate_bump() {
     let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();

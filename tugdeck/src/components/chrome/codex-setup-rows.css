@@ -1,39 +1,16 @@
 /*
- * codex-setup-rows — the optional OpenAI Codex section. The rows are
- * `TugStepRow` (`tug-step-row.css`) and the settled check is the wizard's
- * (`tug-wizard.css`); this file lays out the Settings list and sets the
- * install commands as code the user can select and copy.
+ * codex-setup-rows — the optional OpenAI Codex rows of Configure Tug. The rows
+ * are the wizard's own (`configure-tug.css`); this file adds a detail's second
+ * line and the width of the key's field.
  */
-
-/* Settings' list: the wizard's own list shape, outside a wizard. */
-.codex-setup-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-sm);
-}
-
-/* A command is text to copy and run, so it selects even inside a row whose
- * chrome does not. */
-.codex-setup-command {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
 
 /* A second line under the detail, on a line of its own. */
 .codex-setup-note {
   display: block;
 }
 
-/* The key's field and its Add button, in the row's trailing slot. */
-.codex-key-entry {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  width: 240px;
+/* The field takes the row's full slack; Add keeps its own width beside it. */
+.codex-key-field.tug-input {
+  flex: 1 1 auto;
+  min-width: 0;
 }

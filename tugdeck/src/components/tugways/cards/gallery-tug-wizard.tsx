@@ -2,8 +2,8 @@
  * gallery-tug-wizard.tsx — `TugWizard` demo tab for the Component Gallery.
  *
  * A button raises a three-step checklist: a settled step with its check, a
- * step waiting on its call to action, and a step still pending. Escape, ⌘. or
- * Done closes it.
+ * step waiting on its call to action, and a step still pending, over a fold
+ * that holds one more. Escape, ⌘. or Done closes it.
  *
  * @shows tug-wizard
  *
@@ -20,6 +20,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 export function GalleryTugWizard() {
   const [open, setOpen] = React.useState(false);
   const [connected, setConnected] = React.useState(false);
+  const [foldOpen, setFoldOpen] = React.useState(false);
 
   const steps: TugWizardStep[] = [
     {
@@ -65,6 +66,12 @@ export function GalleryTugWizard() {
           iconTone="action"
           title="Set Up"
           steps={steps}
+          fold={{
+            label: "Extras",
+            open: foldOpen,
+            onOpenChange: setFoldOpen,
+            steps: [{ id: "extra", state: "active", label: "Add a helper", description: "Optional." }],
+          }}
           footer={
             <TugPushButton size="sm" emphasis="primary" role="action" onClick={() => setOpen(false)}>
               Done

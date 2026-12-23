@@ -1,0 +1,41 @@
+/*
+ * setup-command — a command to run in a terminal, in a wizard row's second
+ * line: a sunken well holding the command and its Copy, beside Recheck.
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                          | Role       | Context |
+ * |-------------------------------------------------|--------------------------------------------------|------------|---------|
+ * | --tug7-element-global-border-normal-muted-rest  | --tug7-surface-global-primary-normal-sunken-rest | decorative | .setup-command (border-color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest | content    | .setup-command-text (color) |
+ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.setup-command {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* Text to copy, so it selects even inside a row whose chrome does not. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.setup-command-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}

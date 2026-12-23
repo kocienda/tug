@@ -147,6 +147,9 @@ export const CONTROL_ACTIONS = [
   "openai_remove_key",
   "openai_choose_account",
   "check_codex_version",
+
+  // `dispatch_action`: GitHub's `gh`, for the setup wizard.
+  "check_gh",
 ] as const;
 
 /** A CONTROL request action the deck may send. */

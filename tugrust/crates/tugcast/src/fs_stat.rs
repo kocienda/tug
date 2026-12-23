@@ -156,7 +156,7 @@ fn stat_paths(paths: &[String], kind: StatKind) -> Value {
 ///
 /// Subprocess-free on purpose: Tug never runs `git` to probe a path ([D171]),
 /// and a handful of `stat`s answers the question.
-fn checkout_of(path: &Path, is_dir: bool) -> Option<PathBuf> {
+pub(crate) fn checkout_of(path: &Path, is_dir: bool) -> Option<PathBuf> {
     let mut cursor = if is_dir { Some(path) } else { path.parent() };
     while let Some(current) = cursor {
         if std::fs::symlink_metadata(current.join(".git")).is_ok() {

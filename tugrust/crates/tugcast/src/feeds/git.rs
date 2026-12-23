@@ -234,6 +234,31 @@ pub(crate) async fn is_within_git_worktree(dir: &Path) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Making a repository
+// ---------------------------------------------------------------------------
+
+/// `git init -b main` in `dir`, or git's own words for why not. What may be
+/// initialized is the caller's to decide.
+pub(crate) async fn init_repository(dir: &Path) -> Result<(), String> {
+    let output = tokio::process::Command::from(tugcore::git_command())
+        .arg("-C")
+        .arg(dir)
+        .args(["init", "-b", "main"])
+        .output()
+        .await
+        .map_err(|err| err.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(if detail.is_empty() {
+        "git init failed".to_string()
+    } else {
+        detail
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Single-shot `git diff HEAD` sourcing for the `/diff` sheet ([#step-10a])
 // ---------------------------------------------------------------------------
 

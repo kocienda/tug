@@ -3,30 +3,44 @@
  * step list, the settled check and the footer rhythm are `TugWizard`'s
  * (`tug-wizard.css`, `tug-modal-panel.css`); the step rows themselves are
  * `TugStepRow` (`tug-step-row.css`). This file styles only what Configure adds:
- * the taller projects-folder step, the step note and the info popover.
+ * the rows' own room, the step note and the info popover.
  */
 
-/* The projects-folder row carries a real control, not prose: label, one line of
- * detail, and a full-width path field with its confirm button. Sized to seat
- * those three on the same ~10px margins the one-line rows keep, and held
- * constant across choose / creating / failed / chosen so the panel never hops
- * as the step settles. */
-.configure-tug-step[data-step-key="project-dir"] {
-  --tugx-step-row-h: 104px;
-  /* The chooser's row gets its own gap above — the detail line is prose
-     about the control, and they should not read as one block. */
-  --tugx-step-row-body-space-above: var(--tug-space-sm);
-  --tugx-step-row-body-gap: var(--tug-space-md);
+/* A row is as tall as what it holds plus 10px above and below, and no row sets
+ * a height of its own: a second line, a field or a long reason grows the row
+ * rather than crowding its edge. The padding adds to the floor, so a plain row
+ * stands 68px. Two classes, because the row's own defaults are one class on the
+ * same element and would win or lose by stylesheet order. */
+.configure-tug-steps .configure-tug-step {
+  --tugx-step-row-h: 44px;
+  --tugx-step-row-pad: 10px;
+  --tugx-step-row-body-space-above: 6px;
 }
 
-/* The projects-folder chooser takes the row's full slack; its confirm button
- * keeps its intrinsic width beside it. */
+/* The project directory's second line: the field with its button, then the
+ * question. */
+.configure-tug-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.configure-tug-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+/* The field takes the row's full slack; its button keeps its intrinsic width
+ * beside it. */
 .configure-tug-chooser.tug-file-chooser {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-/* The sentence beside the signed-in row's Ask Again, set like the
+/* A sentence on a row's second line, set like the
  * row's own detail line so the two read as one row's prose. */
 .configure-tug-step-note {
   font-size: 13px;

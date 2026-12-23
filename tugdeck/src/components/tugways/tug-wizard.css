@@ -7,9 +7,17 @@
 
 /* @tug-pairings {
  * --tug7-element-tone-text-normal-success-rest | --tug7-surface-card-primary-normal-block-rest | informational
+ * --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-overlay-rest | informational
  * } */
 
+/* The panel stops 16px short of the window's edges, and past that the step
+ * list scrolls while the header and the footer stand. The height is a
+ * percentage and not `vh`: the panel is fixed inside the deck's scaled root,
+ * where `vh` still measures the unscaled window. */
 .tug-wizard {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 32px);
   text-align: left;
 }
 
@@ -20,6 +28,44 @@
   display: flex;
   flex-direction: column;
   gap: var(--tugx-block-stack-gap);
+  /* The one part of the panel that gives way to a short window. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A row keeps its height in a list too short for it; the list scrolls. */
+.tug-wizard-step {
+  flex: none;
+}
+
+/* Further steps under a heading, at the end of the list and scrolling with it. */
+.tug-wizard-fold {
+  flex: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-wizard-fold-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-wizard-fold-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-block-stack-gap);
+}
+
+.tug-wizard-fold-steps[hidden] {
+  display: none;
 }
 
 /* The big green check that takes the button's place on a settled step,

@@ -552,6 +552,10 @@ pub struct AgentSupervisor {
     /// boot without wiring, which opens every session as before. Set via
     /// [`AgentSupervisor::set_paid_login_gate`] at boot.
     pub paid_login_gate: Option<PaidLoginGate>,
+    /// The settings store, read for what the user said a folder is
+    /// ([`crate::folder::folder_at`]). `None` in tests, or a boot without one,
+    /// which leaves the disk to say. Set via [`AgentSupervisor::set_bank`].
+    pub bank: Option<Arc<tugbank_core::TugbankClient>>,
     /// Per-spawn factory for the backing subprocess. Swapped for a mock in
     /// tests so unit tests do not need a real tugcode binary.
     pub spawner_factory: SpawnerFactory,
@@ -2540,6 +2544,7 @@ impl AgentSupervisor {
             digester: None,
             scribe: None,
             paid_login_gate: None,
+            bank: None,
             spawner_factory,
             merger_register_tx,
             config,
@@ -2837,6 +2842,7 @@ impl AgentSupervisor {
             | A::OpenaiRemoveKey
             | A::OpenaiChooseAccount
             | A::CheckCodexVersion
+            | A::CheckGh
             | A::SharedAgentClassify => ControlOutcome::PassThrough,
         }
     }
@@ -4052,6 +4058,11 @@ impl AgentSupervisor {
     /// Called once in `main.rs` before the supervisor is shared.
     pub fn set_scribe(&mut self, scribe: ScribeContext) {
         self.scribe = Some(scribe);
+    }
+
+    /// Attach the settings store.
+    pub fn set_bank(&mut self, bank: Option<Arc<tugbank_core::TugbankClient>>) {
+        self.bank = bank;
     }
 
     /// Attach the pay-per-token gate on session open ([B08]).
