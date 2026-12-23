@@ -1015,13 +1015,32 @@ impl AgentSupervisor {
         entry: &Arc<Mutex<LedgerEntry>>,
         ceiling: std::time::Duration,
     ) -> bool {
+        Self::await_edge(entry, ceiling, LedgerEntry::is_quiet).await
+    }
+
+    /// [`Self::await_quiet`] for the turn alone: background jobs and queued
+    /// commands do not hold it.
+    pub(in crate::feeds::agent_supervisor) async fn await_turn_end(
+        entry: &Arc<Mutex<LedgerEntry>>,
+        ceiling: std::time::Duration,
+    ) -> bool {
+        Self::await_edge(entry, ceiling, |e| !e.turn_active()).await
+    }
+
+    /// The wait under both, on a fact that moves only at the edges `quiesced`
+    /// is notified on.
+    async fn await_edge(
+        entry: &Arc<Mutex<LedgerEntry>>,
+        ceiling: std::time::Duration,
+        met: impl Fn(&LedgerEntry) -> bool,
+    ) -> bool {
         let quiesced = Arc::clone(&entry.lock().await.quiesced);
         tokio::time::timeout(ceiling, async {
             loop {
                 let notified = quiesced.notified();
                 tokio::pin!(notified);
                 notified.as_mut().enable();
-                if entry.lock().await.is_quiet() {
+                if met(&*entry.lock().await) {
                     return;
                 }
                 notified.await;

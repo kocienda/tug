@@ -25,6 +25,9 @@ const SEARCH_LIMIT: usize = 20;
 /// The most ids one `resolve_sketches` or `resolve_cycles` may ask after.
 const MAX_IDS: usize = 512;
 
+/// How long a stopped brief's session has to end its turn.
+const STOP_BRIEF_CEILING: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// A search request: the project it was typed in, the fragment typed, and the
 /// caller's id for the ask, echoed so a stale answer can be told apart.
 struct SearchRequest {
@@ -133,7 +136,7 @@ fn settle_want_body(
 }
 
 /// A press on a cycle's own controls: the project, the cycle, and for a
-/// Drop on one row the entry's number or the sketch's letter. Drop All,
+/// Drop or a Stop on one row the entry's number or the sketch's letter. Drop All,
 /// Shelve and Unshelve name no item, since each acts on the whole cycle.
 struct DropRequest {
     project_dir: String,
@@ -141,8 +144,8 @@ struct DropRequest {
     item: Option<String>,
 }
 
-/// Read a `cycle_drop`, `cycle_drop_all`, `cycle_shelve`, `cycle_unshelve`,
-/// `cycle_complete` or `cycle_uncomplete` payload. A drop must name its item,
+/// Read a `cycle_drop`, `cycle_drop_all`, `cycle_stop_brief`, `cycle_shelve`, `cycle_unshelve`,
+/// `cycle_complete` or `cycle_uncomplete` payload. A drop and a stop must name their item,
 /// which may arrive as a string or, for an entry, as a number.
 fn parse_drop_payload(action: ControlAction, payload: &[u8]) -> Result<DropRequest, String> {
     let verb = action.as_str();
@@ -161,7 +164,7 @@ fn parse_drop_payload(action: ControlAction, payload: &[u8]) -> Result<DropReque
         project_dir: need("project_dir")?,
         cycle: need("cycle")?,
         item: match action {
-            ControlAction::CycleDrop => Some(need("item")?),
+            ControlAction::CycleDrop | ControlAction::CycleStopBrief => Some(need("item")?),
             _ => None,
         },
     })
@@ -817,6 +820,10 @@ impl AgentSupervisor {
                 }
                 Err(message) => Ok(refusal(verb, message, None)),
             },
+            ControlAction::CycleStopBrief => match parse_drop_payload(action, payload) {
+                Ok(request) => Ok(self.stop_brief_body(&request).await),
+                Err(message) => Ok(refusal(verb, message, None)),
+            },
             _ => return ControlOutcome::PassThrough,
         };
         let body = body.unwrap_or_else(|err| {
@@ -828,6 +835,87 @@ impl AgentSupervisor {
         });
         send_control(&self.control_tx, body);
         ControlOutcome::Handled
+    }
+
+    /// Stop the session writing an unbriefed entry's brief, then take its
+    /// mark off the entry, so the entry is offered to be briefed or dropped
+    /// again.
+    ///
+    /// The turn is interrupted as the card's own Stop interrupts it, and the
+    /// mark goes only once the turn has ended: a surface that offered Drop
+    /// over a session still writing would offer to drop work that could land
+    /// under it. A turn that will not end keeps the mark, and the reply says
+    /// so. A session between turns, or one no card seats any more, has
+    /// nothing to interrupt.
+    async fn stop_brief_body(&self, request: &DropRequest) -> serde_json::Value {
+        let item = request.item.clone().unwrap_or_default();
+        let reply = |outcome: Result<(), String>| {
+            let verb = ControlAction::CycleStopBrief.as_str();
+            let mut body = serde_json::json!({
+                "action": format!("{verb}_{}", if outcome.is_ok() { "ok" } else { "err" }),
+                "project_dir": request.project_dir,
+                "cycle": request.cycle,
+                "item": item,
+            });
+            if let Err(message) = outcome {
+                body["message"] = serde_json::json!(message);
+            }
+            body
+        };
+        let Ok(n) = item.parse::<u32>() else {
+            return reply(Err(format!("{item} is not an entry's number")));
+        };
+        let (project, cycle) = (request.project_dir.clone(), request.cycle.clone());
+        let ledger = self.session_ledger.clone();
+        // Whose mark it is, and the segment its line is seated on now: the
+        // session may have rotated since it took the entry up.
+        let found = tokio::task::spawn_blocking(move || {
+            let paths = Paths::from_env();
+            let taken =
+                tugarc_core::cycle::promise_taken_by(&paths, Path::new(&project), &cycle, n)
+                    .map_err(|err| err.to_string())?;
+            Ok::<_, String>(taken.map(|session| {
+                let live = ledger
+                    .and_then(|l| l.live_segment_of(&session).ok().flatten())
+                    .unwrap_or_else(|| session.clone());
+                (session, live)
+            }))
+        })
+        .await
+        .unwrap_or_else(|err| Err(format!("the stop failed: {err}")));
+        let (session, live) = match found {
+            Ok(Some(found)) => found,
+            // Nobody is writing it: the press was for a mark already gone.
+            Ok(None) => return reply(Ok(())),
+            Err(message) => return reply(Err(message)),
+        };
+        if let Some((card, entry)) = self.card_entry_for_segment(&live).await {
+            let writing = entry.lock().await.turn_active();
+            if writing {
+                self.dispatch_one(code_input_frame(&serde_json::json!({
+                    "type": "interrupt",
+                    "tug_session_id": card.as_str(),
+                })))
+                .await;
+                if !Self::await_turn_end(&entry, STOP_BRIEF_CEILING).await {
+                    return reply(Err("The session writing this brief did not stop.".into()));
+                }
+            }
+        }
+        let (project, cycle) = (request.project_dir.clone(), request.cycle.clone());
+        let released = tokio::task::spawn_blocking(move || {
+            tugarc_core::cycle::release_promise(
+                &Paths::from_env(),
+                Path::new(&project),
+                &cycle,
+                n,
+                &session,
+            )
+            .map_err(|err| err.to_string())
+        })
+        .await
+        .unwrap_or_else(|err| Err(format!("the stop failed: {err}")));
+        reply(released.map(|_| ()))
     }
 }
 

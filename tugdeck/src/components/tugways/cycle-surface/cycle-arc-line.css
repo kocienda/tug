@@ -392,6 +392,7 @@
   flex: 0 1 auto;
 }
 
+/* Brief, or the Stop that stands in its place while the brief is written. */
 .cycle-arc-brief-verbs {
   display: inline-flex;
   align-items: center;

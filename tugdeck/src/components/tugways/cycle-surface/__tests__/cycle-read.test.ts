@@ -421,6 +421,9 @@ describe("entries and tiles", () => {
     expect(read.entries.map((e) => e.sentence)).toEqual(["Joined", "Briefing…", "Needs a brief"]);
     expect(read.entries[1]!.promise).toEqual({ ...promise, takenBy: "sess-b", takenCallsign: "brainy-croc" });
     expect(read.entries.map(cycleEntryBriefing)).toEqual([false, true, false]);
+    // It is stopped before it can be dropped, alone or with the rest.
+    expect(read.entries.map(cycleMayDrop)).toEqual([false, false, true]);
+    expect(cycleDropAllItems(read)).toBeNull();
     expect(read.tiles[1]!.label).toBe("the motion pass · Briefing…");
   });
 

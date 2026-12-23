@@ -2575,6 +2575,60 @@ pub fn take_promise(
     Ok(up)
 }
 
+/// The session that took up unbriefed entry `n` of cycle `cycle`, live or
+/// not, or none when nobody has it. Refused when the cycle has no entry `n`.
+pub fn promise_taken_by(
+    paths: &Paths,
+    repo: &Path,
+    cycle: &str,
+    n: u32,
+) -> Result<Option<String>, ArcError> {
+    let record = load(paths, repo, cycle)?;
+    let Some(entry) = record.entries.iter().find(|e| e.n == n) else {
+        return Err(ArcError::Refused(format!(
+            "cycle {} has no entry {n}",
+            record.id
+        )));
+    };
+    Ok(entry
+        .promise
+        .as_ref()
+        .and_then(|p| p.taken.as_ref())
+        .map(|t| t.session.clone()))
+}
+
+/// Take `session`'s mark off unbriefed entry `n` of cycle `cycle`, the other
+/// half of [`take_promise`]: the entry is offered to be briefed or dropped
+/// again. True when the mark was there. Nothing is written when it was not:
+/// another session may have taken the entry up since, or its brief may have
+/// been recorded. Refused when the cycle has no entry `n`.
+pub fn release_promise(
+    paths: &Paths,
+    repo: &Path,
+    cycle: &str,
+    n: u32,
+    session: &str,
+) -> Result<bool, ArcError> {
+    let cycle_id = load(paths, repo, cycle)?.id;
+    let _held = hold_cycle(paths, repo, &cycle_id)?;
+    let mut record = load(paths, repo, &cycle_id)?;
+    let Some(entry) = record.entries.iter_mut().find(|e| e.n == n) else {
+        return Err(ArcError::Refused(format!(
+            "cycle {cycle_id} has no entry {n}"
+        )));
+    };
+    let Some(promise) = entry
+        .promise
+        .as_mut()
+        .filter(|p| p.taken.as_ref().is_some_and(|t| t.session == session))
+    else {
+        return Ok(false);
+    };
+    promise.taken = None;
+    save(&mut record)?;
+    Ok(true)
+}
+
 /// The work-log line for a proposal a placement wrote, once the record that
 /// holds it is saved. `letter` is the proposed sketch, when one was.
 fn log_proposed(
@@ -7558,6 +7612,18 @@ mod tests {
         let moved = take_promise(&paths, &repo, &id, 2, "s-two").unwrap();
         assert_eq!(moved.from_session.as_deref(), Some("s-one"));
         assert_eq!(taken(2).unwrap().session, "s-two");
+
+        // Released only by the session that has it, and then nobody's.
+        let held = |n| promise_taken_by(&paths, &repo, &id, n);
+        assert_eq!(held(2).unwrap().as_deref(), Some("s-two"));
+        assert!(!release_promise(&paths, &repo, &id, 2, "s-one").unwrap());
+        assert_eq!(held(2).unwrap().as_deref(), Some("s-two"));
+        assert!(release_promise(&paths, &repo, &id, 2, "s-two").unwrap());
+        assert_eq!(held(2).unwrap(), None);
+        assert!(!release_promise(&paths, &repo, &id, 2, "s-two").unwrap());
+        assert_eq!(held(1).unwrap(), None, "an entry with a brief is nobody's");
+        assert!(held(9).is_err());
+        assert!(release_promise(&paths, &repo, &id, 9, "s-two").is_err());
 
         // An entry with a brief, one that is missing, and an empty session are refused.
         assert!(take_promise(&paths, &repo, &id, 1, "s-one").is_err());

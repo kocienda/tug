@@ -67,6 +67,12 @@ describe("cycle-drop", () => {
     refusals.clear("3f9a1c2e", "B");
     expect(refusals.refusalFor("3f9a1c2e", "B")).toBeNull();
     expect(told).toBe(4);
+    // A Stop that did not stop says why on the same row.
+    const still = "The session writing this brief did not stop.";
+    refusals.hear({ action: "cycle_stop_brief_err", cycle: "3f9a1c2e", item: "2", message: still });
+    expect(refusals.refusalFor("3f9a1c2e", 2)).toBe(still);
+    refusals.hear({ action: "cycle_stop_brief_ok", cycle: "3f9a1c2e", item: "2" });
+    expect(refusals.refusalFor("3f9a1c2e", 2)).toBeNull();
   });
 
   // The guarantee the Close frame's refusal was tested for, under the name

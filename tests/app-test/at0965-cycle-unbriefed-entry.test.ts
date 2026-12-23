@@ -26,6 +26,9 @@
  *      the shade's foot holds Drop then Brief: one Brief, which opens a new
  *      session (the Brief that seeded the followed card was removed
  *      2026-12-19).
+ *   5. Taken up by the card's own session, the entry's Stop stands in Brief's
+ *      place on both, with no Drop. A press on it lets the entry go, and Drop
+ *      and Brief are back.
  *
  * Each body's own paint is kept, the card at `$TMPDIR/at0965-card.png` and
  * the Session card with its shade at `$TMPDIR/at0965-shade.png`, for a
@@ -243,6 +246,22 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         );
         note(`shade foot: ${JSON.stringify(foot)}`);
         expect(foot, "Drop leads, one Brief trails").toEqual(["Drop", "Brief"]);
+
+        // ── 5. Being briefed: Stop, and only then Drop ────────────────────
+        tugtool(["brief", "take", `${cycleId}/2`], {
+          cwd: projectDir(),
+          binaryRoot: scratch?.cli.binaryRoot,
+          env: { ...scratch?.cli.env, TUG_SESSION_ID: SID },
+        });
+        const LINE_VERBS = `${SURFACE} [data-asset="e2"] [data-slot="cycle-arc-verbs"]`;
+        const FOOT_VERBS = `${FOOT} [data-slot="cycle-arc-verbs"]`;
+        const offers = (verbs: string, words: readonly string[]): string =>
+          `JSON.stringify(Array.from(document.querySelectorAll(${JSON.stringify(`${verbs} button`)})).map((b) => (b.textContent ?? "").trim()).filter((t) => t !== "")) === ${JSON.stringify(JSON.stringify(words))}`;
+        await card.waitForCondition<boolean>(offers(LINE_VERBS, ["Stop"]), { timeoutMs: 10000 });
+        await shade.waitForCondition<boolean>(offers(FOOT_VERBS, ["Stop"]), { timeoutMs: 10000 });
+        await card.click(`${LINE_VERBS} [data-slot="cycle-arc-brief-stop"] button`);
+        await card.waitForCondition<boolean>(offers(LINE_VERBS, ["Drop", "Brief"]), { timeoutMs: 10000 });
+        await shade.waitForCondition<boolean>(offers(FOOT_VERBS, ["Drop", "Brief"]), { timeoutMs: 10000 });
 
         for (const [name, body] of [["card", card], ["shade", shade]] as const) {
           const shot = await body.screenshot();

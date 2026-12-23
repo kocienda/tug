@@ -1,6 +1,7 @@
 /**
  * cycle-drop — the presses a cycle surface sends about a cycle's own
- * standing: Drop on one row, Drop All on the cycle, Shelve and Unshelve,
+ * standing: Drop on one row, Stop on one whose brief is being written, Drop
+ * All on the cycle, Shelve and Unshelve,
  * which set the cycle aside whole and bring it back, and Move To Completed
  * and Move Back, which file a finished cycle and bring it back.
  *
@@ -35,6 +36,9 @@ export const CYCLE_DROP_ACTION: ControlAction = "cycle_drop";
 /** The control action that drops all that is left on a cycle. */
 export const CYCLE_DROP_ALL_ACTION: ControlAction = "cycle_drop_all";
 
+/** The control action that stops the session writing an unbriefed entry's brief. */
+export const CYCLE_STOP_BRIEF_ACTION: ControlAction = "cycle_stop_brief";
+
 /** The control action that shelves a cycle: sets it aside whole. */
 export const CYCLE_SHELVE_ACTION: ControlAction = "cycle_shelve";
 
@@ -66,6 +70,12 @@ const refusalKey = (cycle: string, item: number | string): string => `${cycle}:$
 
 /** The item a whole-cycle press's refusal is kept under: the cycle itself, which no entry or sketch is named. */
 export const CYCLE_ITSELF = "";
+
+/** The replies of the presses on one item, each with its words when the writer gave none. */
+const ITEM_REPLIES: ReadonlyArray<[verb: string, refused: string]> = [
+  ["cycle_drop", "The drop was refused."],
+  ["cycle_stop_brief", "The stop was refused."],
+];
 
 /** The replies of the presses on the whole cycle, each with its words when the writer gave none. */
 const WHOLE_REPLIES: ReadonlyArray<[verb: string, refused: string]> = [
@@ -107,11 +117,13 @@ export class CycleDropRefusals extends Subscribable {
       }
     }
     if (typeof item !== "string" || item === CYCLE_ITSELF) return;
-    if (action === "cycle_drop_ok") {
-      this.clear(cycle, item);
-    } else if (action === "cycle_drop_err") {
-      this.refusals.set(refusalKey(cycle, item), said ?? "The drop was refused.");
-      this.notify();
+    for (const [verb, refused] of ITEM_REPLIES) {
+      if (action === `${verb}_ok`) {
+        this.clear(cycle, item);
+      } else if (action === `${verb}_err`) {
+        this.refusals.set(refusalKey(cycle, item), said ?? refused);
+        this.notify();
+      }
     }
   }
 }
@@ -146,6 +158,13 @@ export function sendCycleDrop(projectDir: string, cycle: string, item: number | 
   listen();
   cycleDropRefusals.clear(cycle, item);
   getConnection()?.sendControlFrame(CYCLE_DROP_ACTION, cycleDropParams(projectDir, cycle, item));
+}
+
+/** Stop the session writing the brief of entry `item` of `cycle`, which leaves the entry to be briefed or dropped. */
+export function sendCycleStopBrief(projectDir: string, cycle: string, item: number | string): void {
+  listen();
+  cycleDropRefusals.clear(cycle, item);
+  getConnection()?.sendControlFrame(CYCLE_STOP_BRIEF_ACTION, cycleDropParams(projectDir, cycle, item));
 }
 
 /** Send one press on the whole of `cycle`, forgetting what the last one was told. */

@@ -66,6 +66,10 @@ export const CONTROL_ACTIONS = [
   "cycle_drop",
   "cycle_drop_all",
 
+  // Supervisor: stopping the session writing an unbriefed entry's brief,
+  // from a cycle surface.
+  "cycle_stop_brief",
+
   // Supervisor: setting a cycle aside whole and bringing it back, from a
   // cycle surface.
   "cycle_shelve",

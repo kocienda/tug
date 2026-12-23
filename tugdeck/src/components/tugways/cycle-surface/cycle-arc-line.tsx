@@ -524,7 +524,8 @@ export interface CycleArcOpenProps {
  * alone at the leading edge, then Show in Card, on the sidebar card alone,
  * then the host's verbs as icons that open into
  * their words under the pointer, and the next step (Start on a ready arc,
- * Brief on an unbriefed entry, which opens a new session, or the host's Stop
+ * Brief on an unbriefed entry, which opens a new session, or Stop while a
+ * session writes that brief, which has no Drop until it is stopped, or the host's Stop
  * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
  * its own foot, for the arc in hand.

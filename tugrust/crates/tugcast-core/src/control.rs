@@ -97,6 +97,10 @@ control_actions! {
     CycleDrop => "cycle_drop",
     CycleDropAll => "cycle_drop_all",
 
+    // Supervisor: stopping the session writing an unbriefed entry's brief,
+    // from a cycle surface.
+    CycleStopBrief => "cycle_stop_brief",
+
     // Supervisor: setting a cycle aside whole and bringing it back, from a
     // cycle surface.
     CycleShelve => "cycle_shelve",

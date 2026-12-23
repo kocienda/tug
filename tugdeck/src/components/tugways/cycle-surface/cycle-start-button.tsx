@@ -1,6 +1,6 @@
 /**
  * `CycleStartButton` — a ready entry's Start; `CycleBriefButtons` — an
- * unbriefed entry's Brief.
+ * unbriefed entry's Brief, or Stop while its brief is being written.
  *
  * One press, and what it does is the host's (`onStart`): the Cycles & Arcs
  * card opens a new Session card on the cycle's project with the entry's arc
@@ -18,8 +18,10 @@
  * of its own; it needs no followed card, so it is always there. It wears the
  * open-in-new icon a prompt offer's Open in New Session wears. The press sends
  * no turn and writes no record. Once a live session has taken the entry up
- * (`tugtool brief take`, the skill's first act), Brief is disabled: the line
- * says `Briefing…`, and a second session briefing it is not offered. (Until
+ * (`tugtool brief take`, the skill's first act), the line says `Briefing…`
+ * and Stop stands in Brief's place: it interrupts that session and leaves the
+ * entry to be briefed or dropped, and until then neither is offered. (Until
+ * 2026-12-23 Brief stood there disabled, with Drop beside it. Until
  * 2026-12-19 a Brief seeded the followed card's prompt and a smaller Brief in
  * a new session stood beside it.)
  *
@@ -27,7 +29,7 @@
  */
 
 import React from "react";
-import { Play, SquareArrowOutUpRight } from "lucide-react";
+import { Play, Square, SquareArrowOutUpRight } from "lucide-react";
 
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -35,6 +37,7 @@ import { cycleBriefCommand } from "@/components/tugways/cycle-surface/cycle-line
 import { cycleEntryBriefing, type CycleRead, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { sendCycleStopBrief } from "@/lib/cycle-drop";
 
 export interface CycleStartButtonProps {
   entry: CycleReadEntry;
@@ -65,16 +68,30 @@ export interface CycleBriefButtonsProps {
 export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): React.ReactElement {
   const followed = React.useContext(FollowedCardContext);
   const command = cycleBriefCommand(read, entry);
-  const briefing = cycleEntryBriefing(entry);
-  return (
-    <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs" data-briefing={briefing || undefined}>
+  if (cycleEntryBriefing(entry)) {
+    return (
+      <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs" data-briefing>
+        <span className="cycle-arc-brief-new" data-slot="cycle-arc-brief-stop">
+          <TugPushButton
+            size="xs"
+            subtype="icon-text"
+            emphasis="outlined"
+            icon={<Square />}
+            onClick={() => sendCycleStopBrief(read.projectDir, read.id, entry.n)}
+          >
+            Stop
+          </TugPushButton>
+        </span>
+      </span>
+    );
+  }  return (
+    <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs">
       <span className="cycle-arc-brief-new" data-slot="cycle-arc-brief-new">
         <TugPushButton
           size="xs"
           subtype="icon-text"
           emphasis="outlined"
           icon={<SquareArrowOutUpRight />}
-          disabled={briefing}
           onClick={() =>
             dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
               name: command.name,

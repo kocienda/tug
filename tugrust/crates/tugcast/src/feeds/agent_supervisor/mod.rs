@@ -2775,6 +2775,7 @@ impl AgentSupervisor {
             | A::CycleKeepFollowing
             | A::CycleDrop
             | A::CycleDropAll
+            | A::CycleStopBrief
             | A::CycleShelve
             | A::CycleUnshelve
             | A::CycleComplete

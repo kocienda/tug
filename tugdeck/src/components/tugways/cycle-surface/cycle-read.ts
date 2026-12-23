@@ -419,7 +419,7 @@ function whereOf(entry: CycleEntryWire, ctx: CycleReadContext): CycleReadWhere |
 /** What an unbriefed entry says while a live session is writing its brief. */
 export const CYCLE_BRIEFING = "Briefing…";
 
-/** Whether a live session is writing an unbriefed entry's brief: its Brief is not offered again. */
+/** Whether a live session is writing an unbriefed entry's brief: it is offered Stop, and neither Brief nor Drop until then. */
 export function cycleEntryBriefing(entry: Pick<CycleReadEntry, "state" | "promise">): boolean {
   return entry.state === "unbriefed" && entry.promise?.takenBy !== undefined;
 }
@@ -550,21 +550,26 @@ function readSketch(
 }
 
 /**
- * Whether the cycle's writer would drop this item: an entry that has not
- * started, or a sketch still pending. It is the one reading of that rule on
+ * Whether this item is offered Drop: an entry that has not started, unless
+ * its brief is being written, or a sketch still pending. It is the one reading of that rule on
  * the deck. A row offers Drop by it, and Drop All names what it would drop by
  * it, so neither offers what the writer refuses.
  *
  * An entry may be dropped while it is ready, waiting or unbriefed. One that is running
  * is carried by an open arc, which is discarded instead; one that has joined
  * has landed; one already dropped, by hand or by its arc's discard, is
- * settled. A sketch may be dropped while no entry names it and it has not
+ * settled. An unbriefed entry a live session is writing the brief for is
+ * stopped first, by the Stop that stands in Brief's place; the writer cannot
+ * tell a live session from a closed one, so this half of the rule is the
+ * surface's. A sketch may be dropped while no entry names it and it has not
  * been dropped: an entry is how a sketch's work is dropped once it has one.
  */
 export function cycleMayDrop(
-  item: Pick<CycleReadEntry, "n" | "state"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
+  item: Pick<CycleReadEntry, "n" | "state" | "promise"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
 ): boolean {
-  if ("n" in item) return item.state === "ready" || item.state === "waiting" || item.state === "unbriefed";
+  if ("n" in item) {
+    return item.state === "ready" || item.state === "waiting" || (item.state === "unbriefed" && !cycleEntryBriefing(item));
+  }
   return item.dropped !== true && item.entries.length === 0;
 }
 
@@ -581,12 +586,12 @@ export interface CycleDropAllItems {
 /**
  * What Drop All would drop on a cycle, or null where the cycle has no Drop
  * All. It is {@link cycleMayDrop} over every item, so what the confirm names
- * is what the writer drops. There is no Drop All while an arc is running,
- * since a cycle is not closed over running work, and none with nothing left
- * to drop.
+ * is what the writer drops. There is no Drop All while an arc is running or
+ * a brief is being written, since a cycle is not closed over running work,
+ * and none with nothing left to drop.
  */
 export function cycleDropAllItems(read: Pick<CycleRead, "entries" | "sketches">): CycleDropAllItems | null {
-  if (read.entries.some((e) => e.state === "running")) return null;
+  if (read.entries.some((e) => e.state === "running" || cycleEntryBriefing(e))) return null;
   const entries = read.entries.filter(cycleMayDrop).map((e) => e.n);
   const sketches = read.sketches.filter(cycleMayDrop).map((s) => s.letter);
   return entries.length + sketches.length > 0 ? { entries, sketches } : null;
@@ -594,7 +599,7 @@ export function cycleDropAllItems(read: Pick<CycleRead, "entries" | "sketches">)
 
 /**
  * Whether a cycle may be shelved from a surface: exactly where it has Drop
- * All. A cycle with an arc running is not shelved, since running work
+ * All. A cycle with an arc running or a brief being written is not shelved, since live work
  * belongs in view, and one with nothing left to drop is closed and on no
  * surface to be shelved from.
  */

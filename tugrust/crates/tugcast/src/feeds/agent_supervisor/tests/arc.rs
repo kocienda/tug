@@ -2301,3 +2301,131 @@ async fn an_abandoned_stop_still_logs_its_end() {
     assert!(ended[0].contains("outcome=no_card"), "{}", ended[0]);
     assert!(ended[0].contains("card=-"), "{}", ended[0]);
 }
+
+// --- stopping a brief being written -----------------------------------
+
+/// A cycle whose entry 2 is unbriefed and taken up by `session`; its id.
+fn cycle_being_briefed(root: &std::path::Path, session: &str) -> String {
+    use tugarc_core::cycle::{
+        NewEntry, add_entry, add_sketch, create_cycle, promise, take_promise,
+    };
+    let paths = Paths::from_env();
+    let id = create_cycle(&paths, root, "Cycle", None).unwrap().id;
+    let sketch = tugarc_core::sketch::record_free_sketch(
+        &paths,
+        root,
+        "# Sketch\n\nWant it.\n\nSource: session s, turns 1–1\n",
+        None,
+        &tugarc_core::work_log::By::none(),
+        tugarc_core::sketch::Written::AtTheTime,
+    )
+    .unwrap()
+    .id;
+    add_sketch(&paths, root, &id, &sketch, None).unwrap();
+    let entry = NewEntry {
+        brief: "briefs/roadmap.md".to_owned(),
+        from: vec!["A".to_owned()],
+        ..NewEntry::default()
+    };
+    add_entry(&paths, root, &id, entry).unwrap();
+    promise(
+        &paths,
+        root,
+        "briefs/roadmap.md",
+        &["the motion pass".to_owned()],
+        Some(&id),
+        None,
+    )
+    .unwrap();
+    take_promise(&paths, root, &id, 2, session).unwrap();
+    id
+}
+
+fn stop_brief_payload(root: &std::path::Path, cycle: &str) -> Vec<u8> {
+    serde_json::json!({ "project_dir": root.to_string_lossy(), "cycle": cycle, "item": "2" })
+        .to_string()
+        .into_bytes()
+}
+
+/// The turn is interrupted first, and the entry is offered again only once
+/// it has ended.
+#[tokio::test]
+async fn a_stopped_brief_interrupts_its_session_and_then_lets_the_entry_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (sup, entry, mut input_rx, _register_rx) = stop_harness(&root, false).await;
+    let mut control_rx = sup.control_tx.subscribe();
+    let id = cycle_being_briefed(&root, "claude-1");
+    let taken = || tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    entry.lock().await.stage_turn_active(true);
+
+    let payload = stop_brief_payload(&root, &id);
+    let press = {
+        let sup = Arc::clone(&sup);
+        tokio::spawn(async move { sup.handle_control("cycle_stop_brief", &payload, 10).await })
+    };
+    let frame = input_rx.recv().await.expect("a frame to the session");
+    let frame: serde_json::Value = serde_json::from_slice(&frame.payload).unwrap();
+    assert_eq!(
+        (frame["type"].as_str(), frame["tug_session_id"].as_str()),
+        (Some("interrupt"), Some("claude-1"))
+    );
+    assert_eq!(
+        taken().as_deref(),
+        Some("claude-1"),
+        "still being briefed while the turn runs"
+    );
+
+    {
+        let mut entry = entry.lock().await;
+        entry.stage_turn_active(false);
+        entry.quiesced.notify_waiters();
+    }
+    press.await.unwrap();
+    assert_eq!(taken(), None);
+    let answer: serde_json::Value =
+        serde_json::from_slice(&control_rx.recv().await.unwrap().payload).unwrap();
+    assert_eq!(
+        answer,
+        serde_json::json!({
+            "action": "cycle_stop_brief_ok", "project_dir": root.to_string_lossy(),
+            "cycle": id, "item": "2",
+        })
+    );
+}
+
+/// A turn that will not end keeps the mark, and the press is told so.
+#[tokio::test(start_paused = true)]
+async fn a_brief_whose_session_will_not_stop_is_still_being_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (sup, entry, _input_rx, _register_rx) = stop_harness(&root, false).await;
+    let mut control_rx = sup.control_tx.subscribe();
+    let id = cycle_being_briefed(&root, "claude-1");
+    entry.lock().await.stage_turn_active(true);
+    sup.handle_control("cycle_stop_brief", &stop_brief_payload(&root, &id), 10)
+        .await;
+    let answer: serde_json::Value =
+        serde_json::from_slice(&control_rx.recv().await.unwrap().payload).unwrap();
+    assert_eq!(answer["action"], "cycle_stop_brief_err");
+    assert_eq!(
+        answer["message"],
+        "The session writing this brief did not stop."
+    );
+    let taken = tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    assert_eq!(taken.as_deref(), Some("claude-1"));
+}
+
+/// Between turns there is nothing to interrupt, and the entry is let go.
+#[tokio::test]
+async fn a_brief_stopped_between_turns_sends_its_session_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (sup, _entry, mut input_rx, _register_rx) = stop_harness(&root, false).await;
+    let id = cycle_being_briefed(&root, "claude-1");
+    sup.handle_control("cycle_stop_brief", &stop_brief_payload(&root, &id), 10)
+        .await;
+    assert!(frame_types(&mut input_rx).is_empty());
+    let taken = tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    assert_eq!(taken, None);
+}
