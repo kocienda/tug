@@ -5,6 +5,7 @@
  *   tugslim-drive --plan <Rn> --script <file>
  *   tugslim-drive --run <section> --side native|legacy|slak --pid <pid>
  *                 --parts <file> --steps <file> --log <file> --script <file>
+ *   tugslim-drive --may-post           exits 0 when it is allowed to post input
  *
  * A reading is a gesture made once in the native reference window and once
  * in a slak page, each side writing what it saw (`tugslim/READING.md`,
@@ -1362,7 +1363,7 @@ static void run_side(Section *section, NSString *side, pid_t pid, NSString *part
 }
 
 static int usage(void) {
-    fputs("usage: tugslim-drive --plan <Rn> --script <file>\n"
+    fputs("usage: tugslim-drive --plan <Rn> --script <file> | --may-post\n"
           "       tugslim-drive --run <section> --side native|legacy|slak --pid <pid>\n"
           "                     --parts <file> --steps <file> [--log <file>] --script <file>\n",
           stderr);
@@ -1370,6 +1371,9 @@ static int usage(void) {
 }
 
 int main(int argc, const char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--may-post") == 0) {
+        return CGPreflightPostEventAccess() ? 0 : 1;
+    }
     if (argc > 1 && strcmp(argv[1], "--helper") == 0) {
         return run_helper(argc, argv);
     }

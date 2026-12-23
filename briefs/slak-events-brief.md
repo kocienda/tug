@@ -223,7 +223,7 @@ The gallery pages become users of `SlakSurface`, which is what proves it.
 | Dropping bitmaps after long occlusion | a memory reading | [B15], and the open question |
 | Increase contrast, differentiate without colour | the deck's themes following them | [B17] |
 | Right-to-left layout | the deck having one | [B17] |
-| Tooltips | a piece of their own, promised | [B20] |
+| Tooltips | *built: `briefs/slak-tooltips-brief.md`* | [B20] |
 | Accessibility | a piece of its own, promised | [B20] |
 
 **[B14] One record says how lit a surface is, and `SlakView` keeps it from AppKit's own reports.** Four facts: shown (in a window, neither hidden nor under a hidden ancestor, the window's occlusion state visible), app active, window key, and first responder. Their sources are `viewDidMoveToWindow`, `viewDidHide` and `viewDidUnhide` (which arrive for an ancestor's hiding too [F19]), `NSWindowDidChangeOcclusionStateNotification`, the window's become-key and resign-key notifications, the application's become-active and resign-active notifications, and `becomeFirstResponder` and `resignFirstResponder`. The surface is handed the whole record at each change and derives three things by a rule in `slak_input`, unit-tested with no window:
@@ -268,7 +268,7 @@ Additions (2026-12-20). **Until a window has reported its occlusion, a view in i
 | The data road | nothing of AppKit's; it carries Tug's theme changes [B17] | the surface's one entry for a change of parts |
 | The components beyond the six | multiple selection, the mixed state, group rows, continuous actions, key equivalents [F29] (type-select is built: [B26]) | the part kinds and the list delegate [B11] |
 | The Workspaces card | the menu bar's commands through the chain and their validation [B06]; a first run on macOS 15 and 26 | the sender and the action door [B11] |
-| Tooltips, newly promised | timing and dismissal only, read from a native control in the reference window. `toolTip` and `addToolTipRect:owner:userData:` draw the system's look and are out by the foundation's [B02] | hover and the lit state |
+| Tooltips | *Built, by `briefs/slak-tooltips-brief.md`, in windows slak draws and with a native tooltip's behaviour as the default.* timing and dismissal only, read from a native control in the reference window. `toolTip` and `addToolTipRect:owner:userData:` draw the system's look and are out by the foundation's [B02] | hover and the lit state |
 | Accessibility, newly promised | each part as an accessibility element under `SlakView`, with AppKit's role protocols (`NSAccessibilityButton`, `NSAccessibilitySwitch`, `NSAccessibilityRadioButton`, `NSAccessibilityList` and `NSAccessibilityRow`); `accessibilityPerformPress` through the same door as a click; `accessibilityHitTest:` through slak's own hit index; `NSAccessibilityPostNotification` at the delegate's moments [F30] | parts with a stable id, a frame, a kind, `enabled` and a value, which is what an element reports |
 
 The foundation deferred VoiceOver, and this brief builds none of it. It is promised as a piece because a control a screen reader cannot find is not a good citizen, and because the parts of [B11] are already the elements it needs. Where it falls in the run is the user's to say.
@@ -323,7 +323,7 @@ A third taking ended `briefs/slak-appkit-parity-brief.md`'s arc, every driven re
 - **Gesture recognizers for clicks and presses.** The tracking loop does the work [B22]; recognizers wait for a drag that needs one [B19], [B20].
 - **AppKit's own tooltips and drag images.** Both draw the system's look [F31].
 - **Any AppKit widget on a slak surface.** The reference window is a study tool beside slak, not a surface.
-- **The text field, menus, drags, tooltips, multiple selection.** Each is a later piece [B13], [B20]. (Type-select was one, and is built [B26].)
+- **The text field, menus, drags, tooltips, multiple selection.** Each is a later piece [B13], [B20]. (Type-select was one, and is built [B26]; so are tooltips, by `briefs/slak-tooltips-brief.md`.)
 - **Building accessibility here.** It is promised as a piece of its own [B20]; this arc only leaves the parts in the shape it needs.
 - **Anything in `Tug.app`.** Gallery only, as the foundation's [B08] rules.
 

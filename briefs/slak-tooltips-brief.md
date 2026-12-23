@@ -66,11 +66,11 @@ The user also asked that `just slim-demo` be updated with the features this work
 
 **[B03] The delay is a value the owner can set.** Its default is AppKit's, as read. It is given in milliseconds, for a whole surface or for one part, and Never is one of its values, so the shipping app can hand it the user's Tooltip Delay setting. A changed value reaches the next hover. Whether a second tooltip opens sooner follows AppKit.
 
-**[B04] Placement is AppKit's by default, and can be set per part.** The custom placements are the deck's: a side, an alignment and a distance from the part, with or without the arrow. One with no room is moved or flipped to stay on the screen. The arrow belongs to these placements, since it points at a part; the default has it only if AppKit's reading gives it something to point at.
+**[B04] Placement is AppKit's by default, and can be set per part.** The custom placements are the deck's: a side, an alignment and a distance from the part, with or without the arrow. One with no room is moved or flipped to stay on the screen. The arrow belongs to these placements, since it points at a part; the default has it only if AppKit's reading gives it something to point at. One that focus opens has no pointer to stand by, so with the default placement it stands 6 points under its part, left edges level.
 
 **[B05] Arrival and departure are AppKit's by default, and can be set.** An owner can choose none, a fade, or the deck's fade with growth, each with its own durations. Reduced motion is followed as `briefs/slak-events-brief.md` [B17] has it.
 
-**[B06] What opens and closes one is AppKit's by default, and can be set.** Keyboard focus opens one by default only if a native control's does, and an owner can turn that on or off. The rules that are Tug's whatever AppKit does are two: one tooltip stands at a time, pinned ones aside [B08], and none stands beside an open menu.
+**[B06] What opens and closes one is AppKit's by default, and can be set.** Keyboard focus opens one by default only if a native control's does, and an owner can turn that on or off. Turned on, it opens with no delay, as the deck's does. The rules that are Tug's whatever AppKit does are two: one tooltip stands at a time, pinned ones aside [B08], and none stands beside an open menu.
 
 **[B07] A disabled part shows one if a native disabled control does.** The tooltip follows the pointer's place among the parts, separately from the hover look, which a disabled part still never shows [F06].
 
@@ -79,11 +79,13 @@ The user also asked that `just slim-demo` be updated with the features this work
 - The content is plain data, as a menu's is, from which a C component draws the display list. The kinds of row in a block of facts are the data's; which rows a commit or a file has is the owner's.
 - The shortcut is text. Looking it up from a command waits for the data road.
 - A pinned tooltip ignores the delay, Never and every closing rule, as the deck's does, and goes when its owner unpins it, its part goes, or its window goes. It has no pointer to stand by, so it is placed against its part.
+- Three things about a pinned one were settled in building it. It stands over its part's window alone and moves with it, where an ordinary one stands over everything: it outlives its app going to the back, and must not then lie over another app's windows, as the deck's cannot. While nothing of its part is seen, scrolled away or hidden, neither is it, and it comes back with the part. And while a part has one pinned, that part's own tooltip does not open, since the two would lie on each other.
+- Cut off means that a line the part drew in a clipping box is more than half a point wider than the box shows, or starts before it. A row and a segment each answer for their own text.
 - The owner can change the content while one stands, and it is measured and drawn again.
 
-**[B09] Any part can have one, and so can a list's row and a single segment.** A row's is asked for as it is about to open, so a list of thousands prepares none. A part's cut-off test asks what the part drew, at that moment.
+**[B09] Any part can have one, and so can a list's row and a single segment.** A row's is asked for as it is about to open, so a list of thousands prepares none. A part's cut-off test asks what the part drew, at that moment. A list whose rows are cells, as the demo's icons are, can have one for each cell.
 
-**[B10] Slim learns to wrap text.** A line-breaking measure in slim gives the lines and their box for a width, breaking inside a word that does not fit, and the component pushes each line as it pushes any other. It is a primitive of slim's and not the tooltip's own, because later components will want it. It is judged against WebKit's line breaks.
+**[B10] Slim learns to wrap text.** A line-breaking measure in slim gives the lines and their box for a width, breaking inside a word that does not fit, and the component pushes each line as it pushes any other. It is a primitive of slim's and not the tooltip's own, because later components will want it. It is judged against WebKit's line breaks. Two things were settled in building it. Between two ASCII characters WebKit breaks by a table of its own, so a path breaks after a hyphen or a question mark and never after a slash, and slim carries that table; for the rest both ask the system. And the deck draws Japanese and Korean in IBM Plex web fonts cut into hundreds of pieces, which slim does not load, so slim draws them in the system's font: the breaks follow the same rules, but at that font's widths. Loading those fonts is not this arc's.
 
 **[B11] It is drawn in a window slak owns, which takes nothing.** The window is the menus' kind [F05]: borderless, clear, never key, with Tug's shadow in a transparent margin. It passes every pointer event through to what is beneath, so it never takes a press or changes what is hovered. The window under it stays key and its surface stays lit, as `briefs/slak-events-brief.md` [B14] requires. What the menus' window and this one share is written once.
 
@@ -103,8 +105,14 @@ The user also asked that `just slim-demo` be updated with the features this work
 
 ## Open Questions {#open-questions}
 
-- **What AppKit does**, in every item of [B02]. The arc's first step answers it, and [B03] to [B07] say what follows from each answer. None needs the user again.
-- **Can a tooltip that is up be put in front of the oracle?** The deck's opens into an overlay outside its control. The menus' page met the same problem by drawing a still panel in the stylesheet's own classes, and that should serve here.
+- **What AppKit does**, in every item of [B02]. **Answered** by R49 to R55 (`tugslim/READING.md`, *Tooltips*), on macOS 15, 26 and 27, and nothing read contradicts a decision. The defaults they give:
+  - [B03] One opens 1.5 s after the pointer enters the part, and moving inside the part does not start the wait again. When one stood within the last 0.5 s, the next opens after 0.3 s.
+  - [B04] Its left edge is at the pointer and its top 19 points below, with no arrow. It is moved left to stay on the screen, and put above the pointer, 17 points clear, when it does not fit below. It stays where it opened.
+  - [B05] It arrives in one step. After the pointer leaves it stands 0.5 s, then fades over 0.7 s. Everything else that closes one takes it away at once.
+  - [B06] A press of either button, any key but a modifier alone, a scroll of what the part is in, a menu, and the app no longer being active each close it. Time alone never does. Keyboard focus opens none, nor does a held press or an app that is not active; a window that is not key shows them.
+  - [B07] A native disabled control shows one, so a disabled part does.
+  - Two choices are slak's. A native tooltip is left standing when its window is closed by its owner, and slak's goes with its window. When the app is made active under a pointer already at rest on a control, macOS 15 opens one and 26 and 27 do not, and slak follows 26 and 27.
+- **Can a tooltip that is up be put in front of the oracle?** **Answered:** no, and it need not be. The deck's opens into an overlay outside its control, so the oracle's page draws a still bubble in the stylesheets' own classes, as the menus' page does, with Radix's arrow in the style its popper gives it (`tugslim/READING.md`, *The tooltip's look*).
 
 ---
 

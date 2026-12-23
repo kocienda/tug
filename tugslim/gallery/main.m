@@ -10,9 +10,13 @@
  *                                             context menu on the list, a popup
  *                                             button, a pull-down with a
  *                                             submenu, a menu too tall for the
- *                                             screen and a field's menu; the
+ *                                             screen and a field's menu, and a
+ *                                             tooltip on every control; a
  *                                             menu's every state is on
- *                                             `--page menu`
+ *                                             `--page menu`, a tooltip's every
+ *                                             content and side on `--page
+ *                                             tooltip`, and wrapped text on
+ *                                             `--page wrapped-text`
  *   tugslim-gallery --backend slak --page <name>
  *                                             open the window on that page,
  *                                             drawn by slak in one layer
@@ -74,6 +78,7 @@
 #import "fields.h"
 #import "live.h"
 #import "scroll.h"
+#import "tips.h"
 #import "measure.h"
 #import "slak_measure.h"
 #import "slak_parts.h"
@@ -179,6 +184,8 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
  * slak view. */
 @property(nonatomic) BOOL slak;
 @property(nonatomic, strong) SlakLivePage *live;
+/* The live page as a tooltip reading has it, in its place. */
+@property(nonatomic, strong) SlakTipsPage *tips;
 /* Slak's scrolling page, when it is the one named. */
 @property(nonatomic) BOOL scrollPage;
 /* Slak's page of live text fields, when it is the one named. */
@@ -305,6 +312,14 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
         self.window.contentView = self.fields.view;
         self.window.initialFirstResponder = self.fields.initialFirstResponder;
         NSApp.mainMenu = self.fields.menuBar;
+    } else if (!page && SlakTipsOn()) {
+        self.tips = [[SlakTipsPage alloc] initWithTheme:theme];
+        self.window = [self windowWithContentSize:self.tips.contentSize
+                                            title:[NSString stringWithFormat:@"slak — live — %s",
+                                                                             theme->name]];
+        self.window.contentView = self.tips.view;
+        self.window.initialFirstResponder = self.tips.initialFirstResponder;
+        NSApp.mainMenu = self.tips.menuBar;
     } else if (!page) {
         self.live = [[SlakLivePage alloc] initWithTheme:theme segmentsNone:self.segmentsNone];
         self.window = [self windowWithContentSize:self.live.contentSize
@@ -362,11 +377,12 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
     }
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activate];
-    if (self.partsPath && (self.scroll || self.live || self.fields)) {
+    if (self.partsPath && (self.scroll || self.live || self.tips || self.fields)) {
         /* After the window has been shown and laid out. */
         dispatch_async(dispatch_get_main_queue(), ^{
             NSString *lines = self.scroll   ? [self.scroll partLines]
                               : self.fields ? [self.fields partLines]
+                              : self.tips   ? [self.tips partLines]
                                             : [self.live partLines];
             slak_parts_write(lines, self.partsPath.UTF8String);
         });

@@ -5,7 +5,8 @@
  *   tugslim-demo --shots <dir>          press every control, draw each pane to
  *                                       a PNG in <dir> with no window, show the
  *                                       window for two seconds without taking
- *                                       the focus to time the drawing, and quit
+ *                                       the focus, to draw the tooltips open in
+ *                                       it and to time the drawing, and quit
  *
  * There is no AppKit control in it and no web view. The sidebar and the status
  * bar are slak surfaces, as the panes are; what AppKit does is what slak leaves
@@ -404,6 +405,16 @@ static void light(NSView *view) {
     CGContextTranslateCTM(ctx, 0, (CGFloat)h);
     CGContextScaleCTM(ctx, scale, -(CGFloat)scale);
     [_root.layer renderInContext:ctx];
+    /* A tooltip is in a window of its own: the one that is open, and those
+     * pinned, which are the window's children. */
+    NSWindow *open = SlakTooltips.shared.window;
+    const NSRect content = [_window convertRectToScreen:[_root convertRect:_root.bounds toView:nil]];
+    for (NSWindow *each in open ? [_window.childWindows ?: @[] arrayByAddingObject:open] : _window.childWindows) {
+        CGContextSaveGState(ctx);
+        CGContextTranslateCTM(ctx, NSMinX(each.frame) - NSMinX(content), NSMaxY(content) - NSMaxY(each.frame));
+        [each.contentView.layer renderInContext:ctx];
+        CGContextRestoreGState(ctx);
+    }
     CGImageRef image = CGBitmapContextCreateImage(ctx);
     NSData *png = [[[NSBitmapImageRep alloc] initWithCGImage:image] representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
     CGImageRelease(image);
@@ -429,12 +440,105 @@ static void light(NSView *view) {
     _kit.themeIndex = (int)(slim_theme_named("ironclad") - slim_themes);
 }
 
+/* Rests the pointer at `p` in the pane shown, for as long as any tooltip
+ * takes, on a clock of the surface's own. */
+- (void)rest:(NSPoint)p {
+    static double clock;
+    DemoPane *pane = _panes[(NSUInteger)_pane];
+    for (SlakView *view in pane.slakViews.reverseObjectEnumerator) {
+        const NSPoint at = [view convertPoint:p fromView:pane.view];
+        if (!NSPointInRect(at, view.visibleRect)) {
+            continue;
+        }
+        SlakSurface *surface = (SlakSurface *)view.input;
+        clock = MAX(clock, NSProcessInfo.processInfo.systemUptime) + 10;
+        surface.uptimeOverride = @(clock);
+        view.pointerLocationOverride = [NSValue valueWithPoint:at];
+        [view mouseMoved:[NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                            location:[view convertPoint:at toView:nil]
+                                       modifierFlags:0
+                                           timestamp:0
+                                        windowNumber:_window.windowNumber
+                                             context:nil
+                                         eventNumber:0
+                                          clickCount:0
+                                            pressure:0]];
+        clock += 10;
+        surface.uptimeOverride = @(clock);
+        [SlakTooltips.shared tick];
+        return;
+    }
+}
+
+/* A part of the pane shown, by its name. */
+- (nullable SlakPart *)partNamed:(const char *)name {
+    DemoPane *pane = _panes[(NSUInteger)_pane];
+    for (SlakPart *part in pane.surface.parts) {
+        if (part.partId == [pane idOf:name]) {
+            return part;
+        }
+    }
+    return nil;
+}
+
+- (void)restOn:(const char *)name {
+    const slim_rect b = [self partNamed:name].box;
+    [self rest:NSMakePoint(b.x + b.w / 2, b.y + b.h / 2)];
+}
+
+- (void)shootTip:(NSString *)name {
+    if (!SlakTooltips.shared.window) {
+        printf("no tooltip for %s\n", name.UTF8String);
+    }
+    [self shoot:name];
+}
+
+- (void)turnTo:(int)pane {
+    _sidebar.selected = pane;
+    [self show:pane];
+    [_root layoutSubtreeIfNeeded];
+}
+
+/* Every kind of tooltip, open. */
+- (void)shootTips {
+    _kit.themeIndex = (int)(slim_theme_named("ironclad") - slim_themes);
+    [self turnTo:0];
+    [_tasks filterFor:@"three systems"];
+    [_tasks selectRow:1];
+    [_root layoutSubtreeIfNeeded];
+    [self rest:[_tasks titleOfRow:0]];
+    [self shootTip:@"11-tip-cut-off"];
+    const slim_rect heading = [self partNamed:"heading"].box;
+    [self rest:NSMakePoint(heading.x + 8, heading.y + 12)];
+    [self shootTip:@"12-tip-facts"];
+    [self turnTo:1];
+    SlakPart *stop = [self partNamed:"stop"];
+    [NSApp sendAction:stop.action to:stop.target from:stop];
+    [self restOn:"button3-4"];
+    [self shootTip:@"13-tip-wrapped-and-pinned"];
+    [self restOn:"publish"];
+    [self shootTip:@"14-tip-disabled"];
+    [self restOn:"icon1"];
+    [self shootTip:@"15-tip-shortcut"];
+    [self turnTo:3];
+    [self rest:NSMakePoint(24 + 82 * 3.5, 148 + 78 * 1.5)];
+    [self shootTip:@"16-tip-icon"];
+    /* As the deck has them, in a light theme. */
+    const slim_theme *lit = slim_theme_named("sloop");
+    _kit.themeIndex = lit ? (int)(lit - slim_themes) : 0;
+    [(DemoControlsPane *)_panes[1] choose:slak_tooltip_deck()];
+    [self turnTo:1];
+    [self restOn:"button0-0"];
+    [self shootTip:@"17-tip-as-the-deck"];
+}
+
 - (void)timeDrawing {
     [_window setContentSize:NSMakeSize(1120, 760)];
-    _sidebar.selected = kPaneCount - 1;
-    [self show:kPaneCount - 1];
     [_window center];
     [_window orderFrontRegardless];
+    [self shootTips];
+    _sidebar.selected = kPaneCount - 1;
+    [self show:kPaneCount - 1];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
       printf("%s\n", ((DemoDrawingPane *)self->_panes[kPaneCount - 1]).reading.UTF8String);
       [NSApp terminate:nil];

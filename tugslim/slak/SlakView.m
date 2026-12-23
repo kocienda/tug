@@ -1291,6 +1291,7 @@ static NSEventMask press_mask(slak_tracking tracking) {
          @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
         [centre addObserver:self selector:@selector(litReported:) name:name object:NSApp];
     }
+    [centre addObserver:self selector:@selector(windowCloses:) name:NSWindowWillCloseNotification object:window];
     [NSWorkspace.sharedWorkspace.notificationCenter
         addObserver:self
            selector:@selector(displayOptionsChanged:)
@@ -1308,7 +1309,7 @@ static NSEventMask press_mask(slak_tracking tracking) {
     for (NSNotificationName name in @[
              NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
              NSWindowDidChangeOcclusionStateNotification, NSApplicationDidBecomeActiveNotification,
-             NSApplicationDidResignActiveNotification
+             NSApplicationDidResignActiveNotification, NSWindowWillCloseNotification
          ]) {
         [centre removeObserver:self name:name object:nil];
     }
@@ -1317,6 +1318,19 @@ static NSEventMask press_mask(slak_tracking tracking) {
                   name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
                 object:nil];
     _followsWindow = NO;
+    [self tellWindowGoes];
+}
+
+- (void)windowCloses:(NSNotification *)note {
+    (void)note;
+    [self tellWindowGoes];
+}
+
+- (void)tellWindowGoes {
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakViewWindowGoes:)]) {
+        [input slakViewWindowGoes:self];
+    }
 }
 
 - (void)displayOptionsChanged:(NSNotification *)note {

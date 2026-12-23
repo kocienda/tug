@@ -5,6 +5,7 @@
 
 #import "slak_trace.h"
 
+#import "SlakPanel.h"
 #import "SlakView.h"
 #import "SlakViewTrace.h"
 
@@ -15,6 +16,9 @@
 #include <string.h>
 
 #pragma mark - The menu's data
+
+NSNotificationName const SlakMenuDidOpenNotification = @"SlakMenuDidOpenNotification";
+NSNotificationName const SlakMenuDidCloseNotification = @"SlakMenuDidCloseNotification";
 
 static char *copied_text(const char *text) {
     return text ? strdup(text) : NULL;
@@ -76,31 +80,10 @@ static void free_menu(const slim_menu *menu) {
 
 #pragma mark - Its window
 
-@interface SlakMenuWindow : NSWindow
-@end
-
-@implementation SlakMenuWindow
-
-- (BOOL)canBecomeKeyWindow {
-    return NO;
-}
-
-- (BOOL)canBecomeMainWindow {
-    return NO;
-}
-
-/* It stands where the rules put it, over the menu bar if they say so. */
-- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {
-    (void)screen;
-    return frame;
-}
-
-@end
-
 /* The view a menu is drawn in. It hears the pointer whether or not the app is
  * active, since a right-click opens a menu in a window behind another app's
  * without bringing it forward. */
-@interface SlakMenuView : SlakView
+@interface SlakMenuView : SlakPanelView
 @end
 
 @implementation SlakMenuView
@@ -116,32 +99,11 @@ static void free_menu(const slim_menu *menu) {
                                                                    NSTrackingInVisibleRect
                                                              owner:self
                                                           userInfo:nil]];
-        /* Drawn from the moment it opens, whatever has been reported. */
-        self.windowVisibleOverride = @YES;
     }
     return self;
 }
 
-- (BOOL)acceptsFirstResponder {
-    return NO;
-}
-
 @end
-
-/* The rules' space is the screen's with y down from the top of the first
- * screen; AppKit's is y up from its bottom. */
-static CGFloat screens_top(void) {
-    return NSMaxY(NSScreen.screens.firstObject.frame);
-}
-
-static slim_rect to_rules(NSRect r) {
-    return (slim_rect){(float)r.origin.x, (float)(screens_top() - NSMaxY(r)), (float)r.size.width,
-                       (float)r.size.height};
-}
-
-static NSRect from_rules(slim_rect r) {
-    return NSMakeRect(r.x, screens_top() - r.y - r.h, r.w, r.h);
-}
 
 /* An open menu's panel in its window: its measure, and what it shows. One too
  * tall for its room is two items, the cut panel with its arrows and the
@@ -186,8 +148,7 @@ static NSRect from_rules(slim_rect r) {
         _firstTop = menu->count > 0 ? boxes[0].y : 0;
         free(boxes);
         const slim_rect p = _size.panel, c = _size.cast;
-        _margin = ceil(fmax(fmax(p.x - c.x, p.y - c.y), fmax(c.x + c.w - p.x - p.w, c.y + c.h - p.y - p.h)));
-        _margin = fmax(_margin, 0);
+        _margin = slak_panel_margin(p, c);
     }
     return self;
 }
@@ -213,27 +174,14 @@ static NSRect from_rules(slim_rect r) {
     slim_rect most = shown->frame;
     most.y = shown->grow_top;
     most.h += shown->frame.y - shown->grow_top;
-    NSRect frame = NSInsetRect(from_rules(most), -_margin, -_margin);
+    NSRect frame = NSInsetRect(slak_panel_from_rules(most), -_margin, -_margin);
     /* Out to whole points below and to the right, where the panel may end
      * part of the way through one. */
     const CGFloat height = ceil(frame.size.height);
     frame.origin.y -= height - frame.size.height;
     frame.size = NSMakeSize(ceil(frame.size.width), height);
-    NSWindow *window = [[SlakMenuWindow alloc] initWithContentRect:frame
-                                                         styleMask:NSWindowStyleMaskBorderless
-                                                           backing:NSBackingStoreBuffered
-                                                             defer:NO];
-    window.releasedWhenClosed = NO;
-    window.level = NSPopUpMenuWindowLevel;
-    window.opaque = NO;
-    window.backgroundColor = NSColor.clearColor;
-    window.hasShadow = NO;
-    window.animationBehavior = NSWindowAnimationBehaviorNone;
-    window.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle |
-                                NSWindowCollectionBehaviorFullScreenAuxiliary;
-    _window = window;
     _view = [[SlakMenuView alloc] initWithFrame:NSMakeRect(0, 0, frame.size.width, frame.size.height)];
-    window.contentView = _view;
+    _window = slak_panel_window(frame, _view);
     __weak SlakMenuPanel *weakSelf = self;
     const BOOL cut = slak_menu_more_below(shown);
     SlakItem *panel = [[SlakItem alloc] initWithId:_id
@@ -254,7 +202,7 @@ static NSRect from_rules(slim_rect r) {
     } else {
         _view.items = @[ panel ];
     }
-    [window orderFrontRegardless];
+    [_window orderFrontRegardless];
 }
 
 /* The panel's top-left corner in the window. */
@@ -305,9 +253,7 @@ static NSRect from_rules(slim_rect r) {
 }
 
 - (void)close {
-    [_window orderOut:nil];
-    [_window close];
-    _window.contentView = [[NSView alloc] initWithFrame:NSZeroRect];
+    slak_panel_close(_window);
 }
 
 @end
@@ -354,12 +300,14 @@ static const short kWake = 0x5AC;
     __attribute__((objc_precise_lifetime)) SlakMenuTracking *tracking = [[self alloc] initWithMenu:menu view:view];
     menu.pickedEntry = menu.pickedSubEntry = -1;
     menu.pickedItem = NULL;
+    [NSNotificationCenter.defaultCenter postNotificationName:SlakMenuDidOpenNotification object:menu];
     [tracking openByPress:event anchor:anchor popup:popup];
     view.openMenu = tracking;
     NSEvent *unspent = [tracking landed:[tracking follow]];
     [tracking leave];
     view.openMenu = nil;
     [tracking stopWatching];
+    [NSNotificationCenter.defaultCenter postNotificationName:SlakMenuDidCloseNotification object:menu];
     [view menuClosed];
     if (unspent) {
         [tracking passOn:unspent];
@@ -385,11 +333,11 @@ static const short kWake = 0x5AC;
 }
 
 - (NSRect)panelFrame {
-    return from_rules(_track.views[0].frame);
+    return slak_panel_from_rules(_track.views[0].frame);
 }
 
 - (NSRect)frameOfEntry:(int)entry {
-    return from_rules(slak_menu_entry_frame(&_track.views[0], entry));
+    return slak_panel_from_rules(slak_menu_entry_frame(&_track.views[0], entry));
 }
 
 - (NSWindow *)submenuWindow {
@@ -401,11 +349,11 @@ static const short kWake = 0x5AC;
 }
 
 - (NSRect)submenuFrame {
-    return _submenu ? from_rules(_track.views[1].frame) : NSZeroRect;
+    return _submenu ? slak_panel_from_rules(_track.views[1].frame) : NSZeroRect;
 }
 
 - (NSRect)frameOfSubEntry:(int)entry {
-    return _submenu ? from_rules(slak_menu_entry_frame(&_track.views[1], entry)) : NSZeroRect;
+    return _submenu ? slak_panel_from_rules(slak_menu_entry_frame(&_track.views[1], entry)) : NSZeroRect;
 }
 
 #pragma mark What a trace is told
@@ -441,7 +389,7 @@ static const char *traced_entry(const slim_menu *menu, int entry) {
         slak_trace(SLAK_TRACE_STATE, "menu", @"opened menu=%@ highlighted=%s", name,
                    traced_entry(view->menu, _track.highlighted[level]));
         const NSPoint pointer = NSEvent.mouseLocation;
-        slak_trace(SLAK_TRACE_STATE, "menu", @"pointer=%.1f,%.1f", pointer.x, screens_top() - pointer.y);
+        slak_trace(SLAK_TRACE_STATE, "menu", @"pointer=%.1f,%.1f", pointer.x, slak_panel_point_to_rules(pointer).y);
         for (int i = 0; i < view->menu->count; i++) {
             slak_trace(SLAK_TRACE_STATE, "menu", @"item menu=%@ item=%s frame=%@", name, traced_entry(view->menu, i),
                        traced_rect(slak_menu_entry_frame(view, i)));
@@ -475,7 +423,8 @@ static void trace_event(NSEvent *event) {
         slak_trace(SLAK_TRACE_EVENT, "menuloop", @"%@", slak_trace_event(event));
     } else if (getenv("SLIM_READING_MENU_MOVES")) {
         const NSPoint at = NSEvent.mouseLocation;
-        slak_trace(SLAK_TRACE_EVENT, "menuloop", @"mouseMoved screen=%.1f,%.1f", at.x, screens_top() - at.y);
+        slak_trace(SLAK_TRACE_EVENT, "menuloop", @"mouseMoved screen=%.1f,%.1f", at.x,
+                   slak_panel_point_to_rules(at).y);
     }
 }
 
@@ -487,8 +436,7 @@ static NSPoint screen_point(NSEvent *event) {
 }
 
 static slim_point rules_point(NSEvent *event) {
-    const NSPoint p = screen_point(event);
-    return (slim_point){(float)p.x, (float)(screens_top() - p.y)};
+    return slak_panel_point_to_rules(screen_point(event));
 }
 
 /* When an event was made. One made by a program may not say. */
@@ -497,14 +445,8 @@ static double event_time(NSEvent *event) {
 }
 
 - (slak_menu_screen)screenAt:(NSPoint)p {
-    NSScreen *screen = nil;
-    for (NSScreen *each in NSScreen.screens) {
-        if (NSMouseInRect(p, each.frame, NO)) {
-            screen = each;
-        }
-    }
-    screen = screen ?: _view.window.screen ?: NSScreen.mainScreen;
-    return (slak_menu_screen){to_rules(screen.frame), to_rules(screen.visibleFrame)};
+    NSScreen *screen = slak_panel_screen(p, _view.window);
+    return (slak_menu_screen){slak_panel_to_rules(screen.frame), slak_panel_to_rules(screen.visibleFrame)};
 }
 
 - (void)openByPress:(NSEvent *)event anchor:(NSRect)anchor popup:(BOOL)popup {
@@ -514,8 +456,7 @@ static double event_time(NSEvent *event) {
     if (event) {
         pointer = rules_point(event);
     } else {
-        const NSPoint mouse = NSEvent.mouseLocation;
-        pointer = (slim_point){(float)mouse.x, (float)(screens_top() - mouse.y)};
+        pointer = slak_panel_point_to_rules(NSEvent.mouseLocation);
     }
     if (event && !popup) {
         _screen = [self screenAt:screen_point(event)];
@@ -523,8 +464,8 @@ static double event_time(NSEvent *event) {
     } else {
         const NSRect on = [_view.window convertRectToScreen:[_view convertRect:anchor toView:nil]];
         _screen = [self screenAt:NSMakePoint(NSMinX(on), NSMidY(on))];
-        place = popup ? slak_menu_place_popup(to_rules(on), p.w, p.h, _screen)
-                      : slak_menu_place_under_row(to_rules(on), p.w, p.h, _screen);
+        place = popup ? slak_menu_place_popup(slak_panel_to_rules(on), p.w, p.h, _screen)
+                      : slak_menu_place_under_row(slak_panel_to_rules(on), p.w, p.h, _screen);
     }
     const slak_menu_view shown = [_panel viewAt:place];
     _track = slak_menu_opened(shown, pointer, event != nil, NSEvent.doubleClickInterval,

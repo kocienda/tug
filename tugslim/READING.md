@@ -862,6 +862,104 @@ The readings are of more than one take. R38, R40 and R41 are from the last, with
 
 A submenu's window is drawn when it is asked for, which is what slak's extra is; the timer is the same 200 ms.
 
+## Tooltips (2026-12-22)
+
+**The question.** When does a native tooltip open, where does it stand, and what takes it away? `briefs/slak-tooltips-brief.md` [B02] asks it before slak's tooltips are built, since their default behaviour is to be AppKit's. The table is AppKit read alone; *Slak's tooltips beside AppKit's*, below, sets the two side by side.
+
+**How they were taken.** R49 to R55, on macOS 15.7.7, 26.6.2 and 27.0 in the lab. Under `SLIM_READING_TIPS` the reference (`tugslim/reference/Tips.m`) has a tooltip on its button, each segment, its switch, each table row, a disabled button, a text field and a button whose text is long; the hover view has none, and is where the pointer waits between two. AppKit tells a window nothing about its tooltips, so two threads write what happens: `slak_window_watch` the tooltip's window as the window server has it (`state tipwindow`), and another each place the pointer is (`state pointer`). `just slim-reading R50-gap` takes one section of a reading alone. Times are medians, with the range of all in brackets, over the three systems. The window is seen some tens of milliseconds after it is asked for, so the round number each stands for is given beside it.
+
+| | Gesture | What it showed, on all three systems unless it says |
+|---|---|---|
+| R49 | **Arriving.** Rested on each control; nudged every 0.4 s and 0.8 s; carried along a row for 5 s and 8 s without a stop | One opens about 1,590 ms (1,540 to 1,710) after the pointer **enters** the control: 1.5 s. Moving inside does not start the wait again, so a pointer that never rests opens one at the same time. The same for a button, a segment, a switch, a row and a text field |
+| R50 | **The next one.** Straight on to a neighbour; off the control for 0.1 to 4 s; after a press and after a key | With one up, a neighbour's takes over in the same window about 330 ms (250 to 360) after the pointer enters it: 0.3 s. Rows crossed on the way show nothing. The quick wait lasts for half a second after the pointer left the last one, or a press closed it: gone 163 to 486 ms, the next came in 0.3 s; gone 530 ms and more, in the full 1.5 s, though the old one was still fading. Back on the **same** control within the half second, the tooltip stays where it stood |
+| R51 | **Staying.** The pointer left still for 25 s; moved inside the control | It stays as long as the pointer does. It does not follow the pointer |
+| R52 | **A press or a key.** A click, a right-click, a right-click that opens a menu; Down, a letter, Escape, ⌘A | Gone at once, with no fade, at the press or the key's going down. ⌘ alone does not close it. It does not come back while the pointer stays in that control, moved or not |
+| R52 | **Scrolling.** A wheel notch and a two-finger scroll over the list, a notch over the button | A scroll of the list closes it at once. After a notch the row now under the still pointer shows its own in 0.3 s; after a longer scroll, in 1.5 s from its end. Over the button, where nothing scrolls, the wheel does nothing |
+| R52 | **Another app, the window closed** | Another app made active, or ⌘Tab, closes it at once. The window closed by its owner does **not**: the tooltip stood over nothing until the reference quit, 1.5 s later |
+| R53 | **What lets one open** | Another window of the app being key makes no difference. With another app active none opens. Made active again under a still pointer, macOS 15 opened one 1.5 s later and 26 and 27 none. The keyboard's focus opens none. **A disabled control has one**, and takes over from its neighbour like any other. A press held opens none, during it or after; a click before one is due cancels it for that stay |
+| R54 | **Where it stands** | Its left edge at the pointer and its top 19 points below it, wherever in the control the pointer is; the control's own place counts for nothing. Without room on the right it is moved left to a point from the screen's edge. Without room below it goes above, its bottom 17 points above the pointer. The edges are the screen's and not the visible frame's: one stands over the Dock |
+| R54 | **A long text** | Wrapped to a window 250 to 260 points wide. A path of 145 characters with no space in it is wrapped at the same width |
+| R55 | **Coming and going** | It arrives in one step, at full opacity. After the pointer leaves it stands half a second, then fades evenly: the first of the fade was seen at about 600 ms and the end at about 1,250 (1,130 to 1,410), so 0.5 s and then 0.7 s. A neighbour taking over during the fade is at full opacity at once |
+
+**The defaults they give slak**, by the brief's decisions:
+
+- **[B03] The delay:** 1,500 ms from entering the part, not begun again by movement. 300 ms when one stood within the last 500 ms, scrolling included.
+- **[B04] The place:** by the pointer as it opens, left edges level, 19 points below, or 17 above without room; moved left to stay on the screen; no arrow, since it points at no part.
+- **[B05] Coming and going:** none in. Out, 500 ms standing and a linear fade over 700 when the pointer leaves, and at once for everything else.
+- **[B06] What opens and closes one:** the pointer alone opens one, in an active app, with no button down. A press, a key, a scroll of what the part is in, a menu and the app no longer active close it; time does not. After a press or a key the part shows none until the pointer has left it.
+- **[B07] A disabled part** shows one.
+
+**Differences between the systems.** A line of text makes a window 18 points tall on 15 and 26 and 20 on 27. Three things differ in behaviour, all on 15, and slak follows 26 and 27 in each: the app made active under a still pointer (R53); a push button's tooltip, which on 15 covers its bezel and not its whole frame, so that near the frame's lower edge none opens (R54); and the time one stands after the pointer leaves, which in some runs on 15 is about 0.25 s and in others the half second it always is on 26 and 27.
+
+**Kept as slak's own.** Slak's tooltip goes with its window. A tooltip over nothing, as R52 found AppKit's, is of no use to anyone.
+
+**The rules.** `tugslim/slak/slak_tooltip.h` holds these defaults, with no window, beside what an owner can choose instead, and each case of `tugslim/tests/test_slak_tooltip.c` that tests a default names the reading it comes from. Three choices there are slak's own, since nothing was read for them: one that focus opens comes with no delay, as the deck's does; one with no pointer to stand by stands 6 points under its part, left edges level; and a scroll that leaves the same part under the pointer begins its wait again.
+
+### Slak's tooltips beside AppKit's
+
+**How slak's side was taken.** The same steps, on the gallery's live page. Under `SLIM_READING_TIPS` that page (`tugslim/gallery/tips.m`) is laid out as the reference's window is, part for part and to the point, with the same tooltips, so a gesture lands alike on both and a tooltip's place can be compared. Its controls are on one surface and its list, which scrolls, on another. Both sides' windows and the pointer are watched by the same code (`tugslim/slak/slak_window_watch.m`). `just slim-compare R49 R50 R51 R52 R53 R54 R55` sets the two beside each other a step at a time: whether one opened, by the short wait or the full one, where it stood against the pointer or the screen's edge, and whether it went at once or faded. `bun tugslim/tools/transcript.ts times <Rn>...` prints the delays.
+
+**What the comparison changed in slak:**
+
+- **A takeover left an empty frame.** A neighbour's tooltip was put on the screen with no opacity and made whole a frame later, seen as 60 to 90 ms of nothing in the guests, where AppKit's is whole throughout. One that arrives in one step is now whole from its first moment.
+- **The bubble's left edge is never to the right of the pointer.** Between two whole points AppKit takes the one to the left, and slak took the nearest. One above the pointer is rounded away from it.
+
+**How they compare now**, step for step:
+
+| | macOS 15 | macOS 26 | macOS 27 |
+|---|---|---|---|
+| R49-rest, R49-moving | agrees | agrees but for the nudge one opens in | agrees |
+| R50-standing, R50-lapse | agrees | agrees | agrees |
+| R50-after, R50-gap | agrees but for one wait at the half second | agrees | agrees but for one wait at the half second |
+| R51-stay, R51-moving | agrees | agrees | agrees |
+| R52-press, R52-wheel, R52-key, R52-app | agrees | agrees | agrees |
+| R52-close | one difference, kept | the same | the same |
+| R53-notkey, R53-focus, R53-disabled, R53-held | agrees | agrees | agrees |
+| R53-inactive | one difference, kept | agrees | agrees |
+| R54-place | agrees but for the button's edge | agrees | agrees |
+| R54-edges | agrees but for the button's edge and the bubble's size | agrees but for the bubble's size | the same |
+| R55-look | agrees | agrees | agrees |
+
+**Kept, each with its reason:**
+
+- **The window closed by its owner** (R52-close): slak's tooltip goes with it, and AppKit's stands over nothing until its app quits.
+- **The app made active under a still pointer** (R53-inactive): none opens, as on 26 and 27.
+- **The whole of a part has its tooltip.** On 15 a native button has none near its frame's lower edge, outside its bezel (R54-place, R54-edges).
+- **The bubble is the deck's size.** It is wider and taller for the same text, so near an edge it is moved left, or put above the pointer, a little before AppKit's is (R54-edges). The distances kept are the same.
+- **A window moved out from under the pointer** takes its tooltip as the pointer's leaving does, after the half second. AppKit's then begins to fade after about 0.3 s (R54-edges, `place left` and `place low`). To slak the two are one thing, the pointer no longer on the part.
+
+**What is only the reading's.** The next tooltip comes by the short wait or the full one on either side of half a second, and a gesture meant to fall just inside that can take longer in a slow guest. The third gap of R50-gap took 540 and 556 ms over AppKit's window on 27, and the full wait followed, and 469 and 483 ms over slak's, and the short one did; on 15 and 26 both sides took the short one. In R50-after on 15 it was slak's gesture that ran long. Which nudge of R49-moving a tooltip opens during moves by one in the same way.
+
+**The delays**, in milliseconds, as medians with the range of all in brackets, over the three systems. They are counted from the driver's step, whose pointer takes some 200 ms to arrive or to leave.
+
+| | AppKit | slak |
+|---|---|---|
+| The step to a tooltip, by the full wait | 1,904 (1,534 to 2,203) | 1,863 (1,555 to 2,026) |
+| The step to a neighbour's, by the short wait | 524 (392 to 745) | 594 (408 to 782) |
+| The step that left to the first of the fade | 696 (312 to 778) | 673 (521 to 772) |
+| The fade | 664 (481 to 972) | 667 (609 to 906) |
+
+## Wrapped text (2026-12-22)
+
+**What was read.** Where WebKit breaks a line, taken from Playwright's WebKit 27.2 by laying out every pair of printable ASCII characters at no width, and a set of longer strings, with `white-space: pre-line`.
+
+- **Between two ASCII characters** the answer is WebKit's own table and not Unicode's. A line may break after a hyphen, except before a comma or a period, and before a digit only when a letter or digit stands ahead of the hyphen. It may break after a question mark, except before closing punctuation, a quote or a slash, and between most punctuation and an opening bracket. It never breaks after a slash. The system's rules, asked the same, break after every slash of a path.
+- **Any other pair** is decided by the system's rules. `CFStringTokenizer` gave the breaks WebKit did for every such pair tried.
+- **A line's width** is the sum of its pieces', each measured alone between two places a line may break. Kerning across such a place is not counted when deciding what fits, though it is drawn. Kerning between a word and the space after it is counted.
+- **The box** is as wide as its longest paragraph unbroken, up to the limit, so text that wraps fills the limit. Line heights are added one at a time and the sum cut to a 1/64 point.
+
+`slim_wrap` (`tugslim/core/components/slim_wrap.c`) does the same, and `just slim-oracle --pages wrapped-text` compares the two.
+
+**What differs.** The deck draws Japanese and Korean in IBM Plex Sans JP and KR, web fonts in hundreds of pieces under `tugdeck/public/fonts/cjk/`, and slim loads only the fonts beside that folder. Slim draws those scripts in the system's font, whose widths differ, so a line can break a character sooner or later than the deck's. The page sets its Japanese in Arial Unicode MS, which both have. In Hiragino the lines break alike too, but WebKit puts a descent of its own in place of that font's, so its baselines stand about 0.8 points higher than slim's; no other font tried is treated so.
+
+## The tooltip's look (2026-12-22)
+
+**What is compared.** `slim_tooltip_draw` (`tugslim/core/components/slim_tooltip.c`) against the deck's bubble, on the gallery's `tooltip` page: text, shortcut badges, wrapped text, a path, blocks of facts with a commit's files, and the arrow on each side, at the middle of its edge and near either end. The deck's own tooltip opens into an overlay one at a time, so the oracle's page draws a still one in the classes of `tug-tooltip.css` and `entity-tips.css`, with the deck's own status marks and counts, and Radix's arrow in the style its popper gives it.
+
+**The bubble is content-box.** Its 300 points are the text's, and the padding and border stand outside them, so a wrapped one is 322 wide.
+
+**A small box's shadow is as long as the box.** Slim's mask cut every box's width and height to whole points, which is what WebKit does for a menu 77.5 wide. A two-line bubble is 47.5 points tall on the screen, and its shadow in WebKit was up to 3.6 levels darker below than slim's, in the light theme. WebKit has two ways to make a shadow. It stretches a template for a box at least as large as the template both ways, and cuts that box to whole points. It draws any other box at its size on the screen, and a last cell the box ends part way into is covered by that part. The template's side is 2 × (2 × blur + radius) + 1, which is 77 for this shadow: read from Playwright's WebKit by growing a box a point at a time, for seven pairs of blur and radius, along each axis, with no exception.
+
 ## Icons and symbols (2026-12-22)
 
 Slim draws lucide's icons and the system's symbols through one element, a vector. The icons are judged by the pixel oracle against the deck's `<svg>`; the symbols have no counterpart in the deck, so they are judged by tests of what was asked for, and by eye.

@@ -103,9 +103,9 @@ int main(int argc, char **argv) {
     }
     @autoreleasepool {
         const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests, slim_icon_tests,
-                                           slim_shadow_tests, slim_component_tests, slim_canvas_tests, slim_pipeline_tests,
+                                           slim_shadow_tests, slim_component_tests, slim_wrap_tests, slim_canvas_tests, slim_pipeline_tests,
                                            slim_fidelity_tests, slak_backend_tests, slak_input_tests, slak_menu_tests, slak_menu_open_tests,
-                                           slak_view_tests, slak_surface_tests, slak_live_tests, slak_scroll_tests,
+                                           slak_tooltip_tests, slak_tooltip_open_tests, slak_view_tests, slak_surface_tests, slak_live_tests, slak_scroll_tests,
                                            slak_trace_tests, slak_teardown_tests, slak_loop_tests,
                                            slak_reference_tests, slak_editor_tests, slak_field_tests,
                                            slak_field_edit_tests, slak_field_delegate_tests,

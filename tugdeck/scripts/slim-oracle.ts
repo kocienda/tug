@@ -84,10 +84,10 @@ const DIST = path.resolve(import.meta.dir, "../dist-gallery");
 const LOAD_TIMEOUT_MS = 15_000;
 /** Points of margin around a state's boxes when comparing it: room for a shadow, a ring, a box a few points off. */
 const PAD = 6;
-/** The same around an open menu, whose shadow reaches 20 points below it. */
+/** The same around an open menu or a tooltip, whose shadow reaches 20 points below it. */
 const MENU_PAD = 24;
 const DEFAULT_THEMES = ["ironclad", "sloop"];
-const DEFAULT_PAGES = ["push-button", "popup-button", "switch", "chip", "badge", "list-row", "segmented-control", "text-field", "menu", "icon"];
+const DEFAULT_PAGES = ["push-button", "popup-button", "switch", "chip", "badge", "list-row", "segmented-control", "text-field", "menu", "tooltip", "icon", "wrapped-text"];
 const BACKENDS = ["metal", "slak"] as const;
 type Backend = (typeof BACKENDS)[number];
 
@@ -228,7 +228,7 @@ async function shoot(page: Page, record: OracleRecord): Promise<Picture> {
 }
 
 /** The margin a state is compared with. */
-const padOf = (state: OracleState): number => (state.spec.c === "menu" ? MENU_PAD : PAD);
+const padOf = (state: OracleState): number => (state.spec.c === "menu" || state.spec.c === "tooltip" ? MENU_PAD : PAD);
 
 /** Points to device pixels, padded and cut to the picture. */
 function deviceBox(box: { x: number; y: number; w: number; h: number }, scale: number, pic: Picture, pad = PAD): PixelBox {
@@ -453,7 +453,7 @@ function markdown(readings: PageReading[], themes: string[], pages: string[], ba
   const units = readings.flatMap(judged);
   lines.push("# Slim oracle", "");
   lines.push(
-    `Each state of each primitive, drawn by slim through each backend and by the deck in WebKit at 2×, and judged over its boxes padded by ${PAD} pt (${MENU_PAD} pt for a menu, to take in its shadow). A state passes when all three rules hold. **Geometry:** the web box and slim's agree in x, y, width and height to within ${GEOMETRY_WITHIN} pt (half a 1/64 layout unit). **Flat areas:** where the web picture's 3×3 neighbourhood spans at most ${FLAT_SPAN} levels in every channel, no pixel differs by more than ${FLAT_WITHIN}. **Edges:** no 8-connected group of pixels differing by more than ${EDGE_OVER} levels is larger than ${EDGE_GROUP_MAX} px, and no pixel differs by more than ${OUTLIER_OVER}. "Off" counts the device pixels that differ in any channel at all, with the largest difference ("Max", 0 to 255): the distance to zero, kept as a reading that decides nothing. "Δx/Δy/Δw/Δh" are the web box minus slim's, in points.`,
+    `Each state of each primitive, drawn by slim through each backend and by the deck in WebKit at 2×, and judged over its boxes padded by ${PAD} pt (${MENU_PAD} pt for a menu or a tooltip, to take in its shadow). A state passes when all three rules hold. **Geometry:** the web box and slim's agree in x, y, width and height to within ${GEOMETRY_WITHIN} pt (half a 1/64 layout unit). **Flat areas:** where the web picture's 3×3 neighbourhood spans at most ${FLAT_SPAN} levels in every channel, no pixel differs by more than ${FLAT_WITHIN}. **Edges:** no 8-connected group of pixels differing by more than ${EDGE_OVER} levels is larger than ${EDGE_GROUP_MAX} px, and no pixel differs by more than ${OUTLIER_OVER}. "Off" counts the device pixels that differ in any channel at all, with the largest difference ("Max", 0 to 255): the distance to zero, kept as a reading that decides nothing. "Δx/Δy/Δw/Δh" are the web box minus slim's, in points.`,
     "",
   );
   const summary = backends.map((b) => {

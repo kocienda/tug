@@ -208,6 +208,9 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * holds the keyboard then, as a table the window opens on is its key view,
  * so the first Tab goes on from it; nothing is marked (R33). */
 - (void)slakViewOpenedOnIt:(SlakView *)view;
+/* The view's window is closing, or the view is leaving it. What the surface
+ * has on the screen beside the view goes with it. */
+- (void)slakViewWindowGoes:(SlakView *)view;
 /* How lit the view is changed: the whole record, read afresh, handed over
  * only when it differs from the last (`slak_lit_from` says what it means). */
 - (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts;

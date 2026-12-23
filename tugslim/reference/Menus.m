@@ -350,7 +350,7 @@ const char *RefMenuName(id object) {
                                               [weakMenus sample];
                                             }];
     [NSRunLoop.mainRunLoop addTimer:gMenus.timer forMode:NSRunLoopCommonModes];
-    slak_window_watch_begin(getenv("SLIM_READING_MENU_LOOKS") != NULL);
+    slak_window_watch_begin("menuwindow", getenv("SLIM_READING_MENU_LOOKS") != NULL);
 }
 
 - (void)addMenuParts:(NSMutableString *)lines {

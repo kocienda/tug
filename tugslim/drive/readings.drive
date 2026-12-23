@@ -2318,3 +2318,569 @@ move menu1
 wait 0.5
 click menu1
 wait 0.8
+
+# Tooltips ----------------------------------------------------------------
+#
+# Under SLIM_READING_TIPS the button, each segment, the switch, each row, a
+# disabled button (`locked`), a button whose tooltip is long (`wraps`) and a
+# text field (`tipfield`) have tooltips, and slak's live page is laid out as the
+# reference is, with the same ones. The hover view has none, so it is where
+# the pointer waits between two of them, long enough that the first has no
+# bearing on the second. The tooltips of rows 3 and 18 wrap and row 4's is one
+# long word.
+
+[R49-rest]
+title The pointer brought to a control and rested: the button, a segment, the switch, a row, the text field
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button
+wait 3
+move hover
+wait 5
+move segment2
+wait 3
+move hover
+wait 5
+move switch
+wait 3
+move hover
+wait 5
+move row2
+wait 3
+move hover
+wait 5
+move tipfield
+wait 3
+
+[R49-moving]
+title The pointer moved inside a control before its tooltip opens: a nudge every 0.4 s, then every 0.8 s, then carried slowly without a stop, along a row and round a button
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button -12 0
+wait 0.4
+move button -6 0
+wait 0.4
+move button 0 0
+wait 0.4
+move button 6 0
+wait 0.4
+move button 12 0
+wait 3
+move hover
+wait 5
+move button -12 0
+wait 0.8
+move button -6 0
+wait 0.8
+move button 0 0
+wait 0.8
+move button 6 0
+wait 3
+move hover
+wait 5
+move row2 -170 0
+sweep 5 row2 170 0
+wait 3
+move hover
+wait 5
+move row6 -170 0
+sweep 8 row6 0 0
+wait 3
+
+[R50-standing]
+title With a tooltip up, the pointer moved on to the next segment, and the next, then across a gap to the switch; then from row to row
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move segment1
+wait 3
+move segment2
+wait 2.5
+move segment3
+wait 2.5
+move switch
+wait 2.5
+move hover
+wait 5
+move row2
+wait 3
+move row5
+wait 2.5
+move row6
+wait 2.5
+move row7
+wait 2.5
+
+[R50-lapse]
+title A tooltip up, then the pointer away for 0.1, 0.3, 0.6, 1, 2 and 4 s, then onto another control
+env SLIM_READING_TIPS=1
+move hover
+wait 5
+move button
+wait 2.5
+move hover
+wait 0.1
+move segment2
+wait 2.5
+move hover
+wait 6
+move button
+wait 2.5
+move hover
+wait 0.3
+move segment2
+wait 2.5
+move hover
+wait 6
+move button
+wait 2.5
+move hover
+wait 0.6
+move segment2
+wait 2.5
+move hover
+wait 6
+move button
+wait 2.5
+move hover
+wait 1
+move segment2
+wait 2.5
+move hover
+wait 6
+move button
+wait 2.5
+move hover
+wait 2
+move segment2
+wait 2.5
+move hover
+wait 6
+move button
+wait 2.5
+move hover
+wait 4
+move segment2
+wait 2.5
+
+# Two gaps the pointer can wait in, close to a control: `button 52 0` is
+# between the button and the first segment, 7 points from each.
+[R50-gap]
+title A tooltip up, then the pointer just off the control for a moment, and on to the next one or back
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.1
+sweep 0.05 segment1 -25 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.25
+sweep 0.05 segment1 -25 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.4
+sweep 0.05 segment1 -25 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.55
+sweep 0.05 segment1 -25 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.2
+sweep 0.05 button 30 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+sweep 0.05 button 52 0
+wait 0.7
+sweep 0.05 button 30 0
+wait 2.5
+
+[R50-after]
+title A tooltip closed by a press, then by a key, and the pointer taken straight on to the next control
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button 30 0
+wait 2.5
+click button 30 0
+sweep 0.05 segment1 -25 0
+wait 2.5
+move hover
+wait 3
+move button 30 0
+wait 2.5
+key escape
+sweep 0.05 segment1 -25 0
+wait 2.5
+
+[R51-stay]
+title A tooltip left up with the pointer still for 25 s; then a nudge inside the control; then away and back
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button
+wait 25
+move button 6 0
+wait 4
+move hover
+wait 5
+move button
+wait 3
+
+[R51-moving]
+title With a tooltip up, the pointer moved inside its control: a nudge on the button, a slow carry along a row
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button -12 0
+wait 2.5
+move button 0 0
+wait 1.5
+move button 12 0
+wait 2.5
+move hover
+wait 5
+move row2 -150 0
+wait 2.5
+sweep 2 row2 100 0
+wait 3
+
+[R52-press]
+title With a tooltip up: a click, a right press on a control with no menu, a right press on a row, whose menu opens; after each the pointer still, then nudged
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move button
+wait 2.5
+click button
+wait 3
+move button 6 0
+wait 3
+move hover
+wait 5
+move button
+wait 2.5
+click button right
+wait 3
+move button 6 0
+wait 3
+move hover
+wait 5
+move row2
+wait 2.5
+click row2
+wait 3
+move hover
+wait 5
+move row2
+wait 2.5
+click row2 right
+wait 2
+key escape
+wait 3
+move row2 8 0
+wait 3
+
+[R52-wheel]
+title With a tooltip up and the pointer still: a wheel notch and a two-finger scroll over the list, and a notch over the button
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move row6
+wait 2.5
+wheel -1
+wait 4
+move hover
+wait 5
+move row6
+wait 2.5
+scroll -200 0.5
+wait 4
+move hover
+wait 5
+move button
+wait 2.5
+wheel -1
+wait 4
+
+[R52-key]
+title With a tooltip up and the pointer still: Down, a letter, Escape and Command-A
+env SLIM_READING_TIPS=1
+click row2
+move hover
+wait 5
+move button
+wait 2.5
+key down
+wait 3
+move hover
+wait 5
+move button
+wait 2.5
+key d
+wait 3
+move hover
+wait 5
+move button
+wait 2.5
+key escape
+wait 3
+move hover
+wait 5
+move button
+wait 2.5
+key cmd+a
+wait 3
+
+[R52-app]
+title With a tooltip up: another app made active; then Command-Tab
+env SLIM_READING_TIPS=1
+other show
+click window
+move hover
+wait 5
+move button
+wait 2.5
+other front
+wait 4
+click window
+move hover
+wait 5
+move button
+wait 2.5
+cmdtab
+wait 3
+
+[R52-close]
+title The window closed by its owner with a tooltip up
+env SLIM_READING_TIPS=1
+move hover
+wait 2
+menu Close soon
+move button
+wait 5
+
+[R53-notkey]
+title With another window of the app key: the button, then a row
+env SLIM_READING_TIPS=1
+menu New Window
+move hover
+wait 4
+move button
+wait 4
+move hover
+wait 5
+move row2
+wait 4
+
+[R53-inactive]
+title With another app active: the button, then a row; then the app made active under the resting pointer
+env SLIM_READING_TIPS=1
+other show
+click other
+wait 0.5
+move hover
+wait 4
+move button
+wait 4
+move hover
+wait 5
+move row2
+wait 4
+unhide
+wait 4
+
+[R53-focus]
+title The keyboard alone: Tab from control to control, resting on each, the pointer where nothing has a tooltip
+env SLIM_READING_TIPS=1
+keyboard-navigation
+move hover
+wait 3
+key tab
+wait 4
+key tab
+wait 4
+key tab
+wait 4
+key tab
+wait 4
+
+[R53-disabled]
+title The disabled button, then its neighbour, then back
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+move locked
+wait 4
+move hover
+wait 5
+move wraps
+wait 3
+move locked
+wait 3
+
+[R53-held]
+title A press held on the button, and on a row, before any tooltip; a click just before one is due, and the pointer left there
+env SLIM_READING_TIPS=1
+move hover
+wait 4
+down button
+wait 4
+up
+wait 4
+move hover
+wait 5
+down row2
+wait 4
+up
+wait 4
+move hover
+wait 5
+move button
+wait 0.4
+click button
+wait 4
+
+[R54-place]
+title Where a tooltip stands: the pointer at one end of a control and the other, high in it and low; a long text, a long title, one long word
+env SLIM_READING_TIPS=1
+move hover
+wait 3
+move button -35 -8
+wait 2.5
+move hover
+wait 2
+move button 35 8
+wait 2.5
+move hover
+wait 2
+move row2 -170 0
+wait 2.5
+move hover
+wait 2
+move row2 150 6
+wait 2.5
+move hover
+wait 2
+move segment3
+wait 2.5
+move hover
+wait 2
+move wraps
+wait 2.5
+move hover
+wait 2
+move row3 -100 0
+wait 2.5
+move hover
+wait 2
+move row4 -100 0
+wait 2.5
+
+[R54-edges]
+title The window at the screen's right, left and bottom edges: short tooltips and long ones near each
+env SLIM_READING_TIPS=1
+place right
+move hover
+wait 3
+move row2 150 0
+wait 2.5
+move hover
+wait 2
+move row3 150 0
+wait 2.5
+move hover
+wait 2
+move row4 150 0
+wait 2.5
+move hover
+wait 2
+move switch
+wait 2.5
+place left
+move hover
+wait 3
+move button -34 0
+wait 2.5
+place low
+move hover
+wait 3
+move locked
+wait 2.5
+move hover
+wait 2
+move wraps
+wait 2.5
+move hover
+wait 2
+move wraps 0 9
+wait 2.5
+move hover
+wait 2
+move tipfield 60 8
+wait 2.5
+place bottom
+move hover
+wait 3
+move row17 -150 0
+wait 2.5
+move hover
+wait 2
+move row18 -150 0
+wait 2.5
+move row18 -140 8
+wait 1
+place top
+wait 0.4
+
+[R55-look]
+title How one arrives and leaves: the button three times, then from segment to segment, then the long one
+env SLIM_READING_TIPS=1 SLIM_READING_TIP_LOOKS=1
+move hover
+wait 4
+move button
+wait 2.5
+move hover
+wait 4
+move button
+wait 2.5
+move hover
+wait 4
+move button
+wait 2.5
+move hover
+wait 4
+move segment1
+wait 2.5
+move segment2
+wait 2
+move hover
+wait 4
+move wraps
+wait 2.5
+move hover
+wait 2

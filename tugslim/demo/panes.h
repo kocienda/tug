@@ -5,7 +5,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/* A long list, its changes and its rename, beside the task selected. */
+/* A long list, its changes and its rename, beside the task selected. A title the
+ * list cuts off is whole in a tooltip, and the panel's says what the task holds. */
 @interface DemoTasksPane : DemoPane
 - (instancetype)initWithKit:(DemoKit *)kit;
 - (void)newTask;
@@ -16,11 +17,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)moveDown;
 - (void)selectRow:(int)row;
 - (void)filterFor:(NSString *)text;
+/* The middle of a row's title, in the pane's points. */
+- (NSPoint)titleOfRow:(int)row;
 @end
 
-/* Every control, in every look, which one switch disables. */
+/* Every control, in every look, which one switch disables, each with a tooltip;
+ * and the settings of every pane's tooltips. */
 @interface DemoControlsPane : DemoPane
 - (instancetype)initWithKit:(DemoKit *)kit;
+/* Every pane's tooltips behave as `choices` say, and the settings show it. */
+- (void)choose:(slak_tooltip_choices)choices;
 @end
 
 /* Text fields, and the system's text features on switches. */
@@ -28,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithKit:(DemoKit *)kit;
 @end
 
-/* Every icon slim has, and some of the system's symbols. */
+/* Every icon slim has, and some of the system's symbols, each with its name. */
 @interface DemoIconsPane : DemoPane
 - (instancetype)initWithKit:(DemoKit *)kit;
 @end

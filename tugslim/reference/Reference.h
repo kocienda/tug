@@ -163,6 +163,30 @@ const char *_Nullable RefMenuName(id object);
 - (void)stopMenus;
 @end
 
+/*
+ * Native tooltips in the window (Tips.m). With SLIM_READING_TIPS set the
+ * table is made shorter and three controls stand above it: `locked`, a
+ * disabled button, `wraps`, a button whose tooltip is long, and `tipfield`, a
+ * text field. They, the button, each segment, the switch and each of the
+ * table's rows have tooltips; the hover view has none. The log gains the
+ * tooltips' windows as the window server has them, every place the pointer
+ * is, and where each control stands on the screen. Without the variable none
+ * of this is on, and no view has a tooltip.
+ */
+BOOL RefTipsOn(void);
+/* The name of one of those controls, or NULL. */
+const char *_Nullable RefTipName(id object);
+NSString *RefTipForRow(NSInteger row);
+
+@interface RefOwner (Tips)
+/* The table's frame while the controls stand above it. */
+- (NSRect)tipsScrollFrame;
+- (void)addTipsMenu:(NSMenu *)bar;
+- (void)buildTips;
+- (void)addTipParts:(NSMutableString *)lines;
+- (void)stopTips;
+@end
+
 @interface RefOwner (Script)
 /* Sends the window keys and presses made in the process, each under a line
  * naming it, then quits. It shows that the tool works; it cannot show what a

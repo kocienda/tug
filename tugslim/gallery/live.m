@@ -15,6 +15,7 @@
 #import "SlakContainer.h"
 #import "SlakMenu.h"
 #import "SlakSurface.h"
+#import "SlakTooltip.h"
 #import "slak_parts.h"
 #import "status.h"
 
@@ -163,7 +164,7 @@ static float after(SlakPart *part) {
         [_page refresh];
         [_strip refresh];
         if (_reading) {
-            slak_window_watch_begin(getenv("SLIM_READING_MENU_LOOKS") != NULL);
+            slak_window_watch_begin("menuwindow", getenv("SLIM_READING_MENU_LOOKS") != NULL);
         }
     }
     return self;
@@ -334,10 +335,41 @@ static float after(SlakPart *part) {
     _list.action = @selector(tableAction:);
     _list.doubleAction = @selector(tableDoubleAction:);
     [self buildPopups:root];
+    if (!_reading) {
+        [self buildTooltips];
+    }
     _page.menuFor = ^SlakMenu *(SlakSurface *surface, SlakPart *part, int row) {
       (void)surface;
       return [weakSelf menuFor:part row:row];
     };
+}
+
+- (SlakTooltip *)tip:(NSString *)text {
+    return [SlakTooltip tooltipWithText:text shortcut:nil ui:&_menuUi];
+}
+
+/* Tooltips by slak's defaults, which are a native one's: on what the reference
+ * window has them on, in its words (`tugslim/reference/Tips.m`), and on the
+ * rest. */
+- (void)buildTooltips {
+    __weak SlakLivePage *weakSelf = self;
+    _save.tooltip = [self tip:@"Save the file"];
+    _pin.tooltip = [self tip:@"Keep it at the top"];
+    _wrap.tooltip = [self tip:@"Turn it on"];
+    _range.tooltipAt = ^SlakTooltip *(SlakPart *part, int index) {
+      (void)part;
+      return [weakSelf tip:@[ @"One day", @"Seven days", @"The whole month" ][(NSUInteger)index]];
+    };
+    _remove.tooltip = [self tip:@"Remove"];
+    _badge.tooltip = [self tip:@"How many times Save was pressed"];
+    _list.tooltipAt = ^SlakTooltip *(SlakPart *part, int index) {
+      (void)part;
+      return [weakSelf tip:[NSString stringWithFormat:@"Tooltip of row %d", index]];
+    };
+    _popup.tooltip = [self tip:@"How the notes are laid out"];
+    _pulldown.tooltip = [self tip:@"What can be done with them"];
+    _tall.tooltip = [self tip:@"Go to a page"];
+    _field.tooltip = [self tip:@"Type a name here"];
 }
 
 /* The popup buttons, right of the controls and of the list, and a field. */

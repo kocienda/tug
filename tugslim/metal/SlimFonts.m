@@ -179,6 +179,52 @@ static slim_text_metrics measure(void *ctx, const char *family, float size, int 
     return m;
 }
 
+/* The system's own line-break rules, which are ICU's, as WebKit's are. The
+ * locale is the deck's `lang`, and not the user's, so a line breaks alike in
+ * both. */
+static bool breaks(void *ctx, const char *utf8, size_t length, uint8_t *marks) {
+    (void)ctx;
+    NSString *text = [[NSString alloc] initWithBytes:utf8 length:length encoding:NSUTF8StringEncoding];
+    if (text.length == 0) {
+        return false;
+    }
+    const NSUInteger count = text.length;
+    uint8_t *units = calloc(count, 1);
+    CFLocaleRef locale = CFLocaleCreate(NULL, CFSTR("en"));
+    CFStringTokenizerRef lines =
+        CFStringTokenizerCreate(NULL, (__bridge CFStringRef)text, CFRangeMake(0, (CFIndex)count),
+                                kCFStringTokenizerUnitLineBreak, locale);
+    CFRelease(locale);
+    if (!units || !lines) {
+        free(units);
+        if (lines) {
+            CFRelease(lines);
+        }
+        return false;
+    }
+    while (CFStringTokenizerAdvanceToNextToken(lines) != kCFStringTokenizerTokenNone) {
+        units[CFStringTokenizerGetCurrentTokenRange(lines).location] |= SLIM_BREAK_LINE;
+    }
+    CFRelease(lines);
+    for (NSUInteger i = 0; i < count; i = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i])) {
+        units[i] |= SLIM_BREAK_CHARACTER;
+    }
+    /* From UTF-16's units to the bytes: a code point's first byte takes its
+     * first unit's marks, and four bytes are two units. */
+    NSUInteger unit = 0;
+    for (size_t i = 0; i < length; i++) {
+        const unsigned char byte = (unsigned char)utf8[i];
+        if ((byte & 0xC0) == 0x80) {
+            marks[i] = 0;
+            continue;
+        }
+        marks[i] = unit < count ? units[unit] : 0;
+        unit += byte >= 0xF0 ? 2 : 1;
+    }
+    free(units);
+    return true;
+}
+
 slim_measurer SlimCoreTextMeasurer(void) {
-    return (slim_measurer){.measure = measure, .ctx = NULL};
+    return (slim_measurer){.measure = measure, .ctx = NULL, .breaks = breaks};
 }

@@ -20,6 +20,12 @@ static int blur_diameter(float blur) {
     return d < 2 ? 2 : d;
 }
 
+/* The side of the square template WebKit stretches for a box no smaller than
+ * it, either way: one cell between two ends of twice the blur and a corner. */
+static float template_side(float blur, float radius) {
+    return 2 * (2 * ceilf(fminf(blur, kBlurMax)) + ceilf(radius)) + 1;
+}
+
 bool slim_shadow_mask_of(slim_shadow_mask *mask, const slim_shadow *s, float scale) {
     memset(mask, 0, sizeof(*mask));
     if (s->blur <= 0 || s->color.a <= 0) {
@@ -29,12 +35,19 @@ bool slim_shadow_mask_of(slim_shadow_mask *mask, const slim_shadow *s, float sca
     const float l = roundf(s->rect.x * scale) / scale, t = roundf(s->rect.y * scale) / scale;
     const float r = roundf((s->rect.x + s->rect.w) * scale) / scale;
     const float b = roundf((s->rect.y + s->rect.h) * scale) / scale;
-    const int w = (int)floorf(r - l + 2 * s->spread), h = (int)floorf(b - t + 2 * s->spread);
-    if (w <= 0 || h <= 0) {
+    float across = r - l + 2 * s->spread, down = b - t + 2 * s->spread;
+    if (across <= 0 || down <= 0) {
         return false;
     }
-    const float side = (float)(w < h ? w : h);
+    const float side = fminf(across, down);
     mask->radius = s->radius > 0 ? fminf(fmaxf(s->radius + s->spread, 0), side / 2) : 0;
+    if (side >= template_side(s->blur, mask->radius)) {
+        across = floorf(across);
+        down = floorf(down);
+    }
+    const int w = (int)ceilf(across), h = (int)ceilf(down);
+    mask->short_w = (float)w - across;
+    mask->short_h = (float)h - down;
     mask->diameter = blur_diameter(s->blur);
     /* The three passes reach this far, and a cell more is blended with when
      * the mask is scaled up. */
@@ -52,8 +65,8 @@ bool slim_shadow_mask_of(slim_shadow_mask *mask, const slim_shadow *s, float sca
 
 /* How much of the cell at `x`, `y` a `w` × `h` box with corners of `radius`
  * covers, 0 to 255. */
-static uint8_t coverage(int x, int y, int w, int h, float radius) {
-    if (x < 0 || y < 0 || x >= w || y >= h) {
+static uint8_t coverage(int x, int y, float w, float h, float radius) {
+    if (x < 0 || y < 0 || (float)x >= w || (float)y >= h) {
         return 0;
     }
     enum { STEPS = 8 };
@@ -61,9 +74,9 @@ static uint8_t coverage(int x, int y, int w, int h, float radius) {
     for (int j = 0; j < STEPS; j++) {
         for (int i = 0; i < STEPS; i++) {
             const float px = (float)x + ((float)i + 0.5f) / STEPS, py = (float)y + ((float)j + 0.5f) / STEPS;
-            const float dx = fmaxf(fmaxf(radius - px, px - ((float)w - radius)), 0);
-            const float dy = fmaxf(fmaxf(radius - py, py - ((float)h - radius)), 0);
-            inside += dx * dx + dy * dy <= radius * radius;
+            const float dx = fmaxf(fmaxf(radius - px, px - (w - radius)), 0);
+            const float dy = fmaxf(fmaxf(radius - py, py - (h - radius)), 0);
+            inside += px < w && py < h && dx * dx + dy * dy <= radius * radius;
         }
     }
     return (uint8_t)lroundf(255.0f * (float)inside / (STEPS * STEPS));
@@ -96,9 +109,10 @@ uint8_t *slim_shadow_mask_cells(const slim_shadow_mask *mask) {
         free(spare);
         return NULL;
     }
+    const float box_w = (float)(w - 2 * m) - mask->short_w, box_h = (float)(h - 2 * m) - mask->short_h;
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
-            cells[y * w + x] = coverage(x - m, y - m, w - 2 * m, h - 2 * m, mask->radius);
+            cells[y * w + x] = coverage(x - m, y - m, box_w, box_h, mask->radius);
         }
     }
     /* An odd width is centred on its cell. Two even ones lean either way by

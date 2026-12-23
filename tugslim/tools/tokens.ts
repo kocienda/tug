@@ -60,6 +60,8 @@ export const COMPONENT_CSS = [
   join(TUGWAYS, "tug-switch.css"),
   join(TUGWAYS, "tug-segmented-control.css"),
   join(TUGWAYS, "tug-menu.css"),
+  join(TUGWAYS, "tug-tooltip.css"),
+  join(TUGWAYS, "cards", "entity-tips.css"),
 ];
 
 /* postcss is the deck's dependency, so it resolves from the deck. */

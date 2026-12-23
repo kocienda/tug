@@ -141,6 +141,11 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the Codex API-key row", () => {
 
         await overlay.nativeClickAtElement(FIELD);
         await overlay.nativeType("no-key");
+        // The keys are posted, not yet all heard, when `nativeType` returns.
+        await overlay.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(FIELD)}).value.length >= ${"no-key".length}`,
+          { timeoutMs: 8000 },
+        );
         const typed = await overlay.evalJS<{ type: string; value: string }>(
           `(function () { var f = document.querySelector(${JSON.stringify(FIELD)}); return { type: f.type, value: f.value }; })()`,
         );

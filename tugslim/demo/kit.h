@@ -54,6 +54,11 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
 - (slim_ui *)uiOfTheme:(int)index;
 - (slim_color)color:(const char *)token;
 @property(nonatomic, copy, nullable) void (^themeChanged)(void);
+/* When every pane's tooltips open, where they stand and how they come and go:
+ * AppKit's own, until the Controls pane sets them. */
+@property(nonatomic) slak_tooltip_choices tooltipChoices;
+/* `surface` takes them, now and whenever they change. */
+- (void)giveTooltips:(SlakSurface *)surface;
 /* Says `text` in the status bar. */
 - (void)note:(NSString *)text;
 @property(nonatomic, copy, nullable) void (^noted)(NSString *text);
@@ -94,7 +99,7 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
 - (void)shown:(BOOL)shown;
 - (void)themeChanged;
 
-/* Gives `surface` the theme: its ground, its marks, and every part again. */
+/* Gives `surface` the theme: its ground, its marks, every part and tooltip again. */
 - (void)dress:(SlakSurface *)surface ground:(const char *)token;
 
 /* Parts. A name is unique in its pane, and a label outlives it. */
@@ -113,6 +118,10 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
                menu:(SlakMenu * (^)(void))menu;
 - (SlakPart *)field:(const char *)name width:(float)width look:(slim_text_field)look;
 - (void)on:(SlakPart *)part do:(DemoAct)act;
+/* A tooltip for `part`, with a shortcut beside the text or none; and one for
+ * each segment of a segmented control. */
+- (void)tip:(SlakPart *)part text:(NSString *)text shortcut:(nullable NSString *)shortcut;
+- (void)tip:(SlakPart *)part each:(NSArray<NSString *> *)texts;
 
 /* A menu whose pick runs `pick`. */
 - (SlakMenu *)menu:(slim_menu)menu pick:(DemoPick)pick;

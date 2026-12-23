@@ -42,7 +42,7 @@ static uint32_t window_look(CGWindowID window) {
     return hash;
 }
 
-static void watch(BOOL looks) {
+static void watch(const char *who, BOOL looks) {
     pid_t me = getpid();
     NSMutableArray<NSNumber *> *names = [NSMutableArray array];
     NSMutableDictionary<NSNumber *, NSString *> *last = [NSMutableDictionary dictionary];
@@ -70,19 +70,19 @@ static void watch(BOOL looks) {
                                                [window[(id)kCGWindowLayer] intValue]];
                 if (![last[number] isEqualToString:now]) {
                     last[number] = now;
-                    slak_trace(SLAK_TRACE_STATE, "menuwindow", @"w%lu %@", name, now);
+                    slak_trace(SLAK_TRACE_STATE, who, @"w%lu %@", name, now);
                 }
                 if (looks) {
                     NSNumber *look = @(window_look(number.unsignedIntValue));
                     if (![lastLook[number] isEqual:look]) {
                         lastLook[number] = look;
-                        slak_trace(SLAK_TRACE_LOOK, "menuwindow", @"w%lu sig=%08x", name, look.unsignedIntValue);
+                        slak_trace(SLAK_TRACE_LOOK, who, @"w%lu sig=%08x", name, look.unsignedIntValue);
                     }
                 }
             }
             for (NSNumber *number in last.allKeys) {
                 if (![seen containsObject:number]) {
-                    slak_trace(SLAK_TRACE_STATE, "menuwindow", @"w%lu gone",
+                    slak_trace(SLAK_TRACE_STATE, who, @"w%lu gone",
                                (unsigned long)[names indexOfObject:number] + 1);
                     [last removeObjectForKey:number];
                     [lastLook removeObjectForKey:number];
@@ -93,14 +93,14 @@ static void watch(BOOL looks) {
     }
 }
 
-void slak_window_watch_begin(BOOL looks) {
+void slak_window_watch_begin(const char *who, BOOL looks) {
     if (g_watching) {
         return;
     }
     g_watching = YES;
     g_watch = dispatch_group_create();
     dispatch_group_async(g_watch, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
-      watch(looks);
+      watch(who, looks);
     });
 }
 
@@ -109,4 +109,39 @@ void slak_window_watch_end(void) {
         g_watching = NO;
         dispatch_group_wait(g_watch, DISPATCH_TIME_FOREVER);
     }
+}
+
+static dispatch_source_t g_pointer;
+
+void slak_pointer_watch_begin(void) {
+    if (g_pointer) {
+        return;
+    }
+    dispatch_queue_t queue = dispatch_queue_create("tugslim.pointer", DISPATCH_QUEUE_SERIAL);
+    g_pointer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
+    dispatch_source_set_timer(g_pointer, DISPATCH_TIME_NOW, 4 * NSEC_PER_MSEC, NSEC_PER_MSEC);
+    __block CGPoint last = CGPointMake(-1, -1);
+    dispatch_source_set_event_handler(g_pointer, ^{
+      CGEventRef event = CGEventCreate(NULL);
+      CGPoint at = CGEventGetLocation(event);
+      CFRelease(event);
+      if (!CGPointEqualToPoint(at, last)) {
+          last = at;
+          slak_trace(SLAK_TRACE_STATE, "pointer", @"at=%.1f,%.1f", at.x, at.y);
+      }
+    });
+    dispatch_resume(g_pointer);
+}
+
+void slak_pointer_watch_end(void) {
+    if (!g_pointer) {
+        return;
+    }
+    dispatch_semaphore_t ended = dispatch_semaphore_create(0);
+    dispatch_source_set_cancel_handler(g_pointer, ^{
+      dispatch_semaphore_signal(ended);
+    });
+    dispatch_source_cancel(g_pointer);
+    dispatch_semaphore_wait(ended, DISPATCH_TIME_FOREVER);
+    g_pointer = nil;
 }

@@ -5,7 +5,7 @@
  */
 #include "slim_tokens.h"
 
-const size_t slim_token_name_count = 954;
+const size_t slim_token_name_count = 962;
 
 /* Every token name any theme declares, sorted, without the leading dashes. */
 const char *const slim_token_names[] = {
@@ -963,6 +963,14 @@ const char *const slim_token_names[] = {
     "tugx-term-ansi-white",
     "tugx-term-ansi-yellow",
     "tugx-theme-appearance",
+    "tugx-tip-mono-fg",
+    "tugx-tooltip-bg",
+    "tugx-tooltip-border",
+    "tugx-tooltip-fg",
+    "tugx-tooltip-kbd-bg",
+    "tugx-tooltip-kbd-border",
+    "tugx-tooltip-kbd-fg",
+    "tugx-tooltip-shadow",
 };
 
 static const slim_token theme_argosy[] = {
@@ -1920,6 +1928,14 @@ static const slim_token theme_argosy[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.72227f, 0.74775f, 0.76692f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.17353f, 0.21546f, 0.24619f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.35028f, 0.39621f, 0.43027f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.88681f, 0.91324f, 0.93315f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.15291f, 0.17289f, 0.18775f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.35028f, 0.39621f, 0.43027f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.72227f, 0.74775f, 0.76692f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_barque[] = {
@@ -2877,6 +2893,14 @@ static const slim_token theme_barque[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.7434f, 0.73955f, 0.76756f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.2095f, 0.20247f, 0.24708f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.38912f, 0.38173f, 0.43132f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.90871f, 0.90472f, 0.93383f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.16974f, 0.16656f, 0.18822f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.38912f, 0.38173f, 0.43132f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.7434f, 0.73955f, 0.76756f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_canoe[] = {
@@ -3834,6 +3858,14 @@ static const slim_token theme_canoe[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.40831f, 0.3532f, 0.33418f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.93693f, 0.91698f, 0.91015f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82882f, 0.8158f, 0.81135f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.98549f, 0.97875f, 0.97644f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82882f, 0.8158f, 0.81135f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.40831f, 0.3532f, 0.33418f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_caravel[] = {
@@ -4791,6 +4823,14 @@ static const slim_token theme_caravel[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.71951f, 0.7524f, 0.74185f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.16781f, 0.22304f, 0.20668f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34462f, 0.40455f, 0.38615f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.88396f, 0.91807f, 0.9071f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.15051f, 0.17652f, 0.16846f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34462f, 0.40455f, 0.38615f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.71951f, 0.7524f, 0.74185f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_clipper[] = {
@@ -5748,6 +5788,14 @@ static const slim_token theme_clipper[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.7174f, 0.75234f, 0.74771f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.16386f, 0.22291f, 0.21609f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34055f, 0.40442f, 0.39658f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.88179f, 0.91801f, 0.91319f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.14877f, 0.17647f, 0.17301f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34055f, 0.40442f, 0.39658f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.7174f, 0.75234f, 0.74771f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_cog[] = {
@@ -6705,6 +6753,14 @@ static const slim_token theme_cog[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.76775f, 0.73594f, 0.72504f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.2462f, 0.19644f, 0.1792f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.43088f, 0.37516f, 0.35593f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.93405f, 0.90099f, 0.88965f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.18809f, 0.16371f, 0.15531f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.43088f, 0.37516f, 0.35593f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.76775f, 0.73594f, 0.72504f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_collier[] = {
@@ -7662,6 +7718,14 @@ static const slim_token theme_collier[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.71665f, 0.75136f, 0.7565f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.1626f, 0.22126f, 0.22999f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.3392f, 0.40263f, 0.41209f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.88101f, 0.91699f, 0.92232f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.14818f, 0.17569f, 0.17979f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.3392f, 0.40263f, 0.41209f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.71665f, 0.75136f, 0.7565f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_dory[] = {
@@ -8619,6 +8683,14 @@ static const slim_token theme_dory[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.33371f, 0.3809f, 0.3478f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.91029f, 0.92673f, 0.91491f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81144f, 0.82216f, 0.81445f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.9765f, 0.98203f, 0.97805f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81144f, 0.82216f, 0.81445f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.33371f, 0.3809f, 0.3478f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_frigate[] = {
@@ -9576,6 +9648,14 @@ static const slim_token theme_frigate[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.71825f, 0.74996f, 0.76208f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.16584f, 0.219f, 0.23869f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34242f, 0.40013f, 0.42185f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.88266f, 0.91554f, 0.92811f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.14955f, 0.1746f, 0.18406f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34242f, 0.40013f, 0.42185f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.71825f, 0.74996f, 0.76208f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_galleon[] = {
@@ -10533,6 +10613,14 @@ static const slim_token theme_galleon[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.76065f, 0.73991f, 0.71736f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.23603f, 0.2029f, 0.16609f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.41906f, 0.38228f, 0.34182f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.92664f, 0.9051f, 0.8817f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.18287f, 0.16681f, 0.14919f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.41906f, 0.38228f, 0.34182f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.76065f, 0.73991f, 0.71736f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_ironclad[] = {
@@ -11490,6 +11578,14 @@ static const slim_token theme_ironclad[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.73053f, 0.74418f, 0.76991f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.18598f, 0.21065f, 0.25052f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.36587f, 0.38991f, 0.43545f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.89397f, 0.91009f, 0.9361f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.15963f, 0.17014f, 0.19002f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.36587f, 0.38991f, 0.43545f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.73053f, 0.74418f, 0.76991f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_kayak[] = {
@@ -12447,6 +12543,14 @@ static const slim_token theme_kayak[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.39666f, 0.36025f, 0.32017f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.93242f, 0.91945f, 0.90539f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82587f, 0.81741f, 0.80824f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.98396f, 0.97958f, 0.97484f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82587f, 0.81741f, 0.80824f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.39666f, 0.36025f, 0.32017f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_ketch[] = {
@@ -13404,6 +13508,14 @@ static const slim_token theme_ketch[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.3805f, 0.35546f, 0.40109f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.92648f, 0.91771f, 0.93394f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82199f, 0.81627f, 0.82686f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.98194f, 0.97899f, 0.98447f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82199f, 0.81627f, 0.82686f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.3805f, 0.35546f, 0.40109f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_launch[] = {
@@ -14361,6 +14473,14 @@ static const slim_token theme_launch[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.31749f, 0.3804f, 0.38978f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.90504f, 0.92661f, 0.9298f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.80804f, 0.82208f, 0.82415f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.97475f, 0.98199f, 0.98306f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.80804f, 0.82208f, 0.82415f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.31749f, 0.3804f, 0.38978f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_pinnace[] = {
@@ -15318,6 +15438,14 @@ static const slim_token theme_pinnace[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.3875f, 0.35343f, 0.39519f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.92908f, 0.91699f, 0.9318f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82369f, 0.8158f, 0.82546f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.98283f, 0.97875f, 0.98374f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.82369f, 0.8158f, 0.82546f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.3875f, 0.35343f, 0.39519f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_punt[] = {
@@ -16275,6 +16403,14 @@ static const slim_token theme_punt[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.3543f, 0.37606f, 0.32909f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.91715f, 0.925f, 0.90846f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81591f, 0.82103f, 0.81024f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.9788f, 0.98145f, 0.97587f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81591f, 0.82103f, 0.81024f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.3543f, 0.37606f, 0.32909f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_skiff[] = {
@@ -17232,6 +17368,14 @@ static const slim_token theme_skiff[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.31723f, 0.38128f, 0.38429f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.90498f, 0.92691f, 0.92782f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.808f, 0.82228f, 0.82286f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.97473f, 0.9821f, 0.9824f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.808f, 0.82228f, 0.82286f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.31723f, 0.38128f, 0.38429f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_sloop[] = {
@@ -18189,6 +18333,14 @@ static const slim_token theme_sloop[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.34156f, 0.36874f, 0.41259f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.91274f, 0.92245f, 0.93811f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81304f, 0.81937f, 0.82958f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.97732f, 0.98059f, 0.98588f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.81304f, 0.81937f, 0.82958f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.34156f, 0.36874f, 0.41259f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_trireme[] = {
@@ -19146,6 +19298,14 @@ static const slim_token theme_trireme[] = {
     {SLIM_TOKEN_COLOR, {0.76823f, 0.76823f, 0.76823f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {1.01814f, 0.88369f, 0.51359f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "dark"},
+    {SLIM_TOKEN_COLOR, {0.74766f, 0.74514f, 0.71691f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.21628f, 0.21146f, 0.1652f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.39666f, 0.39168f, 0.34092f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.91312f, 0.91053f, 0.88123f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.17303f, 0.1709f, 0.14881f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.39666f, 0.39168f, 0.34092f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.74766f, 0.74514f, 0.71691f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.6f}, 0, "0 4 16 0"},
 };
 
 static const slim_token theme_yawl[] = {
@@ -20103,6 +20263,14 @@ static const slim_token theme_yawl[] = {
     {SLIM_TOKEN_COLOR, {0.49053f, 0.49053f, 0.49053f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_COLOR, {0.74698f, 0.57053f, -0.19565f, 1.0f}, 0, NULL},
     {SLIM_TOKEN_STRING, {0}, 0, "light"},
+    {SLIM_TOKEN_COLOR, {0.31866f, 0.37927f, 0.39485f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.90539f, 0.92621f, 0.93163f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.80826f, 0.82182f, 0.82535f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.04348f, 0.04348f, 0.04348f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.97486f, 0.98186f, 0.98368f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.80826f, 0.82182f, 0.82535f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_COLOR, {0.31866f, 0.37927f, 0.39485f, 1.0f}, 0, NULL},
+    {SLIM_TOKEN_SHADOW, {0.0f, 0.0f, 0.0f, 0.3f}, 0, "0 4 16 0"},
 };
 
 const size_t slim_theme_count = 20;

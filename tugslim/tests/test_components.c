@@ -23,7 +23,7 @@ static slim_text_metrics fixed_measure(void *ctx, const char *family, float size
     return (slim_text_metrics){n * (0.5f * size + tracking), 0.8f * size, 0.2f * size, 0, 0};
 }
 
-static const slim_measurer kFixed = {fixed_measure, NULL};
+static const slim_measurer kFixed = {.measure = fixed_measure};
 
 static bool close_to(float a, float b) { return fabsf(a - b) < 0.01f; }
 
@@ -909,6 +909,14 @@ static void list_row_leading_icon(void) {
     title = slim_dl_find(&dl, slim_id_child(1, "title"));
     SLIM_CHECK_MSG(close_to(r.h, 8 + 24 + 8), "a taller icon sets the row's height");
     SLIM_CHECK(fabsf(title->text.origin.y - plain.y - (24 - unit(14 * 1.4f)) / 2) <= 1.0f / 64);
+    SLIM_CHECK(!title->text.clipped);
+    row.trail = 50;
+    slim_dl_reset(&dl);
+    slim_list_row_draw(&dl, &ui, 1, (slim_point){0, 0}, 300, &row);
+    const slim_element *cut = slim_dl_find(&dl, slim_id_child(1, "title"));
+    SLIM_CHECK_MSG(cut->text.clipped && close_to(cut->text.clip.x, cut->text.origin.x) &&
+                       close_to(cut->text.clip.x + cut->text.clip.w, 250),
+                   "room kept at the right cuts the title there");
     slim_dl_free(&dl);
 }
 
@@ -1147,6 +1155,158 @@ static void popup_button_geometry_and_paint(void) {
     slim_dl_free(&dl);
 }
 
+/* `tip` drawn at 10, 20 under id 5 with `arrow`. */
+static slim_rect draw_tip(slim_display_list *dl, slim_ui *ui, const slim_tooltip *tip, slim_tooltip_arrow arrow) {
+    slim_dl_init(dl);
+    slim_ui_init(ui, ironclad(), &kFixed);
+    return slim_tooltip_draw(dl, ui, 5, (slim_point){10, 20}, tip, arrow);
+}
+
+/* The element at the end of a path of children under id 5: the row, the index
+ * in it when that is not negative, and the part when there is one. */
+static const slim_element *tip_part(const slim_display_list *dl, int row, int index, const char *part) {
+    slim_id id = slim_id_index(5, (uint32_t)row);
+    id = index >= 0 ? slim_id_index(id, (uint32_t)index) : id;
+    return slim_dl_find(dl, part ? slim_id_child(id, part) : id);
+}
+
+static bool says(const slim_display_list *dl, const slim_element *e, const char *text) {
+    return e && e->kind == SLIM_EL_TEXT && strcmp(slim_dl_string(dl, e->text.text), text) == 0;
+}
+
+static void tooltip_bubble_and_text(void) {
+    slim_display_list dl;
+    slim_ui ui;
+    const slim_rect r = draw_tip(&dl, &ui, &(slim_tooltip){.text = "Close"}, (slim_tooltip_arrow){0});
+    SLIM_CHECK(ui.missing == 0);
+    /* 5 characters of 6 and a line of 16.8, in 10 by 6 of padding and a border. */
+    SLIM_CHECK(close_to(r.x, 10) && close_to(r.y, 20) && close_to(r.w, 30 + 22) && close_to(r.h, unit(16.8f) + 14));
+    const slim_element *bubble = slim_dl_find(&dl, 5), *shadow = slim_dl_find(&dl, slim_id_child(5, "shadow"));
+    SLIM_CHECK(close_to(bubble->quad.radii.tl, 6) && close_to(bubble->quad.border_width, 1));
+    SLIM_CHECK(same_color(bubble->quad.fill, token(ironclad(), "tug7-surface-global-primary-normal-screen-rest")));
+    SLIM_CHECK(shadow && dl.elements[0].kind == SLIM_EL_SHADOW && shadow->shadow.blur == 16);
+    const slim_element *line = slim_dl_find(&dl, slim_id_index(slim_id_child(5, "text"), 0));
+    SLIM_CHECK(says(&dl, line, "Close") && line->text.size == 12 && close_to(line->text.origin.x, 21));
+    SLIM_CHECK_MSG(!slim_dl_find(&dl, slim_id_child(5, "arrow")), "with no side there is no arrow");
+    slim_dl_free(&dl);
+}
+
+static void tooltip_wraps_beside_its_shortcut(void) {
+    slim_display_list dl;
+    slim_ui ui;
+    /* 59 characters: more than the 50 that 300 points hold. */
+    const slim_tooltip plain = {.text = "Commit every change in this project with the message drafted"};
+    slim_rect r = draw_tip(&dl, &ui, &plain, (slim_tooltip_arrow){0});
+    SLIM_CHECK_MSG(close_to(r.w, 322) && close_to(r.h, unit(33.6f) + 14), "two lines fill the width");
+    slim_dl_free(&dl);
+    const slim_tooltip keyed = {.text = plain.text, .shortcut = "Q"};
+    r = draw_tip(&dl, &ui, &keyed, (slim_tooltip_arrow){0});
+    SLIM_CHECK(close_to(r.w, 322) && close_to(r.h, unit(33.6f) + 14));
+    const slim_id key = slim_id_child(5, "shortcut");
+    const slim_element *badge = slim_dl_find(&dl, key), *label = slim_dl_find(&dl, slim_id_child(key, "label"));
+    /* A character of 5 in 4 by 2 of padding and a border, at the right. */
+    SLIM_CHECK(badge && close_to(badge->quad.rect.w, 15) && close_to(badge->quad.rect.h, 20));
+    SLIM_CHECK(close_to(badge->quad.rect.x + 15, r.x + r.w - 11));
+    SLIM_CHECK(close_to(badge->quad.rect.y, 27 + unit((unit(33.6f) - 20) / 2)));
+    SLIM_CHECK(says(&dl, label, "Q") && label->text.size == 10);
+    slim_dl_free(&dl);
+    /* A line shorter than the badge stands in its middle; a badge alone is
+     * the whole of it, with no gap. */
+    r = draw_tip(&dl, &ui, &(slim_tooltip){.text = "Save", .shortcut = "Q"}, (slim_tooltip_arrow){0});
+    SLIM_CHECK(close_to(r.w, 24 + 6 + 15 + 22) && close_to(r.h, 34));
+    slim_dl_free(&dl);
+    r = draw_tip(&dl, &ui, &(slim_tooltip){.shortcut = "Q"}, (slim_tooltip_arrow){0});
+    SLIM_CHECK(close_to(r.w, 15 + 22) && close_to(r.h, 34));
+    slim_dl_free(&dl);
+}
+
+static void tooltip_arrow_and_cast(void) {
+    const slim_tooltip tip = {.text = "Close"};
+    const float w = 52, h = unit(16.8f) + 14;
+    const struct {
+        slim_side side;
+        slim_rect box; /* from the bubble's corner, with the arrow at 12 */
+    } sides[] = {
+        {SLIM_SIDE_TOP, {7, h, 10, 5}},
+        {SLIM_SIDE_RIGHT, {-5, 7, 5, 10}},
+        {SLIM_SIDE_BOTTOM, {7, -5, 10, 5}},
+        {SLIM_SIDE_LEFT, {w, 7, 5, 10}},
+    };
+    for (int i = 0; i < 4; i++) {
+        slim_display_list dl;
+        slim_ui ui;
+        const slim_rect r = draw_tip(&dl, &ui, &tip, (slim_tooltip_arrow){sides[i].side, 12});
+        const slim_element *arrow = slim_dl_find(&dl, slim_id_child(5, "arrow"));
+        SLIM_CHECK(arrow && arrow->kind == SLIM_EL_VECTOR);
+        const slim_rect box = arrow->vector.rect, want = sides[i].box;
+        SLIM_CHECK(close_to(box.x - r.x, want.x) && close_to(box.y - r.y, want.y) && close_to(box.w, want.w) &&
+                   close_to(box.h, want.h));
+        SLIM_CHECK_MSG(same_color(arrow->vector.ink, slim_dl_find(&dl, 5)->quad.fill), "it is the bubble's ground");
+        /* Measured, the bubble is the one drawn, and the cast holds it, its
+         * shadow and its arrow. */
+        const slim_tooltip_size size = slim_tooltip_measure(&ui, &tip, sides[i].side);
+        SLIM_CHECK(size.bubble.x == 0 && size.bubble.y == 0 && size.bubble.w == r.w && size.bubble.h == r.h);
+        SLIM_CHECK(size.cast.x <= fminf(want.x, -1) && size.cast.y <= fminf(want.y, 0));
+        SLIM_CHECK(size.cast.x + size.cast.w >= want.x + want.w && size.cast.y + size.cast.h > want.y + want.h);
+        slim_dl_free(&dl);
+    }
+}
+
+static void tooltip_facts(void) {
+    slim_display_list dl;
+    slim_ui ui;
+    const slim_tooltip_file files[] = {
+        {SLIM_FILE_NEW, "a/new.c", 12, 0},
+        /* 80 characters, which its column cannot hold on one line. */
+        {SLIM_FILE_DELETED, "a/path/of/eighty/characters/which/is/more/than/a/block/of/facts/is/wide/and/so/on", 0, -3},
+    };
+    const slim_fact facts[] = {
+        {.kind = SLIM_FACT_TITLE, .text = "Subject"},
+        {.kind = SLIM_FACT_SECONDARY, .text = "Author"},
+        {.kind = SLIM_FACT_MONO, .text = "ee78030f"},
+        {.kind = SLIM_FACT_SUMMARY, .text = "2 files changed"},
+        {.kind = SLIM_FACT_FILES, .files = files, .file_count = 2, .more = 4},
+    };
+    /* With facts, the text and the shortcut are not drawn. */
+    const slim_tooltip tip = {.text = "Close", .shortcut = "Q", .facts = facts, .fact_count = 5};
+    const slim_rect r = draw_tip(&dl, &ui, &tip, (slim_tooltip_arrow){0});
+    SLIM_CHECK(ui.missing == 0 && close_to(r.w, 432 + 22));
+    SLIM_CHECK(!slim_dl_find(&dl, slim_id_child(5, "text")) && !slim_dl_find(&dl, slim_id_child(5, "shortcut")));
+    const slim_element *title = tip_part(&dl, 0, 0, NULL), *author = tip_part(&dl, 1, 0, NULL),
+                       *hash = tip_part(&dl, 2, 0, NULL), *summary = tip_part(&dl, 3, 0, NULL);
+    SLIM_CHECK(says(&dl, title, "Subject") && title->text.weight == 600);
+    SLIM_CHECK(says(&dl, author, "Author") && author[-1].kind == SLIM_EL_GROUP &&
+               close_to(author[-1].group.opacity, 0.85f) && author[1].kind == SLIM_EL_GROUP_END);
+    SLIM_CHECK(says(&dl, hash, "ee78030f") && strstr(slim_dl_string(&dl, hash->text.family), "Mono") &&
+               same_color(hash->text.color, token(ironclad(), "tug7-element-global-text-normal-muted-rest")));
+    const float line = unit(16.8f);
+    SLIM_CHECK(close_to(author->text.origin.y - title->text.origin.y, line + 2));
+    SLIM_CHECK_MSG(close_to(summary->text.origin.y - hash->text.origin.y, line + 2 + 6), "the summary is set off");
+    /* The marks' column is two characters wide, the counts end at the right,
+     * and the paths have what is between them. */
+    const slim_element *mark = tip_part(&dl, 4, 0, "mark"), *added = tip_part(&dl, 4, 0, "added"),
+                       *removed = tip_part(&dl, 4, 0, "removed"), *deleted = tip_part(&dl, 4, 1, "mark");
+    SLIM_CHECK(says(&dl, mark, "N") && mark->text.weight == 600 && close_to(mark->text.origin.x, 21 + 3));
+    SLIM_CHECK(same_color(mark->text.color, token(ironclad(), "tug7-element-tone-text-normal-success-rest")));
+    SLIM_CHECK(says(&dl, deleted, "D"));
+    SLIM_CHECK(says(&dl, added, "+12") && says(&dl, removed, "\u22120") && added->text.size == 10);
+    SLIM_CHECK_MSG(says(&dl, tip_part(&dl, 4, 1, "removed"), "\u22120"), "a count is never less than none");
+    SLIM_CHECK(close_to(removed->text.origin.x, added->text.origin.x + 15 + 2));
+    const slim_id paths = slim_id_child(slim_id_index(slim_id_index(5, 4), 1), "path");
+    const slim_element *first = slim_dl_find(&dl, slim_id_index(paths, 0)), *second = slim_dl_find(&dl, slim_id_index(paths, 1));
+    SLIM_CHECK(first && second && close_to(first->text.origin.x, 21 + 12 + 8));
+    /* The first file's row is as tall as a badge, 20, and the next is 1 below. */
+    const slim_id top = slim_id_child(slim_id_index(slim_id_index(5, 4), 0), "path");
+    SLIM_CHECK(close_to(first->text.origin.y - slim_dl_find(&dl, slim_id_index(top, 0))->text.origin.y, 21));
+    const slim_element *more = slim_dl_find(&dl, slim_id_index(slim_id_child(slim_id_index(5, 4), "more"), 0));
+    SLIM_CHECK(says(&dl, more, "\u2026 and 4 more"));
+    slim_dl_free(&dl);
+    /* Short facts make a block no wider than the widest of them. */
+    SLIM_CHECK(close_to(draw_tip(&dl, &ui, &(slim_tooltip){.facts = facts, .fact_count = 4}, (slim_tooltip_arrow){0}).w,
+                        15 * 6 + 22));
+    slim_dl_free(&dl);
+}
+
 /* The two halves a cut menu is drawn from: the panel as cut, with its arrows,
  * and the entries where the whole menu has them. */
 static void menu_in_halves(void) {
@@ -1201,6 +1361,10 @@ const slim_test_case slim_component_tests[] = {
     {"menu: an item's parts, from each end", menu_item_parts},
     {"menu: the highlight, and a disabled item's fade", menu_highlight_and_disabled},
     {"menu: its panel and its entries apart, and a cut one's arrows", menu_in_halves},
+    {"tooltip: the bubble, its shadow and its line", tooltip_bubble_and_text},
+    {"tooltip: text wraps in the room its shortcut leaves", tooltip_wraps_beside_its_shortcut},
+    {"tooltip: the arrow on each side, inside the box it casts", tooltip_arrow_and_cast},
+    {"tooltip: a block of facts, row by row", tooltip_facts},
     {"every page in every theme: no missing token, no shared id", every_page_every_theme},
     {"every primitive page records its states for the oracle", every_page_records_its_states},
     {"drawing the same state twice gives the same list", drawing_is_deterministic},

@@ -89,13 +89,19 @@ typedef struct {
 @property(nonatomic) slim_point rowOffset;
 /* The field's row taken as it is given, with nothing moved or drawn. */
 - (void)takeRow:(int)row;
+/* Whether `tooltipChoices` are the part's own. */
+@property(nonatomic) BOOL ownTooltipChoices;
 /* The field as it is drawn with `look`. Its strings live as long as the
  * current autorelease pool. */
 - (slim_text_field)fieldAs:(SlakLook)look;
 @end
 
-@interface SlakSurface ()
+@interface SlakSurface () <SlakTooltipOwner>
 - (void)fieldChanged:(SlakPart *)field;
+/* `part` was given a tooltip or lost it, or another one. */
+- (void)tooltipChangedOf:(SlakPart *)part;
+- (void)pinnedChangedOf:(SlakPart *)part;
+- (void)partMoved;
 - (void)field:(SlakPart *)field endedWith:(NSString *)text movement:(NSTextMovement)movement;
 - (void)fieldDisabled:(SlakPart *)field;
 - (BOOL)dropEditOf:(SlakPart *)field;
@@ -127,6 +133,51 @@ NSString *const SlakListKey = @"SlakList";
         _stringValue = @"";
     }
     return self;
+}
+
+#pragma mark - Its tooltip
+
+@synthesize tooltipChoices = _tooltipChoices;
+
+- (void)setTooltip:(SlakTooltip *)tooltip {
+    _tooltip = tooltip;
+    [self.surface tooltipChangedOf:self];
+}
+
+- (void)setTooltipAt:(SlakTooltip * (^)(SlakPart *, int))tooltipAt {
+    _tooltipAt = [tooltipAt copy];
+    [self.surface tooltipChangedOf:self];
+}
+
+- (void)setPinnedTooltip:(SlakTooltip *)pinnedTooltip {
+    if (pinnedTooltip.empty) {
+        pinnedTooltip = nil;
+    }
+    if (!pinnedTooltip && !_pinnedTooltip) {
+        return;
+    }
+    _pinnedTooltip = pinnedTooltip;
+    [self.surface pinnedChangedOf:self];
+}
+
+- (void)setBox:(slim_rect)box {
+    _box = box;
+    if (_pinnedTooltip) {
+        [self.surface partMoved];
+    }
+}
+
+- (slak_tooltip_choices)tooltipChoices {
+    return _ownTooltipChoices || !self.surface ? _tooltipChoices : self.surface.tooltipChoices;
+}
+
+- (void)setTooltipChoices:(slak_tooltip_choices)tooltipChoices {
+    _tooltipChoices = tooltipChoices;
+    _ownTooltipChoices = YES;
+}
+
+- (void)takeSurfaceTooltipChoices {
+    _ownTooltipChoices = NO;
 }
 
 #pragma mark - A field
@@ -497,6 +548,17 @@ static bool looks_equal(SlakLook a, SlakLook b) {
      * a still pointer. */
     BOOL _hoverSuspended;
     slak_lit _lit;
+    /* Whether any part was ever given a tooltip; until one is, nothing is
+     * said to the app's tooltips. */
+    BOOL _hasTooltips;
+    /* Whether they were told of a press here, and not yet of its end. */
+    BOOL _pressSaid;
+    /* What the keyboard is on, as last said to the tooltips, kept while the
+     * surface is not lit for it so its coming back opens none; and whether
+     * they take the focus to be here. */
+    slim_id _focusSpot;
+    BOOL _focusSaid;
+    BOOL _appActive;
 }
 
 - (instancetype)initWithView:(SlakView *)view root:(slim_id)root {
@@ -518,12 +580,22 @@ static bool looks_equal(SlakLook a, SlakLook b) {
         _itemsStale = YES;
         _press = slak_press_none();
         _lit = slak_lit_from(view.litFacts);
+        _appActive = view.litFacts.app_active;
+        _tooltipChoices = slak_tooltip_native();
         _reduceMotion = view.reduceMotion;
     }
     return self;
 }
 
 - (void)dealloc {
+    if (_hasTooltips) {
+        if (_pressSaid) {
+            /* Let go inside a press, whose end it will not hear. */
+            [SlakTooltips.shared released];
+        }
+        [SlakTooltips.shared ownerGone:self];
+        [SlakTooltips.shared unpinAll:self];
+    }
     slim_dl_free(&_scratch);
     free(_partLooks);
 }
@@ -685,6 +757,7 @@ static int element_count(SlakPart *part) {
     } else {
         [field takeRow:-1];
         field.box = (slim_rect){0, 0, 0, 0};
+        field.pinnedTooltip = nil;
         if (self.keyPart == field) {
             [self moveToStop:(int)[_parts indexOfObject:list]];
         }
@@ -950,6 +1023,7 @@ static bool takes_editor(SlakPart *part) {
     (void)view;
     const BOOL lit = _openPopup != nil;
     _openPopup = nil;
+    [self findTooltip];
     if (([self findHover] || lit) && _items) {
         [self refresh];
     }
@@ -1310,6 +1384,7 @@ static bool takes_editor(SlakPart *part) {
     [_view layerForItem:_ringId].hidden = !_ringShown;
     [_view layerForItem:_caretId].hidden = !_caretShown;
     [CATransaction commit];
+    [self sayFocus];
 }
 
 /* Puts the keyboard's mark where the stop is, while the keyboard put it
@@ -1381,18 +1456,28 @@ static slak_stop_kind stop_kind(SlakPart *part) {
     return part.kind == SlakPartList ? SLAK_STOP_LIST : part.kind == SlakPartField ? SLAK_STOP_FIELD : SLAK_STOP_CONTROL;
 }
 
-/* The element under `point`, and the segment under it on a segmented
- * control, or -1. A shown part and a disabled part take no pointer. */
-- (int)elementAt:(NSPoint)point segment:(int *)segment {
-    *segment = -1;
+/* The topmost part under `point`, or -1. */
+- (int)partAt:(NSPoint)point {
     int n = (int)_parts.count;
     slim_rect *boxes = malloc(sizeof *boxes * (size_t)(n > 0 ? n : 1));
     for (int i = 0; i < n; i++) {
         boxes[i] = _parts[(NSUInteger)i].box;
     }
-    slim_point p = {(float)point.x, (float)point.y};
-    int hit = slak_hit_index(boxes, n, p);
+    int hit = slak_hit_index(boxes, n, (slim_point){(float)point.x, (float)point.y});
     free(boxes);
+    return hit;
+}
+
+static int segment_at(SlakPart *part, NSPoint point) {
+    int i = (int)floorf(((float)point.x - part.box.x) / part.box.w * (float)part.count);
+    return i < 0 ? 0 : i >= part.count ? part.count - 1 : i;
+}
+
+/* The element under `point`, and the segment under it on a segmented
+ * control, or -1. A shown part and a disabled part take no pointer. */
+- (int)elementAt:(NSPoint)point segment:(int *)segment {
+    *segment = -1;
+    int hit = [self partAt:point];
     if (hit < 0) {
         return -1;
     }
@@ -1410,17 +1495,17 @@ static slak_stop_kind stop_kind(SlakPart *part) {
         }
     }
     if (part.kind == SlakPartList) {
-        int row = slak_row_heights_row_at(&part->_rowHeights, (double)(p.y - part.box.y));
+        int row = slak_row_heights_row_at(&part->_rowHeights, (double)((float)point.y - part.box.y));
         return part.element + (row < 0 ? 0 : row);
     }
     if (part.kind == SlakPartSelectOne) {
-        int i = (int)floorf((p.x - part.box.x) / part.box.w * (float)part.count);
-        *segment = i < 0 ? 0 : i >= part.count ? part.count - 1 : i;
+        *segment = segment_at(part, point);
     }
     return part.element;
 }
 
 - (void)slakView:(SlakView *)view mouse:(SlakMousePhase)phase at:(NSPoint)point {
+    [self sayPointer:phase at:point];
     /* A pointer event says where the pointer is, whatever the scroll view
      * has said. */
     _hoverSuspended = NO;
@@ -1555,11 +1640,27 @@ static slak_stop_kind stop_kind(SlakPart *part) {
 - (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts {
     slak_lit was = _lit;
     _lit = slak_lit_from(facts);
+    const BOOL activated = facts.app_active && !_appActive;
+    _appActive = facts.app_active;
+    if (_hasTooltips) {
+        if (!facts.app_active) {
+            [SlakTooltips.shared appIsActive:NO];
+        }
+        if (facts.shown) {
+            [self findTooltip];
+        } else {
+            [self dropTooltips];
+        }
+        [SlakTooltips.shared placePinned:self];
+    }
     if (!_press.down && was.pointer != _lit.pointer) {
         [self findHover];
     }
     if (_items) {
         [self refresh];
+    }
+    if (_hasTooltips && activated) {
+        [SlakTooltips.shared appBecameActiveOver:self];
     }
     if ((was.keyboard != _lit.keyboard || was.pointer != _lit.pointer || was.emphasized != _lit.emphasized) &&
         _litChanged) {
@@ -1597,6 +1698,10 @@ static slak_stop_kind stop_kind(SlakPart *part) {
  * outside one (a legacy wheel, a key's reveal) finds it again at once. */
 - (void)slakView:(SlakView *)view scroll:(SlakScrollPhase)phase {
     (void)view;
+    if (_hasTooltips && phase == SlakScrollMoved) {
+        [SlakTooltips.shared scrolled:self];
+        [self findTooltip];
+    }
     switch (phase) {
     case SlakScrollBegan:
         _hoverSuspended = YES;
@@ -1742,6 +1847,267 @@ static slak_stop_kind stop_kind(SlakPart *part) {
     if (list) {
         [self tellChanged:list];
     }
+}
+
+#pragma mark - Tooltips
+
+/* What a tooltip would be for on `part`, at row or segment `index` of it, and
+ * at `column` of a row of cells, each -1 for none; nil when it has none. A
+ * field in a row with none of its own is the row's. */
+- (nullable SlakTooltipSpot *)spotOn:(SlakPart *)part index:(int)index column:(int)column {
+    if (part.list && !part.tooltip) {
+        index = part.row;
+        part = part.list;
+    }
+    slim_id row = 0;
+    int segment = -1;
+    if (part.tooltipAt) {
+        if (index < 0 || index >= part.count) {
+            return nil;
+        }
+        if (part.kind == SlakPartList) {
+            row = [self itemIdOfRow:index inList:part];
+            if (part.tooltipColumns > 1) {
+                if (column < 0) {
+                    return nil;
+                }
+                segment = column;
+            }
+        } else {
+            segment = index;
+        }
+    } else if (!part.tooltip) {
+        return nil;
+    }
+    const slak_tooltip_choices choices = part.tooltipChoices;
+    return [[SlakTooltipSpot alloc] initWithOwner:self
+                                             part:part
+                                              row:row
+                                          segment:segment
+                                          choices:_reduceMotion ? slak_tooltip_reduced(choices) : choices];
+}
+
+/* What a tooltip would be for under `point`. Whatever a part does with the
+ * pointer, it can have one: a disabled part, whose hover never shows, and a
+ * part that is only shown. */
+- (nullable SlakTooltipSpot *)spotAt:(NSPoint)point {
+    const int hit = [self partAt:point];
+    if (hit < 0) {
+        return nil;
+    }
+    SlakPart *part = _parts[(NSUInteger)hit];
+    int index = -1;
+    if (part.kind == SlakPartList) {
+        index = slak_row_heights_row_at(&part->_rowHeights, (double)((float)point.y - part.box.y));
+    } else if (part.kind == SlakPartSelectOne) {
+        index = segment_at(part, point);
+    }
+    const SlakPart *list = part.list ?: part;
+    const float across = ((float)point.x - list.box.x) / fmaxf(list.box.w, 1) * (float)list.tooltipColumns;
+    return [self spotOn:part index:index column:MAX(0, MIN((int)across, list.tooltipColumns - 1))];
+}
+
+- (void)sayPointer:(SlakMousePhase)phase at:(NSPoint)point {
+    if (!_hasTooltips) {
+        return;
+    }
+    SlakTooltips *tooltips = SlakTooltips.shared;
+    if (phase == SlakMouseCancelled) {
+        _pressSaid = NO;
+        [tooltips released];
+        return;
+    }
+    /* A surface may be new to an app already active. */
+    [tooltips appIsActive:_view.litFacts.app_active];
+    [tooltips pointerOn:phase == SlakMouseExited ? nil : [self spotAt:point] of:self];
+    if (phase == SlakMouseDown) {
+        _pressSaid = YES;
+        [tooltips pressed];
+    } else if (phase == SlakMouseUp) {
+        _pressSaid = NO;
+        [tooltips released];
+    }
+}
+
+/* What is under a still pointer may have changed. */
+- (void)findTooltip {
+    if (!_hasTooltips) {
+        return;
+    }
+    NSPoint point;
+    [SlakTooltips.shared pointerOn:[_view pointerLocation:&point] ? [self spotAt:point] : nil of:self];
+}
+
+/* Says what the keyboard is on, when the keyboard put it there: in a list the
+ * selected row, and on a segmented control the marked segment. */
+- (void)sayFocus {
+    if (!_hasTooltips) {
+        return;
+    }
+    SlakTooltipSpot *spot = nil;
+    SlakPart *part = self.keyPart;
+    if (part && _byKeyboard && _lit.keyboard) {
+        spot = [self spotOn:part index:part.kind == SlakPartList ? part.selected : part.keyMark column:-1];
+    }
+    if (!_lit.keyboard ? !_focusSaid : spot.spotId == _focusSpot) {
+        return;
+    }
+    if (_lit.keyboard) {
+        _focusSpot = spot.spotId;
+    }
+    _focusSaid = spot != nil;
+    [SlakTooltips.shared focusOn:spot of:self];
+}
+
+- (void)dropTooltips {
+    if (_hasTooltips) {
+        _focusSpot = 0;
+        _focusSaid = NO;
+        [SlakTooltips.shared ownerGone:self];
+    }
+}
+
+- (void)slakViewWindowGoes:(SlakView *)view {
+    (void)view;
+    [self dropTooltips];
+    for (SlakPart *part in _parts) {
+        part.pinnedTooltip = nil;
+    }
+    if (_hasTooltips) {
+        [SlakTooltips.shared unpinAll:self];
+    }
+}
+
+/* From the first tooltip on, the app's tooltips are told of what happens here,
+ * and first that the app is active, which it may have been all along. */
+- (void)beginTooltips {
+    if (!_hasTooltips) {
+        _hasTooltips = YES;
+        if (_view.litFacts.app_active) {
+            [SlakTooltips.shared appIsActive:YES];
+        }
+    }
+}
+
+- (void)tooltipChangedOf:(SlakPart *)part {
+    if (!_hasTooltips && !part.tooltip && !part.tooltipAt) {
+        return;
+    }
+    [self beginTooltips];
+    [SlakTooltips.shared contentChanged:part of:self];
+    [SlakTooltips.shared spotsChanged:self];
+    [self findTooltip];
+}
+
+- (void)updateTooltip {
+    if (_hasTooltips) {
+        [SlakTooltips.shared contentChanged:nil of:self];
+        [SlakTooltips.shared redrawPinned:self];
+    }
+}
+
+- (void)pinnedChangedOf:(SlakPart *)part {
+    [self beginTooltips];
+    /* The part's own makes way for it. */
+    [SlakTooltips.shared contentChanged:part of:self];
+    const slak_tooltip_choices choices = part.tooltipChoices;
+    [SlakTooltips.shared pin:part.pinnedTooltip
+                          on:[[SlakTooltipSpot alloc]
+                                 initWithOwner:self
+                                          part:part
+                                           row:0
+                                       segment:-1
+                                       choices:_reduceMotion ? slak_tooltip_reduced(choices) : choices]];
+}
+
+/* A part with one pinned to it is somewhere else, or another size. */
+- (void)partMoved {
+    [SlakTooltips.shared placePinned:self];
+}
+
+/* The row of its list a spot is for, or -1. */
+- (int)rowOfSpot:(SlakTooltipSpot *)spot {
+    SlakPart *list = spot.part;
+    for (int row = 0; spot.row && row < list.count; row++) {
+        if ([self itemIdOfRow:row inList:list] == spot.row) {
+            return row;
+        }
+    }
+    return -1;
+}
+
+- (BOOL)holdsSpot:(SlakTooltipSpot *)spot {
+    SlakPart *part = spot.part;
+    if (spot.row || spot.segment >= 0) {
+        return part.tooltipAt && (!spot.row || [self rowOfSpot:spot] >= 0);
+    }
+    return part.tooltip && !part.tooltipAt;
+}
+
+/* All of its box, whether it is seen or not. */
+- (slim_rect)wholeBoxOf:(SlakTooltipSpot *)spot row:(int)row {
+    SlakPart *part = spot.part;
+    if (!spot.row) {
+        return spot.segment < 0 ? part.box : [self boxOf:part segment:spot.segment];
+    }
+    slim_rect box = [self boxOf:part row:row];
+    if (spot.segment >= 0) {
+        box.w /= (float)MAX(part.tooltipColumns, 1);
+        box.x += box.w * (float)spot.segment;
+    }
+    return box;
+}
+
+- (NSRect)boxOfSpot:(SlakTooltipSpot *)spot {
+    SlakPart *part = spot.part;
+    if (!part) {
+        return NSZeroRect;
+    }
+    const int row = [self rowOfSpot:spot];
+    if (spot.row && row < 0) {
+        return NSZeroRect;
+    }
+    const slim_rect b = [self wholeBoxOf:spot row:row];
+    return NSIntersectionRect(NSMakeRect(b.x, b.y, b.w, b.h), _view.visibleRect);
+}
+
+- (SlakTooltip *)tooltipOfSpot:(SlakTooltipSpot *)spot {
+    SlakPart *part = spot.part;
+    SlakTooltip *tooltip;
+    if (spot.row || spot.segment >= 0) {
+        int index = spot.row ? [self rowOfSpot:spot] : spot.segment;
+        if (spot.row && index >= 0 && spot.segment >= 0) {
+            index = index * part.tooltipColumns + spot.segment;
+        }
+        tooltip = part.tooltipAt && index >= 0 ? part.tooltipAt(part, index) : nil;
+    } else {
+        tooltip = part.pinnedTooltip ? nil : part.tooltip;
+    }
+    if (tooltip && part.tooltipOnlyWhenCutOff && ![self cutsTextOf:spot measuredBy:tooltip.ui->measurer]) {
+        return nil;
+    }
+    return tooltip;
+}
+
+/* Whether what `spot`'s part, row or segment draws now has text cut off. A
+ * row's fields are drawn with it. */
+- (BOOL)cutsTextOf:(SlakTooltipSpot *)spot measuredBy:(const slim_measurer *)measurer {
+    SlakPart *part = spot.part;
+    const int row = spot.row ? [self rowOfSpot:spot] : -1;
+    if (part.kind == SlakPartList && row < 0) {
+        return !spot.row;
+    }
+    const int e = part.element + (row < 0 ? 0 : row);
+    slim_dl_reset(&_scratch);
+    [self drawElement:e into:&_scratch];
+    if (spot.segment < 0) {
+        return slim_dl_cuts_text(&_scratch, measurer, NULL);
+    }
+    const CGRect frame = [self frameOf:e];
+    slim_rect box = [self wholeBoxOf:spot row:row];
+    box.x -= (float)frame.origin.x;
+    box.y -= (float)frame.origin.y;
+    return slim_dl_cuts_text(&_scratch, measurer, &box);
 }
 
 #pragma mark - Type-select
@@ -1963,6 +2329,7 @@ static bool search_takes_row(int row, void *ctx) {
 
 - (void)slakViewFocusLeft:(SlakView *)view {
     (void)view;
+    _focusSpot = 0;
     [self refresh];
 }
 
@@ -2513,6 +2880,10 @@ static bool search_takes_row(int row, void *ctx) {
         }
     }
     [self refresh];
+    if (_hasTooltips) {
+        [SlakTooltips.shared spotsChanged:self];
+        [self findTooltip];
+    }
     if (_editedField.list == list && _editedField.row < 0) {
         /* The rows are not placed until the next layout, and the row edited
          * is gone now. */

@@ -30,7 +30,7 @@
  *   transcript.ts freeze <section>...                write .expected from the lab's native logs
  *   transcript.ts compare <section> <slak.log>       the replay against .expected
  *   transcript.ts lab <Rn>...                        each system's native log against its slak log
- *   transcript.ts times <Rn>...                      a menu reading's delays, both sides
+ *   transcript.ts times <Rn>...                      a menu or tooltip reading's delays, both sides
  *
  * A text field's readings (R38 to R41) are read a step at a time instead:
  * each press, key and menu item, what the delegate was asked and told and
@@ -42,6 +42,10 @@
  * whether it faded, what was picked and what else the owner was sent, and then
  * the item highlighted in each menu still open (`menuFacts`). Times are not
  * compared: `transcript.ts times <Rn>...` prints them side by side.
+ *
+ * A tooltip's readings (R49 to R55) are read a step at a time too: each that
+ * opened, how soon and where, whether one went at once or faded, and whether
+ * one stands as the step ends (`tipFacts`).
  *
  * `lab` compares loosely: the gallery's rows are taller than the table's, so
  * which rows stand at the view's edge differs, and the census, the rows
@@ -407,11 +411,168 @@ export function menuTimes(text: string): Record<string, number[]> {
 }
 
 const isMenuReading = (section: string) => /^R4[2-8]\b/.test(section);
+const isTipReading = (section: string) => /^(R49|R5[0-5])\b/.test(section);
+
+/* One tooltip's stay on the screen: when it was first seen whole, its bubble,
+ * the pointer then, when its fade was first seen and when it was gone or
+ * another had taken its place. */
+export interface TipStay {
+    from: number;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    pointer: { x: number; y: number };
+    fade: number | null;
+    to: number;
+    replaced: boolean;
+}
+
+/* A tooltip reading's log as the stays in it. AppKit's window is the bubble.
+ * Slak's is larger by a margin its page writes for each size, and one of any
+ * other size is a menu's; AppKit's menus stand at a level of their own. */
+const MENU_LAYER = "101";
+export function tipStays(text: string): TipStay[] {
+    const margins = new Map([...text.matchAll(/state tips window=(\S+) margin=(\d+)/g)].map((m) => [m[1], Number(m[2])]));
+    const stays: TipStay[] = [];
+    let pointer = { x: 0, y: 0 };
+    let now: TipStay | null = null;
+    let shown = "";
+    const end = (at: number, replaced: boolean) => {
+        if (now) {
+            now.to = at;
+            now.replaced = replaced;
+            now = null;
+        }
+    };
+    for (const raw of text.split("\n")) {
+        const m = raw.match(/^\s*([0-9.]+)\s+state (pointer|tipwindow) (.*)$/);
+        if (!m) {
+            continue;
+        }
+        const at = Number(m[1]);
+        if (m[2] === "pointer") {
+            const p = m[3].match(/at=(-?[\d.]+),(-?[\d.]+)/);
+            pointer = p ? { x: Number(p[1]), y: Number(p[2]) } : pointer;
+            continue;
+        }
+        const window = m[3].split(" ")[0];
+        const f = m[3].match(/frame=(-?\d+),(-?\d+),(\d+)x(\d+) alpha=([\d.]+)(?: layer=(\d+))?/);
+        if (!f) {
+            if (window === shown) {
+                end(at, false);
+            }
+            continue;
+        }
+        const size = `${f[3]}x${f[4]}`;
+        if (margins.size > 0 ? !margins.has(size) : f[6] === MENU_LAYER) {
+            continue;
+        }
+        const margin = margins.get(size) ?? 0;
+        const [x, y, w, h] = [Number(f[1]) + margin, Number(f[2]) + margin, Number(f[3]) - 2 * margin, Number(f[4]) - 2 * margin];
+        const alpha = Number(f[5]);
+        const same: boolean = now !== null && now.x === x && now.y === y && now.w === w;
+        if (alpha === 1 && !(same && now?.fade === null)) {
+            end(at, true);
+            now = { from: at, x, y, w, h, pointer, fade: null, to: Infinity, replaced: false };
+            shown = window;
+            stays.push(now);
+        } else if (alpha < 1 && now && same && now.fade === null) {
+            now.fade = at;
+        }
+    }
+    return stays;
+}
+
+function stepsTaken(steps: string): { at: number; line: string }[] {
+    return steps
+        .split("\n")
+        .map((l) => l.match(/^\s*([0-9.]+) (.*)$/))
+        .filter((m) => m !== null)
+        .map((m) => ({ at: Number(m[1]), line: m[2] }))
+        .filter((s) => !s.line.startsWith("wait "));
+}
+
+/* A bubble's place against the pointer, or against the screen's right edge
+ * when that held it back. A pointer still moving is a few points on by the
+ * time the window is seen. */
+function tipPlace(stay: TipStay, screen: number, moving: boolean): string {
+    const below = stay.y - stay.pointer.y, above = stay.pointer.y - (stay.y + stay.h);
+    /* The log has the pointer to a tenth, so one it writes as 516.0 may be
+     * short of it, and the whole point to its left is then 515. */
+    const at = stay.pointer.x;
+    const across = stay.x === Math.floor(at - 0.05) ? 0 : stay.x - Math.floor(at);
+    const edge = Math.round(screen - stay.x - stay.w);
+    return [
+        across === 0 || (moving && Math.abs(across) <= 5) ? "left edge at the pointer" : edge <= 4 ? "against the right edge" : `${across} across`,
+        below > 0 ? `${Math.round(below)} below` : `${Math.round(above)} above`,
+    ].join(", ");
+}
+
+/* The pointer enters a control within some tens of milliseconds of its step;
+ * the two waits are 0.3 s and 1.5 s, so how soon is told as one or the other. */
+const TIP_SOON_MS = 1100;
+
+export function tipFacts(text: string, steps: string): string[] {
+    const stays = tipStays(text);
+    const taken = stepsTaken(steps);
+    const screen = Number(text.match(/state screen frame=[^ ]*,([\d.]+)x/)?.[1] ?? Infinity);
+    /* After the last wait the driver closes the window, which is no step. */
+    const ending = steps.trimEnd().match(/([0-9.]+) wait ([0-9.]+)$/);
+    const over = ending ? Number(ending[1]) + 1000 * Number(ending[2]) : Infinity;
+    const facts: string[] = [];
+    taken.forEach((step, n) => {
+        const until = taken[n + 1]?.at ?? over;
+        const within = (at: number) => at >= step.at && at < until;
+        const told: { at: number; line: string }[] = [];
+        for (const stay of stays) {
+            if (within(stay.to) && !stay.replaced) {
+                told.push({ at: stay.to, line: stay.fade === null ? "  goes at once" : "  goes, fading" });
+            }
+            if (within(stay.from)) {
+                const soon = stay.from - step.at < TIP_SOON_MS ? "soon" : "in full time";
+                told.push({ at: stay.from, line: `  opens ${soon}: ${tipPlace(stay, screen, step.line.startsWith("sweep "))}` });
+            }
+        }
+        facts.push(step.line, ...told.sort((a, b) => a.at - b.at).map((t) => t.line));
+        /* Whether it has begun to fade is not told: a step of half a second
+         * ends as the fade begins, on either side of it. */
+        if (stays.some((s) => s.from < until && s.to >= until)) {
+            facts.push("  one is up");
+        }
+    });
+    return facts;
+}
+
+/* A tooltip reading's lengths, in milliseconds: from the pointer's last rest
+ * outside or the step that brought it to one seen whole, from the step that
+ * took it away to the first of a fade, and the fade itself. */
+export function tipTimes(text: string, steps: string): Record<string, number[]> {
+    const taken = stepsTaken(steps);
+    const before = (at: number) => taken.findLast((s) => s.at <= at)?.at ?? NaN;
+    const times: Record<string, number[]> = { opens: [], "leaves to fade": [], fade: [], "closed at once": [] };
+    for (const stay of tipStays(text)) {
+        times.opens.push(stay.from - before(stay.from));
+        if (stay.fade !== null) {
+            times["leaves to fade"].push(stay.fade - before(stay.fade));
+            if (!stay.replaced && stay.to !== Infinity) {
+                times.fade.push(stay.to - stay.fade);
+            }
+        } else if (!stay.replaced && stay.to !== Infinity) {
+            times["closed at once"].push(stay.to - before(stay.to));
+        }
+    }
+    return times;
+}
+
 
 /* One side of a lab take, as the two sides are compared. */
 function labSide(section: string, text: string, steps: string): string[] {
     if (isMenuReading(section)) {
         return menuFacts(text, steps);
+    }
+    if (isTipReading(section)) {
+        return tipFacts(text, steps);
     }
     return isFieldLog(text) ? fieldFacts(text, section === "R41-cursor") : settled(loose(normalize(text)));
 }
@@ -631,7 +792,10 @@ function times(names: string[]): number {
                 if (!existsSync(log)) {
                     continue;
                 }
-                const found = Object.entries(menuTimes(readFileSync(log, "utf8"))).filter(([, ms]) => ms.length > 0);
+                const text = readFileSync(log, "utf8");
+                const steps = log.replace(/log$/, "steps");
+                const taken = isTipReading(section) && existsSync(steps) ? tipTimes(text, readFileSync(steps, "utf8")) : menuTimes(text);
+                const found = Object.entries(taken).filter(([, ms]) => ms.length > 0);
                 const told = found.map(([what, ms]) => `${what} ${ms.map((t) => Math.round(t)).join(" ")}`);
                 console.log(`${system} ${section} ${side}: ${told.join("; ") || "none"}`);
             }

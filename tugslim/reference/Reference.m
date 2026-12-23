@@ -68,7 +68,7 @@ const char *RefName(id object) {
     if ([object isKindOfClass:NSMenuItem.class] || [object isKindOfClass:NSMenu.class]) {
         return "menu";
     }
-    const char *named = RefFieldName(object) ?: RefMenuName(object);
+    const char *named = RefFieldName(object) ?: RefMenuName(object) ?: RefTipName(object);
     return named ?: [object className].UTF8String;
 }
 
@@ -689,6 +689,9 @@ NSInteger RefRowCount(void) {
         field.identifier = @"cell";
     }
     field.stringValue = [self titleForRow:row];
+    if (RefTipsOn()) {
+        field.toolTip = RefTipForRow(row);
+    }
     if (RefChangesOn()) {
         DELEGATE("table", @"tableView:viewForTableColumn:row: row=%ld title='%@'", (long)row, field.stringValue);
     }
@@ -863,6 +866,9 @@ NSInteger RefRowCount(void) {
     if (RefMenusOn()) {
         [self addMenusMenu:bar];
     }
+    if (RefTipsOn()) {
+        [self addTipsMenu:bar];
+    }
 
     NSApp.mainMenu = bar;
 }
@@ -918,6 +924,7 @@ NSInteger RefRowCount(void) {
 
     NSRect scrollFrame = RefFieldsOn()  ? [self fieldsScrollFrame]
                          : RefMenusOn() ? [self menusScrollFrame]
+                         : RefTipsOn()  ? [self tipsScrollFrame]
                                         : NSMakeRect(20, 20, 420, 516);
     _scroll = _legacyScroll ? [[RefLegacyScroll alloc] initWithFrame:scrollFrame]
                             : [[NSScrollView alloc] initWithFrame:scrollFrame];
@@ -962,6 +969,9 @@ NSInteger RefRowCount(void) {
     }
     if (RefMenusOn()) {
         [self buildMenus];
+    }
+    if (RefTipsOn()) {
+        [self buildTips];
     }
 
     if (_disabled) {
@@ -1054,6 +1064,7 @@ NSInteger RefRowCount(void) {
     slak_parts_add(lines, @"list", _scroll, _scroll.bounds);
     [self addFieldParts:lines];
     [self addMenuParts:lines];
+    [self addTipParts:lines];
     /* A spot of the content view's own, in the margin right of the list,
      * where no control is. */
     slak_parts_add(lines, @"background", _window.contentView, NSMakeRect(444, 300, 8, 8));
@@ -1076,9 +1087,9 @@ NSInteger RefRowCount(void) {
     if (notification.object != _window) {
         return;
     }
-    /* A menu open over a window that closes is given time to say what it
-     * does then. */
-    int64_t linger = RefMenusOn() ? (int64_t)(1.5 * NSEC_PER_SEC) : 0;
+    /* A menu or a tooltip open over a window that closes is given time to
+     * say what it does then. */
+    int64_t linger = RefMenusOn() || RefTipsOn() ? (int64_t)(1.5 * NSEC_PER_SEC) : 0;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, linger), dispatch_get_main_queue(), ^{
         self->_window = nil;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -1092,6 +1103,7 @@ NSInteger RefRowCount(void) {
     [_lookTimer invalidate];
     [self stopFields];
     [self stopMenus];
+    [self stopTips];
     [self stopObserving];
     slak_trace_close();
 }

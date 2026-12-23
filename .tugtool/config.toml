@@ -438,16 +438,16 @@ check = []
 # own script, checked by its own TAP suite in the lab on 15, 26 and 27 (the
 # matrix builds it first; red without the lab disk), and its
 # token and icon tables, generated from the deck's themes and its installed
-# lucide-react, checked for staleness, and the tool that compares a menu
-# reading's two logs, by its own test. A theme edit or a lucide upgrade
-# reaches the tables' checks through `deck`'s `just lint-audit`.
+# lucide-react, checked for staleness, and the tool that compares a menu or
+# a tooltip reading's two logs, by its own tests. A theme edit or a lucide
+# upgrade reaches the tables' checks through `deck`'s `just lint-audit`.
 [[tugtool.arc.surface]]
 name  = "slim"
 paths = ["tugslim/"]
 check = [
   "bun tugslim/tools/tokens.ts --check && bun test tugslim/tools/__tests__/tokens.test.ts",
   "bun tugslim/tools/icons.ts --check && bun test tugslim/tools/__tests__/icons.test.ts",
-  "bun test tugslim/tools/__tests__/menu-transcript.test.ts",
+  "bun test tugslim/tools/__tests__/menu-transcript.test.ts tugslim/tools/__tests__/tip-transcript.test.ts",
   "just test-slim",
 ]
 

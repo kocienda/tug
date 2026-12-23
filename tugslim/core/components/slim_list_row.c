@@ -26,6 +26,16 @@
 
 #include <math.h>
 
+/* A line of the row, cut to `room` when there is one. */
+static void put_line(slim_display_list *dl, slim_id id, slim_point at, const char *family, float size,
+                     int weight, float tracking, slim_color ink, const char *text, const slim_rect *room) {
+    if (room) {
+        slim_dl_text_clipped(dl, id, at, family, size, weight, tracking, ink, text, *room);
+    } else {
+        slim_dl_text_tracked(dl, id, at, family, size, weight, tracking, ink, text);
+    }
+}
+
 slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                              float width, const slim_list_row *row) {
     origin = slim_layout_point(origin);
@@ -140,18 +150,18 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
     const char *title = row->title ? row->title : "";
     float title_tracking = 0.01f * title_size;
     slim_text_metrics tm = slim_ui_measure(ui, family, title_size, weight, title_tracking, title);
-    slim_dl_text_tracked(dl, slim_id_child(id, "title"),
-                         (slim_point){x, slim_baseline_in(top, title_line, tm)}, family,
-                         title_size, weight, title_tracking, ink, title);
+    const slim_rect room = {x, box.y, fmaxf(0, box.x + box.w - border - row->trail - x), box.h};
+    put_line(dl, slim_id_child(id, "title"), (slim_point){x, slim_baseline_in(top, title_line, tm)},
+             family, title_size, weight, title_tracking, ink, title, row->trail > 0 ? &room : NULL);
     if (row->subtitle) {
         slim_color muted = slim_ui_color(ui, "tug7-element-global-text-normal-muted-rest");
         float sub_tracking = 0.01f * subtitle_size;
         slim_text_metrics sm =
             slim_ui_measure(ui, family, subtitle_size, weight, sub_tracking, row->subtitle);
         float sub_top = top + title_box + content_gap;
-        slim_dl_text_tracked(dl, slim_id_child(id, "subtitle"),
-                             (slim_point){x, slim_baseline_in(sub_top, subtitle_line, sm)}, family,
-                             subtitle_size, weight, sub_tracking, muted, row->subtitle);
+        put_line(dl, slim_id_child(id, "subtitle"),
+                 (slim_point){x, slim_baseline_in(sub_top, subtitle_line, sm)}, family, subtitle_size,
+                 weight, sub_tracking, muted, row->subtitle, row->trail > 0 ? &room : NULL);
     }
     return box;
 }

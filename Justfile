@@ -384,8 +384,9 @@ slim-build:
 # `--list` names the pages. `--backend slak` opens the live page instead: the
 # primitives in slak views, answering the pointer, Tab and the arrow keys, with
 # a context menu on the list, a popup button, a pull-down with a submenu, a
-# menu too tall for the screen and a field's own menu, every state of which is
-# on `--page menu`;
+# menu too tall for the screen and a field's own menu, and a tooltip on every
+# control. A menu's every state is on `--page menu`, a tooltip's every content
+# and side on `--page tooltip`, and wrapped text on `--page wrapped-text`.
 # `--backend slak --page scroll` opens 600 rows scrolled by AppKit with its
 # scrollers hidden, beside a scroller slak draws, and `--backend slak --page
 # fields` opens live text fields: a form, a list renamed by a double click, and
@@ -400,8 +401,10 @@ slim-gallery *ARGS: slim-build
 
 # An app made of slim and slak alone (tugslim/demo/): a long list that scrolls,
 # filters, animates and renames in place, every control, text fields, the icon
-# table, the themes, and one display list drawn by both backends. It opens on
-# its own, so the recipe ends once the window is up.
+# table, the themes, and one display list drawn by both backends. Rest the
+# pointer on nearly anything for its tooltip; the Controls pane sets when every
+# pane's open, where they stand and how they come and go, beginning as AppKit's
+# do. It opens on its own, so the recipe ends once the window is up.
 # Build the slim and slak demo app and open it.
 [group('build')]
 slim-demo: slim-build

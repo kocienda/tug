@@ -129,7 +129,16 @@ if [ "${#READINGS[@]}" -gt 0 ]; then
             grant "$real" 1 "$real"
         fi
     fi
-    echo admin | sudo -S -p "" killall tccd 2>/dev/null || true
+    # tccd reads its database as it starts, and now and then a fresh guest's
+    # answers no all the same: it is restarted until the driver may post, since
+    # without that every reading writes nothing.
+    may_post=0
+    for _ in 1 2 3 4 5 6 7 8; do
+        echo admin | sudo -S -p "" killall tccd 2>/dev/null || true
+        sleep 1
+        if "$SLIM/build/tugslim-drive" --may-post; then may_post=1; break; fi
+    done
+    [ "$may_post" = 1 ] || echo "[lab] the driver may still not post input after eight tries" >&2
 fi
 echo "==> [lab] ready"
 

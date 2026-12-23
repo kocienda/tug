@@ -800,8 +800,8 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
                 break;
             }
             SlimGlyphSlot slot;
-            NSString *key = [NSString stringWithFormat:@"shadow|%d|%d|%d|%.4f", mask.made_w, mask.made_h,
-                                                       mask.diameter, mask.radius];
+            NSString *key = [NSString stringWithFormat:@"shadow|%d|%d|%d|%.4f|%.4f|%.4f", mask.made_w, mask.made_h,
+                                                       mask.diameter, mask.radius, mask.short_w, mask.short_h];
             if (![[self atlas] image:&slot
                                  key:key
                                width:(size_t)mask.made_w

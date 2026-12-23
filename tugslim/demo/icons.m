@@ -3,7 +3,9 @@
  *
  * An icon is a shape in the display list, stroked at whatever width is asked
  * for, and a system symbol is asked of the running system as it is drawn. The
- * grid is one slak list, so of its rows only those near what is seen are drawn.
+ * grid is one slak list, so of its rows only those near what is seen are drawn,
+ * and each icon is a cell of its row with a tooltip of its own: its name, which
+ * the grid has no room for when it is long.
  */
 #import "panes.h"
 
@@ -151,6 +153,15 @@ static const char *const kSymbols[] = {
     _list.dataSource = self;
     _list.target = self;
     _list.action = @selector(gridClicked:);
+    SlakPart *rows = _list;
+    rows.tooltipColumns = kColumns;
+    rows.tooltipAt = ^SlakTooltip *(SlakPart *list, int index) {
+      (void)list;
+      if (index >= (int)self->_names.count) {
+          return nil;
+      }
+      return [SlakTooltip tooltipWithText:self->_names[(NSUInteger)index] shortcut:nil ui:kit.ui];
+    };
 }
 
 - (void)buildControls {

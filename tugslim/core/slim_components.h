@@ -29,6 +29,7 @@
  *   slim_segmented_control_draw  tug-segmented-control.tsx, tug-segmented-control.css
  *   slim_text_field_draw         tug-input.tsx, tug-input.css
  *   slim_menu_draw               tug-popup-menu.tsx, tug-menu.css
+ *   slim_tooltip_draw            tug-tooltip.tsx, tug-tooltip.css, cards/entity-tips.css
  *
  * The canvas is the one piece that reads no token: the deck's ground wears
  * its workspace's palette, which the shell says per workspace, so its colours
@@ -210,6 +211,9 @@ typedef struct {
     const char *icon;
     float icon_size; /* in points; 0: 16, the size the deck's rows ask for */
     slim_list_row_variant variant;
+    /* Room kept at the right edge, for what an owner draws there: over 0, the
+     * title and the subtitle are cut where it begins. 0: they are not cut. */
+    float trail;
     bool selected;
     slim_pointer pointer;
 } slim_list_row;
@@ -418,6 +422,151 @@ void slim_menu_draw_panel(slim_display_list *dl, slim_ui *ui, slim_id id, slim_r
  * and that uncut panel's box. The caller cuts them to what shows. */
 slim_rect slim_menu_draw_entries(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                                  const slim_menu *menu, int highlighted);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* ---- Wrapped text ---------------------------------------------------------- */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* How a run of text is set. `line_height` is in points. */
+typedef struct {
+    const char *family;
+    float size;
+    int weight;
+    float tracking;
+    float line_height;
+} slim_text_style;
+
+/* One line: its text, without the space it was broken at, and its advance. */
+typedef struct {
+    const char *text;
+    float width;
+} slim_wrapped_line;
+
+/* Text broken into lines, and the box they stand in. The lines point into the
+ * storage; `slim_wrapped_text_free` frees both. */
+typedef struct {
+    slim_wrapped_line *lines;
+    int count;
+    float width, height;
+    slim_text_metrics metrics; /* the style's font's, for the baselines */
+    char *storage;
+} slim_wrapped_text;
+
+/* Breaks `utf8` into lines no wider than `max_width`, where WebKit breaks text
+ * with `white-space: pre-line` and `overflow-wrap: anywhere`: runs of white
+ * space are one space, a newline always ends its line, and a word too long for
+ * a line of its own is broken inside, never within a character. A width of 0
+ * or less breaks at newlines alone. The box is as wide as the longest
+ * paragraph would be unbroken, up to `max_width`, so text that wraps fills the
+ * width it was given, as a CSS box sized by its text does. Empty text has no
+ * lines and no box. A soft hyphen may break its word but draws no hyphen.
+ * False, with nothing to free, only when storage could not be had. */
+bool slim_wrap(slim_ui *ui, const slim_text_style *style, const char *utf8, float max_width,
+               slim_wrapped_text *out);
+void slim_wrapped_text_free(slim_wrapped_text *text);
+
+/* Draws the lines down from `origin`, the box's top-left corner, each the
+ * indexed child of `id`, and returns the box. An empty line draws nothing. */
+slim_rect slim_wrapped_text_draw(slim_display_list *dl, slim_id id, slim_point origin,
+                                 const slim_text_style *style, slim_color ink,
+                                 const slim_wrapped_text *text);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* ---- Tooltip --------------------------------------------------------------- */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* What happened to a file, as the letter its row starts with: N, M or D. */
+typedef enum {
+    SLIM_FILE_NEW,
+    SLIM_FILE_CHANGED,
+    SLIM_FILE_DELETED,
+} slim_file_mark;
+
+typedef struct {
+    slim_file_mark mark;
+    const char *path;
+    int added, removed; /* lines */
+} slim_tooltip_file;
+
+/* The rows a block of facts is made of. */
+typedef enum {
+    SLIM_FACT_TITLE,     /* what it is, semibold */
+    SLIM_FACT_SECONDARY, /* what is true of it, a step back */
+    SLIM_FACT_MONO,      /* a hash or a path, monospace and muted */
+    SLIM_FACT_SUMMARY,   /* a line set off from those above it */
+    SLIM_FACT_FILES,     /* a list of files: it reads `files`, `file_count` and `more` */
+} slim_fact_kind;
+
+typedef struct {
+    slim_fact_kind kind;
+    const char *text;
+    const slim_tooltip_file *files;
+    int file_count;
+    int more; /* files not listed, said beneath the list; 0: nothing is said */
+} slim_fact;
+
+/* What a tooltip holds: text with a shortcut beside it, or, when there are
+ * facts, the block of them alone. Text wraps as `slim_wrap` wraps it, so a
+ * newline ends its line. */
+typedef struct {
+    const char *text;
+    const char *shortcut; /* as it is shown, "⌘S"; NULL: none */
+    const slim_fact *facts;
+    int fact_count;
+} slim_tooltip;
+
+/* Where a tooltip stands against the part it is for. */
+typedef enum {
+    SLIM_SIDE_NONE, /* it points at nothing */
+    SLIM_SIDE_TOP,
+    SLIM_SIDE_RIGHT,
+    SLIM_SIDE_BOTTOM,
+    SLIM_SIDE_LEFT,
+} slim_side;
+
+/* The arrow, which stands on the edge that faces the part: the bottom edge of
+ * a tooltip on the part's top. `at` is where its middle is, from the edge's
+ * left or top end. With no side there is none. */
+typedef struct {
+    slim_side side;
+    float at;
+} slim_tooltip_arrow;
+
+/* How far the arrow reaches out of the bubble, and how wide its base is. */
+#define SLIM_TOOLTIP_ARROW_LENGTH 5.0f
+#define SLIM_TOOLTIP_ARROW_BASE 10.0f
+
+/* The bubble with its top-left corner at 0,0, and the box that holds it, its
+ * shadow and its arrow. */
+typedef struct {
+    slim_rect bubble, cast;
+} slim_tooltip_size;
+
+slim_tooltip_size slim_tooltip_measure(slim_ui *ui, const slim_tooltip *tip, slim_side side);
+
+/* A tooltip with its bubble's top-left corner at `origin`, and the bubble's
+ * box, which the shadow and the arrow fall outside.
+ *
+ * The bubble is `id`, with the children "shadow" and "arrow". Text is the
+ * child "text", its lines the indexed children of that, and the badge the
+ * child "shortcut", its own child "label" the text in it. Each fact is the
+ * indexed child of `id`, and its lines the indexed children of that. A list's
+ * files are its indexed children, each with "mark", "path", "added" and
+ * "removed", and what it says of the rest is its child "more". */
+slim_rect slim_tooltip_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                            const slim_tooltip *tip, slim_tooltip_arrow arrow);
 
 #ifdef __cplusplus
 }

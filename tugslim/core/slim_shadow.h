@@ -6,8 +6,14 @@
  * over it three times each way in whole bytes, and draws the result scaled up.
  * That ends sooner than the Gaussian of the same blur does, by up to 6 levels
  * in 255 for a menu's shadow on a light ground, so both backends draw this mask rather than a
- * blur of their own. The box's width and height are cut to whole points on
- * the way in, which leaves a box 77.5 wide a shadow 77 wide.
+ * blur of their own.
+ *
+ * What becomes of a box that ends part way into a point depends on its size.
+ * WebKit makes a large box's shadow by stretching a template's middle, and cuts
+ * its width and height to whole points to do it: a menu 77.5 wide and 88 tall
+ * casts a shadow 77 wide. A box smaller than the template, either way, is drawn
+ * as it is, and covers its last cell by the part it reaches into: a tooltip
+ * 47.5 tall casts a shadow 47.5 tall, however wide it is.
  *
  * The middle of a large box's shadow is the same cell over and over, so the
  * mask is made for the smallest box with the same corners, and the backend
@@ -30,10 +36,12 @@ typedef struct {
     /* The part that is made, with its middle row and column to be repeated. */
     int made_w, made_h;
     /* What it is made from: the box blur's width, the clear cells around the
-     * box, and the corner radius. Two shadows alike in these and in
+     * box, the corner radius and its ends. Two shadows alike in these and in
      * `made_w` and `made_h` are the same cells. */
     int diameter, margin;
     float radius;
+    /* How much of the box's last column and row of cells it leaves clear. */
+    float short_w, short_h;
 } slim_shadow_mask;
 
 /* Where the mask of `shadow` stands on a display of `scale`, and what it is

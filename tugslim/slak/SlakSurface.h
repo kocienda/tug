@@ -54,6 +54,7 @@
 #import <AppKit/AppKit.h>
 
 #import "SlakMenu.h"
+#import "SlakTooltip.h"
 #import "SlakView.h"
 
 #include "slim.h"
@@ -203,6 +204,39 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * with nothing highlighted. A pick sends the menu's own action; the button
  * sends none. nil, and nothing opens. */
 @property(nonatomic, copy, nullable) SlakMenu *_Nullable (^popupMenu)(SlakPart *part);
+/*
+ * The part's tooltip, nil for none. A disabled part's shows, and so does a
+ * shown part's. Another given while it stands is measured and drawn in its
+ * place, and nil takes it away.
+ *
+ * With `tooltipAt`, each row of a list or segment of a segmented control has
+ * its own in place of the part's: asked for as it is about to open, so a list
+ * prepares none, and nil shows none.
+ */
+@property(nonatomic, nullable) SlakTooltip *tooltip;
+@property(nonatomic, copy, nullable) SlakTooltip *_Nullable (^tooltipAt)(SlakPart *part, int index);
+/* For a list whose rows are each so many cells across, all as wide: over 1,
+ * each cell has a tooltip of its own, and `tooltipAt` is asked by the cell's
+ * number, counted along the rows. The keyboard is on a row and on no cell, so
+ * its focus opens none. */
+@property(nonatomic) int tooltipColumns;
+/* Shows the part's tooltips only when text the part drew is cut off by its
+ * box (`slim_dl_text_clipped`): the row's or the segment's own, with
+ * `tooltipAt`. Decided from what it draws as one is about to open. Not read
+ * for a list's `tooltip`, which is for no row. */
+@property(nonatomic) BOOL tooltipOnlyWhenCutOff;
+/* A report that stands against the part from when it is set until it is nil,
+ * such as "Stopping…" while an act is under way (`SlakTooltips`' `pin:on:`).
+ * Another given in its place is drawn there. While it stands the part's own
+ * `tooltip` does not. It is nil again once the part's window has closed, its
+ * view has left the window, or a row field's row has gone. */
+@property(nonatomic, nullable) SlakTooltip *pinnedTooltip;
+/* When the part's tooltips open, where they stand and how they come and go:
+ * the surface's own, until set. Read as the pointer or the focus comes to the
+ * part. */
+@property(nonatomic) slak_tooltip_choices tooltipChoices;
+/* Goes back to the surface's. */
+- (void)takeSurfaceTooltipChoices;
 /* A list's action for the second press of a double click, in place of
  * `action`, as a table's. */
 @property(nonatomic, nullable) SEL doubleAction;
@@ -443,6 +477,13 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  */
 @property(nonatomic, copy, nullable) SlakMenu *_Nullable (^menuFor)
     (SlakSurface *surface, SlakPart *_Nullable part, int row);
+
+/* When the surface's tooltips open, where they stand and how they come and
+ * go. A native tooltip's, until set (`slak_tooltip_native`). */
+@property(nonatomic) slak_tooltip_choices tooltipChoices;
+/* What a tooltip that stands holds has changed: it is asked for again, and
+ * drawn again in place, and pinned ones are drawn again as they are. */
+- (void)updateTooltip;
 
 /* Redraws the items whose look changed since they were last drawn, and
  * places or hides the keyboard's marks. */

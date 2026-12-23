@@ -14,6 +14,7 @@
  */
 #include "pages.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -69,10 +70,10 @@ static const char *json_text(char *out, size_t n, const char *text) {
     size_t at = 0;
     out[at++] = '"';
     for (const char *c = text; *c && at + 3 < n; c++) {
-        if (*c == '"' || *c == '\\') {
+        if (*c == '"' || *c == '\\' || *c == '\n' || *c == '\t') {
             out[at++] = '\\';
         }
-        out[at++] = *c;
+        out[at++] = *c == '\n' ? 'n' : *c == '\t' ? 't' : *c;
     }
     out[at++] = '"';
     out[at] = 0;
@@ -216,6 +217,34 @@ static const char *spec_menu(char *out, size_t n, const slim_menu *menu, int hig
                        json_text(shortcut, sizeof(shortcut), item->shortcut),
                        json_bool(item->disabled), json_text(reason, sizeof(reason), item->reason),
                        json_bool(item->submenu != NULL));
+    }
+    if (at < (int)n) {
+        snprintf(out + at, n - (size_t)at, "]}");
+    }
+    return out;
+}
+
+static const char *spec_tooltip(char *out, size_t n, const slim_tooltip *tip, slim_tooltip_arrow arrow) {
+    static const char *const sides[] = {"null", "\"top\"", "\"right\"", "\"bottom\"", "\"left\""};
+    static const char *const kinds[] = {"title", "secondary", "mono", "summary", "files"};
+    static const char *const states[] = {"created", "modified", "deleted"};
+    char text[320], shortcut[32];
+    int at = snprintf(out, n, "{\"c\":\"tooltip\",\"side\":%s,\"at\":%g,\"text\":%s,\"shortcut\":%s,\"facts\":[",
+                      sides[arrow.side], (double)arrow.at, json_text(text, sizeof(text), tip->text),
+                      json_text(shortcut, sizeof(shortcut), tip->shortcut));
+    for (int i = 0; i < tip->fact_count && at < (int)n; i++) {
+        const slim_fact *fact = &tip->facts[i];
+        at += snprintf(out + at, n - (size_t)at, "%s{\"kind\":\"%s\",\"text\":%s,\"more\":%d,\"files\":[",
+                       i ? "," : "", kinds[fact->kind], json_text(text, sizeof(text), fact->text), fact->more);
+        for (int f = 0; f < fact->file_count && at < (int)n; f++) {
+            const slim_tooltip_file *file = &fact->files[f];
+            at += snprintf(out + at, n - (size_t)at, "%s{\"state\":\"%s\",\"path\":%s,\"added\":%d,\"removed\":%d}",
+                           f ? "," : "", states[file->mark], json_text(text, sizeof(text), file->path),
+                           file->added, file->removed);
+        }
+        if (at < (int)n) {
+            at += snprintf(out + at, n - (size_t)at, "]}");
+        }
     }
     if (at < (int)n) {
         snprintf(out + at, n - (size_t)at, "]}");
@@ -1136,6 +1165,186 @@ static void build_icon(slim_display_list *list, slim_ui *ui, float width, float 
     }
 }
 
+/* ---- wrapped-text --------------------------------------------------------- */
+
+/* A text style a page sets, its font by the token that names it or by its own name. */
+typedef struct {
+    const char *name, *family;
+    float size;
+    int weight;
+    float tracking, line_height;
+} wrap_style;
+
+/* Wraps `text` in `s` at `width`, draws it at `at` and records it. */
+static slim_rect put_wrapped(slim_display_list *list, slim_ui *ui, slim_page_states *states, const char *name,
+                             slim_point at, const wrap_style *s, float width, const char *text) {
+    static const char *const ink = "tug7-element-global-text-normal-default-rest";
+    const slim_token *family = slim_token_get(ui->theme, s->family);
+    const slim_text_style style = {family ? family->string : s->family, s->size, s->weight, s->tracking,
+                                   s->line_height};
+    slim_wrapped_text wrapped;
+    if (!slim_wrap(ui, &style, text, width, &wrapped)) {
+        return (slim_rect){at.x, at.y, 0, 0};
+    }
+    const slim_id id = slim_id_index(slim_id_child(slim_id_child(slim_id_root(), "wrapped-text"), name),
+                                     (uint32_t)width);
+    const slim_rect box = slim_wrapped_text_draw(list, id, at, &style,
+                                                 slim_token_color(ui->theme, ink, slim_rgba(1, 0, 1, 1)), &wrapped);
+    slim_wrapped_text_free(&wrapped);
+    char spec[1024], json[512];
+    snprintf(spec, sizeof(spec),
+             "{\"c\":\"wrapped-text\",\"text\":%s,\"max\":%g,\"family\":\"%s\",\"size\":%g,\"weight\":%d,"
+             "\"tracking\":%g,\"lineHeight\":%g,\"ink\":\"%s\"}",
+             json_text(json, sizeof(json), text), (double)width, s->family, (double)s->size, s->weight,
+             (double)s->tracking, (double)s->line_height, ink);
+    mark(states, box, spec, "wrapped-text/%s/%g", name, (double)width);
+    return box;
+}
+
+/* Text broken into lines as WebKit breaks it: each kind of text at a tooltip's
+ * width, at a narrow one and at one most words are too long for, then one text
+ * in each style a tooltip sets. */
+static void build_wrapped_text(slim_display_list *list, slim_ui *ui, float width, float height,
+                               slim_page_states *states) {
+    (void)width;
+    (void)height;
+    static const struct {
+        const char *name, *text;
+    } texts[] = {
+        {"words", "Commit every change in this project, with the message drafted from the conversation"},
+        {"path", "/Users/me/src/tug/tugdeck/src/components/tugways/tug-tooltip.tsx"},
+        {"command", "just app-test tests/app-test/at0287-copy.test.ts --theme=ironclad -v -1 (or 2-3)"},
+        {"url", "https://example.com/docs/search?q=line-breaking&lang=en#top"},
+        {"forced", "First line\nSecond line, long enough to wrap again\n\nAfter an empty line\n"},
+        {"spaces", "  Runs   of \t spaces  collapse \n  and the ends of lines  are trimmed "},
+        {"beyond-ascii", "Déjà vu — naïve café-crème… “quoted” (déjà/vu)—50\u00a0% – übermäßig"},
+        {"japanese", "変更をすべて記録します。「引用」も、句読点も行頭に来ません。"},
+    };
+    static const float widths[] = {278, 120, 47.3f};
+    static const wrap_style body = {"body", "tug-font-family-sans", 12, 400, 0, 16.8f};
+    /* The deck draws Japanese in IBM Plex Sans JP, from web fonts cut into
+     * pieces slim does not load. This one is the system's, so both sides have
+     * it and what is judged is where the lines break. It is not Hiragino,
+     * whose descent WebKit replaces with one of its own. */
+    static const wrap_style japanese = {"japanese", "Arial Unicode MS", 12, 400, 0, 16.8f};
+    float y = kMargin;
+    for (size_t t = 0; t < sizeof(texts) / sizeof(texts[0]); t++) {
+        float x = kMargin, tallest = 0;
+        for (size_t w = 0; w < sizeof(widths) / sizeof(widths[0]); w++) {
+            const slim_rect box =
+                put_wrapped(list, ui, states, texts[t].name, (slim_point){x, y},
+                            strcmp(texts[t].name, "japanese") == 0 ? &japanese : &body, widths[w], texts[t].text);
+            tallest = box.h > tallest ? box.h : tallest;
+            x += roundf(widths[w]) + kGap;
+        }
+        y += tallest + kGap;
+    }
+    static const wrap_style styles[] = {
+        {"title", "tug-font-family-sans", 13, 600, 0, 18.2f},
+        {"small", "tug-font-family-sans", 11, 400, 0, 15.4f},
+        {"mono", "tug-font-family-mono", 11, 400, 0, 15.4f},
+        {"tracked", "tug-font-family-sans", 12, 500, 0.72f, 14},
+    };
+    y = kMargin;
+    for (size_t s = 0; s < sizeof(styles) / sizeof(styles[0]); s++) {
+        const slim_rect box = put_wrapped(list, ui, states, styles[s].name, (slim_point){540, y}, &styles[s], 200,
+                                          "Rename the file src/lib/first-official-draft.ts to match what it holds");
+        y += box.h + kGap;
+    }
+}
+
+/* ---- tooltip -------------------------------------------------------------- */
+
+#define FACTS(rows) \
+    { .facts = (rows), .fact_count = (int)(sizeof(rows) / sizeof((rows)[0])) }
+
+/* Tooltips standing still: text, badges and blocks of facts, wrapped and not,
+ * with the arrow on every side and at an edge's middle and either end. */
+static void build_tooltip(slim_display_list *list, slim_ui *ui, float width, float height,
+                          slim_page_states *marks) {
+    (void)width;
+    (void)height;
+    static const char *const long_text =
+        "Commit every change in this project, with the message drafted from the conversation";
+    static const slim_fact session[] = {
+        {.kind = SLIM_FACT_TITLE, .text = "tug:mighty-cabin"},
+        {.kind = SLIM_FACT_SECONDARY, .text = "Tooltips drawn by slak"},
+        {.kind = SLIM_FACT_MONO, .text = "048e4155-f644-46f7-a839-d22ac02a564f"},
+    };
+    static const slim_fact file[] = {
+        {.kind = SLIM_FACT_MONO, .text = "src/lib/digest-store.ts → src/lib/model-store.ts"},
+        {.kind = SLIM_FACT_SECONDARY, .text = "renamed"},
+    };
+    static const slim_tooltip_file few[] = {
+        {SLIM_FILE_NEW, "tugslim/core/components/slim_tooltip.c", 340, 0},
+        {SLIM_FILE_CHANGED, "Justfile", 4, 12},
+        {SLIM_FILE_DELETED, "tugslim/old.c", 0, 1208},
+    };
+    static const slim_fact commit[] = {
+        {.kind = SLIM_FACT_TITLE, .text = "Draw a tooltip in slim"},
+        {.kind = SLIM_FACT_SECONDARY, .text = "Ada Lovelace · 2026-12-22 18:02:10"},
+        {.kind = SLIM_FACT_MONO, .text = "ee78030fb271d6da184d89ab067c3dfa3c976107"},
+        {.kind = SLIM_FACT_SUMMARY, .text = "3 files changed, +344 −1220"},
+        {.kind = SLIM_FACT_FILES, .files = few, .file_count = 3},
+    };
+    static const slim_tooltip_file wide[] = {
+        {SLIM_FILE_CHANGED, "tugdeck/src/components/tugways/cards/blocks/ask-user-question-tool-block.tsx", 12, 3},
+        {SLIM_FILE_CHANGED, "tugdeck/src/slim-oracle.tsx", 1, 1},
+        {SLIM_FILE_NEW, "tests/app-test/at0287-copy-a-long-selection-from-the-transcript.test.ts", 1040, 0},
+    };
+    static const slim_fact wrapped[] = {
+        {.kind = SLIM_FACT_TITLE,
+         .text = "Keep every edit in long diff lines, and say how many were left out of the message it drafts"},
+        {.kind = SLIM_FACT_SECONDARY,
+         .text = "A description longer than the block is wide, which goes on to a second line of its own"},
+        {.kind = SLIM_FACT_SUMMARY, .text = "14 files changed, +1053 −4"},
+        {.kind = SLIM_FACT_FILES, .files = wide, .file_count = 3, .more = 11},
+    };
+    /* `along` is where the arrow stands: a share of its edge, or when over 1
+     * the points from the edge's start. */
+    static const struct {
+        const char *name;
+        slim_tooltip tip;
+        slim_side side;
+        float along;
+        slim_point at;
+    } tips[] = {
+        {"text", {.text = "Close"}, SLIM_SIDE_NONE, 0, {32, 32}},
+        {"shortcut", {.text = "Save document", .shortcut = "⌘S"}, SLIM_SIDE_NONE, 0, {130, 32}},
+        {"shortcut-alone", {.shortcut = "⇧⌘F"}, SLIM_SIDE_NONE, 0, {330, 32}},
+        {"top", {.text = "New workspace"}, SLIM_SIDE_TOP, 0.5f, {430, 32}},
+        {"right", {.text = "New workspace"}, SLIM_SIDE_RIGHT, 0.5f, {590, 32}},
+        {"bottom", {.text = "New workspace"}, SLIM_SIDE_BOTTOM, 0.5f, {750, 32}},
+        {"left", {.text = "New workspace"}, SLIM_SIDE_LEFT, 0.5f, {910, 32}},
+        {"wrapped", {.text = long_text}, SLIM_SIDE_NONE, 0, {32, 110}},
+        {"wrapped-shortcut", {.text = long_text, .shortcut = "⌘K"}, SLIM_SIDE_TOP, 0.5f, {390, 110}},
+        {"path",
+         {.text = "/Users/me/src/tug/tugdeck/src/components/tugways/tug-tooltip.tsx"},
+         SLIM_SIDE_BOTTOM, 0.5f, {750, 110}},
+        {"top-start", {.text = "Move to workspace"}, SLIM_SIDE_TOP, 14, {32, 200}},
+        {"bottom-end", {.text = "Move to workspace"}, SLIM_SIDE_BOTTOM, 100, {200, 200}},
+        {"right-start", {.text = long_text}, SLIM_SIDE_RIGHT, 13, {390, 200}},
+        {"left-end", {.text = long_text}, SLIM_SIDE_LEFT, 30, {750, 200}},
+        {"session", FACTS(session), SLIM_SIDE_NONE, 0, {32, 290}},
+        {"file", FACTS(file), SLIM_SIDE_TOP, 0.5f, {350, 290}},
+        /* Off the whole point, as one placed against a part may be. */
+        {"placed", {.text = "Pin the sidebar", .shortcut = "⌘P"}, SLIM_SIDE_TOP, 40, {830.375f, 290.625f}},
+        {"commit", FACTS(commit), SLIM_SIDE_NONE, 0, {32, 400}},
+        {"facts-wrapped", FACTS(wrapped), SLIM_SIDE_RIGHT, 0.5f, {520, 400}},
+    };
+    const slim_id page = slim_id_child(slim_id_root(), "tooltip");
+    for (size_t i = 0; i < sizeof(tips) / sizeof(tips[0]); i++) {
+        const slim_rect box = slim_tooltip_measure(ui, &tips[i].tip, tips[i].side).bubble;
+        const bool across = tips[i].side == SLIM_SIDE_TOP || tips[i].side == SLIM_SIDE_BOTTOM;
+        const float edge = across ? box.w : box.h, along = tips[i].along;
+        const slim_tooltip_arrow arrow = {tips[i].side, along > 1 ? along : edge * along};
+        const slim_rect r =
+            slim_tooltip_draw(list, ui, slim_id_child(page, tips[i].name), tips[i].at, &tips[i].tip, arrow);
+        char spec[2048];
+        mark(marks, r, spec_tooltip(spec, sizeof(spec), &tips[i].tip, arrow), "tooltip/%s", tips[i].name);
+    }
+}
+
 /* ---- symbols -------------------------------------------------------------- */
 
 /* The box a symbol takes where an icon would stand in `icon`. */
@@ -1240,8 +1449,12 @@ const slim_page slim_pages[] = {
      "tug7-surface-global-primary-normal-default-rest", build_text_field},
     {"menu", "open menus at rest: every part, highlighted, disabled, checked and with submenus", 1060, 680,
      "tug7-surface-global-primary-normal-default-rest", build_menu},
+    {"tooltip", "tooltips at rest: text, badges and blocks of facts, with the arrow on every side", 1100, 660,
+     "tug7-surface-global-primary-normal-default-rest", build_tooltip},
     {"icon", "bare icons: sizes, stroke widths, every shape, a sheer ink, places off the point", 800, 300,
      "tug7-surface-global-primary-normal-default-rest", build_icon},
+    {"wrapped-text", "words, a path, a command, forced lines and text beyond ASCII, at three widths", 770, 2000,
+     "tug7-surface-global-primary-normal-default-rest", build_wrapped_text},
     {"symbols", "the system's symbols beneath lucide's icons at each size, and in each weight", 1000, 640,
      "tug7-surface-global-primary-normal-default-rest", build_symbols},
     {0},

@@ -30,6 +30,7 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
     slim_ui *_uis;
     char (*_names)[32];
     const char **_nameList;
+    NSHashTable<SlakSurface *> *_surfaces;
 }
 
 - (instancetype)init {
@@ -45,6 +46,12 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
             _nameList[i] = _names[i];
         }
         slim_ui_init(&_ui, &slim_themes[0], &_measurer);
+        _surfaces = [NSHashTable weakObjectsHashTable];
+        _tooltipChoices = slak_tooltip_native();
+        /* What a native one has no use for, so it is there to be read once
+         * another choice wants it. */
+        _tooltipChoices.place = (slak_tooltip_placement){.side = SLIM_SIDE_NONE, .distance = 6, .arrow = true};
+        _tooltipChoices.arrival_ms = 100;
     }
     return self;
 }
@@ -82,6 +89,18 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
 
 - (slim_color)color:(const char *)token {
     return slim_token_color(_ui.theme, token, slim_rgba(1, 0, 1, 1));
+}
+
+- (void)setTooltipChoices:(slak_tooltip_choices)tooltipChoices {
+    _tooltipChoices = tooltipChoices;
+    for (SlakSurface *surface in _surfaces) {
+        surface.tooltipChoices = tooltipChoices;
+    }
+}
+
+- (void)giveTooltips:(SlakSurface *)surface {
+    [_surfaces addObject:surface];
+    surface.tooltipChoices = _tooltipChoices;
 }
 
 - (void)note:(NSString *)text {
@@ -276,11 +295,13 @@ static const float kTrack = 12, kThumbInset = 2, kThumbRadius = 3, kThumbMin = 2
 - (void)dress:(SlakSurface *)surface ground:(const char *)token {
     surface.markColor = [_kit color:DEMO_ACCENT];
     surface.view.background = [_kit color:token];
+    [_kit giveTooltips:surface];
     for (SlakPart *part in surface.parts) {
         [surface remeasure:part];
     }
     [surface refresh];
     [surface.view update];
+    [surface updateTooltip];
 }
 
 #pragma mark Parts
@@ -297,6 +318,18 @@ static const float kTrack = 12, kThumbInset = 2, kThumbRadius = 3, kThumbMin = 2
     [_acts setObject:[act copy] forKey:part];
     part.target = self;
     part.action = @selector(fire:);
+}
+
+- (void)tip:(SlakPart *)part text:(NSString *)text shortcut:(NSString *)shortcut {
+    part.tooltip = [SlakTooltip tooltipWithText:text shortcut:shortcut ui:_kit.ui];
+}
+
+- (void)tip:(SlakPart *)part each:(NSArray<NSString *> *)texts {
+    DemoKit *kit = _kit;
+    part.tooltipAt = ^SlakTooltip *(SlakPart *asked, int index) {
+      (void)asked;
+      return [SlakTooltip tooltipWithText:texts[(NSUInteger)index] shortcut:nil ui:kit.ui];
+    };
 }
 
 - (void)fire:(SlakPart *)part {

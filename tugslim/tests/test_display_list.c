@@ -290,6 +290,33 @@ static void hit_finds_topmost_quad(void) {
     slim_dl_free(&dl);
 }
 
+static slim_text_metrics ten_wide(void *ctx, const char *family, float size, int weight,
+                                  float tracking, const char *utf8) {
+    (void)ctx, (void)family, (void)size, (void)weight, (void)tracking;
+    return (slim_text_metrics){.width = 10 * (float)strlen(utf8)};
+}
+
+static void cut_text_is_found(void) {
+    static const slim_measurer ten = {.measure = ten_wide};
+    const slim_color ink = slim_rgba(1, 1, 1, 1);
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_dl_text(&dl, 1, (slim_point){0, 10}, "system", 12, 400, ink, "never cut, having no box");
+    slim_dl_text_clipped(&dl, 2, (slim_point){0, 10}, "system", 12, 400, 0, ink, "fits",
+                         (slim_rect){0, 0, 39.5f, 20});
+    SLIM_CHECK_MSG(!slim_dl_cuts_text(&dl, &ten, NULL), "half a point over is not cut");
+    slim_dl_text_clipped(&dl, 3, (slim_point){100, 10}, "system", 12, 400, 0, ink, "longer",
+                         (slim_rect){100, 0, 40, 20});
+    SLIM_CHECK(slim_dl_cuts_text(&dl, &ten, NULL));
+    SLIM_CHECK(slim_dl_cuts_text(&dl, &ten, &(slim_rect){100, 0, 40, 20}));
+    SLIM_CHECK_MSG(!slim_dl_cuts_text(&dl, &ten, &(slim_rect){0, 0, 100, 20}), "it is not in this box");
+    slim_dl_reset(&dl);
+    slim_dl_text_clipped(&dl, 4, (slim_point){-5, 10}, "system", 12, 400, 0, ink, "left",
+                         (slim_rect){0, 0, 40, 20});
+    SLIM_CHECK_MSG(slim_dl_cuts_text(&dl, &ten, NULL), "its start is out of the box");
+    slim_dl_free(&dl);
+}
+
 const slim_test_case slim_display_list_tests[] = {
     {"ids are stable across calls", ids_are_stable},
     {"ids differ by name, nesting and index", ids_are_distinct},
@@ -300,6 +327,7 @@ const slim_test_case slim_display_list_tests[] = {
     {"a missing string reads as empty", bad_offsets_read_empty},
     {"two lists are equal by their fields and strings", equal_compares_fields},
     {"a point hits the topmost quad under it", hit_finds_topmost_quad},
+    {"text its box cuts off is found, in all of a list or a part of it", cut_text_is_found},
     {"a shape's parts read back with the paint they are drawn with", shapes_read_back},
     {"a symbol reads back by its name, size and weight", symbols_read_back},
     {"two vectors are equal by what they draw", equal_compares_vectors},

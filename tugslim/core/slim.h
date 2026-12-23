@@ -337,6 +337,9 @@ typedef struct {
     float advance;
 } slim_text_metrics;
 
+/* What a place between two characters allows. */
+enum { SLIM_BREAK_LINE = 1, SLIM_BREAK_CHARACTER = 2 };
+
 /* How components size a label without knowing what draws it. The renderer's
  * side supplies one backed by the same fonts it draws with (Core Text on the
  * Mac); a test supplies a fixed-advance one so geometry is exact. */
@@ -344,7 +347,20 @@ typedef struct {
     slim_text_metrics (*measure)(void *ctx, const char *family, float size, int weight,
                                  float tracking, const char *utf8);
     void *ctx;
+    /* Marks where `utf8`, `length` bytes, may be broken by Unicode's rules: a
+     * byte of `marks` for each of its bytes, with SLIM_BREAK_LINE where a line
+     * may start and SLIM_BREAK_CHARACTER where a character as a reader sees it
+     * does. False when it cannot say, and a measurer may leave it NULL. Asked
+     * only of text beyond ASCII (see `slim_wrap`). */
+    bool (*breaks)(void *ctx, const char *utf8, size_t length, uint8_t *marks);
 } slim_measurer;
+
+/* Whether a clipped line of text holds more than its box shows, to the left
+ * of it or the right, by more than half a point: what CSS's `scrollWidth`
+ * over `clientWidth` says of a label. Only lines whose box has its middle
+ * inside `within` are asked about, or every one when it is NULL. */
+bool slim_dl_cuts_text(const slim_display_list *dl, const slim_measurer *measurer,
+                       const slim_rect *within);
 
 #ifdef __cplusplus
 }

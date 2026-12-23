@@ -3,6 +3,7 @@
 #
 # Usage:
 #   reading.sh <Rn>            take the reading, the gesture made by tugslim-drive
+#   reading.sh <Rn>-<section>  take one section of it alone, as readings.drive names it
 #   reading.sh <Rn> --by-hand  take it with the gesture made by a person
 #   reading.sh --list          print the readings
 #
@@ -91,6 +92,13 @@ R45|default|live|Menus: the arrows, Home, End, the page keys, Tab, Return, Space
 R46|default|live|Menus: what a pick looks like, and when its action is sent
 R47|default|live|Menus: what closes one: a press outside, the wheel, another app, its window closed
 R48|default|live|Menus: where one goes near each edge of the screen, and one too tall for it
+R49|default|live|Tooltips: the delay from rest, and what moving inside the control does to it
+R50|default|live|Tooltips: the next one, from a control beside it and after a while away
+R51|default|live|Tooltips: how long one stays, and moving inside its control
+R52|default|live|Tooltips: what closes one: a press, a right press, the wheel, a key, a menu, another app, its window closed
+R53|default|live|Tooltips: what lets one open: another window key, another app active, the keyboard alone, a disabled control, a press held
+R54|default|live|Tooltips: where one stands against the pointer and the control, near each edge of the screen, and one long enough to wrap
+R55|default|live|Tooltips: how one arrives and how it leaves
 TABLE
 }
 
@@ -116,7 +124,7 @@ if [ "$1" = "--list" ]; then
     exit 0
 fi
 
-row="$(readings | awk -F'|' -v want="$1" '$1 == want')"
+row="$(readings | awk -F'|' -v want="${1%%-*}" '$1 == want')"
 if [ -z "$row" ]; then
     echo "reading.sh: no reading called $1" >&2
     list >&2
@@ -146,7 +154,7 @@ if [ "$#" -eq 1 ]; then
     echo "$name: $gesture"
     drive="$BUILD/tugslim-drive"
     script="$SLIM/drive/readings.drive"
-    plan="$("$drive" --plan "$name" --script "$script")" || exit 2
+    plan="$("$drive" --plan "$1" --script "$script")" || exit 2
 
     # Each window is a unit on the calling block's report panel, so a reading
     # that opens several shows which one it is on. A machine with no tugtool

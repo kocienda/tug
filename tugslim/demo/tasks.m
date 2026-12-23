@@ -8,6 +8,10 @@
  * one pair, so the rows that stay keep their layers. A double click renames a
  * task in its row, and the same title can be typed in the panel at the right,
  * which the row follows letter by letter.
+ *
+ * A title too long for its row is cut off there and whole in the row's tooltip,
+ * which no other row has. The heading of the panel has a block of facts: what the
+ * task is, how it stands, and the files it touched.
  */
 #import "panes.h"
 
@@ -25,6 +29,13 @@ static const char *const kNouns[] = {"the release notes",  "the menu's shadow", 
                                      "the pixel test"};
 static const char *const kNotes[] = {"Waiting on the lab", "Due on Friday", "Half done", "Needs a second pair of eyes"};
 static const char *const kPriorities[] = {"Low", "Normal", "High"};
+/* What makes one title in nine too long for its row. */
+static const char kLong[] = " before the next release, and write down what each of the three systems did";
+static const slim_tooltip_file kFiles[] = {{SLIM_FILE_CHANGED, "tugslim/slak/SlakSurface.m", 41, 12},
+                                           {SLIM_FILE_NEW, "tugslim/slak/SlakTooltip.m", 512, 0},
+                                           {SLIM_FILE_DELETED, "tugslim/demo/old.m", 0, 208},
+                                           {SLIM_FILE_CHANGED, "tugslim/core/slim.h", 7, 0},
+                                           {SLIM_FILE_CHANGED, "Justfile", 3, 9}};
 static const char *const kEffects[] = {"Fade",       "Gap",       "Slide up", "Slide down",
                                        "Slide left", "Slide right", "None"};
 static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      SlakRowAnimationGap,
@@ -33,6 +44,7 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
                                                  SlakRowAnimationNone};
 
 @interface DemoTask : NSObject
+@property(nonatomic) int number;
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, copy, nullable) NSString *note;
 @property(nonatomic) BOOL done;
@@ -51,6 +63,8 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     int _made, _effect;
     BOOL _notes;
     float _heights[2];
+    /* The panel's width as the heading was last cut to it. */
+    float _headingWidth;
 
     SlakContainer *_listContainer;
     SlakSurface *_listSurface;
@@ -73,8 +87,10 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
         _all = [NSMutableArray array];
         for (int i = 0; i < 500; i++) {
             DemoTask *task = [DemoTask new];
-            task.title = [NSString stringWithFormat:@"%s %s", kVerbs[(i * 7) % DEMO_COUNT(kVerbs)],
-                                                    kNouns[(i * 7 / DEMO_COUNT(kVerbs) + i) % DEMO_COUNT(kNouns)]];
+            task.number = i + 1;
+            task.title = [NSString stringWithFormat:@"%s %s%s", kVerbs[(i * 7) % DEMO_COUNT(kVerbs)],
+                                                    kNouns[(i * 7 / DEMO_COUNT(kVerbs) + i) % DEMO_COUNT(kNouns)],
+                                                    i % 9 == 4 ? kLong : ""];
             task.note = i % 3 == 1 ? @(kNotes[i / 3 % DEMO_COUNT(kNotes)]) : nil;
             task.priority = i % 11 == 4 ? 2 : i % 5 == 3 ? 0 : 1;
             task.done = i % 7 == 2;
@@ -140,20 +156,26 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     }
     DemoTask *task = _rows[(NSUInteger)look.row];
     slim_list_row row = [self rowOf:task];
+    row.trail = 12;
     row.selected = look.selected >= 0;
     row.pointer = look.pointer;
     if (_rename && _rename.row == look.row) {
         row.title = "";
     }
-    slim_rect box = slim_list_row_draw(list, ui, itemId, origin, kListWidth, &row);
+    slim_badge high = {.label = "High", .emphasis = SLIM_EMPHASIS_TINTED, .role = SLIM_ROLE_DANGER, .size = SLIM_SIZE_XS};
+    slim_id badgeId = slim_id_child(itemId, "high");
+    slim_rect b = {0};
     if (task.priority == 2) {
-        /* Measured first, so it can stand against the right edge. */
-        slim_badge high = {.label = "High", .emphasis = SLIM_EMPHASIS_TINTED, .role = SLIM_ROLE_DANGER, .size = SLIM_SIZE_XS};
-        slim_id badgeId = slim_id_child(itemId, "high");
+        /* Measured first, so it can stand against the right edge and the title
+         * stop short of it. */
         slim_display_list scratch;
         slim_dl_init(&scratch);
-        slim_rect b = slim_badge_draw(&scratch, ui, badgeId, (slim_point){0, 0}, &high);
+        b = slim_badge_draw(&scratch, ui, badgeId, (slim_point){0, 0}, &high);
         slim_dl_free(&scratch);
+        row.trail = b.w + 24;
+    }
+    slim_rect box = slim_list_row_draw(list, ui, itemId, origin, kListWidth, &row);
+    if (task.priority == 2) {
         slim_badge_draw(list, ui, badgeId,
                         (slim_point){box.x + box.w - b.w - 12, roundf(box.y + (box.h - b.h) / 2)}, &high);
     }
@@ -185,6 +207,12 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     _list.dataSource = self;
     _list.target = self;
     _list.doubleAction = @selector(rowDoubleClicked:);
+    SlakPart *rows = _list;
+    rows.tooltipOnlyWhenCutOff = YES;
+    rows.tooltipAt = ^SlakTooltip *(SlakPart *list, int row) {
+      (void)list;
+      return [SlakTooltip tooltipWithText:self->_rows[(NSUInteger)row].title shortcut:nil ui:self.kit.ui];
+    };
 
     /* The rename stands where the row's title is, in the title's type. */
     slim_text_field look;
@@ -273,6 +301,7 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
         return;
     }
     DemoTask *task = [DemoTask new];
+    task.number = (int)_all.count + 1;
     task.title = [NSString stringWithFormat:@"New task %d", ++_made];
     task.priority = 1;
     /* Above the selected one, or at the top of what is seen. */
@@ -297,6 +326,7 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
         return;
     }
     DemoTask *from = _rows[(NSUInteger)row], *task = [DemoTask new];
+    task.number = (int)_all.count + 1;
     task.title = [from.title stringByAppendingString:@" copy"];
     task.note = from.note;
     task.priority = from.priority;
@@ -481,6 +511,7 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
         _task.title = field.stringValue;
         [self redrawRow:_list.selected];
         [self.surface remeasure:_heading];
+        [self tellFacts];
     }
 }
 
@@ -631,6 +662,10 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     [self.surface movePart:_titleLabel to:(slim_point){px, y + 78}];
     [self.surface movePart:_title to:(slim_point){px, y + 98}];
     _title.fieldWidth = [self panelWidth];
+    if (_headingWidth != [self panelWidth]) {
+        _headingWidth = [self panelWidth];
+        [self.surface remeasure:_heading];
+    }
     [self.surface movePart:_priorityLabel to:(slim_point){px, y + 146}];
     [self line:@[ _priority, _done ] at:(slim_point){px, y + 164} gap:20 height:32];
     [self line:@[ _up, _down, _copy, _delete ] at:(slim_point){px, y + 216} gap:8 height:28];
@@ -642,6 +677,34 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     if (_held) {
         [self.surface remeasure:_held];
     }
+}
+
+- (void)tellFacts {
+    DemoTask *task = _task;
+    if (!task) {
+        _heading.tooltip = nil;
+        return;
+    }
+    char state[64], number[32], summary[64];
+    snprintf(state, sizeof state, "%s · %s priority%s%s", task.done ? "Done" : "To do", kPriorities[task.priority],
+             task.note ? " · " : "", task.note ? task.note.UTF8String : "");
+    snprintf(number, sizeof number, "task-%04d", task.number);
+    const int first = task.number % 3, count = 3;
+    int added = 0, removed = 0;
+    for (int i = first; i < first + count; i++) {
+        added += kFiles[i].added;
+        removed += kFiles[i].removed;
+    }
+    snprintf(summary, sizeof summary, "%d files changed, +%d −%d", count + task.number % 4, added, removed);
+    const slim_fact facts[] = {
+        {.kind = SLIM_FACT_TITLE, .text = task.title.UTF8String},
+        {.kind = SLIM_FACT_SECONDARY, .text = state},
+        {.kind = SLIM_FACT_MONO, .text = number},
+        {.kind = SLIM_FACT_SUMMARY, .text = summary},
+        {.kind = SLIM_FACT_FILES, .files = kFiles + first, .file_count = count, .more = task.number % 4},
+    };
+    const slim_tooltip tip = {.facts = facts, .fact_count = DEMO_COUNT(facts)};
+    _heading.tooltip = [[SlakTooltip alloc] initWithTooltip:&tip ui:self.kit.ui];
 }
 
 /* The panel shows the selected task, or that there is none. */
@@ -665,6 +728,7 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     for (SlakPart *part in @[ _heading, _state, _level, _shown, _held ]) {
         [self.surface remeasure:part];
     }
+    [self tellFacts];
     self.surface.view.needsLayout = YES;
     [self.surface refresh];
 }
@@ -697,6 +761,11 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     _list.selected = row;
     [_listSurface refresh];
     [self showTask];
+}
+
+- (NSPoint)titleOfRow:(int)row {
+    slim_rect box = [_listSurface boxOf:_list row:row];
+    return [self.view convertPoint:NSMakePoint(box.x + 120, box.y + 16) fromView:_listContainer.slakView];
 }
 
 - (void)filterFor:(NSString *)text {

@@ -23,6 +23,8 @@
  */
 
 import "./css-imports";
+import "./components/tugways/tug-tooltip.css";
+import "./components/tugways/cards/entity-tips.css";
 
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -38,6 +40,8 @@ import { TugListRow } from "./components/tugways/tug-list-row";
 import { TugNamedIcon } from "./components/tugways/tug-named-icon";
 import { TugMenuItemContent } from "./components/tugways/tug-popup-menu";
 import { operatorIconNode } from "./components/tugways/tug-icons";
+import { DiffSummaryBadges } from "./components/tugways/blocks/diff-summary-badges";
+import { TugStatusMark } from "./components/tugways/tug-status-mark";
 import { TugPushButton } from "./components/tugways/tug-push-button";
 import { TugPopupButton } from "./components/tugways/tug-popup-button";
 import { TugSegmentedControl } from "./components/tugways/tug-segmented-control";
@@ -57,6 +61,24 @@ interface OracleMenuEntry {
   submenu: boolean;
 }
 
+/** One row of a tooltip's block of facts; only a `files` row has files, and `more` counts those left out. */
+interface OracleFact {
+  kind: "title" | "secondary" | "mono" | "summary" | "files";
+  text: string | null;
+  more: number;
+  files: { state: string; path: string; added: number; removed: number }[];
+}
+
+interface OracleTooltipSpec {
+  c: "tooltip";
+  /** Where it stands against its part, and the middle of its arrow along that edge in points; null has no arrow. */
+  side: "top" | "right" | "bottom" | "left" | null;
+  at: number;
+  text: string | null;
+  shortcut: string | null;
+  facts: OracleFact[];
+}
+
 /** What one state is: the web component's props, as slim recorded them. */
 type OracleSpec =
   /** `label` null with an icon is the icon-only button; `stroke` is in grid units. */
@@ -71,8 +93,11 @@ type OracleSpec =
   /** An item whose `label` is null is an icon-only segment; `at` is its icon's position. */
   | { c: "segmented-control"; items: { label: string | null; icon: string | null; at: "left" | "right" | "both" }[]; selected: number; hovered: number; size: string; disabled: boolean }
   | { c: "menu"; highlighted: number; items: OracleMenuEntry[] }
+  | OracleTooltipSpec
   /** `name` as the deck writes it, `stroke` in grid units, `ink` a token. */
   | { c: "icon"; name: string; size: number; stroke: number; ink: string }
+  /** A run of text no wider than `max`, lengths in points: its ink a token, its font one too or a family's own name. */
+  | { c: "wrapped-text"; text: string; max: number; family: string; size: number; weight: number; tracking: number; lineHeight: number; ink: string }
   | {
       c: "text-field";
       value: string | null;
@@ -180,6 +205,85 @@ function OracleMenu({ items, highlighted }: { items: OracleMenuEntry[]; highligh
   );
 }
 
+/** The arrow as Radix's popper places it, by the side its bubble stands on: the inline style of the span around its svg. */
+function arrowStyle(side: "top" | "right" | "bottom" | "left", at: number): React.CSSProperties {
+  const along = side === "top" || side === "bottom" ? { left: at - 5 } : { top: at - 2.5 };
+  return {
+    position: "absolute",
+    ...along,
+    [{ top: "bottom", right: "left", bottom: "top", left: "right" }[side]]: 0,
+    transformOrigin: { top: "", right: "0 0", bottom: "center 0", left: "100% 0" }[side],
+    transform: {
+      top: "translateY(100%)",
+      right: "translateY(50%) rotate(90deg) translateX(-50%)",
+      bottom: "rotate(180deg)",
+      left: "translateY(50%) rotate(-90deg) translateX(50%)",
+    }[side],
+  };
+}
+
+/** One row of the block of facts, in the classes `entity-tips.tsx` gives each. */
+function OracleFactRow({ fact }: { fact: OracleFact }): React.ReactElement {
+  switch (fact.kind) {
+    case "title":
+      return <span className="tugx-tip-title">{fact.text}</span>;
+    case "secondary":
+      return <span className="tugx-tip-meta">{fact.text}</span>;
+    case "mono":
+      return <span className="tugx-tip-mono">{fact.text}</span>;
+    case "summary":
+      return <span className="tugx-tip-shape">{fact.text}</span>;
+    case "files":
+      return (
+        <>
+          <span className="tugx-tip-roster">
+            {fact.files.map((file) => (
+              <React.Fragment key={file.path}>
+                <TugStatusMark state={file.state} />
+                <span className="tugx-tip-roster-path">{file.path}</span>
+                <span className="tugx-tip-roster-counts">
+                  <DiffSummaryBadges added={file.added} removed={file.removed} />
+                </span>
+              </React.Fragment>
+            ))}
+          </span>
+          {fact.more > 0 && <span className="tugx-tip-more">{`… and ${fact.more} more`}</span>}
+        </>
+      );
+  }
+}
+
+/**
+ * A tooltip, standing still. The deck's own opens into an overlay, one at a
+ * time, for as long as the pointer rests on its control, so a page of them
+ * cannot be had from the component. This is the bubble it renders, in the
+ * classes `tug-tooltip.css` styles, with Radix's arrow placed as its popper
+ * places it. The state's wrapper stands in for the popper's own.
+ */
+function OracleTooltip({ spec }: { spec: OracleTooltipSpec }): React.ReactElement {
+  return (
+    <div className="tug-tooltip-content" data-variant={spec.facts.length > 0 ? "entity" : "text"}>
+      {spec.facts.length > 0 ? (
+        <span className="tugx-tip">
+          {spec.facts.map((fact, index) => (
+            <OracleFactRow key={index} fact={fact} />
+          ))}
+        </span>
+      ) : (
+        spec.text
+      )}
+      {spec.shortcut !== null && <kbd className="tug-tooltip-shortcut">{spec.shortcut}</kbd>}
+      {spec.side !== null && (
+        <span style={arrowStyle(spec.side, spec.at)}>
+          <svg className="tug-tooltip-arrow" width={10} height={5} viewBox="0 0 30 10" preserveAspectRatio="none" style={{ display: "block" }}>
+            <polygon points="0,0 30,0 15,10" />
+          </svg>
+        </span>
+      )}
+    </div>
+  );
+}
+
 // The deck's components take narrow unions for these; the record carries
 // slim's names, which are the same words.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -269,11 +373,33 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
       );
     case "menu":
       return <OracleMenu items={spec.items} highlighted={spec.highlighted} />;
+    case "tooltip":
+      return <OracleTooltip spec={spec} />;
     case "icon":
       return spec.name === "operator" ? (
         <TugSpriteIcon name="operator" node={operatorIconNode} size={spec.size} strokeWidth={spec.stroke} />
       ) : (
         <TugNamedIcon name={spec.name} size={spec.size} strokeWidth={spec.stroke} />
+      );
+    case "wrapped-text":
+      // The deck has no component that is only text: this is the wrapping a
+      // tooltip's text has, with a newline kept as a line's end.
+      return (
+        <div
+          style={{
+            maxWidth: spec.max,
+            whiteSpace: "pre-line",
+            overflowWrap: "anywhere",
+            fontFamily: spec.family.startsWith("tug-") ? `var(--${spec.family})` : `"${spec.family}"`,
+            fontSize: spec.size,
+            fontWeight: spec.weight,
+            letterSpacing: spec.tracking,
+            lineHeight: `${spec.lineHeight}px`,
+            color: `var(--${spec.ink})`,
+          }}
+        >
+          {spec.text}
+        </div>
       );
     case "text-field":
       return (

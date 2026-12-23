@@ -364,6 +364,29 @@ const char *slim_dl_string(const slim_display_list *dl, uint32_t offset) {
     return dl->strings + offset;
 }
 
+bool slim_dl_cuts_text(const slim_display_list *dl, const slim_measurer *measurer,
+                       const slim_rect *within) {
+    for (size_t i = 0; i < dl->count; i++) {
+        if (dl->elements[i].kind != SLIM_EL_TEXT || !dl->elements[i].text.clipped) {
+            continue;
+        }
+        const slim_text *text = &dl->elements[i].text;
+        const slim_rect box = text->clip;
+        const float x = box.x + box.w / 2, y = box.y + box.h / 2;
+        if (within && (x < within->x || x >= within->x + within->w || y < within->y ||
+                       y >= within->y + within->h)) {
+            continue;
+        }
+        const float width = measurer->measure(measurer->ctx, slim_dl_string(dl, text->family), text->size,
+                                              text->weight, text->tracking, slim_dl_string(dl, text->text))
+                                .width;
+        if (text->origin.x < box.x - 0.5f || text->origin.x + width > box.x + box.w + 0.5f) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const slim_element *slim_dl_find(const slim_display_list *dl, slim_id id) {
     for (size_t i = 0; i < dl->count; i++) {
         slim_el_kind kind = dl->elements[i].kind;

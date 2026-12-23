@@ -21,7 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
  * menu, with a submenu; the popup button at the top right shows what was
  * picked from its menu, and the one beside it drops a menu of actions; "Go to"
  * drops one too tall for the screen; and the text field has the menu every
- * slak field has. Under SLIM_READING_MENUS the menus hold what the native
+ * slak field has. Every control has a tooltip, by slak's defaults. Under
+ * SLIM_READING_MENUS there are none, and the menus hold what the native
  * reference window's do (`tugslim/reference/Menus.m`). A click
  * moves the keyboard to what it lands on and leaves no mark; Tab, Shift-Tab
  * and the arrows leave the deck's marks, drawn as slak items: a ring around
