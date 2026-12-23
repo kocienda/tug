@@ -1,0 +1,153 @@
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context                                   |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | content | .sp-cs-opened-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | informational | .sp-cs-opened-status, .sp-cs-opened-rows, .sp-cs-port (color) |
+ * | --tug7-element-global-border-normal-muted-rest (element-global-border-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | decorative | .sp-cs-host, .sp-cs-under (border) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | decorative | .sp-cs-panel (border), .sp-cs-stem (background) |
+ */
+
+/* spike-cycle-switcher.css: the frames the two maps are compared in, and the
+   panel an arc opens to in the proposed one. Tiles, seals, blocks and wires
+   are `cycle-map.css`'s own. */
+
+.sp-cs-controls,
+.sp-cs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.sp-cs-controls {
+  gap: 12px;
+}
+
+.sp-cs-frame {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+/* The sidebar card at the width its section names, its gutters included. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-host {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 11px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The proposed map shows the whole of itself, as the sidebar's does. */
+.cycle-map.sp-cs-map {
+  display: flex;
+  flex-direction: column;
+  max-block-size: none;
+  overflow: visible;
+}
+
+.sp-cs-plane {
+  inline-size: 100%;
+}
+
+.sp-cs-wires {
+  overflow: visible;
+}
+
+.sp-cs-tile,
+.sp-cs-seal,
+.sp-cs-port {
+  position: absolute;
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+.sp-cs-seal {
+  display: flex;
+}
+
+/* A wait, or a followed sketch, on an earlier band. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-port {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The opened arc: its own ground, so a wire that runs behind it is hidden,
+   and joined to its tile by a stem in its border's ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-panel {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-stem {
+  position: absolute;
+  inline-size: 2px;
+  background: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Today's opened arc: under the map, on the card's own ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-under {
+  margin-block-start: 8px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.sp-cs-opened-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.sp-cs-opened-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-opened-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-opened-status {
+  flex: none;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cs-opened-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cs-opened-verbs {
+  display: flex;
+}
