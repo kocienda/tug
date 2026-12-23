@@ -136,9 +136,9 @@ describe("the handshake", () => {
     const [start] = transport.requests("thread/start");
     expect(start.params).toMatchObject({
       cwd: "/work/project",
-      approvalPolicy: "untrusted",
+      approvalPolicy: "on-request",
       sandbox: "danger-full-access",
-      approvalsReviewer: "user",
+      approvalsReviewer: "auto_review",
     });
     expect(start.params.developerInstructions).toBe("Backtick every path.\n\nCharts are a fence.");
   });
@@ -213,9 +213,9 @@ describe("a turn", () => {
       input: [{ type: "text", text: "Say hello.", text_elements: [] }],
       model: recordedResult("thread/start").model,
       effort: "high",
-      approvalPolicy: "untrusted",
+      approvalPolicy: "on-request",
       sandboxPolicy: { type: "dangerFullAccess" },
-      approvalsReviewer: "user",
+      approvalsReviewer: "auto_review",
     });
   });
 

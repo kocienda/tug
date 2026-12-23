@@ -205,7 +205,7 @@ describe("Tug's modes on Codex", () => {
       default: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       acceptEdits: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       plan: { approvalPolicy: "on-request", sandbox: "read-only", approvalsReviewer: "user" },
-      auto: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
+      auto: { approvalPolicy: "on-request", sandbox: "danger-full-access", approvalsReviewer: "auto_review" },
       bypassPermissions: { approvalPolicy: "never", sandbox: "danger-full-access", approvalsReviewer: "user" },
     });
   });

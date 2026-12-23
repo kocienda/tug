@@ -8,8 +8,9 @@
  * the hook approves on Claude Code is the fourth, and `tugtool` itself is
  * asked about that one ({@link askTugtool}).
  *
- * The rule throughout is that doubt asks. Codex's own word for a command is
- * not enough: it calls `find . -name x -delete` a search.
+ * The rule throughout is that doubt asks. Codex's own word for a command
+ * counts for nothing: it calls `find . -name x -delete` a search, and
+ * `git status` unknown.
  *
  * @module codex/access
  */
@@ -18,7 +19,6 @@ import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import type { ToolUse } from "./mapping.ts";
-import type { CommandAction } from "./protocol.ts";
 
 // ---------------------------------------------------------------------------
 // Reading a command line
@@ -32,6 +32,9 @@ type Words = string[];
  * redirect, group, substitute. A line holding one is not read.
  */
 const SHELL_SYNTAX = new Set("$`<>(){}!#^");
+
+/** A redirect that keeps nothing: output thrown away, or one stream sent to the other. */
+const HARMLESS_REDIRECT = /^>(?:&[12]| ?\/dev\/null)(?=[\s;|&]|$)/;
 
 /** Characters that match file names, whose expansion is a word of its own. */
 const GLOB = new Set("*?[");
@@ -83,6 +86,11 @@ export function shellCommands(line: string): Words[] | null {
       endCommand();
     } else if (c === ";" || c === "\n") {
       endCommand();
+    } else if (c === ">" && (word === null || word === "1" || word === "2")) {
+      const redirect = HARMLESS_REDIRECT.exec(line.slice(i));
+      if (redirect === null) return null;
+      word = null;
+      i += redirect[0].length - 1;
     } else if (SHELL_SYNTAX.has(c)) {
       return null;
     } else if (GLOB.has(c)) {
@@ -113,10 +121,38 @@ export function shellScript(command: string): string | null {
 // Plain reads
 // ---------------------------------------------------------------------------
 
-/** What Codex calls a command that only looks. */
-const READING_ACTIONS: ReadonlySet<string> = new Set(["read", "listFiles", "search"]);
-
 const always = () => true;
+
+/** Options of git's reading commands that write a file or run a program, by any prefix git takes for them. */
+const GIT_ACTS = /^--(?:o(?!neline$|thers$)|e(?!xclude|xit-code$))/;
+
+const gitReads = (args: Words) => args.every((arg) => !GIT_ACTS.test(arg));
+const only =
+  (...allowed: string[]) =>
+  (args: Words) =>
+    args.every((arg) => allowed.includes(arg));
+
+/**
+ * Git's commands that only read. One that lists with some words and changes
+ * the repository with others is given the words that list.
+ */
+const GIT_READERS: Readonly<Record<string, (args: Words) => boolean>> = {
+  status: gitReads,
+  log: gitReads,
+  diff: gitReads,
+  show: gitReads,
+  "rev-parse": gitReads,
+  "rev-list": gitReads,
+  "merge-base": gitReads,
+  "ls-files": gitReads,
+  blame: gitReads,
+  describe: gitReads,
+  shortlog: gitReads,
+  branch: only("-a", "-r", "-v", "-vv", "--all", "--list", "--show-current"),
+  remote: only("-v"),
+  stash: (args) => args[0] === "list" && gitReads(args),
+  worktree: (args) => args[0] === "list" && args.slice(1).every((arg) => arg === "--porcelain"),
+};
 
 const FIND_WORDS =
   /^-(?:\d+|H|L|P|E|name|iname|path|ipath|regex|iregex|type|maxdepth|mindepth|not|o|or|a|and|print|print0|prune|size|mtime|mmin|newer|empty)$/;
@@ -142,10 +178,29 @@ const READERS: Readonly<Record<string, (args: Words) => boolean>> = {
   echo: always,
   cd: always,
   stat: always,
+  which: always,
+  uname: always,
+  true: always,
+  basename: always,
+  dirname: always,
+  realpath: always,
+  du: always,
+  df: always,
+  diff: always,
+  jq: always,
+  // `name=value` sets one, as `-w` and `-f` do.
+  sysctl: (args) => args.every((arg) => (arg.startsWith("-") ? /^-[abdehin]+$/.test(arg) : !arg.includes("="))),
+  // `-o` writes a file, and a long option can name a program to run.
+  sort: (args) => args.every((arg) => !arg.startsWith("--") && !/^-.*[oT]/.test(arg)),
+  // A second name is a file it writes, so it reads only what is piped to it.
+  uniq: (args) => args.every((arg) => /^-[cdiu]+$/.test(arg)),
+  // An option before the command can name another repository or its settings.
+  git: ([command, ...args]) =>
+    command !== undefined && Object.hasOwn(GIT_READERS, command) && GIT_READERS[command]!(args),
   // Only the form that prints lines: a sed script can write and run.
   sed: ([flag, script, ...files]) =>
     flag === "-n" &&
-    /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/.test(script ?? "") &&
+    /^(?:\d+|\$)(?:,(?:\d+|\$))?p(?:; ?(?:\d+|\$)(?:,(?:\d+|\$))?p)*$/.test(script ?? "") &&
     files.every((file) => !file.startsWith("-")),
   find: (args) => args.every((arg) => !arg.startsWith("-") || FIND_WORDS.test(arg)),
   grep: (args) => args.every((arg) => !arg.startsWith("--") || arg === "--" || SEARCH_LONG.test(arg)),
@@ -157,15 +212,16 @@ const READERS: Readonly<Record<string, (args: Words) => boolean>> = {
 };
 
 /**
- * Whether a command only reads: Codex says so of every part it names, and
- * every command on the line is one Tug knows to read and nothing else.
+ * Whether a command only reads: every command on the line is one Tug knows to
+ * read and nothing else. Git after a `cd` is not one: a repository's settings
+ * can name a program for git to run, and the `cd` may leave the project.
  */
-export function isPlainRead(command: string, actions: readonly CommandAction[]): boolean {
-  if (actions.length === 0) return false;
-  if (!actions.every((action) => READING_ACTIONS.has(action?.type ?? ""))) return false;
+export function isPlainRead(command: string): boolean {
   const script = shellScript(command);
   const commands = script === null ? null : shellCommands(script);
   if (commands === null || commands.length === 0) return false;
+  const names = commands.map(([name]) => name);
+  if (names.includes("git") && names.includes("cd")) return false;
   return commands.every(([name, ...args]) => {
     const reads = Object.hasOwn(READERS, name!) ? READERS[name!] : undefined;
     return reads !== undefined && reads(args);

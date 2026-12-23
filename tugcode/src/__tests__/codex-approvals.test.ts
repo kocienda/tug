@@ -172,8 +172,8 @@ describe("decisions the recording never offered", () => {
     threadId: "t",
     turnId: "turn-1",
     itemId: "item-1",
-    command: "/bin/zsh -lc 'ls'",
-    commandActions: [{ type: "unknown", command: "ls" }],
+    command: "/bin/zsh -lc 'mkdir made'",
+    commandActions: [{ type: "unknown", command: "mkdir made" }],
     availableDecisions,
   });
 

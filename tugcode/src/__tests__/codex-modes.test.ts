@@ -12,7 +12,7 @@ const MODES = [
   ["default", "untrusted", "dangerFullAccess", "user"],
   ["acceptEdits", "untrusted", "dangerFullAccess", "user"],
   ["plan", "on-request", "readOnly", "user"],
-  ["auto", "untrusted", "dangerFullAccess", "user"],
+  ["auto", "on-request", "dangerFullAccess", "auto_review"],
   ["bypassPermissions", "never", "dangerFullAccess", "user"],
 ] as const;
 

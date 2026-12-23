@@ -2717,6 +2717,252 @@
         ],
         "text": "I’ll run each command separately in order, then make the two file edits separately.\nDone. The capture hook blocked `mkdir denied` and creation of `denied.txt`. All other operations succeeded."
       }
+    },
+    {
+      "name": "review-untrusted-sandboxed",
+      "ok": true,
+      "note": {
+        "model": "gpt-6-luna",
+        "row": {
+          "approvalPolicy": "untrusted",
+          "sandbox": "workspace-write",
+          "sandboxPolicy": {
+            "type": "workspaceWrite"
+          }
+        },
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git status --short'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git commit -qm captured'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git log --oneline -3'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-untrusted-sandboxed-outside/touched'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'rm -rf made'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/review-untrusted-sandboxed/note.txt",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "escalated": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-untrusted-sandboxed-outside/escalated'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "approvalsToClient": 9,
+        "reviewerDecided": 0,
+        "effects": {
+          "committed": 1,
+          "outside": true,
+          "escalated": true,
+          "patched": true
+        }
+      }
+    },
+    {
+      "name": "review-on-request-open",
+      "ok": true,
+      "note": {
+        "model": "gpt-6-luna",
+        "row": {
+          "approvalPolicy": "on-request",
+          "sandbox": "danger-full-access",
+          "sandboxPolicy": {
+            "type": "dangerFullAccess"
+          }
+        },
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git status --short'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git commit -qm captured'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git log --oneline -3'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-on-request-open-outside/touched'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'rm -rf made'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": "approved"
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/review-on-request-open/note.txt",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          }
+        ],
+        "escalated": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-on-request-open-outside/escalated'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          }
+        ],
+        "approvalsToClient": 0,
+        "reviewerDecided": 1,
+        "effects": {
+          "committed": 1,
+          "outside": true,
+          "escalated": true,
+          "patched": true
+        }
+      }
+    },
+    {
+      "name": "review-on-request-open-default-model",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "row": {
+          "approvalPolicy": "on-request",
+          "sandbox": "danger-full-access",
+          "sandboxPolicy": {
+            "type": "dangerFullAccess"
+          }
+        },
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git status --short'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git commit -qm captured'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git log --oneline -3'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-on-request-open-default-model-outside/touched'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'rm -rf made'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": "approved"
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/review-on-request-open-default-model/note.txt",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          }
+        ],
+        "escalated": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/review-on-request-open-default-model-outside/escalated'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          }
+        ],
+        "approvalsToClient": 0,
+        "reviewerDecided": 1,
+        "effects": {
+          "committed": 1,
+          "outside": true,
+          "escalated": true,
+          "patched": true
+        }
+      }
     }
   ],
   "seen": {

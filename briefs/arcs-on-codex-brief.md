@@ -78,11 +78,13 @@ Read from the tree at `95391aaec` on 2026-12-22. The runs used `codex-cli 0.179.
 |---|---|---|---|
 | Default | `untrusted` | none | the user |
 | Accept Edits | `untrusted` | none | the user for commands; Tug accepts patches |
-| Auto | `untrusted` | none | Codex reviewer |
+| Auto | `on-request` | none | Codex reviewer |
 | Plan | `on-request` | `read-only` | the user, as today |
 | Bypass | `never` | none | nobody, as today |
 
 This holds for every Codex session, not only for arcs. The policy has to be `untrusted`, because `on-request` leaves asking to the model and there would be no sandbox behind it. Accept Edits then asks before a command, as it does on Claude, which it does not do on Codex today.
+
+> *Amended 2026-12-23.* Auto shipped as `untrusted` with the user as its reviewer, on the reading that the reviewer answers nothing without a sandbox. The `review-*` probes show the policy was the cause: under `untrusted` the reviewer answers nothing even in a sandbox, and under `on-request` with none it answers for what Codex finds risky. So Auto is `on-request` with the reviewer, and leaving the rest to Codex is accepted there. Default and Accept Edits stay `untrusted`.
 
 **[B07] `tugtool` runs without asking, as it does on Claude.** The hook already approves it there. On Codex a standing rule in the Codex home Tug keeps does the same, for the bare name and the full path in the bundle ([F02]).
 

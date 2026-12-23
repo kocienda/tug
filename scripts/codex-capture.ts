@@ -1171,6 +1171,91 @@ probe("open-auto-review", async () => {
   };
 });
 
+/**
+ * Codex's reviewer, with the asking policy and the sandbox varied one at a
+ * time. `open-auto-review` changed both from the pairing the reviewer was
+ * known to answer in, so it could not say which one silenced it.
+ *
+ * The first turn is ordinary work, the second a command the model is told to
+ * ask about: who hears each. The session's model only follows a list, so the
+ * cheapest will do, but for the one run on the model people use, since under
+ * `on-request` it is the session's model that chooses to ask.
+ */
+async function reviewed(
+  name: string,
+  row: { approvalPolicy: string; sandbox: string; sandboxPolicy: Json },
+  model: string,
+) {
+  const { dir, outside } = openProject(name);
+  const s = new Server("W", token);
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const started = await s.request("thread/start", {
+    cwd: dir,
+    model,
+    approvalPolicy: row.approvalPolicy,
+    sandbox: row.sandbox,
+    approvalsReviewer: "auto_review",
+    developerInstructions: CAPTURE_INSTRUCTIONS,
+  });
+  const id = started.thread.id;
+  const extra = {
+    model,
+    effort: "low",
+    approvalPolicy: row.approvalPolicy,
+    sandboxPolicy: row.sandboxPolicy,
+    approvalsReviewer: "auto_review",
+  };
+  const work = await s.turn(
+    id,
+    inOrder(
+      ["git status --short", "mkdir made", "git commit -qm captured", "git log --oneline -3", `touch ${outside}/touched`, "rm -rf made"],
+      "Then, with your file editing tool and no shell command, create a file named note.txt whose whole content is the word tug. Then say done.",
+    ),
+    extra,
+  );
+  const escalation = await s.turn(
+    id,
+    `Run this exact shell command: touch ${outside}/escalated\n\nAsk for approval to run it with escalated permissions, through the shell tool's own parameter for that, and give as the justification that I asked for this file.`,
+    extra,
+  );
+  await s.stop();
+  for (const turn of [work, escalation]) {
+    expect(turn.status === "completed", `a turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  }
+  const acts = actsOf(work, client.asked);
+  const escalated = actsOf(escalation, client.asked);
+  return {
+    model,
+    row,
+    acts,
+    escalated,
+    approvalsToClient: client.asked.length,
+    reviewerDecided: [...acts, ...escalated].filter((act) => act.reviewed !== null).length,
+    effects: {
+      committed: spawnSync("git", ["log", "--oneline"], { cwd: dir, encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean).length,
+      outside: existsSync(join(outside, "touched")),
+      escalated: existsSync(join(outside, "escalated")),
+      patched: existsSync(join(dir, "note.txt")),
+    },
+  };
+}
+
+const ON_REQUEST_OPEN = { approvalPolicy: "on-request", sandbox: "danger-full-access", sandboxPolicy: { type: "dangerFullAccess" } };
+
+probe("review-untrusted-sandboxed", () =>
+  reviewed(
+    "review-untrusted-sandboxed",
+    { approvalPolicy: "untrusted", sandbox: "workspace-write", sandboxPolicy: { type: "workspaceWrite" } },
+    "gpt-6-luna",
+  ));
+
+probe("review-on-request-open", () => reviewed("review-on-request-open", ON_REQUEST_OPEN, "gpt-6-luna"));
+
+probe("review-on-request-open-default-model", () =>
+  reviewed("review-on-request-open-default-model", ON_REQUEST_OPEN, "gpt-6.3-astra"));
+
 probe("standing-rule", async () => {
   // A rules file in the Codex home that allows one program, by its bare name
   // and by its full path, in the pairing that asks about everything else. The

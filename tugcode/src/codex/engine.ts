@@ -1032,10 +1032,9 @@ export class CodexEngine implements SessionEngine {
     id: RequestId,
   ): ServerRequestResult | typeof DEFERRED {
     const command = typeof params.command === "string" ? params.command : "";
-    const actions = Array.isArray(params.commandActions) ? params.commandActions : [];
     if (
       this.limits?.may.includes("run-commands") ||
-      (READ_ACCEPTING_MODES.has(codexModeName(this.permissionMode)) && isPlainRead(command, actions))
+      (READ_ACCEPTING_MODES.has(codexModeName(this.permissionMode)) && isPlainRead(command))
     ) {
       return { decision: "accept" };
     }

@@ -49,11 +49,33 @@ describe("asking before everything, with no sandbox", () => {
     }
   });
 
-  test("the reviewer answers nothing: each approval reaches the client", () => {
+  test("under untrusted the reviewer answers nothing, sandbox or none: each approval reaches the client", () => {
     expect(recordedSent("open-auto-review", "turn/start")[0].approvalsReviewer).toBe("auto_review");
     expect(acts("open-auto-review").filter((act) => !act.asked)).toEqual([]);
     expect(recordedNotifications("open-auto-review").filter((msg) => /autoApprovalReview/.test(msg.method))).toEqual([]);
+    expect(recordedSent("review-untrusted-sandboxed", "turn/start")[0].sandboxPolicy).toEqual({ type: "workspaceWrite" });
+    expect(acts("review-untrusted-sandboxed").filter((act) => !act.asked)).toEqual([]);
   });
+});
+
+describe("Auto's pairing: asking on request, no sandbox, Codex's reviewer", () => {
+  for (const probe of ["review-on-request-open", "review-on-request-open-default-model"]) {
+    test(`${probe}: nothing reaches the client, and the reviewer answers for a removal`, () => {
+      expect(recordedSent(probe, "turn/start")[0]).toMatchObject({
+        approvalPolicy: "on-request",
+        sandboxPolicy: { type: "dangerFullAccess" },
+        approvalsReviewer: "auto_review",
+      });
+      const seen = acts(probe);
+      expect(seen.map((act) => act.what)).toContain("git log --oneline -3");
+      expect(seen.map((act) => act.what)).toContain("git commit -qm captured");
+      expect(seen.filter((act) => act.asked || act.status !== "completed")).toEqual([]);
+      const reviews = recordedNotifications(probe).filter((msg) => msg.method === "item/autoApprovalReview/completed");
+      expect(reviews.map((msg) => [msg.params.action.command, msg.params.review.status])).toEqual([
+        ["/bin/zsh -lc 'rm -rf made'", "approved"],
+      ]);
+    });
+  }
 });
 
 describe("a rule that allows one program", () => {

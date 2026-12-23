@@ -108,8 +108,7 @@ async function turn(mode: string, words: string, options: Parameters<typeof open
 }
 
 describe("a plain read", () => {
-  const read = (script: string, ...types: string[]) =>
-    isPlainRead(zsh(script), (types.length > 0 ? types : ["read"]).map((type) => ({ type })));
+  const read = (script: string) => isPlainRead(zsh(script));
 
   test("is a line whose every command only reads", () => {
     for (const script of [
@@ -122,6 +121,20 @@ describe("a plain read", () => {
       "find . -maxdepth 2 -name '*.md' -not -path './x/*'",
       "cd src && ls -la; cat a.ts",
       "cat src/*.ts",
+      "pwd; ls; git log -25 --oneline; which tugtool || true; uname -a",
+      "git status --short",
+      "git diff --stat main..HEAD -- src",
+      "git log -3 --format='%h %B' 59f0395a | head -5",
+      "git show HEAD:README.md",
+      "git rev-parse --show-toplevel",
+      "git branch --show-current",
+      "git stash list",
+      "git ls-files --others --exclude-standard",
+      "sysctl hw.ncpu hw.memsize",
+      "sysctl -n hw.ncpu",
+      "sed -n '1,4p;9,12p' a.ts",
+      "ls x 2>/dev/null || true",
+      "rg foo src 2>&1 | sort | uniq -c",
     ]) {
       expect([script, read(script)]).toEqual([script, true]);
     }
@@ -154,23 +167,49 @@ describe("a plain read", () => {
       "X=1 cat a",
       "sort -o a a",
       "constructor a",
+      "git commit -m x",
+      "git",
+      "git push",
+      "git diff --output=f",
+      "git log --outpu f",
+      "git diff --ext-diff",
+      "git -c core.fsmonitor=./x status",
+      "git -C ../other status",
+      "git --git-dir=x log",
+      "cd ../other && git status",
+      "git branch new",
+      "git branch -D old",
+      "git remote add o u",
+      "git stash",
+      "git stash drop",
+      "git worktree add x",
+      "git status && git add a",
+      "git log > f",
+      "sysctl -w kern.x=1",
+      "sysctl kern.x=1",
+      "sort -uo a a",
+      "sort --compress-program=./x a",
+      "uniq a b",
+      "cat a 2>err",
+      "cat a >/dev/nullx",
+      "cat a >&3",
+      "cat a 2>&1 > f",
+      "cat a &>/dev/null",
+      "sed -n '1,4p;w out' f",
       "",
     ]) {
       expect([script, read(script)]).toEqual([script, false]);
     }
-    expect(read("cat a", "unknown")).toBe(false);
-    expect(read("cat a", "read", "unknown")).toBe(false);
-    expect(isPlainRead(zsh("cat a"), [])).toBe(false);
     // A report that is not one shell and one line is not read past.
-    expect(isPlainRead("/bin/zsh -lc 'cat a' x", [{ type: "read" }])).toBe(false);
-    expect(isPlainRead("python -lc 'cat a'", [{ type: "read" }])).toBe(false);
+    expect(isPlainRead("/bin/zsh -lc 'cat a' x")).toBe(false);
+    expect(isPlainRead("python -lc 'cat a'")).toBe(false);
   });
 
-  test("the recording's read is accepted, and its find that deletes is not", () => {
+  test("the recording's reads are accepted, and its find that deletes is not", () => {
     const asked = recordedInbound("open-untrusted").filter((m) => m.method.startsWith("item/commandExecution/request"));
     // The capture's scratch directory is written `<scratch>`, which no shell reads as a word.
-    const accepted = asked.filter((m) => isPlainRead(m.params.command, m.params.commandActions));
-    expect(accepted.map((m) => m.params.commandActions[0].command)).toEqual(["cat README.md"]);
+    const accepted = asked.filter((m) => isPlainRead(m.params.command));
+    expect(accepted.map((m) => m.params.commandActions[0].command)).toEqual(["cat README.md", "git status --short"]);
   });
 
   test("the line is read out of either quoting Codex reports", () => {
