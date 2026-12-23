@@ -313,8 +313,8 @@ https://openfontlicense.org
 ## Lucide
 
 **Source:** https://github.com/lucide-icons/lucide (npm: `lucide-react` 1.21.0)
-**What was adopted:** The shapes of every Lucide icon, 1,737 of them, and the 248 retired names that stand for some of them, compiled from the installed `lucide-react` into slim's checked-in icon table by `tugslim/tools/icons.ts`. The deck draws the same icons through the `lucide-react` and `lucide` packages themselves, which the generated half of this file lists.
-**Used in:** `tugslim/core/gen/icons.c`, compiled into `libtugslim.a`, which `Tug.app` links.
+**What was adopted:** The icons the deck draws, through the `lucide-react` and `lucide` packages, which the generated half of this file also lists.
+**Used in:** the deck, `tugdeck/`, which `Tug.app` bundles.
 
 ```
 ISC License
@@ -1268,10 +1268,11 @@ From `tugcode/bun.lock` — 4 packages.
 
 ### Swift packages linked into Tug.app
 
-From `tugapp/Tug.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — 1 package.
+From `tugapp/Tug.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — 2 packages.
 
 | Package | Version | License | Repository |
 |---|---|---|---|
+| Slim | 0.1.1 | MIT | https://github.com/kocienda/slim |
 | Sparkle | 2.9.4 | MIT | https://github.com/sparkle-project/Sparkle |
 
 ---

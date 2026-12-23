@@ -1,6 +1,15 @@
 {
-  "originHash" : "e721da7f9826abdffcb6185e886155efa2514bd6234475f1afa893e29eb258d6",
+  "originHash" : "5a57e6f95a5ecf10a72ec6eb1163c1b41798e079b600525c184d91cf71274b87",
   "pins" : [
+    {
+      "identity" : "slim",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kocienda/slim",
+      "state" : {
+        "revision" : "0a4c885457f2bf441193f384dd8e98614a4e8e27",
+        "version" : "0.1.1"
+      }
+    },
     {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",

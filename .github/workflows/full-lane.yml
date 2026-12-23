@@ -3,8 +3,8 @@ name: Full Lane
 # `just ci-full`: the fast lane and the slow suites — the Rust set that
 # spawns git or the real tugcast, and `tugdeck/full-lane/`. The nightly calls
 # it, and `workflow_dispatch` runs it by hand. A release does not: `just
-# release` runs `just ci-full` on the Mac that cuts it, lab lanes included,
-# before it pushes anything.
+# release` runs `just ci-full` on the Mac that cuts it, before it pushes
+# anything.
 
 on:
   workflow_call: {}
@@ -79,10 +79,8 @@ jobs:
           bun install --frozen-lockfile --cwd tugcode
           bun install --frozen-lockfile --cwd tests/app-test
 
-      # `no-lab`: the slim lanes run only in the VM lab, whose disk a hosted
-      # runner never has, so here they could only be red.
       - name: Full lane
-        run: just ci-full no-lab
+        run: just ci-full
 
       - name: Save cargo cache
         if: always()

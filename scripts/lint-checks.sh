@@ -62,7 +62,7 @@ audit() {
     check shellcheck "just shellcheck"
     check app-test-foreground-check "just app-test-foreground-check"
     check app-test-covers-check "just app-test-covers-check"
-    check build-identity "bash tests/build-info/test-distribution-identity.sh && bash tests/build-info/test-bundle-id-mapping.sh && bash tests/build-info/test-apptest-profile.sh"
+    check build-identity "bash tests/build-info/test-distribution-identity.sh && bash tests/build-info/test-bundle-id-mapping.sh && bash tests/build-info/test-apptest-profile.sh && bash tests/build-info/test-xcode-container.sh"
     check audit-visibility "cd tugdeck && bun run audit:visibility"
     check audit-motion "cd tugdeck && bun run audit:motion"
     check audit-type-alignment "cd tugdeck && bun run audit:type-alignment"
@@ -73,8 +73,6 @@ audit() {
     check verify-pairings "cd tugdeck && bun run verify:pairings"
     check audit-theme-contrast "cd tugdeck && bun run audit:theme-contrast"
     check third-party-notices "bun scripts/third-party-notices.ts --check"
-    check slim-tokens "bun tugslim/tools/tokens.ts --check && bun test $guard tugslim/tools/__tests__/tokens.test.ts"
-    check slim-icons "bun tugslim/tools/icons.ts --check && bun test $guard tugslim/tools/__tests__/icons.test.ts"
 }
 
 ts() {

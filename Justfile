@@ -125,21 +125,11 @@ ci: lint test-fast
 # the end: a chain of dependencies stops at the first failing recipe, so one
 # flaky test would hide every suite after it from the night's verdict.
 # The full lane: `ci` plus the integration suites (nightly, and before a release).
-#
-# The lab lanes (`test-slim`) need the VM-lab disk, which a hosted runner never
-# has, so they could only be red there. `just ci-full no-lab` leaves them out,
-# and `.github/workflows/full-lane.yml` (nightly and release) runs it that way;
-# a bare `just ci-full` on a machine with the lab runs every lane.
 [group('test')]
-ci-full lab="lab":
+ci-full:
     #!/usr/bin/env bash
     red=()
-    case "{{lab}}" in
-        lab) lab_lanes=(test-slim) ;;
-        no-lab) lab_lanes=() ;;
-        *) echo "ci-full: unknown argument '{{lab}}' (expected lab or no-lab)" >&2; exit 2 ;;
-    esac
-    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone "${lab_lanes[@]}" test-rust-slow test-ts-slow test-gallery-engines)
+    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-rust-slow test-ts-slow test-gallery-engines)
     n=0
     for recipe in "${lanes[@]}"; do
         if [ "$n" -eq 0 ]; then
@@ -368,140 +358,20 @@ test-gallery-engines:
     fi
     exec "$TUGTOOL_BIN" test run --suite gallery-engines --kind tap --label "gallery · three engines" --needle "just test-gallery-engines" --needle "gallery-engines" -- bun run scripts/gallery-engines.ts
 
-# Slim, the native Metal renderer, is built by its own script and never by
-# Tug.xcodeproj: `libtugslim.a`, the gallery, the test runner and the
-# reference window (`tugslim-reference`, AppKit's own controls writing down
-# what they do) land in tugslim/build/. Apple's clang, -Wall -Wextra
-# -Werror; the shaders are compiled from embedded source by the system's
-# Metal framework.
-# Build tugslim: libtugslim.a, tugslim-gallery, tugslim-tests, tugslim-reference and SlimDemo.app.
-[group('build')]
-slim-build:
-    bash tugslim/scripts/build.sh
-
-# With no arguments the gallery opens its window on the first page; with
-# `--page <name> --out <png>` it draws that page offscreen and opens nothing.
-# `--list` names the pages. `--backend slak` opens the live page instead: the
-# primitives in slak views, answering the pointer, Tab and the arrow keys, with
-# a context menu on the list, a popup button, a pull-down with a submenu, a
-# menu too tall for the screen and a field's own menu, and a tooltip on every
-# control. A menu's every state is on `--page menu`, a tooltip's every content
-# and side on `--page tooltip`, and wrapped text on `--page wrapped-text`.
-# `--backend slak --page scroll` opens 600 rows scrolled by AppKit with its
-# scrollers hidden, beside a scroller slak draws, and `--backend slak --page
-# fields` opens live text fields: a form, a list renamed by a double click, and
-# a field with each of the system's text features on a switch. The page of a
-# field's every look is `--page text-field`. `--backend slak --page
-# <name> --measure <json>` reads a slak window's memory and drawing in about
-# ten seconds, shown without taking focus (`tugslim/READING.md`).
-# Open the slim gallery's window, or draw a page offscreen with `--page --out`.
-[group('build')]
-slim-gallery *ARGS: slim-build
-    tugslim/build/tugslim-gallery {{ARGS}}
-
-# An app made of slim and slak alone (tugslim/demo/): a long list that scrolls,
-# filters, animates and renames in place, every control, text fields, the icon
-# table, the themes, and one display list drawn by both backends. Rest the
-# pointer on nearly anything for its tooltip; the Controls pane sets when every
-# pane's open, where they stand and how they come and go, beginning as AppKit's
-# do. It opens on its own, so the recipe ends once the window is up.
-# Build the slim and slak demo app and open it.
-[group('build')]
-slim-demo: slim-build
-    open -n tugslim/build/SlimDemo.app
-
-# The display list's unit tests and the three Metal pipelines drawn
-# offscreen and read back, run in Tart guests on macOS 15, 26 and 27 in the
-# lab's two slots (scripts/lab/lab-slim-matrix). Slim and slak are tested
-# only in the lab: with the lab disk absent this is red and says so, and it
-# never falls back to the host. Each system's suite is recorded as
-# `slim@<os>`; skips are reported per system, and a case skipped on every
-# system is red. It is in `ci-full` and the `slim` arc surface, not in
-# `test-fast`, so `just ci` does not wait on the lab.
-# Run slim's tests in the lab, on macOS 15, 26 and 27.
-[group('test')]
-test-slim:
-    #!/usr/bin/env bash
-    exec scripts/lab/lab-slim-matrix --suite
-
-# Readings of AppKit beside slak, driven, in Tart guests on macOS 15, 26 and
-# 27 (scripts/lab/lab-slim-matrix): each guest opens the reference window,
-# then the slak gallery page the reading names with `SLAK_EVENT_TRACE` set,
-# and `tugslim-drive` makes the gesture in each (posted input, from
-# tugslim/drive/readings.drive), leaving
-# tugslim/build/lab/<os>/readings/<Rn>-native.log and <Rn>-slak.log. R1 to
-# R6 open the reference twice, the second time with `--legacy-scroll`
-# (<Rn>-native-legacy.log); R7 and R26 are slak only; R24 and R25 have no
-# driven form. `--os <key>` (sequoia, tahoe, golden-gate) narrows the run to
-# one system, repeatable. With the lab disk absent this is red: a driven
-# reading never runs on the host. `--by-hand` after the name is the one
-# exception: it waits for a person to make the gesture at this Mac's screen,
-# so it runs here (`tugslim/scripts/reading.sh`), as does `--list`. What a
-# reading showed is in `tugslim/READING.md` under *AppKit beside slak*.
-# Take readings of AppKit beside slak in the lab (`just slim-reading R2`).
-[group('build')]
-slim-reading *RN:
-    #!/usr/bin/env bash
-    case " {{RN}} " in
-        *" --by-hand "* | *" --list "*)
-            bash tugslim/scripts/build.sh >/dev/null || exit 1
-            exec bash tugslim/scripts/reading.sh {{RN}} ;;
-    esac
-    [ -n "{{RN}}" ] || { bash tugslim/scripts/reading.sh --list; echo "slim-reading: name the readings to take" >&2; exit 2; }
-    exec scripts/lab/lab-slim-matrix {{RN}}
-
-# The changes' readings replayed against slak on this Mac and set beside
-# AppKit's side, frozen from a lab take (tugslim/readings/*.expected). It
-# opens no window, posts no input and takes no pointer, so it is the one
-# slim check that runs on the host: a pre-check in seconds to iterate on,
-# never a verdict, which is the lab's (`slim-reading`, then `slim-compare`).
-# Name sections to replay only those (`just slim-replay R35-verbs`).
-# Replay the changes' readings against slak on this Mac (a pre-check).
-[group('test')]
-slim-replay *SECTIONS:
-    #!/usr/bin/env bash
-    bash tugslim/scripts/build.sh >/dev/null || exit 1
-    exec bash tugslim/scripts/replay.sh {{SECTIONS}}
-
-# After a lab take, each system's native log set beside its slak log, fact
-# by fact (tugslim/tools/transcript.ts): one line a section, `agrees` or the
-# differences. It reads the logs the take left and runs nothing.
-# Compare a lab take's two sides (`just slim-compare R35 R36 R37`).
-[group('test')]
-slim-compare *RN:
-    bun tugslim/tools/transcript.ts lab {{RN}}
-
-# Draws each slim primitive's states through both of slim's backends (Metal
-# and slak) and with the deck in WebKit, diffs them per backend, theme and
-# state, in Tart guests on macOS 15, 26 and 27 (scripts/lab/lab-slim-matrix),
-# each guest drawing both sides on its own macOS, and writes
-# tugslim/build/lab/<os>/oracle/report.md with the pictures beside it.
-# `--backends metal` or `--backends slak` judges one, `--themes` and
-# `--pages` narrow the rest, and `--os <key>` narrows the systems. The
-# gallery is built here; each guest installs its own WebKit, kept between
-# runs on the lab disk. With the lab disk absent this is red. Not in
-# `just ci`.
-# Diff slim's primitives, through both backends, against the web gallery, in the lab.
-[group('test')]
-slim-oracle *ARGS:
-    #!/usr/bin/env bash
-    exec scripts/lab/lab-slim-matrix --oracle {{ARGS}}
-
 # Run the Swift unit tests.
 #
 # `TugTests` is a host-less XCTest bundle: it compiles the app's
-# Foundation-only sources into itself, so it never launches Tug.app and a
+# testable sources into itself, so it never launches Tug.app and a
 # run takes seconds. Its own derived-data directory keeps it from contending
 # with an app build in the same worktree.
-# A source joins the bundle when it gets a test, and only a source that
-# imports nothing past Foundation can: a test that needs AppKit, a window or
-# a menu is an app-test and lives in tests/app-test/.
-# Run the TugTests XCTest bundle (Foundation-only sources; never launches the app).
+# A source joins the bundle when it gets a test, and only a source that needs
+# no running app can. Most import nothing past Foundation; a few use AppKit
+# with no app behind it, and BodyStages.swift links the slim package too. A
+# test that needs the app itself is an app-test and lives in tests/app-test/.
+# Run the TugTests XCTest bundle (never launches the app).
 [group('test')]
 test-swift:
     #!/usr/bin/env bash
-    # The bundle compiles BodyStages.swift, which links libtugslim.a.
-    bash tugslim/scripts/build.sh >/dev/null || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     run=(bash tugrust/scripts/xcodebuild-quiet.sh "TugTests"
         -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug
@@ -880,7 +750,7 @@ shellcheck:
         echo "shellcheck is not installed: brew install shellcheck" >&2
         exit 1
     fi
-    shellcheck tests/app-test/scripts/*.sh tugrust/scripts/*.sh scripts/*.sh tugslim/scripts/*.sh
+    shellcheck tests/app-test/scripts/*.sh tugrust/scripts/*.sh scripts/*.sh
 
 # The plugin ships inside Tug.app to projects that are not this one. Refuse
 # every shape under tugplug/ that leans on this checkout or this machine —
@@ -1025,11 +895,12 @@ app-debug: _dev-preflight build wasm
     # resource-bundle targets would all take the same name and collide
     # ("Multiple commands produce ....bundle").
     DERIVED="$(bash tugrust/scripts/derived-data-path.sh debug)"
+    # The project, or with TUG_SLIM_DIR set a workspace that puts a local clone
+    # of slim in place of the pinned version. See xcode-container.sh.
+    CONTAINER="$(bash tugrust/scripts/xcode-container.sh "$DERIVED")"
     bash tugrust/scripts/report-phase.sh app-debug 0 "Xcode build" --of "Xcode build" "sign" "launch"
-    # The Tug target links libtugslim.a and never builds it.
-    bash tugslim/scripts/build.sh
     bash tugrust/scripts/xcodebuild-quiet.sh "${PRODUCT_NAME}.app (Debug)" \
-        -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug \
+        "${CONTAINER%%$'\n'*}" "${CONTAINER#*$'\n'}" -scheme Tug -configuration Debug \
         -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DERIVED" build
     APP_DIR="$DERIVED/Build/Products/Debug/${PRODUCT_NAME}.app"
     # With no Developer ID certificate, sign ad-hoc rather than fail: the
@@ -1734,8 +1605,8 @@ bless:
 # a tag on an unpublished version is moved to HEAD when a fix follows it.
 #
 # The tests run on this Mac, before anything is pushed: `verify` runs `just
-# ci-full`, the VM-lab lanes included, on the release commit, and a red stops
-# the walk with nothing tagged. release.yml runs no tests of its own, and the
+# ci-full` on the release commit, and a red stops the walk with nothing
+# tagged. release.yml runs no tests of its own, and the
 # walk dispatches straight after the push. CI on the pushed commit still gates
 # shipping, without holding the dispatch: ci.yml runs beside the build, and
 # release.yml's `publish` job waits for it and refuses over red, so a release
@@ -2228,8 +2099,6 @@ build-app:
     echo "==> [4/5] Build ${PRODUCT_NAME}.app (Debug)"
     report_phase 3
     find tugapp/Sources -name '*.swift' -exec touch {} +
-    # The Tug target links libtugslim.a and never builds it.
-    bash tugslim/scripts/build.sh
     bash tugrust/scripts/xcodebuild-quiet.sh "${PRODUCT_NAME}.app (Debug)" \
         -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug \
         -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DERIVED" build

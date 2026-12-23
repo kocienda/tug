@@ -505,7 +505,7 @@ describe("reportPanels", () => {
   });
 
   test("a phase run beside a wait under one row is a child of its own, its rows itemized", () => {
-    // lab-slim-matrix: golden-gate plans its phases, then waits for a lab slot
+    // A lab matrix: golden-gate plans its phases, then waits for a lab slot
     // under the same row; once the slot is held its phases must still be drawn.
     const matrix: Run = {
       runId: "m",

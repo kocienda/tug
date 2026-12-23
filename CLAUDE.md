@@ -34,12 +34,18 @@ The arc doctrine, the devise skeleton and the plan review rubric ship in the plu
 | `tugcode/` | Claude Code bridge (stream-json IPC); bun-compiled binary |
 | `tugdeck/` | Web frontend (the Session card lives here) |
 | `tugapp/` | Swift macOS app (Tug.app host) |
-| `tugslim/` | Slim, the native Metal renderer (C and Objective-C): a display list, its Metal pipelines, slak (the same list drawn with Core Graphics in an AppKit view), a gallery and a demo app (`tugslim/demo/`, `just slim-demo`), built by `tugslim/scripts/build.sh` (`just slim-build`), never by `Tug.xcodeproj`, and tested only in the VM lab (see *Slim is tested in the lab* under Testing). The build also makes `tugslim-reference`, a window of AppKit's own controls that logs what they do in the line form `SlakView` writes under `SLAK_EVENT_TRACE`; `just slim-reading <Rn>` takes one reading of the two side by side, with `tugslim-drive` posting the gesture into each window (`tugslim/READING.md`, *AppKit beside slak*). `just slim-oracle` diffs its primitives against the deck's in WebKit and writes `tugslim/build/lab/<os>/oracle/report.md` for each system |
 | `tugplug/` | Source of the plugin the app ships: agentless skills (arc, its four stages, brief, cycle, draft, explain, viz), the arc doctrine and the prompt files, in Tug's own form, with what is one engine's alone under `engines/<engine>/`. `scripts/tugplug-render.ts` produces Claude Code's plugin and Codex's skill folder at build. An arc's documents live at `.tug/arcs/<name>/` and are never tracked. |
 | `tuglaws/` | Architecture laws + design decisions — the curated durable doc surface |
 | `briefs/` | Working papers — briefs, audits, sketches that became files. Its address is the Briefs Directory setting; the vocabulary (idea → sketch → brief → plan) is [tuglaws/work-grammar.md](tuglaws/work-grammar.md). |
 | `tests/` | App-test harness that drives the real Tug.app |
 | `release-notes/` | One `<version>.md` per release, embedded in the Sparkle appcast and rendered in the update wizard, the Release Notes help card and the GitHub release. Seeded by `version.sh`; see its `README.md`. |
+
+### Slim, the renderer behind the cards
+
+The ground behind the cards is drawn by slim, a Swift package in a repository of its own, https://github.com/kocienda/slim. Nothing of it lives in this checkout: `tugapp/Sources/BodyStages.swift` imports the `Slim` product, and Xcode fetches the version the project pins. Slim, and slak beside it, are developed and tested there, by that repository's own rules.
+
+- **To raise the version**, change `exactVersion`'s `version` under `XCRemoteSwiftPackageReference "slim"` in `tugapp/Tug.xcodeproj/project.pbxproj`, build with `just app-debug`, which moves the pin in `Package.resolved`, and run `just notices`. All three files are one commit. Then run the tests that cover `BodyStages.swift`, because a new slim can change how the ground looks.
+- **To try a change to slim before it is released**, build with `TUG_SLIM_DIR` naming a clone: [DEVELOPING.md](DEVELOPING.md#building-against-your-own-copy-of-slim).
 
 ## Build Policy
 
@@ -60,12 +66,6 @@ Tug ships no git ([D171]): git is GPLv2-only and Tug takes on no GPL obligations
 Run either in the foreground, read its last three lines, and let `tugtool test last --failures` name the reds; the rule, the `timeout` that replaces backgrounding, and the ban on piping a runner into `grep` or `head` are in `tugplug/tool-calls.md` under *Tail the screen, never the record*, and in `tugplug/engines/claude/claude-code-tools.md`. No test file sets its own timeout: bun runs under the Justfile's `BUN_HANG_GUARD_MS` and nextest under its `slow-timeout`, and `just test-shape-lint` refuses a test that measures the machine it runs on.
 
 `just keeper-eval` replays liven's recorded day through `tugcast keeper-replay` on real model turns and scores what the cycle keeper ([tuglaws/cycles.md](tuglaws/cycles.md#the-keeper)) does with it. It is not in `just ci`; run it after touching the keeper's instructions, its concerns or its changes.
-
-### Slim is tested in the lab
-
-Slim and slak are tested only in the Tart lab, on macOS 15, 26 and 27 at once, never on the host: `just test-slim` (the TAP suite), `just slim-reading <Rn>` (a reading, native beside slak) and `just slim-oracle` (the primitives against the deck's in WebKit) each run `scripts/lab/lab-slim-matrix`, which builds once on the host, stages the build, and runs it in a guest per system, two at a time behind the `lab-vm-1` and `lab-vm-2` slots. Each system is a row of the report panel with its steps beneath it, and the run ends on one `VERDICT:` line. Never run `tugslim-tests`, `tugslim/scripts/reading.sh` or `tugslim-drive` on the host: a reading takes this Mac's pointer and keyboard, and a host pass says nothing about the two systems users run that the host does not. The lab needs its disk (`/Volumes/Lab-A`, or `LAB_ROOT`); without it the recipes are red, `no lab disk`. So `just test-slim` is in `just ci-full` and not in `just ci` or the GitHub workflow. Three exceptions stay on the host because they take no reading: `just slim-reading --list` prints the readings, `just slim-reading <Rn> --by-hand` waits for a person at this Mac's screen, and `just slim-replay` (`tugslim-tests --replay`, below) opens no window and posts no input.
-
-**The lab is the verdict, never the edit loop.** A lab take is about ten minutes, so a change to slak's lists is iterated against `just slim-replay [sections]`, the one slim check that runs on the host: `tugslim-tests --replay` makes a changes reading's steps against the gallery's scroll page in no window, on a clock of its own, posting no input and taking no pointer (`tugslim/tests/slak_replay.m`), and `tugslim/tools/transcript.ts` sets what slak did beside AppKit's side of that reading, frozen from a lab take at `tugslim/readings/<section>.expected`. It answers in seconds, `agrees` or a diff of facts, and it is a pre-check: it says nothing of macOS 15 or 26, and a section with a `scroll` or `flick` step is the lab's alone. When it is green, take the readings once in the lab, set each system's two sides side by side with `just slim-compare <Rn>...`, and freeze AppKit's side again with `bun tugslim/tools/transcript.ts freeze <section>...` if the reading itself changed.
 
 ### App-tests: run a selection, never a sweep
 

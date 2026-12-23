@@ -46,6 +46,7 @@ const WASM_TARGETS = ["wasm32-unknown-unknown"];
 /** The SwiftPM pins `Package.resolved` carries, keyed by identity. */
 const SWIFT: Record<string, { name: string; license: string }> = {
   sparkle: { name: "Sparkle", license: "MIT" },
+  slim: { name: "Slim", license: "MIT" },
 };
 
 /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compile the release "inputs" every release bundle is made of: the optimized
-# Rust binaries, the bun-compiled tugcode, the swiftc-built tugembed, slim's
-# libtugslim.a, and the tugdeck static assets.
+# Rust binaries, the bun-compiled tugcode, the swiftc-built tugembed, and the
+# tugdeck static assets.
 # Both `just app-release` (the developer launch bundle) and
 # build-app.sh (the distribution bundle) get their compiled inputs from here,
 # so the set of binaries and the build flags can't drift between the two paths.
@@ -76,10 +76,6 @@ bash "$SCRIPT_DIR/compile-tugcode.sh" "$REPO_ROOT/tugrust/target/release/tugcode
 
 echo "==> Compiling tugembed (swiftc)"
 bash "$SCRIPT_DIR/compile-tugembed.sh" "$REPO_ROOT/tugrust/target/release/tugembed"
-
-# The Tug target links libtugslim.a and never builds it.
-echo "==> Building libtugslim"
-bash "$REPO_ROOT/tugslim/scripts/build.sh"
 
 echo "==> Building tugdeck static assets"
 (cd "$REPO_ROOT/tugdeck" && bun install --frozen-lockfile)

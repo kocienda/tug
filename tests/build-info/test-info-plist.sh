@@ -32,7 +32,6 @@ done
 
 if [ "$NO_BUILD" = false ]; then
     echo "==> building Debug bundle"
-    bash "$REPO_ROOT/tugslim/scripts/build.sh" >/dev/null
     xcodebuild \
         -project "$TUGAPP_DIR/Tug.xcodeproj" \
         -scheme Tug \

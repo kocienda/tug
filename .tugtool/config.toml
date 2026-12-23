@@ -70,14 +70,6 @@ audit_model = "opus"
 #
 # Schema and refusals: Runner in tugtool-core/src/config.rs.
 
-# slim's lab matrix: one row per system, its steps beneath it, moved by each
-# guest's lab-slim as it runs (scripts/lab/lab-slim-matrix). Slim and slak
-# are tested only there: `just test-slim`, `just slim-reading` and
-# `just slim-oracle` below all run the matrix, never the host.
-[[tugtool.report.runner]]
-match = "scripts/lab/lab-slim-matrix"
-unit  = "system"
-
 [[tugtool.report.runner]]
 match = "just app-test"
 unit  = "file"
@@ -141,18 +133,6 @@ unit  = "test"
 [[tugtool.report.runner]]
 match = "just test-standalone"
 unit  = "test"
-
-[[tugtool.report.runner]]
-match = "just test-slim"
-unit  = "system"
-
-[[tugtool.report.runner]]
-match = "just slim-reading"
-unit  = "system"
-
-[[tugtool.report.runner]]
-match = "just slim-oracle"
-unit  = "system"
 
 [[tugtool.report.runner]]
 match = "just test-fast"
@@ -434,23 +414,6 @@ name  = "prose"
 paths = ["tuglaws/", "briefs/", "release-notes/", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 check = []
 
-# Slim, the native Metal renderer: a C and Objective-C library built by its
-# own script, checked by its own TAP suite in the lab on 15, 26 and 27 (the
-# matrix builds it first; red without the lab disk), and its
-# token and icon tables, generated from the deck's themes and its installed
-# lucide-react, checked for staleness, and the tool that compares a menu or
-# a tooltip reading's two logs, by its own tests. A theme edit or a lucide
-# upgrade reaches the tables' checks through `deck`'s `just lint-audit`.
-[[tugtool.arc.surface]]
-name  = "slim"
-paths = ["tugslim/"]
-check = [
-  "bun tugslim/tools/tokens.ts --check && bun test tugslim/tools/__tests__/tokens.test.ts",
-  "bun tugslim/tools/icons.ts --check && bun test tugslim/tools/__tests__/icons.test.ts",
-  "bun test tugslim/tools/__tests__/menu-transcript.test.ts tugslim/tools/__tests__/tip-transcript.test.ts",
-  "just test-slim",
-]
-
 [[tugtool.arc.surface]]
 name  = "plugin"
 paths = ["tugplug/", ".claude-plugin/"]
@@ -464,5 +427,7 @@ name  = "project"
 # scripts and rehearsal tools nothing builds. The longer `tests/app-test/`
 # above still claims its own, so a directory that comes or goes here never
 # leaves a path unclaimed.
-paths = ["Justfile", "scripts/", ".github/", ".bun-version", ".gitattributes", ".gitignore", ".shellcheckrc", ".tugtool/", ".claude/", "capabilities/", "capabilities-codex/", "diag/", "products/", "resources/", "tests/"]
+# `diag/` and `tugslim/` are gone from the tree. They stay listed because an arc
+# whose range deletes them still has to have those paths claimed.
+paths = ["Justfile", "scripts/", ".github/", ".bun-version", ".gitattributes", ".gitignore", ".shellcheckrc", ".tugtool/", ".claude/", "capabilities/", "capabilities-codex/", "diag/", "products/", "resources/", "tests/", "tugslim/"]
 check = []

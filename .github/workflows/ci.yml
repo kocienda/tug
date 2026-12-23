@@ -159,9 +159,6 @@ jobs:
         timeout-minutes: 5
         run: just test-standalone
 
-      # Slim's tests are not run here: slim and slak are tested only in the
-      # VM lab (`just test-slim`), which a hosted runner does not have.
-
       - name: App-test covers check
         timeout-minutes: 5
         run: just app-test-covers-check

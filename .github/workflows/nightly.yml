@@ -188,7 +188,7 @@ jobs:
           fi
           tugrust/scripts/build-app.sh "${ARGS[@]}"
 
-      # The TugTests bundle: host-less XCTest over the app's Foundation-only
+      # The TugTests bundle: host-less XCTest over the app's testable
       # sources, run again here against the tree the DMG was just built from:
       # the full lane ran them on the same commit before this job started, and
       # being before the publish, a red here keeps the build unpublished.

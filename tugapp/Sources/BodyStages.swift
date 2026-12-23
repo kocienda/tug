@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import Slim
 
 // The host's stages: what it knows about each workspace's picture without
 // asking any web process — the palettes it draws a workspace's ground and its

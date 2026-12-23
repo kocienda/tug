@@ -20,12 +20,12 @@ the commit the run builds rather than whatever main is when it publishes, and
 this checkout keeps every release's tag instead of having none of them.
 
 The tests run here, not in the release run. `verify` runs `just ci-full` on the
-release commit, the VM-lab lanes included, before anything is tagged or pushed,
-and remembers the commit it passed so a resume does not run it twice. A red
-stops the walk with nothing pushed. release.yml only builds and publishes, and
-the walk does not wait for ci.yml before dispatching: ci.yml runs on the push
-beside the build, and release.yml's `publish` job waits for it and refuses to
-ship over red. So a release is the local full lane, then one build.
+release commit before anything is tagged or pushed, and remembers the commit it
+passed so a resume does not run it twice. A red stops the walk with nothing
+pushed. release.yml only builds and publishes, and the walk does not wait for
+ci.yml before dispatching: ci.yml runs on the push beside the build, and
+release.yml's `publish` job waits for it and refuses to ship over red. So a
+release is the local full lane, then one build.
 
 Every step is idempotent and the run is resumable: declining a row, a step that
 fails, or a red CI run on the commit about to ship, ends the run, and running
@@ -105,9 +105,9 @@ RUN_APPEAR_INTERVAL = 2
 CI_APPEAR_TRIES = 60
 CI_APPEAR_INTERVAL = 2
 
-# The full test lane, run on the release commit before it is tagged. Every lane
-# the nightly runs plus the lab's, on this Mac, where a red costs minutes and
-# nothing pushed rather than a dispatched run.
+# The full test lane, run on the release commit before it is tagged: every lane
+# the nightly runs, on this Mac, where a red costs minutes and nothing pushed
+# rather than a dispatched run.
 VERIFY_ARGV = ["just", "ci-full"]
 
 # How long one read may take before the script stops waiting on it. Every
@@ -973,10 +973,10 @@ def verified_sha():
 def step_verify(force):
     """Run the full test lane on the release commit, and let it refuse.
 
-    `just ci-full` is every suite the nightly runs plus the VM-lab lanes, which
-    no hosted runner can run. It runs here, before the tag, so a red stops the
-    walk with nothing pushed and nothing dispatched -- where release.yml's own
-    full lane once took forty minutes to say the same thing after the push.
+    `just ci-full` is every suite the nightly runs. It runs here, before the
+    tag, so a red stops the walk with nothing pushed and nothing dispatched --
+    where release.yml's own full lane once took forty minutes to say the same
+    thing after the push.
 
     Unasked, because it changes no ref and no tracked file. It needs a clean
     tree, so that what passed is the commit and not the commit plus whatever
@@ -989,7 +989,7 @@ def step_verify(force):
         say(f"  The full lane already passed on {head[:9]}.")
         return
     say()
-    say(f"Running the full lane on {(head or '?')[:9]}, lab lanes included. Read-only,")
+    say(f"Running the full lane on {(head or '?')[:9]}. Read-only,")
     say("so this one is not asked:")
     say(f"    {quote(VERIFY_ARGV)}")
     if DRY_RUN:

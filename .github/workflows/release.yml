@@ -19,16 +19,15 @@ name: Stable Release
 # a CI run number would make update ordering depend on CI history.
 #
 # Two jobs, and no tests of its own. The tests ran before this was dispatched:
-# `just release` runs `just ci-full` on this Mac, the VM-lab lanes included, on
-# the exact commit it then tags and pushes, and dispatches straight after the
-# push. ci.yml runs on that push beside `build` here, as the clean-machine
-# check, and `publish` waits for it and refuses over red, so a release never
-# ships over a CI that failed (0.8.16 did, dispatched before CI had answered)
-# and never waits for CI before it starts building. A hosted full lane here
-# repeated the fast lane, could not run the lab lanes at all, and made a
-# release wait forty minutes to learn what the walk now learns before
-# anything is pushed. The nightly still runs the hosted full lane, as the
-# clean-machine check on the slow suites.
+# `just release` runs `just ci-full` on this Mac, on the exact commit it then
+# tags and pushes, and dispatches straight after the push. ci.yml runs on that
+# push beside `build` here, as the clean-machine check, and `publish` waits for
+# it and refuses over red, so a release never ships over a CI that failed
+# (0.8.16 did, dispatched before CI had answered) and never waits for CI before
+# it starts building. A hosted full lane here repeated the fast lane and made a
+# release wait forty minutes to learn what the walk now learns before anything
+# is pushed. The nightly still runs the hosted full lane, as the clean-machine
+# check on the slow suites.
 #
 # `publish` also runs in the `release` environment, which has a required
 # reviewer, so a green run stops before shipping and waits for a person to

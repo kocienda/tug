@@ -214,6 +214,18 @@ The debug bundle is the normal inner loop:
 - Edit Swift, and run `just app-debug` again.
 - To take the latest source, run `just update`, then `just app-debug`. `update` pulls (fast-forward only) and, when anything came in, installs what the pull now needs, such as packages for a moved `bun.lock`; it never builds or relaunches, so a running debug app is left alone until you choose to. If you pull by hand, `just app-debug`'s first second checks the tools it needs and that each directory's packages were installed since its `bun.lock` last changed, so a pull that adds a tool or moves a lockfile stops there with the command that fixes it, and `just dev-setup` runs that command for you.
 
+### Building against your own copy of slim
+
+The ground behind the cards is drawn by [slim](https://github.com/kocienda/slim), a Swift package. Xcode fetches the version `Tug.xcodeproj` pins, so building Tug needs no copy of it. To change slim and see the change in Tug, clone it anywhere, into a folder named `slim`, and name that folder when you build:
+
+```sh
+TUG_SLIM_DIR=~/src/slim just app-debug
+```
+
+The build says which slim it is using. It takes the clone's files as they are, committed or not, so run the same command again after each edit. Without the variable, `just app-debug` goes back to the pinned version. Neither way changes a file in this checkout: the workspace that puts your clone in place of the package is written in the build folder.
+
+Only `just app-debug` reads the variable. Every other recipe builds the pinned version, so a change to slim reaches them, and everyone else, once slim has a release and Tug pins it.
+
 ### Build identities: several Tugs at once
 
 Tug is built to run in several copies at the same time: the released app you use, the debug build you are changing, and a build from each git worktree you have open. What keeps them apart is a build identity, computed from two things: the build flavor (`debug` or `release`) and the git branch the build was made on.
@@ -288,7 +300,7 @@ That runs four suites in order and names every failure in one pass:
 |--------|--------------|
 | `just test-rust` | `cargo nextest run` across the workspace |
 | `just test-ts` | `bun test` in `tugdeck/`, `tugcode/`, `tugproto/`, and the app-test harness's own logic |
-| `just test-swift` | The `TugTests` XCTest bundle, which compiles the app's Foundation-only sources and never launches the app |
+| `just test-swift` | The `TugTests` XCTest bundle, which compiles the app sources that need no running app and never launches the app |
 | `just test-standalone` | The shipped plugin, driven from a scratch project with an empty `PATH`, the way a user's machine would |
 
 None of these launch Tug. The suite that does is the app-tests under `tests/app-test/`, which drive a real `Tug.app` through its accessibility interface. They need a bundle signed with the Developer ID certificate described in the previous section, because their one-time Accessibility grant must survive rebuilds:
