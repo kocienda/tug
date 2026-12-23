@@ -38,6 +38,7 @@ chrono = { workspace = true }
 futures = { workspace = true }
 glob = { workspace = true }
 sha2 = { workspace = true }
+similar = { workspace = true }
 tempfile = { workspace = true }
 tower-http = { workspace = true }
 tugcast-core = { path = "../tugcast-core" }
