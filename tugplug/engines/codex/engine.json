@@ -1,0 +1,20 @@
+{
+  "values": {
+    "plugin-dir": "$TUG_CODEX_PLUGIN_DIR"
+  },
+  "abilities": {
+    "run-commands": ["exec_command"],
+    "read": ["cat"],
+    "write": ["apply_patch"],
+    "edit": ["apply_patch"],
+    "edit-in-batch": ["apply_patch"],
+    "edit-notebook": ["apply_patch"],
+    "search": ["find", "grep"],
+    "find-files": ["find"],
+    "search-text": ["grep"],
+    "use-web": ["web_search"],
+    "ask-user": ["send_user_message_async"],
+    "start-subagent": ["spawn_agent"],
+    "enter-plan-mode": ["/plan"]
+  }
+}

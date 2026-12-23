@@ -13,13 +13,17 @@ const scratch = mkdtempSync(join(tmpdir(), "tugplug-lint-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 let count = 0;
-/** Lint a plugin holding a clean engine and `files`, and return the failures. */
+/** Lint a plugin holding clean engines and `files`, and return the failures. */
 function lint(files: Record<string, string>, exceptions: Exception[] = []): string[] {
   const dir = join(scratch, String(count++), "tugplug");
   const all = {
     "engines/claude/engine.json": JSON.stringify({
       values: { "plugin-dir": "${CLAUDE_PLUGIN_ROOT}" },
       abilities: { read: ["Read"], "run-commands": ["Bash"] },
+    }),
+    "engines/codex/engine.json": JSON.stringify({
+      values: { "plugin-dir": "$TUG_CODEX_PLUGIN_DIR" },
+      abilities: { read: ["cat"], "run-commands": ["exec_command"] },
     }),
     "engines/claude/hooks/hooks.json": '{"command": "${CLAUDE_PLUGIN_ROOT}/hooks/h.sh", "matcher": "Bash"}',
     ...files,
@@ -74,7 +78,10 @@ describe("tugplug-lint", () => {
   test("a standalone violation only the rendering has is refused", () => {
     const engine = JSON.stringify({ values: { "plugin-dir": "tuglaws" }, abilities: {} });
     expect(at(lint({ "engines/claude/engine.json": engine, "a.md": "See {{plugin-dir}}/x.md.\n" }))).toEqual([
-      "produced a.md:1: [tuglaws]",
+      "produced tugplug/a.md:1: [tuglaws]",
+    ]);
+    expect(at(lint({ "engines/codex/engine.json": engine, "doctrine/a.md": "See {{plugin-dir}}/x.md.\n" }))).toEqual([
+      "produced tugplug-codex/doctrine/a.md:1: [tuglaws]",
     ]);
   });
 
@@ -84,7 +91,8 @@ describe("tugplug-lint", () => {
 
   test("the tool names come from the engine's table and the captured claude", () => {
     const names = toolNames();
-    for (const name of ["Bash", "Grep", "MultiEdit", "TaskStop", "Workflow"]) expect(names).toContain(name);
+    for (const name of ["Bash", "Grep", "MultiEdit", "TaskStop", "Workflow", "apply_patch"]) expect(names).toContain(name);
+    expect(names).not.toContain("grep");
     expect(names.filter((n) => n.startsWith("mcp__"))).toEqual([]);
   });
 });

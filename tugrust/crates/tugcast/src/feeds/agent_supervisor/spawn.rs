@@ -453,6 +453,19 @@ impl AgentSupervisor {
             );
             return Err(ControlError::SwitchMidTurn);
         }
+        // Nor is one an arc is running on: between two stages no turn is in
+        // flight, and the next one would be seated on the wrong engine.
+        if let Some(from) = switch_from.as_ref().filter(|from| **from != tug_session_id)
+            && self.arc_runs_on(from).await
+        {
+            warn!(
+                card_id,
+                session = %tug_session_id,
+                switch_from = %from,
+                "spawn_session: refused an engine switch while an arc runs on the card"
+            );
+            return Err(ControlError::SwitchOnArc);
+        }
         // **One card, one bridge ([B03]).** Before anything is acquired or
         // inserted, ask whether this card is already hosting the session it
         // is asking for under another of its line's ids. A hit re-points the
@@ -1468,6 +1481,22 @@ impl AgentSupervisor {
             }
             None => false,
         }
+    }
+
+    /// Whether an arc is running on the card `session` names. The deck may
+    /// name any segment of the card's line, and the binding sits on the live
+    /// one, so the line is asked for it.
+    async fn arc_runs_on(&self, session: &TugSessionId) -> bool {
+        let Some(ledger) = self.session_ledger.clone() else {
+            return false;
+        };
+        let posted = session.as_str().to_owned();
+        tokio::task::spawn_blocking(move || {
+            let live = ledger.live_segment_of(&posted).ok().flatten();
+            crate::wheel::arc_is_running(&ledger, live.as_deref().unwrap_or(&posted))
+        })
+        .await
+        .unwrap_or(false)
     }
 
     /// A switch's record on the ledger ([P14], [P16]): the line's runs, and

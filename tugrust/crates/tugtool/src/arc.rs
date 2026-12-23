@@ -2121,7 +2121,13 @@ fn run_arc_run(
         resumed,
         reaudit,
         record: arc,
-    } = tugarc_core::ops::open_arc_by(paths, &root, name, &crate::session_identity::work_by(None))?;
+    } = tugarc_core::ops::open_arc_by(
+        paths,
+        &root,
+        name,
+        &crate::session_identity::work_by(None),
+        session.engine.as_deref(),
+    )?;
 
     // The record is written before the kick, so a tugcast that never hears
     // about the arc still has one to find on its next pass.
@@ -3193,6 +3199,7 @@ struct ConfigPayload {
     review_model: Option<String>,
     implement_model: Option<String>,
     audit_model: Option<String>,
+    codex: tugtool_core::config::StageModels,
     implement_compact_tokens: Option<u64>,
     implement_yield_share: Option<f64>,
     implement_backstop_share: Option<f64>,
@@ -3220,6 +3227,7 @@ impl ConfigPayload {
             review_model: arc.review_model,
             implement_model: arc.implement_model,
             audit_model: arc.audit_model,
+            codex: arc.codex,
             implement_compact_tokens: arc.implement_compact_tokens,
             implement_yield_share: arc.implement_yield_share,
             implement_backstop_share: arc.implement_backstop_share,
@@ -3299,6 +3307,18 @@ fn run_config(json: bool, quiet: bool) -> Result<(), AppError> {
             "audit_model:     {}",
             payload.audit_model.as_deref().unwrap_or(undeclared)
         );
+        for (key, model) in [
+            ("devise_model", &payload.codex.devise_model),
+            ("review_model", &payload.codex.review_model),
+            ("implement_model", &payload.codex.implement_model),
+            ("audit_model", &payload.codex.audit_model),
+        ] {
+            println!(
+                "codex.{:<17}{}",
+                format!("{key}:"),
+                model.as_deref().unwrap_or(undeclared)
+            );
+        }
         match payload.implement_compact_tokens {
             Some(tokens) => println!("implement_compact_tokens: {}", tokens),
             None => println!(
@@ -4256,6 +4276,16 @@ mod tests {
                 "{key} must be reported as null, not absent"
             );
         }
+        // Codex's stages are a table of their own, in the same shape.
+        assert_eq!(
+            value["codex"],
+            serde_json::json!({
+                "devise_model": null,
+                "review_model": null,
+                "implement_model": null,
+                "audit_model": null,
+            })
+        );
     }
 
     #[test]

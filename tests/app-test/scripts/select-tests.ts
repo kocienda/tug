@@ -560,7 +560,16 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // 53 → 54 for `codex/key-models.ts`, which asks OpenAI which models an API
     // key can call so the engine lists only those. The launch path is its one
     // caller, so the binary is still the unit. Raised in place.
-    "tugcode/": 54,
+    //
+    // 54 → 56 for `codex/skills.ts`, which starts Tug's skills on Codex, and
+    // `codex/access.ts`, which decides which of Codex's approval requests Tug
+    // answers itself. The engine is what calls both, and both have unit tests
+    // of their own, so the binary is still the unit. Raised in place.
+    //
+    // 56 → 57 for `codex/windows.ts`, which reads the size of a Codex model's
+    // window from the installed Codex. The engine is its one caller and it has
+    // unit tests of its own, so the binary is still the unit. Raised in place.
+    "tugcode/": 57,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.

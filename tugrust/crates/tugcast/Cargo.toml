@@ -119,3 +119,10 @@ name = "codex_real_session"
 path = "tests/codex_real_session.rs"
 required-features = ["real-claude-tests"]
 
+# A whole arc on each engine, from the door to ready to join; built under the
+# same feature and run only with `TUG_REAL_ARCS=1`.
+[[test]]
+name = "arc_real_engines"
+path = "tests/arc_real_engines.rs"
+required-features = ["real-claude-tests"]
+

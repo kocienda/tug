@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { engineReadiness, unavailableEngines } from "@/lib/engine-readiness";
+import { engineReadiness, heldByArc, unavailableEngines } from "@/lib/engine-readiness";
 import { codexUnavailableShort, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
 import { canRequestSwitch, defaultEngineBadgeItems, engineBadgeItems, switchQuestion } from "../session-engine-control";
@@ -51,6 +51,35 @@ describe("unavailableEngines", () => {
     expect(unavailableEngines(known(ready), "short")).toEqual({});
     // Claude Code with no version known yet can still be chosen.
     expect(unavailableEngines(known(ready, null), "short")).toEqual({});
+  });
+});
+
+describe("heldByArc", () => {
+  test("an arc running on the card holds every engine but its own, and says so", () => {
+    const held = heldByArc(known(ready), "claude", "search-index");
+    expect(unavailableEngines(held, "short")).toEqual({ codex: "Arc running" });
+    const [claude, codex] = engineBadgeItems(onClaude, held);
+    expect(claude?.disabled).toBeUndefined();
+    expect(codex).toEqual({
+      value: "codex",
+      label: "OpenAI Codex",
+      detail: "Arc running",
+      disabled: true,
+      tooltip:
+        "The arc search-index is running on this card. Stop it or let it finish, then switch to OpenAI Codex",
+    });
+    expect(canRequestSwitch("codex", "claude", true, engineBadgeItems(onClaude, held))).toBe(false);
+    expect(unavailableEngines(heldByArc(known(ready), "codex", "search-index"), "short")).toEqual({
+      claude: "Arc running",
+    });
+  });
+
+  test("with no arc nothing is held, and an engine missing something says that first", () => {
+    expect(heldByArc(known(ready), "claude", null)).toEqual(known(ready));
+    const signedOut = known({ ...ready, signedIn: false, account: null });
+    expect(unavailableEngines(heldByArc(signedOut, "claude", "search-index"), "short")).toEqual({
+      codex: "Sign in",
+    });
   });
 });
 

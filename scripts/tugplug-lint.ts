@@ -4,7 +4,7 @@
  *
  * It ships inside Tug.app to projects that are not this one, so nothing in it
  * may lean on this repository or this machine. Those rules read the source and
- * the plugin rendered from it, since the rendering is what ships.
+ * each plugin rendered from it, since the rendering is what ships.
  *
  * Its source is written for any engine, so outside `engines/` it may not spell
  * an engine's variables, tools or name; a definition says `{{tool:read}}` and
@@ -16,7 +16,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { directoriesIn, readEngine, renderPlugin } from "./tugplug-render";
+import { directoriesIn, ENGINES, ENGINE_NAMES, readEngine, renderPlugin } from "./tugplug-render";
 
 const ROOT = join(import.meta.dir, "..");
 const CAPABILITIES = join(ROOT, "capabilities");
@@ -74,21 +74,6 @@ export interface Exception {
 
 export const EXCEPTIONS: Exception[] = [
   {
-    file: "ask-user-question.md",
-    text: "**upstream by Claude Code's own schema**",
-    why: "says whose limit the question's shape is, so nobody looks for it in Tug",
-  },
-  {
-    file: "ask-user-question.md",
-    text: "inside Claude Code *before* the request",
-    why: "says where an oversized call fails, which is before Tug sees it",
-  },
-  {
-    file: "tool-calls.md",
-    text: "Claude Code moves it to the background instead of ending it",
-    why: "describes what Claude Code does to a call that outlives its timeout",
-  },
-  {
     file: "skills/arc-devise/SKILL.md",
     text: "to avoid colliding with Claude Code's built-in",
     why: "the reason for the skill's name is a command of Claude Code's",
@@ -108,12 +93,15 @@ export const EXCEPTIONS: Exception[] = [
 /** Claude tools the capture does not list because a setting or version hides them. */
 const UNCAPTURED_TOOLS = ["Agent", "BashOutput", "KillShell", "TodoWrite"];
 
+/** A word only an engine uses: `Read`, `apply_patch`. `grep` is anyone's. */
+const ENGINE_WORD = /^[A-Z]|^[a-z]+_/;
+
 /** Every tool name: the engines' tables, and the tools the latest claude reported. */
 export function toolNames(pluginDir = PLUGIN): string[] {
   const names = new Set(UNCAPTURED_TOOLS);
   for (const engine of directoriesIn(join(pluginDir, "engines"))) {
     for (const tools of Object.values(readEngine(join(pluginDir, "engines", engine)).abilities)) {
-      for (const tool of tools) names.add(tool);
+      for (const tool of tools) if (ENGINE_WORD.test(tool)) names.add(tool);
     }
   }
   const latest = readFileSync(join(CAPABILITIES, "LATEST"), "utf8").trim();
@@ -168,7 +156,7 @@ function lintEngineNames(files: Map<string, string>, tools: string[], exceptions
       const variable = /\bCLAUDE_\w*/.exec(line)?.[0];
       if (variable) fail("engine-variable", `\`${variable}\` is Claude's; write \`{{plugin-dir}}\`, or keep it under engines/claude/`);
       for (const tool of tools.filter((t) => namesTool(line, t))) {
-        fail("engine-tool", `\`${tool}\` is Claude's name for a tool; write \`{{tool:<ability>}}\``);
+        fail("engine-tool", `\`${tool}\` is an engine's name for a tool; write \`{{tool:<ability>}}\``);
       }
       // `CLAUDE.md` is a file a user's project keeps, not a name for the engine.
       if (/\bclaude\b(?!\.md\b)/i.test(line)) {
@@ -224,17 +212,22 @@ function lintStandalone(files: Map<string, string>): string[] {
 export function lintPlugin(pluginDir = PLUGIN, exceptions = EXCEPTIONS): string[] {
   const source = new Map(walk(pluginDir).map((file) => [relative(pluginDir, file), readFileSync(file, "utf8")]));
   const failures = [...lintStandalone(source), ...lintEngineNames(source, toolNames(pluginDir), exceptions)];
-  const produced = new Map<string, string>();
-  try {
-    for (const [path, file] of renderPlugin(pluginDir)) {
-      if (LINTED.test(path)) produced.set(path, file.bytes.toString("utf8"));
-    }
-  } catch (error) {
-    return [...failures, `the plugin does not render, so what ships was not checked\n    ${(error as Error).message}`];
-  }
   // A line the source already failed on is not reported a second time.
   const known = new Set(failures);
-  return [...failures, ...lintStandalone(produced).filter((f) => !known.has(f)).map((f) => `produced ${f}`)];
+  for (const engine of ENGINE_NAMES) {
+    const { directory } = ENGINES[engine];
+    const produced = new Map<string, string>();
+    try {
+      for (const [path, file] of renderPlugin(pluginDir, engine)) {
+        if (LINTED.test(path)) produced.set(path, file.bytes.toString("utf8"));
+      }
+    } catch (error) {
+      failures.push(`${directory} does not render, so what ships was not checked\n    ${(error as Error).message}`);
+      continue;
+    }
+    failures.push(...lintStandalone(produced).filter((f) => !known.has(f)).map((f) => `produced ${directory}/${f}`));
+  }
+  return failures;
 }
 
 if (import.meta.main) {

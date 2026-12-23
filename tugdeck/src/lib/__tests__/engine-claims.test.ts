@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, engineClaims, type EngineFeature } from "../session-metadata-store";
 import { isLocalCommandClaimed, isRemoteCommandClaimed } from "../slash-commands";
+import { isHiddenSlashCommand, isUnlistedSlashCommand } from "../slash-supported";
 
 const NONE: ReadonlySet<EngineFeature> = new Set();
 const ALL: ReadonlySet<EngineFeature> = new Set(ENGINE_FEATURES);
@@ -21,9 +22,9 @@ describe("engineClaims", () => {
     expect([...engineClaims(null, "codex")]).toEqual([]);
   });
 
-  test("a Claude session with no capabilities yet claims all six", () => {
+  test("a Claude session with no capabilities yet claims all seven", () => {
     expect([...engineClaims(null, "claude")]).toEqual([...CLAUDE_ENGINE_FEATURES]);
-    expect(CLAUDE_ENGINE_FEATURES).toHaveLength(6);
+    expect(CLAUDE_ENGINE_FEATURES).toHaveLength(7);
   });
 
   test("a frame from a build that sent no claims leaves the engine's default", () => {
@@ -65,6 +66,22 @@ describe("the slash-command gates", () => {
     expect(isRemoteCommandClaimed("cost", NONE)).toBe(false);
     expect(isRemoteCommandClaimed("compact", NONE)).toBe(true);
     expect(isRemoteCommandClaimed("cost", new Set(["claude_slash_commands"]))).toBe(true);
+  });
+});
+
+describe("the popup on an engine with none of Claude Code's commands", () => {
+  // The three filters the popup puts on what the engine reported.
+  const listed = (name: string) =>
+    !isHiddenSlashCommand(name) && !isUnlistedSlashCommand(name) && isRemoteCommandClaimed(name, NONE);
+
+  test("lists Tug's own commands, and no stage of an arc", () => {
+    for (const name of ["arc", "brief", "cycle", "draft", "explain", "viz"]) {
+      expect(listed(`tugplug:${name}`)).toBe(true);
+    }
+    for (const name of ["arc-devise", "arc-review", "arc-implement", "arc-audit"]) {
+      expect(listed(`tugplug:${name}`)).toBe(false);
+    }
+    expect(listed("other:brief")).toBe(false);
   });
 });
 

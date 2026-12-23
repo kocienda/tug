@@ -142,7 +142,8 @@ export class ScriptedTransport implements Transport {
     if (msg.method === "initialize" || msg.method === "model/list" || msg.method === "thread/start") {
       this.reply({ id: msg.id, result: recordedResult(msg.method) });
     } else if (msg.method === "thread/resume") {
-      this.reply({ id: msg.id, result: recordedResult("thread/resume") });
+      const recorded = recordedResult("thread/resume");
+      this.reply({ id: msg.id, result: { ...recorded, thread: { ...recorded.thread, id: msg.params.threadId } } });
     } else if (msg.method === "turn/start") {
       this.reply({ id: msg.id, result: { turn: { id: "turn-scripted", status: "inProgress" } } });
     } else {

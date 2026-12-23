@@ -200,6 +200,11 @@ fn other_holder(ledger: &SessionLedger, arc_id: &str, this_session: &str) -> Opt
     )
 }
 
+/// The stored name of the engine `session` runs on, off its ledger row.
+fn card_engine(ledger: &SessionLedger, session: &str) -> Option<String> {
+    ledger.get(session).ok().flatten().map(|row| row.engine)
+}
+
 /// Bind a session to an arc.
 ///
 /// `project_dir` must already be resolved through the [L29] gateway. Minting
@@ -251,6 +256,15 @@ pub(crate) fn bind(
         return ArcApiOutcome::Error(format!(
             "card runs {running} — stop it before binding {arc}"
         ));
+    }
+    // An arc that is running seats its next stage on whatever card holds it,
+    // so a card on another engine may not take it. A stopped or finished arc
+    // seats nothing by being bound, and its resume makes the same check.
+    if let Some(record) = tugarc_core::arc::read_arc(&Paths::from_env(), project_dir, arc)
+        .filter(|record| !record.done && record.stopped.is_none())
+        && let Some(refusal) = record.engine_refusal(&row.engine)
+    {
+        return ArcApiOutcome::Error(refusal);
     }
     let arc_id = match tugarc_core::ops::ensure_arc_id(project_dir, arc) {
         Ok(id) => id,
@@ -321,7 +335,14 @@ pub(crate) fn arc_run(
     };
     if tugarc_core::arc::read_arc(&Paths::from_env(), project_dir, arc).is_none() {
         let by = tugarc_core::log::acting(Some(tug_session_id.as_str()));
-        if let Err(e) = tugarc_core::ops::open_arc_by(&Paths::from_env(), project_dir, arc, &by) {
+        let engine = card_engine(ledger, &tug_session_id);
+        if let Err(e) = tugarc_core::ops::open_arc_by(
+            &Paths::from_env(),
+            project_dir,
+            arc,
+            &by,
+            engine.as_deref(),
+        ) {
             return ArcApiOutcome::Error(e.to_string());
         }
     }
@@ -444,6 +465,13 @@ fn resume_arc(
         return ArcApiOutcome::Error(format!(
             "{arc}'s arc is not stopped — there is no question to answer"
         ));
+    }
+    // The arc's own engine, before anything is written: a card that has since
+    // moved is told where to go back to, and the stop still stands.
+    if let Some(refusal) = card_engine(ledger, tug_session_id.as_str())
+        .and_then(|engine| record.engine_refusal(&engine))
+    {
+        return ArcApiOutcome::Error(refusal);
     }
     // Refused *before* the resume line is written: an arc another card holds
     // must not have its stop cleared by a card that will not be seated on it.
@@ -1028,6 +1056,63 @@ mod tests {
             .expect("the arc was opened");
         assert_eq!(record.kind, Some(tugarc_core::ArcKind::Plain));
         assert_eq!(record.document.as_deref(), Some(".tug/arcs/gamma/brief.md"));
+    }
+
+    /// The arc takes the engine of the card that opens it. Once stopped, a
+    /// card on another engine can neither resume nor answer it, and the
+    /// refused press leaves the stop standing.
+    #[test]
+    #[serial_test::serial]
+    fn an_arc_resumes_only_on_a_card_on_its_own_engine() {
+        let (_home, dir) = arc_run_fixture();
+        let root = dir.path();
+        let ledger = idle_card(root);
+        write_brief(root, "beta");
+        ledger.set_engine("claude-1", codex()).unwrap();
+        assert!(matches!(
+            arc_run(&ledger, root, "claude-1", "beta"),
+            ArcApiOutcome::Bound { .. }
+        ));
+        let read = || tugarc_core::arc::read_arc(&Paths::from_env(), root, "beta").unwrap();
+        assert_eq!(read().engine.as_deref(), Some("codex"));
+
+        let refused = |outcome: ArcApiOutcome| match outcome {
+            ArcApiOutcome::Error(message) => {
+                assert!(message.contains("runs on OpenAI Codex"), "{message}");
+                assert!(message.contains("this card is on Claude Code"), "{message}");
+            }
+            other => panic!("expected a refusal, got {}", outcome_name(&other)),
+        };
+        // Running with no card of its own: a card on the other engine may not
+        // take it, because the next stage would be seated there.
+        ledger
+            .set_engine("claude-1", tugcore::engine::Engine::default())
+            .unwrap();
+        refused(bind(&ledger, root, "claude-1", "beta"));
+
+        tugarc_core::arc::append_arc_stop(
+            &Paths::from_env(),
+            root,
+            "beta",
+            tugarc_core::ArcStage::Devise,
+            tugarc_core::arc::ArcStopReason::NeedsDecision,
+        )
+        .unwrap();
+        refused(arc_resume(&ledger, root, "claude-1", "beta"));
+        refused(arc_answer(&ledger, root, "claude-1", "beta", "yes"));
+        assert!(read().stopped.is_some(), "the stop still stands");
+        assert_eq!(read().answer, None, "and no answer was recorded");
+
+        ledger.set_engine("claude-1", codex()).unwrap();
+        assert!(matches!(
+            arc_resume(&ledger, root, "claude-1", "beta"),
+            ArcApiOutcome::Bound { .. }
+        ));
+        assert!(read().stopped.is_none());
+    }
+
+    fn codex() -> tugcore::engine::Engine {
+        tugcore::engine::Engine::parse("codex").unwrap()
     }
 
     /// **And an arc with no documents is refused before it writes.** There is

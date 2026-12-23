@@ -150,7 +150,7 @@ const NO_CLAIMS: ReadonlySet<EngineFeature> = new Set();
  * The features a session's engine claims. A `session_capabilities` frame that
  * names its `features` is the whole answer, whatever the engine; until one
  * has (no frame yet, or a frame from a build that sent none), Claude Code
- * claims its own six and any other engine nothing, so a Codex session never
+ * claims its own seven and any other engine nothing, so a Codex session never
  * flashes a Claude-only control before its handshake lands. The chrome gates
  * on this set and never on the engine's name, so a later port flips a claim.
  */

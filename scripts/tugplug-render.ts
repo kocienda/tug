@@ -1,18 +1,22 @@
 #!/usr/bin/env bun
 /**
- * tugplug-render — produce the Claude Code plugin from Tug's own definitions.
+ * tugplug-render — produce each engine's plugin from Tug's own definitions.
  *
  * `tugplug/` holds each skill, document and prompt file once, in Tug's terms.
- * This turns them into the directory Claude Code loads. A skill's settings say
- * who may start it and what it may do; the text names an engine's things
- * through placeholders; `tugplug/engines/<engine>/engine.json` supplies that
- * engine's words for both, and whatever else is in that directory goes into the
- * plugin as it is.
+ * This turns them into the directory Claude Code loads and the one Codex does.
+ * A skill's settings say who may start it and what it may do; the text names an
+ * engine's things through placeholders; `tugplug/engines/<engine>/engine.json`
+ * supplies that engine's words for both, and whatever else is in that directory
+ * goes into the plugin as it is.
  *
  *   bun scripts/tugplug-render.ts --check                 render, write nothing
- *   bun scripts/tugplug-render.ts --out <dir>/tugplug     write the plugin
+ *   bun scripts/tugplug-render.ts --out <dir>/tugplug     write Claude Code's
+ *   bun scripts/tugplug-render.ts --out <dir>/tugplug-codex     write Codex's
  *   bun scripts/tugplug-render.ts --compare <rev> [--dir <produced>]
- *                                 compare it with tugplug/ at a git revision
+ *                       compare Claude Code's with tugplug/ at a git revision
+ *
+ * The directory's name says whose plugin to write, and is the only thing that
+ * does: Claude Code names a plugin's commands after its directory.
  *
  * A setting, ability or placeholder that is unknown, or that the engine has no
  * value for, is an error naming the file and line, and nothing is written.
@@ -133,26 +137,48 @@ export function renderText(file: string, text: string, engine: Engine, problems:
         problems.push({ file, line: firstLine + i, message });
         return "";
       };
-      return raw.replace(/\{\{(?:([^{}]*)\}\})?/g, (whole, inner: string | undefined) => {
+      const tools = (whole: string, ability: string): string[] => {
+        if (!has(ABILITIES, ability)) return [fail(`unknown ability in \`${whole}\``)];
+        return engine.abilities[ability] ?? [fail(`the engine has no tool for \`${whole}\``)];
+      };
+      // Tools joined by slashes are one list, and an engine whose one tool does
+      // the work of two is not named twice in it.
+      const slashed = raw.replace(/\{\{tool:[^{}]*\}\}(?:\/\{\{tool:[^{}]*\}\})+/g, (list) =>
+        [...new Set(list.split("/").flatMap((one) => tools(one, one.slice("{{tool:".length, -"}}".length))))].join("/"),
+      );
+      // The same for tools listed in code, joined by commas.
+      const listed = slashed.replace(/`\{\{tool:[^{}]*\}\}`(?:, `\{\{tool:[^{}]*\}\}`)+/g, (list) =>
+        [...new Set(list.split(", ").map((one) => `\`${tools(one.slice(1, -1), one.slice("`{{tool:".length, -"}}`".length)).join("/")}\``))].join(", "),
+      );
+      return listed.replace(/\{\{(?:([^{}]*)\}\})?/g, (whole, inner: string | undefined) => {
         if (inner === undefined) return fail("`{{` opens a placeholder that is not closed on its line");
         if (has(VALUES, inner)) {
           return engine.values[inner] ?? fail(`the engine has no value for \`${whole}\``);
         }
-        const ability = inner.startsWith("tool:") ? inner.slice("tool:".length) : undefined;
-        if (ability === undefined) return fail(`unknown placeholder \`${whole}\``);
-        if (!has(ABILITIES, ability)) return fail(`unknown ability in \`${whole}\``);
-        return engine.abilities[ability]?.join("/") ?? fail(`the engine has no tool for \`${whole}\``);
+        if (!inner.startsWith("tool:")) return fail(`unknown placeholder \`${whole}\``);
+        return tools(whole, inner.slice("tool:".length)).join("/");
       });
     })
     .join("\n");
 }
 
-/** One skill's definition as Claude Code's `SKILL.md`. */
-export function renderSkill(file: string, text: string, engine: Engine, problems: Problem[]): string {
+/** A skill's definition, read and checked for what no engine may allow. */
+interface Skill {
+  value: (key: string) => string | undefined;
+  /** The abilities a setting names, or none when it is not given. */
+  abilities: (key: string) => string[];
+  fail: (key: string, message: string) => void;
+  /** The text, with the engine's words in it. */
+  body: string;
+}
+
+function readSkill(file: string, text: string, engine: Engine, problems: Problem[]): Skill {
   const { settings, body, bodyLine } = parseDefinition(file, text, problems);
-  const fail = (key: string, message: string) =>
+  const fail = (key: string, message: string) => {
     problems.push({ file, line: settings.get(key)?.line ?? 1, message });
+  };
   const value = (key: string) => settings.get(key)?.value;
+  const abilities = (key: string) => value(key)?.split(",").map((a) => a.trim()) ?? [];
 
   const skill = basename(dirname(file));
   const name = value("name");
@@ -167,39 +193,90 @@ export function renderSkill(file: string, text: string, engine: Engine, problems
     fail("stage", `\`stage\` is \`true\` or \`false\`, not \`${stage}\``);
   }
 
-  const abilities = (key: string) => (value(key) ?? "").split(",").map((a) => a.trim());
-  const tools = (key: string): string | undefined => {
-    if (!settings.has(key)) return undefined;
-    const out: string[] = [];
+  for (const ability of abilities("must-not")) {
+    if (abilities("may").includes(ability)) fail("must-not", `\`${ability}\` is both allowed and refused`);
+  }
+  for (const key of ["may", "must-not"]) {
     for (const ability of abilities(key)) {
       if (!has(ABILITIES, ability)) {
         fail(key, `unknown ability \`${ability}\` (known: ${ABILITIES.join(", ")})`);
       } else if (!engine.abilities[ability]) {
         fail(key, `the engine has no tool for \`${ability}\``);
-      } else {
-        out.push(...engine.abilities[ability]);
       }
     }
-    return out.join(", ");
-  };
-  if (settings.has("may")) {
-    const uses = (ability: string) => engine.abilities[ability] ?? [];
-    const allowed = abilities("may").flatMap(uses);
-    for (const ability of settings.has("must-not") ? abilities("must-not") : []) {
-      if (uses(ability).some((tool) => allowed.includes(tool))) fail("must-not", `\`${ability}\` is both allowed and refused`);
-    }
+  }
+  return { value, abilities, fail, body: renderText(file, body, engine, problems, bodyLine) };
+}
+
+/** One skill's definition as Claude Code's `SKILL.md`. */
+export function renderSkill(file: string, text: string, engine: Engine, problems: Problem[]): string {
+  const { value, abilities, fail, body } = readSkill(file, text, engine, problems);
+  const uses = (ability: string) => engine.abilities[ability] ?? [];
+  const tools = (key: string) => (value(key) === undefined ? undefined : abilities(key).flatMap(uses).join(", "));
+  // Claude Code grants and refuses by tool, so two abilities one tool serves
+  // cannot be told apart.
+  const allowed = abilities("may").flatMap(uses);
+  for (const ability of abilities("must-not").filter((one) => !abilities("may").includes(one))) {
+    if (uses(ability).some((tool) => allowed.includes(tool))) fail("must-not", `\`${ability}\` is both allowed and refused`);
   }
 
   const head: [string, string | undefined][] = [
-    ["name", name],
+    ["name", value("name")],
     ["description", value("description")],
     ["argument-hint", value("argument-hint")],
-    ["disable-model-invocation", startedBy === "user" ? "true" : undefined],
+    ["disable-model-invocation", value("started-by") === "user" ? "true" : undefined],
     ["allowed-tools", tools("may")],
     ["disallowed-tools", tools("must-not")],
   ];
   const front = head.flatMap(([key, v]) => (v === undefined ? [] : [`${key}: ${v}`]));
-  return ["---", ...front, "---", renderText(file, body, engine, problems, bodyLine)].join("\n");
+  return ["---", ...front, "---", body].join("\n");
+}
+
+/** What Codex has no setting for, so Tug applies it: one entry of `skills.json`. */
+export interface CodexSkill {
+  name: string;
+  description: string;
+  argumentHint: string | null;
+  startedBy: "user" | "user-or-model";
+  stage: boolean;
+  may: string[];
+  mustNot: string[];
+}
+
+/** A setting's text without the quotes it may have been written in. */
+function plain(value: string): string {
+  return /^"(?:[^"\\]|\\.)*"$/.test(value) ? (JSON.parse(value) as string) : value;
+}
+
+/**
+ * One skill's definition as Codex takes it: a `SKILL.md` of its name and
+ * description, `agents/openai.yaml` saying whether the model may start it, and
+ * the rest for `skills.json`, in Tug's own words. Codex reads its settings as
+ * strict YAML, which a JSON string always is.
+ */
+export function renderCodexSkill(
+  file: string,
+  text: string,
+  engine: Engine,
+  problems: Problem[],
+): { skill: string; policy: string; entry: CodexSkill } {
+  const { value, abilities, body } = readSkill(file, text, engine, problems);
+  const words = (key: string) => plain(value(key) ?? "");
+  const user = value("started-by") === "user";
+  const front = ["name", "description"].map((key) => `${key}: ${JSON.stringify(words(key))}`);
+  return {
+    skill: ["---", ...front, "---", body].join("\n"),
+    policy: `policy:\n  allow_implicit_invocation: ${!user}\n`,
+    entry: {
+      name: words("name"),
+      description: words("description"),
+      argumentHint: value("argument-hint") === undefined ? null : words("argument-hint"),
+      startedBy: user ? "user" : "user-or-model",
+      stage: value("stage") === "true",
+      may: abilities("may"),
+      mustNot: abilities("must-not"),
+    },
+  };
 }
 
 /** Read an engine's table, refusing a word Tug does not have. */
@@ -250,19 +327,51 @@ export function directoriesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
 }
 
+/** Each engine, the name its produced directory has, and the manifest that marks one. */
+export const ENGINES = {
+  claude: { directory: "tugplug", manifest: ".claude-plugin" },
+  codex: { directory: "tugplug-codex", manifest: ".codex-plugin" },
+} as const;
+export type EngineName = keyof typeof ENGINES;
+export const ENGINE_NAMES = Object.keys(ENGINES) as EngineName[];
+
+/**
+ * The part of the source each engine's plugin is made from: all of it, less the
+ * repository's own guidance for Codex. What is one engine's alone, its prompt
+ * files included, is in that engine's directory and not here.
+ */
+function sourceFor(source: string, engineName: EngineName): Map<string, PluginFile> {
+  const files = readTree(source, NOT_SHIPPED);
+  if (engineName === "claude") return files;
+  return new Map([...files].filter(([path]) => !VERBATIM.has(path)));
+}
+
 /** The whole produced plugin, by path. Throws a `RenderError` naming every fault. */
-export function renderPlugin(source = SOURCE, engineName = "claude"): Map<string, PluginFile> {
+export function renderPlugin(source = SOURCE, engineName: EngineName = "claude"): Map<string, PluginFile> {
   const engineDir = join(source, "engines", engineName);
   const engine = readEngine(engineDir);
   const problems: Problem[] = [];
-  const files = readTree(source, NOT_SHIPPED);
-  for (const [path, file] of files) {
+  const files = sourceFor(source, engineName);
+  const entries: CodexSkill[] = [];
+  for (const [path, file] of [...files]) {
     if (!path.endsWith(".md") || VERBATIM.has(path)) continue;
     const skill = /^skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1];
     const text = file.bytes.toString("utf8");
     const shown = join(basename(source), path);
-    const out = skill === undefined ? renderText(shown, text, engine, problems) : renderSkill(shown, text, engine, problems);
-    files.set(path, { ...file, bytes: Buffer.from(out) });
+    const put = (at: string, out: string) => files.set(at, { ...file, bytes: Buffer.from(out) });
+    if (skill === undefined) {
+      put(path, renderText(shown, text, engine, problems));
+    } else if (engineName === "claude") {
+      put(path, renderSkill(shown, text, engine, problems));
+    } else {
+      const made = renderCodexSkill(shown, text, engine, problems);
+      put(path, made.skill);
+      put(`skills/${skill}/agents/openai.yaml`, made.policy);
+      entries.push(made.entry);
+    }
+  }
+  if (engineName === "codex") {
+    files.set("skills.json", { bytes: Buffer.from(JSON.stringify(entries, null, 2) + "\n"), executable: false });
   }
   for (const [path, file] of readTree(engineDir, new Set(["engine.json"]))) {
     if (files.has(path)) {
@@ -289,22 +398,26 @@ function unlessGone<T>(read: () => T, gone: T): T {
  * Write the plugin to `out`, replacing an earlier rendering whole so no file
  * outlives its source. A rendering already there with the same contents is left
  * untouched, so test processes that share one do not pull it from under each
- * other. The directory's name is the plugin's name to everything that reads its
- * commands, so only `tugplug` is accepted.
+ * other. The directory's name says which engine's plugin it is, and to Claude
+ * Code it is the plugin's own name, so no other name is accepted.
  */
 export function writePlugin(out: string, source = SOURCE): void {
   const target = resolve(out);
-  if (basename(target) !== "tugplug") throw new Error(`the produced directory must be named tugplug: ${target}`);
+  const engineName = ENGINE_NAMES.find((name) => ENGINES[name].directory === basename(target));
+  if (engineName === undefined) {
+    const names = ENGINE_NAMES.map((name) => ENGINES[name].directory).join(" or ");
+    throw new Error(`the produced directory must be named ${names}: ${target}`);
+  }
   const inSource = relative(realpathSync(source), unlessGone(() => realpathSync(target), target));
   // Listed once, so another process's swap is seen as before it or after it.
   const there = unlessGone(() => readdirSync(target), []);
   if (!inSource.startsWith("..") || there.includes("engines")) {
     throw new Error(`refusing to write over the plugin's source: ${target}`);
   }
-  if (there.length > 0 && !there.includes(".claude-plugin")) {
+  if (there.length > 0 && !there.includes(ENGINES[engineName].manifest)) {
     throw new Error(`refusing to replace a directory that is not a produced plugin: ${target}`);
   }
-  const files = renderPlugin(source);
+  const files = renderPlugin(source, engineName);
   const current = () => unlessGone(() => comparePlugins(readTree(target), files).length === 0, false);
   if (current()) return;
   mkdirSync(dirname(target), { recursive: true });
@@ -368,10 +481,10 @@ export function pluginAtRevision(rev: string): Map<string, PluginFile> {
 }
 
 function main(argv: string[]): number {
-  const usage = "usage: tugplug-render.ts --check | --out <dir>/tugplug | --compare <rev> [--dir <produced>]";
+  const usage = "usage: tugplug-render.ts --check | --out <dir>/tugplug[-codex] | --compare <rev> [--dir <produced>]";
   const [mode, value, dirFlag, dir] = argv;
   if (mode === "--check" && argv.length === 1) {
-    console.log(`tugplug-render: ${renderPlugin().size} files render`);
+    for (const name of ENGINE_NAMES) console.log(`tugplug-render: ${name}: ${renderPlugin(SOURCE, name).size} files render`);
     return 0;
   }
   if (mode === "--out" && value && argv.length === 2) {

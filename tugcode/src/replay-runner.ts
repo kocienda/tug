@@ -1359,6 +1359,8 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
    *
    * Keyed on the **line**, not on `this.host.sessionId()`: an arc rotates a card
    * through several session ids and the wheel's prompts belong to the work.
+   * The line is found by the conversation's own id, which the ledger has a row
+   * for; the card's id has none on an engine that names its own threads.
    * Kept in lockstep with `SessionLedger::list_wheel_prompts_for_line`.
    *
    * Answers `[]` when the handle is unavailable or the read fails, which
@@ -1373,7 +1375,8 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
          WHERE line_id = (SELECT line_id FROM sessions WHERE session_id = ?)
          ORDER BY sent_at ASC, prompt_id ASC`,
       );
-      return stmt.all(this.host.sessionId()).map((row) => row.text);
+      const session = this.host.resumeSessionId() ?? this.host.sessionId();
+      return stmt.all(session).map((row) => row.text);
     } catch (err) {
       logReplay("sessions_db_read_error", {
         session_id: this.host.sessionId(),

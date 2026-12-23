@@ -9,7 +9,8 @@
  * OpenAI Codex is offered only when `codex` is installed at or above its
  * floor and there is an OpenAI account in use; otherwise its segment is
  * disabled, its second line says what is missing in a word or two, and its
- * tooltip says it in full. Choosing the other engine
+ * tooltip says it in full. The same holds while an arc runs on the card, since
+ * an arc finishes on the engine it opened on. Choosing the other engine
  * asks for confirmation in a popover anchored to the control, and a yes hands
  * the choice to `onSwitch`. The whole control is disabled while a turn is in
  * flight, read from the turn lifecycle's published `canSubmit` — the same
@@ -21,8 +22,8 @@
  * which runs the path a press on a segment runs.
  *
  * Laws:
- *  - [L02] the engine, `canSubmit` and the Codex facts enter through
- *    `useSyncExternalStore`.
+ *  - [L02] the engine, `canSubmit`, the Codex facts and the card's arc enter
+ *    through `useSyncExternalStore`.
  *  - [L06] the report's disclosure is `TugPopover`'s, opened imperatively.
  *  - [L11] the segmented badge emits `selectValue`; this control's
  *    responder handles it by sender and holds no value of its own.
@@ -66,10 +67,12 @@ import {
 } from "@/lib/session-metadata-store";
 import {
   engineReadiness,
+  heldByArc,
   unavailableEngines,
   type EngineReadiness,
   type EngineReadinessTable,
 } from "@/lib/engine-readiness";
+import { runningArcName, useArcForSession } from "@/lib/arc-session-index";
 import { useOpenaiAuth } from "@/lib/openai-auth-store";
 
 import {
@@ -189,8 +192,14 @@ export const SessionEngineControl = React.forwardRef<
     claudeInstalled: facts.lastKnownClaudeVersion,
     openai: useOpenaiAuth(),
   });
-  const unavailable = unavailableEngines(readiness, "reason");
-  const items = engineBadgeItems(facts, readiness);
+  const tugSessionId = useSyncExternalStore(
+    codeSessionStore.subscribe,
+    useCallback(() => codeSessionStore.getSnapshot().tugSessionId, [codeSessionStore]),
+  );
+  const arc = runningArcName(useArcForSession(tugSessionId));
+  const choosable = heldByArc(readiness, facts.engine, arc);
+  const unavailable = unavailableEngines(choosable, "reason");
+  const items = engineBadgeItems(facts, choosable);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<TugPopoverHandle>(null);

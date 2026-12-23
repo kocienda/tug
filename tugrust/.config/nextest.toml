@@ -22,6 +22,8 @@ slow-timeout = { period = "60s", terminate-after = 3, grace-period = "10s" }
 # - `codex_session_end_to_end` drives three turns across real Codex and real
 #   Claude with a tugcast restart between them (a few minutes). Feature-gated
 #   and run only with `TUG_REAL_CODEX=1`.
+# - `arc_real_engines` runs whole arcs on real engines (about ten minutes each).
+#   Feature-gated and run only with `TUG_REAL_ARCS=1`.
 
 [[profile.default.overrides]]
 filter = 'test(capture_all_probes)'
@@ -38,6 +40,10 @@ slow-timeout = "15m"
 [[profile.default.overrides]]
 filter = 'test(codex_session_end_to_end)'
 slow-timeout = { period = "5m", terminate-after = 2, grace-period = "10s" }
+
+[[profile.default.overrides]]
+filter = 'binary(arc_real_engines)'
+slow-timeout = { period = "10m", terminate-after = 5, grace-period = "10s" }
 
 # Every run writes a junit document, read by `tugtool test run` (the
 # `test-rust` recipe) into the test results ledger, so `tugtool test last

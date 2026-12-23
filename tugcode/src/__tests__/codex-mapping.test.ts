@@ -40,6 +40,27 @@ function ofType<T extends OutboundMessage["type"]>(
   return frames.filter((f): f is Extract<OutboundMessage, { type: T }> => f.type === type);
 }
 
+describe("a recorded compaction", () => {
+  test("ends on the size it left, which Codex gives as a total and nothing else", () => {
+    const frames = framesOf("compact");
+    const boundary = frames.findIndex((f) => f.type === "compact_boundary");
+    expect(boundary).toBeGreaterThan(-1);
+    const cost = frames.slice(boundary).find((f) => f.type === "cost_update");
+    expect(cost).toMatchObject({
+      usage: {
+        input_tokens: 13793,
+        output_tokens: 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+      },
+    });
+  });
+
+  test("a report of nothing at all is still nothing", () => {
+    expect(usageFrom({ totalTokens: 0 })).toMatchObject({ input_tokens: 0, output_tokens: 0 });
+  });
+});
+
 describe("a recorded text turn", () => {
   const frames = framesOf("turn-text");
   const turnId = turnIdOf("turn-text");

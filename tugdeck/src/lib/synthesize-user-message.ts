@@ -109,7 +109,8 @@ import {
   isSketchAtomType,
   sketchAtomLabel,
 } from "./record-atom-shape";
-import { COMMIT_ATOM_TYPE, detectCommandEcho } from "./command-atom";
+import { TUG_COMMAND_PREFIX } from "@tugproto/outbound";
+import { COMMIT_ATOM_TYPE, detectCommandEcho, mintLeadingCommandAtom } from "./command-atom";
 import {
   isSessionRefBlock,
   parseSessionRefBlock,
@@ -558,5 +559,11 @@ export function synthesizeUserMessageFromBlocks(
       ? Promise.resolve()
       : Promise.allSettled(bakes).then(() => undefined);
 
-  return { text: textBuf, atoms, thumbnailBake };
+  // Only Claude Code rewrites a command into the envelope read above. Another
+  // engine's history holds one of Tug's commands as it was sent, and it was an
+  // invocation all the same, so it earns the chip the composer showed.
+  const minted = textBuf.startsWith(`/${TUG_COMMAND_PREFIX}`)
+    ? mintLeadingCommandAtom(textBuf, atoms, TUG_ATOM_CHAR)
+    : null;
+  return { text: minted?.text ?? textBuf, atoms: minted?.atoms ?? atoms, thumbnailBake };
 }

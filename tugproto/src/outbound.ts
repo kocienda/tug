@@ -779,8 +779,14 @@ export interface CapabilityCommand {
 }
 
 /**
+ * What every one of Tug's own commands is named under, on every engine
+ * (`tuglaws/slash-commands.md`).
+ */
+export const TUG_COMMAND_PREFIX = "tugplug:";
+
+/**
  * A feature the Session card's chrome shows only on an engine that claims
- * it. Claude Code claims the six in {@link CLAUDE_ENGINE_FEATURES}; Codex
+ * it. Claude Code claims the seven in {@link CLAUDE_ENGINE_FEATURES}; Codex
  * claims `tool_output_stream` alone. The deck gates on the
  * claim, never on the engine's name, so a later port flips a claim and
  * nothing else. Every value has its row in `tuglaws/engine-divergences.md`.
@@ -792,6 +798,7 @@ export type EngineFeature =
   | "claude_slash_commands"
   | "plan_approval"
   | "plan_usage"
+  | "auto_review"
   | "tool_output_stream";
 
 /** Every {@link EngineFeature}, in a fixed order. */
@@ -802,6 +809,7 @@ export const ENGINE_FEATURES: readonly EngineFeature[] = [
   "claude_slash_commands",
   "plan_approval",
   "plan_usage",
+  "auto_review",
   "tool_output_stream",
 ];
 

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use tugcore::engine::Engine;
 
 use crate::error::TugError;
 
@@ -93,6 +94,20 @@ pub struct LinesConfig {
     pub docs: Option<Vec<String>>,
 }
 
+/// The model each of an arc's stages runs on, for one engine. An absent key
+/// is that engine's default.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct StageModels {
+    #[serde(default)]
+    pub devise_model: Option<String>,
+    #[serde(default)]
+    pub review_model: Option<String>,
+    #[serde(default)]
+    pub implement_model: Option<String>,
+    #[serde(default)]
+    pub audit_model: Option<String>,
+}
+
 /// Arc configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ArcConfig {
@@ -163,10 +178,17 @@ pub struct ArcConfig {
     #[serde(default)]
     pub audit_model: Option<String>,
 
+    /// The models the same four stages run on when the arc runs on OpenAI
+    /// Codex. The keys above are Claude Code's alone: the two engines share
+    /// no model names, so neither table is ever read for the other.
+    #[serde(default)]
+    pub codex: StageModels,
+
     /// The context size, in tokens, above which a seated implement stage is
     /// compacted at a step boundary. Absent means
     /// [`IMPLEMENT_COMPACT_TOKENS_DEFAULT`], which
-    /// [`ArcConfig::compact_tokens`] applies.
+    /// [`ArcConfig::compact_tokens`] applies. On Codex the line is never above
+    /// the yield share of the model's window ([`ArcConfig::compact_line`]).
     #[serde(default)]
     pub implement_compact_tokens: Option<u64>,
 
@@ -631,6 +653,24 @@ impl ArcConfig {
             .unwrap_or(IMPLEMENT_COMPACT_TOKENS_DEFAULT)
     }
 
+    /// The step-boundary line for a stage on `engine` whose model holds
+    /// `window` tokens, when that is known.
+    ///
+    /// On Claude Code it is the token count alone, because a long context is
+    /// a number of tokens whatever holds it. Most of Codex's models hold less
+    /// than the default count, so there the line is never above the yield
+    /// share of the window: past that, the stage would be asked to yield in
+    /// its next step's first call.
+    pub fn compact_line(&self, engine: Engine, window: Option<u64>) -> u64 {
+        let tokens = self.compact_tokens();
+        match engine {
+            Engine::Codex => window.map_or(tokens, |window| {
+                tokens.min((window as f64 * self.yield_share()).round() as u64)
+            }),
+            Engine::Claude => tokens,
+        }
+    }
+
     /// The mid-step yield line to actually use: the declaration when it is a
     /// share in `(0, 1]`, or the default.
     pub fn yield_share(&self) -> f64 {
@@ -767,10 +807,20 @@ post_create = []
 # review_model = "opus"
 # implement_model = "sonnet"
 # audit_model = "opus"
+#
+# Those name Claude Code's models. An arc on OpenAI Codex reads a table of its
+# own, with the same four keys; a stage it does not name runs on Codex's
+# default. TOML puts a table's keys under its header, so write this one below
+# the other [tugtool.arc] keys.
+#
+# [tugtool.arc.codex]
+# implement_model = "gpt-6.1-sol"
 
 # The context size, in tokens, above which a seated implement stage is
 # compacted at a step boundary. A stage a compaction cannot bring back under
 # this line rotates to a fresh session instead. Declare none and it is 300000.
+# On Codex, whose models may hold less than that, the line is this or the yield
+# share of the model's window, whichever is smaller.
 # implement_compact_tokens = 300000
 
 # The share of the model's context window at which a seated implement stage
@@ -2010,6 +2060,20 @@ mod tests {
     }
 
     #[test]
+    fn codex_stage_models_are_a_table_of_their_own() {
+        let toml = "[tugtool.arc]\nreview_model = \"opus\"\n\n[tugtool.arc.codex]\nimplement_model = \"gpt-large\"\n";
+        let config: Config = toml::from_str(toml).expect("a Codex table should parse");
+        let arc = &config.tugtool.arc;
+        assert_eq!(arc.review_model.as_deref(), Some("opus"));
+        assert_eq!(arc.implement_model, None);
+        assert_eq!(arc.codex.implement_model.as_deref(), Some("gpt-large"));
+        assert_eq!(arc.codex.review_model, None);
+
+        let silent: Config = toml::from_str("[tugtool.arc]\n").unwrap();
+        assert_eq!(silent.tugtool.arc.codex, StageModels::default());
+    }
+
+    #[test]
     fn yield_and_backstop_shares_parse_and_default() {
         let toml = "[tugtool.arc]\nimplement_yield_share = 0.5\nimplement_backstop_share = 0.9\n";
         let config: Config = toml::from_str(toml).expect("declared shares should parse");
@@ -2029,6 +2093,14 @@ mod tests {
         assert_eq!(arc.backstop_share(), IMPLEMENT_BACKSTOP_SHARE_DEFAULT);
         assert_eq!(IMPLEMENT_YIELD_SHARE_DEFAULT, 0.60);
         assert_eq!(IMPLEMENT_BACKSTOP_SHARE_DEFAULT, 0.85);
+
+        // A Codex stage's boundary line follows a window too small for the
+        // token count, and a Claude stage's never does.
+        let line = |engine, window| arc.compact_line(engine, window);
+        assert_eq!(line(Engine::Codex, Some(258_400)), 155_040);
+        assert_eq!(line(Engine::Codex, Some(828_400)), 300_000);
+        assert_eq!(line(Engine::Codex, None), 300_000);
+        assert_eq!(line(Engine::Claude, Some(200_000)), 300_000);
 
         // The token line is untouched by either.
         assert_eq!(arc.compact_tokens(), IMPLEMENT_COMPACT_TOKENS_DEFAULT);
@@ -2171,6 +2243,7 @@ mod tests {
             "devise_model",
             "review_model",
             "implement_model",
+            "[tugtool.arc.codex]",
             "implement_compact_tokens",
             "implement_yield_share",
             "implement_backstop_share",

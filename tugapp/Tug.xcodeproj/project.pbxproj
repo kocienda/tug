@@ -779,10 +779,11 @@
 			name = "Produce tugplug";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/tugplug",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/tugplug-codex",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "# The Claude Code plugin is rendered from tugplug/ on every build, so an edit\n# to a definition can never ship as the last build's rendering. tugcode finds\n# the result relative to its own binary (Resources/tugplug).\nbash \"$SRCROOT/../tugrust/scripts/render-tugplug.sh\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources/tugplug\"\n";
+			shellScript = "# Each engine's plugin is rendered from tugplug/ on every build, so an edit to\n# a definition can never ship as the last build's rendering. tugcode finds the\n# results relative to its own binary (Resources/tugplug, Resources/tugplug-codex).\nbash \"$SRCROOT/../tugrust/scripts/render-tugplug.sh\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

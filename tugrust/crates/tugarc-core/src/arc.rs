@@ -13,6 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use tugcore::engine::{Engine, display_name_of};
 use tugcore::instance::Paths;
 use tugtool_core::config::ArcConfig;
 use tugtool_core::error::TugError;
@@ -252,6 +253,13 @@ pub enum ArcStopReason {
     /// out loud. Resumable, because whatever took the seat away is usually
     /// repairable and the work is untouched.
     SeatLost,
+    /// The arc came due on a card that is no longer on the arc's engine.
+    ///
+    /// The switch is refused while an arc runs and a resume is refused on the
+    /// other engine, so this is the way left: a finished arc whose card was
+    /// moved, reopened for a re-audit when its base moved. Resumable, once
+    /// the card is back on the arc's engine.
+    EngineMoved,
 }
 
 impl ArcStopReason {
@@ -288,6 +296,7 @@ impl ArcStopReason {
         ArcStopReason::RecordsDisagree,
         ArcStopReason::SeatUnavailable,
         ArcStopReason::SeatLost,
+        ArcStopReason::EngineMoved,
     ];
 
     /// The word written into `arc-stop`'s note.
@@ -322,6 +331,7 @@ impl ArcStopReason {
             ArcStopReason::RecordsDisagree => "records disagree",
             ArcStopReason::SeatUnavailable => "seat unavailable",
             ArcStopReason::SeatLost => "seat lost",
+            ArcStopReason::EngineMoved => "engine moved",
         }
     }
 
@@ -424,6 +434,9 @@ impl ArcStopReason {
             }
             ArcStopReason::SeatUnavailable => "its worktree could not be made",
             ArcStopReason::SeatLost => "its seat left the sweep with nothing in the log to say why",
+            ArcStopReason::EngineMoved => {
+                "its card is on another AI engine now, and an arc finishes on the engine it opened on"
+            }
         }
     }
 
@@ -451,19 +464,28 @@ pub fn reaudit_admits(done: bool, stopped: Option<(ArcStage, &str)>) -> bool {
     })
 }
 
-/// The model the project declared for a stage, or `None` for the account
-/// default — which sends no `model_change` frame at all.
+/// The model the project declared for a stage on `engine`, or `None` for that
+/// engine's default. Each engine has a table of its own, so a model of one is
+/// never named to the other.
 ///
 /// Shared rather than private to the runner because the stage label *is* the
 /// role: a `tugtool session rotate --stage review` resolves the model
 /// the same way an arc's review stage does, and a second table would be the
 /// same fact written twice.
-pub fn stage_model(config: &ArcConfig, stage: ArcStage) -> Option<String> {
-    match stage {
-        ArcStage::Devise => config.devise_model.clone(),
-        ArcStage::Review => config.review_model.clone(),
-        ArcStage::Implement => config.implement_model.clone(),
-        ArcStage::Audit => config.audit_model.clone(),
+pub fn stage_model(config: &ArcConfig, engine: Engine, stage: ArcStage) -> Option<String> {
+    match engine {
+        Engine::Claude => match stage {
+            ArcStage::Devise => config.devise_model.clone(),
+            ArcStage::Review => config.review_model.clone(),
+            ArcStage::Implement => config.implement_model.clone(),
+            ArcStage::Audit => config.audit_model.clone(),
+        },
+        Engine::Codex => match stage {
+            ArcStage::Devise => config.codex.devise_model.clone(),
+            ArcStage::Review => config.codex.review_model.clone(),
+            ArcStage::Implement => config.codex.implement_model.clone(),
+            ArcStage::Audit => config.codex.audit_model.clone(),
+        },
     }
 }
 
@@ -496,6 +518,13 @@ pub struct ArcRecord {
     /// `arc-kind` marker to write. Its reader falls back to sniffing the
     /// documents, which is what every arc did before this marker existed.
     pub kind: Option<ArcKind>,
+    /// The engine the arc runs on, by its stored name: the card's when the
+    /// arc opened. Read it through [`ArcRecord::engine_name`], because an arc
+    /// opened before the marker existed has none and ran on Claude Code.
+    /// Kept as the name rather than an [`Engine`] so an engine only a newer
+    /// build knows is never mistaken for that absence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<String>,
     /// The plan path the runner named in the devise prompt —
     /// base-relative, and superseded by the worktree copy from adoption on.
     pub plan: Option<String>,
@@ -656,6 +685,27 @@ impl ArcLimit {
 }
 
 impl ArcRecord {
+    /// The stored name of the engine the arc runs on.
+    pub fn engine_name(&self) -> &str {
+        self.engine
+            .as_deref()
+            .unwrap_or_else(|| Engine::default().as_str())
+    }
+
+    /// Why this arc cannot run on a card whose engine is `card_engine`, or
+    /// `None` when it can. An arc runs on one engine from its opening to its
+    /// audit, so a card that has moved is told which one to move back to.
+    pub fn engine_refusal(&self, card_engine: &str) -> Option<String> {
+        let own = self.engine_name();
+        (own != card_engine).then(|| {
+            let (own, card) = (display_name_of(own), display_name_of(card_engine));
+            format!(
+                "arc '{}' runs on {own}, and this card is on {card} — switch the card's AI Engine to {own}, then resume the arc",
+                self.arc
+            )
+        })
+    }
+
     /// The stage the arc is in — the last one rotated.
     pub fn current_stage(&self) -> Option<ArcStage> {
         self.stages.last().map(|line| line.stage)
@@ -732,6 +782,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             arc: arc.to_owned(),
             document: None,
             kind: None,
+            engine: None,
             plan: None,
             stages: Vec::new(),
             limit: None,
@@ -758,6 +809,9 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             // takes the same fallback. Neither direction can invent a kind
             // the other did not intend.
             "arc-kind" => record.kind = ArcKind::parse(note.trim()),
+            // **Skew.** A reader older than the marker skips it and runs the
+            // arc on whatever card holds it, which is what it always did.
+            "arc-engine" => record.engine = Some(note.trim().to_owned()),
             "arc-plan" => record.plan = Some(note.to_owned()),
             "arc-note" => {
                 record.notes.push(note.to_owned());
@@ -953,6 +1007,16 @@ pub fn append_arc_kind(
     kind: ArcKind,
 ) -> Result<(), TugError> {
     append_arc_log(paths, repo_root, arc, "arc-kind", kind.as_str())
+}
+
+/// Append `arc-engine` — the engine this arc runs on, by its stored name.
+pub fn append_arc_engine(
+    paths: &Paths,
+    repo_root: &Path,
+    arc: &str,
+    engine: &str,
+) -> Result<(), TugError> {
+    append_arc_log(paths, repo_root, arc, "arc-engine", engine)
 }
 
 /// Append `arc-owner` — the instance whose tugcast is seating this arc.
@@ -1252,14 +1316,56 @@ mod tests {
 
     #[test]
     fn a_stage_model_comes_from_the_projects_own_declaration() {
+        let claude = |config: &ArcConfig, stage| stage_model(config, Engine::Claude, stage);
         let mut config = ArcConfig::default();
-        assert_eq!(stage_model(&config, ArcStage::Review), None);
+        assert_eq!(claude(&config, ArcStage::Review), None);
         config.review_model = Some("opus".to_string());
+        assert_eq!(claude(&config, ArcStage::Review), Some("opus".to_string()));
+        assert_eq!(claude(&config, ArcStage::Devise), None);
+    }
+
+    /// Neither engine's table stands in for the other's, set or unset.
+    #[test]
+    fn each_engine_reads_its_own_stage_models() {
+        let mut config = ArcConfig {
+            review_model: Some("opus".to_string()),
+            ..ArcConfig::default()
+        };
+        config.codex.audit_model = Some("gpt-large".to_string());
+        let read = |engine, stage| stage_model(&config, engine, stage);
+        assert_eq!(read(Engine::Codex, ArcStage::Review), None);
         assert_eq!(
-            stage_model(&config, ArcStage::Review),
-            Some("opus".to_string())
+            read(Engine::Codex, ArcStage::Audit).as_deref(),
+            Some("gpt-large")
         );
-        assert_eq!(stage_model(&config, ArcStage::Devise), None);
+        assert_eq!(read(Engine::Claude, ArcStage::Audit), None);
+        assert_eq!(
+            read(Engine::Claude, ArcStage::Review).as_deref(),
+            Some("opus")
+        );
+    }
+
+    /// An arc with no recorded engine is a Claude arc; one that records an
+    /// engine is refused on any other, in words that name both.
+    #[test]
+    fn an_arcs_engine_reads_back_and_refuses_a_card_on_another() {
+        let fixture = log_repo("");
+        let root = fixture.root();
+        append_arc_start(&fixture.paths, root, "d", "arc/idea.md").unwrap();
+        let old = read_arc(&fixture.paths, root, "d").unwrap();
+        assert_eq!(old.engine, None);
+        assert_eq!(old.engine_name(), "claude");
+        assert_eq!(old.engine_refusal("claude"), None);
+        assert!(old.engine_refusal("codex").is_some());
+
+        append_arc_engine(&fixture.paths, root, "d", "codex").unwrap();
+        let record = read_arc(&fixture.paths, root, "d").unwrap();
+        assert_eq!(record.engine_name(), "codex");
+        assert_eq!(record.engine_refusal("codex"), None);
+        assert_eq!(
+            record.engine_refusal("claude").unwrap(),
+            "arc 'd' runs on OpenAI Codex, and this card is on Claude Code — switch the card's AI Engine to OpenAI Codex, then resume the arc"
+        );
     }
 
     /// **`arc-dispatch` marks the gap and the `arc-stage` closes it.**

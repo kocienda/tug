@@ -182,7 +182,8 @@ pub struct ArcFacts {
     /// measurement is not a reason to guess.
     pub context_tokens: Option<u64>,
     /// The context size above which a continued stage is compacted at a step
-    /// boundary, `[tugtool.arc].implement_compact_tokens`. The arc's one
+    /// boundary, `[tugtool.arc].implement_compact_tokens`, or on Codex the
+    /// yield share of the window when that is smaller. The arc's one
     /// threshold: a stage a compaction cannot bring back under it rotates.
     pub compact_tokens: u64,
     /// The stage's share of its model's window: `context_tokens` over the
@@ -1108,6 +1109,7 @@ mod tests {
             arc: "demo".to_string(),
             document: Some("arc/demo-brief.md".to_string()),
             kind: None,
+            engine: None,
             plan: Some("arc/demo.md".to_string()),
             stages: stages
                 .iter()

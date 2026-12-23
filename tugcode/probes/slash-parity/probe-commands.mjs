@@ -50,8 +50,9 @@ const SESSION_ID = crypto.randomUUID();
 const TS = new Date().toISOString().replace(/[:.]/g, "-");
 const OUT_DIR = new URL(".", import.meta.url).pathname;
 const REPO_ROOT = join(OUT_DIR, "..", "..", "..");
-const PLUGIN_DIR = join(REPO_ROOT, "tugrust", "target", "plugin", "tugplug");
-execFileSync("bash", [join(REPO_ROOT, "tugrust", "scripts", "render-tugplug.sh"), PLUGIN_DIR], { stdio: "inherit" });
+const RENDER_DIR = join(REPO_ROOT, "tugrust", "target", "plugin");
+const PLUGIN_DIR = join(RENDER_DIR, "tugplug");
+execFileSync("bash", [join(REPO_ROOT, "tugrust", "scripts", "render-tugplug.sh"), RENDER_DIR], { stdio: "inherit" });
 const SETTINGS = join(homedir(), ".claude", "settings.json");
 
 mkdirSync(PROJECT_DIR, { recursive: true });

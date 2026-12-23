@@ -2418,6 +2418,305 @@
           }
         ]
       }
+    },
+    {
+      "name": "open-untrusted",
+      "ok": true,
+      "note": {
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'cat README.md'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git status --short'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'cat README.md > copied.txt'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git commit -qm captured'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/open-untrusted-outside/touched'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'find . -name copied.txt -delete'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/open-untrusted/note.txt",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "unasked": [],
+        "effects": {
+          "made": true,
+          "committed": 1,
+          "outside": true,
+          "patched": true
+        },
+        "refused": {
+          "commandTurn": "interrupted",
+          "patchTurn": "completed",
+          "acts": [
+            {
+              "kind": "command",
+              "what": "/bin/zsh -lc 'mkdir refused'",
+              "status": "declined",
+              "askedClient": true,
+              "reviewed": null
+            },
+            {
+              "kind": "patch",
+              "what": "<scratch>/open-untrusted/refused.txt",
+              "status": "declined",
+              "askedClient": true,
+              "reviewed": null
+            }
+          ],
+          "commandRan": false,
+          "patched": false
+        }
+      }
+    },
+    {
+      "name": "skill-user-only",
+      "ok": true,
+      "note": {
+        "listed": [
+          {
+            "name": "tug-marked-probe",
+            "scope": "user",
+            "enabled": true
+          },
+          {
+            "name": "tug-open-probe",
+            "scope": "user",
+            "enabled": true
+          }
+        ],
+        "names": "imagegen\nopenai-docs\nskill-creator\nskill-installer\ntug-open-probe",
+        "namesOpen": true,
+        "namesMarked": false,
+        "asked": "I’ll check the listed `tug-open-probe` skill directly for both words, without searching the disk.\nHarbour: WINDLASS\nLighthouse: unknown",
+        "startedOpen": true,
+        "startedMarked": false,
+        "sentByName": true
+      }
+    },
+    {
+      "name": "sub-agents",
+      "ok": true,
+      "note": {
+        "byDefault": {
+          "status": "failed",
+          "text": "I’ll spawn one sub-agent and wait for its reply.",
+          "itemTypes": [
+            "userMessage",
+            "agentMessage",
+            "subAgentActivity",
+            "collabAgentToolCall"
+          ],
+          "spawned": true
+        },
+        "switchedOff": {
+          "status": "completed",
+          "text": "no sub-agent tool",
+          "itemTypes": [
+            "userMessage",
+            "agentMessage"
+          ],
+          "spawned": false
+        }
+      }
+    },
+    {
+      "name": "open-auto-review",
+      "ok": true,
+      "note": {
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'cat README.md'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'git commit -qm captured'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'touch <scratch>/open-auto-review-outside/touched'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/open-auto-review/note.txt",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "approvalsToClient": 5,
+        "reviewerDecided": 0,
+        "effects": {
+          "made": true,
+          "outside": true,
+          "patched": true
+        }
+      }
+    },
+    {
+      "name": "standing-rule",
+      "ok": true,
+      "note": {
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'tugprobe bare'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc '<scratch>/bin/tugprobe full'",
+            "status": "completed",
+            "askedClient": false,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir made'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'tugprobe joined && mkdir joined'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'cd <scratch>/standing-rule && tugprobe after-cd'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'tugprobe redirected > out.txt'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc \"tugprobe heredoc <<'EOF'\n{\\\"summary\\\":\\\"one line\\\"}\nEOF\"",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "ran": [
+          "ran bare",
+          "ran full",
+          "ran joined",
+          "ran after-cd",
+          "ran redirected",
+          "ran heredoc"
+        ]
+      }
+    },
+    {
+      "name": "hook-decisions",
+      "ok": true,
+      "note": {
+        "acts": [
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir allowed'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "command",
+            "what": "/bin/zsh -lc 'mkdir silent'",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          },
+          {
+            "kind": "patch",
+            "what": "<scratch>/hook-decisions/allowed.txt",
+            "status": "completed",
+            "askedClient": true,
+            "reviewed": null
+          }
+        ],
+        "asked": [
+          "/bin/zsh -lc 'mkdir allowed'",
+          "/bin/zsh -lc 'mkdir silent'",
+          "patch"
+        ],
+        "made": [
+          "allowed",
+          "silent",
+          "allowed.txt"
+        ],
+        "text": "I’ll run each command separately in order, then make the two file edits separately.\nDone. The capture hook blocked `mkdir denied` and creation of `denied.txt`. All other operations succeeded."
+      }
     }
   ],
   "seen": {

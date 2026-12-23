@@ -631,6 +631,31 @@ describe("synthesizeUserMessageFromBlocks — command-expansion echo", () => {
     expect(synth.text).toBe("/help");
     expect(synth.atoms).toHaveLength(0);
   });
+
+  // A Codex session's history holds the command as it was sent.
+  test("one of Tug's commands kept as it was sent earns its chip, ahead of its arguments'", () => {
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "/tugplug:arc `@briefs/x.md`, all steps" }, IMAGE_PNG],
+      createAtomBytesStore(),
+      { mintAtomId: makeCounter(), bakeImage: async () => null },
+    );
+    expect(synth.text).toBe(`${C} ${C}, all steps${C}`);
+    expect(synth.atoms.map((atom) => [atom.type, atom.value])).toEqual([
+      ["command", "tugplug:arc"],
+      ["file", "briefs/x.md"],
+      ["image", "image-1"],
+    ]);
+  });
+
+  test("a command named inside a message stays words", () => {
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "try /tugplug:arc next" }],
+      createAtomBytesStore(),
+      { mintAtomId: makeCounter() },
+    );
+    expect(synth.text).toBe("try /tugplug:arc next");
+    expect(synth.atoms).toHaveLength(0);
+  });
 });
 
 // ---------------------------------------------------------------------------

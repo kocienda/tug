@@ -250,7 +250,8 @@ export interface SessionStageSpec {
    * stage's claude spawns under (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). Present
    * only on an implement stage, where it is the backstop behind the model's
    * yield; absent leaves the harness at its default, and like `arc` it is
-   * cleared by a rotation that names none.
+   * cleared by a rotation that names none. Codex takes the line in tokens,
+   * so its engine makes it one from the model's window.
    */
   autocompact_pct?: number;
   /**

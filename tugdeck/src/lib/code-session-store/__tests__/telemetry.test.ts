@@ -765,6 +765,16 @@ describe("computeRichContextBreakdown", () => {
     expect(r.segments.some((s) => s.id === "autocompact_buffer")).toBe(false);
   });
 
+  it("reads a frame that names no categories as it reads none, so the baseline is still shown", () => {
+    const usage = { sessionInitTokens: 18_575, windowTokens: 27_927, contextMax: CONTEXT_MAX };
+    const r = computeRichContextBreakdown({
+      staticBreakdown: { contextMax: CONTEXT_MAX, categories: [] },
+      ...usage,
+    });
+    expect(r).toEqual(computeRichContextBreakdown({ staticBreakdown: null, ...usage }));
+    expect(r!.segments.map((s) => s.id)).toEqual(["session_context", "messages", "remainder"]);
+  });
+
   it("returns null when no static frame AND no usage yet (popover stays empty)", () => {
     expect(
       computeRichContextBreakdown({

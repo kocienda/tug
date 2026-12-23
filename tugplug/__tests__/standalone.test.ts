@@ -16,6 +16,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildClaudeArgs, PLUGIN_PROMPT_FILES, readPluginPrompts } from "../../tugcode/src/session.ts";
+import { CODEX_PROMPT_FILES } from "../../tugcode/src/spawn-config.ts";
 import { writePlugin } from "../../scripts/tugplug-render.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -28,6 +29,7 @@ const BARE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 let lab = "";
 let bundle = "";
 let pluginRoot = "";
+let codexRoot = "";
 let project = "";
 let home = "";
 let dataDir = "";
@@ -97,6 +99,8 @@ beforeAll(() => {
   symlinkSync(TUGTOOL_BUILT, join(bundle, "Contents/MacOS/tugtool"));
   pluginRoot = join(bundle, "Contents/Resources/tugplug");
   writePlugin(pluginRoot, PLUGIN_SRC);
+  codexRoot = join(bundle, "Contents/Resources/tugplug-codex");
+  writePlugin(codexRoot, PLUGIN_SRC);
 
   // A user's project: a git checkout with none of our files in it.
   project = join(lab, "proj");
@@ -429,10 +433,13 @@ describe("the hook, on a project that declares its runners", () => {
 });
 
 describe("what a session must know rides the system prompt, from the bundle alone", () => {
-  test("every prompt file ships at the plugin root", () => {
+  test("every prompt file ships at its engine's root", () => {
     expect(PLUGIN_PROMPT_FILES).toContain("file-editing.md");
     for (const file of PLUGIN_PROMPT_FILES) {
       expect(statSync(join(pluginRoot, file)).size).toBeGreaterThan(0);
+    }
+    for (const file of CODEX_PROMPT_FILES) {
+      expect(statSync(join(codexRoot, file)).size).toBeGreaterThan(0);
     }
   });
 
@@ -637,6 +644,41 @@ describe("brief, cycle, explain and viz are the skills a model may reach for", (
     // transcript that starts nothing and writes no file, as is an explanation,
     // which writes a file only when the request asks to keep it.
     expect(invocable.sort()).toEqual(["brief", "cycle", "explain", "viz"]);
+  });
+});
+
+/**
+ * Codex's folder ships beside Claude Code's plugin. Codex fills in no path of
+ * its own, so its skills name the folder by a variable the session sets, and
+ * every path they give has to be there once the variable is read.
+ */
+describe("Codex's skill folder, from the bundle alone", () => {
+  const codexFile = (path: string) => readFileSync(join(codexRoot, path), "utf8");
+
+  test("holds the same skills as Claude Code's plugin, each with its policy and its entry", () => {
+    const skills = readdirSync(join(pluginRoot, "skills")).sort();
+    expect(readdirSync(join(codexRoot, "skills")).sort()).toEqual(skills);
+    const entries = JSON.parse(codexFile("skills.json")) as { name: string; startedBy: string }[];
+    expect(entries.map((entry) => entry.name).sort()).toEqual(skills);
+    for (const { name, startedBy } of entries) {
+      expect(codexFile(`skills/${name}/agents/openai.yaml`)).toContain(`allow_implicit_invocation: ${startedBy !== "user"}\n`);
+    }
+    const invocable = entries.filter((entry) => entry.startedBy !== "user").map((entry) => entry.name);
+    expect(invocable.sort()).toEqual(["brief", "cycle", "explain", "viz"]);
+  });
+
+  test("every path its text gives is in the bundle, and none is written for Claude Code", () => {
+    const texts = readdirSync(codexRoot, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".md"));
+    const named = new Set<string>();
+    for (const path of texts) {
+      const text = codexFile(path);
+      expect(text).not.toContain("CLAUDE_PLUGIN_ROOT");
+      expect(text).not.toContain("{{");
+      for (const [, rest] of text.matchAll(/\$TUG_CODEX_PLUGIN_DIR(\/[^`\s]+)/g)) named.add(rest);
+    }
+    expect([...named]).toContain("/doctrine/arc-work-doctrine.md");
+    expect([...named]).toContain("/../../MacOS/tugtool");
+    expect([...named].filter((path) => !existsSync(join(codexRoot, path)))).toEqual([]);
   });
 });
 

@@ -195,9 +195,9 @@ export interface ClaudeSpawnConfig {
  * The plugin-root markdown files whose text rides the system prompt, in the
  * order they are appended: what passes between user and model first (the work
  * grammar), then how to edit a project's files so the change stays attributed,
- * then the three rules about what the Session card does with the model's
- * output — how its prose is rendered, what a tool call's exit status tells the
- * reader, and the shape a question must have to arrive — then what a session
+ * then the rules about what the Session card does with the model's
+ * output — how its prose is rendered and what a tool call's exit status tells
+ * the reader — then the two files about Claude Code's own tools, then what a session
  * reference in a prompt means and how to read the session it names, what an
  * arc or sketch reference means and how to read the record it names, what
  * a landings block reports and what the arc block on a bound card's message
@@ -213,6 +213,7 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
   "file-editing.md",
   "transcript-prose.md",
   "tool-calls.md",
+  "claude-code-tools.md",
   "ask-user-question.md",
   "session-references.md",
   "arc-references.md",
@@ -227,22 +228,19 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
 ];
 
 /**
- * The prompt files a Codex session is given, as `thread/start`'s developer
- * instructions: the ones about what the Session card renders. The rest of
- * {@link PLUGIN_PROMPT_FILES} name Claude Code's own tools or the arc
- * machinery, which a Codex session does not have, and each file held back is
- * a row of `tuglaws/engine-divergences.md`.
+ * The prompt files about Claude Code's own tools, kept in
+ * `tugplug/engines/claude/`. Each is a row of `tuglaws/engine-divergences.md`.
  */
-export const CODEX_PROMPT_FILES: readonly string[] = [
-  "transcript-prose.md",
-  "session-references.md",
-  "arc-references.md",
-  "landings.md",
-  "graphics.md",
-  "diagrams.md",
-  "run-offers.md",
-  "prompt-offers.md",
-];
+export const CLAUDE_PROMPT_FILES: readonly string[] = ["claude-code-tools.md", "ask-user-question.md"];
+
+/**
+ * The prompt files a Codex session is given, as `thread/start`'s developer
+ * instructions: every one that is not Claude Code's alone. They are read from
+ * Codex's own folder, whose text names Codex's tools.
+ */
+export const CODEX_PROMPT_FILES: readonly string[] = PLUGIN_PROMPT_FILES.filter(
+  (file) => !CLAUDE_PROMPT_FILES.includes(file),
+);
 
 /**
  * Read the prompt files shipped beside the plugin, in order, skipping any that

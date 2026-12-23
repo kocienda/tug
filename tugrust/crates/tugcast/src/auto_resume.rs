@@ -1478,6 +1478,29 @@ mod tests {
         }
     }
 
+    /// A limit with no reset time, as Codex reports one, gives nothing to
+    /// wait for: neither the refusal nor the arc's stop arms a resume, in
+    /// either order, and nothing runs however long it is left.
+    #[tokio::test]
+    async fn an_arc_stopped_at_a_limit_with_no_reset_time_arms_nothing() {
+        for stop_first in [false, true] {
+            let s = scheduler(FakeHost::default());
+            bound(&s);
+            let mut events = vec![refused(None), arc_stop(None)];
+            if stop_first {
+                events.reverse();
+            }
+            for event in events {
+                s.handle(event, NOW).await;
+            }
+            let row = stored(&s).unwrap();
+            assert_eq!(row.kind, AutoResumeKind::Arc);
+            assert_eq!(row.state, AutoResumeState::Off);
+            s.check(due() + 1_000_000, Duration::ZERO).await;
+            assert!(s.host.acts().is_empty(), "stop first: {stop_first}");
+        }
+    }
+
     fn bound(s: &AutoResumeScheduler<FakeHost>) {
         s.ledger
             .set_arc_binding("s1", Some(("arc-id", "gpu-wedge")))

@@ -37,7 +37,7 @@
 import { TUG_ATOM_CHAR } from "./tug-atom-char";
 import type { AtomSegment } from "./tug-atom-img";
 import { hasLeadingCommandAtom } from "./command-atom";
-import type { EngineFeature } from "@tugproto/outbound";
+import { TUG_COMMAND_PREFIX, type EngineFeature } from "@tugproto/outbound";
 
 /** One locally-handled slash command's static descriptor. */
 export interface LocalSlashCommandSpec {
@@ -333,13 +333,14 @@ export function isLocalCommandClaimed(
  * Whether a session whose engine claims `claims` lists the engine-reported
  * slash command `name` in its popup. Claude's own commands ride the
  * `claude_slash_commands` claim; `/compact` is listed everywhere, as every
- * engine compacts.
+ * engine compacts, and so are Tug's own commands, which an engine reports only
+ * when it can run them.
  */
 export function isRemoteCommandClaimed(
   name: string,
   claims: ReadonlySet<EngineFeature>,
 ): boolean {
-  return claims.has("claude_slash_commands") || name === "compact";
+  return claims.has("claude_slash_commands") || name === "compact" || name.startsWith(TUG_COMMAND_PREFIX);
 }
 
 /** A recognized local command: its name plus any trailing args (`""` if none). */

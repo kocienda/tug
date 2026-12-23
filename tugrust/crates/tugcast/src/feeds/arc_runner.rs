@@ -38,6 +38,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tugcore::engine::Engine;
 use tugcore::instance::Paths;
 
 use tokio::sync::{Mutex, mpsc, watch};
@@ -1102,11 +1103,14 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         // or an arc stopped by the verb rather than by the runner. There is no
         // baseline to compare against, so nothing can be said to have moved,
         // and inventing one would reverse on the stop's own reading.
-        reading.facts.stopped_stage_moved = stop_marks.is_some_and(|marks| {
-            session.wake_turns_ended > marks.wake_turns_ended
-                || (session.turn_active && session.turn_opener == Some(TurnOpener::Wake))
-                || reading.done_count > marks.done_count
-        });
+        // Nor can a card moved to another engine be the stopped stage working
+        // on: whatever moved, the arc does not run there.
+        reading.facts.stopped_stage_moved = on_the_arcs_engine(&reading)
+            && stop_marks.is_some_and(|marks| {
+                session.wake_turns_ended > marks.wake_turns_ended
+                    || (session.turn_active && session.turn_opener == Some(TurnOpener::Wake))
+                    || reading.done_count > marks.done_count
+            });
         let action = arc_action(&reading.record, &reading.facts);
         info!(
             target: "dev::session-lifecycle",
@@ -1148,6 +1152,28 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     if reading.record.done {
         clear_wait(&arc.seat);
         state.lock().await.remove(&key);
+        return;
+    }
+
+    // **An arc runs on one engine.** A card moved off it is seated with
+    // nothing: the switch is refused while an arc runs, so this is a finished
+    // arc reopened for its re-audit after the user moved the card. A turn in
+    // flight there is the user's own, and the stop waits for its end, because
+    // a stop hands the card its model back.
+    if !on_the_arcs_engine(&reading) {
+        clear_wait(&arc.seat);
+        if reading.facts.session_idle {
+            let stage = due_stage(&reading.record);
+            finish(
+                ctx,
+                state,
+                arc,
+                &key,
+                &reading,
+                Some((stage, ArcStopReason::EngineMoved)),
+            )
+            .await;
+        }
         return;
     }
 
@@ -1473,6 +1499,35 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         // Only reachable on a stopped record, which returned above.
         ArcAction::Reverse { .. } => {}
     }
+}
+
+/// Whether the card is on the engine the arc opened on.
+fn on_the_arcs_engine(reading: &ArcReading) -> bool {
+    reading.record.engine_name() == reading.engine.as_str()
+}
+
+/// The stage an arc's record owes next, for a stop decided before anything
+/// was seated: the resume's, else the last one rotated, else the first.
+fn due_stage(record: &ArcRecord) -> ArcStage {
+    record
+        .resume
+        .or(record.dispatched)
+        .or_else(|| record.current_stage())
+        .unwrap_or(match record.kind {
+            Some(tugarc_core::ArcKind::Plain) => ArcStage::Implement,
+            _ => ArcStage::Devise,
+        })
+}
+
+/// The model a rotation names. A stage with none declared leaves a Claude
+/// card on whatever it was. Codex has no such rule to keep, so there the
+/// stage asks for the engine's default rather than inheriting the last
+/// stage's model; `default` is Tug's word, and the Codex engine translates it.
+fn rotation_model(config: &ArcConfig, engine: Engine, stage: ArcStage) -> Option<String> {
+    stage_model(config, engine, stage).or_else(|| match engine {
+        Engine::Claude => None,
+        Engine::Codex => Some("default".to_string()),
+    })
 }
 
 /// The clock over an arc whose session hands back no snapshot at all.
@@ -1838,6 +1893,8 @@ fn retain_done_count(previous: Option<usize>, current: usize, idle: bool) -> Opt
 /// call rather than fields threaded onto `ArcReading` one at a time.
 #[derive(Clone)]
 struct SessionSnapshot {
+    /// The engine the card runs on.
+    engine: Engine,
     live: bool,
     idle: bool,
     /// A turn is in flight on the seated claude session.
@@ -1902,6 +1959,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
     let entry_arc = entry_arc?;
     let reaped: bool;
     let (
+        engine,
         live,
         idle,
         turn_active,
@@ -1968,6 +2026,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
             SpawnState::Errored | SpawnState::Closed => false,
         };
         (
+            entry.engine,
             live,
             // Idle means finished, not merely between frames: a stage that
             // backgrounded a test sweep has not decided anything yet, and a
@@ -2019,6 +2078,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         context_max_of(&row.payload)
     });
     Some(SessionSnapshot {
+        engine,
         live,
         idle,
         turn_active,
@@ -2085,6 +2145,8 @@ struct ArcReading {
     /// and no snapshot, and the marks a stop leaves behind are read from it.
     wake_turns_ended: u32,
     config: ArcConfig,
+    /// The engine the card runs on, which is what a stage's model is read by.
+    engine: Engine,
     /// The open step's waiting `yield:` hand-off, which the implement stage's
     /// `where` line names ([B10]). Retired by the record when the step closes.
     latest_yield: Option<String>,
@@ -2268,7 +2330,7 @@ fn read(
         stage_seated: session.stage_seated,
         stage_session_current,
         context_tokens,
-        compact_tokens: config.compact_tokens(),
+        compact_tokens: config.compact_line(session.engine, session.context_max),
         context_share: context_share(context_tokens, session.context_max),
         yield_share: config.yield_share(),
         backstop_share: config.backstop_share(),
@@ -2332,6 +2394,7 @@ fn read(
         all_turns_ended: session.turns_ended,
         wake_turns_ended: session.wake_turns_ended,
         config,
+        engine: session.engine,
         latest_yield: declarations.latest_yield.clone(),
         audit_staleness,
     })
@@ -3251,7 +3314,11 @@ async fn rotate(
         .document(Some(document))
         .plan(plan_for_stage)
         .arc(Some(arc.name.clone()))
-        .model(stage_model(&reading.config, rotation.stage))
+        .model(rotation_model(
+            &reading.config,
+            reading.engine,
+            rotation.stage,
+        ))
         .steps(
             rotation
                 .steps
@@ -3496,7 +3563,8 @@ async fn reverse(
     .await;
     report_append(&project, &name, "arc-continue", outcome);
 
-    let model = stage_model(&reading.config, stage).unwrap_or_else(|| "default".to_string());
+    let model = stage_model(&reading.config, reading.engine, stage)
+        .unwrap_or_else(|| "default".to_string());
     if let Err(refusal) = wheel::send_model(&ctx.supervisor, &arc.session, &model).await {
         warn!(
             arc = %arc.name,
@@ -3626,7 +3694,8 @@ async fn pick_up(
     .await;
     report_append(&project, &name, "arc-continue", outcome);
 
-    let model = stage_model(&reading.config, stage).unwrap_or_else(|| "default".to_string());
+    let model = stage_model(&reading.config, reading.engine, stage)
+        .unwrap_or_else(|| "default".to_string());
     if let Err(refusal) = wheel::send_model(&ctx.supervisor, &arc.session, &model).await {
         warn!(
             arc = %arc.name,
@@ -3781,7 +3850,8 @@ async fn continue_stage(
     // The stage's model back on the card. A stop hands the card back to the
     // deck's model, so a resume that did not put the stage's model on would
     // hand the work to whatever the user was last talking to.
-    let model = stage_model(&reading.config, stage).unwrap_or_else(|| "default".to_string());
+    let model = stage_model(&reading.config, reading.engine, stage)
+        .unwrap_or_else(|| "default".to_string());
     if let Err(refusal) = wheel::send_model(&ctx.supervisor, &arc.session, &model).await {
         warn!(
             arc = %arc.name,
@@ -4177,6 +4247,7 @@ pub(crate) async fn stop_arc_for_session(
             arc: name.to_owned(),
             document: None,
             kind: None,
+            engine: None,
             plan: None,
             stages: Vec::new(),
             notes: Vec::new(),
@@ -4520,6 +4591,7 @@ Some context.
 
     fn snapshot(live: bool, idle: bool, claude: Option<&str>) -> SessionSnapshot {
         SessionSnapshot {
+            engine: Engine::default(),
             live,
             idle,
             // The seated session has run; the never-run case builds its own.
@@ -7586,6 +7658,198 @@ Some context.
         out
     }
 
+    /// An arc opened on `engine`, with a model declared for its first stage on
+    /// Claude Code and `codex` as the body of Codex's own table.
+    fn arc_opened_on(root: &Path, engine: &str, codex: &str) {
+        project_with_document(root, ".tug/arcs/demo/brief.md");
+        std::fs::write(
+            root.join(".tugtool/config.toml"),
+            format!(
+                "[tugtool.arc]\nidle_settle_secs = 0\ndevise_model = \"opus\"\n\n[tugtool.arc.codex]\n{codex}"
+            ),
+        )
+        .unwrap();
+        let paths = Paths::from_env();
+        tugarc_core::arc::append_arc_start(&paths, root, "demo", ".tug/arcs/demo/brief.md")
+            .unwrap();
+        tugarc_core::arc::append_arc_engine(&paths, root, "demo", engine).unwrap();
+    }
+
+    /// Every model a queue of frames puts the card on, in order.
+    fn models_sent(frames: &[Frame]) -> Vec<String> {
+        frames
+            .iter()
+            .filter_map(|f| serde_json::from_slice::<serde_json::Value>(&f.payload).ok())
+            .filter(|frame| frame["type"] == "model_change")
+            .map(|frame| frame["model"].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+
+    /// A stage on Codex runs on the model Codex's table names, or on Codex's
+    /// default. The Claude model declared for the same stage never reaches it.
+    #[tokio::test]
+    async fn a_codex_stage_runs_on_codexs_own_model() {
+        for (declared, sent) in [
+            ("devise_model = \"gpt-large\"\n", "gpt-large"),
+            ("", "default"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            arc_opened_on(root, "codex", declared);
+            let (ctx, entry, _register_rx) = harness(root).await;
+            entry.lock().await.engine = Engine::Codex;
+            sweep(&ctx, &Arc::new(Mutex::new(HashMap::new()))).await;
+            assert_eq!(models_sent(&queued(&entry).await), [sent]);
+        }
+    }
+
+    /// Move the harness's card and its arc onto `engine`, with a model whose
+    /// window is `window`.
+    async fn seat_on(
+        ctx: &ArcContext,
+        entry: &Arc<Mutex<super::super::agent_supervisor::LedgerEntry>>,
+        root: &Path,
+        engine: Engine,
+        window: u64,
+    ) {
+        tugarc_core::arc::append_arc_engine(&Paths::from_env(), root, "demo", engine.as_str())
+            .unwrap();
+        entry.lock().await.engine = engine;
+        // The payload each engine's `context_breakdown` leaves on the ledger.
+        // Codex names no categories.
+        let frame = serde_json::json!({ "context_max": window, "categories": [] });
+        ctx.session_ledger
+            .record_context_breakdown("claude-1", frame.to_string().as_bytes(), 0)
+            .unwrap();
+    }
+
+    /// A step boundary over the line is a compaction, and the line on Codex is
+    /// the yield share of a window too small for the token count. The same
+    /// reading on Claude Code is under its line and the stage goes on. What
+    /// the compaction left is judged against the same line.
+    #[tokio::test]
+    async fn a_codex_stage_is_compacted_at_a_boundary_by_its_own_window() {
+        for (engine, window, compacts) in [
+            (Engine::Codex, 258_400, true),
+            (Engine::Codex, 475_000, false),
+            (Engine::Claude, 200_000, false),
+        ] {
+            for (after, rotates) in [(13_793, false), (190_000, true)] {
+                let dir = tempfile::tempdir().unwrap();
+                let root = dir.path();
+                implementing_project(root, "done", "pending");
+                let (ctx, entry, _register_rx) = harness(root).await;
+                seat_on(&ctx, &entry, root, engine, window).await;
+                set_context(&entry, 190_000).await;
+                asked(&entry, 1).await;
+                let state = settling_state(root);
+
+                sweep(&ctx, &state).await;
+                assert_eq!(
+                    submitted(&entry).await == ["/compact"],
+                    compacts,
+                    "{engine:?} in {window}"
+                );
+                if !compacts {
+                    break;
+                }
+
+                set_context(&entry, after).await;
+                asked(&entry, 2).await;
+                sweep(&ctx, &state).await;
+                assert_eq!(
+                    state.lock().await[&demo_key(root)].in_flight_at.is_some(),
+                    rotates,
+                    "left at {after}"
+                );
+                assert!(
+                    submitted_asks(&entry)
+                        .await
+                        .last()
+                        .is_some_and(|ask| ask.contains("implement Step 2")),
+                    "{:?}",
+                    submitted_asks(&entry).await
+                );
+            }
+        }
+    }
+
+    /// OpenAI's refusal at a limit names no reset time. The arc stops under
+    /// the limit's own reason, records no time to resume at, and sends the
+    /// card nothing more.
+    #[tokio::test]
+    async fn a_codex_usage_limit_stops_the_arc_with_no_time_to_resume_at() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        implementing_project(root, "in progress", "pending");
+        let (ctx, entry, _register_rx) = harness(root).await;
+        seat_on(&ctx, &entry, root, Engine::Codex, 258_400).await;
+        let mut control_rx = ctx.supervisor.control_tx.subscribe();
+        asked(&entry, 1).await;
+        {
+            // The turn's end as the Codex engine writes it.
+            let refused = br#"{"type":"turn_complete","msg_id":"m","seq":1,"result":"error","is_api_error":true,"engine_error":{"kind":"usageLimitExceeded"},"usage_limit":{}}"#;
+            let mut entry = entry.lock().await;
+            entry.turn_api_error = true;
+            entry.turn_usage_limit = super::super::agent_supervisor::turn_usage_limit(refused);
+            assert!(entry.turn_usage_limit.is_some());
+        }
+        let state = settling_state(root);
+
+        sweep(&ctx, &state).await;
+        sweep(&ctx, &state).await;
+
+        let record = read_arc(&Paths::from_env(), root, "demo").unwrap();
+        assert_eq!(
+            record.stopped,
+            Some((
+                ArcStage::Implement,
+                ArcStopReason::UsageLimit.as_str().to_string()
+            ))
+        );
+        assert_eq!(record.limit.and_then(|limit| limit.resets_at), None);
+        let said = receipts(&mut control_rx);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(!said[0].contains(ARC_RECEIPT_LIMIT_PREFIX), "{said:?}");
+        assert_eq!(submitted(&entry).await, Vec::<String>::new());
+    }
+
+    /// A card that is no longer on the arc's engine is seated with nothing.
+    /// The arc stops once, says why, and resumes when the card is back.
+    #[tokio::test]
+    async fn an_arc_due_on_a_card_on_another_engine_stops_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        arc_opened_on(root, "codex", "");
+        let (ctx, entry, _register_rx) = harness(root).await;
+        let mut control_rx = ctx.supervisor.control_tx.subscribe();
+        let state = Arc::new(Mutex::new(HashMap::new()));
+
+        // A turn in flight is the user's own, and is left to end.
+        entry.lock().await.stage_turn_active(true);
+        sweep(&ctx, &state).await;
+        let read = || read_arc(&Paths::from_env(), root, "demo").unwrap();
+        assert_eq!(read().stopped, None);
+
+        entry.lock().await.stage_turn_active(false);
+        sweep(&ctx, &state).await;
+        sweep(&ctx, &state).await;
+        assert_eq!(
+            read().stopped,
+            Some((ArcStage::Devise, "engine moved".to_string()))
+        );
+        let said = receipts(&mut control_rx);
+        assert_eq!(said.len(), 1, "one receipt, got {said:?}");
+        assert!(said[0].contains("another AI engine"), "{said:?}");
+        let frames = queued(&entry).await;
+        assert!(prompt_texts(&frames).is_empty(), "no stage was seated");
+
+        entry.lock().await.engine = Engine::Codex;
+        append_arc_resume(&Paths::from_env(), root, "demo", ArcStage::Devise).unwrap();
+        sweep(&ctx, &state).await;
+        assert_eq!(prompt_texts(&queued(&entry).await).len(), 1);
+    }
+
     #[tokio::test]
     async fn a_refused_rotation_leaves_a_receipt_as_well_as_a_record() {
         // Before every stopper shared one path, a refused rotation recorded
@@ -7961,6 +8225,7 @@ Some context.
             arc: "foo".to_owned(),
             document: Some("arc/foo-brief.md".to_owned()),
             kind: None,
+            engine: None,
             plan: Some("arc/foo.md".to_owned()),
             stages,
             notes: Vec::new(),
@@ -11417,7 +11682,12 @@ Some context.
     /// session or — still over the line — rotates over it.
     #[tokio::test]
     async fn a_yield_compacts_mid_step_and_its_compact_turn_resumes_or_rotates() {
-        for (after, expected) in [(30_000_i64, "resume"), (150_000, "rotate")] {
+        for (engine, after, expected) in [
+            (Engine::Claude, 30_000_i64, "resume"),
+            (Engine::Claude, 150_000, "rotate"),
+            (Engine::Codex, 30_000, "resume"),
+            (Engine::Codex, 150_000, "rotate"),
+        ] {
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path();
             implementing_project(root, "in progress", "pending");
@@ -11435,9 +11705,7 @@ Some context.
                 .unwrap();
 
             let (ctx, entry, _register_rx) = harness(root).await;
-            ctx.session_ledger
-                .record_context_breakdown("claude-1", br#"{"context_max":200000}"#, 0)
-                .unwrap();
+            seat_on(&ctx, &entry, root, engine, 200_000).await;
             // 65% of the window: over the 60% line, under the token threshold.
             set_context(&entry, 130_000).await;
             let state = Arc::new(Mutex::new(HashMap::new()));

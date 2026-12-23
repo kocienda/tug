@@ -55,10 +55,10 @@ rest again:
 bun scripts/codex-capture.ts --only context-window
 ```
 
-That runs `initialize` and the probes named, appends their traffic to the
-capture of the installed Codex version, and replaces their verdicts in
-`summary.json`. The schema, every other probe and `LATEST` are left as they
-were. A probe that makes no model request needs no sign-in; one that does is
+That runs `initialize` and the probes named, and puts their traffic and their
+verdicts in `summary.json` in place of any the capture of the installed Codex
+version already had. The schema, every other probe and `LATEST` are left as
+they were. A probe that makes no model request needs no sign-in; one that does is
 run under the sign-in, as the recipe runs the whole capture:
 
 ```sh

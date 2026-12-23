@@ -1,6 +1,7 @@
 /**
- * tugplug-render over fixtures: a definition becomes Claude Code's `SKILL.md`,
- * and everything outside the format is refused with its file and line.
+ * tugplug-render over fixtures: a definition becomes Claude Code's `SKILL.md`
+ * and Codex's, and everything outside the format is refused with its file and
+ * line.
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import {
   type Problem,
   readEngine,
   RenderError,
+  renderCodexSkill,
   renderPlugin,
   renderSkill,
   renderText,
@@ -22,6 +24,11 @@ import {
 const ENGINE: Engine = {
   values: { "plugin-dir": "${ROOT}" },
   abilities: { read: ["Read"], write: ["Write"], search: ["Glob", "Grep"], "search-text": ["Grep"], "ask-user": ["Ask"] },
+};
+/** One tool does the work of two, which Claude Code's never does. */
+const CODEX: Engine = {
+  values: { "plugin-dir": "$DIR" },
+  abilities: { read: ["cat"], write: ["patch_it"], edit: ["patch_it"], search: ["find", "grep"], "ask-user": ["ask_it"] },
 };
 const FILE = "tugplug/skills/sample/SKILL.md";
 
@@ -61,7 +68,10 @@ function source(): string {
   const root = join(lab(), "source", "tugplug");
   put(root, "engines/claude/engine.json", JSON.stringify(ENGINE));
   put(root, "engines/claude/.claude-plugin/plugin.json", "{}");
+  put(root, "engines/codex/engine.json", JSON.stringify(CODEX));
+  put(root, "engines/codex/.codex-plugin/plugin.json", "{}");
   put(root, "skills/sample/SKILL.md", define("may: read"));
+  put(root, "doctrine/rules.md", "Look with {{tool:search}}/{{tool:read}}.\n");
   put(root, "guide.md", "Use `{{tool:read}}`.\n");
   put(root, "CLAUDE.md", "Write `{{anything}}`.\n");
   put(root, "engines/claude/hooks/run.sh", "echo '{{not-prose}}'\n");
@@ -119,11 +129,57 @@ describe("a skill's settings", () => {
   }
 });
 
+describe("a skill on Codex", () => {
+  const codex = (text: string) => {
+    const problems: Problem[] = [];
+    return { ...renderCodexSkill(FILE, text, CODEX, problems), faults: problems.map((p) => p.message) };
+  };
+
+  test("is its name and description in strict YAML, and who may start it in a file of its own", () => {
+    const { skill, policy, faults } = codex(define("may: read"));
+    expect(faults).toEqual([]);
+    expect(skill).toBe('---\nname: "sample"\ndescription: "Say \\"hi\\": then stop"\n---\n\nBody.\n');
+    expect(policy).toBe("policy:\n  allow_implicit_invocation: false\n");
+    expect(codex(define().replace(": user", ": user-or-model")).policy).toContain("allow_implicit_invocation: true");
+  });
+
+  test("hands what Codex has no setting for to Tug, in Tug's words", () => {
+    const { entry } = codex(define("may: search, edit", "must-not: ask-user, write", "stage: true", 'argument-hint: "[x]"'));
+    expect(entry).toEqual({
+      name: "sample",
+      description: 'Say "hi": then stop',
+      argumentHint: "[x]",
+      startedBy: "user",
+      stage: true,
+      may: ["search", "edit"],
+      mustNot: ["ask-user", "write"],
+    });
+    expect(codex(define()).entry).toMatchObject({ argumentHint: null, stage: false, may: [], mustNot: [] });
+  });
+
+  test("may allow one ability and refuse another that share a tool, and never the same one", () => {
+    expect(codex(define("may: edit", "must-not: write")).faults).toEqual([]);
+    expect(codex(define("may: edit", "must-not: edit")).faults).toEqual(["`edit` is both allowed and refused"]);
+  });
+});
+
 describe("placeholders", () => {
   test("take the engine's words, a pair of tools joined by a slash", () => {
     const { out, faults } = prose("{{plugin-dir}}/a with `{{tool:read}}`\n{{tool:search}}/{{tool:read}} {a} ]}}");
     expect(faults).toEqual([]);
     expect(out).toBe("${ROOT}/a with `Read`\nGlob/Grep/Read {a} ]}}");
+  });
+
+  test("a list of tools names one that serves twice once", () => {
+    expect(prose("{{tool:write}}/{{tool:edit}}/{{tool:read}} or `{{tool:edit}}`", CODEX).out).toBe("patch_it/cat or `patch_it`");
+    expect(prose("**`{{tool:edit}}`, `{{tool:write}}`, `{{tool:read}}`**", CODEX).out).toBe("**`patch_it`, `cat`**");
+  });
+
+  test("a fault inside a list of tools is still named", () => {
+    expect(prose("{{tool:read}}/{{tool:fly}}/{{tool:use-web}}").faults).toEqual([
+      "1: unknown ability in `{{tool:fly}}`",
+      "1: the engine has no tool for `{{tool:use-web}}`",
+    ]);
   });
 
   test("each fault is named on its own line", () => {
@@ -161,6 +217,7 @@ describe("the whole plugin", () => {
     expect([...files.keys()].sort()).toEqual([
       ".claude-plugin/plugin.json",
       "CLAUDE.md",
+      "doctrine/rules.md",
       "guide.md",
       "hooks/run.sh",
       "skills/sample/SKILL.md",
@@ -168,6 +225,33 @@ describe("the whole plugin", () => {
     expect(files.get("guide.md")?.bytes.toString()).toBe("Use `Read`.\n");
     expect(files.get("CLAUDE.md")?.bytes.toString()).toBe("Write `{{anything}}`.\n");
     expect(files.get("hooks/run.sh")?.bytes.toString()).toBe("echo '{{not-prose}}'\n");
+  });
+
+  test("Codex's holds the skills, the documents and prompt files in its own words, and what Tug applies", () => {
+    const files = renderPlugin(source(), "codex");
+    expect([...files.keys()].sort()).toEqual([
+      ".codex-plugin/plugin.json",
+      "doctrine/rules.md",
+      "guide.md",
+      "skills.json",
+      "skills/sample/SKILL.md",
+      "skills/sample/agents/openai.yaml",
+    ]);
+    expect(files.get("doctrine/rules.md")?.bytes.toString()).toBe("Look with find/grep/cat.\n");
+    expect(files.get("guide.md")?.bytes.toString()).toBe("Use `cat`.\n");
+    expect(JSON.parse(files.get("skills.json")!.bytes.toString())).toMatchObject([{ name: "sample", may: ["read"] }]);
+  });
+
+  test("the directory's name says which engine's is written, and one never replaces the other's", () => {
+    const root = source();
+    const at = lab();
+    writePlugin(join(at, "tugplug"), root);
+    writePlugin(join(at, "tugplug-codex"), root);
+    expect(existsSync(join(at, "tugplug/hooks/run.sh"))).toBe(true);
+    expect(existsSync(join(at, "tugplug-codex/skills.json"))).toBe(true);
+    const wrong = join(lab(), "tugplug-codex");
+    put(wrong, ".claude-plugin/plugin.json", "{}");
+    expect(() => writePlugin(wrong, root)).toThrow(/not a produced plugin/);
   });
 
   test("an engine's file may not stand in for one of the source's", () => {

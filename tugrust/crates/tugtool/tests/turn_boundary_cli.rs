@@ -234,6 +234,37 @@ fn a_stage_that_closed_a_step_this_turn_cannot_edit_again() {
     );
 }
 
+/// A Codex stage's hook is Codex's own child, with `TUG_SESSION_ID` and
+/// `TUG_ARC` in its environment as a Claude stage's has. The payload names
+/// Codex's own ids, which are never what the instance is asked about.
+#[test]
+fn a_codex_stage_that_closed_a_step_cannot_patch_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().canonicalize().unwrap();
+    let (port, requests) = fake_tugcast(Facts::OnArcClosed(1));
+    register_fake_instance(&tmp, port);
+
+    let mut cmd = hook(&tmp);
+    cmd.env("TUG_SESSION_ID", "the-thread");
+    let payload = serde_json::json!({
+        "session_id": "codex-names-its-own",
+        "tool_name": "apply_patch",
+        "tool_input": {
+            "command": "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** End Patch",
+        },
+        "cwd": tmp.to_string_lossy(),
+    });
+    let (decision, reason) = verdict(&decide(&mut cmd, payload)).expect("a decision");
+
+    assert_eq!(decision, "deny", "{reason}");
+    assert!(reason.contains("step 1 closed this turn"), "{reason}");
+    let asked = requests
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap();
+    assert_eq!(asked["op"], "turn_facts");
+    assert_eq!(asked["tug_session_id"], "the-thread");
+}
+
 #[test]
 fn and_cannot_open_the_next_step_either() {
     let tmp = tempfile::tempdir().unwrap();

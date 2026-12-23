@@ -59,6 +59,9 @@ pub(crate) struct Resolved {
     /// Whether the session is private, as the ledger says. `None` when
     /// nobody answered, or the instance predates the field: cannot tell.
     pub private: Option<bool>,
+    /// The stored name of the engine the resolved segment runs on. `None`
+    /// when nobody answered, or the instance predates the field.
+    pub engine: Option<String>,
 }
 
 impl Resolved {
@@ -75,6 +78,7 @@ impl Resolved {
             rotated: false,
             resolved: false,
             private: None,
+            engine: None,
         }
     }
 
@@ -325,5 +329,6 @@ fn ask_instance(posted: &str) -> Result<Resolved, String> {
             .unwrap_or_default(),
         resolved: true,
         private: response.get("private").and_then(|v| v.as_bool()),
+        engine: str_field("engine"),
     })
 }

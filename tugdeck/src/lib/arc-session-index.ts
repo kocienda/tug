@@ -48,6 +48,7 @@ import {
 import { sessionLineStore } from "./session-line-store";
 import {
   type ArcTrackModel,
+  arcIsRunning,
   arcTrackModelFromEntry,
 } from "./arc-track-model";
 
@@ -334,6 +335,12 @@ export function arcForSessionNow(sessionId: string | null): ArcSessionFact | nul
   const store = getChangesetAllStore();
   if (store === null) return null;
   return arcForSession(store.getSnapshot(), sessionId);
+}
+
+/** The name of the arc running on a session, or `null` when none is: a stopped
+ *  or finished arc holds nothing, and neither does one no run drives. */
+export function runningArcName(fact: ArcSessionFact | null): string | null {
+  return fact !== null && arcIsRunning(fact.arc) ? fact.name : null;
 }
 
 /**

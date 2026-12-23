@@ -1451,6 +1451,9 @@ fn resolve_session_identity(
     // author. The seated segment answers; the posted row stands in when the
     // live one cannot be read.
     let private = live_row.as_ref().map(|r| r.private).unwrap_or(row.private);
+    // **Which engine it runs on**, the seated segment's: an arc records it
+    // when it opens, and a rotation reads its stage models by it.
+    let engine = live_row.as_ref().map_or(&row.engine, |r| &r.engine);
     Ok(serde_json::json!({
         "status": "ok",
         "session_id": live,
@@ -1469,6 +1472,7 @@ fn resolve_session_identity(
         // before: attempt, and warn.
         "project_dir": row.project_dir,
         "private": private,
+        "engine": engine,
     }))
 }
 
@@ -2952,6 +2956,19 @@ mod tests {
         l.set_session_private("seg-new", true).unwrap();
         let answer = resolve_session_identity(&l, "seg-old").expect("resolves");
         assert_eq!(answer["private"], true, "the seated segment answers");
+    }
+
+    /// The engine is the seated segment's, so a card that has moved answers
+    /// for where it is now however old the id that asked.
+    #[test]
+    fn resolve_answers_the_engine_the_seated_segment_runs_on() {
+        let l = rotated_ledger();
+        let answer = resolve_session_identity(&l, "seg-old").expect("resolves");
+        assert_eq!(answer["engine"], "claude");
+        let codex = tugcore::engine::Engine::parse("codex").unwrap();
+        l.set_engine("seg-new", codex).unwrap();
+        let answer = resolve_session_identity(&l, "seg-old").expect("resolves");
+        assert_eq!(answer["engine"], "codex");
     }
 
     /// The two refusals are different sentences on purpose: one sends the

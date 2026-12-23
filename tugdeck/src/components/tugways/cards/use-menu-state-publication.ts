@@ -27,7 +27,7 @@ import type { TurnEntry } from "@/lib/code-session-store/types";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
 import type { ShadeViewController } from "@/lib/shade-view-controller";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
-import { arcForSessionNow } from "@/lib/arc-session-index";
+import { arcForSessionNow, runningArcName } from "@/lib/arc-session-index";
 import { getChangesetAllStore } from "@/lib/changeset-all-store";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { sessionNameStore } from "@/lib/session-name-store";
@@ -44,7 +44,7 @@ import { knownModelRows, resolveModelLabel } from "@/lib/model-label";
 import { formatEffortLabel, resolveEffortDisplay } from "@/lib/effort";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
-import { engineReadiness, unavailableEngines } from "@/lib/engine-readiness";
+import { engineReadiness, heldByArc, unavailableEngines } from "@/lib/engine-readiness";
 import { openaiAuthStore } from "@/lib/openai-auth-store";
 
 /** The transcript facts the menu cares about, derived per reference. */
@@ -85,6 +85,7 @@ export function useMenuStatePublication(
         getTugbankClient()?.get(engineDomain(PERMISSION_MODE_DOMAIN, metadata.engine), cardId),
       );
       const shadeView = shadeViewController.getSnapshot();
+      const arc = arcForSessionNow(snap.tugSessionId);
       const mode = resolvePermissionMode(metadata.permissionMode, persisted);
       const catalog = readModelCatalog(metadata.engine);
       const effortDisplay = resolveEffortDisplay(
@@ -135,12 +136,16 @@ export function useMenuStatePublication(
         })(),
         // The session is working on an arc: the same lookup the arc shade and
         // the ARC cell read.
-        hasArc: arcForSessionNow(snap.tugSessionId) !== null,
+        hasArc: arc !== null,
         engine: metadata.engine,
         // The words the card's engine control shows under each engine that
         // cannot be chosen. No installed version is read here.
         engineUnavailable: unavailableEngines(
-          engineReadiness({ claudeInstalled: null, openai: openaiAuthStore.getSnapshot() }),
+          heldByArc(
+            engineReadiness({ claudeInstalled: null, openai: openaiAuthStore.getSnapshot() }),
+            metadata.engine,
+            runningArcName(arc),
+          ),
           "short",
         ),
         ...cachedFacts,

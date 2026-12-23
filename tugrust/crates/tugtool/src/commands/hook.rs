@@ -63,6 +63,11 @@ pub enum HookCommands {
     /// `tugtool test run`, allowing the line when it is runners alone; says
     /// nothing otherwise.
     PreToolUse,
+    /// Say whether the hook approves a command on Claude Code: read
+    /// `{"command", "cwd"}` from stdin and print `allow`, or nothing. A Codex
+    /// session asks this of an approval request, because Codex asks about a
+    /// command its own hook allowed. Records nothing and asks no instance.
+    Approves,
 }
 
 pub fn run_hook(command: HookCommands) -> Result<(), AppError> {
@@ -80,7 +85,10 @@ pub fn run_hook(command: HookCommands) -> Result<(), AppError> {
             // arc, so an ordinary session pays no round trip.
             let answer = std::cell::OnceCell::new();
             let ask = || answer.get_or_init(ask_turn);
-            let decision = pre_tool_use_with(&payload, || turn_facts_of(ask()));
+            let decision = std::env::var_os(TURN_LIMITS_ENV)
+                .and_then(|path| TurnLimits::read(Path::new(&path)))
+                .and_then(|limits| limits.refusal(&payload))
+                .or_else(|| pre_tool_use_with(&payload, || turn_facts_of(ask())));
             record_bash_call(&payload, decision.as_ref());
             let context = additional_context().or_else(|| {
                 let arc = std::env::var("TUG_ARC")
@@ -92,6 +100,104 @@ pub fn run_hook(command: HookCommands) -> Result<(), AppError> {
                 println!("{answer}");
             }
             Ok(())
+        }
+        HookCommands::Approves => {
+            let mut raw = String::new();
+            if std::io::stdin().read_to_string(&mut raw).is_ok()
+                && let Ok(asked) = serde_json::from_str::<Value>(&raw)
+                && let Some(command) = asked.get("command").and_then(Value::as_str)
+                && approves(command, asked.get("cwd").and_then(Value::as_str))
+            {
+                println!("allow");
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Whether the hook approves `command` on Claude Code, for a Codex session
+/// to answer an approval request by: a line `tugtool` opens, and a line of
+/// runners. Codex runs the line as the hook rewrote it, so the wrap is taken
+/// off first ([`unwrapped`]) and the line is judged as it was written.
+///
+/// One answer is stricter than Claude Code's. There a line opening with
+/// `grep`, `ls` or `find` is approved whatever follows; on Codex a read is
+/// the engine's to judge by what the whole line does
+/// (`tugcode/src/codex/access.ts`), so no such line is approved here.
+pub(crate) fn approves(command: &str, cwd: Option<&str>) -> bool {
+    let Some(command) = unwrapped(command, &shell_word(&hook_binary())) else {
+        return false;
+    };
+    let command = command.as_str();
+    let first = command.split_whitespace().next().unwrap_or("");
+    if first == shell_word(&hook_binary()) {
+        return true;
+    }
+    if first != "tugtool" && APPROVED_BASH.contains(&first) {
+        return false;
+    }
+    let payload = serde_json::json!({
+        "tool_name": "Bash",
+        "tool_input": { "command": command },
+        "cwd": cwd,
+    });
+    match pre_tool_use_with(&payload, || TurnFacts::Open) {
+        Some(Decision::Allow(_) | Decision::AllowRewrite(..)) => true,
+        Some(Decision::Deny(_)) => false,
+        Some(Decision::Rewrite(_)) | None => runner_line_allowed(command, &runners::for_cwd(cwd)),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// What the running skill must not do
+// ---------------------------------------------------------------------------
+
+/// Where a Codex session keeps the limits of the turn it is running. Claude
+/// Code takes a skill's tools away itself; Codex has nothing that does, so
+/// tugcode writes the limits here while the turn runs and this hook refuses
+/// what they name.
+const TURN_LIMITS_ENV: &str = "TUG_CODEX_TURN_LIMITS";
+
+/// What the skill a turn was opened with must not do, in Tug's own words.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TurnLimits {
+    skill: String,
+    must_not: Vec<String>,
+}
+
+impl TurnLimits {
+    /// The limits in force, or `None`: a turn no skill opened has no file.
+    fn read(path: &Path) -> Option<Self> {
+        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    }
+
+    /// The refusal of a call these limits name, or `None`. A patch is refused
+    /// whole when any file of it is: a patch applies whole or not at all.
+    pub(crate) fn refusal(&self, payload: &Value) -> Option<Decision> {
+        let forbids = |ability: &str| self.must_not.iter().any(|named| named == ability);
+        let skill = &self.skill;
+        match payload.get("tool_name")?.as_str()? {
+            "Bash" if forbids("run-commands") => Some(Decision::Deny(format!(
+                "`{skill}` may not run commands, so this one was not run."
+            ))),
+            CODEX_PATCH_TOOL => patch_as_write_calls(payload).iter().find_map(|call| {
+                let path = call.pointer("/tool_input/file_path")?.as_str()?;
+                let adds = call.get("tool_name")?.as_str()? == "Write";
+                let reason = match (adds, forbids("write"), forbids("edit")) {
+                    (true, true, _) => format!("`{skill}` may not write new files"),
+                    (false, true, true) => format!("`{skill}` may not change files"),
+                    (false, false, true) => format!(
+                        "`{skill}` may not edit a file in place. To revise one it wrote, give \
+                         the whole file with `*** Add File:`, which replaces it"
+                    ),
+                    _ => return None,
+                };
+                Some(Decision::Deny(format!(
+                    "{reason}. The patch to `{path}` was not applied."
+                )))
+            }),
+            _ => None,
         }
     }
 }
@@ -894,6 +1000,48 @@ pub(crate) fn runner_line_allowed(command: &str, runners: &[RunnerSpec]) -> bool
         }
     }
     any
+}
+
+/// The line with every wrap [`rewrite_command`] put in it taken out: each
+/// `<tugtool> test run … -- `, `tugtool` being the word the wrap opens with.
+/// `None` when a wrap holds what `rewrite_command` never writes there, an
+/// operator or a redirect outside quotes, or has no `--` to end it.
+fn unwrapped(command: &str, tugtool: &str) -> Option<String> {
+    let opening = format!("{tugtool} test run ");
+    let mut out = String::new();
+    let mut rest = command;
+    while let Some(at) = rest.find(&opening) {
+        let flags = &rest[at + opening.len()..];
+        out.push_str(&rest[..at]);
+        rest = &flags[wrap_flags_end(flags)?..];
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
+/// Where a wrap's flags end: just past the first `-- ` that is a word of its
+/// own outside quotes. A declared row's pattern is quoted text that may hold
+/// `<`, `|` or ` -- ` itself.
+fn wrap_flags_end(flags: &str) -> Option<usize> {
+    let bytes = flags.as_bytes();
+    let mut quoted = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\'' => quoted = !quoted,
+            _ if quoted => {}
+            b'\\' => i += 1,
+            b'-' if bytes[i..].starts_with(b"-- ") && (i == 0 || bytes[i - 1] == b' ') => {
+                return Some(i + 3);
+            }
+            b'<' | b'>' | b'|' | b'&' | b';' | b'(' | b')' | b'`' | b'$' | b'"' | b'\n' => {
+                return None;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// The rewrite for a Bash call — its runners wrapped — or `None` when the
@@ -2684,6 +2832,146 @@ mod tests {
             json!({ "command": "*** Begin Patch\n*** Add File: /elsewhere/x.txt\n+x\n*** End Patch" }),
         );
         assert_eq!(pre_tool_use_after_closing(&scratch, 4), None);
+    }
+
+    #[test]
+    fn a_command_is_approved_for_codex_where_the_hook_approves_it() {
+        for command in [
+            "tugtool arc status",
+            "tugtool arc commit demo --message x --json <<'EOF'\n{\"summary\":\"y\"}\nEOF",
+            "cd /proj && cargo nextest run -p tugtool 2>&1 | tail -3",
+        ] {
+            assert!(approves(command, Some("/proj")), "{command}");
+        }
+        for command in [
+            "mkdir made",
+            "cargo test && rm -rf made",
+            "cargo test > out.txt",
+            "git commit -m x",
+        ] {
+            assert!(!approves(command, Some("/proj")), "{command}");
+        }
+    }
+
+    #[test]
+    fn a_line_the_hook_rewrote_is_approved_as_the_line_it_was() {
+        let project = project_declaring(
+            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"lines\"\nitem = '^(?P<status>PASS|FAIL): (?P<name>\\S+)'\n",
+        );
+        let cwd = project.path().to_str().unwrap();
+        for (command, approved) in [
+            ("make check", true),
+            ("cd sub && make check 2>&1 | tail -3", true),
+            (
+                "cd sub && tugtool file probe --patch p.diff -- cargo test",
+                true,
+            ),
+            ("cargo test && rm -rf made", false),
+            ("cargo test; git push", false),
+            ("cargo test > out.txt", false),
+        ] {
+            let Some(Decision::AllowRewrite(_, input) | Decision::Rewrite(input)) =
+                pre_tool_use(&bash_in(command, cwd))
+            else {
+                panic!("{command} was not wrapped");
+            };
+            let wrapped = input["command"].as_str().unwrap();
+            assert_ne!(wrapped, command);
+            assert_eq!(approves(wrapped, Some(cwd)), approved, "{wrapped}");
+        }
+        for command in [
+            "cargo nextest run -p tugtool",
+            "cd /proj && cargo test 2>&1 | tail -3",
+        ] {
+            let Some(Decision::AllowRewrite(_, input)) = pre_tool_use(&bash(command)) else {
+                panic!("{command} was not allowed and wrapped");
+            };
+            let wrapped = input["command"].as_str().unwrap();
+            assert_ne!(wrapped, command);
+            assert!(approves(wrapped, Some("/proj")), "{wrapped}");
+        }
+    }
+
+    #[test]
+    fn a_read_is_left_to_the_engine_to_judge() {
+        for command in ["find . -name x -delete", "ls -la", "grep -r x ."] {
+            assert!(matches!(
+                pre_tool_use(&bash(command)),
+                Some(Decision::Allow(_))
+            ));
+            assert!(!approves(command, Some("/proj")), "{command}");
+        }
+    }
+
+    #[test]
+    fn only_a_wrap_the_hook_could_have_written_is_taken_off() {
+        for (line, was) in [
+            (
+                "tt test run --item 'a -- <b>|c' -- make x | tail -3",
+                Some("make x | tail -3"),
+            ),
+            ("tt test run --label 'it'\\''s' -- make x", Some("make x")),
+            (
+                "cd a && tt test run --suite a -- x && tt test run --suite b -- y",
+                Some("cd a && x && y"),
+            ),
+            ("tt test run --suite a > out.txt -- make x", None),
+            ("tt test run --suite a; rm -rf made -- make x", None),
+            ("tt test run --suite a", None),
+            ("tt arc status", Some("tt arc status")),
+        ] {
+            assert_eq!(unwrapped(line, "tt").as_deref(), was, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_skills_must_not_is_refused_and_nothing_else_is() {
+        let limits = |must_not: &[&str]| TurnLimits {
+            skill: "tugplug:brief".to_string(),
+            must_not: must_not.iter().map(|s| s.to_string()).collect(),
+        };
+        let patch = |section: &str| {
+            codex_input(
+                CODEX_PATCH_TOOL,
+                json!({ "command": format!("*** Begin Patch\n*** {section}\n*** End Patch") }),
+            )
+        };
+        let refused = |must_not: &[&str], call: &Value| match limits(must_not).refusal(call) {
+            Some(Decision::Deny(reason)) => {
+                assert!(reason.contains("tugplug:brief"), "{reason}");
+                true
+            }
+            None => false,
+            other => panic!("expected a refusal or nothing, got {other:?}"),
+        };
+        let add = patch("Add File: a.txt\n+a");
+        let update = patch("Update File: a.txt\n@@\n-a\n+b");
+        let delete = patch("Delete File: a.txt");
+        let mixed = patch("Add File: a.txt\n+a\n*** Update File: b.txt\n@@\n-a\n+b");
+        let shell = codex_input("Bash", json!({ "command": "mkdir made" }));
+
+        for (must_not, add_no, change_no, shell_no) in [
+            (&["start-subagent", "edit"][..], false, true, false),
+            (
+                &["start-subagent", "write", "ask-user"][..],
+                true,
+                false,
+                false,
+            ),
+            (&["edit", "write"][..], true, true, false),
+            (&["run-commands"][..], false, false, true),
+            (&["start-subagent", "ask-user"][..], false, false, false),
+        ] {
+            assert_eq!(refused(must_not, &add), add_no, "{must_not:?} add");
+            assert_eq!(refused(must_not, &update), change_no, "{must_not:?} update");
+            assert_eq!(refused(must_not, &delete), change_no, "{must_not:?} delete");
+            assert_eq!(
+                refused(must_not, &mixed),
+                add_no || change_no,
+                "{must_not:?} mixed"
+            );
+            assert_eq!(refused(must_not, &shell), shell_no, "{must_not:?} shell");
+        }
     }
 
     #[test]

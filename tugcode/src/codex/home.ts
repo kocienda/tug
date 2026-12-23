@@ -106,6 +106,11 @@ export function codexConfigToml(trust: HookTrust | null = null): string {
     "[shell_environment_policy]",
     `exclude = ["${CODEX_TOKEN_ENV}"]`,
     "",
+    // On the ChatGPT plan OpenAI refuses a sub-agent's request, and the turn
+    // that started it fails with it. No skill of Tug's may start one either.
+    "[agents]",
+    "enabled = false",
+    "",
   ];
   // Codex runs a hook only once its content hash is trusted. Tug wrote the
   // hook, so Tug trusts it, here and in no other place.
@@ -185,6 +190,18 @@ export function codexHooksJson(tugtool: string): string {
   )}\n`;
 }
 
+/**
+ * The bytes of `rules/tug.rules`: `tugtool` runs unasked, by its bare name
+ * and by each path it is known at, as the hook approves it on Claude Code.
+ * Codex reads a rule only for a command alone on its line; the engine answers
+ * for the rest (`access.ts`).
+ */
+export function codexRules(paths: readonly string[]): string {
+  return [...new Set(["tugtool", ...paths])]
+    .map((name) => `prefix_rule(pattern=[${JSON.stringify(name)}], decision="allow")\n`)
+    .join("");
+}
+
 function executable(path: string): boolean {
   if (!isAbsolute(path)) return false;
   try {
@@ -193,6 +210,11 @@ function executable(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The `tugtool` of the bundle a plugin directory is in: `Contents/Resources/tugplug` to `Contents/MacOS`. */
+export function bundledTugtool(pluginDir: string): string {
+  return join(dirname(dirname(resolve(pluginDir))), "MacOS", "tugtool");
 }
 
 /**
@@ -211,7 +233,7 @@ export function resolveTugtool(
   const onPath = which("tugtool");
   if (onPath !== null) candidates.push(onPath);
   if (pluginDir.length > 0) {
-    candidates.push(join(dirname(dirname(resolve(pluginDir))), "MacOS", "tugtool"));
+    candidates.push(bundledTugtool(pluginDir));
   }
   const bundle = env.TUG_BUNDLE_PATH;
   if (bundle !== undefined && bundle.length > 0) {
@@ -392,10 +414,14 @@ export interface CodexHome {
  * this exact hook. Whether that record still stands is the caller's to
  * settle with Codex ({@link trustVouched}); a home is never written without the
  * hook, because a Codex session never runs without it.
+ *
+ * `bundled` is the `tugtool` the skills name by its full path, where that is
+ * another than the hook's.
  */
-export function ensureCodexHome(places: CodexPlaces, tugtool: string): CodexHome {
+export function ensureCodexHome(places: CodexPlaces, tugtool: string, bundled: string = tugtool): CodexHome {
   const { home } = places;
-  mkdirSync(home, { recursive: true });
+  mkdirSync(join(home, "rules"), { recursive: true });
+  writeIfChanged(join(home, "rules", "tug.rules"), codexRules([tugtool, bundled]));
   linkThreads(places);
   const hookDefinition = codexHooksJson(tugtool);
   const recorded = readHookTrust(home, hookDefinition);

@@ -201,6 +201,7 @@ fn main() -> ExitCode {
         Some(Commands::Hook(cmd)) => {
             let command = match &cmd {
                 commands::HookCommands::PreToolUse => "hook pre-tool-use",
+                commands::HookCommands::Approves => "hook approves",
             };
             changes::finish(command, json, commands::run_hook(cmd))
         }

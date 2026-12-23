@@ -44,7 +44,7 @@ use std::time::Duration;
 
 mod common;
 
-use common::{TestTugcast, TestWs, fresh_session_id};
+use common::{TestTugcast, TestWs, developer_credential_file, fresh_session_id};
 
 /// How long a running turn may stream nothing before the test gives up on it.
 /// A live turn sends a frame every few seconds; a session that died sends
@@ -166,14 +166,6 @@ impl Scratch {
         let pairs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         TestTugcast::spawn_with_env(&checkout_root(), self.bank.clone(), None, &pairs).await
     }
-}
-
-/// The developer's ChatGPT sign-in: the record in Tug's own data directory,
-/// resolved before this run points `TUG_DATA_DIR` at its scratch dir.
-fn developer_credential_file() -> PathBuf {
-    tugcore::instance::base_data_dir()
-        .join("openai")
-        .join(tugopenai::store::CREDENTIAL_FILE_NAME)
 }
 
 /// The one card the line lives on.

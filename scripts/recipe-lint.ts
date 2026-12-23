@@ -59,12 +59,15 @@ export const LONG_RECIPES = [
   "lint-rust",
   "ci",
   "ci-full",
+  "tugplug-lint",
 ];
 
 /** Listed recipes that report nothing, each with the reason it may. */
 export const EXEMPT: Record<string, string> = {
   release:
     "an interactive wizard: its wall time is the user answering its questions, and the long work it runs (`just lint`, `just bless`) is those recipes' to report",
+  "tugplug-lint":
+    "runs in under a second: a call's recorded time includes its wait behind the other calls sent with it, and this lint is usually sent beside slower suites",
 };
 
 /** A line that reports with a unit, in a recipe body or a script it runs. */

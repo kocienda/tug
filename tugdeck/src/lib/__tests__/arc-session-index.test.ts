@@ -21,6 +21,7 @@ import {
   buildArcSessionIndex,
   arcForSession,
   arcSessionIndex,
+  runningArcName,
 } from "../arc-session-index";
 import { cardSessionBindingStore } from "../card-session-binding-store";
 import { sessionLineStore } from "../session-line-store";
@@ -231,6 +232,18 @@ describe("arcForSession", () => {
   test("answers the arc for a bound session", () => {
     const bound = GOLDEN_ARC.bound_session!;
     expect(arcForSession(DATA, bound)!.name).toBe(GOLDEN_ARC.display_name);
+  });
+});
+
+describe("runningArcName", () => {
+  test("names the arc only while a run drives it", () => {
+    const fact = arcForSession(DATA, GOLDEN_ARC.bound_session!)!;
+    const under = (arc: typeof fact.arc) => runningArcName({ ...fact, arc });
+    expect(under({ stage: "implement" })).toBe(fact.name);
+    expect(under({ stage: "implement", stopped: "stopped by user" })).toBeNull();
+    expect(under({ stage: "audit", done: true })).toBeNull();
+    expect(under(null)).toBeNull();
+    expect(runningArcName(null)).toBeNull();
   });
 });
 

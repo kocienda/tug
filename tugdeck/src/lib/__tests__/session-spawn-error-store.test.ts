@@ -90,6 +90,11 @@ describe("spawnErrorMessage", () => {
     );
   });
 
+  it("says what holds a refused engine switch", () => {
+    expect(spawnErrorMessage("switch_on_arc")).toContain("An arc is running on this card");
+    expect(spawnErrorMessage("switch_mid_turn")).toContain("A turn is still running");
+  });
+
   it("falls back to a generic message for unknown codes", () => {
     expect(spawnErrorMessage("some_future_reason")).toBe(
       "The session could not be started.",

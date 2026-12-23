@@ -37,6 +37,15 @@ impl Engine {
         }
     }
 
+    /// What Tug calls the engine where a person reads its name. The deck's
+    /// `ENGINES` holds the same words, pinned by `engine_lists_are_mirrored`.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Engine::Claude => "Claude Code",
+            Engine::Codex => "OpenAI Codex",
+        }
+    }
+
     /// The engine a stored name names, or [`UnknownEngine`] for a name this
     /// build does not know. Exact: no case folding and no trimming, because
     /// the names are written by Tug and never typed.
@@ -47,6 +56,12 @@ impl Engine {
             .find(|engine| engine.as_str() == name)
             .ok_or_else(|| UnknownEngine(name.to_string()))
     }
+}
+
+/// [`Engine::display_name`] for a stored name, or the name itself when this
+/// build does not know the engine.
+pub fn display_name_of(name: &str) -> &str {
+    Engine::parse(name).map_or(name, |engine| engine.display_name())
 }
 
 impl fmt::Display for Engine {
@@ -165,6 +180,14 @@ mod tests {
             .filter_map(|(name, line)| Some((name, quoted_after(line, "displayName: ")?)))
             .collect();
         let menu = read("tugapp/Sources/MenuBarBuilder.swift");
+        let own_rows: Vec<(&str, &str)> = Engine::ALL
+            .iter()
+            .map(|engine| (engine.as_str(), engine.display_name()))
+            .collect();
+        assert_eq!(
+            deck_rows, own_rows,
+            "tugdeck's engine names have drifted from Engine::display_name"
+        );
         let menu_rows: Vec<(&str, &str)> = menu
             .split_once("static let sessionEngines: [(name: String, title: String)] = [\n")
             .and_then(|(_, rest)| rest.split_once("\n    ]\n"))

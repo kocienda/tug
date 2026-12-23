@@ -164,7 +164,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Review.** The second stage of a *planned arc*: a session that did not write the *plan* reads it against a rubric and the project's own rules, fixes the plan, and stamps it. If a decision is yours it stops the arc and asks in writing.
 
-**Rotation.** The *wheel*'s act of retiring the Claude session seated under a card and seating a fresh one, on a chosen model and opening prompt, while the card, its transcript, its *callsign* and its place on the deck stay put. A rotation happens only at the settled end of a turn. The transcript labels a rotated turn **Wheel** with its own divider.
+**Rotation.** The *wheel*'s act of retiring the session seated under a card and seating a fresh one, on a chosen model and opening prompt, while the card, its transcript, its *callsign* and its place on the deck stay put. A rotation happens only at the settled end of a turn. The transcript labels a rotated turn **Wheel** with its own divider.
 
 **Round.** One commit on an arc's worktree plus one line in the *arc log* saying what was asked and what landed. `tugtool arc commit <name>` makes one.
 

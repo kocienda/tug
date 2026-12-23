@@ -72,7 +72,8 @@ describe("the Codex home", () => {
     expect(readFileSync(config, "utf8")).toBe(first);
     expect(statSync(config).mtimeMs).toBe(old.getTime());
     // Nothing but the files and the link: a write leaves no temporary file behind.
-    expect(readdirSync(home).sort()).toEqual(["config.toml", "hooks.json", "sessions"]);
+    expect(readdirSync(home).sort()).toEqual(["config.toml", "hooks.json", "rules", "sessions"]);
+    expect(readdirSync(join(home, "rules"))).toEqual(["tug.rules"]);
   });
 
   test("puts back a config somebody changed", () => {
@@ -94,6 +95,16 @@ describe("the Codex home", () => {
     expect(config).toContain("requires_openai_auth = false");
     expect(config).toContain("supports_websockets = false");
     expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN"]\n');
+  });
+
+  test("takes the sub-agent tools away, and lets tugtool run by its name and its bundle's path", () => {
+    expect(codexConfigToml()).toContain("[agents]\nenabled = false\n");
+    const { home } = ensureCodexHome(codexPlaces(root), "/usr/local/bin/tugtool", "/My Apps/Tug.app/Contents/MacOS/tugtool");
+    expect(readFileSync(join(home, "rules", "tug.rules"), "utf8")).toBe(
+      'prefix_rule(pattern=["tugtool"], decision="allow")\n' +
+        'prefix_rule(pattern=["/usr/local/bin/tugtool"], decision="allow")\n' +
+        'prefix_rule(pattern=["/My Apps/Tug.app/Contents/MacOS/tugtool"], decision="allow")\n',
+    );
   });
 
   test("a plan's Codex asks tugtool for its token, again before the one in hand can expire", () => {
@@ -191,10 +202,10 @@ describe("the Codex home", () => {
 describe("Tug's modes on Codex", () => {
   test("each mode is its row of the three settings", () => {
     expect(CODEX_MODES).toEqual({
-      default: { approvalPolicy: "untrusted", sandbox: "workspace-write", approvalsReviewer: "user" },
-      acceptEdits: { approvalPolicy: "on-request", sandbox: "workspace-write", approvalsReviewer: "user" },
+      default: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
+      acceptEdits: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       plan: { approvalPolicy: "on-request", sandbox: "read-only", approvalsReviewer: "user" },
-      auto: { approvalPolicy: "on-request", sandbox: "workspace-write", approvalsReviewer: "auto_review" },
+      auto: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       bypassPermissions: { approvalPolicy: "never", sandbox: "danger-full-access", approvalsReviewer: "user" },
     });
   });
@@ -236,6 +247,16 @@ describe("Tug's hook in the Codex home", () => {
       hooksListAnswer(transport.requests("initialize").length > 1 ? "trusted" : "untrusted"),
     );
     return transport;
+  }
+
+  /**
+   * How many processes read the hook before the thread opened: one when it
+   * was trusted, two when the trust had first to be written. The process the
+   * new thread is then handed to is not one of them.
+   */
+  function processesBeforeThread(transport: ScriptedTransport): number {
+    const opened = transport.sent.findIndex((msg) => msg.method === "thread/start");
+    return transport.sent.slice(0, opened).filter((msg) => msg.method === "initialize").length;
   }
 
   /** A Codex of another version: the recorded handshake under a different user agent. */
@@ -329,8 +350,7 @@ describe("Tug's hook in the Codex home", () => {
       `[hooks.state.${JSON.stringify(RECORDED_HOOK.key)}]\ntrusted_hash = ${JSON.stringify(RECORDED_HOOK.currentHash)}\n`,
     );
     // The process that read the untrusted hook is replaced before the thread opens.
-    expect(transport.closedWith).not.toBeNull();
-    expect(transport.requests("initialize")).toHaveLength(2);
+    expect(processesBeforeThread(transport)).toBe(2);
     expect(transport.requests("thread/start")).toHaveLength(1);
     expect(engine).toBeDefined();
   });
@@ -344,8 +364,7 @@ describe("Tug's hook in the Codex home", () => {
       transport: codexThatLearnsTrust(),
     });
     expect(again.transport.requests("hooks/list")).toHaveLength(0);
-    expect(again.transport.requests("initialize")).toHaveLength(1);
-    expect(again.transport.closedWith).toBeNull();
+    expect(processesBeforeThread(again.transport)).toBe(1);
     expect(readFileSync(join(root, "home", "config.toml"), "utf8")).toContain("trusted_hash");
   });
 
@@ -356,8 +375,7 @@ describe("Tug's hook in the Codex home", () => {
       transport: scriptedWithHooks(hooksListAnswer("trusted")),
     });
     expect(transport.requests("hooks/list")).toHaveLength(1);
-    expect(transport.requests("initialize")).toHaveLength(1);
-    expect(transport.closedWith).toBeNull();
+    expect(processesBeforeThread(transport)).toBe(1);
   });
 
   test("a different tugtool is trusted afresh", async () => {
@@ -423,7 +441,7 @@ describe("Tug's hook in the Codex home", () => {
     );
     await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: upgraded });
     expect(upgraded.requests("hooks/list")).toHaveLength(2);
-    expect(upgraded.requests("initialize")).toHaveLength(2);
+    expect(processesBeforeThread(upgraded)).toBe(2);
     expect(readFileSync(join(root, "home", "config.toml"), "utf8")).toContain('trusted_hash = "sha256:rehashed"');
     expect(readHookTrust(join(root, "home"), codexHooksJson(TUGTOOL))).toMatchObject({
       codexVersion: "0.180.0",

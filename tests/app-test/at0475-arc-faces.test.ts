@@ -237,12 +237,19 @@ describe.skipIf(!SHOULD_RUN)("AT0475: the arc's faces", () => {
         // housekeeping verbs, then the transport holding the trailing edge —
         // `Resume`, since this arc is stopped. The transport stands on every
         // surface that shows an arc, and this footer is one of them.
-        const footVerbs = await app.body("A").evalJS<string[]>(
-          `Array.from(document.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb"]')).map((b) => (b.textContent ?? "").trim())`,
+        // The transport alone wears its word; every verb before it is a glyph
+        // that names itself in its bubble and its label ([D241]).
+        const footVerbs = await app.body("A").evalJS<{ kind: string; word: string; label: string }[]>(
+          `Array.from(document.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb"]')).map((b) => ({
+             kind: b.getAttribute("data-verb") ?? "",
+             word: (b.textContent ?? "").trim(),
+             label: b.getAttribute("aria-label") ?? "",
+           }))`,
         );
-        note("at0475 foot verbs", footVerbs.join(", "));
-        expect(footVerbs[0]).toBe("Changes");
-        expect(footVerbs.at(-1)).toBe("Resume");
+        note("at0475 foot verbs", JSON.stringify(footVerbs));
+        expect(footVerbs[0]).toMatchObject({ kind: "changes", word: "" });
+        expect(footVerbs[0]?.label).toStartWith(`Show arc ${ARC_NAME} in Changes`);
+        expect(footVerbs.at(-1)).toMatchObject({ kind: "resume", word: "Resume" });
 
         // The stop says where it got to, which is what a resume needs and what
         // a cleared field would have thrown away. The cell's sentence carries

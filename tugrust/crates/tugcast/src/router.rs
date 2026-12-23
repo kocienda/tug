@@ -1873,6 +1873,10 @@ async fn intercept_session_control(
             detail: "switch_mid_turn",
             login: None,
         },
+        ControlOutcome::Error(ControlError::SwitchOnArc) => ControlIntercept::HandledError {
+            detail: "switch_on_arc",
+            login: None,
+        },
     }
 }
 

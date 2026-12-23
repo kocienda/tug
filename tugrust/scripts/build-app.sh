@@ -158,10 +158,10 @@ cp "$TUGCODE_DIR/target/release/tugexec" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugcode" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugembed" "$STAGING_APP/Contents/MacOS/"
 
-# Step 6: Produce tugplug in Contents/Resources/
-echo "==> Producing tugplug in Contents/Resources/"
+# Step 6: Produce each engine's plugin in Contents/Resources/
+echo "==> Producing tugplug and tugplug-codex in Contents/Resources/"
 mkdir -p "$STAGING_APP/Contents/Resources"
-bash "$SCRIPT_DIR/render-tugplug.sh" "$STAGING_APP/Contents/Resources/tugplug"
+bash "$SCRIPT_DIR/render-tugplug.sh" "$STAGING_APP/Contents/Resources"
 
 # Step 6b: Bundle a self-contained tmux (built from source) + its terminfo.
 # Eliminates the "tmux Required" preflight on machines without Homebrew tmux.

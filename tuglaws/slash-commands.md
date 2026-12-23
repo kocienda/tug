@@ -137,6 +137,16 @@ receives Tug's name unchanged. That is a convenience and not the reason for the
 spelling: an engine that starts a skill some other way is sent its own form by its
 adapter, at the point of sending, and nothing upstream of the adapter changes.
 
+Codex is such an engine. It reads no command out of a message, so
+`tugcode/src/codex/skills.ts` turns a message opening with `/tugplug:<name>` into
+Codex's `skill` input item followed by the arguments. The journal keeps the message
+as it was sent, and the deck lifts the command back into its chip when that history
+is replayed. The skills are the app's own folder, `tugplug-codex`, which the engine
+registers at the start of each session and reports as the session's commands, all
+ten of them; the popup leaves out the stage skills as it does on Claude Code, and
+lists Tug's commands on every engine that reports them. A command sent while a turn
+runs waits for the turn to end, because it opens a turn of its own.
+
 ## Catalog sources {#catalog-sources}
 
 The client learns which commands exist from two wire sources, both produced by
@@ -326,8 +336,8 @@ the output path: command results come back as `<local-command-stdout>` scaffoldi
 `tugplug/skills/<name>/SKILL.md`, in Tug's own form, whose settings and
 placeholders are in
 [tugplug/CLAUDE.md](../tugplug/CLAUDE.md#the-source-and-the-plugin-made-from-it).
-That file is source: `scripts/tugplug-render.ts` produces the `SKILL.md` claude
-loads when the app is built. After a rebuild `enumeratePluginCommands()` picks it
+That file is source: `scripts/tugplug-render.ts` produces the `SKILL.md` each
+engine loads when the app is built. After a rebuild `enumeratePluginCommands()` picks it
 up at the next spawn as `tugplug:<name>`, and the bare `/name` resolves via
 namespace canonicalization. No tugdeck edits unless it also needs a surface.
 

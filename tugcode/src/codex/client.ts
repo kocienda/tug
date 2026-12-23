@@ -17,7 +17,9 @@
 
 import { spawn } from "node:child_process";
 
+import { TURN_LIMITS_ENV } from "./access.ts";
 import { CODEX_TOKEN_ENV } from "./home.ts";
+import { CODEX_PLUGIN_DIR_ENV } from "./skills.ts";
 import {
   type ClientRequestMethod,
   type ClientRequests,
@@ -279,11 +281,19 @@ export const TUG_OPENAI_ENV_VARS = [
  * variables its credential arrived in, plus the home Tug wrote for it and,
  * for an API key, the key under the name Codex reads. `null` is a plan, whose
  * token Codex asks for itself.
+ *
+ * `session` is what the hook and every command of the session read about
+ * themselves, as `buildClaudeSpawnEnv` gives a Claude session: its id, which
+ * is the thread's and never the card's, and the arc it is a stage of. No arc
+ * clears the variable, whatever tugcode itself inherited.
  */
 export function codexSpawnEnv(
   base: Record<string, string | undefined>,
   apiKey: string | null,
   home: string,
+  pluginDir: string,
+  turnLimits: string,
+  session: { id: string; arc: string | null },
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
@@ -294,6 +304,11 @@ export function codexSpawnEnv(
   if (apiKey !== null) env[CODEX_TOKEN_ENV] = apiKey;
   else delete env[CODEX_TOKEN_ENV];
   env.CODEX_HOME = home;
+  env[CODEX_PLUGIN_DIR_ENV] = pluginDir;
+  env[TURN_LIMITS_ENV] = turnLimits;
+  env.TUG_SESSION_ID = session.id;
+  if (session.arc !== null) env.TUG_ARC = session.arc;
+  else delete env.TUG_ARC;
   return env;
 }
 

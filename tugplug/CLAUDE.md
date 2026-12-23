@@ -32,48 +32,53 @@ The door opens either kind of thing. Both shapes ride the same `tugtool arc` ver
 
 ## The source and the plugin made from it
 
-**This directory is the source of the plugin, not the plugin.** Skills, the doctrine, the skeletons, the rubric and the prompt files are written here once, in Tug's own words. `scripts/tugplug-render.ts` produces from them the plugin a coding engine loads, which today is Claude Code's. Claude Code cannot load this directory as it stands.
+**This directory is the source of the plugin, not the plugin.** Skills, the doctrine, the skeletons, the rubric and the prompt files are written here once, in Tug's own words. `scripts/tugplug-render.ts` produces from them what each coding engine loads: Claude Code's plugin and Codex's skill folder. Neither engine can load this directory as it stands.
 
 **A skill is defined in `skills/<name>/SKILL.md`.** Its settings come first, between two `---` lines, one to a line, and its text follows. `name`, `description` and `started-by` are required, and a setting not listed here is refused with its file and line.
 
-| Setting | Says | In Claude Code's `SKILL.md` |
-|---|---|---|
-| `name` | The skill's name, the same as its directory | `name` |
-| `description` | What the skill does, and when to reach for it | `description` |
-| `argument-hint` | What may be typed after the command | `argument-hint` |
-| `started-by` | `user`, or `user-or-model` when the model may start it from plain words | `user` becomes `disable-model-invocation: true` |
-| `stage` | `true` on a stage of an arc | nothing |
-| `may` | The abilities granted while the skill runs | `allowed-tools` |
-| `must-not` | The abilities refused while it runs | `disallowed-tools` |
+| Setting | Says | In Claude Code's `SKILL.md` | For Codex |
+|---|---|---|---|
+| `name` | The skill's name, the same as its directory | `name` | `name` |
+| `description` | What the skill does, and when to reach for it | `description` | `description` |
+| `argument-hint` | What may be typed after the command | `argument-hint` | `skills.json` |
+| `started-by` | `user`, or `user-or-model` when the model may start it from plain words | `user` becomes `disable-model-invocation: true` | `agents/openai.yaml`, where `user` becomes `allow_implicit_invocation: false` |
+| `stage` | `true` on a stage of an arc | nothing | `skills.json` |
+| `may` | The abilities granted while the skill runs | `allowed-tools` | `skills.json` |
+| `must-not` | The abilities refused while it runs | `disallowed-tools` | `skills.json` |
 
-An **ability** is Tug's word for something an engine's tools do, such as `run-commands`, `edit` or `ask-user`. The list is `ABILITIES` in the renderer, and each engine has a table from it to its own tool names.
+`skills.json`, at the root of Codex's folder, holds every skill's settings in Tug's words, for what Codex has no setting for and Tug applies itself.
 
-**Two placeholders stand where engines differ.** `{{plugin-dir}}` is the plugin's own directory, and `{{tool:<ability>}}` is the engine's name for the tool with that ability. They work in every markdown file here but this one. One the renderer or the engine's table does not know stops the build. There are no conditionals.
+An **ability** is Tug's word for something an engine's tools do, such as `run-commands`, `edit` or `ask-user`. The list is `ABILITIES` in the renderer, and each engine has a table from it to its own words. Codex reads and searches with shell commands, so its words for those are `cat`, `find` and `grep`.
 
-**What belongs to one engine sits in `engines/<engine>/`.** For Claude Code that is the ability table and placeholder values in `engine.json`, the manifest in `.claude-plugin/`, and `hooks/`. Everything there but `engine.json` lands at the root of the produced plugin, which is why the hook runs at `hooks/pre-tool-use.sh` and is edited at `engines/claude/hooks/pre-tool-use.sh`.
+**Two placeholders stand where engines differ.** `{{plugin-dir}}` is the plugin's own directory, and `{{tool:<ability>}}` is the engine's name for the tool with that ability. They work in every markdown file here but this one. One the renderer or the engine's table does not know stops the build. There are no conditionals. Claude Code fills in its plugin's directory when it loads a skill; Codex fills in nothing, so there the value is `$TUG_CODEX_PLUGIN_DIR`, which the Codex session has to be started with.
 
-**The plugin is produced when Tug is built and is never committed.** The Xcode build and `tugrust/scripts/build-app.sh` each render it into the app at `Contents/Resources/tugplug/`, on every build, so an edit here reaches a session only after the app is rebuilt. Nothing is rendered on a user's machine. Tests that need a loadable plugin render their own.
+**What belongs to one engine sits in `engines/<engine>/`.** For Claude Code that is the ability table and placeholder values in `engine.json`, the manifest in `.claude-plugin/`, and `hooks/`. For Codex it is `engine.json` and the manifest in `.codex-plugin/`, whose name is what makes Codex call the skills `tugplug:<name>`. Two prompt files are in `engines/claude/` as well, `claude-code-tools.md` and `ask-user-question.md`. They are about Claude Code's own tools, so Claude Code alone is given them, and they spell those tools by name because nothing in `engines/` is filled in. Everything there but `engine.json` lands at the root of what is produced, which is why the hook runs at `hooks/pre-tool-use.sh` and is edited at `engines/claude/hooks/pre-tool-use.sh`.
+
+**Everything outside `engines/` goes to both engines**, but this file, which only Claude Code's plugin carries. So a passage true of one engine alone belongs in that engine's directory, and each prompt file there is a row of [the divergence list](../tuglaws/engine-divergences.md).
+
+**Both are produced when Tug is built and neither is committed.** The Xcode build and `tugrust/scripts/build-app.sh` each render them into the app, at `Contents/Resources/tugplug/` and `Contents/Resources/tugplug-codex/`, on every build, so an edit here reaches a session only after the app is rebuilt. Nothing is rendered on a user's machine. Tests that need a loadable plugin render their own.
 
 ```bash
-bun scripts/tugplug-render.ts --check              # render in memory, naming every fault
-bun scripts/tugplug-render.ts --out <dir>/tugplug  # write the plugin to a directory
-bun scripts/tugplug-render.ts --compare <rev>      # against a revision whose tugplug/ was itself the plugin
+bun scripts/tugplug-render.ts --check                    # render both in memory, naming every fault
+bun scripts/tugplug-render.ts --out <dir>/tugplug        # write Claude Code's to a directory
+bun scripts/tugplug-render.ts --out <dir>/tugplug-codex  # write Codex's
+bun scripts/tugplug-render.ts --compare <rev>            # Claude Code's, against a revision whose tugplug/ was itself the plugin
 ```
 
-**A skill's command is `tugplug:<name>` on every engine.** That is Tug's name for it, and Claude Code happens to spell a plugin's skill the same way ([slash commands](../tuglaws/slash-commands.md#command-names)).
+**A skill's command is `tugplug:<name>` on every engine.** That is Tug's name for it, and both engines spell a plugin's skill the same way ([slash commands](../tuglaws/slash-commands.md#command-names)).
 
-**Two checks keep the source honest**, both part of `just lint`. `just tugplug-lint` refuses a `CLAUDE_*` variable, a Claude tool name or the engine's own name outside `engines/`; text that has to name Claude Code is on the short `EXCEPTIONS` list in `scripts/tugplug-lint.ts`, each with its reason. `scripts/tugplug-stages.ts` fails when the deck's unlisted commands or the wheel's prompts disagree with the skills marked `stage: true`.
+**Two checks keep the source honest**, both part of `just lint`. `just tugplug-lint` refuses a `CLAUDE_*` variable, an engine's tool name or Claude's own name outside `engines/`; text that has to name Claude Code is on the short `EXCEPTIONS` list in `scripts/tugplug-lint.ts`, each with its reason. `scripts/tugplug-stages.ts` fails when the deck's unlisted commands or the wheel's prompts disagree with the skills marked `stage: true`.
 
 ## The standalone contract
 
-Tug ships as `Tug.app`, and the only files a user's session can count on are the ones inside that bundle: the binaries in `Contents/MacOS/` (`tugtool`, `tugcode`, `tugcast`, …) and this plugin at `Contents/Resources/tugplug/`. A user's project has no `tuglaws/`, no `justfile`, no `CLAUDE.md` of ours, and no source checkout, and the machine may have no `jq`, no `bun`, and no `~/.local/bin` symlinks.
+Tug ships as `Tug.app`, and the only files a user's session can count on are the ones inside that bundle: the binaries in `Contents/MacOS/` (`tugtool`, `tugcode`, `tugcast`, …) and this plugin at `Contents/Resources/tugplug/`, with Codex's beside it at `tugplug-codex/`. A user's project has no `tuglaws/`, no `justfile`, no `CLAUDE.md` of ours, and no source checkout, and the machine may have no `jq`, no `bun`, and no `~/.local/bin` symlinks.
 
 So the plugin depends on nothing outside itself and the bundle:
 
 - **Hooks are answered by `tugtool`.** `engines/claude/hooks/pre-tool-use.sh` finds the binary (PATH, which the app seeds with the bundle's `Contents/MacOS/`; then beside the plugin; then `TUG_BUNDLE_PATH`) and pipes the payload to `tugtool hook pre-tool-use`. No `jq`, no other tool. When no binary can be found the hook says so through a `systemMessage` rather than going quiet.
 - **Skills never name `tuglaws/`.** The arc doctrine, the devise skeleton and the plan review rubric ship in the plugin and are read at `{{plugin-dir}}` paths, the way `brief` reads its skeleton, so a project with no `tuglaws/` is the full-fidelity case rather than a degraded one. What a project adds — its doctrine supplement and its law documents — it declares in `[tugtool.arc]` `doctrine` and `laws`, and a skill reads only what `tugtool arc config` reports. In Tug those declarations name `tuglaws/arc-supplement.md` and four law documents; the skills do not know this, and must not.
 - **Skills never name this repository's build or tests.** What to build and what to run is the project's to declare in `.tugtool/config.toml` (`[tugtool.arc]` `build`, `post_create`, and the surfaces `tugtool arc verify` runs); the skill reads `tugtool arc config` and relays it. In Tug that declaration is `just app-debug`, and the surface checks are in the config file — the skills do not know this, and must not.
-- **No `just`, no commit hashes, no `tugdeck/`/`tugrust/` paths, no `/Users/`.** `scripts/tugplug-lint.ts` (`just tugplug-lint`, part of `just lint`) refuses each of these in `tugplug/` and in the plugin rendered from it, and `tugplug/__tests__/standalone.test.ts` (`just test-standalone`, part of `just test`) renders the plugin and drives its real hook script and the real `tugtool arc` verbs from a scratch project with an empty PATH and a fresh HOME.
+- **No `just`, no commit hashes, no `tugdeck/`/`tugrust/` paths, no `/Users/`.** `scripts/tugplug-lint.ts` (`just tugplug-lint`, part of `just lint`) refuses each of these in `tugplug/` and in both renderings of it, and `tugplug/__tests__/standalone.test.ts` (`just test-standalone`, part of `just test`) renders the plugin and drives its real hook script and the real `tugtool arc` verbs from a scratch project with an empty PATH and a fresh HOME.
 
 **This file is the one the lint exempts, deliberately.** It is *about* the contract rather than a party to it, so it has to be able to name the guard (`just tugplug-lint`), the repository's own declaration (`just app-debug`), and the paths a reader needs to find — every one of them a string the lint refuses. Linting it would mean deleting the sentences that explain the rule. Nothing loads it in a user's project: Claude Code reads a `CLAUDE.md` from the working tree, and the plugin's own is not one, so it ships as prose nobody outside this checkout will read. The exemption is therefore a decision with a cost of zero, and the check that keeps it honest is a person editing this file — which is the same check every doctrine document has.
 
@@ -89,13 +94,14 @@ The old multi-agent orchestration — a swarm of clarifier/author/critic/conform
 
 ## The prompt files
 
-Fifteen markdown files at the plugin's root are not documentation — they are **prompt**. `tugcode` reads them, as rendered in the bundle, at every spawn, in the order `PLUGIN_PROMPT_FILES` names them, and appends each to the session's system prompt after the dev nudge. An absent file is a logged state rather than an error, and with none present the appended prompt is the nudge alone, byte for byte.
+Sixteen markdown files at the root of Claude Code's plugin are not documentation — they are **prompt**. Fourteen are at the root here, and two are in `engines/claude/`. `tugcode` reads them, as rendered in the bundle, at every spawn, in the order `PLUGIN_PROMPT_FILES` names them, and appends each to the session's system prompt after the dev nudge. A Codex session is given the fourteen, from Codex's own folder, as its thread's developer instructions. An absent file is a logged state rather than an error, and with none present the appended prompt is the nudge alone, byte for byte.
 
 - **`work-grammar.md`** — what passes between the user and the model: the artifact ladder (idea → sketch → brief → plan), the rule that "plan" names only the document, the plan-mode policy that used to live in this file, and *What remains*: what each work record proves about open work, the reading that answers "what remains?", and the rule that a partial reading says so.
 - **`file-editing.md`** — how to edit a project's files so the change ledger can attribute the edit: the order of preference, the edit program, and the `edit`/`probe`/`run` verbs.
 - **`transcript-prose.md`** — how the Session card renders the model's prose: backtick every path, write a commit sha bare, name a session as `project:callsign`, a full uuid or an eight-character short id.
 - **`tool-calls.md`** — what a tool call reports: the exit status is the only signal the block carries, so a probe whose expected answer is a non-zero exit must never set it; a test run gets a Bash call of its own, since a line holding a here-document or a command substitution is never wrapped to report and a runner on one is refused; and the report ladder's four rungs — a known or declared runner, a `report unit` loop, a `test run` wrap, a `report count` — with `report gaps` naming what to adopt next.
-- **`ask-user-question.md`** — the shape a question must have to arrive: 1–4 questions per call, 2–4 options each.
+- **`tugplug/engines/claude/claude-code-tools.md`** — what holds for Claude Code's tools alone: the call `timeout`, a call moved to the background and the job it becomes, a background download, and the `Edit` input an edit program's body matches.
+- **`tugplug/engines/claude/ask-user-question.md`** — the shape a question must have to arrive: 1–4 questions per call, 2–4 options each.
 - **`session-references.md`** — what a session reference in a prompt means, the four verdicts, and the read-only verbs that resolve one.
 - **`arc-references.md`** — what an `@arc:`, `@sketch:` or `@cycle:` reference in a prompt means, the `tug:arc-refs`, `tug:sketch-refs` and `tug:cycle-refs` blocks, the four verdicts, and the read-only `tugtool arc show`, `tugtool sketch show` and `tugtool cycle show` verbs that resolve one.
 - **`landings.md`** — what the `tug:landings` block on a user message reports: the user's commits, pushes, joins and discards since the model's last turn, and that the model's picture of the tree is stale until it re-checks.

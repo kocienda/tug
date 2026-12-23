@@ -174,6 +174,8 @@ export interface AiConfigSources {
   models: CapabilityModel[];
   /** The persisted catalog behind the live list. */
   catalog: CapabilityModel[] | null;
+  /** A model answers for each call in Auto, on this engine (`auto_review`). */
+  autoReview: boolean;
   /** What the three channels currently read. */
   value: AiConfigBaseline;
 }
@@ -208,6 +210,7 @@ export function resolveAiConfigSources(
     options,
     models: snapshot.models,
     catalog,
+    autoReview: snapshot.features.has("auto_review"),
     value: {
       modelSelector: activeValue,
       // The EFFECTIVE level, matching what the chip shows — so re-confirming

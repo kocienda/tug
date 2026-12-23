@@ -226,6 +226,11 @@ export function arcTrackSteps(steps: readonly ArcStep[] | undefined): ArcTrackSt
   return { total: steps.length, done, current, withdrawn, closed };
 }
 
+/** Whether the wheel is still driving a run: it has neither finished nor stopped. */
+export function arcIsRunning(arc: ArcRunState | null): boolean {
+  return arc !== null && arc.done !== true && arc.stopped === undefined;
+}
+
 /** The model, from what the feed carries. Pure. */
 export function arcTrackModel(input: ArcTrackInput): ArcTrackModel {
   const documents = input.documents ?? {};
@@ -258,7 +263,7 @@ export function arcTrackModel(input: ArcTrackInput): ArcTrackModel {
   // is committed on a clean worktree and every git fact reads joinable — for
   // the seconds it takes the wheel to rotate, and with a whole stage still to
   // run. `holdersBusy` cannot cover that gap, because in it nobody is working.
-  const arcRunning = arc !== null && arc.done !== true && arc.stopped === undefined;
+  const arcRunning = arcIsRunning(arc);
   const arrived = (!arcRunning && stage !== null && JOIN_STAGES.has(stage)) || arc?.done === true;
   // The same two facts `arrived` is told from, read the other way round: one
   // says the arc has got where it is going, this says somebody is moving it.

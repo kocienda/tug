@@ -169,6 +169,13 @@ export function capabilityModels(data: unknown, allowed: ReadonlySet<string> | n
   return models;
 }
 
+/** The model Codex lists as its default, or `null` when it names none. */
+export function defaultModel(data: unknown): string | null {
+  if (!Array.isArray(data)) return null;
+  const entry = data.map((raw) => wireObject<Model>(raw)).find((model) => model.isDefault === true);
+  return entry?.id ?? entry?.model ?? null;
+}
+
 /**
  * Codex's token counts in the four fields the deck reads. Codex counts cached
  * input inside `inputTokens`; the deck adds the cache fields to the input, so
@@ -181,6 +188,16 @@ export function usageFrom(counts: unknown): Record<string, unknown> | null {
     return typeof count === "number" ? count : 0;
   };
   const cached = num("cachedInputTokens");
+  // Once it has compacted, Codex says how large the context is now in the
+  // total alone: no request was made, so every other count is zero.
+  if (num("inputTokens") === 0 && num("outputTokens") === 0) {
+    return {
+      input_tokens: num("totalTokens"),
+      output_tokens: 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    };
+  }
   return {
     input_tokens: Math.max(0, num("inputTokens") - cached),
     output_tokens: num("outputTokens"),
@@ -257,7 +274,8 @@ export class CodexMapper {
   /** The prose the turn has produced so far, for a cancel's partial result. */
   private turnText = "";
   private lastUsage: Record<string, unknown> | null = null;
-  private contextWindow: number | null = null;
+  /** The window Codex last reported, or `null` before it has reported one. */
+  contextWindow: number | null = null;
   private seq = 0;
   private turnsCompleted = 0;
   /** Every turn that has ended, which nothing said later reopens. */

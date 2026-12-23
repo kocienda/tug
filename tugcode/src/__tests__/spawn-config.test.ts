@@ -1,7 +1,9 @@
 import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildClaudeArgs, CODEX_PROMPT_FILES, PLUGIN_PROMPT_FILES } from "../spawn-config.ts";
+import { namesTool } from "../../../scripts/tugplug-lint.ts";
+import { readEngine, renderPlugin } from "../../../scripts/tugplug-render.ts";
+import { buildClaudeArgs, CLAUDE_PROMPT_FILES, CODEX_PROMPT_FILES, PLUGIN_PROMPT_FILES } from "../spawn-config.ts";
 
 // Reusable default config
 const defaultConfig = {
@@ -10,24 +12,37 @@ const defaultConfig = {
   sessionId: null,
 };
 
-describe("CODEX_PROMPT_FILES", () => {
-  test("is a subset of the plugin's prompt files, in their order", () => {
-    for (const file of CODEX_PROMPT_FILES) expect(PLUGIN_PROMPT_FILES).toContain(file);
-    expect([...CODEX_PROMPT_FILES]).toEqual(PLUGIN_PROMPT_FILES.filter((f) => CODEX_PROMPT_FILES.includes(f)));
-    expect(new Set(CODEX_PROMPT_FILES).size).toBe(CODEX_PROMPT_FILES.length);
+/** The prompt files one engine's rendering ships: its root's markdown, less the repository's guidance. */
+const shipped = (engine: "claude" | "codex") => {
+  const files = renderPlugin(undefined, engine);
+  const names = [...files.keys()].filter((path) => /^[^/]+\.md$/.test(path) && path !== "CLAUDE.md");
+  return new Map(names.map((name) => [name, files.get(name)!.bytes.toString("utf8")]));
+};
+
+describe("the prompt files each engine is given", () => {
+  test("are every prompt file its folder ships, so none is left unread", () => {
+    expect([...shipped("claude").keys()].sort()).toEqual([...PLUGIN_PROMPT_FILES].sort());
+    expect([...shipped("codex").keys()].sort()).toEqual([...CODEX_PROMPT_FILES].sort());
+  });
+
+  test("name no tool of Claude Code's to Codex", () => {
+    const claude = Object.values(readEngine(resolve(import.meta.dir, "../../../tugplug/engines/claude")).abilities).flat();
+    for (const [file, text] of shipped("codex")) {
+      const named = text.split("\n").flatMap((line) => claude.filter((tool) => namesTool(line, tool)));
+      expect({ file, named }).toEqual({ file, named: [] });
+      expect(text).not.toMatch(/run_in_background|old_string|Claude Code/);
+    }
+  });
+
+  test("keep for Claude Code what was moved out of the shared files", () => {
+    const text = [...shipped("claude").values()].join("\n");
+    for (const kept of ["run_in_background", "moved, not killed", "is its own progress surface", "`old_string`", "already reports when it finishes"]) {
+      expect(text).toContain(kept);
+    }
   });
 
   test("every file held back from Codex is a row of the divergence list", () => {
-    const held = PLUGIN_PROMPT_FILES.filter((f) => !CODEX_PROMPT_FILES.includes(f));
-    expect(held).toEqual([
-      "work-grammar.md",
-      "file-editing.md",
-      "tool-calls.md",
-      "ask-user-question.md",
-      "arc-binding.md",
-      "working-rules.md",
-      "arc-statements.md",
-    ]);
+    const held = CLAUDE_PROMPT_FILES;
     const divergences = readFileSync(
       resolve(import.meta.dir, "..", "..", "..", "tuglaws", "engine-divergences.md"),
       "utf8",

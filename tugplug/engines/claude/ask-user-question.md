@@ -1,8 +1,8 @@
-# {{tool:ask-user}} — shape and affordances
+# AskUserQuestion — shape and affordances
 
-`{{tool:ask-user}}`'s shape is fixed **upstream by Claude Code's own schema**, not by the app: **1–4 questions per call, 2–4 options per question** (a hard minimum of 2 and maximum of 4 options). A call outside those bounds fails with an `InputValidationError` inside Claude Code *before* the request is ever forwarded to the Session card, so nothing on the app's side can relax it.
+`AskUserQuestion`'s shape is fixed **upstream by Claude Code's own schema**, not by the app: **1–4 questions per call, 2–4 options per question** (a hard minimum of 2 and maximum of 4 options). A call outside those bounds fails with an `InputValidationError` inside Claude Code *before* the request is ever forwarded to the Session card, so nothing on the app's side can relax it.
 
-When generating an `{{tool:ask-user}}` call:
+When generating an `AskUserQuestion` call:
 
 - Give each question **2–4 options**.
 - If you have more candidate choices, split them across multiple questions (up to 4 questions per call) — the per-question cap is real, the per-call question count gives you room.

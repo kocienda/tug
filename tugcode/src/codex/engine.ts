@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 
 import { IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
-import type { CommandLifecycle, OutboundMessage } from "@tugproto/outbound";
+import type { CommandLifecycle, OutboundMessage, SessionCapabilities } from "@tugproto/outbound";
 
 import type { SessionEngine, UserMessageOutcome } from "../engine.ts";
 import {
@@ -44,9 +44,21 @@ import type {
   ReplayLineageEntry,
   ReplayRelocationOrigin,
   ReplayWindow,
+  SessionStageSpec,
   ToolApproval,
   UserMessage,
 } from "../types.ts";
+import {
+  type SkillLimits,
+  askTugtool,
+  editsWithin,
+  isPlainRead,
+  mayPatch,
+  noAskText,
+  shellScript,
+  turnLimitsPath,
+  writeTurnLimits,
+} from "./access.ts";
 import {
   type After,
   CodexClient,
@@ -61,9 +73,11 @@ import {
 } from "./client.ts";
 import {
   type CodexHome,
+  bundledTugtool,
   codexCredentialArgs,
   codexPlaces,
   ensureCodexHome,
+  readHookTrust,
   recordHookTrust,
   resolveTugtool,
   trustVouched,
@@ -73,21 +87,43 @@ import {
   type CodexAccount,
   CodexMapper,
   capabilityModels,
+  defaultModel,
   commandText,
   questionsOf,
   type ToolUse,
   withoutKey,
 } from "./mapping.ts";
-import { DEFAULT_CODEX_MODE, codexModeRow, turnModeParams } from "./modes.ts";
+import {
+  DEFAULT_CODEX_MODE,
+  EDIT_ACCEPTING_MODES,
+  READ_ACCEPTING_MODES,
+  codexModeName,
+  codexModeRow,
+  turnModeParams,
+} from "./modes.ts";
+import {
+  type CodexSkill,
+  codexPluginDir,
+  codexSkillsRoot,
+  readCodexSkills,
+  skillCall,
+  skillCommands,
+} from "./skills.ts";
+import { readModelWindows } from "./windows.ts";
 import {
   type CommandExecutionApprovalDecision,
+  type CommandExecutionRequestApprovalParams,
   type HooksListResponse,
   type InitializeResponse,
   type ItemNotification,
+  type ModelListResponse,
   type RequestId,
   type ResponseMessageItem,
+  type ServerRequestResult,
   type Thread,
+  type ThreadConfig,
   type ThreadOpenedResponse,
+  type ThreadPolicyParams,
   type ThreadStatusChangedNotification,
   type UserInput,
   isAgentMessage,
@@ -218,10 +254,11 @@ export interface CodexEngineOptions {
   /**
    * Start the app-server and return the channel to it. Production spawns
    * `codex`; a test answers from recorded traffic. The token is passed so the
-   * one place that needs it is the one that is handed it.
+   * one place that needs it is the one that is handed it, and `env` is the
+   * environment the process would run under, or `null` with no home to run in.
    */
-  openTransport?: (accessToken: string) => Transport;
-  /** The plugin directory the developer instructions are read from. */
+  openTransport?: (accessToken: string, env: Record<string, string> | null) => Transport;
+  /** The plugin directory the developer instructions are read from. Codex's skill folder is beside it. */
   pluginDir?: string;
   /**
    * Where the session's journal is written. Absent, it is the thread's own
@@ -247,6 +284,16 @@ export interface CodexEngineOptions {
    * `$TUG_BUNDLE_PATH`.
    */
   tugtool?: string | null;
+  /**
+   * Whether the hook approves a command on Claude Code. Absent, the hook's
+   * own `tugtool` is asked, and an engine with no hook approves none.
+   */
+  hookApproves?: (command: string, cwd: string) => Promise<boolean>;
+  /**
+   * Each model's context window, by name. Absent, the installed `codex` is
+   * asked, and an engine with none to ask knows of no window.
+   */
+  modelWindows?: () => Promise<ReadonlyMap<string, number>>;
   /** The clock the deadlines are kept on (test hook). */
   after?: After;
   /** Horizons that differ from {@link CODEX_DEADLINES} (test hook). */
@@ -262,6 +309,17 @@ interface OpenTurn {
   done: boolean;
 }
 
+/** A thread open on a process whose environment names it. */
+interface OpenedSession {
+  client: CodexClient;
+  init: InitializeResponse;
+  /** What Codex lists, or `null` when it was not asked. */
+  models: ModelListResponse | null;
+  thread: Thread & { id: string };
+  /** The model Codex opened the thread on. */
+  model: string | null;
+}
+
 export class CodexEngine implements SessionEngine {
   /** The engine every history of this session's own is read and written as. */
   private readonly engineName: EngineName = "codex";
@@ -271,15 +329,35 @@ export class CodexEngine implements SessionEngine {
   private turn: OpenTurn | null = null;
   /** A replay is on the wire: live frames are kept for its snapshot and not sent. */
   private holdLive = false;
-  private readonly mapper = new CodexMapper();
+  private mapper: CodexMapper;
   private client: CodexClient | null = null;
-  private accessToken: string | null;
+  /** The credential a process is started with. A plan's is dropped once the session is open: its Codex asks for its own. */
+  private accessToken: string;
   private threadId: string | null = null;
+  /** The arc the session is a stage of, which its process carries as `TUG_ARC`. */
+  private arc: string | null = null;
+  /** The tokens at which Codex compacts the thread by itself, or `null` for its own default. */
+  private compactLimit: number | null = null;
+  /** The window the card was last told of, for the thread it is on. */
+  private windowTold: number | null = null;
+  /**
+   * Held while one session is being replaced by the next, from the end of the
+   * old process to the thread open on the new one. A message that arrives
+   * behind the command waits on it, so it reaches the session it is for.
+   */
+  private replacing: Promise<void> | null = null;
+  /** The models and what they can do, as the handshake read them. */
+  private models: SessionCapabilities["models"] = [];
   /** A handover that arrived before the thread opened, injected once it does. */
   private pendingHandover: EngineHandover | null = null;
   /** The handover's injection, which the next turn waits behind. */
   private handoverDone: Promise<void> | null = null;
   private model: string | null = null;
+  /**
+   * What Codex runs on when no model is named: the one it opened a new thread
+   * on, or the one it lists as its default when this session's was resumed.
+   */
+  private defaultModel: string | null = null;
   /** The model the card pinned for one turn, over the session's own. */
   private modelOverride: string | null = null;
   private effort: string | null;
@@ -298,6 +376,15 @@ export class CodexEngine implements SessionEngine {
    * running turn, when it opens a turn of its own, or when it is withdrawn.
    */
   private readonly held = new Map<string, HeldMessage>();
+  /** Tug's skills, once Codex has been pointed at them. */
+  private skills: CodexSkill[] = [];
+  /** What the turn in flight is held to, when one of Tug's skills opened it. */
+  private limits: SkillLimits | null = null;
+  /** Where the hook reads those limits, or `null` for an engine with no hook. */
+  private limitsPath: string | null = null;
+  private hookApproves: ((command: string, cwd: string) => Promise<boolean>) | null = null;
+  /** Commands Codex asked about that `tugtool` is still being asked about. */
+  private readonly deciding = new Set<RequestId>();
   private readonly approvals = new Map<string, PendingApproval>();
   private question: PendingQuestion | null = null;
   private readonly after: After;
@@ -310,7 +397,7 @@ export class CodexEngine implements SessionEngine {
     this.after = opts.after ?? realAfter;
     this.deadlines = { ...CODEX_DEADLINES, ...opts.deadlines };
     this.accessToken = opts.accessToken;
-    this.mapper.account = opts.account ?? "plan";
+    this.mapper = this.newMapper();
     this.effort = opts.initialEffort ?? null;
     this.permissionMode = opts.initialPermissionMode ?? DEFAULT_CODEX_MODE;
     this.replay = new ReplayRunner(this.replayHost(), {
@@ -330,86 +417,293 @@ export class CodexEngine implements SessionEngine {
 
     try {
       const token = this.accessToken;
-      if (token === null || token.length === 0) throw new Error("the session has no OpenAI credential");
-      // The token is held for this handshake's spawns. A later process is a new tugcode.
-      this.accessToken = null;
+      if (token.length === 0) throw new Error("the session has no OpenAI credential");
       // Codex lists what it knows of, not what a key may call. Asked beside
       // the handshake, so the answer is usually here before it is needed.
       const allowed =
         this.mapper.account === "key" && this.opts.keyModels !== undefined
           ? this.opts.keyModels(token).catch(() => null)
           : null;
-      const home = this.prepareHome();
-      let client = this.start(token, home);
-      let init = await this.initialize(client);
-      // A hook Codex has not been told to trust does not run, and a session
-      // whose hook does not run writes files nothing gates or attributes, so
-      // no thread opens until Codex itself has said the hook is trusted. The
-      // record stands in for asking only for the same hook under the same
-      // Codex version. Otherwise the trust is read from Codex, written into
-      // the config, read by a fresh process, and asked for again.
-      if (home !== null && !trustVouched(home.recorded, home.hookDefinition, versionOf(undefined, init))) {
-        if (!(await this.hookTrusted(client, home, init))) {
-          await this.restart(client);
-          client = this.start(token, home);
-          init = await this.initialize(client);
-          if (!(await this.hookTrusted(client, home, init))) {
-            throw new Error("Codex does not trust Tug's PreToolUse hook, so the session was not started");
-          }
-        }
-      }
-      const models = await client.request("model/list", {});
-      const opened = await this.openThread(client);
-
-      const thread = opened?.thread;
-      if (typeof thread?.id !== "string" || thread.id.length === 0) {
-        throw new Error("codex opened no thread");
-      }
-      this.threadId = thread.id;
-      if (this.pendingHandover !== null) {
-        this.injectHandover(client, thread.id, this.pendingHandover);
-        this.pendingHandover = null;
-      }
-      this.journal = this.openJournal(thread.id);
-      try {
-        // A thread resumed after a crash may hold a turn with no close.
-        this.journal?.recover();
-      } catch (err) {
-        console.error(`[codex] journal recovery failed: ${describe(err)}`);
-      }
-      this.model = typeof opened.model === "string" ? opened.model : null;
-      this.mapper.model = this.currentModel() ?? "";
-      this.version = versionOf(thread, init);
+      const resume =
+        this.opts.sessionMode === "resume" ? (this.opts.resumeThreadId ?? this.opts.sessionId) : null;
+      const opened = await this.openSession(resume, true);
+      if (this.mapper.account !== "key") this.accessToken = "";
+      this.model = opened.model;
+      this.defaultModel = (resume === null ? opened.model : null) ?? defaultModel(opened.models?.data);
+      this.seat(opened);
+      this.models = capabilityModels(opened.models?.data, await allowed);
 
       // The engine is named before the capabilities, so the deck files the
       // model list under Codex's catalog rather than Claude's.
       this.emitMetadata();
-      this.emit({
-        type: "session_capabilities",
-        models: capabilityModels(models?.data, await allowed),
-        commands: [],
-        agents: [],
-        available_output_styles: [],
-        output_style: "",
-        account: null,
-        effort: this.effort,
-        version: this.version,
-        // Codex claims none of the Claude-only surfaces, and the one it
-        // has that Claude Code lacks (`tuglaws/engine-divergences.md`).
-        features: ["tool_output_stream"],
-        ipc_version: IPC_VERSION,
-      });
-      this.emit({ type: "session_init", session_id: thread.id, ipc_version: IPC_VERSION });
+      this.emitCapabilities();
+      this.emit({ type: "session_init", session_id: opened.thread.id, ipc_version: IPC_VERSION });
       this.emitMetadata();
     } catch (err) {
       // The handshake is the one failure with nothing to fall back on: say
-      // which and let the caller end the process. A Codex that hung is not
-      // left running behind the failure.
-      this.dead = true;
-      if (this.client !== null) void this.retire(this.client, HUNG_GRACE_MS);
-      this.emit(errorFrame("codex_spawn_failed", `Codex could not be started: ${describe(err)}`, false));
+      // which and let the caller end the process.
+      this.openFailed(err);
       throw err;
     }
+  }
+
+  /** A session that could not be opened. A Codex that hung is not left running behind the failure. */
+  private openFailed(err: unknown): void {
+    this.dead = true;
+    if (this.client !== null) void this.retire(this.client, HUNG_GRACE_MS);
+    this.emit(errorFrame("codex_spawn_failed", `Codex could not be started: ${describe(err)}`, false));
+  }
+
+  /**
+   * Open a thread, resumed or new, on a process whose environment carries the
+   * thread's own id. The hook, every command and the skills read that id as
+   * `TUG_SESSION_ID`, and it is the one the ledger has a row for.
+   *
+   * Codex names a new thread only once it is open, by which time the process
+   * and its environment exist. So a new thread is opened by one process, put
+   * on disk by naming it, and resumed by a second that has the id from birth.
+   *
+   * `listModels` asks Codex for its models too, which a session replaced in
+   * place already has.
+   */
+  private async openSession(resume: string | null, listModels: boolean): Promise<OpenedSession> {
+    const home = this.prepareHome();
+    if (home !== null) this.limitsPath = turnLimitsPath(home.home, this.opts.sessionId);
+    this.hookApproves =
+      this.opts.hookApproves ??
+      (home === null ? null : (command, cwd) => askTugtool(home.tugtool, command, cwd));
+    // A process that died mid-turn left its turn's limits behind.
+    this.holdTo(null);
+
+    const named = resume ?? this.opts.sessionId;
+    let { client, init } = await this.connect(home, named);
+    const models = listModels ? await client.request("model/list", {}) : null;
+    // Before the thread, so its first turn already knows them.
+    this.skills = await this.registerSkills(client);
+    let opened = await this.openThread(client, resume);
+    const id = threadIdOf(opened);
+    if (home !== null && id !== named) {
+      await client.request("thread/name/set", { threadId: id, name: CLIENT_INFO.title });
+      await this.restart(client);
+      ({ client, init } = await this.connect(home, id));
+      this.skills = await this.registerSkills(client);
+      opened = await this.resumeThread(client, id, true);
+      if (threadIdOf(opened) !== id) throw new Error("codex resumed another thread");
+    }
+    return {
+      client,
+      init,
+      models,
+      thread: { ...opened.thread, id },
+      model: typeof opened.model === "string" ? opened.model : null,
+    };
+  }
+
+  /**
+   * Start a process for `session` and shake its hand. A hook Codex has not
+   * been told to trust does not run, and a session whose hook does not run
+   * writes files nothing gates or attributes, so no thread opens until Codex
+   * itself has said the hook is trusted. The record stands in for asking only
+   * for the same hook under the same Codex version. Otherwise the trust is
+   * read from Codex, written into the config, read by a fresh process, and
+   * asked for again.
+   */
+  private async connect(
+    home: CodexHome | null,
+    session: string,
+  ): Promise<{ client: CodexClient; init: InitializeResponse }> {
+    let client = this.start(home, session);
+    let init = await this.initialize(client);
+    if (home === null) return { client, init };
+    const recorded = readHookTrust(home.home, home.hookDefinition);
+    if (trustVouched(recorded, home.hookDefinition, versionOf(undefined, init))) return { client, init };
+    if (!(await this.hookTrusted(client, home, init))) {
+      await this.restart(client);
+      client = this.start(home, session);
+      init = await this.initialize(client);
+      if (!(await this.hookTrusted(client, home, init))) {
+        throw new Error("Codex does not trust Tug's PreToolUse hook, so the session was not started");
+      }
+    }
+    return { client, init };
+  }
+
+  /** Make an opened thread the one the engine runs. */
+  private seat(opened: OpenedSession): void {
+    const { client, thread, init } = opened;
+    this.threadId = thread.id;
+    if (this.pendingHandover !== null) {
+      this.injectHandover(client, thread.id, this.pendingHandover);
+      this.pendingHandover = null;
+    }
+    this.journal = this.openJournal(thread.id);
+    try {
+      // A thread resumed after a crash may hold a turn with no close.
+      this.journal?.recover();
+    } catch (err) {
+      console.error(`[codex] journal recovery failed: ${describe(err)}`);
+    }
+    this.mapper.model = this.currentModel() ?? "";
+    this.version = versionOf(thread, init);
+  }
+
+  private newMapper(): CodexMapper {
+    const mapper = new CodexMapper();
+    mapper.account = this.opts.account ?? "plan";
+    return mapper;
+  }
+
+  private emitCapabilities(): void {
+    this.emit({
+      type: "session_capabilities",
+      models: this.models,
+      commands: skillCommands(this.skills),
+      agents: [],
+      available_output_styles: [],
+      output_style: "",
+      account: null,
+      effort: this.effort,
+      version: this.version,
+      // Codex claims none of the Claude-only surfaces, and the one it
+      // has that Claude Code lacks (`tuglaws/engine-divergences.md`).
+      features: ["tool_output_stream"],
+      ipc_version: IPC_VERSION,
+    });
+  }
+
+  // ---- A new session in place --------------------------------------------
+
+  /**
+   * Replace the session with a fresh one: the wheel seating a stage, or a
+   * plain `/new`. Codex has no counterpart to Claude Code's `--continue`, so
+   * a fork or a continue does nothing here.
+   */
+  async handleSessionCommand(command: "fork" | "continue" | "new", stage?: SessionStageSpec): Promise<void> {
+    if (command !== "new") {
+      console.error(`[codex] a session cannot ${command} on Codex; the command was dropped`);
+      return;
+    }
+    while (this.replacing !== null) await this.replacing;
+    if (this.shuttingDown) return;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.replacing = gate;
+    try {
+      await this.newSession(stage);
+    } finally {
+      this.replacing = null;
+      release();
+    }
+  }
+
+  /**
+   * End the thread's process and open a new thread on another, announced as
+   * Claude's rotation is (`SessionManager.newSession`): the segment, then the
+   * `session_init` that seats it. With no stage the arc is cleared, because
+   * it belongs to an arc and not to a card.
+   */
+  private async newSession(stage?: SessionStageSpec): Promise<void> {
+    const parentSessionId = this.threadId ?? this.opts.sessionId;
+    await this.endThread();
+    this.arc = stage?.arc ?? null;
+    if (stage?.effort !== undefined) this.effort = stage.effort.length > 0 ? stage.effort : null;
+
+    let opened: OpenedSession;
+    try {
+      this.compactLimit = await this.compactLimitFor(stage?.autocompact_pct);
+      opened = await this.openSession(null, false);
+    } catch (err) {
+      // The session is over, and the next message says so to `main.ts`. A
+      // quiesce that closed the process under it has nothing to report.
+      if (!this.shuttingDown) this.openFailed(err);
+      return;
+    }
+    // The model is the card's and outlives the thread.
+    this.model ??= opened.model;
+    this.defaultModel = opened.model ?? this.defaultModel;
+    this.seat(opened);
+    this.emit({
+      type: "session_segment",
+      kind: stage !== undefined ? "rotation" : "new",
+      parentSessionId,
+      newSessionId: opened.thread.id,
+      ...(stage !== undefined
+        ? {
+            stage: stage.name,
+            model: this.model ?? "",
+            ...(stage.document !== undefined ? { document: stage.document } : {}),
+            ...(this.arc !== null ? { arc: this.arc } : {}),
+            ...(stage.steps !== undefined ? { steps: stage.steps } : {}),
+            ...(stage.prompt !== undefined ? { prompt: stage.prompt } : {}),
+            ...(stage.submission_id !== undefined ? { submission_id: stage.submission_id } : {}),
+          }
+        : {}),
+      ipc_version: IPC_VERSION,
+    });
+    this.emit({ type: "session_init", session_id: opened.thread.id, ipc_version: IPC_VERSION });
+    this.emitMetadata();
+    this.emitCapabilities();
+  }
+
+  /**
+   * A stage's own compaction line, which it is given as a percent of the
+   * window, in the tokens Codex takes. A window nobody can name leaves
+   * Codex's default standing: a guess that fell short would compact the
+   * stage before it is asked to yield.
+   */
+  private async compactLimitFor(percent: number | undefined): Promise<number | null> {
+    if (percent === undefined) return null;
+    const model = this.currentModel() ?? this.defaultModel;
+    const window = model === null ? undefined : (await this.modelWindows()).get(model);
+    if (window === undefined) {
+      console.error(`[codex] no window is known for ${model ?? "the model"}; Codex's own compaction line stands`);
+      return null;
+    }
+    return Math.floor((window * percent) / 100);
+  }
+
+  private async modelWindows(): Promise<ReadonlyMap<string, number>> {
+    if (this.opts.modelWindows !== undefined) return this.opts.modelWindows();
+    const codexPath = this.opts.codexPath ?? null;
+    if (codexPath === null || this.opts.openTransport !== undefined) return new Map();
+    return readModelWindows(codexPath, codexPlaces(this.opts.codexRoot).home);
+  }
+
+  /**
+   * End the thread and its process, and forget what belonged to them. A turn
+   * still running is ended as a recovery cancel, since retiring it was
+   * deliberate, unless the user had already asked it to stop.
+   */
+  private async endThread(): Promise<void> {
+    const client = this.client;
+    this.client = null;
+    const stopping = this.interruptPending || this.watchdogs.has("interrupt");
+    this.disarmAll();
+    if (this.turn !== null && !this.turn.done) {
+      const cancelled = this.mapper.cancelTurn(`codex-turn-${this.threadId ?? this.opts.sessionId}`);
+      this.live(stopping ? cancelled : ({ ...cancelled, is_recovery: true } as OutboundMessage));
+    }
+    // A replay on the wire still owes the card the turn's end.
+    if (!this.holdLive) this.turn = null;
+    this.discardHeld();
+    this.turnRequested = false;
+    this.interruptPending = false;
+    this.approvals.clear();
+    this.deciding.clear();
+    this.question = null;
+    this.handoverDone = null;
+    this.modelOverride = null;
+    this.windowTold = null;
+    this.mapper = this.newMapper();
+    this.journal?.close();
+    this.journal = null;
+    if (client !== null) await this.retire(client, DEFAULT_SHUTDOWN_GRACE_MS);
+    // After the process, so what was still running stayed held to them.
+    this.holdTo(null);
+    // A Codex that had died is replaced like any other.
+    this.dead = false;
   }
 
   /**
@@ -422,13 +716,36 @@ export class CodexEngine implements SessionEngine {
     const tugtool =
       this.opts.tugtool !== undefined
         ? this.opts.tugtool
-        : resolveTugtool(this.opts.pluginDir ?? resolvePluginDir());
+        : resolveTugtool(this.pluginDir());
     if (tugtool === null) {
       throw new Error(
         "tugtool was not found, so Tug's PreToolUse hook cannot run and the session was not started",
       );
     }
-    return ensureCodexHome(codexPlaces(root), tugtool);
+    return ensureCodexHome(codexPlaces(root), tugtool, bundledTugtool(this.pluginDir()));
+  }
+
+  private pluginDir(): string {
+    return this.opts.pluginDir ?? resolvePluginDir();
+  }
+
+  /**
+   * Point Codex at Tug's skills, and return the ones the session offers.
+   * Nothing is written to the project or to Codex's home. A Codex that
+   * refuses the folder has none of them, so none is offered.
+   */
+  private async registerSkills(client: CodexClient): Promise<CodexSkill[]> {
+    const dir = codexPluginDir(this.pluginDir());
+    const skills = readCodexSkills(dir);
+    if (skills.length === 0) return [];
+    try {
+      await client.request("skills/extraRoots/set", { extraRoots: [codexSkillsRoot(dir)] });
+    } catch (err) {
+      if (!(err instanceof CodexRequestError)) throw err;
+      console.error(`[codex] Codex refused Tug's skill folder: ${describe(err)}`);
+      return [];
+    }
+    return skills;
   }
 
   private async initialize(client: CodexClient): Promise<InitializeResponse> {
@@ -490,11 +807,22 @@ export class CodexEngine implements SessionEngine {
   }
 
   /** Start the app-server in `home`, and wire its traffic to the mapper. */
-  private start(token: string, home: CodexHome | null): CodexClient {
+  private start(home: CodexHome | null, session: string): CodexClient {
+    if (this.shuttingDown) throw new Error("the session is ending");
+    const token = this.accessToken;
+    const env =
+      home === null
+        ? null
+        : codexSpawnEnv(
+            process.env,
+            this.mapper.account === "key" ? token : null,
+            home.home,
+            codexPluginDir(this.pluginDir()),
+            turnLimitsPath(home.home, this.opts.sessionId),
+            { id: session, arc: this.arc },
+          );
     const transport =
-      this.opts.openTransport !== undefined
-        ? this.opts.openTransport(token)
-        : this.spawn(token, home);
+      this.opts.openTransport !== undefined ? this.opts.openTransport(token, env) : this.spawn(home, env);
     const client = new CodexClient(transport, { after: this.after, deadlineMs: this.deadlines.requestMs });
     client.onNotification = (method, params) => this.onNotification(method, params);
     client.onRequest = (method, params, id) => this.onServerRequest(method, params, id);
@@ -503,50 +831,72 @@ export class CodexEngine implements SessionEngine {
     return client;
   }
 
-  private spawn(token: string, home: CodexHome | null): Transport {
+  private spawn(home: CodexHome | null, env: Record<string, string> | null): Transport {
     const codexPath = this.opts.codexPath ?? null;
     if (codexPath === null) throw new Error("codex is not installed");
-    if (home === null) throw new Error("Codex has no home to run in");
+    if (home === null || env === null) throw new Error("Codex has no home to run in");
     return spawnCodexTransport({
       codexPath,
       cwd: this.opts.projectDir,
-      // `TUG_SESSION_ID` rides tugcode's own environment into Codex's, so
-      // the hook keys what it records on the session as it does under Claude.
       configArgs: codexCredentialArgs(this.mapper.account, home.tugtool),
-      env: codexSpawnEnv(process.env, this.mapper.account === "key" ? token : null, home.home),
+      env,
       onStderr: (line) => console.error(`[codex] ${withoutKey(line)}`),
     });
   }
 
-  private async openThread(client: CodexClient): Promise<ThreadOpenedResponse> {
+  private async openThread(client: CodexClient, resume: string | null): Promise<ThreadOpenedResponse> {
+    if (resume !== null) {
+      const turnless = !this.hasJournal(resume);
+      try {
+        return await this.resumeThread(client, resume, turnless);
+      } catch (err) {
+        // Codex may keep nothing of a thread that has had no turn, which then
+        // cannot be resumed. Tug's journal has nothing of it either, and a new
+        // thread loses nothing. A thread with a journal is a conversation
+        // Codex has lost, which is a failure to report.
+        if (!(err instanceof CodexRequestError) || !turnless) throw err;
+        console.error(`[codex] thread ${resume} has had no turns; starting a new one`);
+      }
+    }
+    return client.request("thread/start", {
+      cwd: this.opts.projectDir,
+      ...this.threadPolicy(),
+      ...this.threadConfig(),
+      ...this.instructions(),
+    });
+  }
+
+  /**
+   * Resume a thread. Codex writes a thread's instructions to disk with its
+   * first turn, so one that has had none is given them again.
+   */
+  private resumeThread(client: CodexClient, threadId: string, turnless: boolean): Promise<ThreadOpenedResponse> {
+    return client.request("thread/resume", {
+      threadId,
+      cwd: this.opts.projectDir,
+      ...this.threadPolicy(),
+      ...this.threadConfig(),
+      ...(turnless ? this.instructions() : {}),
+    });
+  }
+
+  private threadPolicy(): ThreadPolicyParams {
     const row = codexModeRow(this.permissionMode);
-    const policy = {
+    return {
       approvalPolicy: row.approvalPolicy,
       sandbox: row.sandbox,
       approvalsReviewer: row.approvalsReviewer,
     };
-    if (this.opts.sessionMode === "resume") {
-      const threadId = this.opts.resumeThreadId ?? this.opts.sessionId;
-      try {
-        return await client.request("thread/resume", { threadId, cwd: this.opts.projectDir, ...policy });
-      } catch (err) {
-        // Codex keeps nothing of a thread until its first turn, so one that
-        // has had none cannot be resumed. Tug's journal has nothing of it
-        // either, and a new thread loses nothing. A thread with a journal is
-        // a conversation Codex has lost, which is a failure to report.
-        if (!(err instanceof CodexRequestError) || this.hasJournal(threadId)) throw err;
-        console.error(`[codex] thread ${threadId} has had no turns; starting a new one`);
-      }
-    }
-    const instructions = readPluginPrompts(
-      this.opts.pluginDir ?? resolvePluginDir(),
-      CODEX_PROMPT_FILES,
-    ).join("\n\n");
-    return client.request("thread/start", {
-      cwd: this.opts.projectDir,
-      ...policy,
-      ...(instructions.length > 0 ? { developerInstructions: instructions } : {}),
-    });
+  }
+
+  /** Given to the thread and not written to Codex's home, which every session of the instance shares. */
+  private threadConfig(): { config?: ThreadConfig } {
+    return this.compactLimit === null ? {} : { config: { model_auto_compact_token_limit: this.compactLimit } };
+  }
+
+  private instructions(): { developerInstructions?: string } {
+    const text = readPluginPrompts(codexPluginDir(this.pluginDir()), CODEX_PROMPT_FILES).join("\n\n");
+    return text.length > 0 ? { developerInstructions: text } : {};
   }
 
   /** The thread's journal: the file every reader of a session's history finds it by. */
@@ -610,6 +960,7 @@ export class CodexEngine implements SessionEngine {
       this.turn = { content: [], submissionId: undefined, frames: [], done: false };
     }
     for (const frame of this.mapper.notification(method, params)) this.live(frame);
+    this.tellWindow();
     if (method === "turn/started") this.disarm("turn-start");
     if (method === "thread/status/changed") this.threadStatus(notificationParams(method, params));
     if (method === "turn/started" && this.interruptPending) this.sendInterrupt();
@@ -618,6 +969,7 @@ export class CodexEngine implements SessionEngine {
     if (method === "serverRequest/resolved") {
       // Codex settled a request without the user, as a stop does.
       const settled = notificationParams(method, params).requestId;
+      if (settled !== undefined) this.deciding.delete(settled);
       for (const [requestId, pending] of this.approvals) {
         if (pending.serverId === settled) this.approvals.delete(requestId);
       }
@@ -629,19 +981,65 @@ export class CodexEngine implements SessionEngine {
       // A turn that ended took its unanswered approvals with it. A question
       // is kept: its answer, if it still comes, opens the next turn.
       this.approvals.clear();
+      this.deciding.clear();
+      this.holdTo(null);
       this.runNextHeld();
     }
   }
 
-  // ---- Approvals and questions -------------------------------------------
+  /**
+   * Tell the card the model's window when Codex first reports it, and again
+   * when it changes. The wheel measures a stage against it. Codex does not
+   * say what fills the context, so the frame has no categories.
+   */
+  private tellWindow(): void {
+    const window = this.mapper.contextWindow;
+    if (window === null || window <= 0 || window === this.windowTold) return;
+    this.windowTold = window;
+    this.live({
+      type: "context_breakdown",
+      tug_session_id: this.opts.sessionId,
+      context_max: window,
+      categories: [],
+      ipc_version: IPC_VERSION,
+    });
+  }
+
+  // ---- What a turn may do ------------------------------------------------
 
   /**
-   * A request from Codex. An approval or a question is put to the user and
-   * answered when they answer; anything else is refused by the client.
+   * Hold the turn about to run to a skill's limits, or to none. They belong
+   * to the whole turn: a message steered into it changes nothing.
    */
-  private onServerRequest(method: string, wire: unknown, id: RequestId): typeof DEFERRED | undefined {
-    if (method === "item/commandExecution/requestApproval") {
-      const params = serverRequestParams(method, wire);
+  private holdTo(limits: SkillLimits | null): void {
+    this.limits = limits;
+    if (this.limitsPath === null) return;
+    try {
+      writeTurnLimits(this.limitsPath, limits);
+    } catch (err) {
+      // The turn runs with the card's mode alone to hold it.
+      console.error(`[codex] the turn's limits were not written: ${describe(err)}`);
+    }
+  }
+
+  /**
+   * Answer a command's approval. What the skill may do, and a plain read, are
+   * accepted here; a line the hook approves on Claude Code is accepted once
+   * `tugtool` has said so; the rest is the user's.
+   */
+  private approveCommand(
+    params: CommandExecutionRequestApprovalParams,
+    id: RequestId,
+  ): ServerRequestResult | typeof DEFERRED {
+    const command = typeof params.command === "string" ? params.command : "";
+    const actions = Array.isArray(params.commandActions) ? params.commandActions : [];
+    if (
+      this.limits?.may.includes("run-commands") ||
+      (READ_ACCEPTING_MODES.has(codexModeName(this.permissionMode)) && isPlainRead(command, actions))
+    ) {
+      return { decision: "accept" };
+    }
+    const forward = () =>
       this.forwardApproval(id, "command", params, {
         name: "Bash",
         input: {
@@ -649,7 +1047,39 @@ export class CodexEngine implements SessionEngine {
           ...(typeof params.reason === "string" ? { description: params.reason } : {}),
         },
       });
+    const line = shellScript(command);
+    if (this.hookApproves === null || line === null) {
+      forward();
       return DEFERRED;
+    }
+    const cwd = typeof params.cwd === "string" ? params.cwd : this.opts.projectDir;
+    const client = this.client;
+    this.deciding.add(id);
+    void this.hookApproves(line, cwd)
+      .catch(() => false)
+      .then((approved) => {
+        // Codex may have settled it, or the turn ended, while it was asked.
+        if (this.client !== client || !this.deciding.delete(id) || this.dead) return;
+        if (approved) client?.respond(id, { decision: "accept" });
+        else forward();
+      });
+    return DEFERRED;
+  }
+
+  // ---- Approvals and questions -------------------------------------------
+
+  /**
+   * A request from Codex. An approval Tug does not answer itself, or a
+   * question, is put to the user and answered when they answer; anything else
+   * is refused by the client.
+   */
+  private onServerRequest(
+    method: string,
+    wire: unknown,
+    id: RequestId,
+  ): ServerRequestResult | typeof DEFERRED | undefined {
+    if (method === "item/commandExecution/requestApproval") {
+      return this.approveCommand(serverRequestParams(method, wire), id);
     }
     if (method === "item/fileChange/requestApproval") {
       const params = serverRequestParams(method, wire);
@@ -657,6 +1087,12 @@ export class CodexEngine implements SessionEngine {
       // Codex asks about a patch whole, naming the item; the dialog is given
       // every file the item changes.
       const uses = this.mapper.toolUsesFor(itemId);
+      if (
+        mayPatch(this.limits, uses) ||
+        (EDIT_ACCEPTING_MODES.has(this.permissionMode) && editsWithin(this.opts.projectDir, uses))
+      ) {
+        return { decision: "accept" };
+      }
       const first = uses[0] ?? { id: itemId, name: "Edit", input: { file_path: "" } };
       this.forwardApproval(id, "patch", { ...params, itemId: first.id }, first, uses);
       return DEFERRED;
@@ -676,6 +1112,10 @@ export class CodexEngine implements SessionEngine {
         }))
         .filter((q) => q.title.length > 0);
       if (questions.length === 0) return undefined;
+      if (this.limits?.mustNot.includes("ask-user")) {
+        const answers = [noAskText(this.limits.skill)];
+        return { answers: Object.fromEntries(questions.map((q) => [q.id, { answers }])) };
+      }
       const requestId = `codex-question-${id}`;
       this.question = {
         requestId,
@@ -755,6 +1195,10 @@ export class CodexEngine implements SessionEngine {
     if (item === undefined || !isAgentMessage(item) || typeof item.id !== "string") return;
     const questions = questionsOf(item);
     if (questions.length === 0) return;
+    if (this.limits?.mustNot.includes("ask-user")) {
+      this.answerNobody(noAskText(this.limits.skill));
+      return;
+    }
     const requestId = `codex-question-${item.id}`;
     this.question = {
       requestId,
@@ -771,6 +1215,22 @@ export class CodexEngine implements SessionEngine {
         options: q.options.map((label) => ({ label })),
       })),
     );
+  }
+
+  /**
+   * Answer a question no person will see, into the turn that asked it. A turn
+   * that ended first asked nobody and is owed no answer.
+   */
+  private answerNobody(text: string): void {
+    const turnId = this.mapper.activeTurnId;
+    if (this.client === null || this.threadId === null || turnId === null) return;
+    this.client
+      .request("turn/steer", {
+        threadId: this.threadId,
+        expectedTurnId: turnId,
+        input: [{ type: "text", text, text_elements: [] }],
+      })
+      .catch((err) => console.error(`[codex] a skill's question went unanswered: ${describe(err)}`));
   }
 
   handleToolApproval(msg: ToolApproval): void {
@@ -808,7 +1268,7 @@ export class CodexEngine implements SessionEngine {
       return;
     }
     client.request("turn/steer", { threadId: this.threadId, expectedTurnId: turnId, input }).catch((err) => {
-      if (this.dead) return;
+      if (this.dead || this.client !== client) return;
       this.emit(errorFrame("codex_protocol_error", `Codex refused the answer: ${describe(err)}`, true));
     });
   }
@@ -983,6 +1443,8 @@ export class CodexEngine implements SessionEngine {
     this.turnRequested = false;
     this.interruptPending = false;
     this.approvals.clear();
+    this.deciding.clear();
+    this.holdTo(null);
     this.question = null;
     if (this.turn !== null && !this.turn.done) {
       this.live(this.mapper.cancelTurn(`codex-turn-${this.opts.sessionId}`));
@@ -999,6 +1461,7 @@ export class CodexEngine implements SessionEngine {
   private turnRefused(): void {
     this.disarm("turn-start");
     this.turnRequested = false;
+    this.holdTo(null);
     if (this.turn !== null) this.turn.done = true;
     if (this.interruptPending) {
       this.interruptPending = false;
@@ -1009,7 +1472,8 @@ export class CodexEngine implements SessionEngine {
 
   // ---- Turns -------------------------------------------------------------
 
-  submitUserMessage(msg: UserMessage): UserMessageOutcome {
+  submitUserMessage(msg: UserMessage): UserMessageOutcome | Promise<UserMessageOutcome> {
+    if (this.replacing !== null) return this.replacing.then(() => this.submitUserMessage(msg));
     const client = this.client;
     if (this.dead || client === null || this.threadId === null) return "exhausted";
     if (this.turnInFlight()) {
@@ -1037,6 +1501,8 @@ export class CodexEngine implements SessionEngine {
     this.turn = { content: msg.content, submissionId: msg.submission_id, frames: [], done: false };
     const text = messageText(msg).trim();
     const compacting = isCompaction(msg);
+    const skill = skillCall(msg.content, this.skills)?.skill;
+    this.holdTo(skill === undefined ? null : { skill: skill.command, may: skill.may, mustNot: skill.mustNot });
     if (this.journal !== null) {
       this.journal.model = model ?? "";
       try {
@@ -1054,8 +1520,8 @@ export class CodexEngine implements SessionEngine {
       this.mapper.manualCompact = true;
       this.armTurnStart();
       client.request("thread/compact/start", { threadId }).catch((err) => {
+        if (this.dead || this.client !== client) return;
         this.mapper.manualCompact = false;
-        if (this.dead) return;
         if (err instanceof CodexDeadlineError) {
           this.hung(`Codex did not answer the compaction within ${seconds(err.deadlineMs)}`);
           return;
@@ -1071,19 +1537,20 @@ export class CodexEngine implements SessionEngine {
     this.handoverDone = null;
     const start = {
       threadId,
-      input: turnInput(msg),
+      input: turnInput(msg, this.skills),
       ...(model !== null ? { model } : {}),
       ...(this.effort !== null ? { effort: this.effort } : {}),
       ...turnModeParams(this.permissionMode),
     };
     const startTurn = () => {
-      this.armTurnStart();
+      if (this.client === client) this.armTurnStart();
       return client.request("turn/start", start);
     };
     (handover === null ? startTurn() : handover.then(startTurn))
       .catch((err) => {
-        // A server that went away has already said so, once.
-        if (this.dead) return;
+        // A server that went away has already said so, once, and one that
+        // was replaced took its turn with it.
+        if (this.dead || this.client !== client) return;
         if (err instanceof CodexDeadlineError) {
           this.hung(`Codex did not answer the turn within ${seconds(err.deadlineMs)}`);
           return;
@@ -1112,8 +1579,9 @@ export class CodexEngine implements SessionEngine {
    * Offer every held message to the running turn, in order. A turn asked
    * for and not yet named cannot be steered, so they wait for its name.
    *
-   * `/compact` is a request of its own and never words for the model, so it
-   * waits for the turn to end, and what was sent after it waits behind it.
+   * A command opens a turn of its own and is never words for a turn already
+   * running, so `/compact` and Tug's skills wait for the turn to end, and
+   * what was sent after one waits behind it.
    */
   private steerHeld(): void {
     const client = this.client;
@@ -1121,13 +1589,13 @@ export class CodexEngine implements SessionEngine {
     if (this.dead || client === null || this.threadId === null || turnId === null) return;
     for (const [uuid, entry] of this.held) {
       if (entry.steering) continue;
-      if (isCompaction(entry.msg)) return;
+      if (isCompaction(entry.msg) || skillCall(entry.msg.content, this.skills) !== null) return;
       entry.steering = true;
       client
         .request("turn/steer", {
           threadId: this.threadId,
           expectedTurnId: turnId,
-          input: turnInput(entry.msg),
+          input: turnInput(entry.msg, this.skills),
           clientUserMessageId: uuid,
         })
         .then(
@@ -1142,7 +1610,7 @@ export class CodexEngine implements SessionEngine {
             this.emitLifecycle(uuid, "started");
           },
           (err) => {
-            if (this.dead) return;
+            if (this.dead || this.client !== client) return;
             if (err instanceof CodexDeadlineError) {
               this.hung(`Codex did not answer a message sent mid-turn within ${seconds(err.deadlineMs)}`);
               return;
@@ -1287,8 +1755,13 @@ export class CodexEngine implements SessionEngine {
   // Codex takes the model and the effort with each turn, so a change is kept
   // for the next `turn/start` and nothing is restarted.
 
+  /**
+   * `default` is Tug's word for the engine's own default, sent when an arc
+   * hands the card back or a stage names no model. Codex would take it for a
+   * model's name, so it is never passed on.
+   */
   handleModelChange(model: string): void {
-    this.model = model;
+    this.model = model === "default" ? this.defaultModel : model;
     this.emitMetadata();
   }
 
@@ -1377,11 +1850,14 @@ export class CodexEngine implements SessionEngine {
   async shutdown(opts?: { graceMs?: number }): Promise<void> {
     this.shuttingDown = true;
     this.disarmAll();
+    this.deciding.clear();
     this.replay.closeSessionsDb();
     this.journal?.close();
     const client = this.client;
     if (client === null || client.closedNow) return;
     await client.close(opts?.graceMs ?? DEFAULT_SHUTDOWN_GRACE_MS);
+    // Last, so a turn still running to its end is held to them.
+    this.holdTo(null);
   }
 }
 
@@ -1408,6 +1884,13 @@ export function handoverItems(msg: EngineHandover): ResponseMessageItem[] {
     );
   }
   return items;
+}
+
+/** The id of the thread Codex opened, which it always names. */
+function threadIdOf(opened: ThreadOpenedResponse): string {
+  const id = opened?.thread?.id;
+  if (typeof id !== "string" || id.length === 0) throw new Error("codex opened no thread");
+  return id;
 }
 
 /** The words of a user message, without its images. */
@@ -1453,10 +1936,15 @@ function answerText(titles: string[], msg: QuestionAnswer): string {
     .join("\n");
 }
 
-/** What a user message carries, as a turn's input. */
-function turnInput(msg: UserMessage): UserInput[] {
+/**
+ * What a user message carries, as a turn's input. One opening with a skill's
+ * command is that skill and then its arguments.
+ */
+function turnInput(msg: UserMessage, skills: readonly CodexSkill[]): UserInput[] {
   const input: UserInput[] = [];
-  for (const block of msg.content) {
+  const call = skillCall(msg.content, skills);
+  if (call !== null) input.push({ type: "skill", name: call.skill.command, path: call.skill.path });
+  for (const block of call?.rest ?? msg.content) {
     if (block.type === "text") {
       input.push({ type: "text", text: block.text, text_elements: [] });
     } else if (block.type === "image") {

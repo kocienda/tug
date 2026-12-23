@@ -8698,6 +8698,7 @@ Some context.
             arc: "join-lane".to_string(),
             document: Some(".tug/arcs/join-lane/plan.md".to_string()),
             kind: None,
+            engine: None,
             plan: Some(".tug/arcs/join-lane/plan.md".to_string()),
             stages: vec![
                 tugarc_core::ArcStageLine {

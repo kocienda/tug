@@ -1053,6 +1053,7 @@ mod tests {
             arc: "d".to_owned(),
             document: None,
             kind: None,
+            engine: None,
             plan: None,
             stages: vec![ArcStageLine {
                 stage: ArcStage::Implement,

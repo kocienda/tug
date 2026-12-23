@@ -316,7 +316,8 @@ export function computeRichContextBreakdown(
     input.windowTokens !== null && input.windowTokens > 0
       ? input.windowTokens
       : null;
-  if (staticBreakdown === null) {
+  // A Codex session's frame names the window and no categories.
+  if (staticBreakdown === null || staticBreakdown.categories.length === 0) {
     // No durable `context_breakdown_latest` row (fresh target / pure offline
     // replay, [P05]): the fine-grained static categories (system prompt,
     // tools, memory, skills) and the reserved `autocompact_buffer` are NOT

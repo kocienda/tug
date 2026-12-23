@@ -9,10 +9,10 @@ const say = (text: string) => ({ type: "user_message", content: [{ type: "text",
 
 /** Tug's modes and the three settings each sends, written out rather than read from the code under test. */
 const MODES = [
-  ["default", "untrusted", "workspaceWrite", "user"],
-  ["acceptEdits", "on-request", "workspaceWrite", "user"],
+  ["default", "untrusted", "dangerFullAccess", "user"],
+  ["acceptEdits", "untrusted", "dangerFullAccess", "user"],
   ["plan", "on-request", "readOnly", "user"],
-  ["auto", "on-request", "workspaceWrite", "auto_review"],
+  ["auto", "untrusted", "dangerFullAccess", "user"],
   ["bypassPermissions", "never", "dangerFullAccess", "user"],
 ] as const;
 

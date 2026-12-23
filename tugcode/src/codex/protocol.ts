@@ -62,25 +62,41 @@ export interface HooksListParams {
 }
 
 /** The three settings a thread is opened under. */
-interface ThreadPolicyParams {
+export interface ThreadPolicyParams {
   approvalPolicy?: CodexApprovalPolicy | null;
   sandbox?: CodexSandbox | null;
   approvalsReviewer?: CodexApprovalsReviewer | null;
 }
 
+/** Settings of `config.toml` given to one thread, over the file's own. */
+export interface ThreadConfig {
+  /** The context, in tokens, at which Codex compacts by itself. It takes no more than its own default. */
+  model_auto_compact_token_limit?: number;
+}
+
 export interface ThreadStartParams extends ThreadPolicyParams {
   cwd?: string | null;
+  config?: ThreadConfig | null;
   developerInstructions?: string | null;
+}
+
+/** Folders to look for skills in, beside Codex's own. Replaces any set before. */
+export interface SkillsExtraRootsSetParams {
+  extraRoots: string[];
 }
 
 export interface ThreadResumeParams extends ThreadPolicyParams {
   threadId: string;
   cwd?: string | null;
+  config?: ThreadConfig | null;
+  /** Read only by a thread that has had no turn, which has none on file. */
+  developerInstructions?: string | null;
 }
 
-/** One piece of a turn's input: words, or an image by URL. */
+/** One piece of a turn's input: words, a skill to start, or an image by URL. */
 export type UserInput =
   | { type: "text"; text: string; text_elements: [] }
+  | { type: "skill"; name: string; path: string }
   | { type: "image"; url: string };
 
 export interface TurnStartParams {
@@ -114,6 +130,11 @@ export type ResponseMessageItem =
   | { type: "message"; role: "user"; content: Array<{ type: "input_text"; text: string }> }
   | { type: "message"; role: "assistant"; content: Array<{ type: "output_text"; text: string }> };
 
+export interface ThreadSetNameParams {
+  threadId: string;
+  name: string;
+}
+
 export interface ThreadInjectItemsParams {
   threadId: string;
   items: ResponseMessageItem[];
@@ -134,6 +155,7 @@ export interface Model {
   displayName?: string;
   description?: string;
   hidden?: boolean;
+  isDefault?: boolean;
   supportedReasoningEfforts?: Array<{ reasoningEffort?: string; description?: string }>;
 }
 
@@ -193,8 +215,10 @@ export interface ClientRequests {
   initialize: { params: InitializeParams; result: InitializeResponse };
   "model/list": { params: ModelListParams; result: ModelListResponse };
   "hooks/list": { params: HooksListParams; result: HooksListResponse };
+  "skills/extraRoots/set": { params: SkillsExtraRootsSetParams; result: JsonObject };
   "thread/start": { params: ThreadStartParams; result: ThreadOpenedResponse };
   "thread/resume": { params: ThreadResumeParams; result: ThreadOpenedResponse };
+  "thread/name/set": { params: ThreadSetNameParams; result: JsonObject };
   "turn/start": { params: TurnStartParams; result: TurnStartResponse };
   "turn/steer": { params: TurnSteerParams; result: TurnSteerResponse };
   "turn/interrupt": { params: TurnInterruptParams; result: JsonObject };
@@ -408,6 +432,8 @@ export interface CommandExecutionRequestApprovalParams extends OfTurn {
   itemId?: string;
   command?: string | null;
   commandActions?: CommandAction[] | null;
+  /** The directory it would run in. */
+  cwd?: string | null;
   reason?: string | null;
   /**
    * The answers Codex will take. Not in the schema of the captured release;

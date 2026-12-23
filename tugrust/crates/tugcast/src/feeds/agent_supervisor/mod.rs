@@ -452,6 +452,11 @@ pub enum ControlError {
     /// card stays on the session it has.
     #[error("spawn_session would switch engines while a turn is in flight")]
     SwitchMidTurn,
+    /// An engine switch asked for while an arc runs on the session it leaves.
+    /// An arc runs on one engine from its opening to its audit, so the card
+    /// stays on it until the arc stops or finishes.
+    #[error("spawn_session would switch engines while an arc runs on the card")]
+    SwitchOnArc,
 }
 
 /// Central owner of all Claude Code sessions for a single tugcast process.

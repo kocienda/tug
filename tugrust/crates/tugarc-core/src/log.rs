@@ -2893,6 +2893,7 @@ mod tests {
             arc: "x".to_owned(),
             document: None,
             kind: None,
+            engine: None,
             plan: None,
             stages: Vec::new(),
             notes: Vec::new(),

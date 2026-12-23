@@ -118,6 +118,9 @@ const PERMISSION_MODE_SUBTITLES: Record<string, string> = {
   bypassPermissions: "Runs all tools without prompts",
 };
 
+/** Auto on an engine with no reviewer, where it takes edits and asks for the rest. */
+const AUTO_WITHOUT_REVIEW_SUBTITLE = "Auto-approves file edits; asks before commands";
+
 /** The description shown when a row's value has no copy of its own. */
 const NO_DESCRIPTION = "";
 
@@ -230,7 +233,7 @@ export function AiConfigEditor({
   focusGroup,
   focusOrderBase = 0,
 }: AiConfigEditorProps): React.ReactElement {
-  const { options, models, catalog } = sources;
+  const { options, models, catalog, autoReview } = sources;
 
   // Effort support follows the CURRENT model, so choosing a narrower model
   // narrows the track the instant it is chosen.
@@ -463,7 +466,9 @@ export function AiConfigEditor({
               data-testid="ai-config-mode"
             />
             <div className="ai-config-note">
-              {PERMISSION_MODE_SUBTITLES[value.mode] ?? NO_DESCRIPTION}
+              {value.mode === "auto" && !autoReview
+                ? AUTO_WITHOUT_REVIEW_SUBTITLE
+                : (PERMISSION_MODE_SUBTITLES[value.mode] ?? NO_DESCRIPTION)}
             </div>
           </TugSettingsRow>
         </div>

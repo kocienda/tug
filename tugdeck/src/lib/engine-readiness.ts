@@ -69,6 +69,32 @@ export function engineReadiness(facts: EngineReadinessFacts): EngineReadinessTab
   ) as EngineReadinessTable;
 }
 
+/**
+ * The table for a card an arc is running on. An arc runs on one engine from
+ * its opening to its audit, so every engine but `current` is held back for as
+ * long as `arc` names one. An engine that could not be chosen anyway keeps
+ * its own reason.
+ */
+export function heldByArc(
+  table: EngineReadinessTable,
+  current: string,
+  arc: string | null,
+): EngineReadinessTable {
+  if (arc === null) return table;
+  const held = { ...table };
+  for (const { name, displayName } of ENGINES) {
+    if (name === current || table[name].unavailable !== null) continue;
+    held[name] = {
+      ...table[name],
+      unavailable: {
+        short: "Arc running",
+        reason: `The arc ${arc} is running on this card. Stop it or let it finish, then switch to ${displayName}`,
+      },
+    };
+  }
+  return held;
+}
+
 /** The engines a session cannot be moved to, by wire name, each with why. */
 export function unavailableEngines(
   table: EngineReadinessTable,

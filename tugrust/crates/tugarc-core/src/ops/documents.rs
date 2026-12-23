@@ -106,19 +106,29 @@ pub struct OpenOutcome {
 /// write a brief for the piece. A resume is never refused: an arc with a
 /// record is its brief's holder, not a second arc on it.
 pub fn open_arc(paths: &Paths, root: &Path, arc: &str) -> Result<OpenOutcome, ArcError> {
-    open_arc_by(paths, root, arc, &crate::work_log::By::none())
+    open_arc_by(paths, root, arc, &crate::work_log::By::none(), None)
 }
 
 /// [`open_arc`], naming `by` as the session that opened it on the work-log
-/// line the opening leaves.
+/// line the opening leaves, and `engine` as the stored name of the engine its
+/// card runs on.
+///
+/// A new arc records that engine beside its kind. An arc that has one already
+/// is refused on a card running another, before anything is written: it runs
+/// on one engine from its opening to its audit. `None` is a caller that
+/// cannot tell, which records nothing and refuses nothing.
 pub fn open_arc_by(
     paths: &Paths,
     root: &Path,
     arc: &str,
     by: &crate::work_log::By,
+    engine: Option<&str>,
 ) -> Result<OpenOutcome, ArcError> {
     validate_arc_name(arc).map_err(ArcError::InvalidName)?;
     if let Some(record) = crate::arc::read_arc(paths, root, arc) {
+        if let Some(refusal) = engine.and_then(|engine| record.engine_refusal(engine)) {
+            return Err(ArcError::Refused(refusal));
+        }
         return resume_arc(paths, root, arc, record);
     }
 
@@ -156,9 +166,13 @@ pub fn open_arc_by(
     crate::arc::append_arc_start_by(paths, root, arc, &relative, by)
         .map_err(|e| ArcError::arc_log(paths, root, e))?;
     // Written after `arc-start`, so a reader that stops at the first marker
-    // still finds the document. Both lines are this opening's.
+    // still finds the document. Every line is this opening's.
     crate::arc::append_arc_kind(paths, root, arc, kind)
         .map_err(|e| ArcError::arc_log(paths, root, e))?;
+    if let Some(engine) = engine {
+        crate::arc::append_arc_engine(paths, root, arc, engine)
+            .map_err(|e| ArcError::arc_log(paths, root, e))?;
+    }
     let record = crate::arc::read_arc(paths, root, arc).ok_or_else(|| {
         ArcError::arc_log_said(
             paths,
@@ -1003,6 +1017,42 @@ mod tests {
         ensure_tug_excluded(&repo);
 
         assert_eq!(fs::read_to_string(&exclude).unwrap_or_default(), before);
+    }
+
+    /// A new arc records its card's engine beside its kind, and from then on
+    /// only a card on that engine may pick it up. The refusal writes nothing,
+    /// so the stop it was pressed over still stands.
+    #[test]
+    fn an_arc_opens_on_its_cards_engine_and_resumes_on_no_other() {
+        use crate::arc::{ArcStage, ArcStopReason, append_arc_stop};
+        let (_home, repo, paths) = open_arc_fixture();
+        let root = repo.path();
+        let by = crate::work_log::By::none();
+        write_arc_document(root, "moved", "brief.md");
+        let opened = open_arc_by(&paths, root, "moved", &by, Some("codex")).unwrap();
+        assert_eq!(opened.record.engine.as_deref(), Some("codex"));
+
+        append_arc_stop(
+            &paths,
+            root,
+            "moved",
+            ArcStage::Devise,
+            ArcStopReason::StoppedByUser,
+        )
+        .unwrap();
+        let refused = open_arc_by(&paths, root, "moved", &by, Some("claude")).unwrap_err();
+        assert!(refused.to_string().contains("runs on OpenAI Codex"));
+        let still = crate::arc::read_arc(&paths, root, "moved").unwrap();
+        assert!(still.stopped.is_some(), "the stop still stands");
+
+        let back = open_arc_by(&paths, root, "moved", &by, Some("codex")).unwrap();
+        assert!(back.resumed);
+
+        // A card that cannot say which engine it is on opens an arc that
+        // names none, which reads as Claude Code's.
+        write_arc_document(root, "untold", "brief.md");
+        let untold = open_arc_by(&paths, root, "untold", &by, None).unwrap();
+        assert_eq!(untold.record.engine, None);
     }
 
     /// The document is the arc's own, and the brief comes first — an arc that

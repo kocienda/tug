@@ -18,6 +18,7 @@ use crate::output::print_ok;
 use serde::Serialize;
 use std::process::ExitCode;
 use tugarc_core::arc::{ArcStage, stage_model};
+use tugcore::engine::Engine;
 
 /// The `session` command group. Every refusal exits 1 with its reason on
 /// stderr, so the asking turn shows what stopped it rather than nothing.
@@ -97,22 +98,28 @@ struct RotateCancelPayload {
 ///
 /// Resolved here rather than on the server because the CLI is where the project
 /// root is known from cwd.
+///
+/// `engine` is the calling session's, by its stored name, and picks which of
+/// the project's tables is read. A session whose instance could not say is a
+/// Claude one; an engine this build does not know has no table to read.
 fn resolve_model(
     stage: &str,
     model: Option<String>,
     project: Option<std::path::PathBuf>,
+    engine: Option<&str>,
 ) -> Option<String> {
     if let Some(model) = model.filter(|m| !m.is_empty()) {
         return Some(model);
     }
     let arc_stage = ArcStage::parse(stage)?;
+    let engine = engine.map_or(Ok(Engine::default()), Engine::parse).ok()?;
     let root = match project {
         Some(p) if p.is_absolute() => p,
         Some(p) => std::env::current_dir().ok()?.join(p),
         None => tugtool_core::config::find_project_root().ok()?,
     };
     let config = tugtool_core::config::Config::load_from_project(&root).ok()?;
-    stage_model(&config.tugtool.arc, arc_stage)
+    stage_model(&config.tugtool.arc, engine, arc_stage)
 }
 
 /// The line the asking turn shows.
@@ -189,7 +196,7 @@ fn run_rotate(
     let stage = stage
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rotate".to_string());
-    let model = resolve_model(&stage, model, project.clone());
+    let model = resolve_model(&stage, model, project.clone(), session.engine.as_deref());
     let effort = effort.filter(|e| !e.is_empty());
 
     let mut body = serde_json::json!({
@@ -599,28 +606,40 @@ mod tests {
         std::fs::create_dir_all(root.join(".tugtool")).unwrap();
         std::fs::write(
             root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nreview_model = \"opus\"\n",
+            "[tugtool.arc]\nreview_model = \"opus\"\n\n[tugtool.arc.codex]\naudit_model = \"gpt-large\"\n",
         )
         .unwrap();
         let project = Some(root.to_path_buf());
 
         assert_eq!(
-            resolve_model("review", None, project.clone()),
+            resolve_model("review", None, project.clone(), None),
             Some("opus".to_string()),
             "the stage label is the role, resolved through the project's own declaration"
         );
         assert_eq!(
-            resolve_model("devise", None, project.clone()),
+            resolve_model("devise", None, project.clone(), Some("claude")),
             None,
             "a stage the project declares no model for is the account default"
         );
         assert_eq!(
-            resolve_model("summarize", None, project.clone()),
+            resolve_model("summarize", None, project.clone(), None),
             None,
             "a label that is not one of the arc's three is the account default"
         );
+        for (stage, engine, model) in [
+            ("review", "codex", None),
+            ("audit", "codex", Some("gpt-large")),
+            ("audit", "claude", None),
+            ("review", "an-engine-to-come", None),
+        ] {
+            assert_eq!(
+                resolve_model(stage, None, project.clone(), Some(engine)).as_deref(),
+                model,
+                "{stage} on {engine} reads that engine's own table"
+            );
+        }
         assert_eq!(
-            resolve_model("review", Some("haiku".to_string()), project),
+            resolve_model("review", Some("haiku".to_string()), project, None),
             Some("haiku".to_string()),
             "--model always wins"
         );

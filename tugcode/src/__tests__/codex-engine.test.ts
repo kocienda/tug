@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
@@ -15,15 +15,21 @@ const TOKEN = "token-that-must-not-leak";
 let pluginDir: string;
 
 beforeEach(() => {
-  pluginDir = mkdtempSync(join(tmpdir(), "tug-codex-plugin-"));
-  writeFileSync(join(pluginDir, "transcript-prose.md"), "Backtick every path.\n");
-  writeFileSync(join(pluginDir, "graphics.md"), "Charts are a fence.\n");
-  // A file Codex is not given, present to prove it is left out.
-  writeFileSync(join(pluginDir, "file-editing.md"), "Use the Edit tool.\n");
+  // Claude Code's plugin and Codex's folder, side by side as the bundle has them.
+  const resources = mkdtempSync(join(tmpdir(), "tug-codex-plugin-"));
+  pluginDir = join(resources, "tugplug");
+  const codexDir = join(resources, "tugplug-codex");
+  mkdirSync(pluginDir);
+  mkdirSync(codexDir);
+  writeFileSync(join(pluginDir, "transcript-prose.md"), "Claude Code's rendering.\n");
+  writeFileSync(join(codexDir, "transcript-prose.md"), "Backtick every path.\n");
+  writeFileSync(join(codexDir, "graphics.md"), "Charts are a fence.\n");
+  // Claude Code's alone, present to prove it is left out.
+  writeFileSync(join(codexDir, "claude-code-tools.md"), "Use the Edit tool.\n");
 });
 
 afterEach(() => {
-  rmSync(pluginDir, { recursive: true, force: true });
+  rmSync(dirname(pluginDir), { recursive: true, force: true });
 });
 
 function build(overrides: Partial<CodexEngineOptions> = {}) {
@@ -130,9 +136,9 @@ describe("the handshake", () => {
     const [start] = transport.requests("thread/start");
     expect(start.params).toMatchObject({
       cwd: "/work/project",
-      approvalPolicy: "on-request",
-      sandbox: "workspace-write",
-      approvalsReviewer: "auto_review",
+      approvalPolicy: "untrusted",
+      sandbox: "danger-full-access",
+      approvalsReviewer: "user",
     });
     expect(start.params.developerInstructions).toBe("Backtick every path.\n\nCharts are a fence.");
   });
@@ -207,9 +213,9 @@ describe("a turn", () => {
       input: [{ type: "text", text: "Say hello.", text_elements: [] }],
       model: recordedResult("thread/start").model,
       effort: "high",
-      approvalPolicy: "on-request",
-      sandboxPolicy: { type: "workspaceWrite" },
-      approvalsReviewer: "auto_review",
+      approvalPolicy: "untrusted",
+      sandboxPolicy: { type: "dangerFullAccess" },
+      approvalsReviewer: "user",
     });
   });
 
@@ -432,8 +438,18 @@ describe("codexSpawnEnv", () => {
       },
       TOKEN,
       "/data/codex/home",
+      "/app/tugplug-codex",
+      "/data/codex/home/turn-limits/s.json",
+      { id: "the-thread", arc: null },
     );
-    expect(env).toEqual({ PATH: "/usr/bin", ACCESS_TOKEN: TOKEN, CODEX_HOME: "/data/codex/home" });
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      ACCESS_TOKEN: TOKEN,
+      CODEX_HOME: "/data/codex/home",
+      TUG_CODEX_PLUGIN_DIR: "/app/tugplug-codex",
+      TUG_CODEX_TURN_LIMITS: "/data/codex/home/turn-limits/s.json",
+      TUG_SESSION_ID: "the-thread",
+    });
   });
 
   test("gives a plan's Codex no token, which would die under a turn longer than its hour", () => {
@@ -447,7 +463,16 @@ describe("codexSpawnEnv", () => {
       },
       null,
       "/data/codex/home",
+      "/app/tugplug-codex",
+      "/data/codex/home/turn-limits/s.json",
+      { id: "the-thread", arc: null },
     );
-    expect(env).toEqual({ PATH: "/usr/bin", CODEX_HOME: "/data/codex/home" });
+    expect(env).toEqual({
+      PATH: "/usr/bin",
+      CODEX_HOME: "/data/codex/home",
+      TUG_CODEX_PLUGIN_DIR: "/app/tugplug-codex",
+      TUG_CODEX_TURN_LIMITS: "/data/codex/home/turn-limits/s.json",
+      TUG_SESSION_ID: "the-thread",
+    });
   });
 });

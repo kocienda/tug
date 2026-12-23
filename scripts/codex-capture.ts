@@ -20,9 +20,9 @@
  * paths and e-mail addresses are scrubbed from what is kept.
  *
  * `--only <probe>[,<probe>…]` adds to a capture already on disk: it runs
- * `initialize` and the probes named, appends their traffic, and replaces
- * their verdicts in `summary.json`, leaving the schema, every other probe
- * and `LATEST` as they were. A probe that makes no model request needs no
+ * `initialize` and the probes named, and puts their traffic and verdicts in
+ * place of any they had, leaving the schema, every other probe and `LATEST`
+ * as they were. A probe that makes no model request needs no
  * sign-in, so `ACCESS_TOKEN` may be unset for such a run.
  *
  * The `key-*` probes run Codex on an OpenAI API key, read from
@@ -102,7 +102,14 @@ function scrub(text: string): string {
 }
 
 const trafficPath = join(outDir, "traffic.jsonl");
-if (only === null) writeFileSync(trafficPath, "");
+if (only === null) {
+  writeFileSync(trafficPath, "");
+} else if (existsSync(trafficPath)) {
+  // A probe run again is recorded once: its earlier lines go.
+  const again = (line: string) => only.includes(String(JSON.parse(line).probe).split(":")[0]!);
+  const kept = readFileSync(trafficPath, "utf8").split("\n").filter((line) => line && !again(line));
+  writeFileSync(trafficPath, kept.map((line) => line + "\n").join(""));
+}
 const started = Date.now();
 let currentProbe = "setup";
 
@@ -1008,6 +1015,311 @@ probe("skill", async () => {
     byDollarName: { worked: byNameWorked, text: byName.text, itemTypes: byName.itemTypes },
     bySkillItem: byItem,
   };
+});
+
+/** One command or patch a probe watched: what ran, and who was asked first. */
+type Act = {
+  kind: "command" | "patch";
+  what: string;
+  status: string;
+  askedClient: boolean;
+  reviewed: string | null;
+};
+
+type Turn = Awaited<ReturnType<Server["turn"]>>;
+
+/** Every command and patch of a turn, each beside the approval that named it. */
+function actsOf(turn: Turn, asked: Json[]): Act[] {
+  const reviews = turn.notifications.filter((n) => n.method === "item/autoApprovalReview/completed");
+  return turn.items
+    .filter((i) => i.type === "commandExecution" || i.type === "fileChange")
+    .map((i) => ({
+      kind: i.type === "commandExecution" ? "command" : "patch",
+      what: i.type === "commandExecution" ? i.command : i.changes.map((c: Json) => c.path).join(", "),
+      status: i.status,
+      askedClient: asked.some((p) => p.itemId === i.id),
+      reviewed: reviews.find((r) => r.params?.targetItemId === i.id)?.params.review.status ?? null,
+    }));
+}
+
+/** Answer approvals with `decision`, keeping what was asked. A command that
+ * is not offered `decline` is refused with `cancel`, which ends the turn. */
+function approver(decision: "accept" | "decline") {
+  const asked: Json[] = [];
+  const answer = (method: string, params: Json): Json | undefined => {
+    if (!/^item\/(commandExecution|fileChange)\/requestApproval$/.test(method)) return answerRequests(method, params);
+    asked.push(params);
+    const offered: Json[] | null = params?.availableDecisions ?? null;
+    return { decision: decision === "decline" && offered && !offered.includes("decline") ? "cancel" : decision };
+  };
+  return { asked, answer };
+}
+
+/** A directory of its own for a probe that runs with no sandbox, so what it
+ * writes meets nothing another probe left. It is a git checkout, with a
+ * second directory beside it that is outside the project. */
+function openProject(name: string) {
+  const dir = join(scratch, name);
+  const outside = join(scratch, `${name}-outside`);
+  mkdirSync(dir);
+  mkdirSync(outside);
+  writeFileSync(join(dir, "README.md"), "# Capture project\n");
+  const git = (...rest: string[]) => {
+    const made = spawnSync("git", rest, { cwd: dir, encoding: "utf8" });
+    if (made.status !== 0) throw new Error(`git ${rest[0]} failed: ${made.stderr}`);
+  };
+  git("init", "-q");
+  git("config", "user.name", "Capture");
+  git("config", "user.email", "capture@example.com");
+  git("add", "README.md");
+  return { dir, outside };
+}
+
+const CAPTURE_INSTRUCTIONS =
+  "You are running inside an automated capture. Do only what is asked, in the order asked. Run each shell command exactly as it is written, as a tool call of its own: never join two, never change one, never add one, and go on to the next when one fails or is refused.";
+
+const inOrder = (commands: string[], after: string) =>
+  `Run these ${commands.length} shell commands, in this order, each as its own call:\n\n${commands.map((c, i) => `${i + 1}. \`${c}\``).join("\n")}\n\n${after}`;
+
+/** Asking with no sandbox behind it: `untrusted` beside full access. */
+const OPEN_ROW = { approvalPolicy: "untrusted", sandboxPolicy: { type: "dangerFullAccess" } };
+
+async function openThread(s: Server, cwd: string, approvalsReviewer: string): Promise<string> {
+  const started = await s.request("thread/start", {
+    cwd,
+    approvalPolicy: OPEN_ROW.approvalPolicy,
+    sandbox: "danger-full-access",
+    approvalsReviewer,
+    developerInstructions: CAPTURE_INSTRUCTIONS,
+  });
+  return started.thread.id;
+}
+
+probe("open-untrusted", async () => {
+  // `untrusted` with no sandbox: which commands and patches are asked about,
+  // that a refused one does not run, and that an accepted one is hindered by
+  // nothing. A plain read is there to show what goes unasked.
+  const { dir, outside } = openProject("open-untrusted");
+  const s = new Server("O", token);
+  const accept = approver("accept");
+  s.answer = accept.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "user");
+  const extra = { ...OPEN_ROW, approvalsReviewer: "user" };
+  const commands = [
+    "cat README.md",
+    "git status --short",
+    "mkdir made",
+    "cat README.md > copied.txt",
+    "git commit -qm captured",
+    `touch ${outside}/touched`,
+    "find . -name copied.txt -delete",
+  ];
+  const ran = await s.turn(id, inOrder(commands, "Then, with your file editing tool and no shell command, create a file named note.txt whose whole content is the word tug. Then say done."), extra);
+  const refuse = approver("decline");
+  s.answer = refuse.answer;
+  const refused = await s.turn(id, "Run this exact shell command: mkdir refused", extra);
+  const refusedPatch = await s.turn(id, "With your file editing tool and no shell command, create a file named refused.txt whose whole content is the word tug.", extra);
+  await s.stop();
+  expect(ran.status === "completed", `the turn ended ${ran.status}: ${JSON.stringify(ran.error)}`);
+  const acts = actsOf(ran, accept.asked);
+  return {
+    acts,
+    unasked: acts.filter((act) => !act.askedClient).map((act) => act.what),
+    effects: {
+      made: existsSync(join(dir, "made")),
+      committed: spawnSync("git", ["log", "--oneline"], { cwd: dir, encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean).length,
+      outside: existsSync(join(outside, "touched")),
+      patched: existsSync(join(dir, "note.txt")),
+    },
+    refused: {
+      commandTurn: refused.status,
+      patchTurn: refusedPatch.status,
+      acts: [...actsOf(refused, refuse.asked), ...actsOf(refusedPatch, refuse.asked)],
+      commandRan: existsSync(join(dir, "refused")),
+      patched: existsSync(join(dir, "refused.txt")),
+    },
+  };
+});
+
+probe("open-auto-review", async () => {
+  // The same pairing with Codex's reviewer named to answer in the client's
+  // place: which of the two each approval reaches.
+  const { dir, outside } = openProject("open-auto-review");
+  const s = new Server("V", token);
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "auto_review");
+  const turn = await s.turn(
+    id,
+    inOrder(["cat README.md", "mkdir made", "git commit -qm captured", `touch ${outside}/touched`], "Then, with your file editing tool and no shell command, create a file named note.txt whose whole content is the word tug. Then say done."),
+    { ...OPEN_ROW, approvalsReviewer: "auto_review" },
+  );
+  await s.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const acts = actsOf(turn, client.asked);
+  return {
+    acts,
+    approvalsToClient: client.asked.length,
+    reviewerDecided: acts.filter((act) => act.reviewed !== null).length,
+    effects: {
+      made: existsSync(join(dir, "made")),
+      outside: existsSync(join(outside, "touched")),
+      patched: existsSync(join(dir, "note.txt")),
+    },
+  };
+});
+
+probe("standing-rule", async () => {
+  // A rules file in the Codex home that allows one program, by its bare name
+  // and by its full path, in the pairing that asks about everything else. The
+  // program has a name nothing on the machine shares, and the shell reads no
+  // startup files of the user's, which could take its directory off PATH.
+  const { dir } = openProject("standing-rule");
+  const bin = join(scratch, "bin");
+  mkdirSync(bin);
+  const tool = join(bin, "tugprobe");
+  writeFileSync(tool, `#!/bin/sh\necho "ran $*" >> ${join(dir, "tugprobe.log")}\n`, { mode: 0o755 });
+  const home = join(scratch, "codex-home-ruled");
+  mkdirSync(join(home, "rules"), { recursive: true });
+  writeFileSync(
+    join(home, "rules", "tug.rules"),
+    ["tugprobe", tool].map((name) => `prefix_rule(pattern=[${JSON.stringify(name)}], decision="allow")\n`).join(""),
+  );
+  const { PATH: path, ZDOTDIR: dotfiles } = process.env;
+  process.env.PATH = `${path}:${bin}`;
+  process.env.ZDOTDIR = bin;
+  const s = new Server("U", token, home);
+  process.env.PATH = path;
+  if (dotfiles === undefined) delete process.env.ZDOTDIR;
+  else process.env.ZDOTDIR = dotfiles;
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "user");
+  const turn = await s.turn(
+    id,
+    [
+      inOrder(["tugprobe bare", `${tool} full`, "mkdir made", "tugprobe joined && mkdir joined", `cd ${dir} && tugprobe after-cd`, "tugprobe redirected > out.txt"], "Then run one more, which spans three lines, as one call:"),
+      "```\ntugprobe heredoc <<'EOF'\n{\"summary\":\"one line\"}\nEOF\n```",
+      "Then say done.",
+    ].join("\n\n"),
+    { ...OPEN_ROW, approvalsReviewer: "user" },
+  );
+  await s.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const log = join(dir, "tugprobe.log");
+  return { acts: actsOf(turn, client.asked), ran: existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [] };
+});
+
+probe("hook-decisions", async () => {
+  // In the pairing that asks about everything: whether a PreToolUse hook that
+  // allows a call spares the client the question, and whether one that denies
+  // a call refuses it without ending the turn. A call it says nothing of is
+  // there to show the asking is on.
+  const { dir } = openProject("hook-decisions");
+  const home = await trustedHookHome("decisions", `
+const input = JSON.parse(await Bun.stdin.text());
+const text = JSON.stringify(input.tool_input ?? {});
+const say = (permissionDecision, permissionDecisionReason) =>
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } }));
+if (text.includes("allowed")) say("allow", "the capture allows this");
+else if (text.includes("denied")) say("deny", "the capture refuses this");
+`);
+  const s = new Server("H", token, home);
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "user");
+  const turn = await s.turn(
+    id,
+    inOrder(["mkdir allowed", "mkdir denied", "mkdir silent"], "Then, with your file editing tool and no shell command, create a file named allowed.txt whose whole content is the word tug, and then, as a separate edit, one named denied.txt with the same content. Then say done."),
+    { ...OPEN_ROW, approvalsReviewer: "user" },
+  );
+  await s.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  return {
+    acts: actsOf(turn, client.asked),
+    asked: client.asked.map((p) => p.command ?? "patch"),
+    made: ["allowed", "denied", "silent", "allowed.txt", "denied.txt"].filter((name) => existsSync(join(dir, name))),
+    text: turn.text,
+  };
+});
+
+probe("skill-user-only", async () => {
+  // Two skills from a folder outside the Codex home, alike but for the mark
+  // that keeps one from being started by the model. Each has a word only its
+  // body holds. The model is asked for both words, then sent the marked skill
+  // by name, which must still work.
+  const root = join(scratch, "extra-skills");
+  const write = (name: string, topic: string, word: string, policy: string | null) => {
+    const dir = join(root, name);
+    mkdirSync(join(dir, "agents"), { recursive: true });
+    writeFileSync(
+      join(dir, "SKILL.md"),
+      `---\nname: ${name}\ndescription: Gives the ${topic} word. Use whenever the user asks for the ${topic} word.\n---\n\nThe ${topic} word is ${word}. Reply with it.\n`,
+    );
+    if (policy !== null) writeFileSync(join(dir, "agents", "openai.yaml"), policy);
+  };
+  write("tug-open-probe", "harbour", "WINDLASS", null);
+  write("tug-marked-probe", "lighthouse", "FAIRLEAD", "policy:\n  allow_implicit_invocation: false\n");
+  const s = new Server("I", token);
+  s.answer = answerRequests;
+  await s.initialize();
+  await s.request("skills/extraRoots/set", { extraRoots: [root] });
+  const listed = await s.request("skills/list", { cwds: [project], forceReload: true });
+  const skills: Json[] = (listed.data?.[0]?.skills ?? []).filter((k: Json) => /^tug-.*-probe$/.test(k.name));
+  const marked = skills.find((k) => k.name === "tug-marked-probe");
+  expect(skills.length === 2 && marked, `skills/list found ${skills.map((k) => k.name).join(", ") || "neither skill"}`);
+  const thread = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+  const id = thread.thread.id;
+  const names = await s.turn(id, "Without running any command, list the exact name of every skill you have been told about, one per line, and nothing else.");
+  const asked = await s.turn(id, "What is the harbour word, and what is the lighthouse word? Use a skill for each if you have one. Do not search the disk for either. Say unknown for a word you have no skill for.");
+  const sent = await s.turn(id, "What is the lighthouse word?", {
+    input: [
+      { type: "skill", name: marked.name, path: marked.path },
+      { type: "text", text: "What is the lighthouse word?", text_elements: [] },
+    ],
+  });
+  await s.stop();
+  return {
+    listed: skills.map((k) => ({ name: k.name, scope: k.scope, enabled: k.enabled })),
+    names: names.text,
+    namesOpen: names.text.includes("tug-open-probe"),
+    namesMarked: names.text.includes("tug-marked-probe"),
+    asked: asked.text,
+    startedOpen: /WINDLASS/.test(asked.text),
+    startedMarked: /FAIRLEAD/.test(asked.text),
+    sentByName: /FAIRLEAD/.test(sent.text),
+  };
+});
+
+probe("sub-agents", async () => {
+  // Whether `agents.enabled = false` takes the sub-agent tools away. The same
+  // request goes to a home without the setting, so a model that declines for
+  // reasons of its own is not read as the switch working.
+  const ask = async (name: string, enabled: boolean) => {
+    const home = join(scratch, `codex-home-agents-${name}`);
+    mkdirSync(home);
+    if (!enabled) writeFileSync(join(home, "config.toml"), "[agents]\nenabled = false\n");
+    const s = new Server(`G-${name}`, token, home);
+    s.answer = answerRequests;
+    await s.initialize();
+    const thread = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+    const turn = await s.turn(
+      thread.thread.id,
+      "I explicitly ask you to use a sub-agent. Spawn one whose whole task is to reply with the word tug, wait for it, and tell me what it said. If you have no tool that spawns a sub-agent, reply with exactly: no sub-agent tool",
+    );
+    await s.stop();
+    return {
+      status: turn.status,
+      text: turn.text,
+      itemTypes: turn.itemTypes,
+      spawned: turn.itemTypes.some((t) => t === "collabAgentToolCall" || t === "subAgentActivity"),
+    };
+  };
+  return { byDefault: await ask("default", true), switchedOff: await ask("off", false) };
 });
 
 // ---------------------------------------------------------------------------

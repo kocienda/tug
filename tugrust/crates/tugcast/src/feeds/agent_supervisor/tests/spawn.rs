@@ -1667,6 +1667,69 @@ async fn a_spawn_that_switches_from_nothing_live_is_not_a_mid_turn_switch() {
     .expect_handled_with("a switch from a session with no entry is taken");
 }
 
+/// An arc runs on one engine, so the card it runs on keeps its own until the
+/// arc stops, between turns as much as during one. The deck may name an
+/// earlier segment of the card's line than the one the arc is bound to.
+#[tokio::test]
+#[serial_test::serial]
+async fn a_switch_is_refused_while_an_arc_runs_on_the_card() {
+    use tugarc_core::arc::{ArcStage, ArcStopReason, append_arc_start, append_arc_stop};
+    let data = tempfile::tempdir().unwrap();
+    // SAFETY: `#[serial]`; no other thread reads the environment here.
+    unsafe {
+        std::env::set_var("TUG_DATA_DIR", data.path());
+    }
+    let paths = tugcore::instance::Paths::from_env();
+    let project = tempfile::tempdir().unwrap();
+    let root = project.path();
+
+    let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+    sup.session_ledger = Some(Arc::clone(&ledger));
+    ledger
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess-a",
+            "ws-test",
+            &root.to_string_lossy(),
+            "card-1",
+            1_000,
+            "line-sess-a",
+            None,
+        )
+        .unwrap();
+    ledger
+        .set_arc_binding("sess-a", Some(("tugarc/demo#1", "demo")))
+        .unwrap();
+    append_arc_start(&paths, root, "demo", ".tug/arcs/demo/brief.md").unwrap();
+
+    let switch = || switch_payload("card-1", "sess-b", "sess-a");
+    let err = sup
+        .handle_control("spawn_session", &switch(), 10)
+        .await
+        .expect_error();
+    assert_eq!(err, ControlError::SwitchOnArc);
+    assert!(
+        !sup.ledger
+            .lock()
+            .await
+            .contains_key(&TugSessionId::new("sess-b")),
+        "a refused switch seats nothing"
+    );
+
+    append_arc_stop(
+        &paths,
+        root,
+        "demo",
+        ArcStage::Devise,
+        ArcStopReason::StoppedByUser,
+    )
+    .unwrap();
+    sup.handle_control("spawn_session", &switch(), 10)
+        .await
+        .expect_handled_with("a card whose arc has stopped may move");
+}
+
 // ---- the pay-per-token gate on session open ([B08]) ----
 
 /// A Console-profile login, as the gate's seam would report one.

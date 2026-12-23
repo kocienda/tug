@@ -110,6 +110,15 @@ pub fn fresh_session_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// The developer's ChatGPT sign-in, in the app's own data directory. Read from
+/// the home directory and never through `TUG_DATA_DIR`, which cargo points at
+/// scratch for every test.
+pub fn developer_credential_file() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").expect("HOME"))
+        .join("Library/Application Support/Tug/openai")
+        .join(tugopenai::store::CREDENTIAL_FILE_NAME)
+}
+
 /// Reserve an ephemeral TCP port by binding-then-releasing. The port
 /// may be reclaimed by another process in between, but for integration
 /// tests on a mostly-idle loopback this is good enough and simpler than
@@ -153,14 +162,17 @@ fn produce_plugin(project_dir: &Path) -> PathBuf {
         return project_dir.join("tugplug");
     }
     let out = produced_plugin_dir(project_dir);
-    let status = std::process::Command::new("bun")
-        .arg(project_dir.join("scripts/tugplug-render.ts"))
-        .arg("--out")
-        .arg(&out)
-        .stdout(Stdio::null())
-        .status()
-        .expect("run bun on tugplug-render.ts");
-    assert!(status.success(), "tugplug did not render");
+    // Codex's folder is found beside Claude Code's plugin, as in the bundle.
+    for dir in [&out, &out.with_file_name("tugplug-codex")] {
+        let status = std::process::Command::new("bun")
+            .arg(project_dir.join("scripts/tugplug-render.ts"))
+            .arg("--out")
+            .arg(dir)
+            .stdout(Stdio::null())
+            .status()
+            .expect("run bun on tugplug-render.ts");
+        assert!(status.success(), "{} did not render", dir.display());
+    }
     out
 }
 
@@ -338,6 +350,9 @@ impl TestTugcast {
             "TUG_INSTANCE_ID",
             "TUG_BUNDLE_PATH",
             "TUGCAST_RESOURCE_ROOT",
+            // The session and the arc the suite itself is run from.
+            "TUG_SESSION_ID",
+            "TUG_ARC",
         ] {
             command.env_remove(var);
         }

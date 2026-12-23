@@ -11,7 +11,7 @@ mod common;
 use common::{tugtool, tugtool_bin};
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use tugcore::test_fixtures::git::GitFixture;
 
 /// The gate resolves a path against a checkout, so the test needs a real one.
@@ -105,6 +105,68 @@ fn an_edit_program_is_never_gated_against_itself() {
         "tugtool file edit <<'EDIT'\nfile src/main.tsx\n  delete 166\nEDIT",
     );
     assert_eq!(decision(&out)["decision"], "allow");
+}
+
+/// Run `tugtool hook <verb>` with `payload` on stdin, and return its stdout.
+fn hook(verb: &str, payload: &serde_json::Value, limits: Option<&Path>) -> String {
+    use std::io::Write;
+    let mut command = tugtool();
+    command.args(["hook", verb]).env_remove("TUG_ARC");
+    match limits {
+        Some(path) => command.env("TUG_CODEX_TURN_LIMITS", path),
+        None => command.env_remove("TUG_CODEX_TURN_LIMITS"),
+    };
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("run tugtool hook");
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin
+        .write_all(payload.to_string().as_bytes())
+        .expect("write the payload");
+    drop(stdin);
+    let out = child.wait_with_output().expect("the hook ends");
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// The two halves of a skill's limits meet in a file: tugcode writes it
+/// (`tugcode/src/codex/access.ts`) and names it in Codex's environment, and
+/// the hook Codex runs refuses by it.
+#[test]
+fn a_codex_patch_is_refused_by_the_limits_on_file_and_only_while_they_are() {
+    let dir = checkout();
+    let limits = dir.path().join("limits.json");
+    let patch = serde_json::json!({
+        "tool_name": "apply_patch",
+        "tool_input": { "command": "*** Begin Patch\n*** Update File: a.txt\n@@\n-a\n+b\n*** End Patch" },
+        "cwd": dir.path(),
+    });
+    assert_eq!(hook("pre-tool-use", &patch, Some(&limits)), "");
+    std::fs::write(
+        &limits,
+        "{\"skill\":\"tugplug:brief\",\"mustNot\":[\"start-subagent\",\"edit\"]}\n",
+    )
+    .expect("write the limits");
+    let refused = hook("pre-tool-use", &patch, Some(&limits));
+    assert!(
+        refused.contains("\"permissionDecision\":\"deny\"") && refused.contains("tugplug:brief"),
+        "{refused}"
+    );
+    assert_eq!(hook("pre-tool-use", &patch, None), "");
+}
+
+#[test]
+fn the_approval_verb_says_allow_or_nothing() {
+    let dir = checkout();
+    let ask = |command: &str| {
+        let asked = serde_json::json!({ "command": command, "cwd": dir.path() });
+        hook("approves", &asked, None)
+    };
+    assert_eq!(ask("tugtool arc status"), "allow");
+    assert_eq!(ask("mkdir made"), "");
+    assert_eq!(hook("approves", &serde_json::json!("nonsense"), None), "");
 }
 
 /// The hook is the only consumer of the gate's JSON, and the steer's whole

@@ -44,7 +44,7 @@ EDIT
 
 Three rules carry nearly every refusal an edit program has ever earned:
 
-- **A body is the file's bytes, verbatim.** Indent every line exactly as the file does, keeping the structure *inside* the block, never squared off under the op line. It is the same thing an `{{tool:edit}}`'s `old_string` is.
+- **A body is the file's bytes, verbatim.** Indent every line exactly as the file does, keeping the structure *inside* the block, never squared off under the op line.
 - **A block that replaces a block is a `patch` hunk** — one prefix byte per line (` ` context, `-` out, `+` in) and the file's own indentation after it, which is how the indentation stays visible instead of being reconstructed.
 - **A literal that contains `'` goes in `"…"`** — never `'"'"'` or `'\''`, which are the shell's idiom. An edit-program literal is not a shell string.
 
