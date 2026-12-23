@@ -176,7 +176,7 @@ import { composeJobsCellSummary } from "@/lib/code-session-store/select-work";
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import type { ArcSessionFact } from "@/lib/arc-session-index";
 import { reauditViewFromWire } from "@/lib/reaudit-row";
-import { ReauditRows } from "@/components/arcs/reaudit-rows";
+import { ReauditHeadline, ReauditProgress, ReauditRows } from "@/components/arcs/reaudit-rows";
 import {
   formatReportLine,
   type ReportStore,
@@ -2714,9 +2714,11 @@ export function ArcPopoverContent({
         data-slot="session-arc-popover-reaudit"
         data-state={reaudit.state}
       >
-        <p className="session-arc-popover-reaudit-headline">
-          {reaudit.statusWord} · {reaudit.headline}
-        </p>
+        <div className="session-arc-popover-reaudit-status">
+          <span>{reaudit.statusWord}</span>
+          <ReauditProgress model={reaudit} />
+        </div>
+        <ReauditHeadline facts={reaudit.headline} root={fact.projectDir} />
         {reaudit.phaseLine !== null ? (
           <p className="session-arc-popover-reaudit-phase">{reaudit.phaseLine}</p>
         ) : null}

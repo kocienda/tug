@@ -3,9 +3,12 @@
    ========================================================================= */
 
 /**
- * One row per surface of the engine's re-audit: a status mark, the surface's
- * name, its `passed/total`, its time, and on a red row the first failure.
- * The status rides `data-status`; its colour is set here and nowhere else.
+ * One line per surface of the engine's re-audit: a status mark, the surface's
+ * name, what it counted, its time at the right edge, and under a red row the
+ * first failure. Every row is a box of its own that takes the list's columns
+ * by subgrid, so a row holds one line whatever it leaves out and the columns
+ * still align down the list. The status rides `data-status`; its colour is
+ * set here and nowhere else.
  *
  * @module components/arcs/reaudit-rows
  */
@@ -14,16 +17,48 @@
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-name (color)            |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-counts, .reaudit-row-time, pending/skipped mark (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-name, .reaudit-headline (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-result, .reaudit-row-time, .reaudit-progress, .reaudit-unchecked, pending/skipped mark (color) |
  * | --tug7-element-global-text-normal-success-rest (element-global-text-normal-success-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | success      | [data-status="pass"] mark (color)    |
  * | --tug7-element-global-text-normal-danger-rest (element-global-text-normal-danger-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | danger       | [data-status="fail"] mark, failure (color) |
  */
 
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.reaudit-headline {
+  margin: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.reaudit-progress {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tugx-toolheader-name-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reaudit-surfaces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.reaudit-unchecked {
+  margin: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tugx-toolheader-name-size);
+  overflow-wrap: anywhere;
+}
+
+/* Mark, name, result, time. The result takes the slack, which is what puts
+   the time at the right edge. */
 .reaudit-rows {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) auto auto 1fr;
-  column-gap: var(--tug-space-sm);
+  grid-template-columns: 1em fit-content(40%) minmax(0, 1fr) max-content;
+  column-gap: var(--tug-space-md);
   row-gap: var(--tug-space-2xs);
   margin: 0;
   padding: 0;
@@ -32,7 +67,10 @@
 }
 
 .reaudit-row {
-  display: contents;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
 }
 
 .reaudit-row-mark {
@@ -52,10 +90,19 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-row-counts,
+.reaudit-row-result,
 .reaudit-row-time {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-variant-numeric: tabular-nums;
+}
+
+.reaudit-row-result {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reaudit-row-time {
+  text-align: end;
   white-space: nowrap;
 }
 
@@ -75,8 +122,8 @@
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-/* A red row's first failure runs under the row it belongs to, the full
-   width of the grid. */
+/* A red row's first failure runs under the row it belongs to, from the name
+   to the right edge. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-row-failure {
   grid-column: 2 / -1;

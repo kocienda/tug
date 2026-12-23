@@ -48,6 +48,10 @@ export interface ReauditSurface {
   status: string;
   passed: number | null;
   total: number | null;
+  /** What the counts count, `test` or `check`; null on a row that never said. */
+  unit: string | null;
+  /** Every check stood on an earlier green record, so nothing ran. */
+  reused: boolean;
   /** Wall time in whole milliseconds, once it lands. */
   ms: number | null;
   /** When it started, RFC 3339 — the wire's only; a row records none. */
@@ -104,12 +108,15 @@ export function parseReauditRow(output: string): ReauditRow | null {
     const value = line.slice(colon + 2);
     if (key === "surface") {
       const cells = value.split("\t");
-      if (cells.length !== 7 || cells[0].length === 0) return null;
+      // Seven columns before the unit and the reused mark were written, nine since.
+      if ((cells.length !== 7 && cells.length !== 9) || cells[0].length === 0) return null;
       surfaces.push({
         name: cells[0],
         status: cells[1],
         passed: count(cells[2]),
         total: count(cells[3]),
+        unit: field(cells[7] ?? ""),
+        reused: cells[8] === "reused",
         ms: count(cells[4]),
         startedAt: null,
         title: field(cells[5]),
@@ -163,8 +170,8 @@ export interface ReauditModel {
   live: boolean;
   /** The header's status word. */
   statusWord: string;
-  /** `<base> moved to <sha> — <arc> joined`, or the subject. */
-  headline: string;
+  /** What moved the base: `<base> moved to <sha>`, and why when it is known. */
+  headline: ReauditHeadlineFacts;
   /** Where the run is, or the wait's sentence; null once it has ended. */
   phaseLine: string | null;
   surfaces: ReauditSurface[];
@@ -172,8 +179,20 @@ export interface ReauditModel {
   since: string | null;
   /** When the live run's horizon falls (RFC 3339). */
   deadline: string | null;
-  /** The ending's sentence; null while live or finishing. */
+  /** From start to ending in milliseconds; null until the row records both. */
+  tookMs: number | null;
+  /** The ending's sentence; null while live or finishing, and for a verified
+   *  run, whose header says it. */
   verdict: string | null;
+}
+
+/** What moved the base, as parts: the sha is drawn as the commit's own atom. */
+export interface ReauditHeadlineFacts {
+  base: string;
+  /** The new tip, full; empty when the row carries none. */
+  sha: string;
+  /** `<arc> joined`, or the tip's subject; null when neither is known. */
+  cause: string | null;
 }
 
 const STATUS_WORDS: Readonly<Record<ReauditViewState, string>> = {
@@ -190,30 +209,30 @@ const STATUS_WORDS: Readonly<Record<ReauditViewState, string>> = {
 /** The sentence a row left running reads once nothing knows its run. */
 export const INTERRUPTED_VERDICT = "interrupted — Tug restarted before it finished";
 
-function shortSha(sha: string): string {
-  return sha.slice(0, 7);
-}
-
 function headlineOf(
   base: string,
   sha: string,
   joined: string | null,
   subject: string,
-): string {
-  const moved = sha.length === 0 ? `${base} moved` : `${base} moved to ${shortSha(sha)}`;
-  if (joined !== null) return `${moved} — ${joined} joined`;
-  if (subject.length > 0) return `${moved} — "${subject}"`;
-  return moved;
+): ReauditHeadlineFacts {
+  const cause = joined !== null ? `${joined} joined` : subject.length > 0 ? subject : null;
+  return { base, sha, cause };
+}
+
+/** From one RFC 3339 stamp to another, or null when either does not read. */
+function spanMs(started: string, ended: string | null): number | null {
+  if (ended === null) return null;
+  const ms = Date.parse(ended) - Date.parse(started);
+  return Number.isNaN(ms) ? null : Math.max(0, ms);
 }
 
 function phaseLineOf(phase: string | undefined, wire: ArcRestampWire): string | null {
   switch (phase) {
     case "replaying":
       return "replaying its rounds";
-    case "verifying": {
-      const n = wire.surfaces?.length ?? 0;
-      return n === 0 ? "verifying" : `verifying ${n} ${n === 1 ? "surface" : "surfaces"}`;
-    }
+    case "verifying":
+      // The rows and the header's fraction say it once there are surfaces.
+      return (wire.surfaces?.length ?? 0) === 0 ? "verifying" : null;
     case "marking":
       return "writing the audit mark";
     case "seating":
@@ -228,8 +247,6 @@ function phaseLineOf(phase: string | undefined, wire: ArcRestampWire): string | 
 function verdictOf(row: ReauditRow, state: ReauditViewState): string | null {
   const why = row.why ?? "";
   switch (state) {
-    case "verified":
-      return `verified on ${row.baseBranch} ${shortSha(row.baseSha)}`;
     case "seated":
       return `handed to the audit stage: ${why}`;
     case "released":
@@ -249,6 +266,8 @@ function surfaceOfWire(row: ArcRestampSurfaceWire): ReauditSurface {
     status: row.status,
     passed: row.passed ?? null,
     total: row.total ?? null,
+    unit: row.unit ?? null,
+    reused: row.reused ?? false,
     ms: row.ms ?? null,
     startedAt: row.started_at ?? null,
     title: row.title ?? null,
@@ -296,6 +315,7 @@ export function reauditView(
       surfaces: (ours.surfaces ?? []).map(surfaceOfWire),
       since: (waiting ? ours.waiting_since : ours.running_since) ?? null,
       deadline: waiting ? null : (ours.deadline ?? null),
+      tookMs: null,
       verdict: null,
     };
   }
@@ -315,6 +335,7 @@ export function reauditView(
     surfaces: row.surfaces,
     since: null,
     deadline: null,
+    tookMs: spanMs(row.started, row.ended),
     verdict: verdictOf(row, state),
   };
 }
@@ -325,26 +346,83 @@ export function clockText(totalSeconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/**
- * The live footer: `elapsed m:ss · ends by hh:mm` for a run, `waiting m:ss`
- * for a wait; null for a model that is not live.
- */
-export function reauditFooter(model: ReauditModel, nowMs: number): string | null {
-  if (!model.live || model.since === null) return null;
-  const since = Date.parse(model.since);
-  if (Number.isNaN(since)) return null;
-  const elapsed = clockText((nowMs - since) / 1000);
-  if (model.state === "waiting") return `waiting ${elapsed}`;
-  const deadline = model.deadline === null ? NaN : Date.parse(model.deadline);
-  if (Number.isNaN(deadline)) return `elapsed ${elapsed}`;
-  const at = new Date(deadline);
-  const hhmm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-  return `elapsed ${elapsed} · ends by ${hhmm}`;
+/** A surface with no checks declared: nothing ran on it, and nothing was due
+ *  to. One skipped because another check went red has checks, and counts. */
+export function isUnchecked(surface: ReauditSurface): boolean {
+  return surface.status === "skipped" && surface.total === null;
 }
 
-/** A surface's trailing figure: its wall time once it lands, its running
- *  elapsed while it runs, otherwise nothing. */
+/**
+ * The live header's reading: `4 of 7 · 1:49` once surfaces are planned, the
+ * clock alone before that and for a wait. Surfaces with no checks are not
+ * counted. Null for a model that is not live.
+ */
+export function reauditProgress(model: ReauditModel, nowMs: number): string | null {
+  if (!model.live) return null;
+  const parts: string[] = [];
+  const checked = model.surfaces.filter((s) => !isUnchecked(s));
+  if (checked.length > 0) {
+    const landed = checked.filter((s) => s.status !== "pending" && s.status !== "running");
+    parts.push(`${landed.length} of ${checked.length}`);
+  }
+  const since = model.since === null ? NaN : Date.parse(model.since);
+  if (!Number.isNaN(since)) parts.push(clockText((nowMs - since) / 1000));
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+/** How long before the limit the block starts to mention it. */
+const LIMIT_NOTICE_MS = 5 * 60 * 1000;
+
+/** `stops at hh:mm`, in the last minutes before a live run is killed; null
+ *  before that, since a limit far off reads as an estimate. */
+export function reauditLimit(model: ReauditModel, nowMs: number): string | null {
+  if (!model.live || model.deadline === null) return null;
+  const deadline = Date.parse(model.deadline);
+  if (Number.isNaN(deadline) || deadline - nowMs > LIMIT_NOTICE_MS) return null;
+  const at = new Date(deadline);
+  const hhmm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  return `stops at ${hhmm}`;
+}
+
+/** A settled run in one line, `7 passed · 3 not checked · 4:12`; null while
+ *  live and for a row that recorded none of it. */
+export function reauditSummary(model: ReauditModel): string | null {
+  if (model.live) return null;
+  const unchecked = model.surfaces.filter(isUnchecked).length;
+  const of = (status: string): number =>
+    model.surfaces.filter((s) => s.status === status && !isUnchecked(s)).length;
+  const parts = (
+    [
+      [of("pass"), "passed"],
+      [of("fail"), "failed"],
+      [of("skipped"), "stopped"],
+      [unchecked, "not checked"],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, word]) => `${n} ${word}`);
+  if (model.tookMs !== null) parts.push(clockText(model.tookMs / 1000));
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+/** What a landed surface says beside its name: `7 tests`, `6 of 7 tests`, or
+ *  why it was stopped; null when it has nothing to say. */
+export function surfaceResult(surface: ReauditSurface): string | null {
+  if (surface.status === "skipped") return surface.message;
+  if (surface.passed === null || surface.total === null) return null;
+  // A row written before the unit was: the bare fraction is all it knows.
+  if (surface.unit === null) return `${surface.passed}/${surface.total}`;
+  const noun = surface.total === 1 ? surface.unit : `${surface.unit}s`;
+  const total = surface.total.toLocaleString();
+  return surface.passed === surface.total
+    ? `${total} ${noun}`
+    : `${surface.passed.toLocaleString()} of ${total} ${noun}`;
+}
+
+/** A surface's trailing figure: `reused` when nothing ran, its wall time once
+ *  it lands, its running elapsed while it runs, otherwise nothing. */
 export function surfaceTime(surface: ReauditSurface, nowMs: number): string | null {
+  if (surface.reused) return "reused";
   if (surface.ms !== null) return clockText(surface.ms / 1000);
   if (surface.status === "running" && surface.startedAt !== null) {
     const since = Date.parse(surface.startedAt);

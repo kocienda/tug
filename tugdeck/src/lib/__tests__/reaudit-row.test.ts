@@ -14,9 +14,14 @@ import {
   matchesReauditRow,
   parseReauditRow,
   reauditCellReading,
-  reauditFooter,
+  reauditLimit,
+  reauditProgress,
+  reauditSummary,
   reauditView,
   reauditViewFromWire,
+  surfaceResult,
+  surfaceTime,
+  type ReauditSurface,
   type ReauditRow,
 } from "../reaudit-row";
 
@@ -30,8 +35,8 @@ const SEATED = [
   "why: the fit did not verify: docs red",
   "started: 2027-01-15T08:00:00+00:00",
   "ended: 2027-01-15T08:00:31+00:00",
-  "surface: rust\tpass\t1307\t1307\t30782\t\t",
-  "surface: docs\tfail\t\t\t\tjust lint\texit 1",
+  "surface: rust\tpass\t1307\t1307\t30782\t\t\ttest\treused",
+  "surface: docs\tfail\t\t\t\tjust lint\texit 1\t\t",
   "",
 ].join("\n");
 
@@ -60,6 +65,8 @@ describe("parseReauditRow", () => {
         status: "pass",
         passed: 1307,
         total: 1307,
+        unit: "test",
+        reused: true,
         ms: 30782,
         startedAt: null,
         title: null,
@@ -70,11 +77,22 @@ describe("parseReauditRow", () => {
         status: "fail",
         passed: null,
         total: null,
+        unit: null,
+        reused: false,
         ms: null,
         startedAt: null,
         title: "just lint",
         message: "exit 1",
       },
+    ]);
+  });
+
+  test("a row written before the unit and the reused mark still parses", () => {
+    const old = SEATED.replace("\ttest\treused", "").replace("exit 1\t\t", "exit 1");
+    const surfaces = parseReauditRow(old)?.surfaces;
+    expect(surfaces?.map((s) => [s.name, s.unit, s.reused])).toEqual([
+      ["rust", null, false],
+      ["docs", null, false],
     ]);
   });
 
@@ -109,12 +127,16 @@ describe("reauditView", () => {
     expect(model.live).toBe(true);
     expect(model.state).toBe("running");
     expect(model.statusWord).toBe("Re-auditing");
-    expect(model.headline).toBe("main moved to 9ac1e0f — lid joined");
-    expect(model.phaseLine).toBe("verifying 2 surfaces");
+    expect(model.headline).toEqual({ base: "main", sha: "9ac1e0f2aa", cause: "lid joined" });
+    expect(model.phaseLine).toBeNull();
     expect(model.surfaces.map((s) => s.name)).toEqual(["rust", "deck"]);
     expect(model.verdict).toBeNull();
     const now = Date.parse("2027-01-15T08:01:05Z");
-    expect(reauditFooter(model, now)?.startsWith("elapsed 1:05 · ends by ")).toBe(true);
+    expect(reauditProgress(model, now)).toBe("1 of 2 · 1:05");
+    expect(reauditSummary(model)).toBeNull();
+    // The limit is said only once it is near.
+    expect(reauditLimit(model, now)).toBeNull();
+    expect(reauditLimit(model, Date.parse("2027-01-15T08:06:00Z"))).toMatch(/^stops at \d\d:\d\d$/);
   });
 
   test("reads the wait's sentence while the wire waits", () => {
@@ -128,7 +150,7 @@ describe("reauditView", () => {
     expect(model.state).toBe("waiting");
     expect(model.statusWord).toBe("Waiting");
     expect(model.phaseLine).toBe("waiting for the arc's worktree to be clean");
-    expect(reauditFooter(model, Date.parse("2027-01-15T08:00:09Z"))).toBe("waiting 0:09");
+    expect(reauditProgress(model, Date.parse("2027-01-15T08:00:09Z"))).toBe("0:09");
   });
 
   test("is finishing when a running row's run is the one the wire says last ended", () => {
@@ -158,12 +180,13 @@ describe("reauditView", () => {
     expect(model.verdict).toBe("handed to the audit stage: the fit did not verify: docs red");
     expect(model.surfaces.length).toBe(2);
     const verified = reauditView(row({ state: "verified", why: null }), null, null);
-    expect(verified.verdict).toBe("verified on main 9ac1e0f");
+    expect(verified.verdict).toBeNull();
+    expect(reauditSummary(verified)).toBe("1 passed · 1 failed · 0:31");
   });
 
-  test("a plain commit's headline quotes its subject", () => {
+  test("a plain commit's headline carries its subject", () => {
     const model = reauditView(row({ joined: null, subject: "Fix a typo" }), null, null);
-    expect(model.headline).toBe('main moved to 9ac1e0f — "Fix a typo"');
+    expect(model.headline.cause).toBe("Fix a typo");
   });
 
   test("the wire alone gives the live model the block draws", () => {
@@ -172,11 +195,48 @@ describe("reauditView", () => {
     expect(fromWire).not.toBeNull();
     expect(fromWire?.live).toBe(true);
     expect(fromWire?.state).toBe(fromRow.state);
-    expect(fromWire?.headline).toBe(fromRow.headline);
+    expect(fromWire?.headline).toEqual(fromRow.headline);
     expect(fromWire?.phaseLine).toBe(fromRow.phaseLine);
     expect(fromWire?.surfaces).toEqual(fromRow.surfaces);
     expect(reauditViewFromWire({ last_run_id: "r" }, "demo", "main")).toBeNull();
     expect(reauditViewFromWire(null, "demo", "main")).toBeNull();
+  });
+});
+
+describe("a surface's readings", () => {
+  const surface = (over: Partial<ReauditSurface>): ReauditSurface => ({
+    name: "s",
+    status: "pass",
+    passed: 7,
+    total: 7,
+    unit: "test",
+    reused: false,
+    ms: 7000,
+    startedAt: null,
+    title: null,
+    message: null,
+    ...over,
+  });
+
+  test("a count names its unit, and a short one says of how many", () => {
+    expect(surfaceResult(surface({}))).toBe("7 tests");
+    expect(surfaceResult(surface({ passed: 1, total: 1, unit: "check" }))).toBe("1 check");
+    expect(surfaceResult(surface({ status: "fail", passed: 6 }))).toBe("6 of 7 tests");
+    expect(surfaceResult(surface({ unit: null }))).toBe("7/7");
+  });
+
+  test("a reused surface says so in place of a time", () => {
+    expect(surfaceTime(surface({}), 0)).toBe("0:07");
+    expect(surfaceTime(surface({ reused: true, ms: 0 }), 0)).toBe("reused");
+  });
+
+  test("a surface with no checks is left out of the fraction; a stopped one is not", () => {
+    const stopped = surface({ status: "skipped", passed: 0, total: 1, message: "stopped: x" });
+    const bare = surface({ status: "skipped", passed: null, total: null, unit: null });
+    expect(surfaceResult(stopped)).toBe("stopped: x");
+    const model = { ...reauditView(row(), null, null), surfaces: [surface({}), stopped, bare] };
+    expect(reauditSummary(model)).toBe("1 passed · 1 stopped · 1 not checked · 0:31");
+    expect(reauditProgress({ ...model, live: true }, 0)).toBe("2 of 2");
   });
 });
 

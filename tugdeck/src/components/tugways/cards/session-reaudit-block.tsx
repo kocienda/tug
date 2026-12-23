@@ -11,9 +11,13 @@
  * **Two sources, one model.** The row is the durable record; the arc's
  * `restamp` fact on the changeset aggregate is the live one. While the wire
  * still knows the row's run the block draws from it — the phase, a row per
- * surface, the clock and the horizon, the wait and its reason — and once it
- * does not, from the row's own record. `reauditView` makes that decision and
- * composes every sentence, so this file only lays the model out.
+ * surface, the clock, the wait and its reason — and once it does not, from
+ * the row's own record. `reauditView` makes that decision and composes every
+ * sentence, so this file only lays the model out.
+ *
+ * **A verified run folds to its header**, which then says everything a reader
+ * needs of it: the base it was verified on, what passed, how long it took.
+ * Every other ending stays open, since each of those is worth reading.
  *
  * The session is resolved the way the arc receipt resolves it: the card's id
  * from `CardIdContext`, its binding from `cardSessionBindingStore`, then the
@@ -35,7 +39,14 @@ import { useContext } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
-import { ReauditRows } from "@/components/arcs/reaudit-rows";
+import { ToolBlockHistoryCollapse } from "@/components/tugways/blocks/collapse-context";
+import {
+  ReauditCommit,
+  ReauditHeadline,
+  ReauditProgress,
+  ReauditRows,
+  uncheckedLine,
+} from "@/components/arcs/reaudit-rows";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { CardIdContext } from "@/lib/card-id-context";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
@@ -43,9 +54,11 @@ import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { useLiveTick } from "@/lib/live-tick";
 import {
+  isUnchecked,
   matchesReauditRow,
   parseReauditRow,
-  reauditFooter,
+  reauditLimit,
+  reauditSummary,
   reauditView,
   type ReauditModel,
   type ReauditRow,
@@ -75,10 +88,11 @@ export function reauditPhase(state: ReauditViewState): ToolCallPhase {
   }
 }
 
-/** The live footer, ticking. Mounted only while the model is live. */
-function ReauditClock({ model }: { model: ReauditModel }): React.ReactElement {
+/** When the run will be stopped, once that is near. Mounted only while live. */
+function ReauditLimit({ model }: { model: ReauditModel }): React.ReactElement | null {
   const now = useLiveTick();
-  return <p className="reaudit-block-footer">{reauditFooter(model, now) ?? ""}</p>;
+  const limit = reauditLimit(model, now);
+  return limit === null ? null : <p className="reaudit-block-limit">{limit}</p>;
 }
 
 /** The card's bound session, read from the binding store. */
@@ -101,41 +115,55 @@ function ReauditBlockView({
   const session = useCardSession();
   const fact = useArcForSession(session);
   const model = reauditView(row, fact?.restamp ?? null, fact?.name ?? null);
+  const verified = model.state === "verified";
+  const summary = reauditSummary(model);
   const identity = (
     <span className="reaudit-block-identity">
       <span className="reaudit-block-title">
         Re-audit · <span data-tugx-findable="">{model.arc}</span>
       </span>
       <span className="reaudit-block-status" data-state={model.state}>
-        {model.statusWord}
+        {verified ? `${model.statusWord} on ${model.headline.base}` : model.statusWord}
       </span>
+      {verified && model.headline.sha.length > 0 ? (
+        <ReauditCommit sha={model.headline.sha} root={message.cwd} />
+      ) : null}
     </span>
   );
   return (
-    <BlockChrome
-      rootSlot="reaudit-block"
-      variant="receipt"
-      identity={identity}
-      phase={reauditPhase(model.state)}
-      status="ready"
-      copyText={message.output}
+    // Keyed on the verdict so a run that verifies on screen folds then: the
+    // collapse reads its default once, at mount. A fold the user set
+    // themselves is held by exchange id and survives the key.
+    <ToolBlockHistoryCollapse
+      key={verified ? "verified" : "standing"}
+      toolUseId={message.exchangeId}
+      defaultCollapsed={verified}
     >
-      <div className="reaudit-block-body" data-state={model.state}>
-        <p className="reaudit-block-headline" data-tugx-findable="">
-          {model.headline}
-        </p>
-        {model.phaseLine !== null ? (
-          <p className="reaudit-block-phase">{model.phaseLine}</p>
-        ) : null}
-        <ReauditRows surfaces={model.surfaces} />
-        {model.live ? <ReauditClock model={model} /> : null}
-        {model.verdict !== null ? (
-          <p className="reaudit-block-verdict" data-tugx-findable="">
-            {model.verdict}
-          </p>
-        ) : null}
-      </div>
-    </BlockChrome>
+      <BlockChrome
+        rootSlot="reaudit-block"
+        variant="receipt"
+        identity={identity}
+        headerAccessory={model.live ? <ReauditProgress model={model} /> : undefined}
+        resultSummary={summary === null ? undefined : { kind: "text", text: summary }}
+        phase={reauditPhase(model.state)}
+        status="ready"
+        copyText={message.output}
+      >
+        <div className="reaudit-block-body" data-state={model.state}>
+          <ReauditHeadline facts={model.headline} root={message.cwd} />
+          {model.phaseLine !== null ? (
+            <p className="reaudit-block-phase">{model.phaseLine}</p>
+          ) : null}
+          <ReauditRows surfaces={model.surfaces} />
+          {model.live ? <ReauditLimit model={model} /> : null}
+          {model.verdict !== null ? (
+            <p className="reaudit-block-verdict" data-tugx-findable="">
+              {model.verdict}
+            </p>
+          ) : null}
+        </div>
+      </BlockChrome>
+    </ToolBlockHistoryCollapse>
   );
 }
 
@@ -146,22 +174,30 @@ export function SessionReauditBlock(props: CommandBlockProps): React.ReactElemen
 }
 
 /**
- * The block's searchable text, in render order: the arc, the headline, the
- * surface names and failures, and the verdict — read from the row, which is
- * what a restored transcript holds. `null` on a parse miss, which renders
- * and projects as a plain exchange.
+ * The block's searchable text, in render order: the arc, what moved the base,
+ * the surface names and failures, the unchecked line, and the verdict — read
+ * from the row, which is what a restored transcript holds. A folded verified
+ * run projects its header alone. `collapsed` is read for a verified run only:
+ * it arrives resolved against a folded default, which no other ending has.
+ * `null` on a parse miss, which renders and projects as a plain exchange.
  */
-export function reauditFindParts(message: ShellExchangeMessage): string[] | null {
+export function reauditFindParts(
+  message: ShellExchangeMessage,
+  collapsed: boolean,
+): string[] | null {
   const row = parseReauditRow(message.output);
   if (row === null) return null;
   const model = reauditView(row, null, null);
-  const parts = [row.arc, model.headline];
+  if (model.state === "verified" && collapsed) return [row.arc];
+  const parts = [row.arc, model.headline.cause ?? ""];
   for (const surface of model.surfaces) {
+    if (isUnchecked(surface)) continue;
     parts.push(surface.name);
     if (surface.status === "fail" && (surface.title !== null || surface.message !== null)) {
       parts.push([surface.title, surface.message].filter((part) => part !== null).join(" — "));
     }
   }
+  parts.push(uncheckedLine(model.surfaces) ?? "");
   if (model.verdict !== null) parts.push(model.verdict);
   return parts.filter((part) => part !== "");
 }

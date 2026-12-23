@@ -14,17 +14,23 @@
  * 1. within two seconds of the base moving, the transcript holds a re-audit
  *    block whose headline names the new base tip and the arc whose join moved
  *    it (read from the tip's `Tug-Arc` trailer);
- * 2. a surface row runs (`data-status="running"`) while the verify does;
- * 3. the block closes on its verdict, `verified on main <sha>`;
+ * 2. a surface row runs (`data-status="running"`) while the verify does, and
+ *    every surface is one line of its own: its mark, name, result and time
+ *    share a line, and each of the four is a column down the list. Eight
+ *    surfaces of mixed standing are what shows this; one would lay out right
+ *    even where eight run into each other;
+ * 3. the block closes on its verdict, `Verified on main <commit>`, folded to
+ *    its header, and opens again on its rows;
  * 4. the ARC cell read `Re-auditing` during the run and reads `Ready` after;
  * 5. no turn was spent — the transcript holds exactly the user and assistant
  *    entries it held before the base moved.
  *
  * ## The fixture
  *
- * A scratch repository with one declared surface claiming every path, whose
- * checks are `sleep 2` then `true`, so the running row is readable and the
- * fit is green. A plain arc, one round, verified and marked `audited` through
+ * A scratch repository with eight declared surfaces, each claiming a file the
+ * arc changes. The base moves under the first, whose check sleeps so its
+ * running row is readable; two have no checks. The fit is green. A plain arc,
+ * one round, verified and marked `audited` through
  * the real CLI, then closed with the `arc-start` / `arc-done` lines the wheel
  * writes — the same record `repo_with_a_stale_audit` builds in the engine's
  * own tests. `createArc` turns the arc's auto-replay off, since most fixtures
@@ -38,7 +44,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
@@ -71,21 +77,86 @@ const SID = "a7c0d1ea-0000-4000-8000-000000000815";
 const ARC = "at0815-reaudit";
 const JOINED = "other-arc";
 
-/** One surface claiming every path the arc and the base move touch. */
+/** Each surface and its checks, in plan order. The check strings all differ:
+ *  a verify runs a repeated one once. */
+const PLAN: readonly (readonly [string, readonly string[]])[] = [
+  ["rust", ["sleep 2", "true"]],
+  ["deck", ["echo deck"]],
+  ["code", ["echo code"]],
+  ["prose", []],
+  ["app-tests", ["sleep 1.9"]],
+  ["docs", ["echo docs one", "echo docs two"]],
+  ["plugin", []],
+  ["proto", ["echo proto"]],
+];
+const CHECKED = PLAN.filter(([, checks]) => checks.length > 0).map(([name]) => name);
+
+/** Each surface claims its own file, and the first the fixture's own files and
+ *  the one the base moves. A path belongs to exactly one surface. */
 const SURFACES =
   "[tugtool.arc]\n\n" +
-  "[[tugtool.arc.surface]]\n" +
-  'name = "all"\n' +
-  'paths = [".tugtool/", "README.md", "one.txt", "base.txt"]\n' +
-  'check = ["sleep 2", "true"]\n';
+  PLAN.map(
+    ([name, checks]) =>
+      "[[tugtool.arc.surface]]\n" +
+      `name = "${name}"\n` +
+      `paths = ${JSON.stringify([
+        `${name}.txt`,
+        ...(name === PLAN[0]?.[0] ? [".tugtool/", "README.md", "base.txt"] : []),
+      ])}\n` +
+      `check = ${JSON.stringify(checks)}\n`,
+  ).join("\n");
 
 const CARD = '[data-card-id="A"]';
 const BLOCK = `${CARD} [data-slot="reaudit-block"]`;
-const HEADLINE = `${BLOCK} .reaudit-block-headline`;
-const VERDICT = `${BLOCK} .reaudit-block-verdict`;
+const HEADLINE = `${BLOCK} [data-slot="reaudit-headline"]`;
+const STATUS = `${BLOCK} .reaudit-block-status`;
+const IDENTITY = `${BLOCK} .reaudit-block-identity`;
+const ROWS = `${BLOCK} .reaudit-row`;
+const UNCHECKED = `${BLOCK} [data-slot="reaudit-unchecked"]`;
+const FOLD = `${BLOCK} [data-slot="block-fold-cue"]`;
 const RUNNING_ROW = `${BLOCK} .reaudit-row[data-status="running"]`;
 const ARC_VALUE = `${CARD} [data-slot="session-telemetry-arc-value"]`;
 const TURN_ENTRIES = `${CARD} .tug-transcript-entry[data-participant="user"], ${CARD} .tug-transcript-entry[data-participant="assistant"]`;
+
+/** One surface row as it is laid out: each part's edges and its middle. */
+interface RowReading {
+  name: string;
+  status: string;
+  /** Mark, name, result, time. */
+  parts: { left: number; right: number; middle: number }[];
+}
+
+/** Every surface row's layout, read in the page. */
+const READ_ROWS = `Array.from(document.querySelectorAll(${JSON.stringify(ROWS)})).map(function(row){
+  return {
+    name: row.querySelector(".reaudit-row-name").textContent,
+    status: row.getAttribute("data-status"),
+    parts: ["mark", "name", "result", "time"].map(function(part){
+      var r = row.querySelector(".reaudit-row-" + part).getBoundingClientRect();
+      return { left: r.left, right: r.right, middle: (r.top + r.bottom) / 2, height: r.height };
+    }).map(function(p, i, all){
+      // An empty cell has no line of its own to compare.
+      return { left: p.left, right: p.right, middle: p.height === 0 ? all[1].middle : p.middle };
+    }),
+  };
+})`;
+
+/** Each surface is one line, in plan order, and its parts are columns. */
+function expectOneLineEach(rows: RowReading[], when: string): void {
+  expect(rows.map((r) => r.name), `${when}: a row per checked surface, in plan order`).toEqual(CHECKED);
+  const first = rows[0]?.parts ?? [];
+  let above = -Infinity;
+  for (const row of rows) {
+    const line = row.parts[1]?.middle ?? NaN;
+    expect(line, `${when}: ${row.name} is on a line below the row before it`).toBeGreaterThan(above + 8);
+    above = line;
+    row.parts.forEach((part, i) => {
+      expect(Math.abs(part.middle - line), `${when}: ${row.name} is on one line`).toBeLessThanOrEqual(2);
+      expect(Math.abs(part.left - (first[i]?.left ?? NaN)), `${when}: ${row.name} column ${i}`).toBeLessThanOrEqual(1);
+    });
+    expect(Math.abs((row.parts[3]?.right ?? NaN) - (first[3]?.right ?? NaN)), `${when}: ${row.name} time edge`).toBeLessThanOrEqual(1);
+  }
+}
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -105,7 +176,7 @@ beforeAll(() => {
   const arc = createArc(projectDir(), ARC, "at0815 the engine's re-audit", cli);
   // The engine's arc: let base motion act on it.
   gitRetry(projectDir(), "config", `branch.${ARC_BRANCH_PREFIX}${ARC}.tugautoreplay`, "true");
-  writeFileSync(join(arc.worktree, "one.txt"), "the arc's one change\n");
+  for (const [name] of PLAN) writeFileSync(join(arc.worktree, `${name}.txt`), "the arc's change\n");
   commitRound(projectDir(), ARC, "tugarc(at0815-reaudit): Land the one round", cli);
 
   // Finished and audited, through the real CLI: the verify records the fit,
@@ -206,14 +277,38 @@ describe.skipIf(!SHOULD_RUN)("AT0815: the re-audit in the transcript", () => {
           `document.querySelector(${JSON.stringify(RUNNING_ROW)}) !== null`,
           { timeoutMs: 10000 },
         );
+        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-running.png");
+        expectOneLineEach(await app.body("A").evalJS<RowReading[]>(READ_ROWS), "running");
+        expect(
+          await app.body("A").evalJS<string>(
+            `document.querySelector(${JSON.stringify(UNCHECKED)})?.textContent ?? ""`,
+          ),
+          "the surfaces with no checks are named together",
+        ).toBe("Not checked: prose, plugin");
         await app.body("A").waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(VERDICT)})?.textContent ?? "").indexOf("verified on main") !== -1`,
+          `(document.querySelector(${JSON.stringify(STATUS)})?.textContent ?? "") === "Verified on main"`,
           { timeoutMs: 20000 },
         );
         const verdict = await app.body("A").evalJS<string>(
-          `document.querySelector(${JSON.stringify(VERDICT)})?.textContent ?? ""`,
+          `document.querySelector(${JSON.stringify(IDENTITY)})?.textContent ?? ""`,
         );
-        expect(verdict, "the verdict names the base tip").toBe(`verified on main ${short}`);
+        expect(verdict, "the verdict names the base tip").toContain(short);
+        expect(
+          await app.body("A").evalJS<number>(
+            `document.querySelectorAll(${JSON.stringify(ROWS)}).length`,
+          ),
+          "a verified run folds to its header",
+        ).toBe(0);
+        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-folded.png");
+        await app.body("A").evalJS<null>(
+          `(document.querySelector(${JSON.stringify(FOLD)}).click(), null)`,
+        );
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(ROWS)}).length > 0`,
+          { timeoutMs: 5000 },
+        );
+        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-opened.png");
+        expectOneLineEach(await app.body("A").evalJS<RowReading[]>(READ_ROWS), "verified, opened");
         expect(
           await app.body("A").evalJS<number>(
             `document.querySelectorAll(${JSON.stringify(BLOCK)}).length`,

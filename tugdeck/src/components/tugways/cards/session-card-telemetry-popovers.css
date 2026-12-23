@@ -31,7 +31,7 @@
  * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-overlay-rest | content | .session-state-log-time etc. (color)        |
  * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | content | .session-state-log-phase etc. (color)       |
  * | --tug7-element-global-border-normal-default-rest  | --tug7-surface-global-primary-normal-overlay-rest | content | .session-context-popover-grid-divider (border) |
- * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | content | .session-arc-popover-reaudit-headline (color) |
+ * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | content | .session-arc-popover-reaudit-status (color)   |
  * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-overlay-rest | content | .session-arc-popover-reaudit-phase (color)    |
  *
  * @module components/tugways/cards/session-card-telemetry-popovers
@@ -760,10 +760,12 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.session-arc-popover-reaudit-headline {
-  margin: 0;
+.session-arc-popover-reaudit-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tug-space-md);
   color: var(--tug7-element-global-text-normal-default-rest);
-  overflow-wrap: anywhere;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */

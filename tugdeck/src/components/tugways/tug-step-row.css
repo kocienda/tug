@@ -18,6 +18,7 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-step-row-h — a taller row, scoped by its host
+ * @knob --tugx-step-row-pad — room above and below the content, none unless a host asks
  * @knob --tugx-step-row-body-gap — the gap between the body's controls
  * @knob --tugx-step-row-body-space-above — room above the body, apart from the detail line
  * @knob --tugx-block-surface — the block surface the row paints
@@ -29,6 +30,9 @@
   /* [L20] the row's own knobs. The height is at the point of use so a host can
      scope a taller row without reaching into this element. */
   --tugx-step-row-h: 64px;
+  /* Above and below the content, on top of the floor: with it, a row that
+     grows past the floor keeps its margins. */
+  --tugx-step-row-pad: 0px;
   /* Room kept clear along the plinth's bottom for the `edge` strip, so a
      detail line does not crowd a progress bar. It lifts the centered content
      by half its height in every row alike, which keeps the rows level. */
@@ -44,7 +48,7 @@
   /* The containing block for the `edge` strip. */
   position: relative;
   min-height: var(--tugx-step-row-h);
-  padding: 0 var(--tug-space-md) var(--tugx-step-row-edge-room);
+  padding: var(--tugx-step-row-pad) var(--tug-space-md) calc(var(--tugx-step-row-pad) + var(--tugx-step-row-edge-room));
   background: var(--tugx-block-surface);
   border-radius: var(--tugx-block-chrome-radius);
 }

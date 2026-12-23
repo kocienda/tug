@@ -34,7 +34,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
@@ -160,6 +160,7 @@ describe.skipIf(!SHOULD_RUN)("AT0816: a red re-audit in the transcript", () => {
         const verdict = await app.body("A").evalJS<string>(
           `document.querySelector(${JSON.stringify(VERDICT)})?.textContent ?? ""`,
         );
+        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-red.png");
         note(`at0816 verdict: ${JSON.stringify(verdict)}`);
         expect(
           verdict.startsWith("handed to the audit stage: the fit did not verify"),
