@@ -2963,6 +2963,376 @@
           "patched": true
         }
       }
+    },
+    {
+      "name": "hook-approval-match",
+      "ok": true,
+      "note": {
+        "pairs": [
+          {
+            "approval": {
+              "kind": "command",
+              "threadId": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turnId": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "itemId": "exec-e7cc3694-0365-45c5-a0e0-9bd8dc7aafe5",
+              "startedAtMs": 1798056394692,
+              "environmentId": "local",
+              "command": "/bin/zsh -lc 'mkdir made'",
+              "cwd": "<scratch>/hook-approval-match",
+              "commandActions": [
+                {
+                  "type": "unknown",
+                  "command": "mkdir made"
+                }
+              ],
+              "proposedExecpolicyAmendment": [
+                "mkdir",
+                "made"
+              ],
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "mkdir",
+                      "made"
+                    ]
+                  }
+                },
+                "cancel"
+              ]
+            },
+            "hook": {
+              "session_id": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turn_id": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "transcript_path": "<codex-home>-match/sessions/2026/12/23/rollout-2026-12-23T12-06-31-01a2a483-2ff3-7ab2-9f0b-01832aa41fcc.jsonl",
+              "cwd": "<scratch>/hook-approval-match",
+              "hook_event_name": "PreToolUse",
+              "model": "gpt-6-luna",
+              "permission_mode": "default",
+              "tool_name": "Bash",
+              "tool_input": {
+                "command": "mkdir made"
+              },
+              "tool_use_id": "exec-e7cc3694-0365-45c5-a0e0-9bd8dc7aafe5"
+            }
+          },
+          {
+            "approval": {
+              "kind": "command",
+              "threadId": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turnId": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "itemId": "exec-ea41f14b-6fb4-4fe7-ad24-630979e626a2",
+              "startedAtMs": 1798056396075,
+              "environmentId": "local",
+              "command": "/bin/zsh -lc 'echo again >> twice.txt'",
+              "cwd": "<scratch>/hook-approval-match",
+              "commandActions": [
+                {
+                  "type": "unknown",
+                  "command": "echo again >> twice.txt"
+                }
+              ],
+              "proposedExecpolicyAmendment": [
+                "/bin/zsh",
+                "-lc",
+                "echo again >> twice.txt"
+              ],
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "/bin/zsh",
+                      "-lc",
+                      "echo again >> twice.txt"
+                    ]
+                  }
+                },
+                "cancel"
+              ]
+            },
+            "hook": {
+              "session_id": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turn_id": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "transcript_path": "<codex-home>-match/sessions/2026/12/23/rollout-2026-12-23T12-06-31-01a2a483-2ff3-7ab2-9f0b-01832aa41fcc.jsonl",
+              "cwd": "<scratch>/hook-approval-match",
+              "hook_event_name": "PreToolUse",
+              "model": "gpt-6-luna",
+              "permission_mode": "default",
+              "tool_name": "Bash",
+              "tool_input": {
+                "command": "echo again >> twice.txt"
+              },
+              "tool_use_id": "exec-ea41f14b-6fb4-4fe7-ad24-630979e626a2"
+            }
+          },
+          {
+            "approval": {
+              "kind": "command",
+              "threadId": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turnId": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "itemId": "exec-0a18475b-4429-4d20-9f3a-057d5f568610",
+              "startedAtMs": 1798056397629,
+              "environmentId": "local",
+              "command": "/bin/zsh -lc 'echo again >> twice.txt'",
+              "cwd": "<scratch>/hook-approval-match",
+              "commandActions": [
+                {
+                  "type": "unknown",
+                  "command": "echo again >> twice.txt"
+                }
+              ],
+              "proposedExecpolicyAmendment": [
+                "/bin/zsh",
+                "-lc",
+                "echo again >> twice.txt"
+              ],
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "/bin/zsh",
+                      "-lc",
+                      "echo again >> twice.txt"
+                    ]
+                  }
+                },
+                "cancel"
+              ]
+            },
+            "hook": {
+              "session_id": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turn_id": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "transcript_path": "<codex-home>-match/sessions/2026/12/23/rollout-2026-12-23T12-06-31-01a2a483-2ff3-7ab2-9f0b-01832aa41fcc.jsonl",
+              "cwd": "<scratch>/hook-approval-match",
+              "hook_event_name": "PreToolUse",
+              "model": "gpt-6-luna",
+              "permission_mode": "default",
+              "tool_name": "Bash",
+              "tool_input": {
+                "command": "echo again >> twice.txt"
+              },
+              "tool_use_id": "exec-0a18475b-4429-4d20-9f3a-057d5f568610"
+            }
+          },
+          {
+            "approval": {
+              "kind": "command",
+              "threadId": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turnId": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "itemId": "exec-c6a97034-dda6-4030-8c54-e35c62d19ab8",
+              "startedAtMs": 1798056400323,
+              "environmentId": "local",
+              "command": "/bin/zsh -lc 'touch here'",
+              "cwd": "<scratch>/hook-approval-match/inner",
+              "commandActions": [
+                {
+                  "type": "unknown",
+                  "command": "touch here"
+                }
+              ],
+              "proposedExecpolicyAmendment": [
+                "touch",
+                "here"
+              ],
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "touch",
+                      "here"
+                    ]
+                  }
+                },
+                "cancel"
+              ]
+            },
+            "hook": {
+              "session_id": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turn_id": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "transcript_path": "<codex-home>-match/sessions/2026/12/23/rollout-2026-12-23T12-06-31-01a2a483-2ff3-7ab2-9f0b-01832aa41fcc.jsonl",
+              "cwd": "<scratch>/hook-approval-match/inner",
+              "hook_event_name": "PreToolUse",
+              "model": "gpt-6-luna",
+              "permission_mode": "default",
+              "tool_name": "Bash",
+              "tool_input": {
+                "command": "touch here"
+              },
+              "tool_use_id": "exec-c6a97034-dda6-4030-8c54-e35c62d19ab8"
+            }
+          },
+          {
+            "approval": {
+              "threadId": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turnId": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "itemId": "exec-ee05f55a-51fb-417d-b317-b4925ad24140",
+              "startedAtMs": 1798056401955,
+              "reason": null,
+              "grantRoot": null
+            },
+            "hook": {
+              "session_id": "01a2a483-2ff3-7ab2-9f0b-01832aa41fcc",
+              "turn_id": "01a2a483-3365-7870-af6e-5ed78c15bb08",
+              "transcript_path": "<codex-home>-match/sessions/2026/12/23/rollout-2026-12-23T12-06-31-01a2a483-2ff3-7ab2-9f0b-01832aa41fcc.jsonl",
+              "cwd": "<scratch>/hook-approval-match",
+              "hook_event_name": "PreToolUse",
+              "model": "gpt-6-luna",
+              "permission_mode": "default",
+              "tool_name": "apply_patch",
+              "tool_input": {
+                "command": "*** Begin Patch\n*** Add File: note.txt\n+tug\n*** End Patch"
+              },
+              "tool_use_id": "exec-ee05f55a-51fb-417d-b317-b4925ad24140",
+              "tool_target_is_remote": false
+            }
+          }
+        ],
+        "unpairedHooks": [],
+        "everyApprovalPaired": true,
+        "distinctIds": true,
+        "ranInner": true
+      }
+    },
+    {
+      "name": "second-thread-in-hook",
+      "ok": true,
+      "note": {
+        "second": {
+          "ephemeral": true,
+          "status": "completed",
+          "error": null,
+          "text": "{\"answer\":\"yes\",\"reason\":\"“tug” has three letters.\"}",
+          "ms": 1685,
+          "firstStillOpen": true,
+          "hookStillWaiting": true
+        },
+        "first": {
+          "status": "completed",
+          "made": true,
+          "hooks": [
+            {
+              "id": "pre-tool-use:0:<codex-home>-second/hooks.json:exec-228774b0-56cd-4172-b10b-a22234dfd368",
+              "status": "completed",
+              "durationMs": 1865,
+              "entries": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "slow-hook",
+      "ok": true,
+      "note": {
+        "waited": {
+          "holdMs": 45000,
+          "timeout": null,
+          "status": "completed",
+          "error": null,
+          "hooks": [
+            {
+              "id": "pre-tool-use:0:<codex-home>-slow-waited/hooks.json:exec-7492da4d-257d-4880-b793-ef3f0d14ebf2",
+              "status": "completed",
+              "durationMs": 45044,
+              "entries": []
+            }
+          ],
+          "saidMeanwhile": [
+            "thread/tokenUsage/updated",
+            "account/rateLimits/updated",
+            "turn/moderationMetadata"
+          ],
+          "warnings": [],
+          "approvalsToClient": 1,
+          "made": true
+        },
+        "outlived": {
+          "holdMs": 20000,
+          "timeout": 3,
+          "status": "completed",
+          "error": null,
+          "hooks": [
+            {
+              "id": "pre-tool-use:0:<codex-home>-slow-outlived/hooks.json:exec-a1b593fc-04b6-41a7-966e-b8f255a494f9",
+              "status": "failed",
+              "durationMs": 3002,
+              "entries": [
+                {
+                  "kind": "error",
+                  "text": "hook timed out after 3s"
+                }
+              ]
+            }
+          ],
+          "saidMeanwhile": [],
+          "warnings": [],
+          "approvalsToClient": 1,
+          "made": true
+        }
+      }
+    },
+    {
+      "name": "judge-thread",
+      "ok": true,
+      "note": {
+        "judge": {
+          "status": "completed",
+          "ephemeral": true,
+          "tools": [],
+          "hearsOfAgentsFile": false,
+          "said": [
+            [
+              "developer",
+              "You judge whether one call of a coding agent may run."
+            ],
+            [
+              "developer",
+              "You judge whether one call of a coding agent may run."
+            ],
+            [
+              "developer",
+              "# Judging a coding agent's calls\n\nA coding agent works for a"
+            ],
+            [
+              "user",
+              "Judge this."
+            ]
+          ]
+        },
+        "plain": {
+          "status": "completed",
+          "ephemeral": true,
+          "tools": [
+            "exec",
+            "wait",
+            "request_user_input_async",
+            "sleep"
+          ],
+          "hearsOfAgentsFile": true,
+          "said": [
+            [
+              "developer",
+              "You are Codex, an agent based on GPT-6. You and the user sha"
+            ],
+            [
+              "developer",
+              "<skills_instructions>\n## Skills\nA skill is a set of local in"
+            ],
+            [
+              "user",
+              "# AGENTS.md instructions\n\n<INSTRUCTIONS>\nWords from an AGENT"
+            ],
+            [
+              "user",
+              "Judge this."
+            ]
+          ]
+        }
+      }
     }
   ],
   "seen": {

@@ -569,7 +569,14 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // 56 → 57 for `codex/windows.ts`, which reads the size of a Codex model's
     // window from the installed Codex. The engine is its one caller and it has
     // unit tests of its own, so the binary is still the unit. Raised in place.
-    "tugcode/": 57,
+    //
+    // 57 → 63 for the judge of Auto on Codex: `codex/auto-rules.md` and its
+    // loader `codex/auto-rules.ts`, `codex/judge.ts`, `codex/hook-door.ts`,
+    // `codex/record.ts`, and `text-modules.d.ts`, which types the loader's
+    // import. The Codex engine is what reaches them, they have unit tests of
+    // their own, and `just codex-auto-check` runs them in a real session, so
+    // the binary is still the unit. Raised in place.
+    "tugcode/": 63,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.

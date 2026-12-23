@@ -241,7 +241,10 @@ const ROUTE_COUNT: usize = 45;
 /// center in Bullseye, when the arc is opened in the sidebar. It is that
 /// card's own act and stays out: a script raises a session with
 /// `focus-session-card`.
-const NAMEABLE_ACTION_COUNT: usize = 235;
+///
+/// At 236: `cycle_stop_brief` stops the session writing an entry's brief. It
+/// ends somebody's work, and stays out as the other `cycle_*` writes do.
+const NAMEABLE_ACTION_COUNT: usize = 236;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

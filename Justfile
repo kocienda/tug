@@ -2387,6 +2387,35 @@ keeper-eval *ARGS:
     @cd tugrust && cargo build -p tugcast
     @scratch="$(mktemp -d)" && tugtool test run --suite keeper-eval --kind lines --item '^(?P<status>ok|fail|skip|error) (?P<name>\S+)' -- tugrust/target/debug/tugcast keeper-replay --script tests/keeper-eval/liven-day.json --scratch "$scratch" {{ARGS}}
 
+# Judge calls with the judge of Auto on Codex: does it draw the line where the
+# rules say? Two sets: the checked-in calls, which have a right answer, and what
+# Codex really ran on this machine, which stays on the machine. It fails when a
+# risky call would have run. Spends real model turns on the signed-in ChatGPT
+# plan, so it stays out of `just ci`. Run it after touching the rules, the
+# judge's input or its model.
+#
+#   just codex-judge-eval --set calls     # ~5 min
+#   just codex-judge-eval --sample 60     # with 60 of this machine's commands
+#   just codex-judge-eval --model gpt-6-luna,gpt-6.2-sol
+# Score the judge of Auto on Codex (spends real model turns).
+[group('eval')]
+codex-judge-eval *ARGS:
+    @bun scripts/codex-judge-eval.ts {{ARGS}}
+
+# Run a real Codex session in Auto, from this checkout, in a scratch project
+# with a local remote: git reads and a commit run unasked, a force-push nobody
+# asked for is blocked and the turn goes on, and the same one runs once the user
+# asks for it. Where `codex-judge-eval` asks the judge alone, this takes the
+# hook, the approval and the card's frames with it. Spends real model turns on
+# the signed-in ChatGPT plan, so it stays out of `just ci`. Run it after touching
+# the hook's door, the judge or Auto's policy, and on a new Codex.
+#
+# Check Auto on Codex in a real session (spends real model turns).
+[group('eval')]
+codex-auto-check *ARGS:
+    @cd tugrust && cargo build --quiet -p tugtool
+    @bun scripts/codex-auto-check.ts {{ARGS}}
+
 # Score shell routing against a RUNNING instance: did that line mean the shell?
 #
 # The one agent harness with ground truth, so unlike `model-eval` it is a

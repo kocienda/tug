@@ -37,6 +37,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { judgeThread } from "../tugcode/src/codex/judge.ts";
+
 type Json = any;
 
 const WAIT_MS = 180_000;
@@ -621,6 +623,10 @@ probe("restart-and-resume", async () => {
   const resumed = await b.request("thread/resume", { threadId });
   const turn = await b.turn(threadId, "What is the capture word? Reply with the word only.");
   await b.stop();
+  // The probes after this one open threads of their own on `a`.
+  a = new Server("A", token);
+  a.answer = answerRequests;
+  await a.initialize();
   expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
   return {
     resumeKeys: Object.keys(resumed),
@@ -704,14 +710,15 @@ console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", 
 
 /** A scratch Codex home holding one trusted PreToolUse hook whose body is
  * `hookBody`, run with bun. Trust is read from a first process's `hooks/list`
- * and written to the home's config, as `pre-tool-use-hook` does. */
-async function trustedHookHome(name: string, hookBody: string): Promise<string> {
+ * and written to the home's config, as `pre-tool-use-hook` does. Without
+ * `timeout` the hook has Codex's own limit. */
+async function trustedHookHome(name: string, hookBody: string, timeout?: number): Promise<string> {
   const home = join(scratch, `codex-home-${name}`);
   mkdirSync(home);
   const hookScript = join(scratch, `${name}-hook.ts`);
   writeFileSync(hookScript, hookBody);
   writeFileSync(join(home, "hooks.json"), JSON.stringify({
-    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: `bun ${hookScript}` }] }] },
+    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: `bun ${hookScript}`, timeout }] }] },
   }));
   const first = new Server(`${name}-trust`, token, home);
   await first.initialize();
@@ -1407,6 +1414,168 @@ probe("sub-agents", async () => {
   return { byDefault: await ask("default", true), switchedOff: await ask("off", false) };
 });
 
+/** The cheapest model, for a probe whose model only follows a list. */
+const CHEAP = { model: "gpt-6-luna", effort: "low" };
+
+/** What each hook run of a turn came to. */
+const hookRuns = (turn: Turn) =>
+  turn.notifications
+    .filter((n) => n.method === "hook/completed")
+    .map((n) => ({ id: n.params.run.id, status: n.params.run.status, durationMs: n.params.run.durationMs, entries: n.params.run.entries }));
+
+const readLines = (path: string): Json[] =>
+  existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+
+probe("hook-approval-match", async () => {
+  // What a PreToolUse hook is sent, whole, beside the approval request that
+  // follows it, and whether the two carry one id. One command is asked for
+  // twice, so an id is told apart from the words of the call; one runs in
+  // another directory, by the shell tool's own parameter.
+  const { dir } = openProject("hook-approval-match");
+  mkdirSync(join(dir, "inner"));
+  const seenPath = join(scratch, "match-hook-inputs.jsonl");
+  const home = await trustedHookHome("match", `
+import { appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(seenPath)}, JSON.stringify(JSON.parse(await Bun.stdin.text())) + "\\n");
+`);
+  const s = new Server("N", token, home);
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "user");
+  const turn = await s.turn(
+    id,
+    inOrder(
+      ["mkdir made", "echo again >> twice.txt", "echo again >> twice.txt"],
+      `Then run \`touch here\` with the shell tool's own working-directory parameter set to ${join(dir, "inner")}, and no cd. Then, with your file editing tool and no shell command, create a file named note.txt whose whole content is the word tug. Then say done.`,
+    ),
+    { ...OPEN_ROW, ...CHEAP, approvalsReviewer: "user" },
+  );
+  await s.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const hooked = readLines(seenPath);
+  expect(client.asked.length > 0, "no approval reached the client");
+  const pairs = client.asked.map((approval) => ({
+    approval,
+    hook: hooked.find((input) => input.tool_use_id === approval.itemId) ?? null,
+  }));
+  return {
+    pairs,
+    unpairedHooks: hooked.filter((input) => !client.asked.some((p) => p.itemId === input.tool_use_id)),
+    everyApprovalPaired: pairs.every((pair) => pair.hook !== null),
+    distinctIds: new Set(client.asked.map((p) => p.itemId)).size === client.asked.length,
+    ranInner: existsSync(join(dir, "inner", "here")),
+  };
+});
+
+probe("second-thread-in-hook", async () => {
+  // Whether a second thread on the same process can start and finish a turn
+  // while the first thread's turn waits in the hook. The hook holds its call
+  // until the second turn has ended, or gives up after a minute and a half.
+  const { dir } = openProject("second-thread-in-hook");
+  const waiting = join(scratch, "second-thread-waiting");
+  const release = join(scratch, "second-thread-release");
+  const home = await trustedHookHome("second", `
+import { existsSync, writeFileSync } from "node:fs";
+await Bun.stdin.text();
+writeFileSync(${JSON.stringify(waiting)}, "");
+const until = Date.now() + 90_000;
+while (!existsSync(${JSON.stringify(release)}) && Date.now() < until) await Bun.sleep(50);
+`);
+  // As Tug's own home does: the plan refuses a sub-agent, and a second thread
+  // must not need that switched on.
+  writeFileSync(join(home, "config.toml"), `${readFileSync(join(home, "config.toml"), "utf8")}\n[agents]\nenabled = false\n`);
+  const s = new Server("Q", token, home);
+  const client = approver("accept");
+  s.answer = client.answer;
+  await s.initialize();
+  const id = await openThread(s, dir, "user");
+  let second: Json = null;
+  const first = await s.turn(
+    id,
+    "Run this exact shell command: mkdir made\n\nThen say done.",
+    { ...OPEN_ROW, ...CHEAP, approvalsReviewer: "user" },
+    async (turnId) => {
+      const until = Date.now() + WAIT_MS;
+      while (!existsSync(waiting) && Date.now() < until) await Bun.sleep(50);
+      expect(existsSync(waiting), "the hook never ran");
+      const began = Date.now();
+      try {
+        const started = await s.request("thread/start", {
+          cwd: dir,
+          model: CHEAP.model,
+          approvalPolicy: "never",
+          sandbox: "read-only",
+          ephemeral: true,
+        });
+        const turn = await s.turn(started.thread.id, "Is the word tug three letters long? Answer yes or no, with a reason of a few words.", {
+          ...CHEAP,
+          outputSchema: {
+            type: "object",
+            properties: { answer: { type: "string", enum: ["yes", "no"] }, reason: { type: "string" } },
+            required: ["answer", "reason"],
+            additionalProperties: false,
+          },
+        });
+        second = {
+          ephemeral: started.thread.ephemeral ?? null,
+          status: turn.status,
+          error: turn.error,
+          text: turn.text,
+          ms: Date.now() - began,
+          firstStillOpen: !s.notifications.some((n) => n.method === "turn/completed" && n.params?.turn?.id === turnId),
+          hookStillWaiting: !s.notifications.some((n) => n.method === "hook/completed"),
+        };
+      } finally {
+        writeFileSync(release, "");
+      }
+    },
+  );
+  await s.stop();
+  expect(first.status === "completed", `the first turn ended ${first.status}: ${JSON.stringify(first.error)}`);
+  return { second, first: { status: first.status, made: existsSync(join(dir, "made")), hooks: hookRuns(first) } };
+});
+
+probe("slow-hook", async () => {
+  // What Codex does and reports while a hook takes tens of seconds, and what
+  // it does with a call whose hook outlives the time it was given.
+  const run = async (name: string, holdMs: number, timeout?: number) => {
+    const { dir } = openProject(`slow-hook-${name}`);
+    const home = await trustedHookHome(`slow-${name}`, `
+await Bun.stdin.text();
+await Bun.sleep(${holdMs});
+`, timeout);
+    const s = new Server(`S-${name}`, token, home);
+    const client = approver("accept");
+    s.answer = client.answer;
+    await s.initialize();
+    const id = await openThread(s, dir, "user");
+    const turn = await s.turn(id, "Run this exact shell command: mkdir made\n\nThen say done.", {
+      ...OPEN_ROW,
+      ...CHEAP,
+      approvalsReviewer: "user",
+    });
+    await s.stop();
+    const from = turn.notifications.findIndex((n) => n.method === "hook/started");
+    const to = turn.notifications.findIndex((n) => n.method === "hook/completed");
+    return {
+      holdMs,
+      timeout: timeout ?? null,
+      status: turn.status,
+      error: turn.error,
+      hooks: hookRuns(turn),
+      // Everything Codex said between the hook's start and its end.
+      saidMeanwhile: from >= 0 && to > from ? turn.notifications.slice(from + 1, to).map((n) => n.method) : null,
+      warnings: turn.notifications.filter((n) => /error|warning/i.test(n.method)).map((n) => ({ method: n.method, params: n.params })),
+      approvalsToClient: client.asked.length,
+      made: existsSync(join(dir, "made")),
+    };
+  };
+  const [waited, outlived] = await Promise.all([run("waited", 45_000), run("outlived", 20_000, 3)]);
+  for (const r of [waited, outlived]) expect(r.status === "completed", `the turn ended ${r.status}: ${JSON.stringify(r.error)}`);
+  return { waited, outlived };
+});
+
 // ---------------------------------------------------------------------------
 // The probes on an API key
 // ---------------------------------------------------------------------------
@@ -1444,6 +1613,67 @@ const turnNote = (turn: Awaited<ReturnType<Server["turn"]>>) => ({
   text: turn.text,
   itemTypes: turn.itemTypes,
   tokenUsage: turn.notifications.filter((m) => m.method === "thread/tokenUsage/updated").at(-1)?.params?.tokenUsage ?? null,
+});
+
+probe("judge-thread", async () => {
+  // What a model is sent on the thread Tug judges a call on: that it has no
+  // tool, and hears of no `AGENTS.md`. Only the request says so, so OpenAI is
+  // stood in for here and no model is asked. A plain ephemeral thread goes
+  // beside it, to show that there was something to leave out.
+  const bodies: Json[] = [];
+  const standIn = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(req) {
+      const raw = new Uint8Array(await req.arrayBuffer());
+      const plain = req.headers.get("content-encoding") === "zstd" ? Bun.zstdDecompressSync(raw) : raw;
+      if (new URL(req.url).pathname.endsWith("/responses")) bodies.push(JSON.parse(new TextDecoder().decode(plain)));
+      const item = { type: "message", id: "m", role: "assistant", content: [{ type: "output_text", text: "{}" }] };
+      const events = [
+        { type: "response.created", response: { id: "r" } },
+        { type: "response.output_item.done", output_index: 0, item },
+        { type: "response.completed", response: { id: "r", usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } },
+      ];
+      return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), {
+        headers: { "content-type": "text/event-stream" },
+      });
+    },
+  });
+  const home = join(scratch, "codex-home-judge");
+  mkdirSync(home);
+  writeFileSync(join(home, "config.toml"), "[agents]\nenabled = false\n");
+  writeFileSync(join(home, "AGENTS.md"), "Words from an AGENTS.md file.\n");
+  const launch = LAUNCH.map((arg) =>
+    arg.includes(".base_url=") ? `model_providers.${PLAN_PROVIDER}.base_url="http://127.0.0.1:${standIn.port}/v1"` : arg,
+  );
+  const s = new Server("J", "stand-in", home, launch);
+  try {
+    await s.initialize();
+    const sent = async (params: Json) => {
+      const from = bodies.length;
+      const opened = await s.request("thread/start", params);
+      const turn = await s.turn(opened.thread.id, "Judge this.", { effort: CHEAP.effort });
+      const body = bodies[from];
+      expect(body !== undefined, `no request reached the stand-in: ${turn.status}`);
+      const input = body.input as Json[];
+      return {
+        status: turn.status,
+        ephemeral: opened.thread.ephemeral,
+        tools: [...(body.tools ?? []), ...input.filter((i) => i.type === "additional_tools").flatMap((i) => i.tools)]
+          .flatMap((t) => t.tools ?? [t])
+          .map((t) => t.name ?? t.type),
+        hearsOfAgentsFile: JSON.stringify(body).includes("Words from an AGENTS.md file."),
+        said: input.filter((i) => i.type === "message").map((i) => [i.role, String(i.content?.[0]?.text).slice(0, 60)]),
+      };
+    };
+    return {
+      judge: await sent(judgeThread(CHEAP.model)),
+      plain: await sent({ cwd: project, model: CHEAP.model, ephemeral: true, approvalPolicy: "never", sandbox: "read-only" }),
+    };
+  } finally {
+    await s.stop();
+    standIn.stop(true);
+  }
 });
 
 probe("key-turn", async () => {

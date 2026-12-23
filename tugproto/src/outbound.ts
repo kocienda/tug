@@ -116,6 +116,12 @@ export interface ToolResult {
   output: string;
   is_error: boolean;
   /**
+   * The call never ran: Auto refused it, and `output` is why. Codex only. The
+   * journal keeps it, so a resumed session's judge knows the call for blocked
+   * and not for one that failed.
+   */
+  blocked?: true;
+  /**
    * Original JSONL entry time (epoch ms) of the `tool_result` block.
    * Replay-only, paired with {@link ToolUse.timestamp} to recover the
    * call's wall time on resume; live frames omit it.
@@ -787,7 +793,7 @@ export const TUG_COMMAND_PREFIX = "tugplug:";
 /**
  * A feature the Session card's chrome shows only on an engine that claims
  * it. Claude Code claims the seven in {@link CLAUDE_ENGINE_FEATURES}; Codex
- * claims `tool_output_stream` alone. The deck gates on the
+ * claims the two in {@link CODEX_ENGINE_FEATURES}. The deck gates on the
  * claim, never on the engine's name, so a later port flips a claim and
  * nothing else. Every value has its row in `tuglaws/engine-divergences.md`.
  */
@@ -820,6 +826,9 @@ export const ENGINE_FEATURES: readonly EngineFeature[] = [
 export const CLAUDE_ENGINE_FEATURES: readonly EngineFeature[] = ENGINE_FEATURES.filter(
   (feature) => feature !== "tool_output_stream",
 );
+
+/** What Codex claims: Auto's judge, which Tug runs there, and the output stream. */
+export const CODEX_ENGINE_FEATURES: readonly EngineFeature[] = ["auto_review", "tool_output_stream"];
 
 /**
  * Turn-free session capabilities, parsed from claude's `initialize`

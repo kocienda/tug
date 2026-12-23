@@ -94,7 +94,7 @@ describe("the Codex home", () => {
     expect(config).toContain('wire_api = "responses"');
     expect(config).toContain("requires_openai_auth = false");
     expect(config).toContain("supports_websockets = false");
-    expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN"]\n');
+    expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN", "TUG_CODEX_HOOK_DOOR"]\n');
   });
 
   test("takes the sub-agent tools away, and lets tugtool run by its name and its bundle's path", () => {
@@ -205,7 +205,7 @@ describe("Tug's modes on Codex", () => {
       default: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       acceptEdits: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       plan: { approvalPolicy: "on-request", sandbox: "read-only", approvalsReviewer: "user" },
-      auto: { approvalPolicy: "on-request", sandbox: "danger-full-access", approvalsReviewer: "auto_review" },
+      auto: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
       bypassPermissions: { approvalPolicy: "never", sandbox: "danger-full-access", approvalsReviewer: "user" },
     });
   });
@@ -300,7 +300,7 @@ describe("Tug's hook in the Codex home", () => {
     expect(JSON.parse(readFileSync(join(home, "hooks.json"), "utf8"))).toEqual({
       hooks: {
         PreToolUse: [
-          { matcher: "*", hooks: [{ type: "command", command: `${TUGTOOL} hook pre-tool-use` }] },
+          { matcher: "*", hooks: [{ type: "command", command: `${TUGTOOL} hook pre-tool-use`, timeout: 90 }] },
         ],
       },
     });

@@ -68,6 +68,10 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 
 A user record's `toolUseResult`, beside its `tool_result` block, becomes replay's `tool_use_structured` frame.
 
+A user record's `blocked`, which the Codex engine writes beside the `tool_result` of a call Auto refused, is read by no reader of the history. The judge reads it when the session is resumed (`tugcode/src/codex/record.ts`).
+
+A record's `answered`, which the Codex engine writes when a message answers several questions after their turn has ended, is the user's answers without the questions, whose words are the model's. The judge alone reads it, in place of the message.
+
 ---
 
 ## What each use needs

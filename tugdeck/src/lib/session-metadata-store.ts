@@ -18,9 +18,9 @@ import type { FeedIdValue } from "../protocol";
 import type { CompletionProvider, CompletionItem } from "./tug-text-types";
 import { scoreCommandMatch } from "./text-match";
 import type { OpenaiAccount } from "./openai-auth-store";
-import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
+import { CLAUDE_ENGINE_FEATURES, CODEX_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
 
-export { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature };
+export { CLAUDE_ENGINE_FEATURES, CODEX_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -144,14 +144,15 @@ export function sessionAccount(engine: string, named: OpenaiAccount | null): Ope
 }
 
 const CLAUDE_CLAIMS: ReadonlySet<EngineFeature> = new Set(CLAUDE_ENGINE_FEATURES);
-const NO_CLAIMS: ReadonlySet<EngineFeature> = new Set();
+const CODEX_CLAIMS: ReadonlySet<EngineFeature> = new Set(CODEX_ENGINE_FEATURES);
 
 /**
  * The features a session's engine claims. A `session_capabilities` frame that
  * names its `features` is the whole answer, whatever the engine; until one
- * has (no frame yet, or a frame from a build that sent none), Claude Code
- * claims its own seven and any other engine nothing, so a Codex session never
- * flashes a Claude-only control before its handshake lands. The chrome gates
+ * has (no frame yet, or a frame from a build that sent none), each engine
+ * claims its own, so a Codex session never flashes a Claude-only control
+ * before its handshake lands, and the defaults in Settings, which have no
+ * session behind them, read as a new session's will. The chrome gates
  * on this set and never on the engine's name, so a later port flips a claim.
  */
 export function engineClaims(
@@ -162,7 +163,7 @@ export function engineClaims(
   if (Array.isArray(claimed)) {
     return new Set(ENGINE_FEATURES.filter((feature) => claimed.includes(feature)));
   }
-  return engine === CLAUDE_ENGINE ? CLAUDE_CLAIMS : NO_CLAIMS;
+  return engine === CLAUDE_ENGINE ? CLAUDE_CLAIMS : CODEX_CLAIMS;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────

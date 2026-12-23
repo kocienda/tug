@@ -624,6 +624,39 @@ export class CodexMapper {
     return [{ id: itemId, name: item.type, input: rest }];
   }
 
+  /**
+   * A call the hook refused, drawn as the tool uses it would have been and
+   * why each has no result. Codex makes no item of such a call, so nothing
+   * else would show it.
+   */
+  blockedCall(itemId: string, uses: ToolUse[], why: string): OutboundMessage[] {
+    const msgId = this.turnId;
+    if (msgId === null || this.open.has(itemId)) return [];
+    return uses.flatMap((use, n): OutboundMessage[] => {
+      const toolUseId = uses.length === 1 ? itemId : `${itemId}:${n}`;
+      return [
+        {
+          type: "content_block_start",
+          msg_id: msgId,
+          block_index: this.nextBlockIndex++,
+          kind: "tool_use",
+          tool_use_id: toolUseId,
+          tool_name: use.name,
+          ipc_version: IPC_VERSION,
+        },
+        this.toolUseFrame(msgId, toolUseId, use.name, use.input),
+        {
+          type: "tool_result",
+          tool_use_id: toolUseId,
+          output: why,
+          is_error: true,
+          blocked: true,
+          ipc_version: IPC_VERSION,
+        },
+      ];
+    });
+  }
+
   private itemCompleted(params: ItemNotification): OutboundMessage[] {
     const msgId = this.turnOf(params);
     const item = params.item;

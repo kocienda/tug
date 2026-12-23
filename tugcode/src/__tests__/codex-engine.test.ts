@@ -88,7 +88,7 @@ describe("the handshake", () => {
     expect(caps.effort).toBe("high");
     expect(caps.version).toBe(recordedResult("thread/start").thread.cliVersion);
     // The output stream, and none of Claude Code's own surfaces.
-    expect(caps.features).toEqual(["tool_output_stream"]);
+    expect(caps.features).toEqual(["auto_review", "tool_output_stream"]);
 
     expect(frames[1]).toMatchObject({ type: "system_metadata", engine: "codex", account: "plan" });
     expect(frames[4]).toMatchObject({
@@ -136,9 +136,9 @@ describe("the handshake", () => {
     const [start] = transport.requests("thread/start");
     expect(start.params).toMatchObject({
       cwd: "/work/project",
-      approvalPolicy: "on-request",
+      approvalPolicy: "untrusted",
       sandbox: "danger-full-access",
-      approvalsReviewer: "auto_review",
+      approvalsReviewer: "user",
     });
     expect(start.params.developerInstructions).toBe("Backtick every path.\n\nCharts are a fence.");
   });
@@ -213,9 +213,9 @@ describe("a turn", () => {
       input: [{ type: "text", text: "Say hello.", text_elements: [] }],
       model: recordedResult("thread/start").model,
       effort: "high",
-      approvalPolicy: "on-request",
+      approvalPolicy: "untrusted",
       sandboxPolicy: { type: "dangerFullAccess" },
-      approvalsReviewer: "auto_review",
+      approvalsReviewer: "user",
     });
   });
 
@@ -439,7 +439,7 @@ describe("codexSpawnEnv", () => {
       TOKEN,
       "/data/codex/home",
       "/app/tugplug-codex",
-      "/data/codex/home/turn-limits/s.json",
+      { limits: "/data/codex/home/turn-limits/s.json", door: "/tmp/tug-hook-a/door" },
       { id: "the-thread", arc: null },
     );
     expect(env).toEqual({
@@ -447,6 +447,7 @@ describe("codexSpawnEnv", () => {
       ACCESS_TOKEN: TOKEN,
       CODEX_HOME: "/data/codex/home",
       TUG_CODEX_PLUGIN_DIR: "/app/tugplug-codex",
+      TUG_CODEX_HOOK_DOOR: "/tmp/tug-hook-a/door",
       TUG_CODEX_TURN_LIMITS: "/data/codex/home/turn-limits/s.json",
       TUG_SESSION_ID: "the-thread",
     });
@@ -464,7 +465,7 @@ describe("codexSpawnEnv", () => {
       null,
       "/data/codex/home",
       "/app/tugplug-codex",
-      "/data/codex/home/turn-limits/s.json",
+      { limits: "/data/codex/home/turn-limits/s.json", door: null },
       { id: "the-thread", arc: null },
     );
     expect(env).toEqual({

@@ -58,7 +58,7 @@ describe("asking before everything, with no sandbox", () => {
   });
 });
 
-describe("Auto's pairing: asking on request, no sandbox, Codex's reviewer", () => {
+describe("why Auto is not Codex's reviewer: asking on request, it is given only what Codex finds risky", () => {
   for (const probe of ["review-on-request-open", "review-on-request-open-default-model"]) {
     test(`${probe}: nothing reaches the client, and the reviewer answers for a removal`, () => {
       expect(recordedSent(probe, "turn/start")[0]).toMatchObject({

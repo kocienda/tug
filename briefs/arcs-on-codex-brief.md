@@ -86,6 +86,8 @@ This holds for every Codex session, not only for arcs. The policy has to be `unt
 
 > *Amended 2026-12-23.* Auto shipped as `untrusted` with the user as its reviewer, on the reading that the reviewer answers nothing without a sandbox. The `review-*` probes show the policy was the cause: under `untrusted` the reviewer answers nothing even in a sandbox, and under `on-request` with none it answers for what Codex finds risky. So Auto is `on-request` with the reviewer, and leaving the rest to Codex is accepted there. Default and Accept Edits stay `untrusted`.
 
+> *Amended again 2026-12-23.* Leaving the rest to Codex was not accepted after all. Auto is `untrusted` with the user as its reviewer, and a judge of Tug's own answers for each call that is not plainly safe (`briefs/codex-auto-judge-brief.md`).
+
 **[B07] `tugtool` runs without asking, as it does on Claude.** The hook already approves it there. On Codex a standing rule in the Codex home Tug keeps does the same, for the bare name and the full path in the bundle ([F02]).
 
 ### The wheel

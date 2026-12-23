@@ -133,14 +133,19 @@ export class CodexJournal {
     this.parentUuid = uuid;
   }
 
-  /** What the user submitted, under the id the deck minted for it. */
-  userTurn(content: ContentBlock[], permissionMode: string, submissionId?: string): void {
+  /**
+   * What the user submitted, under the id the deck minted for it. `answered`
+   * is the user's part of a message that answers questions, which holds the
+   * questions too.
+   */
+  userTurn(content: ContentBlock[], permissionMode: string, submissionId?: string, answered?: string): void {
     this.usage = null;
     this.turnOpen = true;
     this.toolUsesWritten.clear();
     this.write("user", {
       ...(submissionId !== undefined && submissionId.length > 0 ? { uuid: submissionId } : {}),
       permissionMode,
+      ...(answered !== undefined ? { answered } : {}),
       message: { role: "user", content },
     });
   }
@@ -170,8 +175,9 @@ export class CodexJournal {
    * id, so a replay draws it inside the turn it joined and opens no turn for
    * it.
    */
-  steered(content: ContentBlock[], submissionId: string): void {
+  steered(content: ContentBlock[], submissionId: string, answered?: string): void {
     this.write("attachment", {
+      ...(answered !== undefined ? { answered } : {}),
       attachment: { type: "queued_command", commandMode: "prompt", prompt: content, source_uuid: submissionId },
     });
   }
@@ -203,6 +209,7 @@ export class CodexJournal {
       }
       case "tool_result":
         this.write("user", {
+          ...(msg.blocked === true ? { blocked: true } : {}),
           message: {
             role: "user",
             content: [

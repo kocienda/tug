@@ -218,7 +218,12 @@ const READERS: Readonly<Record<string, (args: Words) => boolean>> = {
  */
 export function isPlainRead(command: string): boolean {
   const script = shellScript(command);
-  const commands = script === null ? null : shellCommands(script);
+  return script !== null && onlyReads(script);
+}
+
+/** {@link isPlainRead} for a line as it was typed, with no shell around it. */
+export function onlyReads(line: string): boolean {
+  const commands = shellCommands(line);
   if (commands === null || commands.length === 0) return false;
   const names = commands.map(([name]) => name);
   if (names.includes("git") && names.includes("cd")) return false;

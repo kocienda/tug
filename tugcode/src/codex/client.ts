@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 
 import { TURN_LIMITS_ENV } from "./access.ts";
 import { CODEX_TOKEN_ENV } from "./home.ts";
+import { HOOK_DOOR_ENV } from "./hook-door.ts";
 import { CODEX_PLUGIN_DIR_ENV } from "./skills.ts";
 import {
   type ClientRequestMethod,
@@ -113,6 +114,20 @@ export interface CodexClientOptions {
  */
 export const DEFERRED: unique symbol = Symbol("codex.deferred");
 
+/** Who hears of a thread that is not the session's. */
+export interface ThreadListener {
+  notification(method: string, params: JsonObject): void;
+  /** The server went away. */
+  closed(): void;
+}
+
+/** The thread a message is about, when it names one. */
+function threadOf(params: unknown): string | undefined {
+  if (!isJsonObject(params)) return undefined;
+  if (typeof params.threadId === "string") return params.threadId;
+  return isJsonObject(params.thread) && typeof params.thread.id === "string" ? params.thread.id : undefined;
+}
+
 export class CodexClient {
   private nextId = 1;
   private readonly pending = new Map<
@@ -120,6 +135,7 @@ export class CodexClient {
     { method: string; resolve: (value: unknown) => void; reject: (err: Error) => void; disarm: () => void }
   >();
   private isClosed = false;
+  private readonly aside = new Map<string, ThreadListener>();
   private readonly after: After;
   private readonly deadlineMs: number;
 
@@ -153,6 +169,16 @@ export class CodexClient {
   /** Whether the server has gone away. */
   get closedNow(): boolean {
     return this.isClosed;
+  }
+
+  /**
+   * Send everything about one thread to `listener` and none of it to
+   * {@link onNotification} or {@link onRequest}, for as long as the process
+   * lives: a thread that has ended can still be spoken of. A request made
+   * for it is refused.
+   */
+  setAside(threadId: string, listener: ThreadListener): void {
+    this.aside.set(threadId, listener);
   }
 
   /**
@@ -222,7 +248,13 @@ export class CodexClient {
     }
     if (!isJsonObject(msg)) return;
     const id = typeof msg.id === "number" || typeof msg.id === "string" ? msg.id : undefined;
+    const thread = typeof msg.method === "string" ? threadOf(msg.params) : undefined;
+    const listener = thread === undefined ? undefined : this.aside.get(thread);
     if (typeof msg.method === "string" && id !== undefined) {
+      if (listener !== undefined) {
+        this.refuse(id, `tug answers nothing for thread ${thread}`);
+        return;
+      }
       const result = this.onRequest(msg.method, msg.params, id);
       if (result === DEFERRED) return;
       if (result === undefined) this.refuse(id, `tug does not answer ${msg.method}`);
@@ -230,6 +262,10 @@ export class CodexClient {
       return;
     }
     if (typeof msg.method === "string") {
+      if (listener !== undefined) {
+        listener.notification(msg.method, isJsonObject(msg.params) ? msg.params : {});
+        return;
+      }
       this.onNotification(msg.method, msg.params);
       return;
     }
@@ -261,6 +297,9 @@ export class CodexClient {
       reject(new CodexClosedError(method));
     }
     this.pending.clear();
+    const listeners = [...this.aside.values()];
+    this.aside.clear();
+    for (const listener of listeners) listener.closed();
     this.onClosed();
   }
 }
@@ -292,7 +331,7 @@ export function codexSpawnEnv(
   apiKey: string | null,
   home: string,
   pluginDir: string,
-  turnLimits: string,
+  hook: { limits: string; door: string | null },
   session: { id: string; arc: string | null },
 ): Record<string, string> {
   const env: Record<string, string> = {};
@@ -305,7 +344,9 @@ export function codexSpawnEnv(
   else delete env[CODEX_TOKEN_ENV];
   env.CODEX_HOME = home;
   env[CODEX_PLUGIN_DIR_ENV] = pluginDir;
-  env[TURN_LIMITS_ENV] = turnLimits;
+  env[TURN_LIMITS_ENV] = hook.limits;
+  if (hook.door !== null) env[HOOK_DOOR_ENV] = hook.door;
+  else delete env[HOOK_DOOR_ENV];
   env.TUG_SESSION_ID = session.id;
   if (session.arc !== null) env.TUG_ARC = session.arc;
   else delete env.TUG_ARC;

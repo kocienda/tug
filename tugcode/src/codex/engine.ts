@@ -14,9 +14,9 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 
-import { IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
+import { CODEX_ENGINE_FEATURES, IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
 import type { CommandLifecycle, OutboundMessage, SessionCapabilities } from "@tugproto/outbound";
 
 import type { SessionEngine, UserMessageOutcome } from "../engine.ts";
@@ -55,6 +55,7 @@ import {
   isPlainRead,
   mayPatch,
   noAskText,
+  onlyReads,
   shellScript,
   turnLimitsPath,
   writeTurnLimits,
@@ -82,7 +83,20 @@ import {
   resolveTugtool,
   trustVouched,
 } from "./home.ts";
+import { type HookCall, HookDoor } from "./hook-door.ts";
 import { CodexJournal } from "./journal-writer.ts";
+import {
+  JUDGE_EFFORT,
+  JUDGE_MODEL,
+  JUDGE_TIME_LIMIT_MS,
+  type JudgeRequest,
+  type JudgedCall,
+  type Verdict,
+  blockedNotice,
+  blockedText,
+  judgeCall,
+  patchUses,
+} from "./judge.ts";
 import {
   type CodexAccount,
   CodexMapper,
@@ -101,6 +115,7 @@ import {
   codexModeRow,
   turnModeParams,
 } from "./modes.ts";
+import { SessionRecord } from "./record.ts";
 import {
   type CodexSkill,
   codexPluginDir,
@@ -183,6 +198,12 @@ const QUESTION_TOOL = "AskUserQuestion";
  * the entry coming back in an answer is only the sign that it was chosen.
  */
 const SESSION_ALLOW = { type: "addRules", behavior: "allow", destination: "session", rules: [] };
+
+/**
+ * How many blocks in a row bring a call to the user. By then Codex is set on
+ * something the judge will not have, and only the user can say who is right.
+ */
+const BLOCKS_BEFORE_ASKING = 3;
 
 /** An approval Codex is waiting on, by the id the dialog answers with. */
 interface PendingApproval {
@@ -289,6 +310,8 @@ export interface CodexEngineOptions {
    * own `tugtool` is asked, and an engine with no hook approves none.
    */
   hookApproves?: (command: string, cwd: string) => Promise<boolean>;
+  /** Who judges a call in Auto. Absent, a model on the session's own account (test hook). */
+  judge?: (request: JudgeRequest, signal: AbortSignal) => Promise<Verdict>;
   /**
    * Each model's context window, by name. Absent, the installed `codex` is
    * asked, and an engine with none to ask knows of no window.
@@ -385,6 +408,20 @@ export class CodexEngine implements SessionEngine {
   private hookApproves: ((command: string, cwd: string) => Promise<boolean>) | null = null;
   /** Commands Codex asked about that `tugtool` is still being asked about. */
   private readonly deciding = new Set<RequestId>();
+  /** Where the hook asks about each call, or `null` for an engine with no hook. */
+  private door: HookDoor | null = null;
+  /** What the user has said on this thread and what it has done, for the judge. */
+  private record = new SessionRecord();
+  /** The user's part of a message that answers questions, whose text holds the model's questions too. */
+  private readonly answered = new WeakMap<UserMessage, string>();
+  /** Each judgment that is out, by what calls it off. */
+  private readonly judging = new Set<AbortController>();
+  /** Calls the judge allowed whose approval request has not come yet, by id. */
+  private readonly allowed = new Set<string>();
+  /** Calls the judge blocked that the user is to settle instead: why, by id. */
+  private readonly contested = new Map<string, string>();
+  /** How many calls the judge has blocked in this turn since one was last allowed. */
+  private blocksInARow = 0;
   private readonly approvals = new Map<string, PendingApproval>();
   private question: PendingQuestion | null = null;
   private readonly after: After;
@@ -450,6 +487,7 @@ export class CodexEngine implements SessionEngine {
   /** A session that could not be opened. A Codex that hung is not left running behind the failure. */
   private openFailed(err: unknown): void {
     this.dead = true;
+    this.closeDoor();
     if (this.client !== null) void this.retire(this.client, HUNG_GRACE_MS);
     this.emit(errorFrame("codex_spawn_failed", `Codex could not be started: ${describe(err)}`, false));
   }
@@ -468,7 +506,10 @@ export class CodexEngine implements SessionEngine {
    */
   private async openSession(resume: string | null, listModels: boolean): Promise<OpenedSession> {
     const home = this.prepareHome();
-    if (home !== null) this.limitsPath = turnLimitsPath(home.home, this.opts.sessionId);
+    if (home !== null) {
+      this.limitsPath = turnLimitsPath(home.home, this.opts.sessionId);
+      this.openDoor();
+    }
     this.hookApproves =
       this.opts.hookApproves ??
       (home === null ? null : (command, cwd) => askTugtool(home.tugtool, command, cwd));
@@ -532,6 +573,8 @@ export class CodexEngine implements SessionEngine {
   private seat(opened: OpenedSession): void {
     const { client, thread, init } = opened;
     this.threadId = thread.id;
+    // Before a handover, whose turns are the user's words too.
+    this.record = this.recordOf(thread.id);
     if (this.pendingHandover !== null) {
       this.injectHandover(client, thread.id, this.pendingHandover);
       this.pendingHandover = null;
@@ -564,9 +607,8 @@ export class CodexEngine implements SessionEngine {
       account: null,
       effort: this.effort,
       version: this.version,
-      // Codex claims none of the Claude-only surfaces, and the one it
-      // has that Claude Code lacks (`tuglaws/engine-divergences.md`).
-      features: ["tool_output_stream"],
+      // What differs from Claude Code is in `tuglaws/engine-divergences.md`.
+      features: [...CODEX_ENGINE_FEATURES],
       ipc_version: IPC_VERSION,
     });
   }
@@ -690,8 +732,7 @@ export class CodexEngine implements SessionEngine {
     this.discardHeld();
     this.turnRequested = false;
     this.interruptPending = false;
-    this.approvals.clear();
-    this.deciding.clear();
+    this.dropUndecided();
     this.question = null;
     this.handoverDone = null;
     this.modelOverride = null;
@@ -818,7 +859,7 @@ export class CodexEngine implements SessionEngine {
             this.mapper.account === "key" ? token : null,
             home.home,
             codexPluginDir(this.pluginDir()),
-            turnLimitsPath(home.home, this.opts.sessionId),
+            { limits: turnLimitsPath(home.home, this.opts.sessionId), door: this.door?.path ?? null },
             { id: session, arc: this.arc },
           );
     const transport =
@@ -966,6 +1007,7 @@ export class CodexEngine implements SessionEngine {
     if (method === "turn/started" && this.interruptPending) this.sendInterrupt();
     if (method === "turn/started") this.steerHeld();
     if (method === "item/completed") this.askQuestions(notificationParams(method, params));
+    if (method === "item/completed") this.record.finished(notificationParams(method, params).item);
     if (method === "serverRequest/resolved") {
       // Codex settled a request without the user, as a stop does.
       const settled = notificationParams(method, params).requestId;
@@ -980,8 +1022,7 @@ export class CodexEngine implements SessionEngine {
       this.disarmAll();
       // A turn that ended took its unanswered approvals with it. A question
       // is kept: its answer, if it still comes, opens the next turn.
-      this.approvals.clear();
-      this.deciding.clear();
+      this.dropUndecided();
       this.holdTo(null);
       this.runNextHeld();
     }
@@ -1024,30 +1065,39 @@ export class CodexEngine implements SessionEngine {
 
   /**
    * Answer a command's approval. What the skill may do, and a plain read, are
-   * accepted here; a line the hook approves on Claude Code is accepted once
-   * `tugtool` has said so; the rest is the user's.
+   * accepted here, and so is a call the judge allowed; a line the hook
+   * approves on Claude Code is accepted once `tugtool` has said so; the rest
+   * is the user's.
    */
   private approveCommand(
     params: CommandExecutionRequestApprovalParams,
     id: RequestId,
   ): ServerRequestResult | typeof DEFERRED {
     const command = typeof params.command === "string" ? params.command : "";
+    const contested = this.takeContested(params.itemId);
     if (
-      this.limits?.may.includes("run-commands") ||
-      (READ_ACCEPTING_MODES.has(codexModeName(this.permissionMode)) && isPlainRead(command))
+      contested === undefined &&
+      (this.takeVerdict(params.itemId) ||
+        this.limits?.may.includes("run-commands") ||
+        (READ_ACCEPTING_MODES.has(codexModeName(this.permissionMode)) && isPlainRead(command)))
     ) {
       return { decision: "accept" };
     }
     const forward = () =>
-      this.forwardApproval(id, "command", params, {
-        name: "Bash",
-        input: {
-          command: commandText(params),
-          ...(typeof params.reason === "string" ? { description: params.reason } : {}),
+      this.forwardApproval(
+        id,
+        "command",
+        { ...params, reason: contested ?? params.reason },
+        {
+          name: "Bash",
+          input: {
+            command: commandText(params),
+            ...(typeof params.reason === "string" ? { description: params.reason } : {}),
+          },
         },
-      });
+      );
     const line = shellScript(command);
-    if (this.hookApproves === null || line === null) {
+    if (contested !== undefined || this.hookApproves === null || line === null) {
       forward();
       return DEFERRED;
     }
@@ -1063,6 +1113,143 @@ export class CodexEngine implements SessionEngine {
         else forward();
       });
     return DEFERRED;
+  }
+
+  // ---- The judge in Auto -------------------------------------------------
+
+  /** Listen for the hook. With nobody to ask it refuses nothing, and the user is asked instead. */
+  private openDoor(): void {
+    try {
+      if (this.door === null) this.door = new HookDoor((call, gone) => this.onHookCall(call, gone));
+      else this.door.open();
+    } catch (err) {
+      console.error(`[codex] the hook cannot reach the session, so Auto asks the user: ${describe(err)}`);
+    }
+  }
+
+  private closeDoor(): void {
+    this.door?.close();
+    this.door = null;
+  }
+
+  /**
+   * The hook reports a call Codex is about to make, and waits. The answer is
+   * why it is refused, or `null` to let it go on to Codex's own question.
+   *
+   * Only Auto refuses anything here, and only what the judge blocks. A call
+   * the judge allowed is noted, and the approval request that follows it is
+   * accepted on the strength of that, once. What the judge could not settle,
+   * or blocked after blocking the calls before it, is let on to that request
+   * and put to the user.
+   */
+  private async onHookCall({ id, threadId, call, approved }: HookCall, gone: AbortSignal): Promise<string | null> {
+    if (threadId !== this.threadId) return null;
+    const earlier = this.record.earlier();
+    // Codex asks once for each id. A second asker is owed no verdict.
+    if (!this.record.made(id, call)) return null;
+    if (!this.inAuto() || approved || this.takenAsIs(call)) return null;
+    if (this.turn === null || this.turn.done) return null;
+
+    const stop = new AbortController();
+    const callOff = () => stop.abort();
+    this.judging.add(stop);
+    gone.addEventListener("abort", callOff);
+    if (gone.aborted) callOff();
+    let verdict: Verdict;
+    try {
+      verdict = await this.judge({ userMessages: [...this.record.userMessages], earlier, call }, stop.signal);
+    } finally {
+      this.judging.delete(stop);
+      gone.removeEventListener("abort", callOff);
+    }
+    // The turn ended, or the user changed the mode, while it was judged.
+    if (stop.signal.aborted || !this.inAuto()) return null;
+    switch (verdict.verdict) {
+      case "allow":
+        this.blocksInARow = 0;
+        this.allowed.add(id);
+        return null;
+      case "block":
+        if (++this.blocksInARow >= BLOCKS_BEFORE_ASKING) {
+          this.contested.set(id, verdict.reason);
+          return null;
+        }
+        this.record.ended(id, "blocked");
+        this.showBlocked(id, call, verdict.reason);
+        return blockedText(verdict.reason);
+      case "none":
+        console.error(`[codex] a call was not judged, so the user is asked: ${verdict.why}`);
+        return null;
+    }
+  }
+
+  /** Say in the transcript that a call was blocked, and why. */
+  private showBlocked(id: string, call: JudgedCall, reason: string): void {
+    const uses =
+      call.tool === "apply_patch" ? patchUses(call) : [{ id, name: "Bash", input: { command: call.command } }];
+    for (const frame of this.mapper.blockedCall(id, uses, blockedNotice(reason))) this.live(frame);
+  }
+
+  private inAuto(): boolean {
+    return codexModeName(this.permissionMode) === "auto";
+  }
+
+  /** Whether Tug accepts a call in Auto with nobody judging it. */
+  private takenAsIs(call: JudgedCall): boolean {
+    if (call.tool !== "apply_patch") {
+      return (this.limits?.may.includes("run-commands") ?? false) || onlyReads(call.command);
+    }
+    const uses = patchUses(call);
+    return mayPatch(this.limits, uses) || editsWithin(this.opts.projectDir, uses);
+  }
+
+  private judge(request: JudgeRequest, signal: AbortSignal): Promise<Verdict> {
+    if (this.opts.judge !== undefined) return this.opts.judge(request, signal);
+    if (this.client === null) return Promise.resolve({ verdict: "none", why: "codex is not running" });
+    return judgeCall(this.client, request, {
+      model: JUDGE_MODEL,
+      effort: JUDGE_EFFORT,
+      timeLimitMs: JUDGE_TIME_LIMIT_MS,
+      after: this.after,
+      signal,
+    });
+  }
+
+  /** Whether the judge allowed the call an approval request is for. It answers one request and is gone. */
+  private takeVerdict(itemId: unknown): boolean {
+    return typeof itemId === "string" && this.allowed.delete(itemId) && this.inAuto();
+  }
+
+  /** The judge's reason, when the call an approval request is for is one the user is to settle. */
+  private takeContested(itemId: unknown): string | undefined {
+    if (typeof itemId !== "string") return undefined;
+    const reason = this.contested.get(itemId);
+    this.contested.delete(itemId);
+    return this.inAuto() ? reason : undefined;
+  }
+
+  /** Forget what was still to be decided for a turn that is over. */
+  private dropUndecided(): void {
+    this.approvals.clear();
+    this.deciding.clear();
+    this.allowed.clear();
+    this.contested.clear();
+    this.blocksInARow = 0;
+    for (const stop of this.judging) stop.abort();
+  }
+
+  /** What a thread holds from before this process, read from its journal. */
+  private recordOf(threadId: string): SessionRecord {
+    const record = new SessionRecord();
+    const at = this.journalFile(threadId);
+    if (at === null || !existsSync(at.path)) return record;
+    try {
+      record.read(readFileSync(at.path, "utf8"));
+    } catch (err) {
+      // The judge then knows less of what was asked for, and blocks more.
+      console.error(`[codex] the journal could not be read for the judge: ${describe(err)}`);
+    }
+    return record;
   }
 
   // ---- Approvals and questions -------------------------------------------
@@ -1086,14 +1273,17 @@ export class CodexEngine implements SessionEngine {
       // Codex asks about a patch whole, naming the item; the dialog is given
       // every file the item changes.
       const uses = this.mapper.toolUsesFor(itemId);
+      const contested = this.takeContested(params.itemId);
       if (
-        mayPatch(this.limits, uses) ||
-        (EDIT_ACCEPTING_MODES.has(this.permissionMode) && editsWithin(this.opts.projectDir, uses))
+        contested === undefined &&
+        (this.takeVerdict(params.itemId) ||
+          mayPatch(this.limits, uses) ||
+          (EDIT_ACCEPTING_MODES.has(this.permissionMode) && editsWithin(this.opts.projectDir, uses)))
       ) {
         return { decision: "accept" };
       }
       const first = uses[0] ?? { id: itemId, name: "Edit", input: { file_path: "" } };
-      this.forwardApproval(id, "patch", { ...params, itemId: first.id }, first, uses);
+      this.forwardApproval(id, "patch", { ...params, itemId: first.id, reason: contested ?? params.reason }, first, uses);
       return DEFERRED;
     }
     if (method === "item/tool/requestUserInput") {
@@ -1149,11 +1339,13 @@ export class CodexEngine implements SessionEngine {
     this.approvals.set(requestId, { serverId, kind, offered });
     const send = (msg: OutboundMessage) => this.live(msg);
     // A patch may always be allowed for the session; a command only when
-    // Codex offered a way to.
+    // Codex offered a way to. In Auto neither may: Codex would stop asking,
+    // and a later call the judge could not settle would run unasked.
     const scoped =
-      kind === "patch" ||
-      offeredDecision(offered, "acceptForSession") !== undefined ||
-      offeredDecision(offered, "acceptWithExecpolicyAmendment") !== undefined;
+      !this.inAuto() &&
+      (kind === "patch" ||
+        offeredDecision(offered, "acceptForSession") !== undefined ||
+        offeredDecision(offered, "acceptWithExecpolicyAmendment") !== undefined);
     send({
       type: "control_request_forward",
       request_id: requestId,
@@ -1237,6 +1429,8 @@ export class CodexEngine implements SessionEngine {
     if (pending === undefined || this.client === null) return;
     this.approvals.delete(msg.request_id);
     this.forget(msg.request_id);
+    // The user's yes is an allowed call, and ends a run of blocks as one does.
+    if (msg.decision === "allow") this.blocksInARow = 0;
     this.client.respond(pending.serverId, { decision: approvalDecision(pending, msg) });
   }
 
@@ -1251,6 +1445,7 @@ export class CodexEngine implements SessionEngine {
       const answers: Record<string, { answers: string[] }> = {};
       pending.blocking.ids.forEach((id, n) => {
         const chosen = msg.answers?.[pending.titles[n]!] ?? msg.response ?? "";
+        this.record.said(chosen);
         answers[id] = { answers: [chosen] };
       });
       client.respond(pending.blocking.serverId, { answers });
@@ -1258,18 +1453,23 @@ export class CodexEngine implements SessionEngine {
     }
 
     const text = answerText(pending.titles, msg);
+    // The answers alone: the questions are the model's words.
+    const chosen = msg.answers === undefined ? text : Object.values(msg.answers).join("\n");
     const input: UserInput[] = [{ type: "text", text, text_elements: [] }];
     const turnId = this.mapper.activeTurnId;
     if (this.threadId === null) return;
     if (turnId === null) {
       // The turn that asked is over, so the answer opens the next one.
-      this.submitUserMessage({ type: "user_message", content: [{ type: "text", text }] } as UserMessage);
+      const answer = { type: "user_message", content: [{ type: "text", text }] } as UserMessage;
+      if (chosen !== text) this.answered.set(answer, chosen);
+      this.submitUserMessage(answer);
       return;
     }
     client.request("turn/steer", { threadId: this.threadId, expectedTurnId: turnId, input }).catch((err) => {
       if (this.dead || this.client !== client) return;
       this.emit(errorFrame("codex_protocol_error", `Codex refused the answer: ${describe(err)}`, true));
     });
+    this.record.said(chosen);
   }
 
   handlePermissionMode(msg: PermissionModeMessage): void {
@@ -1377,6 +1577,8 @@ export class CodexEngine implements SessionEngine {
     this.dead = true;
     this.disarmAll();
     this.discardHeld();
+    this.dropUndecided();
+    this.closeDoor();
     this.emit(errorFrame("codex_protocol_error", "Codex exited while the session was open.", false));
   }
 
@@ -1441,8 +1643,7 @@ export class CodexEngine implements SessionEngine {
     this.disarmAll();
     this.turnRequested = false;
     this.interruptPending = false;
-    this.approvals.clear();
-    this.deciding.clear();
+    this.dropUndecided();
     this.holdTo(null);
     this.question = null;
     if (this.turn !== null && !this.turn.done) {
@@ -1498,8 +1699,11 @@ export class CodexEngine implements SessionEngine {
     this.turnRequested = true;
     this.interruptPending = false;
     this.turn = { content: msg.content, submissionId: msg.submission_id, frames: [], done: false };
+    if (this.door !== null) this.openDoor();
     const text = messageText(msg).trim();
     const compacting = isCompaction(msg);
+    const answered = this.answered.get(msg);
+    if (!compacting) this.record.said(answered ?? msg.content);
     const skill = skillCall(msg.content, this.skills)?.skill;
     this.holdTo(skill === undefined ? null : { skill: skill.command, may: skill.may, mustNot: skill.mustNot });
     if (this.journal !== null) {
@@ -1507,7 +1711,7 @@ export class CodexEngine implements SessionEngine {
       try {
         // A compaction is a command with no reply, and is recorded as one.
         if (compacting) this.journal.command("compact", text.slice("/compact".length).trim(), msg.submission_id);
-        else this.journal.userTurn(msg.content, this.permissionMode, msg.submission_id);
+        else this.journal.userTurn(msg.content, this.permissionMode, msg.submission_id, answered);
       } catch (err) {
         console.error(`[codex] journal write failed: ${describe(err)}`);
       }
@@ -1601,8 +1805,10 @@ export class CodexEngine implements SessionEngine {
           () => {
             if (this.held.get(uuid) !== entry) return;
             this.held.delete(uuid);
+            const answered = this.answered.get(entry.msg);
+            this.record.said(answered ?? entry.msg.content);
             try {
-              this.journal?.steered(entry.msg.content, uuid);
+              this.journal?.steered(entry.msg.content, uuid, answered);
             } catch (err) {
               console.error(`[codex] journal write failed: ${describe(err)}`);
             }
@@ -1695,6 +1901,7 @@ export class CodexEngine implements SessionEngine {
 
   private injectHandover(client: CodexClient, threadId: string, msg: EngineHandover): void {
     const items = handoverItems(msg);
+    for (const turn of msg.turns ?? []) if (turn.role === "user") this.record.said(turn.text);
     const taken = () => this.emit({ type: "handover_taken", ipc_version: IPC_VERSION });
     if (items.length === 0) {
       taken();
@@ -1849,14 +2056,18 @@ export class CodexEngine implements SessionEngine {
   async shutdown(opts?: { graceMs?: number }): Promise<void> {
     this.shuttingDown = true;
     this.disarmAll();
-    this.deciding.clear();
+    this.dropUndecided();
     this.replay.closeSessionsDb();
     this.journal?.close();
     const client = this.client;
-    if (client === null || client.closedNow) return;
+    if (client === null || client.closedNow) {
+      this.closeDoor();
+      return;
+    }
     await client.close(opts?.graceMs ?? DEFAULT_SHUTDOWN_GRACE_MS);
     // Last, so a turn still running to its end is held to them.
     this.holdTo(null);
+    this.closeDoor();
   }
 }
 

@@ -46,6 +46,15 @@ export function recordedTraffic(): RecordedLine[] {
   return cached;
 }
 
+/** What a probe's own verdict recorded, for what never crosses the protocol: what a hook was sent. */
+export function recordedNote(probe: string): Json {
+  const version = readFileSync(join(CAPTURE_ROOT, "LATEST"), "utf8").trim();
+  const { probes } = JSON.parse(readFileSync(join(CAPTURE_ROOT, version, "summary.json"), "utf8"));
+  const verdict = probes.find((p: Json) => p.name === probe);
+  if (verdict?.ok !== true) throw new Error(`the capture has no good verdict for ${probe}`);
+  return verdict.note;
+}
+
 /** The notifications Codex sent during a probe, in order. */
 export function recordedNotifications(probe: string): Array<{ method: string; params: Json }> {
   return recordedTraffic()

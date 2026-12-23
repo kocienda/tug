@@ -169,6 +169,113 @@ fn the_approval_verb_says_allow_or_nothing() {
     assert_eq!(hook("approves", &serde_json::json!("nonsense"), None), "");
 }
 
+/// A Codex session at its door: it hears one call and answers `answer`. What
+/// it heard comes back from the thread.
+fn session_answering(
+    door: &Path,
+    answer: &'static str,
+) -> std::thread::JoinHandle<serde_json::Value> {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::os::unix::net::UnixListener::bind(door).expect("open the door");
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a hook");
+        let mut line = String::new();
+        BufReader::new(stream.try_clone().expect("clone"))
+            .read_line(&mut line)
+            .expect("the call");
+        stream.write_all(answer.as_bytes()).expect("answer");
+        serde_json::from_str(&line).expect("one line of JSON")
+    })
+}
+
+/// Run the PreToolUse hook with a Codex session's door in its environment.
+fn hook_at(door: &Path, payload: &serde_json::Value) -> String {
+    use std::io::Write;
+    let mut child = tugtool()
+        .args(["hook", "pre-tool-use"])
+        .env_remove("TUG_ARC")
+        .env_remove("TUG_CODEX_TURN_LIMITS")
+        .env("TUG_CODEX_HOOK_DOOR", door)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("run tugtool hook");
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin
+        .write_all(payload.to_string().as_bytes())
+        .expect("write the payload");
+    drop(stdin);
+    let out = child.wait_with_output().expect("the hook ends");
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// The other half is `tugcode/src/codex/hook-door.ts`: the hook tells the
+/// session of the call as Codex sent it, and refuses it when told to.
+#[test]
+fn a_codex_session_is_asked_about_a_call_and_its_refusal_is_the_hooks() {
+    let dir = checkout();
+    let call = |command: &str| {
+        serde_json::json!({
+            "session_id": "a-thread",
+            "tool_use_id": "call_1",
+            "tool_name": "Bash",
+            "tool_input": { "command": command },
+            "cwd": dir.path(),
+        })
+    };
+    let door = dir.path().join("door");
+    let push = call("git push --force");
+
+    let session = session_answering(&door, "{\"deny\":\"It rewrites \\\"main\\\".\"}\n");
+    let refused: serde_json::Value = serde_json::from_str(&hook_at(&door, &push)).expect("JSON");
+    assert_eq!(refused["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert_eq!(
+        refused["hookSpecificOutput"]["permissionDecisionReason"],
+        "It rewrites \"main\"."
+    );
+    assert_eq!(
+        session.join().expect("the session"),
+        serde_json::json!({ "payload": push, "approved": false })
+    );
+
+    // A session with nothing to say leaves the call to Codex's own question.
+    for answer in ["{}\n", "", "not JSON\n"] {
+        std::fs::remove_file(&door).expect("shut the door");
+        let session = session_answering(&door, answer);
+        assert_eq!(hook_at(&door, &push), "", "{answer:?}");
+        session.join().expect("the session");
+    }
+
+    // One that is gone does too.
+    assert_eq!(hook_at(&door, &push), "");
+    std::fs::remove_file(&door).expect("shut the door");
+    assert_eq!(hook_at(&door, &push), "");
+
+    // A command tugtool approves is still reported, as one to leave alone.
+    let session = session_answering(&door, "{}\n");
+    hook_at(&door, &call("tugtool arc status"));
+    assert_eq!(session.join().expect("the session")["approved"], true);
+}
+
+#[test]
+fn the_hooks_own_refusal_comes_before_a_codex_sessions() {
+    let dir = checkout();
+    let door = dir.path().join("door");
+    let listener = std::os::unix::net::UnixListener::bind(&door).expect("open the door");
+    listener.set_nonblocking(true).expect("nonblocking");
+    let refused = hook_at(
+        &door,
+        &serde_json::json!({
+            "tool_name": "Bash",
+            "tool_input": { "command": "sed -i '' 's/a/b/' src/*.ts" },
+            "cwd": dir.path(),
+        }),
+    );
+    assert!(refused.contains("tugtool file edit"), "{refused}");
+    assert!(listener.accept().is_err(), "nobody was asked");
+}
+
 /// The hook is the only consumer of the gate's JSON, and the steer's whole
 /// value is the shape it shows — a reason flattened on the way through would
 /// leave the model a paragraph instead of an example. So the test drives the

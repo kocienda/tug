@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, engineClaims, type EngineFeature } from "../session-metadata-store";
+import { CLAUDE_ENGINE_FEATURES, CODEX_ENGINE_FEATURES, ENGINE_FEATURES, engineClaims, type EngineFeature } from "../session-metadata-store";
 import { isLocalCommandClaimed, isRemoteCommandClaimed } from "../slash-commands";
 import { isHiddenSlashCommand, isUnlistedSlashCommand } from "../slash-supported";
 
@@ -18,8 +18,9 @@ const NONE: ReadonlySet<EngineFeature> = new Set();
 const ALL: ReadonlySet<EngineFeature> = new Set(ENGINE_FEATURES);
 
 describe("engineClaims", () => {
-  test("a Codex session with no capabilities yet claims nothing", () => {
-    expect([...engineClaims(null, "codex")]).toEqual([]);
+  test("a Codex session with no capabilities yet claims its own two, and nothing Claude-only", () => {
+    expect([...engineClaims(null, "codex")]).toEqual(["auto_review", "tool_output_stream"]);
+    expect([...CODEX_ENGINE_FEATURES]).toEqual(["auto_review", "tool_output_stream"]);
   });
 
   test("a Claude session with no capabilities yet claims all seven", () => {
@@ -29,7 +30,7 @@ describe("engineClaims", () => {
 
   test("a frame from a build that sent no claims leaves the engine's default", () => {
     expect([...engineClaims({}, "claude")]).toEqual([...CLAUDE_ENGINE_FEATURES]);
-    expect([...engineClaims({ features: null }, "codex")]).toEqual([]);
+    expect([...engineClaims({ features: null }, "codex")]).toEqual([...CODEX_ENGINE_FEATURES]);
   });
 
   test("explicit claims win over the engine's default", () => {

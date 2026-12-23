@@ -76,6 +76,20 @@ export interface ThreadConfig {
 
 export interface ThreadStartParams extends ThreadPolicyParams {
   cwd?: string | null;
+  model?: string | null;
+  /** What the model is told it is, in place of Codex's own. */
+  baseInstructions?: string | null;
+  /** Kept in memory alone: no file, and in no list of threads. */
+  ephemeral?: boolean | null;
+  /**
+   * With `ephemeral` and no `environments`, a thread that has the tools in
+   * `dynamicTools` and no others, and is told nothing but the instructions
+   * given here. Codex requires both kinds. Not in the schema of the captured
+   * release, which leaves out what is experimental.
+   */
+  isolatedDynamicTools?: boolean;
+  dynamicTools?: [];
+  environments?: [];
   config?: ThreadConfig | null;
   developerInstructions?: string | null;
 }
@@ -107,6 +121,8 @@ export interface TurnStartParams {
   approvalPolicy?: CodexApprovalPolicy | null;
   sandboxPolicy?: { type: string } | null;
   approvalsReviewer?: CodexApprovalsReviewer | null;
+  /** A JSON Schema the turn's last message is held to. */
+  outputSchema?: JsonObject;
 }
 
 export interface TurnSteerParams {
@@ -122,6 +138,11 @@ export interface TurnInterruptParams {
 }
 
 export interface ThreadCompactStartParams {
+  threadId: string;
+}
+
+/** Stop hearing of a thread, which lets Codex put it away. */
+export interface ThreadUnsubscribeParams {
   threadId: string;
 }
 
@@ -223,6 +244,7 @@ export interface ClientRequests {
   "turn/steer": { params: TurnSteerParams; result: TurnSteerResponse };
   "turn/interrupt": { params: TurnInterruptParams; result: JsonObject };
   "thread/compact/start": { params: ThreadCompactStartParams; result: JsonObject };
+  "thread/unsubscribe": { params: ThreadUnsubscribeParams; result: JsonObject };
   "thread/inject_items": { params: ThreadInjectItemsParams; result: JsonObject };
 }
 

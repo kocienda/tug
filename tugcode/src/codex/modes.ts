@@ -8,8 +8,8 @@
  *
  * No mode that writes has a sandbox, as Claude Code has none: Codex's own
  * blocks a commit, a worktree and `localhost`. Asking is what holds a turn
- * instead. `default` and `acceptEdits` ask before everything, and the engine
- * answers what Claude Code would not have asked (`access.ts`).
+ * instead. `default`, `acceptEdits` and `auto` ask before everything, and the
+ * engine answers what Claude Code would not have asked (`access.ts`).
  *
  * @module codex/modes
  */
@@ -37,16 +37,18 @@ export const DEFAULT_CODEX_MODE = "default";
  * command and patch, and differ in what Tug answers; `plan` may read and
  * nothing else unasked; `bypassPermissions` asks nothing.
  *
- * `auto` runs what Codex sees no risk in, and Codex's own reviewer answers
- * for the rest. The policy has to be `on-request`: under `untrusted` the
- * reviewer answers nothing, sandbox or none, and every question comes to the
- * user (the capture's `review-*` probes).
+ * `auto` asks before everything too, and a model judges what is not plainly
+ * safe (`judge.ts`). It is asked in the hook, and Tug accepts the question
+ * that follows a call it allowed. So a hook that fails leaves the user a
+ * question, where under `never` it would let the call run. Codex's own
+ * reviewer is not used: it is given only what Codex finds risky, and nothing
+ * at all under `untrusted` (the capture's `review-*` probes).
  */
 export const CODEX_MODES: Readonly<Record<string, CodexModeRow>> = {
   default: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
   acceptEdits: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
   plan: { approvalPolicy: "on-request", sandbox: "read-only", approvalsReviewer: "user" },
-  auto: { approvalPolicy: "on-request", sandbox: "danger-full-access", approvalsReviewer: "auto_review" },
+  auto: { approvalPolicy: "untrusted", sandbox: "danger-full-access", approvalsReviewer: "user" },
   bypassPermissions: { approvalPolicy: "never", sandbox: "danger-full-access", approvalsReviewer: "user" },
 };
 

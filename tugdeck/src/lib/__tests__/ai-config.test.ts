@@ -271,7 +271,7 @@ describe("resolveAiConfigSources", () => {
   test("whether a model answers in Auto is the engine's claim", () => {
     const claimed = snapshot({ features: new Set(["auto_review"]) });
     expect(resolveAiConfigSources(claimed, CATALOG, null).autoReview).toBe(true);
-    expect(resolveAiConfigSources(snapshot({ engine: "codex" }), CATALOG, null).autoReview).toBe(false);
+    expect(resolveAiConfigSources(snapshot({ features: new Set() }), CATALOG, null).autoReview).toBe(false);
   });
 
   test("a model offering no effort resolves the level to null", () => {

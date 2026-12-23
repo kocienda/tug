@@ -118,7 +118,7 @@ const PERMISSION_MODE_SUBTITLES: Record<string, string> = {
   bypassPermissions: "Runs all tools without prompts",
 };
 
-/** Auto on an engine whose reviewer sees only the calls the engine finds risky. */
+/** Auto on an engine that does not claim to have every call judged. Both engines claim it today. */
 const AUTO_WITHOUT_REVIEW_SUBTITLE = "Runs calls; a model reviews risky ones";
 
 /** The description shown when a row's value has no copy of its own. */

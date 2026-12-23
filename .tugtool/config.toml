@@ -194,6 +194,14 @@ unit  = "question"
 match = "just keeper-eval"
 unit  = "moment"
 
+[[tugtool.report.runner]]
+match = "just codex-judge-eval"
+unit  = "call"
+
+[[tugtool.report.runner]]
+match = "just codex-auto-check"
+unit  = "turn"
+
 # The surfaces this project is made of. `tugtool arc verify <arc>` resolves
 # every path an arc would land to the surface declaring the longest matching
 # path, refuses — naming them — when one resolves to no surface, and runs what
@@ -282,6 +290,7 @@ inputs = [
   "tests/model-eval/",
   "tests/operator-eval/",
   "tests/keeper-eval/",
+  "tests/codex-judge-eval/",
   "tests/app-test/_harness/",
   # The quiesce mirror, and the tugembed helper the embedder tests compile.
   "tugapp/Sources/InstanceConfig.swift",
@@ -339,7 +348,7 @@ check = [
     ".shellcheckrc", ".tugtool/", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
     "THIRD_PARTY_NOTICES.md", "capabilities/", "docs/", "products/", "release-notes/", "resources/",
     "scripts/", "tugapp/", "tugcode/", "tugdeck/", "tuglaws/", "tugplug/", "tugproto/", "tugrust/",
-    "tests/app-test/_harness/", "tests/build-info/", "tests/keeper-eval/", "tests/model-eval/",
+    "tests/app-test/_harness/", "tests/build-info/", "tests/codex-judge-eval/", "tests/keeper-eval/", "tests/model-eval/",
     "tests/operator-eval/", "tests/subject-door/", "tests/tugembed/", "tests/update/",
   ] },
   "just test-ts-rest",

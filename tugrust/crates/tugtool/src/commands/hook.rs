@@ -89,6 +89,10 @@ pub fn run_hook(command: HookCommands) -> Result<(), AppError> {
                 .and_then(|path| TurnLimits::read(Path::new(&path)))
                 .and_then(|limits| limits.refusal(&payload))
                 .or_else(|| pre_tool_use_with(&payload, || turn_facts_of(ask())));
+            let decision = match decision {
+                Some(Decision::Deny(_)) => decision,
+                _ => session_refusal(&payload).or(decision),
+            };
             record_bash_call(&payload, decision.as_ref());
             let context = additional_context().or_else(|| {
                 let arc = std::env::var("TUG_ARC")
@@ -200,6 +204,51 @@ impl TurnLimits {
             _ => None,
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// What a Codex session refuses
+// ---------------------------------------------------------------------------
+
+/// Where a Codex session listens for this hook. Its engine decides what a
+/// call in Auto may do, and has a model to ask; this hook is what Codex waits
+/// for and what can say why a call was refused. Set only in the environment
+/// of a Codex Tug started (`tugcode/src/codex/hook-door.ts`), so on Claude
+/// Code there is nobody to ask and nothing changes.
+const HOOK_DOOR_ENV: &str = "TUG_CODEX_HOOK_DOOR";
+
+/// Tell the Codex session about this call and wait for its answer: the
+/// refusal, or `None` to go on as before. A session that cannot be reached
+/// refuses nothing, and Codex's own question then goes to the user.
+///
+/// There is no limit here on the wait. Codex stops a hook that outlives the
+/// time `hooks.json` gives it, and a session that ends closes the door.
+fn session_refusal(payload: &Value) -> Option<Decision> {
+    use std::io::{BufRead, BufReader, Write};
+    let door = std::env::var_os(HOOK_DOOR_ENV).filter(|door| !door.is_empty())?;
+    let question = call_to_ask_about(payload)?;
+    let mut stream = std::os::unix::net::UnixStream::connect(door).ok()?;
+    stream.write_all(format!("{question}\n").as_bytes()).ok()?;
+    let mut answer = String::new();
+    BufReader::new(stream).read_line(&mut answer).ok()?;
+    let answer: Value = serde_json::from_str(&answer).ok()?;
+    let reason = answer.get("deny")?.as_str()?;
+    Some(Decision::Deny(reason.to_string()))
+}
+
+/// What the session is told of a call: the payload as Codex sent it, and
+/// whether this hook approves the command, which then needs no judging.
+/// `None` for a tool that neither runs a command nor writes a file.
+pub(crate) fn call_to_ask_about(payload: &Value) -> Option<Value> {
+    let approved = match payload.get("tool_name")?.as_str()? {
+        "Bash" => approves(
+            payload.pointer("/tool_input/command")?.as_str()?,
+            payload.get("cwd").and_then(Value::as_str),
+        ),
+        CODEX_PATCH_TOOL => false,
+        _ => return None,
+    };
+    Some(serde_json::json!({ "payload": payload, "approved": approved }))
 }
 
 /// Record a Bash call the hook did not deny, under the `claude` process this

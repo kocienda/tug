@@ -19,12 +19,17 @@
  * `replay-runner` caught one from `rotation-cancels-open-turn` on a slow CI
  * runner. So every session timer is cleared before the drain, and a timer
  * never outlives the test that armed it.
+ *
+ * A Codex engine left open leaves its hook's door too, a directory on disk,
+ * and those are closed here on the same terms.
  */
 import { afterEach } from "bun:test";
+import { closeStanding } from "../codex/hook-door.ts";
 import { drainPendingWrites } from "../ipc.ts";
 import { clearEveryTimerSet } from "../timer-set.ts";
 
 afterEach(async () => {
   clearEveryTimerSet();
+  closeStanding();
   await drainPendingWrites();
 });

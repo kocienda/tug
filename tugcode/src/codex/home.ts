@@ -31,6 +31,7 @@ import {
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { tugDataRoot } from "../spawn-config.ts";
+import { HOOK_DOOR_ENV } from "./hook-door.ts";
 
 /** The environment variable Codex reads an API key from. A plan's token is asked for instead: {@link codexCredentialArgs}. */
 export const CODEX_TOKEN_ENV = "ACCESS_TOKEN";
@@ -90,7 +91,8 @@ export function codexPlaces(root?: string): CodexPlaces {
  * where its credential comes from: one home serves processes on either, so
  * that rides the launch ({@link codexCredentialArgs}). The exclusion is
  * required, not belt and braces: under Codex's defaults a command it runs
- * inherits the variable.
+ * inherits the variable. The hook's door is kept from commands too, since
+ * only the hook has business there.
  */
 export function codexConfigToml(trust: HookTrust | null = null): string {
   const lines = [
@@ -104,7 +106,7 @@ export function codexConfigToml(trust: HookTrust | null = null): string {
     "supports_websockets = false",
     "",
     "[shell_environment_policy]",
-    `exclude = ["${CODEX_TOKEN_ENV}"]`,
+    `exclude = ["${CODEX_TOKEN_ENV}", "${HOOK_DOOR_ENV}"]`,
     "",
     // On the ChatGPT plan OpenAI refuses a sub-agent's request, and the turn
     // that started it fails with it. No skill of Tug's may start one either.
@@ -160,6 +162,13 @@ export function codexCredentialArgs(account: "plan" | "key", tugtool: string): s
 /** The words after the tugtool path in the hook's command. */
 export const HOOK_ARGS = "hook pre-tool-use";
 
+/**
+ * How long Codex gives the hook, in seconds. The hook may be waiting on the
+ * judge, so this is longer than the judge is given
+ * (`JUDGE_TIME_LIMIT_MS`), with room for the hook's own work.
+ */
+export const HOOK_TIMEOUT_SECS = 90;
+
 /** Text a shell reads as one plain word, as it stands. */
 const PLAIN_WORD = /^[\w@%+=:,./-]+$/;
 
@@ -182,7 +191,12 @@ export function codexHooksJson(tugtool: string): string {
   return `${JSON.stringify(
     {
       hooks: {
-        PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: hookCommand(tugtool) }] }],
+        PreToolUse: [
+          {
+            matcher: "*",
+            hooks: [{ type: "command", command: hookCommand(tugtool), timeout: HOOK_TIMEOUT_SECS }],
+          },
+        ],
       },
     },
     null,
