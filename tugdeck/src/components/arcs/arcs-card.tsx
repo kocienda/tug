@@ -13,7 +13,8 @@
  *
  * **A press on a header toggles that section and nothing else.** Nothing
  * closes because something else opened, and no modifier changes the rule. A
- * press on a map tile toggles that arc's line by the same rule; a loose arc
+ * press on a map tile toggles that arc by the same rule, and the arc opens on
+ * the map, across the card under the tile's row; a loose arc
  * row's press toggles its steps, and its room is opened by its Changes verb.
  * Bulk moves are named menu rows: the card's menu has Fold All, Hide All
  * Maps, Show Shelved and Show Completed, and each cycle's menu has Close All
@@ -118,7 +119,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
-import { openCitedSession } from "@/lib/session-open";
+import { bringSessionForward, openCitedSession } from "@/lib/session-open";
 import { requestCycleCard } from "@/lib/open-cycles-in-card";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
@@ -188,6 +189,7 @@ import {
   type CycleRead,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { useCycleHosting } from "@/components/arcs/cycle-hosting";
+import { CycleFollowContext, useFollowMark } from "@/components/tugways/cycle-surface/cycle-follow";
 import { CycleRailBody, CycleRailEmblem, CycleRailHeading, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
@@ -288,8 +290,10 @@ function ArcRowItem({ itemId, row, open }: { itemId: string; row: ArcRow; open: 
   const ready = register?.word === "ready";
   // What the wheel is waiting for on this arc's seat, if anything.
   const waiting = arcRowWaiting(entry.arc);
+  const follow = useFollowMark(worker ?? undefined, open || steps.length === 0);
   return (
     <TugAccordionItem
+      {...follow}
       value={itemId}
       className="arcs-row"
       fill="trailing"
@@ -336,7 +340,7 @@ function ArcRowItem({ itemId, row, open }: { itemId: string; row: ArcRow; open: 
           />
           {/* The verbs, under the block ([B01]): the next step, Changes, then
               the housekeeping verbs at the trailing edge. */}
-          <span className="arcs-verb-row">
+          <span className="arcs-verb-row" data-activate="">
             <ArcVerbRow
               arc={entry.display_name}
               verbs={verbs.set}
@@ -439,7 +443,9 @@ export function ArcsContent({ cardId }: ArcsContentProps): React.ReactElement {
   const followedCardId = useTrackFollowedCard(cardId);
   return (
     <FollowedCardContext value={followedCardId}>
-      <ArcsBody cardId={cardId} />
+      <CycleFollowContext value={bringSessionForward}>
+        <ArcsBody cardId={cardId} />
+      </CycleFollowContext>
     </FollowedCardContext>
   );
 }
@@ -496,6 +502,16 @@ function itemOf(root: HTMLElement | null, sender: string, value: string | undefi
   );
 }
 
+/** The cycle whose arcs `sender` holds, when they open on its map rather than under their lines. */
+function openedOnMap(root: HTMLElement | null, sender: string): HTMLElement | null {
+  return root?.querySelector<HTMLElement>(`[data-arcs-sender="${CSS.escape(sender)}"][data-opens="map"]`) ?? null;
+}
+
+/** The arc `key` as it stands open on a cycle's map. */
+function openingOf(cycle: HTMLElement, key: string): HTMLElement | null {
+  return cycle.querySelector<HTMLElement>(`[data-slot="cycle-map-under"][data-key="${CSS.escape(key)}"]`);
+}
+
 /**
  * Every accordion's open set on the card, read back from what the card saved
  * and saved again at every save the card makes, and the presses that change
@@ -519,6 +535,26 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
     setOpen(next);
   }, []);
 
+  const applySet = useCallback(
+    (sender: string, next: readonly string[], subject: HTMLElement | null): void => {
+      const was = setOf(openRef.current, sender);
+      commit(withSet(openRef.current, sender, next));
+      // A section the press opened is drawn by the time the fit reads, and is
+      // what it brings into view; one it closed is named as it stands now,
+      // before the press is drawn; otherwise the element pressed. An arc open
+      // on its cycle's map stays there until it has closed, so it is read then
+      // either way.
+      const opened = next.find((v) => !was.includes(v));
+      const closed = was.find((v) => !next.includes(v));
+      const onMap = openedOnMap(rootRef.current, sender);
+      if (onMap !== null) {
+        const key = opened ?? closed;
+        fit.press(() => (key === undefined ? null : openingOf(onMap, key)), subject);
+      } else if (opened !== undefined) fit.press(() => itemOf(rootRef.current, sender, opened) ?? subject);
+      else fit.press(itemOf(rootRef.current, sender, closed) ?? subject);
+    },
+    [commit, fit, rootRef],
+  );
   const apply = useCallback(
     (sender: string, next: readonly string[]): void => {
       const now = openRef.current;
@@ -529,27 +565,16 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
         return;
       }
       const was = setOf(now, sender);
+      const item = itemOf(rootRef.current, sender, toggledOf(was, next)[0]);
+      // A line whose arc opens on its cycle's map is not what opens.
+      if (openedOnMap(rootRef.current, sender) !== null) {
+        applySet(sender, next, item);
+        return;
+      }
       commit(withSet(now, sender, next));
-      fit.press(itemOf(rootRef.current, sender, toggledOf(was, next)[0]));
+      fit.press(item);
     },
-    [commit, fit, rootRef],
-  );
-  const applySet = useCallback(
-    (sender: string, next: readonly string[], subject: HTMLElement | null): void => {
-      const was = setOf(openRef.current, sender);
-      commit(withSet(openRef.current, sender, next));
-      // A section the press opened is drawn by the time the fit reads, and is
-      // what it brings into view; one it closed is named as it stands now,
-      // before the press is drawn; otherwise the element pressed.
-      const opened = next.find((v) => !was.includes(v));
-      const closed = was.find((v) => !next.includes(v));
-      fit.press(
-        opened !== undefined
-          ? () => itemOf(rootRef.current, sender, opened) ?? subject
-          : (itemOf(rootRef.current, sender, closed) ?? subject),
-      );
-    },
-    [commit, fit, rootRef],
+    [applySet, commit, fit, rootRef],
   );
   const applyMaps = useCallback(
     (ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void => {
@@ -832,6 +857,11 @@ function ArcsLoose({
         className="arcs-list"
         data-slot="arcs-list"
         data-accordion-sender={ARCS_ROWS}
+        onOpenSection={(value, by) => {
+          const item = items.find((one) => one.id === value);
+          const session = item?.kind === "arc" ? item.row.entry.bound_session : undefined;
+          if (session !== undefined && session !== null) bringSessionForward(session, by);
+        }}
       >
         {items.map((item) => (
           <ArcsRowItem key={item.id} item={item} open={open.includes(item.id)} />

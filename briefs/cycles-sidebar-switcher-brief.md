@@ -76,6 +76,8 @@ This gives up one thing: a depth no longer has one place across the card, so the
 
 **[B02] Side-by-side branches never cost a band.** Bands are cut first, at their narrowest, as blocks are measured now. So widening the card only ever makes a map shorter or leaves it alone.
 
+*Settled while building it (2026-12-23):* the fold already broke that last sentence before branches existed, because a wider card cuts the bands in new places. Two rules now keep it as far as it can hold. Of the cuts that take as few bands, the one that draws the shortest map is taken, so within one number of bands a wider card never draws a taller map. When widening removes a band, the map may still come out taller, usually by a row, since the joined band can need more rows than the two it replaces. That is left as it was: keeping the extra band to save the height would cost a band, which this decision rules out.
+
 **[B03] The rule is the map's, so the shade and the full-size card get it too.** The map is one component laid out one way for every host, and a second rule for one host would break that. On the full-size card, side-by-side branches take only what is left after the room kept for an opened mark.
 
 **[B04] The sidebar's 675 px ceiling stays.** The complaint is that the width there is goes unused.
@@ -92,6 +94,8 @@ This gives up one thing: a depth no longer has one place across the card, so the
 
 **[B09] The rest of the card's rules stand.** A press toggles its own arc and no other, any number can be open, the card fits its height to what it shows in one motion, and what is open persists. A sketch still raises its reading beside the card.
 
+Two cases settled while building this. A map whose height was set by hand, or limited, keeps that height for its tiles, and an open arc adds its own to it, so a press never opens an arc out of sight inside a short map. And since an arc that is not running no longer has a line, the tiles are stops in the card's Tab walk, ahead of the lines, or the keyboard would have no way to open one.
+
 ### The workspace follows
 
 **[B10] Opening an arc brings its session to the user.** This applies when a card holds the arc's session. It is automatic, by Tito's answer; the session chip stays as the way back to a session whose arc is already open.
@@ -106,6 +110,8 @@ This gives up one thing: a depth no longer has one place across the card, so the
 **[B13] A click moves keyboard focus to the session, and a keyboard opening does not.** After a click the user can type to the session at once. After Return or Space the session is brought into view, or to the center, and focus stays in the card so the user can go on walking the arcs.
 
 **[B14] The rule covers the sidebar card alone.** The full-size card is a content card that Bullseye slides away, and its marks are opened to be read against each other. Its chip still goes to the session.
+
+Two cases settled while building this. An arc in the card's Arcs section, one no cycle names, brings its session too when its steps are opened: it is an arc opened in the sidebar, by the same accordion press. And a session brought by a key comes forward just beneath the card the user is in, so the keyboard and the front of the deck stay together.
 
 ### Bullseye
 

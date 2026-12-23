@@ -8,9 +8,10 @@
  * `use-focus-destination.test.tsx`.
  */
 
-import { describe, test, expect } from "bun:test";
+import { afterEach, beforeEach, describe, test, expect } from "bun:test";
 import type { CardState, DeckState, TugPaneState } from "../layout-tree";
 import {
+  bullseyeCommandPaneIdOf,
   bullseyePaneIdOf,
   bullseyeWidthsOf,
   slotBadgeFactsOf,
@@ -286,6 +287,48 @@ describe("bullseyePaneIdOf", () => {
     const s = bullseyed("pane-1");
     expect(bullseyePaneIdOf(s)).toBe(bullseyePaneIdOf(s));
     expect(s.bullseyePaneId).toBe("pane-1");
+  });
+
+  describe("with a sidebar card on the deck", () => {
+    beforeEach(() => {
+      registerCard({
+        componentId: "bullseye-rail",
+        contentFactory: () => null,
+        defaultMeta: { title: "Rail", closable: true },
+        layoutRole: "sidebar",
+      });
+    });
+    afterEach(() => _resetForTest());
+
+    /** `pane-1` in the center, and a rail beside it, with `active` focused. */
+    function withRail(active: string | undefined): DeckState {
+      const base = bullseyed("pane-1");
+      return {
+        ...base,
+        cards: [...base.cards, makeCard("card-r", "bullseye-rail")],
+        panes: [...base.panes, makePane("pane-r", ["card-r"], "card-r")],
+        activePaneId: active,
+      };
+    }
+
+    test("focus in the sidebar card leaves the posture standing", () => {
+      expect(bullseyePaneIdOf(withRail("pane-r"))).toBe("pane-1");
+    });
+
+    test("focus in another content card, or nowhere, still ends it", () => {
+      expect(bullseyePaneIdOf(withRail("pane-2"))).toBeNull();
+      expect(bullseyePaneIdOf(withRail(undefined))).toBeNull();
+    });
+
+    test("the command is about the card in the center from the sidebar, and the focused pane elsewhere", () => {
+      expect(bullseyeCommandPaneIdOf(withRail("pane-r"))).toBe("pane-1");
+      expect(bullseyeCommandPaneIdOf(withRail("pane-1"))).toBe("pane-1");
+      expect(bullseyeCommandPaneIdOf(withRail("pane-2"))).toBe("pane-2");
+      expect(bullseyeCommandPaneIdOf(withRail(undefined))).toBeNull();
+      expect(
+        bullseyeCommandPaneIdOf({ ...withRail("pane-r"), bullseyePaneId: undefined }),
+      ).toBeNull();
+    });
   });
 });
 

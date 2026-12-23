@@ -236,7 +236,12 @@ const ROUTE_COUNT: usize = 45;
 ///
 /// At 234: `check_gh` asks whether GitHub's `gh` is here and signed in, and
 /// `gh_result` is tugcast's answer. Neither joins, as Codex's pair does not.
-const NAMEABLE_ACTION_COUNT: usize = 234;
+///
+/// At 235: `bring-session-card` brings an arc's session forward, or to the
+/// center in Bullseye, when the arc is opened in the sidebar. It is that
+/// card's own act and stays out: a script raises a session with
+/// `focus-session-card`.
+const NAMEABLE_ACTION_COUNT: usize = 235;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

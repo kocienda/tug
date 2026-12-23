@@ -500,8 +500,8 @@ export interface IDeckManagerStore extends DeckView {
   /**
    * The pane standing in bullseye, or `null`. A derivation over the current
    * snapshot, not a stored answer: it holds only while the pane exists and
-   * hosts the first responder, which is what makes every focus-shaped exit
-   * door work without an event handler per door.
+   * the first responder is in it or in a sidebar card, which is what makes
+   * every focus-shaped exit door work without an event handler per door.
    */
   getBullseyePaneId: () => string | null;
 

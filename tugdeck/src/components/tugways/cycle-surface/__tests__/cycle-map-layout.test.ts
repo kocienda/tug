@@ -304,11 +304,13 @@ describe("cycle-map-layout — blocks", () => {
     expect(layout.rows).toBe(16);
   });
 
-  it("changes no map whose fans hold four or fewer", () => {
+  it("forms no block from a fan of four or fewer, however wide the host", () => {
     const eight = sealCycleMap(EIGHT).entries;
     expect(layoutCycleMap(eight, { room: held(10) })).toEqual(layoutCycleMap(eight));
     const four = sealCycleMap(heads(1, 4, "A")).entries;
-    expect(layoutCycleMap(four, { room: held(10) })).toEqual(layoutCycleMap(four));
+    expect(layoutCycleMap(four, { room: held(10) }).blocks).toEqual([]);
+    // With no room for a second branch beside the first, the four stand as they do without a host.
+    expect(layoutCycleMap(four, { room: held(2) })).toEqual(layoutCycleMap(four));
   });
 
   it("is one across and one wire when the host has no columns to spare", () => {
@@ -882,7 +884,10 @@ describe("cycle-map-layout — the fold", () => {
   bench.push({ n: 23, waits: [], from: ["B"] }, { n: 24, waits: [13, 23], from: ["B"] });
   const benchJoined = new Set([1, 4, 9, 10, 23]);
 
-  it("a port stands in the column just before the first entry on its band that waits on it", () => {
+  // Reversed in part 2026-12-23: a port the most marks hang from is its band's
+  // hub when branches stand side by side, so it stands alone at the left and
+  // its wires to a later column run over the rows, not through a tile.
+  it("a port stands in the column just before the first entry on its band that waits on it, or is the band's hub at its left edge", () => {
     const cases: [readonly CycleMapSource[], readonly string[], "full" | "compact"][] = [
       [CHAIN, letters, "compact"],
       [mixed, mixedLetters, "compact"],
@@ -896,7 +901,9 @@ describe("cycle-map-layout — the fold", () => {
           const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
           for (const port of band.ports) {
             const readers = band.sources.filter((s) => s.waits.includes(CYCLE_MAP_PORT + port)).map((s) => colOf.get(s.n)!);
-            expect(colOf.get(CYCLE_MAP_PORT + port)).toBe(Math.min(...readers) - 1);
+            const wires = layout.wires.filter((wire) => wire.from === CYCLE_MAP_PORT + port);
+            const hub = wires.some((wire) => wire.seats.some((seat) => seat.over === true));
+            expect(colOf.get(CYCLE_MAP_PORT + port)).toBe(hub ? 0 : Math.min(...readers) - 1);
             seen += 1;
           }
         }

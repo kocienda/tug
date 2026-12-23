@@ -1,9 +1,16 @@
 /**
  * at0899-cycles-arcs-card-section.test.ts — a cycle on the Cycles & Arcs
- * card is its name line, its map, and a line for the arc in hand: the name
- * line holds the top of the card while the cycle passes under it, a tile
- * press opens an arc on a line of its own, the count's chevron opens Shelve
- * and Drop All, and the card is still one vertical scroller.
+ * card is its name line and its map: the name line holds the top of the card
+ * while the cycle passes under it, a tile press opens its arc in the map,
+ * under the tile, the name line's menu offers Shelve and Drop All, and the
+ * card is still one vertical scroller. With the map put away the cycle is a
+ * line for the arc in hand.
+ *
+ * Until 2026-12-23 a tile press opened its arc on a line under the map, where
+ * the arc in hand always had one. By [B05] and [B07] of
+ * `briefs/cycles-sidebar-switcher-brief.md` the arc opens under its tile and
+ * only a running arc has a line there; what a line guaranteed (its tile's
+ * copy, its Option-press, its look) is asserted with the map away ([B08]).
  *
  * The card drew a map, three views, a folded strip and a row per sketch;
  * then a ledger with no map and a chevron that showed a line for every
@@ -23,27 +30,27 @@
  * What only the rendered card can say, and so what is asserted here:
  *
  *   - a cycle is its name line, with its name, its project and the count;
- *     its map, with a tile per entry and a seal per sketch; and the one arc
- *     in hand; there is no view choice of the cycle's own, no strip and no
- *     row for a sketch;
+ *     and its map, with a tile per entry and a seal per sketch; with nothing
+ *     running there is no line, and there is no view choice of the cycle's
+ *     own, no strip and no row for a sketch;
  *   - a cycle is no row of the card's list of loose arcs;
  *   - the name line's `…` menu offers Hide Map, Shelve and Drop All…, and
  *     Drop All… raises its confirm in a row at the cycle's foot, which
  *     Cancel takes down; it opens no line;
- *   - a press on a tile opens that arc on a line and reveals it: on a card
- *     too short to show it, the card scrolls, the cycle's name line stays at
- *     the top of the card, opaque, and the opened line ends below it and in
- *     view;
+ *   - a press on a tile opens that arc across the map under the tile and
+ *     reveals both: on a card too short to show them, the card scrolls, the
+ *     cycle's name line stays at the top of the card, opaque, and the opened
+ *     arc ends below it and in view;
  *   - the card has one vertical scroller: the card root is the only element
  *     inside it that can scroll up and down;
- *   - a second press on the tile closes the arc and takes its line away;
- *   - a press on another tile opens that arc beside the one open, each on
- *     its own line, and the menu's Close All Arcs closes them all (a plain
+ *   - a second press on the tile closes the arc;
+ *   - a press on another tile opens that arc too, leaving the first open,
+ *     and the menu's Close All Arcs closes them all (a plain
  *     press once opened one arc alone, and Shift was the way round it;
  *     `briefs/cycles-card-accordion-brief.md` [B04], [B05], [B07]), and
  *     Option-press on a line opens every line of the cycle, or on an open
  *     one closes them all;
- *   - the open line's own tile has the map's hover copy: pointed at, it is
+ *   - a line's own tile has the map's hover copy: pointed at, it is
  *     covered by its callsign with the cycle's emblem and the entry's name,
  *     its hit area kept to its own bounds (`6d4cc13c2`), and leaving uncovers it;
  *   - the name line leads with the cycle's emblem alone in a disc, and its
@@ -183,9 +190,9 @@ afterAll(() => {
 /** The census's properties less width, for a cell whose text is drawn at random. */
 const UNSIZED = CENSUS_DEFAULT_PROPERTIES.filter((p) => p !== "width" && p !== "min-width" && p !== "max-width");
 
-describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its arc in hand on the Cycles & Arcs card", () => {
+describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line and its map on the Cycles & Arcs card", () => {
   test(
-    "a cycle is a name line, a map and its arc in hand, the `…` menu offers the map, Shelve and Drop All, a tile press reveals its arc under the pinned name line, a second press closes it, and the name line folds the cycle",
+    "a cycle is a name line and a map, the arc in hand's line stands with the map away, the `…` menu offers the map, Shelve and Drop All, a tile press reveals its arc under the pinned name line, a second press closes it, and the name line folds the cycle",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -209,7 +216,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
 
-        // ── At a glance: the name line, the map, the arc in hand ───────────
+        // ── At a glance: the name line and the map ─────────────────────────
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(SURFACE)}) !== null`,
           { timeoutMs: 30000 },
@@ -274,14 +281,28 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect(glance.seals, "its one sketch is a seal on the map").toEqual(["A"]);
         expect(glance.count, "the count says how many have landed of how many there are").toBe("0/3");
         expect(glance.options, "the name line has its `…` options button").toBe(1);
-        expect(glance.entries, "the one line is the arc in hand: the first ready entry").toEqual(["e1"]);
-        expect(glance.states, "which is ready").toEqual(["ready"]);
-        expect(glance.titles, "and is headed by its brief's title").toEqual(["at0899 brief one"]);
+        expect(glance.entries, "nothing is running, so no line stands under the map").toEqual([]);
         expect(glance.sketchRows, "a sketch has no row").toBe(0);
         expect(glance.views, "no view choice of the cycle's own").toBe(0);
         expect(glance.strips, "and no strip").toBe(0);
         expect(glance.foot, "with no confirm up there is no row at the foot").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
+
+        // ── With the map away, the arc in hand has its line ────────────────
+        await chooseCycleOption(card, SURFACE, "map");
+        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 1`, { timeoutMs: 10000 });
+        const lines = await card.evalJS<Glance>(readGlance);
+        expect(lines.maps, "the map is put away").toBe(0);
+        expect(lines.entries, "the one line is the arc in hand: the first ready entry").toEqual(["e1"]);
+        expect(lines.states, "which is ready").toEqual(["ready"]);
+        expect(lines.titles, "and is headed by its brief's title").toEqual(["at0899 brief one"]);
+        const lineCensus = await censusRead(card, [
+          { selector: `${SURFACE} [data-slot="cycle-surface-list"]` },
+          { selector: entryRow(1) },
+          { selector: lineOf(1) },
+          { selector: `${lineOf(1)} .cycle-arc-number` },
+          { selector: `${lineOf(1)} [data-slot="cycle-arc-title"]` },
+        ]);
 
         // ── The line's tile has the map's hover copy ────────────────────────
         // Pointed at, the line's own tile is covered by its copy, which carries
@@ -319,6 +340,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           return el?.hasAttribute("data-covered") ?? true;
         })()`);
         expect(lineLeft, "leaving the line's tile uncovers it").toBe(false);
+        await chooseCycleOption(card, SURFACE, "map");
+        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(TILES)}).length === 3`, { timeoutMs: 10000 });
 
         // ── The `…` menu offers the map, the moves, Shelve and Drop All ────
         await openCycleOptions(card, SURFACE);
@@ -341,13 +364,13 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         const opened = await card.evalJS<Glance>(readGlance);
         note(`opened: ${JSON.stringify(opened)}`);
         expect(opened.foot, "Drop All… raises its confirm in a row at the cycle's foot").toBe(1);
-        expect(opened.entries, "and its lines are as they were").toEqual(["e1"]);
+        expect(opened.entries, "and still no line").toEqual([]);
         expect(opened.sketchRows, "and still no row for a sketch").toBe(0);
 
         // ── The cycle's parts on the card, in the style census ─────────────
         expectCensus(
           "cycles-arcs-card",
-          await censusRead(card, [
+          { ...lineCensus, ...(await censusRead(card, [
             { selector: SURFACE },
             { selector: PIN },
             { selector: `${PIN} [data-slot="cycle-surface-header"]` },
@@ -363,18 +386,13 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: `${SURFACE} [data-slot="cycle-map-well"]` },
             // The `…` button is a TugIconButton, read here only for where it
             // stands: its look a moment after its menu closes is passing.
-            { selector: `${SURFACE} [data-slot="cycle-surface-list"]` },
-            { selector: entryRow(1) },
-            { selector: lineOf(1) },
-            { selector: `${lineOf(1)} .cycle-arc-number` },
-            { selector: `${lineOf(1)} [data-slot="cycle-arc-title"]` },
             // The Drop All confirm's row at the cycle's foot.
             { selector: FOOT },
             { selector: `${SURFACE} [data-slot="cycle-surface-drop-all"]` },
             // The Shelved disclosure's head, folded, at the card's foot.
             { selector: `${CARD} [data-slot="arcs-shelved"]` },
             { selector: `${CARD} [data-slot="arcs-shelved-head"]` },
-          ]),
+          ])) },
         );
 
         // ── A press on a tile reveals its arc, under the pinned name line ──
@@ -385,7 +403,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           { timeoutMs: 10000 },
         );
         // The card is far shorter than its rail here, so it is held to the
-        // height of a short sidebar: the opened line starts out of view.
+        // height of a short sidebar: the opened arc starts out of view.
         await card.evalJS<boolean>(
           `(() => {
              const root = document.querySelector(${JSON.stringify(CARD)});
@@ -400,16 +418,19 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         const under = `(() => {
           const pin = document.querySelector(${JSON.stringify(PIN)});
           const row = document.querySelector(${JSON.stringify(entryRow(3))});
+          const tile = document.querySelector(${JSON.stringify(tileOf(3))});
           const root = document.querySelector(${JSON.stringify(CARD)});
-          if (!pin || !row || !root) return null;
+          if (!pin || !row || !tile || !root) return null;
           const rootBox = root.getBoundingClientRect();
           const rowBox = row.getBoundingClientRect();
           const pinBox = pin.getBoundingClientRect();
           return {
             open: row.getAttribute("data-open") === "true",
-            chosen: row.getAttribute("data-chosen") === "true",
-            // The line's top against the pin's foot, and its foot against the card's.
+            chosen: tile.getAttribute("data-chosen") === "true",
+            // The arc's top, and its tile's, against the pin's foot, and its foot against the card's.
             gap: Math.round(rowBox.top - pinBox.bottom),
+            tileGap: Math.round(tile.getBoundingClientRect().top - pinBox.bottom),
+            under: rowBox.top >= tile.getBoundingClientRect().bottom,
             over: Math.round(rowBox.bottom - rootBox.bottom),
             pinTop: Math.round(pinBox.top - rootBox.top),
             scrollTop: Math.round(root.scrollTop),
@@ -429,7 +450,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         // which part of the press did not land.
         await card
           .waitForCondition<boolean>(
-            `(() => { const r = ${under}; return r !== null && r.open && r.scrollTop > 0 && r.gap >= -1 && (r.over <= 1 || Math.abs(r.gap) <= 1); })()`,
+            `(() => { const r = ${under}; return r !== null && r.open && r.scrollTop > 0 && r.gap >= -1 && (r.over <= 1 || Math.abs(r.tileGap) <= 1); })()`,
             { timeoutMs: 5000 },
           )
           .catch(() => undefined);
@@ -437,6 +458,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           open: boolean;
           chosen: boolean;
           gap: number;
+          tileGap: number;
+          under: boolean;
           over: number;
           pinTop: number;
           scrollTop: number;
@@ -445,14 +468,15 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         }>(under);
         note(`pressed: ${JSON.stringify(pressed)}`);
         expect(pressed.open, "the pressed arc is open").toBe(true);
-        expect(pressed.chosen, "the pressed line is the chosen one").toBe(true);
+        expect(pressed.chosen, "the pressed tile is the chosen one").toBe(true);
+        expect(pressed.under, "and the arc stands under it").toBe(true);
         expect(pressed.scrollTop, "the card scrolled to bring the arc into view").toBeGreaterThan(0);
         expect(pressed.pinPosition, "the cycle's name line is pinned").toBe("sticky");
         expect(Math.abs(pressed.pinTop), "the pin holds the top of the card").toBeLessThanOrEqual(1);
-        expect(pressed.gap, "the line's top is not under the pin").toBeGreaterThanOrEqual(-1);
+        expect(pressed.gap, "the arc's top is not under the pin").toBeGreaterThanOrEqual(-1);
         expect(
-          pressed.over <= 1 || Math.abs(pressed.gap) <= 1,
-          "the arc ends in view, or starts at the pin's foot when it is taller than the room",
+          pressed.over <= 1 || Math.abs(pressed.tileGap) <= 1,
+          "the arc ends in view, or its tile starts at the pin's foot when they are taller than the room",
         ).toBe(true);
         expect(pressed.pinAlpha, "the pin is opaque, so the lines under it never show through").toBe(1);
         expect((await card.evalJS<Glance>(readGlance)).open, "only the pressed arc is open").toEqual(["e3"]);
@@ -477,12 +501,12 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         // ── A second press closes the arc ──────────────────────────────────
         await card.click(tileOf(3));
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 1`,
+          `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 0`,
           { timeoutMs: 10000 },
         );
         const folded = await card.evalJS<Glance>(readGlance);
         note(`closed again: ${JSON.stringify(folded)}`);
-        expect(folded.entries, "the closed arc's line is gone, and the arc in hand is the one line").toEqual(["e1"]);
+        expect(folded.entries, "the closed arc is gone from the map").toEqual([]);
         expect(folded.open, "nothing is open").toEqual([]);
         expect(folded.project, "the cycle still names its project").toBe(basename(projectDir()));
         expect(folded.foot, "and no row stands at its foot").toBe(0);
@@ -495,21 +519,24 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         await card.waitForCondition<boolean>(`${openOf} === "e2,e3"`, { timeoutMs: 10000 });
         const both = await card.evalJS<Glance>(readGlance);
         note(`opened beside: ${JSON.stringify(both)}`);
-        expect(both.entries, "a press opens the arc beside the one open, each on its line").toEqual(["e1", "e2", "e3"]);
+        expect(both.entries, "a press opens the arc and leaves the other open").toEqual(["e2", "e3"]);
         expect(both.open, "both arcs are open").toEqual(["e2", "e3"]);
         await chooseCycleOption(card, SURFACE, "close-arcs");
         await card.waitForCondition<boolean>(`${openOf} === ""`, { timeoutMs: 10000 });
         const none = await card.evalJS<Glance>(readGlance);
-        expect(none.entries, "Close All Arcs closes them all, back to the arc in hand").toEqual(["e1"]);
+        expect(none.entries, "Close All Arcs closes them all").toEqual([]);
         expect(none.open, "nothing is open").toEqual([]);
 
         // ── Option-press does every line of the cycle at once ──────────────
         // The accelerator for the menu rows: on a closed line it opens every
-        // line of the cycle, and on an open one it closes them all.
+        // line of the cycle, and on an open one it closes them all. An arc
+        // opened on the map keeps a line of its own once the map is away.
         const optionPress = (n: number): string =>
           `document.querySelector(${JSON.stringify(lineOf(n))}).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true }))`;
         await card.click(tileOf(2));
         await card.waitForCondition<boolean>(`${openOf} === "e2"`, { timeoutMs: 10000 });
+        await chooseCycleOption(card, SURFACE, "map");
+        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 2 && ${openOf} === "e2"`, { timeoutMs: 10000 });
         await card.evalJS<boolean>(optionPress(1));
         await card.waitForCondition<boolean>(`${openOf} === "e1,e2"`, { timeoutMs: 10000 });
         await card.evalJS<boolean>(optionPress(1));
@@ -524,10 +551,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
               count: document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-header"] [data-slot="cycle-surface-landed"]`)})?.textContent?.trim() ?? null })`,
         );
         expect(lead, "the name line leads with the emblem's disc, and its eyebrow holds the count").toEqual({ disc: true, count: "0/3" });
-        await chooseCycleOption(card, SURFACE, "map");
-        await card.waitForCondition<boolean>(`${parts}.map === 0`, { timeoutMs: 10000 });
         const away = await card.evalJS<{ map: number; lines: number }>(parts);
-        expect(away, "the map is put away and the arc in hand keeps its line").toEqual({ map: 0, lines: 1 });
+        expect(away, "the map is still away and the arc in hand keeps its line").toEqual({ map: 0, lines: 1 });
         await openCycleOptions(card, SURFACE);
         expect((await cycleOptions(card))[0], "with the map away the menu offers it back").toEqual({ id: "map", label: "Show Map" });
         await card.nativeClickAtElement(cycleOptionItem("map"));
@@ -565,6 +590,14 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         await chooseCycleOption(card, SURFACE, "whole-map");
         await card.waitForCondition<boolean>(`${capOf}?.height === null`, { timeoutMs: 10000 });
         expect(await card.evalJS<MapCap>(capOf), "Limit Map Height sets the map's own cap").toEqual({ height: null, cap: "320px", grip: 1 });
+        // The cap is the tiles' alone: an open arc adds its own height to it,
+        // and a tile is a stop, since an arc that is not running has no line.
+        expect(await card.evalJS<boolean>(`document.querySelector(${JSON.stringify(tileOf(2))}).hasAttribute("data-tug-focusable")`), "a tile is a stop in the card's walk").toBe(true);
+        await card.click(tileOf(2));
+        const grown = `(() => { const o = document.querySelector(${JSON.stringify(`${WELL} [data-slot="cycle-map-under"]`)}); return o !== null && o.offsetHeight > 0 && Math.abs(parseFloat(${capOf}.cap) - 320 - o.offsetHeight) <= 1; })()`;
+        await card.waitForCondition<boolean>(grown, { timeoutMs: 5000 });
+        await card.click(tileOf(2));
+        await card.waitForCondition<boolean>(`${capOf}?.cap === "320px" && ${openOf} === ""`, { timeoutMs: 5000 });
         await openCycleOptions(card, SURFACE);
         expect((await cycleOptions(card))[1], "and the menu offers the whole map back").toEqual({ id: "whole-map", label: "Show Whole Map" });
         await card.nativeClickAtElement(cycleOptionItem("whole-map"));
@@ -580,7 +613,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           "a folded cycle keeps its name line",
         ).toBe(1);
         await card.click(NAME_LINE);
-        await card.waitForCondition<boolean>(`${parts}.map === 1 && ${parts}.lines === 1`, { timeoutMs: 10000 });
+        await card.waitForCondition<boolean>(`${parts}.map === 1 && ${parts}.lines === 0`, { timeoutMs: 10000 });
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

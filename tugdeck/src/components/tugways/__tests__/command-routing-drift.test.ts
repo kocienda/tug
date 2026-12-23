@@ -106,6 +106,7 @@ const PRE_MIGRATION_MECHANISM: Readonly<Record<string, CommandRouting>> = {
   "set-sidebar-side": "registry",
   "assign-slot": "registry",
   "focus-session-card": "registry",
+  "bring-session-card": "registry",
 };
 
 /**

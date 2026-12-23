@@ -14,7 +14,9 @@ import {
   cycleBriefCommand,
   cycleArcsInHand,
   cycleCardKeeps,
+  cycleCardDrawn,
   cycleCardLines,
+  cycleCardRunning,
   cycleCountWords,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
@@ -441,6 +443,19 @@ describe("the card's map: lines in hand and lines pressed open", () => {
   test("with nothing pressed, the lines are the arcs in hand", () => {
     expect(numbers(cycleCardLines(cycle, [], "every"))).toEqual([2, 4]);
     expect(numbers(cycleCardLines(cycle, [], "first"))).toEqual([2]);
+  });
+
+  test("under the map only running arcs have a line, whatever is open", () => {
+    expect(numbers(cycleCardRunning(cycle, "every"))).toEqual([2, 4]);
+    expect(numbers(cycleCardRunning(cycle, "first"))).toEqual([2]);
+    expect(cycleCardRunning(readOf([entry(1, "joined"), entry(2, "ready"), entry(3, "waiting")]))).toEqual([]);
+  });
+
+  test("a newly open arc is drawn on the map after the ones there, and one that closed stays until it is taken away", () => {
+    const drawn = [e3, e1];
+    expect(cycleCardDrawn(cycle, drawn, [e1])).toBe(drawn);
+    expect(cycleCardDrawn(cycle, drawn, [e1, e5])).toEqual([e3, e1, e5]);
+    expect(cycleCardDrawn(readOf([entry(1, "joined")]), drawn, [])).toEqual([e1]);
   });
 
   test("an arc pressed open has a line, standing in number order among the arcs in hand", () => {

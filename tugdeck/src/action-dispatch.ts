@@ -26,7 +26,7 @@ import { getTugbankClient } from "./lib/tugbank-singleton";
 import type { DeckManager } from "./deck-manager";
 import { FeedId } from "./protocol";
 import { BASE_THEME_NAME } from "./theme-constants";
-import { raiseCard } from "./focus-transfer";
+import { mayDeferCommit, raiseCard, transferFocusForActivation } from "./focus-transfer";
 import {
   revealSidebarCard,
   toggleSidebarCard,
@@ -1253,6 +1253,46 @@ function wireActionDispatch(
       return;
     }
     focusSessionCard("focus-session-card", payload.cardId);
+  });
+  // bring-session-card: an arc was opened in the Cycles & Arcs sidebar card,
+  // and its session comes to the user. While a card stands in bullseye the
+  // session's takes the center in its place, in the one commit that raises it;
+  // otherwise it is raised. `focus` hands it the keyboard, which a click asks
+  // for and a key does not: then it comes forward under the card the user is
+  // in. A card in another workspace is gone to, and stands there already
+  // raised, and centered, in the cut.
+  registerAction("bring-session-card", (payload) => {
+    const { cardId } = payload;
+    if (typeof cardId !== "string") {
+      console.warn("bring-session-card: missing or invalid cardId", payload);
+      return;
+    }
+    const brought = {
+      focus: payload.focus === true,
+      bullseye: deckManager.getBullseyePaneId() !== null,
+    };
+    const holds = () => deckManager.getSnapshot().panes.find((p) => p.cardIds.includes(cardId));
+    if (holds() === undefined) {
+      const spaceId = deckManager.spaceOf(cardId);
+      if (spaceId !== null) deckManager.activateSpace(spaceId, undefined, { cardId, ...brought });
+    }
+    const pane = holds();
+    if (pane === undefined) {
+      console.warn(`bring-session-card: no pane holds card "${cardId}"`);
+      return;
+    }
+    if (brought.focus) {
+      transferFocusForActivation({
+        outgoingCardId: deckManager.getFirstResponderCardId(),
+        incomingCardId: cardId,
+        store: deckManager,
+        commitMutation: () => deckManager.bringCard(cardId, brought),
+        deferCommit: mayDeferCommit(deckManager, cardId),
+      });
+    } else {
+      deckManager.bringCard(cardId, brought);
+    }
+    flashPaneBorder(pane.id);
   });
   // reveal-session-changes: the raise above, then the card's Changes shade —
   // the room a surface showing that card's arc opens ([D152]). The reveal is

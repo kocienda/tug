@@ -1,7 +1,7 @@
 /**
  * at0900-cycle-tile-running-dot.test.ts — a running tile on the Session
- * card's cycle shade is the map's own narrow width and wears the pulsing dot
- * of a working session as the badge on its callsign's end.
+ * card's cycle shade is the map's own narrow width and wears its session's
+ * dot as the badge on its callsign's end.
  *
  * This file asserted that a running tile drew its arc's track, shrunk into a
  * 64 px tile, with a tick a step, no cell past the tile's edge, and the step
@@ -15,10 +15,14 @@
  * disc riding its edge. Reshaped 2026-12-20: every tile is a 28 px circle
  * (`CYCLE_DISC`), and the badge stands just off the circle's upper right,
  * 5 px right of it and 6 px above, clear of a two-digit number.
+ * Reversed in part 2026-12-23: the dot no longer pulses on every running
+ * tile. It is the live dot of the session running the arc, so it is still
+ * while that session is idle, and pulses as a working session's only where no
+ * session is known.
  * The guarantee asserted here: a running tile keeps the map's width whatever
- * its plan holds, draws no track, and wears the pulsing dot as its callsign's
- * badge, riding its edge at the trailing side, now just off the circle's
- * upper right.
+ * its plan holds, draws no track, and wears its session's dot as its
+ * callsign's badge, riding its edge at the trailing side, now just off the
+ * circle's upper right.
  *
  * Hovering a tile shows its copy, the same callsign labelled with its arc,
  * drawn over the tile: the copy's number stands where the tile's does, on
@@ -37,7 +41,8 @@
  *
  *   - it is running, and drawn at the map's own measure, never widened;
  *   - it draws no track;
- *   - its badge holds one pulsing dot, which is animating;
+ *   - its badge holds one session dot: still on entry 1, whose session is
+ *     idle, and pulsing on entry 2, whose arc no session holds;
  *   - the dot rides the circle's rim, at its upper right;
  *   - hovered, its copy's number registers over the tile's number, in the
  *     overlay page, and the copy reaches past the stadium on both sides and
@@ -238,9 +243,9 @@ const leaveTile = (n: number): string => `(() => {
   return { covered: document.querySelectorAll(".cycle-map-tile[data-covered]").length };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as its callsign's badge", () => {
+describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears its session's dot as its callsign's badge", () => {
   test(
-    "thirteen and seven steps alike: the tile keeps the map's width, draws no track, and pulses on its stadium's end",
+    "thirteen and seven steps alike: the tile keeps the map's width, draws no track, and wears its session's dot on its stadium's end",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -284,15 +289,15 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
         expect(long, "entry 1's tile is on the map").not.toBeNull();
         expect(short, "entry 2's tile is on the map").not.toBeNull();
 
-        for (const [reading, steps] of [
-          [long!, 13],
-          [short!, 7],
+        for (const [reading, steps, pulses] of [
+          [long!, 13, false],
+          [short!, 7, true],
         ] as const) {
           expect(reading.state, `${steps} steps: the entry is running`).toBe("running");
           expect(reading.width, `${steps} steps: the tile keeps the map's width`).toBeLessThanOrEqual(TILE_WIDTH_PX + 0.5);
           expect(reading.tracks, `${steps} steps: the tile draws no track`).toBe(0);
-          expect(reading.dots, `${steps} steps: its badge is one pulsing dot`).toBe(1);
-          expect(reading.animations, `${steps} steps: and the dot pulses`).toBeGreaterThan(0);
+          expect(reading.dots, `${steps} steps: its badge is one session dot`).toBe(1);
+          expect(reading.animations > 0, `${steps} steps: the dot pulses only when no idle session is known`).toBe(pulses);
           expect(reading.upperRight, `${steps} steps: the dot stands at the circle's upper right`).toBe(true);
           expect(reading.offCorner, `${steps} steps: standing just off the circle's ring`).toBe(true);
         }

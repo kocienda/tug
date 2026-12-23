@@ -138,7 +138,8 @@ interface HeaderReading {
   confirming: boolean;
   words: string | null;
   landed: string | null;
-  lines: number;
+  /** The cycle's map, which stands while the cycle is unfolded. */
+  maps: number;
   refused: string | null;
   foot: boolean;
 }
@@ -153,7 +154,7 @@ const readHeader = `(() => {
     confirming: slot?.getAttribute("data-confirming") === "true",
     words: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-drop-all-words"]`)})),
     landed: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)})),
-    lines: document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-arc-line"]`)}).length,
+    maps: document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-map"]:not([data-standalone])`)}).length,
     refused: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-refused"]`)})),
     foot: document.querySelector(${JSON.stringify(FOOT)}) !== null,
   };
@@ -283,7 +284,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
           expect(back.foot, `${how} takes the row away`).toBe(false);
           expect(back.words, `${how} takes the words away`).toBeNull();
           expect(back.states, `${how} drops nothing`).toEqual(["joined", "ready"]);
-          expect(back.lines, `${how} leaves the cycle unfolded`).toBeGreaterThan(0);
+          expect(back.maps, `${how} leaves the cycle unfolded`).toBe(1);
         };
         await rail.click(CANCEL);
         await restored("Cancel");

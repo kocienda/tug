@@ -26,6 +26,10 @@
  * whole of itself until a hand sets it otherwise. Absent `onHeight`, the map
  * keeps its own cap and there is no grip.
  *
+ * The height is the marks': an arc open under its tile's row
+ * (`opening="under"`) stands in the map and adds its own, so a map held to one
+ * line of marks still shows the whole of what a press opened.
+ *
  * A map that shows all of itself has nothing to hold: when the toggle would
  * show what is already shown it is disabled, and when the map is one line of
  * marks the grip takes no drag. The well tells its host with `onRoom`, so the
@@ -45,7 +49,7 @@ import "./cycle-map-well.css";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 
-import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
+import { CycleMap, type CycleMapFocus, type CycleMapProps } from "@/components/tugways/cycle-surface/cycle-map";
 import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
 import { CYCLE_MAP_MEASURES, type CycleMapSize } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
@@ -61,6 +65,9 @@ export type CycleMapWellHeight = number | "whole" | "cap";
 
 /** How near the map's foot a drag must end to take the whole map, in px. */
 const WHOLE_SNAP_PX = 6;
+
+/** How much of a map's height is arcs open under their rows, in px, which no height set by hand counts. */
+const openedPx = (map: HTMLElement): number => Number.parseFloat(map.style.getPropertyValue("--tugx-cycle-map-under")) || 0;
 
 /** What a hand on the map's height could change. */
 export interface CycleMapWellRoom {
@@ -94,14 +101,16 @@ export interface CycleMapWellProps {
   read: CycleRead;
   /** The selected marks' keys. */
   chosen: ReadonlySet<string>;
-  /** A press on a tile or a seal: its key, whether Shift was held, and the mark pressed. */
-  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  /** A press on a tile or a seal: its key, whether Shift was held, the mark pressed, and what pressed it. */
+  onPress: CycleMapProps["onPress"];
   /** A press on the map's ground. */
   onClear: () => void;
   /** The focus seat of the map's first mark. Absent, no mark joins a Tab walk. */
   focus?: CycleMapFocus;
   /** The marks opened in place, in the order they were opened. Absent, the map's marks do not open. */
   open?: readonly CycleMapOpen[];
+  /** How a mark opens in place (`CycleMapProps.opening`). */
+  opening?: "beside" | "under";
   /** A press on an entry's port, on a map whose marks open: show that entry opened, with Shift beside the others. */
   onGoTo?: (key: string, shift: boolean) => void;
   /** The open marks have no room beside each other (`CycleMapProps.onCrowded`). */
@@ -135,6 +144,7 @@ export function CycleMapWell({
   onClear,
   focus,
   open,
+  opening = "beside",
   onGoTo,
   onCrowded,
   wellRef,
@@ -219,7 +229,7 @@ export function CycleMapWell({
     const map = ref.current?.querySelector<HTMLElement>('[data-slot="cycle-map"]') ?? null;
     if (map === null) return;
     const read = (): void => {
-      const next = cycleMapWellRoom(map.scrollHeight, height, floor, CYCLE_MAP_MEASURES[size].rowH);
+      const next = cycleMapWellRoom(map.scrollHeight - openedPx(map), height, floor, CYCLE_MAP_MEASURES[size].rowH);
       setRoom((was) => (was.toggle === next.toggle && was.drag === next.drag ? was : next));
     };
     const sized = new ResizeObserver(read);
@@ -239,8 +249,9 @@ export function CycleMapWell({
     const grip = event.currentTarget;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
-    const start = map.offsetHeight;
-    const whole = map.scrollHeight;
+    // The height is the marks' alone: what is open under them is added to it.
+    const start = map.offsetHeight - openedPx(map);
+    const whole = map.scrollHeight - openedPx(map);
     let at = start;
     well.dataset.resizing = "";
     well.dataset.height = "set";
@@ -287,6 +298,7 @@ export function CycleMapWell({
         onClear={onClear}
         onContextMenu={tileMenu}
         open={open}
+        opening={opening}
         onGoTo={onGoTo}
         onCrowded={onCrowded}
         {...(focus !== undefined ? { focus } : {})}

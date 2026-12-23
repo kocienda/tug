@@ -2130,9 +2130,9 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    The recede, while one pane stands in bullseye.
 
    The dim is these same two layers at deeper values, under the canvas's
-   `[data-bullseye]` mark. The bullseyed pane is always the focused pane — the
-   posture is derived from the first responder — so nothing here can disagree
-   with the geometry.
+   `[data-bullseye]` mark. The bullseyed pane never takes them. It holds the
+   posture while a sidebar card has the focus, and then it wears the ordinary
+   inactive dim: it is still what the user is working on.
 
    Only the two values change; the recede is these two pseudo-elements, and
    nothing here needs to reach the frame itself.
@@ -2155,11 +2155,11 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    because following the pane through every move is its contract, and an
    absolutely positioned descendant follows a transformed ancestor correctly.
    -------------------------------------------------------------------------- */
-[data-bullseye] .tug-pane:not([data-focused="true"]) .tug-pane-chrome::before {
+[data-bullseye] .tug-pane:not([data-focused="true"]):not([data-bullseye]) .tug-pane-chrome::before {
   opacity: var(--tugx-pane-content-dim-desat-amount-bullseye);
 }
 
-[data-bullseye] .tug-pane:not([data-focused="true"]) .tug-pane-chrome::after {
+[data-bullseye] .tug-pane:not([data-focused="true"]):not([data-bullseye]) .tug-pane-chrome::after {
   opacity: var(--tugx-pane-content-dim-wash-amount-bullseye);
 }
 

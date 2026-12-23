@@ -395,7 +395,7 @@ describe("projectDeckState", () => {
     expect(projectDeckState({ ...rail, activePaneId: "p1" }).cardWidth).toBeNull();
   });
 
-  test("bullseye gates on selection and refuses a rail, and reads the derived id", () => {
+  test("bullseye gates on selection, never takes a rail, and reads the derived id", () => {
     const base = deck([card("a")], [pane("p1", ["a"])]);
 
     // Selected content pane, not bullseyed.
@@ -434,6 +434,20 @@ describe("projectDeckState", () => {
         bullseyePaneId: "p1",
       }).bullseye,
     ).toBeNull();
+  });
+
+  test("from a sidebar card, bullseye is about the card in the center", () => {
+    const state: DeckState = {
+      ...deck(
+        [card("a"), card("s", { componentId: "menu-state-rail" })],
+        [pane("p1", ["a"]), pane("p2", ["s"])],
+      ),
+      activePaneId: "p2",
+    };
+    // Nothing in the center: a rail takes no posture, so there is no command.
+    expect(projectDeckState(state).bullseye).toBeNull();
+    // A card in the center: the item is live and checked, and takes it out.
+    expect(projectDeckState({ ...state, bullseyePaneId: "p1" }).bullseye).toEqual({ on: true });
   });
 
   test("cardFold gates on selection and refuses a rail, and reads the pane's flag", () => {

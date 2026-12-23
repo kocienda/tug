@@ -349,15 +349,24 @@ describe.skipIf(!SHOULD_RUN)("AT0969: a folded map's port acts for its entry's t
           timeoutMs: 8000,
         });
         expect(await keyView(), "the key view is on the seal").toBe("Sketch A");
+        // Each press is read once the key view has left the stop it was on: no
+        // two neighbours share a name.
+        const tab = async (): Promise<string> => {
+          const was = await keyView();
+          await app.nativeKey("Tab");
+          await shade.waitForCondition<boolean>(
+            `(document.querySelector("[data-key-view]")?.getAttribute("aria-label") ?? "") !== ${JSON.stringify(was)}`,
+            { timeoutMs: 4_000 },
+          );
+          return keyView();
+        };
         const seen: string[] = [];
         for (let i = 0; i < COUNT + 8 && !seen.some((s) => s.startsWith(`${last},`)); i += 1) {
-          await app.nativeKey("Tab");
-          seen.push(await keyView());
+          seen.push(await tab());
         }
         note(`Tab to tile ${last}: ${JSON.stringify(seen)}`);
         expect(seen[seen.length - 1], `Tab reaches tile ${last}`).toMatch(new RegExp(`^${last},`));
-        await app.nativeKey("Tab");
-        const next = await keyView();
+        const next = await tab();
         note(`then: ${next}`);
         expect(next, "the next stop is the second band's first tile, not the port").toMatch(new RegExp(`^${first},`));
         expect(seen.some((s) => s.startsWith("Waits on")), "no port was ever the key view").toBe(false);

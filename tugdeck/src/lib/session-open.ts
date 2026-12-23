@@ -27,6 +27,7 @@
 
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
+import type { SectionOpener } from "@/components/tugways/tug-accordion-press";
 import { cardIdForSession } from "@/lib/card-session-binding-store";
 import { sessionCitationStore } from "@/lib/session-citation-store";
 import { isSessionResumable } from "@/lib/session-resume";
@@ -71,4 +72,16 @@ export function performSessionOpenAct(act: SessionOpenAct): void {
 export function openCitedSession(sessionId: string): void {
   const act = sessionOpenAct(sessionId);
   if (act !== null) performSessionOpenAct(act);
+}
+
+/**
+ * Bring forward the card holding `sessionId`, because the user opened its arc
+ * in the sidebar. In Bullseye the card takes the center. A pointer's press
+ * hands it the keyboard; a key's leaves the keyboard where the user is
+ * walking. With no card on the session nothing moves: looking at an arc never
+ * starts a process, so this never resumes one.
+ */
+export function bringSessionForward(sessionId: string, by: SectionOpener): void {
+  const cardId = cardIdForSession(sessionId);
+  if (cardId !== null) dispatchCommand("bring-session-card", { cardId, focus: by === "pointer" });
 }

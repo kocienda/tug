@@ -47,7 +47,8 @@ const CYCLE_NAME = "at0951 cycle";
 
 const SURFACE = '.arcs-section [data-slot="cycle-surface"]';
 const TILE = `${SURFACE} [data-slot="cycle-map"] .cycle-map-tile[data-key="e2"]`;
-const ENTRY = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"][data-asset="e2"]`;
+/** The arc as it stands open on the map; its line under the map, as a running arc's, opens nothing. */
+const ENTRY = `${SURFACE} [data-slot="cycle-map-under"] [data-slot="cycle-surface-asset"][data-asset="e2"]`;
 const LINK = `${ENTRY} [data-slot="cycle-arc-open"] .cycle-arc-lockup[data-interactive="true"]`;
 
 /** This checkout — the build under test. */

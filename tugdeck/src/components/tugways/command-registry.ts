@@ -193,10 +193,10 @@ export interface CommandMenuFacts {
    */
   readonly cardWidth: { readonly preset: ContentWidth | null } | null;
   /**
-   * Whether the focused pane stands in bullseye. `null` when the command
-   * does not apply — nothing selected, or the focused pane holds a rail —
-   * which is the same pair of gates `cardWidth` uses, because both answer
-   * "is there a content pane the selection is in".
+   * Whether the pane the Bullseye command is about stands in bullseye: the
+   * focused pane, or from a sidebar card the one in the center. `null` when
+   * the command does not apply — nothing selected, or a sidebar card focused
+   * with nothing in the center.
    */
   readonly bullseye: { readonly on: boolean } | null;
   /**
@@ -3057,6 +3057,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     // Its door is a session monitor row in the Cards card.
     id: "focus-session-card",
     title: "Focus Session Card",
+    routing: "registry",
+    internal: true,
+  },
+  {
+    // Its door is an arc opened in the Cycles & Arcs sidebar card.
+    id: "bring-session-card",
+    title: "Bring Session Card Forward",
     routing: "registry",
     internal: true,
   },

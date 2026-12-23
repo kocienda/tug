@@ -36,7 +36,7 @@
 /* A height set by hand stands in for the map's own cap; the whole map has
    none. While a drag holds the grip, the map follows it with no easing. */
 .cycle-map-well[data-height="set"] > .cycle-surface-map {
-  max-block-size: var(--tugx-cycle-map-well-height, 320px);
+  max-block-size: calc(var(--tugx-cycle-map-well-height, 320px) + var(--tugx-cycle-map-under, 0px));
 }
 
 .cycle-map-well[data-height="whole"] > .cycle-surface-map {

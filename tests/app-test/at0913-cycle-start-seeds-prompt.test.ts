@@ -79,9 +79,9 @@ const HEAD = `${BODY} [data-slot="cycle-surface-header"]`;
 const START = `${FOOT} [data-slot="cycle-arc-verbs"] .cycle-arc-start button`;
 const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-/** The Cycles & Arcs card's line for the ready entry, and the verbs in its foot. */
+/** The Cycles & Arcs card's tile for the ready entry, and the verbs it opens to. */
 // An open cycle is a section of the card's accordion; a closed one's surface sits in the foot.
-const RAIL_LINE = '.arcs-section .cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-line"]';
+const RAIL_TILE = '.arcs-section .cycle-rail-section[data-slot="cycle-surface"] .cycle-map-tile[data-key="e1"]';
 const RAIL_START = '.arcs-section .cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-verbs"] button';
 
 /** This checkout — the build under test. */
@@ -264,11 +264,11 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
         await app.dispatchControlAction("toggle-arcs");
         const rail = kindBody(app, "dashes");
 
-        // ── The sidebar's line for the ready entry, opened to its Start ───
-        await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(RAIL_LINE)}) !== null`, {
+        // ── The sidebar's tile for the ready entry, opened to its Start ───
+        await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(RAIL_TILE)}) !== null`, {
           timeoutMs: 30_000,
         });
-        await rail.click(RAIL_LINE);
+        await rail.click(RAIL_TILE);
         await rail.waitForCondition<boolean>(
           `Array.from(document.querySelectorAll(${JSON.stringify(RAIL_START)})).some((b) => (b.textContent ?? "").trim() === "Start")`,
           { timeoutMs: 8_000 },

@@ -44,3 +44,6 @@ export function siblingsToggled(
   if (open.includes(pressed)) return kept;
   return [...kept, ...siblings];
 }
+
+/** What opened a section: a pointer's press or a key's. */
+export type SectionOpener = "pointer" | "keyboard";

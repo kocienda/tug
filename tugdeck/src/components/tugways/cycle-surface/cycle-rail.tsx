@@ -18,13 +18,17 @@
  * the same `CycleMapWell` the Session card's shade draws, is the one drawing
  * of the cycle: every arc a tile and every sketch a seal, each drawn once.
  *
- * Under the map stand lines only for the arcs in hand (every running arc, or
- * with none the first ready, or with none the first waiting) and for any arc
- * pressed open, in number order, each a section of the cycle's own arc
- * accordion (`CycleArcItem`). A press on a line or on its tile toggles that
- * arc and nothing else; an arc not in hand keeps its line only while it is
- * open. A press on a seal raises that sketch's reading beside the sidebar, at
- * full size, and changes nothing else.
+ * A press on a tile opens its arc in the map, across the card's whole width
+ * under the tile's row (`CycleArcOpening`), and what is below slides down.
+ * Under the map stands a line for each running arc and for no other, in number
+ * order, each a section of the cycle's own arc accordion (`CycleArcItem`); a
+ * press on one does what a press on its tile does. A press toggles that arc
+ * and nothing else, and any number can be open. With the map put away there
+ * is no tile to open under, so the lines stand for the arcs in hand (every
+ * running arc, or with none the first ready, or with none the first waiting)
+ * and for any arc pressed open, and each opens under itself. A press on a seal
+ * raises that sketch's reading beside the sidebar, at full size, and changes
+ * nothing else.
  *
  * The map's height is the card's too, per cycle: a grip under the map drags
  * it from one line of marks to the whole map, and Show Whole Map in the `…`
@@ -75,10 +79,16 @@ import "./cycle-rail.css";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, FolderCheck, MoreHorizontal } from "lucide-react";
 
-import { CycleArcItem } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleArcItem, CycleArcOpening } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleFollowContext } from "@/components/tugways/cycle-surface/cycle-follow";
+import { CYCLE_MAP_ORDER_ROOM } from "@/components/tugways/cycle-surface/cycle-map";
+import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
 import {
+  cycleArcsInHand,
+  cycleCardDrawn,
   cycleCardKeeps,
   cycleCardLines,
+  cycleCardRunning,
   cycleKeeperTrouble,
   cycleNoArcWords,
   pressCycleCardTile,
@@ -99,6 +109,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSketchSide } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
+import type { SectionOpener } from "@/components/tugways/tug-accordion-press";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/tug-popup-menu";
@@ -203,9 +214,9 @@ interface Reading {
 }
 
 /**
- * What an open cycle shows: the keeper's trouble, the map, and an accordion
- * of lines for the arcs in hand and the arcs pressed open. A closed cycle on
- * the card's foot shows the same, read-only, under its own row.
+ * What an open cycle shows: the keeper's trouble, the map with its open arcs
+ * under their tiles, and an accordion of lines. A closed cycle on the card's
+ * foot shows the same, read-only, under its own row.
  */
 export function CycleRailBody({
   read,
@@ -237,8 +248,32 @@ export function CycleRailBody({
 
   // An arc that left the cycle is not open, whatever the holder still says.
   const opened = cycleCardKeeps(read, arcs);
-  const lines = cycleCardLines(read, opened);
+  const lines = mapHidden ? cycleCardLines(read, opened) : cycleCardRunning(read);
   const chosen = useMemo<ReadonlySet<string>>(() => new Set(opened), [opened]);
+
+  // The arcs drawn on the map: the open ones, and any still on its way shut,
+  // which stays until its motion has landed. A map put away draws none, so it
+  // comes back with the open ones alone.
+  const [held, setHeld] = useState<readonly string[]>(opened);
+  const drawn = mapHidden ? opened : cycleCardDrawn(read, held, opened);
+  if (drawn.join(" ") !== held.join(" ")) setHeld(drawn);
+  const openRef = useRef(opened);
+  openRef.current = opened;
+  const openOnMap = drawn.flatMap((key): CycleMapOpen[] => {
+    const entry = read.entries.find((e) => e.key === key);
+    if (entry === undefined) return [];
+    return [
+      {
+        key,
+        closing: !opened.includes(key),
+        head: null,
+        body: <CycleArcOpening entry={entry} read={read} />,
+        onClosed: () => {
+          if (!openRef.current.includes(key)) setHeld((was) => was.filter((one) => one !== key));
+        },
+      },
+    ];
+  });
 
   // A change of the keeper's is new until the arc it changed has been opened.
   useEffect(() => {
@@ -285,16 +320,25 @@ export function CycleRailBody({
     if (seal != null) setReading({ letter, anchor: seal });
   };
 
+  // An arc a person opens brings its session with it, where the host follows.
+  const follow = React.useContext(CycleFollowContext);
+  const followOpened = (key: string, by: SectionOpener): void => {
+    const session = read.entries.find((e) => e.key === key)?.session;
+    if (session !== undefined) follow?.(session, by);
+  };
+
   // A press on a tile toggles that arc's line, by the line's own rule; a
   // press on a seal raises its reading.
-  const pressOnMap = (key: string, _shift: boolean, el: HTMLElement): void => {
+  const pressOnMap = (key: string, _shift: boolean, el: HTMLElement, by: SectionOpener): void => {
     const sketch = read.sketches.find((s) => s.key === key);
     if (sketch !== undefined) {
       setReading((was) => (was !== null && was.letter === sketch.letter ? null : { letter: sketch.letter, anchor: el }));
       return;
     }
     const next = pressCycleCardTile(read, opened, key);
-    if (next !== opened) onArcs(next, rootRef.current);
+    if (next === opened) return;
+    onArcs(next, rootRef.current);
+    if (next.includes(key)) followOpened(key, by);
   };
   // The map's ground: a press there changes nothing on the card.
   const pressGround = (): void => {};
@@ -310,6 +354,10 @@ export function CycleRailBody({
         data-cycle={read.id}
         data-host="rail"
         data-closed={closed || undefined}
+        // Whose open arcs these are, and where they open: what the card's fit
+        // finds an arc open on the map by.
+        data-arcs-sender={arcsSender}
+        data-opens={mapHidden ? "line" : "map"}
         ref={rootRef}
         onClick={onClick}
       >
@@ -324,7 +372,12 @@ export function CycleRailBody({
             chosen={chosen}
             onPress={pressOnMap}
             onClear={pressGround}
+            open={openOnMap}
+            opening="under"
             wellRef={wellRef}
+            // The tiles are the door to an arc with no line, so they are stops
+            // in the cycle's own walk, ahead of the lines.
+            {...(focusGroup !== undefined ? { focus: { group: focusGroup, order: 0 } } : {})}
             {...(mapHeight !== undefined ? { height: mapHeight } : {})}
             {...(onMapHeight !== undefined
               ? { onHeight: (height: CycleMapWellHeight | null) => onMapHeight(height, rootRef.current) }
@@ -338,6 +391,7 @@ export function CycleRailBody({
             type="multiple"
             value={[...opened]}
             senderId={arcsSender}
+            onOpenSection={followOpened}
             variant="plain"
             density="compact"
             chevron="end"
@@ -345,13 +399,13 @@ export function CycleRailBody({
             className="cycle-rail-lines"
             data-slot="cycle-surface-list"
             data-accordion-sender={arcsSender}
-            {...(focusGroup !== undefined ? { focusGroup } : {})}
+            {...(focusGroup !== undefined ? { focusGroup, focusOrder: mapHidden ? 0 : CYCLE_MAP_ORDER_ROOM } : {})}
           >
             {lines.map((entry) => (
-              <CycleArcItem key={entry.key} entry={entry} read={read} open={opened.includes(entry.key)} />
+              <CycleArcItem key={entry.key} entry={entry} read={read} open={opened.includes(entry.key)} onMap={!mapHidden} />
             ))}
           </TugAccordion>
-        ) : closed || band !== undefined ? null : (
+        ) : closed || band !== undefined || cycleArcsInHand(read, "rail").length > 0 ? null : (
           <span className="cycle-rail-rest cycle-surface-quiet" data-slot="cycle-rail-rest">
             {cycleNoArcWords(read)}
           </span>

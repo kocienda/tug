@@ -2,7 +2,8 @@
  * at0915-cycles-card-press-frames.test.ts — a frame recording of three
  * kinds of press on the Cycles & Arcs card: one that grows the card into the
  * card below it, one that shrinks it back, and one with no room left to grow,
- * each made both by a map tile (which opens or closes an arc's line) and by
+ * each made both by a map tile (which opens or closes its arc across the map
+ * under the tile's row) and by
  * the cycle's header (its name line folds the cycle and its end chevron, a
  * ghost button, unfolds it, through the accordion's own animation).
  *
@@ -38,10 +39,18 @@
  * animating, since it is drawn under the host's picture of the card and the
  * frame's move is what shows it. The timings are noted beside the raw frames.
  *
+ * Until 2026-12-23 the arc opened on a line under the map. It opens in the map
+ * now ([B05] of `briefs/cycles-sidebar-switcher-brief.md`), and one motion is
+ * asserted of it alone on its row and of a second opened on the same row,
+ * which stands under the first in tile order.
+ *
  * @family at0915-cycles-card
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/use-rail-fit.ts
+ * @covers tugdeck/src/lib/rail-flux.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
  * @covers tugdeck/src/components/tugways/tug-accordion.css
  */
@@ -122,7 +131,6 @@ const tileOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-map"] .cycle-map-tile[data-key="e${n}"]`;
 const entryOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-surface-asset"][data-asset="e${n}"]`;
-const lineOf = (cycleId: string, n: number): string => `${entryOf(cycleId, n)} [data-slot="cycle-arc-line"]`;
 
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 
@@ -468,7 +476,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         const card = kindBody(app, "dashes");
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface"]`)}).length === 2 &&
-           document.querySelectorAll(${JSON.stringify(lineOf(cycleA, 1))}).length === 1`,
+           document.querySelectorAll(${JSON.stringify(tileOf(cycleA, 1))}).length === 1`,
           { timeoutMs: 30_000 },
         );
         await railSettled(app);
@@ -478,20 +486,50 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         );
         note("at0915-frames --tug-timing", timing);
 
-        const lines = (): Promise<number> =>
-          card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-arc-line"]`)}).length`);
+        const openArcs = (): Promise<number> =>
+          card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-map-under"]`)}).length`);
+        /** Where an arc stands open: its tile, what it opened to, and the row of tiles below, in the page. */
+        interface Placed {
+          tileTop: number;
+          tileFoot: number;
+          top: number;
+          foot: number;
+          right: number;
+          joined: boolean;
+          below: number | null;
+        }
+        const placed = (n: number): Promise<Placed> =>
+          card.evalJS<Placed>(`(() => {
+            const map = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-map"]`)});
+            const tile = map.querySelector('.cycle-map-tile[data-key="e${n}"]').getBoundingClientRect();
+            const frame = map.querySelector('[data-slot="cycle-map-under"][data-key="e${n}"] [data-slot="cycle-map-under-frame"]').getBoundingClientRect();
+            const join = map.querySelector('.cycle-map-under-join[data-join="${n}"]').getBoundingClientRect();
+            const next = Array.from(map.querySelectorAll(".cycle-map-tile")).map((el) => el.getBoundingClientRect().top).filter((top) => top > tile.bottom);
+            return {
+              tileTop: Math.round(tile.top), tileFoot: Math.round(tile.bottom), top: Math.round(frame.top), foot: Math.round(frame.bottom),
+              right: Math.round(map.getBoundingClientRect().right - frame.right),
+              joined: Math.abs(join.top - tile.bottom) <= 1 && Math.abs(join.bottom - frame.top) <= 1 && join.left > tile.left && join.right < tile.right,
+              below: next.length > 0 ? Math.round(Math.min(...next)) : null,
+            };
+          })()`);
 
         // 1. Grow: a tile press opens a tall arc that does not fit at rest.
         const section = surfaceOf(cycleA);
         const pin = pinOf(cycleA);
         const grow = await record(app, card, tileOf(cycleA, 3), section, pin, "grow");
-        expect(await lines(), "grow: the arc opened on a line of its own").toBe(2);
+        expect(await openArcs(), "grow: the arc opened in the map").toBe(1);
+        const alone = await placed(3);
+        note("at0915-frames one arc open", JSON.stringify(alone));
+        expect(alone.top - alone.tileFoot, "grow: directly under its tile").toBeLessThanOrEqual(10);
+        expect(alone.joined, "grow: and joined to it").toBe(true);
+        expect(alone.right, "grow: across the card's full width").toBeLessThanOrEqual(1);
+        expect(alone.below ?? 0, "grow: the next row of tiles stands below it").toBeGreaterThan(alone.foot);
         expect(grow.frame.to, "grow: the frame grew").toBeGreaterThan(grow.frame.from + STEP_PX);
         expectOneMotion(grow, "grow");
 
         // 2. Shrink: the same tile again closes it.
         const shrink = await record(app, card, tileOf(cycleA, 3), section, pin, "shrink");
-        expect(await lines(), "shrink: the arc closed").toBe(1);
+        expect(await openArcs(), "shrink: the arc closed").toBe(0);
         expect(shrink.frame.to, "shrink: the frame shrank").toBeLessThan(shrink.frame.from - STEP_PX);
         expectOneMotion(shrink, "shrink");
 
@@ -518,6 +556,16 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         let noRoomEntry = 0;
         for (const n of [3, 4, 5, 6, 7, 8]) {
           const reading = await record(app, card, tileOf(cycleA, n), section, pin, `open e${n}`);
+          if (n === 4) {
+            // Two on one row: the second stands under the first, whole.
+            const [first, second] = [await placed(3), await placed(4)];
+            note("at0915-frames two arcs open on one row", JSON.stringify({ first, second }));
+            expect(second.tileTop, "two on a row: the tiles share it").toBe(first.tileTop);
+            expect(second.top, "two on a row: the second stands under the first").toBeGreaterThan(first.foot);
+            expect(second.joined, "two on a row: its join runs to its own tile").toBe(true);
+            expect(second.below ?? 0, "two on a row: the next row stands below both").toBeGreaterThan(second.foot);
+            expectOneMotion(reading, "two on a row");
+          }
           if (Math.abs(reading.frame.to - reading.frame.from) <= STEP_PX && reading.frame.start === null) {
             noRoom = reading;
             noRoomEntry = n;
@@ -527,8 +575,8 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         }
         expect(noRoom, "no room: some press opened an arc with the frame left where it stood").not.toBeNull();
         expect(
-          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(lineOf(cycleA, noRoomEntry))}).length`),
-          "no room: the press opened its arc on a line",
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(entryOf(cycleA, noRoomEntry))}).length`),
+          "no room: the press opened its arc",
         ).toBe(1);
       } finally {
         await app.close();

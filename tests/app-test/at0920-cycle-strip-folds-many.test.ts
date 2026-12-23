@@ -1,8 +1,8 @@
 /**
  * at0920-cycle-strip-folds-many.test.ts — a cycle of many entries on the
  * Cycles & Arcs card: its map holds the forty-eight as one block inside the
- * card's width, one line stands under it, and its sketch's run of arcs is
- * one range.
+ * card's width, no line stands under it, and its sketch's run of arcs is one
+ * range.
  *
  * This file asserted the Pending view's strip, and then a ledger with a line
  * per arc behind the count's chevron. The map is back on the card, the same
@@ -17,8 +17,9 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. The cycle is its name line, its map, and one arc line, the first
- *      ready entry; its count reads `0/48`.
+ *   1. The cycle is its name line and its map; its count reads `0/48`.
+ *      Reversed 2026-12-23: the first ready entry had a line under the map.
+ *      Only a running arc has one now, and a ready one opens from its tile.
  *   2. The card's map draws the forty-eight as one block, every tile inside
  *      the card's width, with no sideways overflow in the map or the cycle.
  *   3. The reading of the sketch writes its arcs as the one range `1–48`,
@@ -125,7 +126,7 @@ afterAll(() => {
 
 describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on the card's map, inside the card's width", () => {
   test(
-    "the card's map holds the forty-eight as one block inside the card, one line stands under it, and the sketch's arcs are one range in its reading",
+    "the card's map holds the forty-eight as one block inside the card, no line stands under it, and the sketch's arcs are one range in its reading",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -185,8 +186,8 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         );
         note(`card: ${JSON.stringify(glance)}`);
 
-        // ── 1. The name line, the map, and one line ────────────────────────
-        expect(glance.lines, "with forty-eight ready, the one arc line is the first").toEqual(["e1"]);
+        // ── 1. The name line and the map, and no line ──────────────────────
+        expect(glance.lines, "none of the forty-eight is running, so none has a line").toEqual([]);
         expect(glance.count, "the count says how many there are").toBe(`0/${COUNT}`);
 
         // ── 2. The card's map holds the forty-eight inside the card ────────

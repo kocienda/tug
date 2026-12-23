@@ -814,6 +814,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       title: calledOf(e),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),
       ...(e.callsign !== undefined ? { session: e.callsign } : {}),
+      ...(e.session !== undefined ? { sessionId: e.session } : {}),
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
     shelves: cycleMapShelves(

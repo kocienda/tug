@@ -4,8 +4,10 @@
  * sketch's reading holds.
  *
  * A cycle surface draws an arc as one line: its number, its title, and how it
- * stands. Both surfaces draw a cycle's map; under it the card shows the arcs
- * in hand and every arc pressed open, and the shade shows one line. Both read
+ * stands. Both surfaces draw a cycle's map; under it the card shows a line for
+ * each running arc, since an arc opens on the map itself, or, with the map put
+ * away, the arcs in hand and every arc pressed open; and the shade shows one
+ * line. Both read
  * these rules, so the two surfaces cannot disagree about which arc is in hand
  * or what its line says.
  *
@@ -251,9 +253,23 @@ export function cycleLedgerPress(open: readonly string[], key: string): readonly
 
 /**
  * The arcs with a line under a cycle's map on the card, in number order: the
- * arcs in hand, and every arc pressed open. An arc not in hand has a line
- * only while it is open, so closing it takes its line away; an arc in hand
- * keeps its line, closed. A key the cycle no longer holds draws nothing.
+ * running ones and no other. The line shows progress at a glance; what is
+ * open stands in the map, under its tile.
+ */
+export function cycleCardRunning(
+  read: Pick<CycleRead, "entries">,
+  running: CycleRunningLines = CYCLE_RUNNING_LINES,
+): readonly CycleReadEntry[] {
+  const runs = read.entries.filter((e) => e.state === "running").sort((a, b) => a.n - b.n);
+  return running === "every" ? runs : runs.slice(0, 1);
+}
+
+/**
+ * The arcs with a line on the card while a cycle's map is put away, in number
+ * order: the arcs in hand, and every arc pressed open, since there is no tile
+ * to open under. An arc not in hand has a line only while it is open, so
+ * closing it takes its line away; an arc in hand keeps its line, closed. A key
+ * the cycle no longer holds draws nothing.
  */
 export function cycleCardLines(
   read: Pick<CycleRead, "entries" | "now" | "next">,
@@ -291,6 +307,22 @@ export const pressCycleCardLine = (open: readonly string[], key: string): readon
  */
 export const cycleCardKeeps = (read: Pick<CycleRead, "entries">, open: readonly string[]): readonly string[] =>
   cycleLedgerKeeps(read.entries, open);
+
+/**
+ * The arcs drawn open on a cycle's map: those drawn already that the cycle
+ * still holds, and after them any newly open. One that closed stays until its
+ * host takes it away, since it is drawn on its way shut. Nothing changed gives
+ * back the same array.
+ */
+export function cycleCardDrawn(
+  read: Pick<CycleRead, "entries">,
+  drawn: readonly string[],
+  open: readonly string[],
+): readonly string[] {
+  const kept = cycleCardKeeps(read, drawn);
+  const fresh = open.filter((key) => !kept.includes(key));
+  return fresh.length === 0 ? kept : [...kept, ...fresh];
+}
 
 // ---------------------------------------------------------------------------
 // The shade: the map, and one line under it

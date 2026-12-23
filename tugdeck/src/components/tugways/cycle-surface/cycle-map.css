@@ -54,6 +54,8 @@
  * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-tile-titled, .cycle-map-seal-titled (border-color) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="ready"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="joined"] (color), on the callsign's badge disc |
+ * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="asks"] (color), on the callsign's badge disc |
+ * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-badge[data-state="asks"] (color), on the shade's lane disc |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color) |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-met] (stroke, fill)                    |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-sketch] (stroke, fill)                 |
@@ -65,6 +67,7 @@
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] and [data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] and [data-hue] (border-color), .cycle-map-exit[data-tint] and [data-hue] (color), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-under-frame (border-color), .cycle-map-under-join (background), on the sidebar's ground |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color), on the shade's ground |
  *
@@ -403,7 +406,7 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* What a joined or ready badge holds: its glyph, centred in the disc. */
+/* What a badge that is no dot holds: its glyph, centred in the disc. */
 .cycle-map-badge {
   display: inline-flex;
   align-items: center;
@@ -418,6 +421,12 @@
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .cycle-map-badge[data-state="joined"] {
   color: var(--tug7-element-tone-icon-normal-success-rest);
+}
+
+/* The session running the arc is waiting for the user's answer. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-badge[data-state="asks"] {
+  color: var(--tug7-element-tone-icon-normal-caution-rest);
 }
 
 /* ---- Hover and press ------------------------------------------------------- */
@@ -684,6 +693,43 @@
 
 .cycle-map-seal[data-open][data-chosen] {
   outline: none;
+}
+
+/* ---- An arc open under its row ------------------------------------------- */
+
+/* What an arc opens on a sidebar's map: across the map under the tile's row.
+   Its top and how much of it shows are written on every frame of the motion
+   (`usePlaneUnder`), and its bottom edge is what everything below stands on,
+   so the room above and below the frame is this box's own. */
+.cycle-map-under {
+  position: absolute;
+  block-size: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The opened arc on its own ground, which hides the wires behind it, with the
+   chosen tile's ring for an edge. The two margins are
+   `CYCLE_MAP_UNDER_ABOVE` and, below, the rest of the box. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-map-under-frame {
+  box-sizing: border-box;
+  margin-block-start: 4px;
+  padding: var(--tug-space-xs) 10px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  pointer-events: auto;
+}
+
+/* The join: from the tile's foot to the frame, in the frame's own ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-map-under-join {
+  position: absolute;
+  inline-size: 2px;
+  margin-inline-start: -1px;
+  background: var(--tug7-element-global-text-normal-muted-rest);
+  pointer-events: none;
 }
 
 /* ---- The fold ----------------------------------------------------------- */

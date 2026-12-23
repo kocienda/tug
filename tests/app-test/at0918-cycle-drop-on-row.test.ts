@@ -1,14 +1,14 @@
 /**
  * at0918-cycle-drop-on-row.test.ts — Drop stands with the thing it drops:
- * one press settles an entry that has not started, from its opened line, or
+ * one press settles an entry that has not started, from its opened arc, or
  * a sketch no entry came from, from its reading, and each redraws as dropped
  * from the record.
  *
  * Drop was on a cycle's open row, an entry's and a sketch's alike. A sketch
  * has no row now: it is a seal on the cycle's map, read beside the sidebar,
- * and its Drop is in that reading. An entry not in hand has a line once its
- * tile on the map is pressed open. What may be dropped, and what one press
- * does, are the same guarantee in the new place.
+ * and its Drop is in that reading. An entry opens on the map, under its tile
+ * (until 2026-12-23, on a line below it). What may be dropped, and what one
+ * press does, are the same guarantee in the new place.
  *
  * The fixture is a real cycle, written through the verbs that write one in
  * life: two sketches, and two entries from the first. No arc is opened, so
@@ -17,14 +17,13 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   - a sketch is a seal on the cycle's map and has no row, the one line
- *     under the map is the entry in hand, and a line that is not open has
- *     no Drop;
+ *   - a sketch is a seal on the cycle's map and has no row, and with nothing
+ *     open or running there is no row at all, and so no Drop;
  *   - a sketch's reading stands beside the sidebar's pane at its full width,
  *     and the reading of a sketch an entry came from has no Drop;
- *   - a press on the tile of an entry that has not started opens its line,
- *     which has Drop, a button in the tab order;
- *   - one press, with no confirm, and the entry's line reads `dropped` from
+ *   - a press on the tile of an entry that has not started opens it there,
+ *     with Drop, a button in the tab order;
+ *   - one press, with no confirm, and the opened entry reads `dropped` from
  *     the record and offers Drop no more, while the cycle stays on the card
  *     because another entry has not settled;
  *   - one press on Drop in the drawn reading of the pending sketch reaches
@@ -172,11 +171,11 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         );
         const ui = await overlayReady(app);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ASSETS)}).length === 1 && document.querySelector(${JSON.stringify(tile("e2"))}) !== null`,
+          `document.querySelector(${JSON.stringify(tile("e2"))}) !== null`,
           { timeoutMs: 10000 },
         );
 
-        /** Every line: its key, its state, whether it is open, and what its Drop holds. */
+        /** Every arc open on the map: its key, its state, whether it is open, and what its Drop holds. */
         const readLines = `(() => Array.from(document.querySelectorAll(${JSON.stringify(ASSETS)})).map((el) => ({
           key: el.getAttribute("data-asset") ?? "",
           kind: el.getAttribute("data-kind"),
@@ -206,9 +205,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
 
         const closed = await card.evalJS<Line[]>(readLines);
         note(`closed: ${JSON.stringify(closed)}`);
-        expect(closed.map((r) => r.key), "the one line is the entry in hand, and a sketch has no row").toEqual(["e1"]);
-        expect(closed.map((r) => r.kind), "every line is an arc's").toEqual(["entry"]);
-        expect(closed.map((r) => r.drop), "a line that is not open has no Drop").toEqual([0]);
+        expect(closed, "nothing is open and nothing runs, so there is no row and no Drop").toEqual([]);
         expect(await sealsNow(), "each sketch is a seal on the cycle's map").toEqual(["A", "B"]);
 
         // ── A sketch's reading stands beside the sidebar, and a sketch an
@@ -263,7 +260,10 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         note(`after entry drop: ${JSON.stringify(afterEntry)}`);
         expect(lineOf(afterEntry, "e2").drop, "a dropped entry offers Drop no more").toBe(0);
         expect(lineOf(afterEntry, "e2").refused, "the writer refused nothing").toBe("");
-        expect(lineOf(afterEntry, "e1").state, "the other entry is as it was, so the cycle stays").toBe("ready");
+        expect(
+          await card.evalJS<string | null>(`document.querySelector(${JSON.stringify(tile("e1"))})?.getAttribute("data-state") ?? null`),
+          "the other entry is as it was, so the cycle stays",
+        ).toBe("ready");
 
         // ── A sketch no entry came from: Drop in its reading, one press ────
         await card.click(seal("B"));
@@ -286,7 +286,11 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         expect(afterSketch.refused, "the writer refused nothing").toBe("");
         await ui.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(PANEL_DROP)}).length === 0`, { timeoutMs: 10000 });
         const left = await card.evalJS<Line[]>(readLines);
-        expect(left.map((r) => r.key), "nothing left the card: entry 1 has not settled").toEqual(["e1", "e2"]);
+        expect(left.map((r) => r.key), "the dropped entry is still open").toEqual(["e2"]);
+        expect(
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${MAP} .cycle-map-tile`)}).length`),
+          "nothing left the card: entry 1 has not settled",
+        ).toBe(2);
         expect(await sealsNow(), "and both sketches keep their seals").toEqual(["A", "B"]);
       } finally {
         await app.close();

@@ -30,6 +30,7 @@
 import type { DeckState } from "../layout-tree";
 import { NO_SPACES, spaceThemesDiffer, type SpacesSnapshot } from "../spaces";
 import {
+  bullseyeCommandPaneIdOf,
   bullseyePaneIdOf,
   equalizableSlotsOf,
   isSidebarStanding,
@@ -675,10 +676,11 @@ export interface MenuStateDeckProjection {
    */
   cardWidth: { preset: ContentWidth | null } | null;
   /**
-   * Whether the focused pane stands in bullseye, gating and check-marking
-   * View ▸ Bullseye. Null when the command does not apply — the same two
-   * gates {@link MenuStateDeckProjection.cardWidth} uses. Module-internal:
-   * the mirror carries the gates, so this never rides the wire.
+   * Whether the pane View ▸ Bullseye is about stands in bullseye, gating and
+   * check-marking the item. Null when the command does not apply: nothing
+   * selected, or a sidebar card focused with nothing in the center.
+   * Module-internal: the mirror carries the gates, so this never rides the
+   * wire.
    */
   bullseye: { on: boolean } | null;
   /**
@@ -944,17 +946,16 @@ export function projectDeckState(
       ? null
       : { preset: focusedStack.widthPreset ?? null };
 
-  // Bullseye rides BOTH of the width row's gates, and the rail one is the
-  // reason this row and that row now read alike: a sidebar card is pinned to a
-  // deck edge and is holding a place open there, so it no longer takes the
-  // posture at all ([D131]). `DeckManager.toggleBullseye` is where that refusal
-  // lives; answering `null` here is what keeps the menu from offering a press
-  // the store would swallow. `on` reads the DERIVED id, so the menu's check
+  // A sidebar card is pinned to a deck edge and never takes the posture
+  // ([D131]). `DeckManager.toggleBullseye` is where that refusal lives; from a
+  // rail the row is instead about the card in the center, checked and ready to
+  // take it out, and `null` with nothing there keeps the menu from offering a
+  // press the store would swallow. The canvas resolves the press by the same
+  // `bullseyeCommandPaneIdOf`. `on` reads the DERIVED id, so the menu's check
   // mark can never disagree with the geometry — one rule answers both.
+  const bullseyeTarget = bullseyeCommandPaneIdOf(state);
   const bullseye =
-    state.activePaneId === undefined || focusedStack === null || focusedIsRail
-      ? null
-      : { on: bullseyePaneIdOf(state) === focusedStack.id };
+    bullseyeTarget === null ? null : { on: bullseyePaneIdOf(state) === bullseyeTarget };
 
   // The fold rides the same two gates: a pane is foldable when one is
   // selected and it is not a rail, and `setPaneFolded` refuses a rail for the

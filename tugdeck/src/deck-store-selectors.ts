@@ -328,13 +328,18 @@ export interface SlotStackEntry {
  *
  * The stored `state.bullseyePaneId` is an input to this derivation, not its
  * answer. The id is honored only when a pane with that id still exists AND
- * that pane hosts the current first responder — the same rule
- * `DeckManager.getFirstResponderCardId()` states (`activePaneId` names the
- * pane; that pane's `activeCardId` is the responder), reproduced here rather
- * than imported so the selector stays a pure function of a snapshot.
+ * the current first responder is in that pane or in a sidebar card. The
+ * responder is the one `DeckManager.getFirstResponderCardId()` states
+ * (`activePaneId` names the pane; that pane's `activeCardId` is the
+ * responder), reproduced here rather than imported so the selector stays a
+ * pure function of a snapshot.
+ *
+ * A sidebar card counts because the rails stay standing through bullseye, so
+ * using one is not leaving the card in the center. A sidebar pane itself never
+ * takes the posture, so an id naming one answers `null`.
  *
  * Deriving is what makes the focus-shaped exits hold by construction: raising
- * another pane, the depth and lateral rings, a sidebar chord, and the
+ * another content pane, the depth and lateral rings, and the
  * canvas-background deselect all move the first responder, and every one of
  * them stops this from matching without any of them knowing bullseye exists.
  * A raw id may therefore linger after focus moves; it is unreadable through
@@ -347,10 +352,30 @@ export interface SlotStackEntry {
 export function bullseyePaneIdOf(state: DeckState): string | null {
   const paneId = state.bullseyePaneId;
   if (paneId === undefined) return null;
-  if (state.activePaneId !== paneId) return null;
   const pane = state.panes.find((p) => p.id === paneId);
-  if (pane === undefined) return null;
+  if (pane === undefined || showsSidebarCard(state, paneId)) return null;
+  if (state.activePaneId !== paneId && !showsSidebarCard(state, state.activePaneId)) return null;
   return pane.cardIds.includes(pane.activeCardId) ? paneId : null;
+}
+
+/** Whether the pane `paneId` names shows a sidebar card. */
+function showsSidebarCard(state: DeckState, paneId: string | undefined): boolean {
+  const pane = state.panes.find((p) => p.id === paneId);
+  const card = state.cards.find((c) => c.id === pane?.activeCardId);
+  return card !== undefined && isSidebarCard(card.componentId);
+}
+
+/**
+ * The pane the Bullseye chord, View ▸ Bullseye and its check mark are about,
+ * or `null` when the command does not apply.
+ *
+ * It is the pane the first responder is in, except in a sidebar card. A rail
+ * never takes the posture, so from there the command means the card already
+ * in the center, and with none in the center it means nothing.
+ */
+export function bullseyeCommandPaneIdOf(state: DeckState): string | null {
+  if (showsSidebarCard(state, state.activePaneId)) return bullseyePaneIdOf(state);
+  return state.panes.find((p) => p.id === state.activePaneId)?.id ?? null;
 }
 
 /**

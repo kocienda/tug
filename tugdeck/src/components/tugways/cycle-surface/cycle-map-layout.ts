@@ -15,6 +15,17 @@
  * one wire per wait and per dependent, its column widened into the columns
  * its band has left before it adds rows.
  *
+ * Entries that do not wait on each other stand in one column however wide the
+ * host is, so a band given room it has no columns for stands its branches side
+ * by side (`besideCycleMap`). The first-column mark that the most others hang
+ * from, the hub, is set aside, and what is left falls into branches that share
+ * no wire. Each branch is laid out whole, by the rules above, and the branches
+ * are packed into stacks, one beside another, in the fewest rows the room
+ * holds. Only the hub's wires run between stacks, along one line over the
+ * first row. Depth runs left to right within a branch and no longer across the
+ * band: the wires and the badges say what can start now. A band this cannot
+ * make shorter is laid out as if it were not there.
+ *
  * Two things keep the map readable:
  *
  *   - A wait that another wait already implies is not drawn. If 8 waits on 4
@@ -70,6 +81,12 @@ export interface CycleMapEntry {
 export interface CycleMapSeat {
   col: number;
   row: number;
+  /**
+   * A held seat over its row, in the gap above it, rather than on it: where a
+   * hub's wire passes marks of a branch, or whole stacks of them, that it does
+   * not join.
+   */
+  over?: boolean;
 }
 
 export interface CycleMapNode extends CycleMapSeat {
@@ -144,7 +161,7 @@ export interface CycleMapRoom {
 }
 
 export interface CycleMapLayoutOptions {
-  /** What the host has room for. Absent, no fan is drawn as a block. */
+  /** What the host has room for. Absent, no fan is drawn as a block and no branch stands beside another. */
   room?: CycleMapRoom;
   /**
    * The size the map is drawn at, which says how many lanes a gap holds
@@ -248,12 +265,15 @@ interface LaneRun {
   from: number;
   cols: readonly number[];
   ys: readonly number[];
+  /** Whether each seat is one held over its row ({@link CycleMapSeat.over}). */
+  over: readonly boolean[];
 }
 
 /**
  * The lane each wire turns in, in each gap it crosses, and how many lanes each
  * gap holds. A wire whose height changes in a gap turns in a lane. The wires
- * out of one mark are one group in the gap after it, their trunk. Groups whose
+ * out of one mark are one group in the gap after it, their trunk, and so are
+ * the ones that come into a gap along one line over a row. Groups whose
  * turns overlap take different lanes, ordered so a turn crosses as few of the
  * others' runs as it can: a trunk first, then the wires going down from the
  * lowest start, then those going up from the highest.
@@ -273,7 +293,7 @@ function lanesFor(runs: readonly LaneRun[], depthCols: number): { gaps: number[]
       if (run.cols[i + 1] !== gap + 1) return null;
       const s = run.ys[i]!;
       const e = run.ys[i + 1]!;
-      const key = i === 0 ? `${gap}:${run.from}` : `${gap}:${w}:${i}`;
+      const key = i === 0 ? `${gap}:${run.from}` : run.over[i] ? `${gap}:${run.from}:over:${s}` : `${gap}:${w}:${i}`;
       const group = groups.get(key) ?? { gap, s, ends: [], lo: s, hi: s, lane: null };
       group.ends.push(e);
       group.lo = Math.min(group.lo, e);
@@ -315,8 +335,47 @@ function lanesFor(runs: readonly LaneRun[], depthCols: number): { gaps: number[]
  * into the room the host has left, given to the tallest block first, so the
  * block fills the width before it adds rows, and never grows wider than it has
  * tiles. Without `room` no block forms and every column is one wide.
+ *
+ * With `room` to spare after that, the branches stand side by side where that
+ * takes fewer rows ({@link besideCycleMap}).
  */
 export function layoutCycleMap(entries: readonly CycleMapEntry[], options: CycleMapLayoutOptions = {}): CycleMapLayout {
+  const { room } = options;
+  const size = options.size ?? "compact";
+  if (room === undefined) return seatCycleMap(entries, []).widened(0);
+  const seating = seatCycleMap(
+    entries,
+    cycleMapFans(entries).filter((fan) => fan.length >= CYCLE_MAP_FAN_MIN),
+  );
+  // The blocks widen only as far as leaves the map, its widened gaps included,
+  // within the room. The most columns there could be to spare is what the room
+  // holds past the map with no gap widened.
+  const narrow = seating.widened(0);
+  const thins = narrow.thin.filter(Boolean).length;
+  let spare = Math.max(
+    0,
+    Math.floor((room.width - cycleMapWidthOf(narrow.spans.length, [], size, thins)) / measuresOf(size).colW),
+  );
+  let whole = seating.widened(spare);
+  while (spare > 0 && !layoutFits(whole, size, room)) {
+    spare -= 1;
+    whole = seating.widened(spare);
+  }
+  return besideCycleMap(entries, whole, size, room) ?? whole;
+}
+
+/** Whether a layout stands in a room at a size ({@link cycleMapFits}). */
+const layoutFits = (layout: CycleMapLayout, size: CycleMapScale, room: CycleMapRoom): boolean =>
+  cycleMapFits(layout.cols, layout.gaps, size, layout.thin.filter(Boolean).length, room);
+
+/** A graph with its columns, its order and its wires settled, and only its blocks' widths still to choose. */
+interface CycleMapSeating {
+  /** The layout with `spare` map columns given to its blocks; a column no block can use is not drawn. */
+  widened: (spare: number) => CycleMapLayout;
+}
+
+/** Seat a graph by the rules {@link layoutCycleMap} states, each of `candidates` one block. */
+function seatCycleMap(entries: readonly CycleMapEntry[], candidates: readonly (readonly number[])[]): CycleMapSeating {
   const byN = new Map(entries.map((e) => [e.n, e]));
   const depths = new Map<number, number>();
   const depth = (n: number): number => {
@@ -338,12 +397,7 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
   // A fan whose members do not all stand at one depth (only a looped graph,
   // whose depths depend on the order they were measured in, can split one) is
   // drawn as plain tiles rather than seated at one member's depth.
-  const fans =
-    options.room === undefined
-      ? []
-      : cycleMapFans(entries).filter(
-          (fan) => fan.length >= CYCLE_MAP_FAN_MIN && fan.every((n) => depth(n) === depth(fan[0]!)),
-        );
+  const fans = candidates.filter((fan) => fan.every((n) => depth(n) === depth(fan[0]!)));
   const blockOf = new Map<number, number>();
   fans.forEach((fan, i) => fan.forEach((n) => blockOf.set(n, i)));
   const idOf = (n: number): string => {
@@ -452,7 +506,6 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
   }
 
   const colOf = fans.map((fan) => depth(fan[0]!));
-  const size = options.size ?? "compact";
 
   /** The map placed with `spare` columns given to its blocks. */
   const place = (spare: number) => {
@@ -496,6 +549,7 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
         from: chain.from,
         cols: chain.ids.map((id) => seat.get(id)!.col),
         ys: chain.ids.map(yAt),
+        over: chain.ids.map(() => false),
       })),
       depthCols,
     );
@@ -505,56 +559,279 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
   const thin = Array.from({ length: depthCols }, () => true);
   for (const entry of entries) if (entry.ref !== true) thin[depth(entry.n)] = false;
 
-  // Given the host's room, the blocks widen only as far as leaves the map, its
-  // widened gaps included, within it. The most columns there could be to spare
-  // is what the room holds past the map with no gap widened.
-  const { room } = options;
-  const thins = thin.filter(Boolean).length;
-  let spare =
-    room === undefined
-      ? 0
-      : Math.max(0, Math.floor((room.width - cycleMapWidthOf(depthCols, [], size, thins)) / measuresOf(size).colW));
-  let placed = place(spare);
-  while (
-    room !== undefined &&
-    spare > 0 &&
-    !cycleMapFits(placed.spans.reduce((a, b) => a + b, 0), placed.gaps, size, thins, room)
-  ) {
-    spare -= 1;
-    placed = place(spare);
-  }
-  const { spans, acrossOf, downOf, seat, heights, gaps, lanes } = placed;
+  const widened = (spare: number): CycleMapLayout => {
+    const { spans, acrossOf, downOf, seat, heights, gaps, lanes } = place(spare);
+    const blocks: CycleMapBlock[] = fans.map((fan, i) => ({
+      members: fan,
+      col: colOf[i]!,
+      row: seat.get(`b${i}`)!.row,
+      across: acrossOf(i),
+      down: downOf(i),
+    }));
+    return {
+      nodes: entries.map((e) => {
+        const i = blockOf.get(e.n);
+        if (i === undefined) return { n: e.n, ...seat.get(`n${e.n}`)!, ...(e.ref === true ? { ref: true } : {}) };
+        const block = blocks[i]!;
+        const k = block.members.indexOf(e.n);
+        return { n: e.n, col: block.col, row: block.row + Math.floor(k / block.across), slot: k % block.across };
+      }),
+      wires: chains.map((chain, w) => ({
+        from: chain.from,
+        to: chain.to,
+        ...(chain.fromBlock === undefined ? {} : { fromBlock: chain.fromBlock }),
+        ...(chain.toBlock === undefined ? {} : { toBlock: chain.toBlock }),
+        seats: chain.ids.map((id) => seat.get(id)!),
+        lanes: lanes[w]!,
+      })),
+      blocks,
+      spans,
+      cols: spans.reduce((a, b) => a + b, 0),
+      rows: Math.max(0, ...heights),
+      gaps,
+      thin,
+    };
+  };
+  return { widened };
+}
 
-  const blocks: CycleMapBlock[] = fans.map((fan, i) => ({
-    members: fan,
-    col: colOf[i]!,
-    row: seat.get(`b${i}`)!.row,
-    across: acrossOf(i),
-    down: downOf(i),
+// ---------------------------------------------------------------------------
+// Branches side by side
+// ---------------------------------------------------------------------------
+
+/** One branch of a band: marks joined by any wire but the hub's, laid out whole. */
+interface CycleMapBranch {
+  members: ReadonlySet<number>;
+  seating: CycleMapSeating;
+  /** Its first row on the band drawn whole: its place in reading order. */
+  top: number;
+  /** The most columns its blocks could use. */
+  most: number;
+}
+
+/** The map columns each branch's blocks are given. */
+type CycleMapSpares = ReadonlyMap<CycleMapBranch, number>;
+
+/**
+ * A band with its branches side by side, or null where that takes no fewer
+ * rows than `whole`, the band laid out as one graph.
+ *
+ * The hub is the first-column mark that the most others hang from, when more
+ * than one does; a mark in a block is never it, since a block is not split. It
+ * stands alone at the left. What is left falls into branches: marks joined by
+ * any wire but the hub's, and a block's members. Each branch keeps the blocks
+ * `whole` found, and is laid out as a band is.
+ *
+ * The branches are packed into stacks, the tallest first and each into the
+ * shortest stack, and then put back in reading order. Of every number of
+ * stacks that stands in the room, the one with the fewest rows is drawn, and
+ * the fewer stacks on a tie. Blocks widen into the room that is left, the
+ * tallest stack's first.
+ */
+function besideCycleMap(
+  entries: readonly CycleMapEntry[],
+  whole: CycleMapLayout,
+  size: CycleMapScale,
+  room: CycleMapRoom,
+): CycleMapLayout | null {
+  if (whole.rows < 2) return null;
+  const inBlock = new Set(whole.blocks.flatMap((block) => block.members));
+  const endOf = (n: number, block: number | undefined): readonly number[] =>
+    block === undefined ? [n] : whole.blocks[block]!.members;
+  const wires = whole.wires.map((wire) => ({
+    from: endOf(wire.from, wire.fromBlock),
+    to: endOf(wire.to, wire.toBlock),
   }));
+  const reach = new Map<number, number>();
+  for (const { from, to } of wires) for (const n of from) reach.set(n, (reach.get(n) ?? 0) + to.length);
+  const waiting = new Set(wires.flatMap(({ to }) => to));
+  const hub = whole.nodes
+    .filter(({ n, col }) => col === 0 && !inBlock.has(n) && !waiting.has(n) && (reach.get(n) ?? 0) > 1)
+    .reduce<CycleMapNode | null>((most, node) => (most === null || reach.get(node.n)! > reach.get(most.n)! ? node : most), null);
+
+  const root = new Map(entries.flatMap(({ n }): [number, number][] => (n === hub?.n ? [] : [[n, n]])));
+  const find = (n: number): number => {
+    const up = root.get(n)!;
+    return up === n ? n : find(up);
+  };
+  const join = (group: readonly number[]): void => {
+    for (const n of group) root.set(find(n), find(group[0]!));
+  };
+  for (const { from, to } of wires) if (from[0] !== hub?.n) join([...from, ...to]);
+  for (const { members } of whole.blocks) join(members);
+  const groups = new Map<number, Set<number>>();
+  for (const n of root.keys()) groups.set(find(n), (groups.get(find(n)) ?? new Set()).add(n));
+  if (groups.size < 2) return null;
+
+  const rowOf = new Map(whole.nodes.map((node) => [node.n, node.row]));
+  const branches = [...groups.values()]
+    .map((members): CycleMapBranch => {
+      const own = entries
+        .filter((e) => members.has(e.n))
+        .map((e) => ({ ...e, waits: e.waits.filter((w) => members.has(w)) }));
+      const blocks = whole.blocks.map((block) => block.members).filter((fan) => members.has(fan[0]!));
+      return {
+        members,
+        seating: seatCycleMap(own, blocks),
+        top: Math.min(...[...members].map((n) => rowOf.get(n)!)),
+        most: blocks.reduce((sum, fan) => sum + fan.length - 1, 0),
+      };
+    })
+    .sort((a, b) => a.top - b.top);
+  const rowsOf = new Map(branches.map((branch) => [branch, branch.seating.widened(0).rows]));
+
+  let best: CycleMapLayout | null = null;
+  for (let count = 2; count <= branches.length; count += 1) {
+    const piles = Array.from({ length: count }, () => ({ parts: [] as CycleMapBranch[], rows: 0 }));
+    for (const branch of [...branches].sort((a, b) => rowsOf.get(b)! - rowsOf.get(a)!)) {
+      const to = piles.reduce((a, b) => (b.rows < a.rows ? b : a));
+      to.parts.push(branch);
+      to.rows += rowsOf.get(branch)!;
+    }
+    const stacks = piles
+      .map(({ parts }) => parts.sort((a, b) => a.top - b.top))
+      .sort((a, b) => a[0]!.top - b[0]!.top);
+    const tried = widenStacks(entries, whole, hub, stacks, size, room);
+    if (tried !== null && tried.rows < (best ?? whole).rows) best = tried;
+  }
+  return best;
+}
+
+/** These stacks beside each other, their blocks widened into the room they leave, or null where they do not stand in it. */
+function widenStacks(
+  entries: readonly CycleMapEntry[],
+  whole: CycleMapLayout,
+  hub: CycleMapNode | null,
+  stacks: readonly (readonly CycleMapBranch[])[],
+  size: CycleMapScale,
+  room: CycleMapRoom,
+): CycleMapLayout | null {
+  let spares: CycleMapSpares = new Map();
+  let drawn = standStacks(entries, whole, hub, stacks, spares);
+  if (!layoutFits(drawn, size, room)) return null;
+  const rowsOf = (branch: CycleMapBranch): number => branch.seating.widened(spares.get(branch) ?? 0).rows;
+  const widening = new Set(stacks.flat().filter((branch) => branch.most > 0));
+  while (widening.size > 0) {
+    // The tallest stack's tallest block first: the one the band's height rests on.
+    const ranked = stacks
+      .map((stack) => ({ rows: stack.reduce((sum, branch) => sum + rowsOf(branch), 0), stack }))
+      .sort((a, b) => b.rows - a.rows)
+      .flatMap(({ stack }) => [...stack].sort((a, b) => rowsOf(b) - rowsOf(a)));
+    const branch = ranked.find((one) => widening.has(one))!;
+    const spare = (spares.get(branch) ?? 0) + 1;
+    const wider: CycleMapSpares = new Map(spares).set(branch, spare);
+    const tried = spare > branch.most ? null : standStacks(entries, whole, hub, stacks, wider);
+    if (tried === null || !layoutFits(tried, size, room)) {
+      widening.delete(branch);
+      continue;
+    }
+    spares = wider;
+    drawn = tried;
+  }
+  return drawn;
+}
+
+/**
+ * One layout of stacks standing side by side: the hub in the first column,
+ * then each stack in columns of its own, its branches one under another. The
+ * hub's wires are run again to where the marks now stand: over the first row
+ * past the stacks before the mark's own, and over the mark's row past the
+ * columns of its branch before it.
+ */
+function standStacks(
+  entries: readonly CycleMapEntry[],
+  whole: CycleMapLayout,
+  hub: CycleMapNode | null,
+  stacks: readonly (readonly CycleMapBranch[])[],
+  spares: CycleMapSpares,
+): CycleMapLayout {
+  const spans: number[] = [];
+  const thin: boolean[] = [];
+  if (hub !== null) {
+    spans.push(1);
+    thin.push(hub.ref === true);
+  }
+  const nodes = new Map<number, CycleMapNode>();
+  if (hub !== null) nodes.set(hub.n, { ...hub, col: 0, row: 0 });
+  const blocks: CycleMapBlock[] = [];
+  const wires: Omit<CycleMapWire, "lanes">[] = [];
+  /** The first column of the stack each mark stands in. */
+  const startOf = new Map<number, number>();
+  let rows = 1;
+  for (const stack of stacks) {
+    const start = spans.length;
+    let row = 0;
+    for (const branch of stack) {
+      const part = branch.seating.widened(spares.get(branch) ?? 0);
+      const move = <T extends CycleMapSeat>(seat: T): T => ({ ...seat, col: seat.col + start, row: seat.row + row });
+      const past = blocks.length;
+      part.spans.forEach((span, col) => {
+        spans[start + col] = Math.max(spans[start + col] ?? 1, span);
+        thin[start + col] = (thin[start + col] ?? true) && part.thin[col]!;
+      });
+      for (const node of part.nodes) {
+        nodes.set(node.n, move(node));
+        startOf.set(node.n, start);
+      }
+      for (const block of part.blocks) blocks.push(move(block));
+      for (const { from, to, fromBlock, toBlock, seats } of part.wires) {
+        wires.push({
+          from,
+          to,
+          ...(fromBlock === undefined ? {} : { fromBlock: fromBlock + past }),
+          ...(toBlock === undefined ? {} : { toBlock: toBlock + past }),
+          seats: seats.map(move),
+        });
+      }
+      row += part.rows;
+    }
+    rows = Math.max(rows, row);
+  }
+  for (const wire of whole.wires) {
+    if (hub === null || wire.from !== hub.n) continue;
+    const at = blocks.findIndex((block) => block.members.includes(wire.to));
+    const { col, row } = at === -1 ? nodes.get(wire.to)! : blocks[at]!;
+    const start = startOf.get(wire.to)!;
+    const seats: CycleMapSeat[] = [{ col: 0, row: 0 }];
+    for (let c = 1; c < start; c += 1) seats.push({ col: c, row: 0, over: true });
+    for (let c = start; c < col; c += 1) {
+      // Over a block the row falls inside of, since a wire never runs through one.
+      const across = blocks.find((block) => block.col === c && block.row < row && row < block.row + block.down);
+      seats.push({ col: c, row: across?.row ?? row, over: true });
+    }
+    seats.push({ col, row });
+    wires.push({ from: hub.n, to: wire.to, ...(at === -1 ? {} : { toBlock: at }), seats });
+  }
+  /** A seat's height in rows, one held over its row between the row before and its own. */
+  const yAt = (seat: CycleMapSeat): number => seat.row - (seat.over === true ? 0.5 : 0);
+  const { gaps, lanes } = lanesFor(
+    laneRuns(wires, yAt, (block) => blocks[block]!.row + (blocks[block]!.down - 1) / 2),
+    spans.length,
+  );
   return {
-    nodes: entries.map((e) => {
-      const i = blockOf.get(e.n);
-      if (i === undefined) return { n: e.n, ...seat.get(`n${e.n}`)!, ...(e.ref === true ? { ref: true } : {}) };
-      const block = blocks[i]!;
-      const k = block.members.indexOf(e.n);
-      return { n: e.n, col: block.col, row: block.row + Math.floor(k / block.across), slot: k % block.across };
-    }),
-    wires: chains.map((chain, w) => ({
-      from: chain.from,
-      to: chain.to,
-      ...(chain.fromBlock === undefined ? {} : { fromBlock: chain.fromBlock }),
-      ...(chain.toBlock === undefined ? {} : { toBlock: chain.toBlock }),
-      seats: chain.ids.map((id) => seat.get(id)!),
-      lanes: lanes[w]!,
-    })),
+    nodes: entries.map((e) => nodes.get(e.n)!),
+    wires: wires.map((wire, w) => ({ ...wire, lanes: lanes[w]! })),
     blocks,
     spans,
     cols: spans.reduce((a, b) => a + b, 0),
-    rows: Math.max(0, ...heights),
+    rows,
     gaps,
     thin,
   };
+}
+
+/** Wires as their lanes are chosen, by each seat's height and, for an end on a block, the block's middle's. */
+function laneRuns(
+  wires: readonly Omit<CycleMapWire, "lanes">[],
+  yOfSeat: (seat: CycleMapSeat) => number,
+  midOf: (block: number) => number,
+): LaneRun[] {
+  return wires.map(({ from, fromBlock, toBlock, seats }) => {
+    const ys = seats.map(yOfSeat);
+    if (fromBlock !== undefined) ys[0] = midOf(fromBlock);
+    if (toBlock !== undefined) ys[ys.length - 1] = midOf(toBlock);
+    return { from, cols: seats.map((seat) => seat.col), ys, over: seats.map((seat) => seat.over === true) };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -704,12 +981,17 @@ export function cycleMapFits(
   thins: number,
   room: CycleMapRoom,
 ): boolean {
-  if (cycleMapWidthOf(cols, gaps, size, thins) > room.width) return false;
-  if (!room.opens || cols === thins) return true;
+  return cycleMapNeeds(cols, gaps, size, thins, room.opens) <= room.width;
+}
+
+/** The narrowest room such a layout stands in ({@link cycleMapFits}), in px, where marks open in place or do not. */
+function cycleMapNeeds(cols: number, gaps: readonly number[], size: CycleMapScale, thins: number, opens: boolean): number {
+  const closed = cycleMapWidthOf(cols, gaps, size, thins);
+  if (!opens || cols === thins) return closed;
   const d = measuresOf(size);
   const tileW = Math.min(d.tileW, CYCLE_MAP_NARROW);
   const narrowed: CycleMapMeasures = { ...d, tileW, colW: tileW + Math.min(d.openGap ?? Infinity, d.colW - d.tileW) };
-  return cycleMapWidthOf(cols, gaps, narrowed, thins) - tileW + CYCLE_MAP_OPEN_LEAST <= room.width;
+  return Math.max(closed, cycleMapWidthOf(cols, gaps, narrowed, thins) - tileW + CYCLE_MAP_OPEN_LEAST);
 }
 
 /**
@@ -792,6 +1074,9 @@ export interface CycleMapBand {
  * blocked, and a fan, which stands in one column of the whole layout, is
  * never cut. A band holding a single column of the layout may still be
  * wider than the room.
+ *
+ * It is measured with its branches one under another too, which is narrower
+ * than side by side, so standing them side by side never costs a band.
  */
 export function cycleMapBands(
   sources: readonly CycleMapSource[],
@@ -801,7 +1086,24 @@ export function cycleMapBands(
   size: CycleMapScale = "compact",
 ): CycleMapBand[] {
   if (room === null) return [{ sources, sketches, carried: [], ports: [], exits: new Map(), sketchExits: [] }];
+  return cycleMapCutter(sources, sketches, follows, room.opens, size)(room.width).bands;
+}
 
+/** A graph cut into bands for one width, and the narrowest width it is cut the same way for. */
+interface CycleMapCut {
+  bands: CycleMapBand[];
+  /** 0 where every band holds one column, which nothing cuts narrower. */
+  holds: number;
+}
+
+/** The cuts of one graph at any width, by the rules {@link cycleMapBands} states, each band measured once. */
+function cycleMapCutter(
+  sources: readonly CycleMapSource[],
+  sketches: readonly string[],
+  follows: ReadonlyMap<string, string>,
+  opens: boolean,
+  size: CycleMapScale,
+): (width: number) => CycleMapCut {
   const sealed = sealCycleMap(sources, sketches, follows);
   const layout = layoutCycleMap(sealed.entries, { size });
   const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
@@ -851,33 +1153,41 @@ export function cycleMapBands(
     };
   };
   // Measured with no `room`: every fan one column wide, a block's narrowest form.
-  const fits = (band: Omit<CycleMapBand, "exits" | "sketchExits">): boolean => {
+  const needsOf = (band: Omit<CycleMapBand, "exits" | "sketchExits">): number => {
     const drawn = layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows, band.carried).entries, { size });
-    return cycleMapFits(drawn.cols, drawn.gaps, size, drawn.thin.filter(Boolean).length, room);
+    return cycleMapNeeds(drawn.cols, drawn.gaps, size, drawn.thin.filter(Boolean).length, opens);
+  };
+  const measured = new Map<string, ReturnType<typeof build> & { needs: number }>();
+  const bandOf = (start: number, end: number): ReturnType<typeof build> & { needs: number } => {
+    const key = `${start}:${end}`;
+    const known = measured.get(key);
+    if (known !== undefined) return known;
+    const made = build(start, end);
+    // One column is never cut, so it needs no width.
+    const band = { ...made, needs: start === end ? 0 : needsOf(made.band) };
+    measured.set(key, band);
+    return band;
   };
 
-  const built: Array<ReturnType<typeof build>> = [];
-  for (let start = 0; start < depthCols; ) {
-    let end = start;
-    let made = build(start, end);
-    while (end + 1 < depthCols) {
-      const wider = build(start, end + 1);
-      if (!fits(wider.band)) break;
-      made = wider;
-      end += 1;
+  return (width) => {
+    const built: Array<ReturnType<typeof bandOf>> = [];
+    for (let start = 0; start < depthCols; ) {
+      let end = start;
+      while (end + 1 < depthCols && bandOf(start, end + 1).needs <= width) end += 1;
+      built.push(bandOf(start, end));
+      start = end + 1;
     }
-    built.push(made);
-    start = end + 1;
-  }
-  const kept = built.filter((b) => b.band.sources.length > 0 || b.band.sketches.length > 0);
-  const exitsOf = new Map<number, number[]>();
-  for (const b of kept) for (const [w, dependents] of b.feeds) exitsOf.set(w, [...(exitsOf.get(w) ?? []), ...dependents]);
-  const referred = new Set(kept.flatMap((b) => b.band.carried));
-  return kept.map((b) => ({
-    ...b.band,
-    exits: new Map(b.members.filter((s) => exitsOf.has(s.n)).map((s) => [s.n, exitsOf.get(s.n)!])),
-    sketchExits: b.band.sketches.filter((letter) => referred.has(letter) && !b.band.carried.includes(letter)),
-  }));
+    const kept = built.filter((b) => b.band.sources.length > 0 || b.band.sketches.length > 0);
+    const exitsOf = new Map<number, number[]>();
+    for (const b of kept) for (const [w, dependents] of b.feeds) exitsOf.set(w, [...(exitsOf.get(w) ?? []), ...dependents]);
+    const referred = new Set(kept.flatMap((b) => b.band.carried));
+    const bands = kept.map((b) => ({
+      ...b.band,
+      exits: new Map(b.members.filter((s) => exitsOf.has(s.n)).map((s) => [s.n, exitsOf.get(s.n)!])),
+      sketchExits: b.band.sketches.filter((letter) => referred.has(letter) && !b.band.carried.includes(letter)),
+    }));
+    return { bands, holds: Math.max(0, ...built.map((b) => b.needs)) };
+  };
 }
 
 /** A cycle's map as a host draws it: its bands, and the measures they are drawn at. */
@@ -894,6 +1204,11 @@ export interface CycleMapFitted {
  * stands in the room, so the fullest band fills it and a few px too few narrow
  * the tiles rather than cost a column. A band that cannot be cut narrower takes
  * the tiles below their least before it stands past its host.
+ *
+ * A band cut as wide as its host allows can leave the next one taller than a
+ * narrower cut would, so of the cuts that take as few bands, the one that
+ * draws the shortest map is taken, and the widest on a tie. Within one number
+ * of bands, then, a wider host never draws a taller map.
  */
 export function fitCycleMap(
   sources: readonly CycleMapSource[],
@@ -902,10 +1217,47 @@ export function fitCycleMap(
   room: CycleMapRoom | null,
   size: CycleMapScale,
 ): CycleMapFitted {
+  if (room === null) return { bands: cycleMapBands(sources, sketches, follows, null, size), scale: size };
   const { elastic } = measuresOf(size);
-  if (room === null || elastic === undefined) return { bands: cycleMapBands(sources, sketches, follows, room, size), scale: size };
+  const least = elastic === undefined ? size : atTileWidth(size, elastic.least);
+  const cutAt = cycleMapCutter(sources, sketches, follows, room.opens, least);
+  const drawnAt = (bands: readonly CycleMapBand[]): CycleMapFitted => ({
+    bands,
+    scale: elastic === undefined ? size : sharedScale(bands, follows, room, size, elastic),
+  });
+  const heightOf = ({ bands, scale }: CycleMapFitted): number =>
+    bands.reduce((sum, band) => {
+      const { entries } = sealCycleMap(band.sources, band.sketches, follows, band.carried);
+      return sum + cycleMapGeometry(layoutCycleMap(entries, { room, size: scale }), scale).height;
+    }, 0);
+  let cut = cutAt(room.width);
+  let best = drawnAt(cut.bands);
+  const { length } = cut.bands;
+  if (length < 2) return best;
+  let shortest = heightOf(best);
+  // Each cut stands down to the width it holds at, so the next is under that.
+  while (cut.holds > 0) {
+    cut = cutAt(cut.holds - 1);
+    if (cut.bands.length > length) break;
+    const tried = drawnAt(cut.bands);
+    const height = heightOf(tried);
+    if (height < shortest) {
+      best = tried;
+      shortest = height;
+    }
+  }
+  return best;
+}
+
+/** The measures titled marks are drawn at on these bands: the widest tile at which every band stands in the room. */
+function sharedScale(
+  bands: readonly CycleMapBand[],
+  follows: ReadonlyMap<string, string>,
+  room: CycleMapRoom,
+  size: CycleMapScale,
+  elastic: { least: number; most: number },
+): CycleMapMeasures {
   const least = atTileWidth(size, elastic.least);
-  const bands = cycleMapBands(sources, sketches, follows, room, least);
   // With no room of its own a block stands one tile across, its narrowest form.
   const narrowest: CycleMapRoom = { ...room, width: 0 };
   // A shelf's mark is a tile too, and one alone has to stand in the room.
@@ -918,7 +1270,7 @@ export function fitCycleMap(
     const past = room.width - cycleMapWidthOf(drawn.cols, drawn.gaps, least, thins);
     tileW = Math.min(tileW, elastic.least + Math.floor(past / (drawn.cols - thins)));
   }
-  return { bands, scale: atTileWidth(size, Math.max(CYCLE_DISC, tileW)) };
+  return atTileWidth(size, Math.max(CYCLE_DISC, tileW));
 }
 
 /** A size's measures with its tiles, and the sketches' cards with them, this wide, the gaps as they were. */
@@ -1171,7 +1523,18 @@ export function cycleMapWidthOf(cols: number, gaps: readonly number[], size: Cyc
   );
 }
 
-const yOf = (d: CycleMapMeasures, seat: CycleMapSeat): number => d.pad + seat.row * d.rowH + d.tileH / 2;
+/** How far over its row a wire held over it runs, in px: the middle of the gap between two rows. */
+const overBy = (d: CycleMapMeasures): number => (d.rowH - d.tileH) / 2;
+
+/** How far a plane's first row stands below its pad: room for a wire held over it, where one is. */
+const liftOf = (d: CycleMapMeasures, layout: CycleMapLayout): number =>
+  layout.wires.some((wire) => wire.seats.some((seat) => seat.over === true && seat.row === 0)) ? overBy(d) : 0;
+
+/** The top of a row on a plane whose first row stands `lift` below its pad. */
+const rowTop = (d: CycleMapMeasures, lift: number, row: number): number => d.pad + lift + row * d.rowH;
+
+const yOf = (d: CycleMapMeasures, lift: number, seat: CycleMapSeat): number =>
+  rowTop(d, lift, seat.row) + (seat.over === true ? -overBy(d) : d.tileH / 2);
 
 /**
  * Where the depth columns stand in pixels. A column is as wide as its span of
@@ -1235,6 +1598,7 @@ function simplify(points: readonly CycleMapPoint[]): CycleMapPoint[] {
  */
 function wirePoints(
   d: CycleMapMeasures,
+  lift: number,
   columns: Columns,
   wire: CycleMapWire,
   fromWidth: number,
@@ -1242,7 +1606,7 @@ function wirePoints(
   toBlock: BlockEnd | undefined,
 ): CycleMapPoint[] {
   return simplify(
-    wireTurns(d, columns, wire.seats, wire.lanes, (seat) => yOf(d, seat), fromWidth, fromBlock, toBlock),
+    wireTurns(d, columns, wire.seats, wire.lanes, (seat) => yOf(d, lift, seat), fromWidth, fromBlock, toBlock),
   );
 }
 
@@ -1304,8 +1668,9 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
   // frame in the first column hangs into the pad, which is wider than the
   // frame's outset at both sizes.
   const columns = columnsOf(d, layout, size);
+  const lift = liftOf(d, layout);
   const ends: BlockEnd[] = layout.blocks.map((block) => {
-    const top = d.pad + block.row * d.rowH;
+    const top = rowTop(d, lift, block.row);
     const tall = (block.down - 1) * d.rowH + d.tileH;
     return {
       frame: {
@@ -1330,14 +1695,14 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
         : { width: d.tileW, height: d.tileH };
   return {
     width: empty ? 0 : cycleMapWidthOf(layout.cols, layout.gaps, size, layout.thin.filter(Boolean).length),
-    height: empty ? 0 : d.pad * 2 + layout.rows * d.rowH - (d.rowH - d.tileH),
+    height: empty ? 0 : rowTop(d, lift, layout.rows) - (d.rowH - d.tileH) + d.pad,
     boxes: layout.nodes.map((node) => {
       const { width, height } = sizeOf(node.n);
       return {
         n: node.n,
         seal: node.n < 0,
         left: columns.left(node.col) + (node.slot ?? 0) * d.colW,
-        top: d.pad + node.row * d.rowH + (d.tileH - height) / 2,
+        top: rowTop(d, lift, node.row) + (d.tileH - height) / 2,
         width,
         height,
       };
@@ -1346,7 +1711,7 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
     strokes: layout.wires.map((wire) => {
       const fromBlock = endOf(wire.fromBlock);
       const toBlock = endOf(wire.toBlock);
-      const points = wirePoints(d, columns, wire, sizeOf(wire.from).width, fromBlock, toBlock);
+      const points = wirePoints(d, lift, columns, wire, sizeOf(wire.from).width, fromBlock, toBlock);
       return {
         from: wire.from,
         to: wire.to,
@@ -1475,13 +1840,14 @@ export function spreadCycleMap(
   if (sets.some((set) => set.some((opening) => !opens.has(opening.n)))) return null;
   const d = measuresOf(size);
   const closed = cycleMapGeometry(layout, size);
+  const lift = liftOf(d, layout);
   const routes: PlaneRoute[] = [
     {
       plane: closed,
       columns: columnsOf(d, layout, size),
       lanes: layout.wires.map((wire) => wire.lanes),
-      y: (seat) => yOf(d, seat),
-      ends: layout.blocks.map((block, i): BlockEnd => ({ frame: closed.blocks[i]!, mid: midOfBlock(d, block) })),
+      y: (seat) => yOf(d, lift, seat),
+      ends: layout.blocks.map((block, i): BlockEnd => ({ frame: closed.blocks[i]!, mid: midOfBlock(d, lift, block) })),
     },
     ...sets.map((set) => openPlane(layout, size, closed, set, width)),
   ];
@@ -1512,8 +1878,8 @@ export function spreadCycleMap(
 }
 
 /** The middle of a block's frame, where its wires meet it, on the closed plane. */
-const midOfBlock = (d: CycleMapMeasures, block: CycleMapBlock): number =>
-  d.pad + block.row * d.rowH + ((block.down - 1) * d.rowH + d.tileH) / 2;
+const midOfBlock = (d: CycleMapMeasures, lift: number, block: CycleMapBlock): number =>
+  rowTop(d, lift, block.row) + ((block.down - 1) * d.rowH + d.tileH) / 2;
 
 /** A plane laid out, and what its wires are routed by. */
 interface PlaneRoute {
@@ -1535,6 +1901,7 @@ function openPlane(
   width: number,
 ): PlaneRoute {
   const d = measuresOf(size);
+  const lift = liftOf(d, layout);
   const openingOf = new Map(openings.map((opening) => [opening.n, opening]));
   const boxAt = new Map(closed.boxes.map((box) => [box.n, box]));
   const depthCols = layout.spans.length;
@@ -1574,18 +1941,10 @@ function openPlane(
   /** A mark's own move down: in a block one stands open in, by what gained above it in its column of the grid too. */
   const markDownBy = (node: CycleMapNode): number =>
     downBy(node) + sumOf((homeOf(node)?.members ?? []).filter((other) => other.slot === node.slot && other.row < node.row));
-  const yNow = (seat: CycleMapSeat): number => yOf(d, seat) + downBy(seat);
-  const midOf = (block: CycleMapBlock): number => midOfBlock(d, block) + downBy(block);
-  const blockAt = (i: number | undefined): CycleMapBlock | undefined => (i === undefined ? undefined : layout.blocks[i]);
+  const yNow = (seat: CycleMapSeat): number => yOf(d, lift, seat) + downBy(seat);
+  const midOf = (block: CycleMapBlock): number => midOfBlock(d, lift, block) + downBy(block);
   const { gaps, lanes } = lanesFor(
-    layout.wires.map((wire) => {
-      const from = blockAt(wire.fromBlock);
-      const to = blockAt(wire.toBlock);
-      const ys = wire.seats.map(yNow);
-      if (from !== undefined) ys[0] = midOf(from);
-      if (to !== undefined) ys[ys.length - 1] = midOf(to);
-      return { from: wire.from, cols: wire.seats.map((seat) => seat.col), ys };
-    }),
+    laneRuns(layout.wires, yNow, (block) => midOf(layout.blocks[block]!)),
     depthCols,
   );
 
@@ -1720,7 +2079,7 @@ function openPlane(
   });
 
   // A held seat is as tall as a row, as it is on the closed plane.
-  const footOf = (seat: CycleMapSeat, down: number): number => d.pad * 2 + seat.row * d.rowH + d.tileH + down;
+  const footOf = (seat: CycleMapSeat, down: number): number => rowTop(d, lift, seat.row) + d.tileH + d.pad + down;
   const feet = [
     ...layout.nodes.map((node) => footOf(node, gainedBy(node) + markDownBy(node))),
     ...layout.wires.flatMap((wire) => wire.seats.slice(1, -1)).map((seat) => footOf(seat, downBy(seat))),
@@ -1795,6 +2154,102 @@ export function cycleMapBetween({ steps, closed }: CycleMapSpread, grown: readon
 }
 
 type Rect = { left: number; top: number; width: number; height: number };
+
+// ---------------------------------------------------------------------------
+// Opening an arc under its tile's row
+// ---------------------------------------------------------------------------
+
+/**
+ * How far below a row's tiles the plane parts for an opening, in px: past a
+ * block's frame, so the frame closes above it, and short of a wire held over
+ * the next row, which goes down with that row.
+ */
+export const CYCLE_MAP_UNDER_CUT = 4;
+/** Between where the plane parts and the opening's own edge, in px. The exit mark's foot ends there. */
+export const CYCLE_MAP_UNDER_ABOVE = 4;
+/** Between the opening's foot and what stands below it, in px, before the row gap's own rest. */
+export const CYCLE_MAP_UNDER_BELOW = 5;
+
+/** How much an opening moves what is below it once it is open: its own height and the room it keeps. */
+export const cycleMapUnderDepth = (height: number): number => CYCLE_MAP_UNDER_ABOVE + height + CYCLE_MAP_UNDER_BELOW;
+
+/** One arc open under its tile's row. */
+export interface CycleMapUnder {
+  /** The mark's number in the geometry. */
+  n: number;
+  /** How far it has opened, in px, up to its {@link cycleMapUnderDepth}. */
+  depth: number;
+}
+
+/** Where one opening stands on its plane: from where the plane parts, down its depth. */
+export interface CycleMapUnderPlace {
+  n: number;
+  top: number;
+  depth: number;
+  /** What joins it to its tile: from the tile's foot, under its middle, to the opening's edge. */
+  join: { left: number; top: number; height: number };
+}
+
+/** A plane or a shelf with arcs open under their rows, and where each opening stands. */
+export interface CycleMapUnderPlan {
+  /** In the order they stand down the plane: by row, and along a row by tile. */
+  places: readonly CycleMapUnderPlace[];
+  /** How much taller the plane is. */
+  gained: number;
+  /** Where something that stands at `y` on the closed plane stands now. */
+  down: (y: number) => number;
+}
+
+/**
+ * Openings across the whole width, each directly under its tile's row. What
+ * stands below that row goes down by the opening's depth, and nothing moves
+ * across or changes size, so no wire is routed again: a wire to a lower row
+ * runs on straight behind the opening and comes out at the same place across.
+ * Arcs open on one row stand one under another, in the order of their tiles.
+ */
+export function cycleMapUnder(boxes: readonly CycleMapBox[], openings: readonly CycleMapUnder[]): CycleMapUnderPlan {
+  const byN = new Map(boxes.map((box) => [box.n, box]));
+  const open = openings
+    .flatMap(({ n, depth }) => {
+      const box = byN.get(n);
+      return box === undefined ? [] : [{ n, depth, box, cut: box.top + box.height + CYCLE_MAP_UNDER_CUT }];
+    })
+    .sort((a, b) => a.cut - b.cut || a.box.left - b.box.left);
+  const down = (y: number): number => open.reduce((at, one) => (one.cut < y ? at + one.depth : at), y);
+  let above = 0;
+  const places = open.map(({ n, depth, box, cut }): CycleMapUnderPlace => {
+    const top = cut + above;
+    above += depth;
+    const foot = down(box.top) + box.height;
+    return {
+      n,
+      top,
+      depth,
+      join: { left: box.left + box.width / 2, top: foot, height: top - foot + Math.min(depth, CYCLE_MAP_UNDER_ABOVE) },
+    };
+  });
+  return { places, gained: above, down };
+}
+
+/** A rectangle whose edges go down with what they stand beside: one that a plane parts through grows. */
+export function rectUnder<T extends Rect>({ down }: CycleMapUnderPlan, rect: T): T {
+  const top = down(rect.top);
+  return { ...rect, top, height: down(rect.top + rect.height) - top };
+}
+
+/** A plane with arcs open under their rows. */
+export function cycleMapWithUnder(plane: CycleMapGeometry, plan: CycleMapUnderPlan): CycleMapGeometry {
+  return {
+    width: plane.width,
+    height: plane.height + plan.gained,
+    boxes: plane.boxes.map((box) => ({ ...box, top: plan.down(box.top) })),
+    blocks: plane.blocks.map((block) => rectUnder(plan, block)),
+    strokes: plane.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points.map(([x, y]): CycleMapPoint => [x, plan.down(y)]),
+    })),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // The wires' pen

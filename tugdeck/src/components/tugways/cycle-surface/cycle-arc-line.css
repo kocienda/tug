@@ -278,6 +278,27 @@
   font-size: var(--tug-font-size-sm);
 }
 
+/* An arc open on the card's map: the head its line would wear, its number
+   bare since the tile it is joined to stands right above, then what the line
+   would open to, on the frame's own edge. */
+.cycle-arc-opening {
+  --tugx-cycle-surface-indent: 0px;
+  --tugx-cycle-surface-number: auto;
+}
+
+.cycle-arc-opening-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+  padding-block: var(--tug-space-2xs);
+  font-size: var(--tug-font-size-sm);
+}
+
+.cycle-arc-opening .cycle-arc-open {
+  padding-block-end: var(--tug-space-2xs);
+}
+
 /* An arc's name on its row, as one run. */
 .cycle-arc-name-run {
   display: inline-flex;

@@ -61,7 +61,7 @@ import React, {
 } from "react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { multiToggled, siblingsToggled, singleToggled } from "./tug-accordion-press";
+import { multiToggled, siblingsToggled, singleToggled, type SectionOpener } from "./tug-accordion-press";
 import { cn } from "@/lib/utils";
 import { TugIconButton } from "./tug-icon-button";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
@@ -103,6 +103,8 @@ interface AccordionFocusContextValue {
    * every sibling with it on a multiple-open accordion.
    */
   pressHeader: (value: string, allSiblings: boolean) => void;
+  /** A press Radix toggles by itself is about to land on a header. */
+  notifyPress: (value: string, by: SectionOpener) => void;
 }
 
 const AccordionFocusContext = React.createContext<AccordionFocusContextValue>({
@@ -111,6 +113,7 @@ const AccordionFocusContext = React.createContext<AccordionFocusContextValue>({
   notifyCursor: () => {},
   chevron: "trailing",
   pressHeader: () => {},
+  notifyPress: () => {},
 });
 
 // ---- TugAccordion Props (discriminated union) ----
@@ -274,6 +277,14 @@ export interface TugAccordionSharedProps
    * keys do nothing here.
    */
   onMoveSection?: (value: string, direction: "up" | "down") => boolean;
+  /**
+   * The user's own press is opening this one section, by a pointer or by a
+   * key. It is said beside the `toggleSection` the press dispatches, for a
+   * host that does something more when a person opens a section. It is never
+   * said of a section closing, of an Option-press, which moves every sibling,
+   * or of a change to `value`.
+   */
+  onOpenSection?: (value: string, by: SectionOpener) => void;
 }
 
 /** TugAccordion props — discriminated union of single/multiple modes plus shared props. */
@@ -306,6 +317,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
       focusOrder = 0,
       focusPolicy,
       onMoveSection,
+      onOpenSection,
       ...rest
     } = props;
 
@@ -444,15 +456,22 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
           : (effectiveValue as string[]).includes(value),
       [props.type, effectiveValue],
     );
+    const notifyPress = useCallback(
+      (value: string, by: SectionOpener) => {
+        if (!isSectionOpen(value)) onOpenSection?.(value, by);
+      },
+      [isSectionOpen, onOpenSection],
+    );
     const toggleSection = useCallback(
-      (value: string) => {
+      (value: string, by: SectionOpener) => {
+        notifyPress(value, by);
         if (props.type === "single") {
           handleSingleValueChange(singleToggled(effectiveValue as string, value));
         } else {
           handleMultiValueChange(multiToggled(effectiveValue as string[], value));
         }
       },
-      [props.type, effectiveValue, handleSingleValueChange, handleMultiValueChange],
+      [props.type, effectiveValue, handleSingleValueChange, handleMultiValueChange, notifyPress],
     );
 
     // The sections of THIS accordion a press could open, in order — never a
@@ -483,7 +502,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
           );
           return;
         }
-        toggleSection(value);
+        toggleSection(value, "pointer");
       },
       [props.type, effectiveValue, siblingValues, handleMultiValueChange, toggleSection],
     );
@@ -533,12 +552,12 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         return el?.getAttribute("data-state") === "open" && sectionFirstFocusable(el) !== null;
       },
       // Space, and Enter on a non-descendable section: toggle expand/collapse.
-      onSelect: (element) => toggleSection(valueOf(element)),
+      onSelect: (element) => toggleSection(valueOf(element), "keyboard"),
       // Enter on an open section with content: descend into it.
       onDescend: (element) => {
         const value = valueOf(element);
         if (!isSectionOpen(value)) {
-          toggleSection(value); // expand first; the effect completes the descend
+          toggleSection(value, "keyboard"); // expand first; the effect completes the descend
         }
         pendingDescendRef.current = value;
         completeDescend(value);
@@ -619,6 +638,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
       notifyCursor,
       chevron,
       pressHeader,
+      notifyPress,
     };
 
     // Build Radix-compatible props with effectiveDisabled, our internal
@@ -765,6 +785,15 @@ export interface TugAccordionItemProps {
    */
   empty?: boolean;
   /**
+   * What the section opens is drawn by its host somewhere else, such as on a
+   * map above the accordion. The header toggles as any other does and the item
+   * says it is open, but it draws no content and no chevron, since nothing
+   * opens under it.
+   * @selector [data-elsewhere] on the item
+   * @default false
+   */
+  elsewhere?: boolean;
+  /**
    * The header's treatment. `section` draws a hairline rule above the header
    * and mutes its ink, for a section of a card that is a stack of sections.
    * @selector [data-variant="section"] on the item
@@ -781,7 +810,7 @@ export interface TugAccordionItemProps {
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
   function TugAccordionItem(
-    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, variant = "default", ...rest },
+    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, elsewhere = false, variant = "default", ...rest },
     ref,
   ) {
     // Engine wiring, when the parent accordion is engine-driven. The trigger
@@ -791,7 +820,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
     // A click parks the cursor on the header. The content is wrapped in the
     // section's own focus **mode** so its inner controls become the walk once the
     // user descends. Inert when the accordion is not in a focus group.
-    const { focusEngineActive, scopeIdFor, notifyCursor, chevron, pressHeader } = useContext(
+    const { focusEngineActive, scopeIdFor, notifyCursor, chevron, pressHeader, notifyPress } = useContext(
       AccordionFocusContext,
     );
     const triggerFocusProps = focusEngineActive
@@ -811,7 +840,10 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       if (event.altKey) {
         event.preventDefault();
         pressHeader(value, true);
+        return;
       }
+      // A key's click carries no press count.
+      notifyPress(value, event.detail > 0 ? "pointer" : "keyboard");
     };
 
     // A press on the header outside the trigger: on a live control it is the
@@ -860,6 +892,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
         {...rest}
         data-accordion-item-value={value}
         data-empty={empty ? "" : undefined}
+        data-elsewhere={elsewhere ? "" : undefined}
         data-variant={variant === "section" ? "section" : undefined}
       >
         <Accordion.Header
@@ -875,9 +908,9 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             {...(empty ? { disabled: true } : {})}
             onClick={onTriggerClick}
           >
-            {chevron === "leading" ? chevronMark : null}
+            {chevron === "leading" && !elsewhere ? chevronMark : null}
             <span className="tug-accordion-trigger-content">{trigger}</span>
-            {chevron === "trailing" ? chevronMark : null}
+            {chevron === "trailing" && !elsewhere ? chevronMark : null}
           </Accordion.Trigger>
           {trailing !== undefined ? (
             <div
@@ -887,7 +920,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
               {trailing}
             </div>
           ) : null}
-          {chevron === "end" ? (
+          {chevron === "end" && !elsewhere ? (
             <TugIconButton
               className="tug-accordion-end-chevron"
               data-slot="tug-accordion-end-chevron"
@@ -901,15 +934,17 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             />
           ) : null}
         </Accordion.Header>
-        <Accordion.Content className="tug-accordion-content">
-          {focusEngineActive ? (
-            <FocusModeContext.Provider value={scopeIdFor(value)}>
-              {content}
-            </FocusModeContext.Provider>
-          ) : (
-            content
-          )}
-        </Accordion.Content>
+        {elsewhere ? null : (
+          <Accordion.Content className="tug-accordion-content">
+            {focusEngineActive ? (
+              <FocusModeContext.Provider value={scopeIdFor(value)}>
+                {content}
+              </FocusModeContext.Provider>
+            ) : (
+              content
+            )}
+          </Accordion.Content>
+        )}
       </Accordion.Item>
     );
   },

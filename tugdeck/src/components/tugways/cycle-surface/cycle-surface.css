@@ -210,6 +210,14 @@
   padding-block-start: 4px;
 }
 
+/* On the sidebar card an arc opens in the map, and the map's cap is its
+   marks' alone. The card's own height is the one motion of a press, so the
+   cap follows at once. */
+.cycle-rail .cycle-surface-map {
+  max-block-size: calc(320px + var(--tugx-cycle-map-under, 0px));
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cycle-surface-map {
     transition: none;

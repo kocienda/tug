@@ -119,6 +119,7 @@ import {
   type PlaceRuns,
 } from "./deck-store-selectors";
 import { resolveCloseSuccessor } from "./lib/close-successor";
+import { panesRaisedBeneath } from "./lib/raise-beneath";
 import { FocusTrail, type FocusTrailDirection } from "./lib/focus-trail";
 import { fitHeights, fitOneMemberShares, railNaturalOf } from "./lib/rail-fit";
 import { sidebarWidthStore } from "./lib/sidebar-width-store";
@@ -836,6 +837,14 @@ function shouldRestoreInTestMode(): boolean {
   return typeof window !== "undefined" && window.__tugRestoreInTestMode === true;
 }
 
+/** How {@link DeckManager.bringCard} brings a card to the user. */
+export interface BroughtCard {
+  /** Hand it the keyboard. Without, the keyboard stays where it is. */
+  focus: boolean;
+  /** Stand it in bullseye, in place of whatever stands there. */
+  bullseye: boolean;
+}
+
 export class DeckManager implements IDeckManagerStore {
   private container: HTMLElement;
 
@@ -1409,8 +1418,18 @@ export class DeckManager implements IDeckManagerStore {
    * rebuild WERE the switch's cost, and paying it for a workspace that is
    * only being looked away from buys nothing. What stays behind is this
    * record-writing, which persistence and the Workspaces card read.
+   *
+   * `bring` names a card of the arriving workspace the switch is made for: it
+   * stands brought forward ({@link bringCard}) in the swap's own commit, so
+   * the workspace is never seen arranged some other way first. With its
+   * `focus` the keyboard lands on it, in place of the remembered card; without,
+   * it stays on the rail card that holds it now.
    */
-  public activateSpace = (spaceId: string, hostCut?: number): void => {
+  public activateSpace = (
+    spaceId: string,
+    hostCut?: number,
+    bring?: { cardId: string } & BroughtCard,
+  ): void => {
     // (1) Already there. A host cut onto it is answered all the same: the
     // host holds its serial outstanding until the shell echoes it.
     if (spaceId === this.spacesStore.activeSpaceId) {
@@ -1480,7 +1499,12 @@ export class DeckManager implements IDeckManagerStore {
     // (4) Where focus lands in this workspace: where the user left it,
     // falling back to the active pane's card. A space that names a card no
     // longer in its deck gets the fallback rather than nothing.
-    const remembered = incoming.focusedCardId;
+    const remembered =
+      bring === undefined
+        ? incoming.focusedCardId
+        : bring.focus
+          ? bring.cardId
+          : (this.getFirstResponderCardId() ?? undefined);
     const focus =
       remembered !== undefined &&
       incomingDeck.cards.some((c) => c.id === remembered)
@@ -1527,6 +1551,7 @@ export class DeckManager implements IDeckManagerStore {
         // Focus is raised here, after the activation, so the focused-card
         // pointer it persists is written to the arriving workspace's record.
         if (focusInSwap && focus !== null) this._raiseFirstResponder(focus, true);
+        if (bring !== undefined) this._bringForward(bring.cardId, bring);
         // The theme changes in this commit, with the cut ([L06]: a stylesheet
         // flip, no React state in the way). Every workspace's theme is
         // loaded ahead of use, so the flip is synchronous and the first frame
@@ -1625,7 +1650,8 @@ export class DeckManager implements IDeckManagerStore {
       this._noteActivation(focus);
       // An arrival: the workspace's remembered card, which the reader did
       // not pick just now. Provisional on the trail until they stay or choose.
-      this._noteLanding(focus, outgoing.focusedCardId ?? null, true);
+      // One the switch was made for was picked, and is not provisional.
+      this._noteLanding(focus, outgoing.focusedCardId ?? null, bring === undefined);
       this.cardLifecycle.setResponderChainKey(focus);
     } else if (focus !== null) {
       this.activateCard(focus);
@@ -2307,8 +2333,8 @@ export class DeckManager implements IDeckManagerStore {
   }
 
   /**
-   * Release bullseye when the first responder leaves the pane holding it —
-   * the focus-shaped exit door, made durable.
+   * Release bullseye when the first responder leaves the pane holding it for
+   * anything but a sidebar card — the focus-shaped exit door, made durable.
    *
    * The read accessor already derives bullseye away the moment focus moves,
    * so the posture *looks* correct without this. What it does not do on its
@@ -2321,8 +2347,8 @@ export class DeckManager implements IDeckManagerStore {
    *
    * ONE site, called from `_flipFirstResponder` — the single entry point for
    * first-responder transitions — so this covers the click, the ⌘R picker,
-   * the depth and lateral rings, every sidebar chord, the canvas-background
-   * deselect, and any focus path added later, at no per-path cost. That is
+   * the depth and lateral rings, the canvas-background deselect, and any
+   * focus path added later, at no per-path cost. That is
    * the property the derived accessor was reaching for; the accessor stays
    * as the guard that makes a stale id unreadable in the window before the
    * flip commits, and for hand-built states that never flip at all.
@@ -2334,14 +2360,30 @@ export class DeckManager implements IDeckManagerStore {
    * can make this answer conservatively; erring toward clearing is the safe
    * direction, and the accessor catches the other one.
    *
+   * A sidebar card taking focus keeps the posture: the rails stay standing
+   * through bullseye, so using one is not leaving the card in the center. It
+   * keeps only a posture that STANDS, though. A raw id the accessor already
+   * reads as ended would otherwise come back the moment a rail was focused.
+   * `arrivingComponentId` names the incoming card's component when the commit
+   * is what puts the card on the deck, so it is not there to be looked up.
+   *
    * Folded into the state the commit is about to replace and notify, exactly
    * as {@link _clearBullseyeFor} is — no extra `notify()`, no `scheduleSave()`.
    */
-  private _clearBullseyeOnFocusFlip(newFR: string | null): void {
+  private _clearBullseyeOnFocusFlip(newFR: string | null, arrivingComponentId?: string): void {
     const paneId = this.deckState.bullseyePaneId;
     if (paneId === undefined) return;
     const pane = this.deckState.panes.find((p) => p.id === paneId);
     if (pane !== undefined && newFR !== null && pane.cardIds.includes(newFR)) {
+      return;
+    }
+    const componentId =
+      arrivingComponentId ?? this.deckState.cards.find((c) => c.id === newFR)?.componentId;
+    if (
+      componentId !== undefined &&
+      isSidebarCard(componentId) &&
+      this.getBullseyePaneId() !== null
+    ) {
       return;
     }
     this.deckState = { ...this.deckState, bullseyePaneId: undefined };
@@ -4877,6 +4919,7 @@ export class DeckManager implements IDeckManagerStore {
         this.putFocusedCardIdGuarded(cardId);
       },
       "showSidebarPane",
+      componentId,
     );
     if (quiet !== null) this._watchArrival(paneId, cardId, quiet, { needsReport: false });
 
@@ -5196,6 +5239,9 @@ export class DeckManager implements IDeckManagerStore {
     // strip closing still re-sums it, and the survivor is owed the same
     // answer either way.
     const revealPaneId = this.deckState.activePaneId;
+    // A bullseyed pane can close while a sidebar card holds the keyboard, and
+    // then no focus flip ran to end the posture.
+    this._clearBullseyeFor(paneId);
     this.deckState = {
       ...this.deckState,
       cards: this.deckState.cards.filter((c) => !cardIdSet.has(c.id)),
@@ -5249,6 +5295,7 @@ export class DeckManager implements IDeckManagerStore {
     newFR: string | null,
     commit: () => void,
     trigger: string,
+    arrivingComponentId?: string,
   ): void {
     const oldFR = this.getFirstResponderCardId();
     if (newFR !== null) {
@@ -5272,7 +5319,7 @@ export class DeckManager implements IDeckManagerStore {
     }
     if (oldFR !== null) this.cardLifecycle.notifyCardWillDeactivate(oldFR);
     if (newFR !== null) this.cardLifecycle.notifyCardWillActivate(newFR);
-    this._clearBullseyeOnFocusFlip(newFR);
+    this._clearBullseyeOnFocusFlip(newFR, arrivingComponentId);
     perfMark("tug:flip-will-end");
     commit();
     perfMark("tug:flip-commit-end");
@@ -5324,6 +5371,52 @@ export class DeckManager implements IDeckManagerStore {
     if (!this._raiseFirstResponder(newFR, reveal)) return;
     this.notify("_commitStandardFirstResponderFlip");
     this.scheduleSave();
+  }
+
+  /**
+   * Bring `cardId` to the user in one commit. Its pane is raised, and with
+   * `bullseye` it takes the center, so the card that stood there goes back to
+   * its place in the same motion. With `focus` it becomes the first responder;
+   * without, the keyboard stays where it is and the pane comes forward just
+   * beneath the one holding it.
+   *
+   * The posture is written beside the raise rather than by a toggle after it,
+   * because a raise of another content card ends a bullseye ([D131]), and
+   * ending it and then taking it again would be two motions.
+   */
+  bringCard(cardId: string, how: BroughtCard): void {
+    const commit = (): void => {
+      if (!this._bringForward(cardId, how)) return;
+      this.notify("bringCard");
+      this.scheduleSave();
+    };
+    if (!how.focus) {
+      commit();
+      return;
+    }
+    this._flipFirstResponder(cardId, commit, "bringCard");
+    this.cardLifecycle.setResponderChainKey(cardId);
+  }
+
+  /** The state half of {@link bringCard}, with no notify. Returns whether the deck changed. */
+  private _bringForward(cardId: string, how: BroughtCard): boolean {
+    const before = this.deckState;
+    const pane = before.panes.find((p) => p.cardIds.includes(cardId));
+    if (pane === undefined) return false;
+    // Before the raise, which slides no strip to a pane standing in bullseye.
+    if (how.bullseye && before.bullseyePaneId !== pane.id) {
+      this.deckState = { ...before, bullseyePaneId: pane.id };
+    }
+    if (how.focus) {
+      this._raiseFirstResponder(cardId, true);
+    } else {
+      const panes = panesRaisedBeneath(before.panes, cardId, before.activePaneId);
+      const reveal = this._revealTerms(pane.id, panes);
+      if (panes !== before.panes || Object.keys(reveal).length > 0) {
+        this.deckState = { ...this.deckState, panes, ...reveal };
+      }
+    }
+    return this.deckState !== before;
   }
 
   /**

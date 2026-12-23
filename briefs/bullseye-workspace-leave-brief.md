@@ -39,6 +39,8 @@ The un-bullseye has no reason to play at all. The workspace being left is about 
 
 **[B05] Group headers, the empty "None" row, and drag-to-reorder keep today's behaviour.** Their presses switch nothing, so moving focus into the rail and ending bullseye on the press is still the honest answer there. Keyboard activation (Enter on a row) is unaffected: focus is already in the rail by then, and that earlier departure legitimately ended bullseye.
 
+*Reversed in part, 2026-12-23, by [B15] of `briefs/cycles-sidebar-switcher-brief.md`:* moving focus into the rail no longer ends bullseye, by a press or by the keyboard. Group headers, the empty "None" row and drag-to-reorder still switch nothing and still take focus into the rail, and the card in the center now stays there while they do. Enter on a row ends bullseye when it brings another card forward, not when focus reached the rail. [B01] to [B04] stand: a row that fronts a card still claims no focus on the press, and leaving for another card or workspace still ends bullseye.
+
 **[B06] The regression is pinned by an app-test.** Bullseye a card, click a Workspaces row for a card in another workspace, and assert that no `settle-arm` record with `landing: "cross"` and a positive pane count appears in `deckTrace` between the pointer-down and the `"cut"` arm. A second case does the same for a row in the same workspace and asserts a single settle.
 
 ---

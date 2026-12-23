@@ -163,10 +163,21 @@ describe("_clearBullseyeFor is called from every geometry-writing path", () => {
     expect(body).toContain("this.movePane(");
   });
 
-  test("there are exactly six honoring call sites", () => {
-    // Pinned so a seventh site cannot arrive without this file being updated
+  test("_closePane clears — a sidebar card may hold the focus while the bullseyed pane closes", () => {
+    // Closing the pane that holds the first responder ends the posture through
+    // the focus flip. From a sidebar card no flip runs, and without this clear
+    // the raw id would name a pane the deck no longer has.
+    const body = stripComments(bodyOf("  _closePane("));
+    expect(body).toContain("this._clearBullseyeFor(paneId)");
+    expect(body.indexOf("this._clearBullseyeFor(paneId)")).toBeLessThan(
+      body.indexOf("panes: remaining"),
+    );
+  });
+
+  test("there are exactly seven honoring call sites", () => {
+    // Pinned so an eighth site cannot arrive without this file being updated
     // to say which path it is and why it needs its own clear.
-    // Three in the manager, two in `layout-imposition.ts`, one in `fold.ts` —
+    // Four in the manager, two in `layout-imposition.ts`, one in `fold.ts` —
     // the manager's `deps` wiring is the forwarder, not a site, and is
     // subtracted.
     const managerCalls = stripComments(SRC).match(/this\._clearBullseyeFor\(/g) ?? [];
@@ -178,16 +189,17 @@ describe("_clearBullseyeFor is called from every geometry-writing path", () => {
     expect(forwarders.length).toBe(1);
     expect(
       managerCalls.length - forwarders.length + moduleCalls.length + foldCalls.length,
-    ).toBe(6);
+    ).toBe(7);
   });
 });
 
 describe("the focus-shaped exit clears from the one flip funnel", () => {
   // The other half of the rule, and a different shape: geometry writes are
   // many sites honoring one helper, while every focus move — the click, the
-  // ⌘R picker, the depth and lateral rings, the sidebar chords, the
-  // canvas-background deselect — funnels through `_flipFirstResponder`. One
-  // call there covers all of them and every path added later.
+  // ⌘R picker, the depth and lateral rings, the canvas-background deselect —
+  // funnels through `_flipFirstResponder`. One call there covers all of them
+  // and every path added later. A sidebar card taking the focus runs through
+  // it too and keeps the posture, because the rails stay standing through it.
   //
   // The derived accessor makes a stale id UNREADABLE; this makes it GONE.
   // Both are needed: without the clear, focusing away and back resurrects a
@@ -195,13 +207,13 @@ describe("the focus-shaped exit clears from the one flip funnel", () => {
   // exit door caught.
   test("_flipFirstResponder clears before the commit it wraps", () => {
     const body = stripComments(bodyOf("  private _flipFirstResponder("));
-    expect(body).toContain("this._clearBullseyeOnFocusFlip(newFR)");
+    expect(body).toContain("this._clearBullseyeOnFocusFlip(newFR, arrivingComponentId)");
     // Before the `commit()` it wraps, so the clear rides the state
     // replacement that commit is about to notify rather than needing a
     // second notify of its own. `lastIndexOf` because the same-bit branch
     // returns through a `commit()` of its own earlier in the function — that
     // branch is a no-op flip and has nothing to clear.
-    expect(body.indexOf("this._clearBullseyeOnFocusFlip(newFR)")).toBeLessThan(
+    expect(body.indexOf("this._clearBullseyeOnFocusFlip(newFR, arrivingComponentId)")).toBeLessThan(
       body.lastIndexOf("commit();"),
     );
   });
@@ -210,6 +222,21 @@ describe("the focus-shaped exit clears from the one flip funnel", () => {
     const calls =
       stripComments(SRC).match(/this\._clearBullseyeOnFocusFlip\(/g) ?? [];
     expect(calls.length).toBe(1);
+  });
+
+  test("a sidebar card keeps only a posture that stands", () => {
+    // Read before the flip commits, through the accessor: a raw id focus has
+    // already ended must be cleared by a rail's focus, not revived by it.
+    const body = stripComments(bodyOf("  private _clearBullseyeOnFocusFlip("));
+    expect(body).toContain("isSidebarCard(componentId)");
+    expect(body).toContain("this.getBullseyePaneId() !== null");
+  });
+
+  test("a sidebar card opened during bullseye says what it is", () => {
+    // The card is put on the deck by the commit the clear runs ahead of, so
+    // the clear cannot look its component up.
+    const body = stripComments(bodyOf("  private _createSidebarPane("));
+    expect(body).toMatch(/"showSidebarPane",\s*componentId,\s*\)/);
   });
 });
 

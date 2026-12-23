@@ -115,6 +115,7 @@ import { overlayBulletinInsets, overlayMarginCaps } from "@/bus/declarations/ove
 import { getJotsStore } from "@/lib/jots-store";
 import { jotsNewJot } from "@/bus/declarations/verbs";
 import {
+  bullseyeCommandPaneIdOf,
   bullseyePaneIdOf,
   slotDrawsSplit,
   deckSlotsOf,
@@ -2824,17 +2825,15 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       // than reaching the store itself — the shape SET_PANE_WIDTH →
       // SET_CARD_WIDTH already has, and what lets the title bar's target
       // button, this chord, and View ▸ Bullseye land on one path.
+      // From a sidebar card it means the card in the center, and takes that
+      // one out (`bullseyeCommandPaneIdOf`).
       // Silent returns throughout, matching the width handler: a chord on a
-      // deselected deck should do nothing, not warn and not beep. A rail is
-      // no longer among the returns — it takes the posture like any other
-      // pane, with its place on the edge reserved while it holds it.
+      // deselected deck, or in a sidebar card with nothing in the center,
+      // should do nothing, not warn and not beep.
       [TUG_ACTIONS.TOGGLE_BULLSEYE]: (_event: ActionEvent) => {
-        const deck = store.getSnapshot();
-        const cardId = store.getFirstResponderCardId();
-        if (cardId === null) return;
-        const pane = deck.panes.find((p) => p.cardIds.includes(cardId));
-        if (!pane) return;
-        dispatchCommand(TUG_ACTIONS.SET_BULLSEYE, { paneId: pane.id });
+        const paneId = bullseyeCommandPaneIdOf(store.getSnapshot());
+        if (paneId === null) return;
+        dispatchCommand(TUG_ACTIONS.SET_BULLSEYE, { paneId });
       },
       // ⌃⌘Y, View ▸ Fold Card, and the Session card's Z2 control ([B05]).
       // The fold is the key card's pane's, and the canvas answers it for the

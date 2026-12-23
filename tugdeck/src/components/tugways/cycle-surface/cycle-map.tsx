@@ -5,8 +5,10 @@
  * Each tile is the entry's compact callsign (`TugCallsign` with
  * `form="compact"`): the entry's number in a circle of the lane's hue,
  * `CYCLE_DISC` across at both sizes, as a seal is. What the entry
- * is doing stands as a badge on the circle's rim: a running arc's pulsing
- * dot, a joined arc's check, a ready arc's play mark. Waiting, dropped and
+ * is doing stands as a badge on the circle's rim: a running arc's session's
+ * live dot, or a "!" in the caution tone while that session waits for the
+ * user's answer; a joined arc's check, a ready arc's play mark. Waiting,
+ * dropped and
  * unbriefed entries wear no badge; the circle's muted ink and its dashed or
  * dotted edge say them. A chosen tile's circle is washed in its own hue.
  *
@@ -18,7 +20,8 @@
  * The map is presentational. A host gives it each entry's number, waits,
  * sketches, state and sentence, and each sketch's letter and want; the map
  * lays them out with `layoutCycleMap`, sizes them with `cycleMapGeometry`,
- * and draws. It derives no state, and the one store it reads is the lazy
+ * and draws. It derives no state, and it reads two stores: a running tile's
+ * session's phase, for its badge, and the lazy
  * graphics engine, whose diagram pen draws the wires: until the engine has
  * loaded the map draws its marks alone. A wire is met when the tile it
  * leaves has joined, and wears the success tone. One still waited on is
@@ -84,6 +87,12 @@
  *     while a mark is open, since folding again would move marks nobody
  *     pressed.
  *
+ *   - **Opened under a row.** With `opening="under"` what a tile opens stands
+ *     across the map's whole width directly under the tile's row, joined to
+ *     the tile, and what is below slides down (`cycleMapUnder`). Every mark
+ *     keeps its seat, its width and its face, and a wire to a lower row passes
+ *     behind the opening.
+ *
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
  * Selection is the host's: the map reports a press on a tile or seal, with
@@ -111,14 +120,15 @@
  * tooltip stay the tile's.
  *
  * Laws: [L02] the engine's arrival reaches the map through the gesture
- *       scope's `useSyncExternalStore`; [L06] hover lights wires by writing
+ *       scope's `useSyncExternalStore`, and a session's phase through
+ *       `useSessionPhase`; [L06] hover lights wires by writing
  *       `data-hot` on the DOM, never through React state, the hover's copy is
  *       placed and shown by DOM writes alone, and a wire into
  *       a block is lit by any of its
  *       tiles; state, size, selection, hue and dot are `data-*` the CSS
  *       paints; [L19] component authoring guide; [L20] composes
- *       `TugCallsign`, `TugTooltip` and `TugProgressIndicator` through
- *       their props alone, and owns
+ *       `TugCallsign`, `TugTooltip`, `TugSessionPhaseDot` and
+ *       `TugProgressIndicator` through their props alone, and owns
  *       `--tugx-cycle-map-*`; [L24] the room a folded band has is
  *       local data, held in `useState`, set from the host's measured width,
  *       and handed to each band's layout
@@ -130,6 +140,8 @@ import "./cycle-map.css";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { openerOf, useFollowMark } from "@/components/tugways/cycle-surface/cycle-follow";
+import type { SectionOpener } from "@/components/tugways/tug-accordion-press";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { Check, CornerDownRight, CornerRightDown, Play } from "lucide-react";
 
@@ -162,6 +174,9 @@ import {
   measuresOf,
   cycleMapBetween,
   cycleMapShelfBetween,
+  cycleMapUnder,
+  cycleMapWithUnder,
+  rectUnder,
   spreadCycleMap,
   spreadCycleMapShelf,
   sealCycleMap,
@@ -178,17 +193,24 @@ import {
   CYCLE_MAP_DISC_INSET,
   CYCLE_MAP_WORDS_INSET,
   CycleMapOpened,
+  CycleMapUnderOpening,
   cycleMapNarrowed,
   wordsShownAt,
   useCycleMapMotion,
   usePlaneOpening,
+  usePlaneUnder,
   type CycleMapMotion,
   type CycleMapNarrowed,
   type CycleMapOpen,
   type PlaneOpening,
 } from "./cycle-map-opening";
 import { TugProgressIndicator } from "../tug-progress-indicator";
-import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
+import { TugSessionPhaseDot } from "../tug-session-phase-dot";
+import {
+  sessionSessionPhaseVisual,
+  type SessionPhaseKey,
+} from "@/lib/code-session-store/session-phase-visual";
+import { useSessionPhase } from "@/lib/code-session-store/use-session-phase";
 import { useFocusable } from "../use-focusable";
 import { TugTooltip } from "../tug-tooltip";
 import { TugSeal } from "../tug-seal";
@@ -226,6 +248,8 @@ export interface CycleMapTile {
   arc?: string;
   /** The callsign of the session bound to that arc, when one is: the copy's `session`. */
   session?: string;
+  /** That session's id: a running tile's badge is its live dot, or its "!" while it waits. */
+  sessionId?: string;
 }
 
 /** One sketch the cycle came from. */
@@ -295,10 +319,10 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   chosen: ReadonlySet<string>;
   /**
-   * A press on a tile or a seal; `shift` is whether Shift was held, and `el`
-   * is the tile or seal pressed.
+   * A press on a tile or a seal; `shift` is whether Shift was held, `el` is
+   * the tile or seal pressed, and `by` is whether a pointer or a key pressed it.
    */
-  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  onPress: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** A press on the map's ground. */
   onClear: () => void;
   /**
@@ -307,6 +331,13 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    * @selector .cycle-map-tile[data-open] | .cycle-map-seal[data-open]
    */
   open?: readonly CycleMapOpen[];
+  /**
+   * How a mark opens in place. `beside` grows the mark's own frame and draws
+   * the marks beside it in; `under` stands what opens across the map's whole
+   * width under the mark's row, and leaves every mark as it is.
+   * @default "beside"
+   */
+  opening?: "beside" | "under";
   /**
    * A press on the port of the entry with this key, on a map whose marks open:
    * show that entry opened, with `shift` beside the others. Absent, the press
@@ -411,6 +442,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     onPress,
     onClear,
     open,
+    opening = "beside",
     onGoTo,
     onCrowded,
     focus,
@@ -439,6 +471,20 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const [room, setRoom] = useState<CycleMapRoom | null>(null);
   const motion = useCycleMapMotion(rootRef, open ?? NONE_OPEN, !wrap || room !== null);
   const opens = open !== undefined;
+  // Only a mark that grows where it stands needs room kept for it in its band.
+  const beside = opens && opening === "beside";
+  // How much taller each plane stands for the arcs open under its rows, summed
+  // on the root for a host that caps the map's height.
+  const gains = useRef(new Map<HTMLElement, number>()).current;
+  const gained = (plane: HTMLElement, by: number): void => {
+    gains.set(plane, by);
+    let all = 0;
+    for (const [el, one] of gains) {
+      if (el.isConnected) all += one;
+      else gains.delete(el);
+    }
+    rootRef.current?.style.setProperty("--tugx-cycle-map-under", `${all}px`);
+  };
   // Opening a mark changes no width, so the map keeps its bands and shelves
   // through it. It is cut again only when its host is resized.
   useLayoutEffect(() => {
@@ -447,7 +493,10 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     if (el === null || !wrap) return;
     const fit = (): void => {
       if (el.clientWidth < CYCLE_DISC) return;
-      const next = cycleMapRoom(el.clientWidth, asked, opens);
+      // What an arc opens under its row is as wide as the map, where the room
+      // is whole columns.
+      el.style.setProperty("--tugx-cycle-map-across", `${el.clientWidth}px`);
+      const next = cycleMapRoom(el.clientWidth, asked, beside);
       setRoom((held) => (held !== null && held.width === next.width && held.opens === next.opens ? held : next));
     };
     let unmeasured = el.clientWidth < CYCLE_DISC;
@@ -461,7 +510,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [wrap, asked, opens]);
+  }, [wrap, asked, beside]);
 
   // What each sketch follows, read once for the whole cycle. Every band draws
   // its links from this, never from the sketches that happen to be on it.
@@ -564,14 +613,14 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // A press on a reference is a press on the mark it stands for, an entry's
   // tile or a sketch's seal, on whichever band that stands, and brings it into
   // view. A reference carries no key of its own, so the key finds the mark.
-  const pressReference = (key: string, shift: boolean, el: HTMLElement): void => {
+  const pressReference = (key: string, shift: boolean, el: HTMLElement, by: SectionOpener): void => {
     if (onGoTo !== undefined) {
       onGoTo(key, shift);
       return;
     }
     const mark = rootRef.current?.querySelector<HTMLElement>(`[data-mark][data-key="${key}"]`) ?? null;
     mark?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    onPress(key, shift, mark ?? el);
+    onPress(key, shift, mark ?? el, by);
   };
 
   // The hover's copy. Every tile's copy is drawn once, hidden, on the
@@ -599,13 +648,14 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   };
 
   // A render may move the covered tile, or redraw it: the copy follows it.
-  useLayoutEffect(() => {
+  const recover = (): void => {
     const was = tileCopy.covered();
     if (was === null) return;
     const key = was.dataset.key;
     reveal(null);
     reveal(rootRef.current?.querySelector<HTMLElement>(`.cycle-map-tile[data-key="${key}"]`) ?? null);
-  });
+  };
+  useLayoutEffect(recover);
 
   return (
     <div
@@ -650,8 +700,10 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           onPressReference={pressReference}
           onPoint={point}
           open={open}
+          opening={opening}
           motion={motion}
           onCrowded={onCrowded}
+          onGained={gained}
         />
       ))}
       {(shelves ?? []).map((shelf, i) => (
@@ -668,8 +720,10 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           face={face}
           onPress={onPress}
           open={open}
+          opening={opening}
           motion={motion}
           onCrowded={onCrowded}
+          onGained={gained}
         />
       ))}
       {createPortal(
@@ -677,6 +731,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           {(titled ? [] : tiles).map((tile) => (
             <div key={tile.n} className="cycle-map-copy" data-key={entryKey(tile.n)}>
               <TileCallsign tile={tile} face={face} chosen={chosen.has(entryKey(tile.n))} copy />
+              <CopyBadgeWatch tile={tile} onChange={recover} />
             </div>
           ))}
         </div>,
@@ -709,8 +764,10 @@ function CycleMapPlane({
   onPressReference,
   onPoint,
   open,
+  opening,
   motion,
   onCrowded,
+  onGained,
   plane,
   stops,
 }: {
@@ -741,15 +798,18 @@ function CycleMapPlane({
   barsOf: ReadonlyMap<number, readonly number[]>;
   /** The cycle's emblem and its tint, which every tile's callsign wears. */
   face: TileLook;
-  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  onPress: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** A press on a reference to the mark with this key. */
-  onPressReference: (key: string, shift: boolean, el: HTMLElement) => void;
+  onPressReference: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** The tile the pointer is on, a port's own number for a port, or null once it leaves. */
   onPoint: (n: number | null) => void;
   /** The map's opened marks, on this plane or not; undefined on a map whose marks do not open. */
   open: readonly CycleMapOpen[] | undefined;
+  opening: "beside" | "under";
   motion: CycleMapMotion;
   onCrowded: CycleMapProps["onCrowded"];
+  /** How much taller a plane stands for the arcs open under its rows. */
+  onGained: (plane: HTMLElement, gained: number) => void;
 }): React.ReactElement {
   const { layout, letters } = useMemo(() => {
     const sealed = sealCycleMap(
@@ -822,6 +882,26 @@ function CycleMapPlane({
       };
     },
   });
+  usePlaneUnder(planeRef, motion, {
+    numberOf: (key) => openable.get(key)?.n,
+    onGained,
+    placesOf: (openings) => {
+      const plan = cycleMapUnder(geometry.boxes, openings);
+      const now = cycleMapWithUnder(geometry, plan);
+      return {
+        plan,
+        plane: {
+          width: now.width,
+          height: now.height,
+          boxes: now.boxes,
+          frames: now.blocks,
+          wires: engine === null ? drawn : drawCycleMapWires((source) => engine.map_wires(source), now.strokes, scale),
+          narrowed: null,
+        },
+      };
+    },
+  });
+  const under = opening === "under";
   const openHere = openOn(open, openable);
   /** A mark's exit, when a later band refers to it: an entry's in its tint, a sketch's in its want's colour. */
   const exitOf = (box: CycleMapBox): React.ReactElement | null => {
@@ -883,7 +963,8 @@ function CycleMapPlane({
           );
         })}
       </svg>
-      {[...openHere].map(([box, one]) => (
+      {under ? <UnderOpenings open={openHere} pad={measuresOf(scale).pad} /> : null}
+      {(under ? [] : [...openHere]).map(([box, one]) => (
         <CycleMapOpened
           key={one.key}
           open={one}
@@ -902,7 +983,7 @@ function CycleMapPlane({
         />
       ))}
       {geometry.boxes.map((box) => {
-        const isOpen = openHere.has(box);
+        const isOpen = !under && openHere.has(box);
         const place = placeOf(box, isOpen, face.titled);
         // The mark's stop in the host's walk, when the host seats the map.
         const stopOf = (key: string): { id: string; order: number } | undefined =>
@@ -923,7 +1004,7 @@ function CycleMapPlane({
                 hue={seriesOf(sketch?.hue)}
                 place={place}
                 mark={box.n}
-                onPress={(shift, el) => onPressReference(key, shift, el)}
+                onPress={(shift, el, by) => onPressReference(key, shift, el, by)}
               />
             );
           }
@@ -941,13 +1022,13 @@ function CycleMapPlane({
                 data-chosen={chosen.has(key) || undefined}
                 data-mark={box.n}
                 data-open={isOpen || undefined}
-                aria-expanded={open === undefined ? undefined : isOpen}
+                aria-expanded={open === undefined || under ? undefined : isOpen}
                 data-tug-focusable={stop?.id}
                 // A focus stop: a click places the key view here, as it always did.
                 stealsFocusOnClick
                 aria-label={face.titled ? name : `Sketch ${letter}`}
                 style={place}
-                onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
+                onClick={(e) => onPress(key, e.shiftKey, e.currentTarget, openerOf(e))}
               >
                 {face.titled ? (
                   <>
@@ -974,7 +1055,9 @@ function CycleMapPlane({
               tint={tints.get(n)}
               place={place}
               mark={box.n}
-              onPress={(shift, el) => onPressReference(entryKey(n), shift, el)}
+              onPress={(shift, el, by) => onPressReference(entryKey(n), shift, el, by)}
+              {...(byN.get(n)?.sessionId !== undefined ? { session: byN.get(n)!.sessionId! } : {})}
+              shown={chosen.has(entryKey(n))}
               onPoint={(on) => onPoint(on ? box.n : null)}
             />
           );
@@ -986,7 +1069,8 @@ function CycleMapPlane({
             tile={tile}
             place={place}
             across={box.width}
-            open={open === undefined ? undefined : isOpen}
+            open={isOpen}
+            expanded={open === undefined ? undefined : openHere.has(box)}
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
             exit={isOpen ? null : exitOf(box)}
@@ -1021,8 +1105,10 @@ function CycleMapShelfPlane({
   face,
   onPress,
   open,
+  opening,
   motion,
   onCrowded,
+  onGained,
   plane,
   stops,
 }: {
@@ -1037,11 +1123,14 @@ function CycleMapShelfPlane({
   chosen: ReadonlySet<string>;
   barsOf: ReadonlyMap<number, readonly number[]>;
   face: TileLook;
-  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  onPress: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** The map's opened marks, on this shelf or not; undefined on a map whose marks do not open. */
   open: readonly CycleMapOpen[] | undefined;
+  opening: "beside" | "under";
   motion: CycleMapMotion;
   onCrowded: CycleMapProps["onCrowded"];
+  /** How much taller a plane stands for the arcs open under its rows. */
+  onGained: (plane: HTMLElement, gained: number) => void;
 }): React.ReactElement {
   const geometry = useMemo(
     () => cycleMapShelfGeometry(tiles.map((t) => t.n), room, scale),
@@ -1072,6 +1161,25 @@ function CycleMapShelfPlane({
       };
     },
   });
+  usePlaneUnder(shelfRef, motion, {
+    numberOf: (key) => openable.get(key)?.n,
+    onGained,
+    placesOf: (openings) => {
+      const plan = cycleMapUnder(geometry.boxes, openings);
+      return {
+        plan,
+        plane: {
+          width: geometry.width,
+          height: geometry.height + plan.gained,
+          boxes: geometry.boxes.map((box) => ({ ...box, top: plan.down(box.top) })),
+          frames: [rectUnder(plan, geometry.frame)],
+          wires: null,
+          narrowed: null,
+        },
+      };
+    },
+  });
+  const under = opening === "under";
   const openHere = openOn(open, openable);
   return (
     <div
@@ -1090,7 +1198,8 @@ function CycleMapShelfPlane({
         aria-hidden
         style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
       />
-      {[...openHere].map(([box, one]) => (
+      {under ? <UnderOpenings open={openHere} pad={measuresOf(scale).pad} /> : null}
+      {(under ? [] : [...openHere]).map(([box, one]) => (
         <CycleMapOpened
           key={one.key}
           open={one}
@@ -1101,7 +1210,7 @@ function CycleMapShelfPlane({
         />
       ))}
       {geometry.boxes.map((box) => {
-        const isOpen = openHere.has(box);
+        const isOpen = !under && openHere.has(box);
         const tile = byN.get(box.n)!;
         const key = entryKey(tile.n);
         return (
@@ -1110,7 +1219,8 @@ function CycleMapShelfPlane({
             tile={tile}
             place={placeOf(box, isOpen, face.titled)}
             across={box.width}
-            open={open === undefined ? undefined : isOpen}
+            open={isOpen}
+            expanded={open === undefined ? undefined : openHere.has(box)}
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
             face={face}
@@ -1125,6 +1235,30 @@ function CycleMapShelfPlane({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * The arcs open under a plane's rows, from the map's one left edge to its
+ * host's right one. Every join is drawn before any opening, so one that passes
+ * an opening on its way to its own runs behind it.
+ */
+function UnderOpenings({
+  open,
+  pad,
+}: {
+  open: ReadonlyMap<CycleMapBox, CycleMapOpen>;
+  pad: number;
+}): React.ReactElement {
+  return (
+    <>
+      {[...open].map(([box, one]) => (
+        <span key={`join ${one.key}`} className="cycle-map-under-join" data-join={box.n} aria-hidden />
+      ))}
+      {[...open].map(([, one]) => (
+        <CycleMapUnderOpening key={one.key} open={one} left={pad} />
+      ))}
+    </>
   );
 }
 
@@ -1207,6 +1341,7 @@ function MapTile({
   place,
   across,
   open,
+  expanded,
   chosen,
   bars,
   exit = null,
@@ -1220,8 +1355,10 @@ function MapTile({
   place: React.CSSProperties;
   /** How wide it is closed, in px, which its words are laid out for. */
   across: number;
-  /** Whether it is the mark opened in place; undefined on a map whose marks do not open. */
-  open: boolean | undefined;
+  /** Whether its own frame is open, so its button is its disc alone. */
+  open: boolean;
+  /** Whether what it opens is open, here or under its row; undefined on a map whose marks do not open. */
+  expanded: boolean | undefined;
   chosen: ReadonlySet<string>;
   bars: readonly number[];
   /** The exit mark past its corner, when a later band of a folded map waits on it. */
@@ -1232,12 +1369,14 @@ function MapTile({
   stop: { id: string; order: number } | undefined;
   /** The focus group its stop joins. */
   group: string | undefined;
-  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  onPress: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** The tile the pointer is on, for a tile with wires into it. */
   onPoint?: (n: number | null) => void;
 }): React.ReactElement {
   const key = entryKey(tile.n);
   const isChosen = chosen.has(key);
+  const label = cycleTileLabel(tile.label, useCycleSessionWaits(tile.state, tile.sessionId));
+  const follow = useFollowMark(tile.sessionId, isChosen);
   const callsign = <TileCallsign tile={tile} face={face} chosen={isChosen} pressable={!face.titled} />;
   const wants =
     bars.length > 0 ? (
@@ -1248,7 +1387,7 @@ function MapTile({
       </span>
     ) : null;
   return (
-    <TugTooltip content={tile.label}>
+    <TugTooltip content={label}>
       <TugPressable
         className={cn("cycle-map-tile", face.titled && "cycle-map-tile-titled")}
         data-key={key}
@@ -1256,12 +1395,13 @@ function MapTile({
         data-chosen={isChosen || undefined}
         data-mark={tile.n}
         data-open={open || undefined}
-        aria-expanded={open}
+        aria-expanded={expanded}
         data-tug-focusable={stop?.id}
         stealsFocusOnClick
-        aria-label={`${tile.n}, ${tile.label}`}
+        aria-label={`${tile.n}, ${label}`}
+        {...follow}
         style={place}
-        onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
+        onClick={(e) => onPress(key, e.shiftKey, e.currentTarget, openerOf(e))}
         {...(onPoint !== undefined
           ? { onPointerEnter: () => onPoint(tile.n), onPointerLeave: () => onPoint(null) }
           : {})}
@@ -1372,6 +1512,8 @@ function MapReference({
   place,
   mark,
   onPress,
+  session,
+  shown = false,
   onPoint,
 }: {
   /** What the disc holds: an entry's number or a sketch's letter. */
@@ -1385,20 +1527,26 @@ function MapReference({
   place: React.CSSProperties;
   /** Its own number in the plane's layout. */
   mark: number;
-  onPress: (shift: boolean, el: HTMLElement) => void;
+  onPress: (shift: boolean, el: HTMLElement, by: SectionOpener) => void;
+  /** The session of the entry it stands for, when that has one. */
+  session?: string;
+  /** Whether that entry is chosen. */
+  shown?: boolean;
   /** Whether the pointer is on it, for one whose wires light. */
   onPoint?: (on: boolean) => void;
 }): React.ReactElement {
+  const follow = useFollowMark(session, shown);
   return (
     <span className="cycle-map-port" data-slot="cycle-map-port" data-port={holds} data-mark={mark} style={place}>
       <TugTooltip content={name}>
         <TugPressable
           className="cycle-map-port-chip"
+          {...follow}
           data-tint={tint}
           data-hue={hue}
           tabIndex={-1}
           aria-label={name}
-          onClick={(e) => onPress(e.shiftKey, e.currentTarget)}
+          onClick={(e) => onPress(e.shiftKey, e.currentTarget, openerOf(e))}
           {...(onPoint !== undefined
             ? { onPointerEnter: () => onPoint(true), onPointerLeave: () => onPoint(false) }
             : {})}
@@ -1421,13 +1569,75 @@ function MapReference({
 const BADGE_MARK = 12;
 
 /**
- * The badge on a tile's stadium: while running, the pulsing dot a working
- * session wears on its row; a check once joined; a play mark when ready.
+ * Whether a session in `phase` is waiting for the user's answer: every case
+ * the session dot calls Awaiting, and nothing else. A session whose arc is
+ * ready to join is asking nothing.
+ */
+export function cyclePhaseWaits(phase: SessionPhaseKey): boolean {
+  return phase === "awaiting_approval";
+}
+
+/** What a mark says of itself, with the wait for an answer said last. */
+export function cycleTileLabel(label: string, waits: boolean): string {
+  return waits ? `${label}, waiting for an answer` : label;
+}
+
+/** The session whose phase an entry's badge reads: a running entry's own, or the empty id, which no session has and which reads idle. */
+export function cycleBadgeSession(state: CycleMapTileState | undefined, sessionId: string | undefined): string {
+  return state === "running" ? (sessionId ?? "") : "";
+}
+
+/**
+ * Whether the session running an entry is waiting for the user's answer,
+ * live. An entry that is not running, or whose session is not known, waits
+ * for nobody.
+ */
+export function useCycleSessionWaits(state: CycleMapTileState | undefined, sessionId: string | undefined): boolean {
+  return cyclePhaseWaits(useSessionPhase(cycleBadgeSession(state, sessionId)));
+}
+
+/**
+ * A running entry's session as its badge: the live dot the session wears on
+ * every row that names it, and a "!" in its place while the session waits for
+ * an answer, so shape says it as well as colour.
+ */
+function SessionBadge({ sessionId }: { sessionId: string }): React.ReactElement {
+  if (!cyclePhaseWaits(useSessionPhase(sessionId))) return <TugSessionPhaseDot sessionId={sessionId} size={BADGE_MARK} />;
+  return (
+    <span className="cycle-map-badge" data-slot="cycle-map-badge" data-state="asks" aria-hidden="true">
+      <svg width={BADGE_MARK} height={BADGE_MARK} viewBox="0 0 12 12" fill="currentColor">
+        <path d="M4.7 1h2.6l-.4 6.2H5.1z" />
+        <circle cx="6" cy="9.8" r="1.25" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Tells the owner of a hover's copy that the badge on it changed. A body card
+ * sends its copy as markup, so a copy already shown is sent again. It draws
+ * nothing.
+ */
+function CopyBadgeWatch({ tile, onChange }: { tile: CycleMapTile; onChange: () => void }): null {
+  const phase = useSessionPhase(cycleBadgeSession(tile.state, tile.sessionId));
+  const visual = sessionSessionPhaseVisual(phase);
+  const badge = cyclePhaseWaits(phase) ? "asks" : `${visual.tone} ${visual.state} ${visual.shape ?? ""}`;
+  const changed = useRef(onChange);
+  changed.current = onChange;
+  useLayoutEffect(() => changed.current(), [badge]);
+  return null;
+}
+
+/**
+ * The badge on a tile's stadium: while running, its session's own
+ * (`SessionBadge`), or a working session's pulsing dot when no session is
+ * known; a check once joined; a play mark when ready.
  * Waiting, dropped and unbriefed wear none: the stadium says them.
  */
-function TileBadge({ state }: { state: CycleMapTileState }): React.ReactElement | null {
+function TileBadge({ state, sessionId }: { state: CycleMapTileState; sessionId?: string | undefined }): React.ReactElement | null {
   const mark = BADGE_MARK;
   if (state === "running") {
+    if (sessionId !== undefined) return <SessionBadge sessionId={sessionId} />;
     return (
       <TugProgressIndicator
         variant="pulsing-dot"
@@ -1448,11 +1658,17 @@ function TileBadge({ state }: { state: CycleMapTileState }): React.ReactElement 
 
 /**
  * The badge a tile in `state` wears, drawn alone: for a host that sets an
- * entry's number in a disc of its own (the shade's lane disc) and has no
- * session's live dot to put there.
+ * entry's number in a disc of its own (the shade's lane disc).
  */
-export function CycleMapTileBadge({ state }: { state: CycleMapTileState }): React.ReactElement | null {
-  return TileBadge({ state });
+export function CycleMapTileBadge({
+  state,
+  sessionId,
+}: {
+  state: CycleMapTileState;
+  /** The session running the entry, whose live badge a running one wears. */
+  sessionId?: string | undefined;
+}): React.ReactElement | null {
+  return TileBadge({ state, sessionId });
 }
 
 /** The standings the callsign mutes; running, joined and ready stand plain. */
@@ -1623,7 +1839,7 @@ function TileCallsign({
   /** The callsign is the face of a button: it answers the pointer's hover and press. */
   pressable?: boolean;
 }): React.ReactElement {
-  const badge = TileBadge({ state: tile.state });
+  const badge = TileBadge({ state: tile.state, sessionId: tile.sessionId });
   const standing = STANDING[tile.state];
   return (
     <TugCallsign
@@ -1749,6 +1965,13 @@ export function CycleMapTileFace({
                   face={{ emblem: emblemById(copyLook.emblem) ?? null, tint: copyLook.tint, height, titled: false }}
                   chosen={chosen}
                   copy
+                />
+                <CopyBadgeWatch
+                  tile={tile}
+                  onChange={() => {
+                    const was = tileCopy.covered();
+                    if (was !== null && copyRef.current !== null) tileCopy.show(was, copyRef.current);
+                  }}
                 />
               </div>
             </div>,

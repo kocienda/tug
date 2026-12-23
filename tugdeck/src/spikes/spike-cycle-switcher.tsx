@@ -32,7 +32,7 @@
 import "./spike.css";
 import "./spike-cycle-switcher.css";
 
-import React, { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CornerDownRight, FileText, GitBranch } from "lucide-react";
 
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
@@ -56,6 +56,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSeal } from "@/components/tugways/tug-seal";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics";
 
 import { spreadMap, type SpreadBand, type SpreadRule, type WirePass } from "./spike-cycle-switcher-layout";

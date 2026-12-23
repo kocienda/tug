@@ -460,7 +460,7 @@ Press Control-Command-Y, or choose View > Fold Card. The card shrinks to its mas
 ### Read one card at the center of the window
 <!-- source: tugdeck/src/components/tugways/command-registry.ts (TOGGLE_BULLSEYE Control-Command-B); tugapp/Sources/MenuBarBuilder.swift (View menu, built from the registry) -->
 
-Press Control-Command-B, or choose View > Bullseye. The card takes the center at a reading width and the rest slide aside. In a Session card, diagrams, charts and images can spread wider than the text. The chord again, a click on another card or moving the keyboard to one brings everything back, and nothing about the layout has changed.
+Press Control-Command-B, or choose View > Bullseye. The card takes the center at a reading width and the rest slide aside. In a Session card, diagrams, charts and images can spread wider than the text. The chord again, a click on another card or moving the keyboard to one brings everything back, and nothing about the layout has changed. Using a sidebar card does not end it, and opening an arc in the Arcs sidebar puts that arc's session in the center instead.
 
 ### Make everything bigger or smaller
 <!-- source: tugdeck/src/components/tugways/command-registry.ts (ZOOM_IN, ZOOM_OUT, ZOOM_ACTUAL, ZOOM_TOGGLE_ACTUAL); tugdeck/src/components/tugways/cards/settings-session-card-body.tsx (Magnification) -->

@@ -31,6 +31,11 @@
  * TugAnimator's (`timelineMark`), and it lands the motion; the frame loop only
  * reads it. With motion off the mark goes straight to where it ends.
  *
+ * A map in a sidebar opens an arc another way: under its tile's row, across
+ * the whole width, with the tile left as it is (`cycleMapUnder`,
+ * `usePlaneUnder`). The clocks are the same ones; its card may hold one and
+ * land it, so the opening moves as one with the card's height.
+ *
  * Laws: [L06] a mark's growth is appearance, held in a ref and written to the
  *       DOM; [L13] the animator owns the clock and the landing; [L19]
  *       component authoring guide; [L20] owns `--tugx-cycle-map-grown`, `-cut`, `-shown` and `-tuck`;
@@ -48,13 +53,18 @@ import { useReadOnlyTextSurface } from "@/components/tugways/use-read-only-text-
 import type { MapWirePath } from "@/lib/lazy/load-tuggraphics";
 import { getTugTiming, isTugMotionEnabled } from "@/lib/scale-timing";
 
+import { registerRailFlux } from "@/lib/rail-flux";
+
 import {
   cycleMapKept,
+  cycleMapUnderDepth,
   CYCLE_DISC,
   CYCLE_MAP_SHARED_LEAST,
   type CycleMapBlockBox,
   type CycleMapBox,
   type CycleMapOpening,
+  type CycleMapUnder,
+  type CycleMapUnderPlan,
 } from "./cycle-map-layout";
 
 /** How wide an opened mark is at most, in px, at every size. Its band may have less to give it. */
@@ -90,9 +100,9 @@ export interface CycleMapOpen {
   closing: boolean;
   /** The series hue of the mark's lane, drawn as a bar beside its head. Absent, there is none. */
   lane?: number;
-  /** Stands beside the mark's disc. */
+  /** Stands beside the mark's disc, or at the head of what opens under its row. */
   head: React.ReactNode;
-  /** Stands under the disc and the head, the frame's whole width. */
+  /** Stands under the head, the frame's whole width. */
   body: React.ReactNode;
   /** The mark is shut, and the map is as it was. */
   onClosed: () => void;
@@ -102,7 +112,7 @@ export interface CycleMapOpen {
    */
   announced?: boolean;
   /** The mark is open, and this is its frame. Not said of one the map mounted open, unless `announced`. */
-  onOpened: (frame: HTMLElement) => void;
+  onOpened?: (frame: HTMLElement) => void;
 }
 
 /** An opened mark by its key, since each plane numbers its own marks. */
@@ -120,6 +130,12 @@ export interface CycleMapMotion {
   now: () => readonly MarkOpening[];
   /** Join the planes written on every frame. Returns the release. */
   join: (write: (openings: readonly MarkOpening[]) => void) => () => void;
+  /** Stop a mark where it is. It goes nowhere until {@link finish}. */
+  hold: (key: string) => void;
+  /** Stand a mark where it was going, saying nothing of it until {@link land}. */
+  finish: (key: string) => void;
+  /** Say where a mark that was {@link finish}ed has landed. */
+  land: (key: string) => void;
 }
 
 /** Ease in and out: how far along the motion is at a point of its time. */
@@ -226,9 +242,39 @@ export function useCycleMapMotion(
         writers.add(write);
         return () => writers.delete(write);
       },
+      hold: (key) => {
+        const run = state.runs.get(key);
+        if (run !== undefined) stopRun(run);
+      },
+      finish: (key) => {
+        const run = state.runs.get(key);
+        if (run === undefined || run.to === null) return;
+        stopRun(run);
+        run.grown = run.to;
+        motionRef.current?.writeAll();
+      },
+      land: (key) => {
+        const run = state.runs.get(key);
+        if (run !== undefined && run.clock === null && run.grown === run.to) sayRef.current(key);
+      },
     };
   }
   const motion = motionRef.current;
+
+  /** Say where a mark has landed. */
+  const sayRef = useRef((_key: string): void => {});
+  sayRef.current = (key) => {
+    const open = opensRef.current.find((one) => one.key === key);
+    if (open === undefined) return;
+    if (state.runs.get(key)?.to === 0) {
+      open.onClosed();
+      return;
+    }
+    const frame = rootRef.current?.querySelector<HTMLElement>(
+      `[data-slot="cycle-map-opened"][data-key="${CSS.escape(key)}"], [data-slot="cycle-map-under"][data-key="${CSS.escape(key)}"]`,
+    );
+    if (frame != null) open.onOpened?.(frame);
+  };
 
   /** Which marks are open and which way each is going: what a motion starts on. */
   const going = opens.map((open) => `${open.key}:${open.closing ? 0 : 1}`).join(" ");
@@ -239,17 +285,11 @@ export function useCycleMapMotion(
     state.mounted = true;
     const { runs } = state;
 
-    /** Say where a mark has landed. */
+    /** Say where a mark has landed, unless the map mounted with it open and nobody asked for it. */
     const say = (key: string): void => {
-      const open = opensRef.current.find((one) => one.key === key);
-      if (open === undefined) return;
-      if (runs.get(key)?.to === 0) {
-        open.onClosed();
-        return;
-      }
-      if (mounting && open.announced !== true) return;
-      const frame = root.querySelector<HTMLElement>(`[data-slot="cycle-map-opened"][data-key="${CSS.escape(key)}"]`);
-      if (frame !== null) open.onOpened(frame);
+      const announced = opensRef.current.find((one) => one.key === key)?.announced === true;
+      if (mounting && !announced && runs.get(key)?.to !== 0) return;
+      sayRef.current(key);
     };
     const step = (): void => {
       let moving = false;
@@ -547,6 +587,151 @@ export function usePlaneOpening<S extends PlaneSpread>(
   });
 }
 
+/** What a plane remembers of the arcs open under its rows from one write to the next. */
+interface UnderMemory {
+  /** Each opening's element, by its mark's number there, and the release of its place in the card's fit. */
+  mounted: Map<number, { el: HTMLElement; frame: HTMLElement; release: () => void }>;
+  /** How tall what each holds stands, in px. */
+  heights: Map<HTMLElement, number>;
+  /** How far above each opening its tile starts, in px. */
+  leads: Map<number, number>;
+  watch: ResizeObserver | null;
+  reread: () => void;
+}
+
+/**
+ * Keeps one plane drawn with arcs open under their tiles' rows. `placesOf`
+ * works the plane out for how far each has opened, and `onGained` is told how
+ * much taller the plane stands for them.
+ *
+ * An opening is as wide as the map and as tall as what it holds, so opening
+ * one changes no other's size. Each is offered to its card's fit
+ * (`registerRailFlux`), so the opening and the card's height move as one.
+ *
+ * As with {@link usePlaneOpening}, the plane is written again after every
+ * commit, and one no arc has opened on is never written.
+ */
+export function usePlaneUnder(
+  planeRef: React.RefObject<HTMLElement | null>,
+  motion: CycleMapMotion,
+  {
+    numberOf,
+    placesOf,
+    onGained,
+  }: {
+    numberOf: (key: string) => number | undefined;
+    placesOf: (openings: readonly CycleMapUnder[]) => { plane: PlanePlaces; plan: CycleMapUnderPlan };
+    onGained: (plane: HTMLElement, gained: number) => void;
+  },
+): void {
+  const moved = useRef(false);
+  const gainedRef = useRef(onGained);
+  gainedRef.current = onGained;
+  const memory = useRef<UnderMemory>({
+    mounted: new Map(),
+    heights: new Map(),
+    leads: new Map(),
+    watch: null,
+    reread: () => {},
+  }).current;
+
+  useLayoutEffect(() => {
+    const plane = planeRef.current;
+    const watch = new ResizeObserver(() => memory.reread());
+    memory.watch = watch;
+    for (const { frame } of memory.mounted.values()) watch.observe(frame);
+    return () => {
+      watch.disconnect();
+      memory.watch = null;
+      for (const { release } of memory.mounted.values()) release();
+      memory.mounted.clear();
+      // A plane that goes with an arc open takes back the height it asked for:
+      // no other plane need be written after it.
+      if (plane !== null && moved.current) gainedRef.current(plane, 0);
+    };
+  }, [memory, planeRef]);
+
+  useLayoutEffect(() => {
+    const plane = planeRef.current;
+    if (plane === null) return;
+    const { mounted, heights, leads } = memory;
+
+    const found = new Map<number, { el: HTMLElement; frame: HTMLElement }>();
+    for (const el of plane.querySelectorAll<HTMLElement>('[data-slot="cycle-map-under"]')) {
+      const n = numberOf(el.dataset.key ?? "");
+      const frame = el.querySelector<HTMLElement>('[data-slot="cycle-map-under-frame"]');
+      if (n !== undefined && frame !== null) found.set(n, { el, frame });
+    }
+    for (const [n, one] of mounted) {
+      if (found.get(n)?.el === one.el) continue;
+      one.release();
+      memory.watch?.unobserve(one.frame);
+      heights.delete(one.frame);
+      mounted.delete(n);
+    }
+    const depthOf = (frame: HTMLElement): number => cycleMapUnderDepth(heights.get(frame) ?? frame.offsetHeight);
+    for (const [n, { el, frame }] of found) {
+      if (mounted.has(n)) continue;
+      const key = el.dataset.key!;
+      const release = registerRailFlux(el, {
+        span: () => {
+          const run = motion.now().find((one) => one.key === key);
+          const depth = depthOf(frame);
+          return { now: (run?.grown ?? 0) * depth, target: run === undefined || run.closing ? 0 : depth };
+        },
+        lead: () => leads.get(n) ?? 0,
+        hold: () => motion.hold(key),
+        finish: () => motion.finish(key),
+        land: () => motion.land(key),
+      });
+      mounted.set(n, { el, frame, release });
+      memory.watch?.observe(frame);
+    }
+
+    let write: PlaneWriter | null = null;
+    const place = (openings: readonly MarkOpening[]): void => {
+      if (mounted.size === 0 && !moved.current) return;
+      moved.current = mounted.size > 0;
+      const grownOf = new Map(openings.map(({ key, grown }) => [key, grown]));
+      const { plane: places, plan } = placesOf(
+        [...mounted].map(([n, { el, frame }]) => ({ n, depth: (grownOf.get(el.dataset.key ?? "") ?? 0) * depthOf(frame) })),
+      );
+      write ??= planeWriter(plane);
+      write(places, []);
+      for (const { n, top, depth, join } of plan.places) {
+        const { el } = mounted.get(n)!;
+        el.style.top = `${top}px`;
+        el.style.height = `${depth}px`;
+        const line = plane.querySelector<HTMLElement>(`.cycle-map-under-join[data-join="${n}"]`);
+        if (line !== null) {
+          line.style.left = `${join.left}px`;
+          line.style.top = `${join.top}px`;
+          line.style.height = `${join.height}px`;
+        }
+        const tile = places.boxes.find((box) => box.n === n);
+        if (tile !== undefined) leads.set(n, top - tile.top);
+      }
+      onGained(plane, plan.gained);
+    };
+    const measure = (): boolean => {
+      let changed = false;
+      for (const { frame } of mounted.values()) {
+        const height = frame.offsetHeight;
+        if (heights.get(frame) === height) continue;
+        heights.set(frame, height);
+        changed = true;
+      }
+      return changed;
+    };
+    memory.reread = () => {
+      if (measure()) place(motion.now());
+    };
+    measure();
+    place(motion.now());
+    return motion.join(place);
+  });
+}
+
 type PlaneWriter = (places: PlanePlaces, openings: readonly PlaneOpening[]) => void;
 
 /** Finds a plane's elements once, for writing places on them. */
@@ -625,6 +810,37 @@ function planeWriter(plane: HTMLElement): PlaneWriter {
       el.head?.setAttribute("d", wire.head);
     });
   };
+}
+
+/**
+ * An arc open under its tile's row, across the map's whole width. It has its
+ * own ground, so the wires that pass run behind it, and its plane gives it its
+ * place and how much of it shows (`usePlaneUnder`): what it holds stands still
+ * and is uncovered from the top down. One on its way shut takes no press.
+ */
+export function CycleMapUnderOpening({
+  open,
+  left,
+}: {
+  open: CycleMapOpen;
+  /** Where the map's one left edge stands on its plane, in px. */
+  left: number;
+}): React.ReactElement {
+  return (
+    <div
+      className="cycle-map-under"
+      data-slot="cycle-map-under"
+      data-key={open.key}
+      data-closing={open.closing || undefined}
+      inert={open.closing}
+      style={{ left, width: `calc(var(--tugx-cycle-map-across, 100%) - ${left}px)` }}
+    >
+      <div className="cycle-map-under-frame" data-slot="cycle-map-under-frame">
+        {open.head}
+        {open.body}
+      </div>
+    </div>
+  );
 }
 
 /**
