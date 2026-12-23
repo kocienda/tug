@@ -129,6 +129,7 @@ import {
   cardInspected,
   cardPainted,
   cardRailAsk,
+  cardFigureWidth,
   cardReservations,
   cardTheme,
   devtoolsInspection,
@@ -159,6 +160,7 @@ import { UsageStore } from "../lib/usage-store";
 import { autoResumeStore } from "../lib/auto-resume-store";
 import { compactThenStore } from "../lib/compact-then-store";
 import { beginResizeEpisode, type ResizeEpisodeHandle } from "../lib/resize-episode";
+import { onFigureWidth } from "../lib/figure-width";
 import { landRecorder } from "../lib/land-frame-record";
 import { CARD_FOLD_ATTR } from "../lib/folded-body";
 import { runCrossingSolve } from "./crossing-solve";
@@ -874,6 +876,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     putCardState: putCardStateGuarded,
     initialBag,
   });
+  onFigureWidth((width) => cardFigureWidth.set(width));
   registerCardDeck(deck);
   registerCardLifecycle(deck.cardLifecycle);
   // A body whose card is not the key card focuses nothing, a press places

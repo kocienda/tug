@@ -55,7 +55,7 @@ Findings marked **(verified)** were read out of the code at `db6e95585`. Nothing
 
 **[B01] Bullseye never makes a card's text narrower than the card already had it.** This is the rule the others serve. In Bullseye the text column is as wide as the text would be in a card of Comfy width or of the card's own width, whichever is wider. Slim grows to Comfy, as today; Comfy stays; Wide stays Wide; a card dragged to 1000 px keeps 1000. Only the available space may narrow it further.
 
-**[B02] A Session card in Bullseye is Wide, or its own width if that is wider, and never wider than the band.** Where the band is narrower than Comfy, the width is what it is today. Wide is enough for every diagram within its limit ([F02], [F03]). The cap is deliberate: taking the whole band would make a mostly empty card on a large display. The width depends on nothing in the transcript, so the card does not change size as figures arrive or scroll into view.
+**[B02] (Amended after it landed: see [B13].) A Session card in Bullseye is Wide, or its own width if that is wider, and never wider than the band.** Where the band is narrower than Comfy, the width is what it is today. Wide is enough for every diagram within its limit ([F02], [F03]). The cap is deliberate: taking the whole band would make a mostly empty card on a large display. The width depends on nothing in the transcript, so the card does not change size as figures arrive or scroll into view.
 
 **[B03] Only a pane holding a Session card, open and bound, takes the new width.** Other card types, a folded card and a card still showing its picker stay at Comfy, because none has a transcript whose figures need the room. The question is asked of the pane's stack rather than its front card, so switching tabs inside Bullseye does not move the frame.
 
@@ -77,12 +77,14 @@ Findings marked **(verified)** were read out of the code at `db6e95585`. Nothing
 
 **[B12] Bullseye still writes no geometry.** The width is derived at render, and leaving restores nothing because nothing was changed. D131's width clause is amended openly, to say what [B01] and [B02] say, and the documents in [F13] follow. The rest of D131 stands.
 
+**[B13] The card fits its figures; it is not always Wide.** Decided 2026-12-23, once the arc had landed and Ken had used it: "the widening seems to be adding *far more margin* than is needed. I'd much prefer a *size-to-fit* approach." This reverses [B02]'s fixed width and the non-goal beneath about sizing to the widest figure. The card is its text column, or as much wider as its widest figure needs, and [B02]'s Wide is now the ceiling. The cost [B02] avoided is accepted in part: while Bullseye is held the card grows when a wider figure arrives or is scrolled to, and it does not shrink when one is scrolled away. The text column is centered, so no line breaks anew when it grows.
+
 ---
 
 ## Non-goals {#non-goals}
 
 - **A text limit outside Bullseye.** Slim, Comfy, Wide and dragged cards render exactly as they do now. Proposed as a rule for every Session card and rejected: a user who chose Wide chose it for their text too.
-- **Sizing the card to its widest figure.** It would change the card's width as figures stream in or are scrolled into view.
+- **Sizing the card to its widest figure.** (Reversed by [B13].) It would change the card's width as figures stream in or are scrolled into view.
 - **Filling the band.** See [B02].
 - **Changing the diagram's own full-size view** ([F14]).
 - **Stretching charts to fill the room.** A chart that asks for 560 px gets 560 px.

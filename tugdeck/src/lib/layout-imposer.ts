@@ -1337,17 +1337,18 @@ export interface BullseyeWidths {
 /**
  * The widths a pane takes in bullseye.
  *
- * Without `figures` both are Comfy, held between the pane's bounds. With it —
- * a pane whose transcript can hold a figure that needs the room — the card is
- * Wide, or its own width when that is wider, and never wider than the band;
- * its text column is Comfy, or its own width when that is wider. So bullseye
- * never draws a card's text narrower than the card already had it, and only
- * the band may narrow it further. A band no wider than Comfy, or one nobody
- * has measured (`null`), leaves the card at Comfy.
+ * Without a `transcript` both are Comfy, held between the pane's bounds. With
+ * one, the text column is Comfy, or the pane's own width when that is wider,
+ * so bullseye never draws a card's text narrower than the card already had
+ * it, and the card fits its figures: it is the column, or as much wider as
+ * its widest figure needs, up to Wide or its own width when that is wider.
+ * Neither is ever wider than the band, which alone may narrow the text
+ * further. A band no wider than Comfy, or one nobody has measured (`null`),
+ * leaves the card at Comfy.
  *
- * The answer reads nothing in the transcript, so the card holds still while
- * figures arrive. It is a resolved number of pixels, because the rail width
- * preview carries the frame by it (`railTravelOf`).
+ * Wide is the ceiling because a figure may ask for anything, and a photograph
+ * should not take the window. The answer is a resolved number of pixels,
+ * because the rail width preview carries the frame by it (`railTravelOf`).
  */
 export function resolveBullseyeWidths(facts: {
   /** The width the pane paints at outside bullseye. */
@@ -1356,16 +1357,22 @@ export function resolveBullseyeWidths(facts: {
   readonly band: number | null;
   readonly minWidth: number;
   readonly maxWidth?: number;
-  readonly figures: boolean;
+  /**
+   * The pane's transcript, or `null` when it shows none: the card width its
+   * widest figure needs, 0 with no figure.
+   */
+  readonly transcript: { readonly figureWidth: number } | null;
 }): BullseyeWidths {
-  const { ownWidth, band, minWidth, maxWidth, figures } = facts;
+  const { ownWidth, band, minWidth, maxWidth, transcript } = facts;
   const comfy = resolveContentWidthPx("comfy", minWidth, maxWidth);
-  if (!figures || band === null || band <= comfy) {
+  if (transcript === null || band === null || band <= comfy) {
     return { card: comfy, column: comfy };
   }
   const wide = resolveContentWidthPx("wide", minWidth, maxWidth);
-  const card = Math.min(Math.max(wide, ownWidth), Math.floor(band));
-  return { card, column: Math.min(Math.max(comfy, ownWidth), card) };
+  const text = Math.max(comfy, ownWidth);
+  const fitted = Math.min(Math.ceil(transcript.figureWidth), Math.max(wide, ownWidth));
+  const card = Math.min(Math.max(text, fitted), Math.floor(band));
+  return { card, column: Math.min(text, card) };
 }
 
 /**

@@ -181,7 +181,7 @@ function fitPaneGeometry(
  */
 function serializeDeckBody(deckState: DeckState): object {
   return {
-    cards: deckState.cards,
+    cards: deckState.cards.map(({ figureWidth: _figureWidth, ...card }) => card),
     panes: deckState.panes,
     ...(deckState.activePaneId !== undefined
       ? { activePaneId: deckState.activePaneId }

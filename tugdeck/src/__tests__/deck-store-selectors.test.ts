@@ -1411,7 +1411,7 @@ describe("isUnboundMember derives the unbound form from deck state", () => {
 // bullseyeWidthsOf — the card's width and its text column's
 // ---------------------------------------------------------------------------
 
-describe("bullseyeWidthsOf: Wide for an open, bound session, Comfy otherwise", () => {
+describe("bullseyeWidthsOf: a session's card fits its figures, every other stands Comfy", () => {
   const BAND = 1800;
 
   function held(
@@ -1451,18 +1451,34 @@ describe("bullseyeWidthsOf: Wide for an open, bound session, Comfy otherwise", (
     };
   }
 
-  test("a session's card is Wide, and its text is as wide as it was, never under Comfy", () => {
+  /** `state` with its card at `index` asking for a card `figureWidth` wide. */
+  const asking = (state: DeckState, figureWidth: number, index = 0): DeckState => ({
+    ...state,
+    cards: state.cards.map((card, i) => (i === index ? { ...card, figureWidth } : card)),
+  });
+
+  test("with no figure the card is its text's column: its own width, never under Comfy", () => {
     const widths = (width: number) => bullseyeWidthsOf(held(["session"], width), BAND);
-    expect(widths(675)).toEqual({ card: 1230, column: 800 });
-    expect(widths(800)).toEqual({ card: 1230, column: 800 });
-    expect(widths(1000)).toEqual({ card: 1230, column: 1000 });
-    expect(widths(1230)).toEqual({ card: 1230, column: 1230 });
+    expect(widths(675)).toEqual({ card: 800, column: 800 });
+    expect(widths(800)).toEqual({ card: 800, column: 800 });
+    expect(widths(1000)).toEqual({ card: 1000, column: 1000 });
     expect(widths(1500)).toEqual({ card: 1500, column: 1500 });
+  });
+
+  test("a figure makes the card as wide as it needs, up to Wide or the card's own width", () => {
+    const widths = (width: number, figure: number) =>
+      bullseyeWidthsOf(asking(held(["session"], width), figure), BAND);
+    expect(widths(800, 700)).toEqual({ card: 800, column: 800 });
+    expect(widths(800, 1040)).toEqual({ card: 1040, column: 800 });
+    expect(widths(1000, 1040)).toEqual({ card: 1040, column: 1000 });
+    expect(widths(800, 3000)).toEqual({ card: 1230, column: 800 });
+    expect(widths(1230, 1040)).toEqual({ card: 1230, column: 1230 });
+    expect(widths(1500, 3000)).toEqual({ card: 1500, column: 1500 });
   });
 
   test("the band bounds both, down to Comfy and no further", () => {
     const at = (width: number, band: number | null) =>
-      bullseyeWidthsOf(held(["session"], width), band);
+      bullseyeWidthsOf(asking(held(["session"], width), 1200), band);
     expect(at(800, 1000.6)).toEqual({ card: 1000, column: 800 });
     expect(at(1500, 1000)).toEqual({ card: 1000, column: 1000 });
     expect(at(1230, 700)).toEqual({ card: 800, column: 800 });
@@ -1471,21 +1487,20 @@ describe("bullseyeWidthsOf: Wide for an open, bound session, Comfy otherwise", (
 
   test("a folded card, one at its picker, and any other card stay at Comfy", () => {
     const comfy = { card: 800, column: 800 };
-    expect(bullseyeWidthsOf(held(["plain"], 1230), BAND)).toEqual(comfy);
-    expect(bullseyeWidthsOf(held(["session"], 1230, {}, { folded: true }), BAND)).toEqual(comfy);
-    expect(
-      bullseyeWidthsOf(held(["session"], 1230, { sheetReservations: { "pane-a": 524 } }), BAND),
-    ).toEqual(comfy);
+    const widths = (state: DeckState) => bullseyeWidthsOf(asking(state, 1200), BAND);
+    expect(widths(held(["plain"], 1230))).toEqual(comfy);
+    expect(widths(held(["session"], 1230, {}, { folded: true }))).toEqual(comfy);
+    expect(widths(held(["session"], 1230, { sheetReservations: { "pane-a": 524 } }))).toEqual(comfy);
   });
 
   test("a mixed stack answers the same whichever tab is in front", () => {
-    const front = held(["plain", "session"], 800);
+    const front = asking(held(["plain", "session"], 800), 1040, 1);
     const switched: DeckState = {
       ...front,
       panes: [{ ...front.panes[0], activeCardId: "card-1" }],
     };
-    expect(bullseyeWidthsOf(front, BAND)).toEqual({ card: 1230, column: 800 });
-    expect(bullseyeWidthsOf(switched, BAND)).toEqual({ card: 1230, column: 800 });
+    expect(bullseyeWidthsOf(front, BAND)).toEqual({ card: 1040, column: 800 });
+    expect(bullseyeWidthsOf(switched, BAND)).toEqual({ card: 1040, column: 800 });
     // The stack's one session is at its picker: nothing in it has a transcript.
     const picking = { ...front, sheetReservations: { "pane-a": 524 } };
     expect(bullseyeWidthsOf(picking, BAND)).toEqual({ card: 800, column: 800 });

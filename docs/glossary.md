@@ -30,7 +30,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Brief.** The first document in the *artifact ladder*: a formal statement of what was found and what was decided, written against the skeleton the plugin ships. It carries findings and decisions, and no execution steps. Every arc opens on a brief. Written by `/tugplug:brief`, by `/cycle` when the work is more than one arc, or by the *door* from the conversation.
 
-**Bullseye.** A posture that takes the focused *card* to the center of the window at a comfortable reading width and slides every other card off to the side it was on. A *Session card* stands wider, so its figures have room while its text stays in a centered column. Bullseye writes nothing to the layout: click another card, move keyboard focus, or press Control-Command-B again and everything returns. See *Fold* for the other way to concentrate.
+**Bullseye.** A posture that takes the focused *card* to the center of the window at a comfortable reading width and slides every other card off to the side it was on. A *Session card* stands as wide as its widest figure needs, up to Wide, while its text stays in a centered column. Bullseye writes nothing to the layout: click another card, move keyboard focus, or press Control-Command-B again and everything returns. See *Fold* for the other way to concentrate.
 
 **Callsign.** A session's generated name, two words like `curly-apple`, unique within one Tug instance. It is a name, not an address: a *session reference* carries it along with the project.
 

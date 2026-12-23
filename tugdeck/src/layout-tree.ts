@@ -266,6 +266,14 @@ export interface CardState {
    * tab bar falls back to the registration's `defaultMeta.icon`.
    */
   icon?: string;
+  /**
+   * The card width, in layout px, that holds this card's widest figure, as its
+   * own page last said it; absent with no figure. A pane in bullseye is sized
+   * by it and nothing else reads it. On the card rather than the pane, so it
+   * goes with the card between panes and workspaces. Session state only, and
+   * never serialized: the page says it again once its transcript is drawn.
+   */
+  figureWidth?: number;
   state?: CardStateBag;
 }
 

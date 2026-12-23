@@ -201,6 +201,13 @@ export interface IDeckManagerStore extends DeckView {
   setParkedSheetReservation?: (spaceId: string, memberId: string, height: number | null) => void;
 
   /**
+   * Commit the card width `cardId`'s widest figure needs, or drop it with
+   * `null` ({@link CardState.figureWidth}), in whichever workspace holds the
+   * card. Said by the card's page and heard only by the shell's manager.
+   */
+  setCardFigureWidth?: (cardId: string, width: number | null) => void;
+
+  /**
    * Stable bound callback: update a pane frame's position/size on drag-end /
    * resize-end. The frame that gets dragged is the chrome shell; individual
    * cards within it share the pane's position.

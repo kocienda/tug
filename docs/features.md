@@ -54,7 +54,7 @@ Every card shows its **address** in its masthead. The first part is the slot num
 Two ways to concentrate without rebuilding the deck.
 
 - **Fold** (Control-Command-Y) collapses a card to its masthead. It keeps its slot, its address and its live readings, takes almost no room, and opens again on one press. View > Fold Card is the same act. In a split slot, folding makes a **wall**: open any card in the wall and its neighbors fold, so you read one at a time while the rest stay a glance away.
-- **Bullseye** (Control-Command-B, or View > Bullseye) takes the focused card to the center of the window at a comfortable reading width and slides every other card off to the side it was on. A Session card stands at Wide, or at its own width if that is wider, when the window has room for it, so diagrams, charts and images get the room; its text stays in a centered column, never narrower than the card already had it. Bullseye is a posture, not a rearrangement: it writes nothing to the layout. Click another card, move keyboard focus, or press the chord again and everything returns.
+- **Bullseye** (Control-Command-B, or View > Bullseye) takes the focused card to the center of the window at a comfortable reading width and slides every other card off to the side it was on. A Session card grows as far as its widest diagram, chart or image needs, up to Wide, when the window has room for it; its text stays in a centered column, never narrower than the card already had it. Bullseye is a posture, not a rearrangement: it writes nothing to the layout. Click another card, move keyboard focus, or press the chord again and everything returns.
 
 ### Workspaces
 

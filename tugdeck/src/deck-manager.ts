@@ -6317,6 +6317,36 @@ export class DeckManager implements IDeckManagerStore {
   }
 
   /**
+   * Commit the card width `cardId`'s widest figure needs, or drop it with
+   * `null` — {@link CardState.figureWidth}. No notify on no change, and a card
+   * of a parked workspace is written on that workspace's record.
+   */
+  setCardFigureWidth(cardId: string, width: number | null): void {
+    const written = (deck: DeckState): DeckState => {
+      const card = deck.cards.find((c) => c.id === cardId);
+      if (card === undefined || (card.figureWidth ?? null) === width) return deck;
+      const { figureWidth: _standing, ...rest } = card;
+      const said = width === null ? rest : { ...rest, figureWidth: width };
+      return { ...deck, cards: deck.cards.map((c) => (c === card ? said : c)) };
+    };
+    const next = written(this.deckState);
+    if (next !== this.deckState) {
+      this.deckState = next;
+      this.notify("setCardFigureWidth");
+      return;
+    }
+    if (next.cards.some((card) => card.id === cardId)) return;
+    for (const space of this.spacesStore.list) {
+      if (space.deck === null) continue;
+      const parked = written(space.deck);
+      if (parked === space.deck) continue;
+      space.deck = parked;
+      this.spacesStore.notify();
+      return;
+    }
+  }
+
+  /**
    * Drop `memberId`'s claim — its sheet reservation and the bid the claim
    * takes down with it, or its bid alone — from the PARKED workspace that
    * holds it, when the member is not one of the active deck's.

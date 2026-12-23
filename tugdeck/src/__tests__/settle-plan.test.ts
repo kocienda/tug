@@ -74,14 +74,17 @@ describe("arrangementSignature: what a commit is read against", () => {
 
   test("the width a held bullseye stands at is a term, and the band is one only through it", () => {
     const held = deck([pane("a")], {
-      cards: [{ id: "card-a", componentId: "session", title: "a", closable: true }],
+      cards: [{ id: "card-a", componentId: "session", title: "a", closable: true, figureWidth: 1200 }],
       bullseyePaneId: "a",
     });
     const at = (state: DeckState, band: number) =>
       arrangementSignature(state, { ...RUNS, band });
     expect(at(held, 1000).size).not.toBe(at(held, 1100).size);
-    // Past Wide the card has the width it asks for, so more band moves nothing.
+    // Past what its figure needs the card has its width, so more band moves nothing.
     expect(at(held, 1400)).toEqual(at(held, 1900));
+    // A wider figure arriving is a new width, so the card settles to it.
+    const wider = { ...held, cards: [{ ...held.cards[0], figureWidth: 1220 }] };
+    expect(at(wider, 1400).size).not.toBe(at(held, 1400).size);
     expect(at(base(), 1000)).toEqual(at(base(), 1100));
   });
 

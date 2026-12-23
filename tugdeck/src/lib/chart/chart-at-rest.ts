@@ -46,7 +46,7 @@ export interface RestDeps {
 }
 
 export interface RestTracker {
-  /** The page entered or left its bullseye column; `moving` when the card has still to change width for it. */
+  /** The page entered or left its bullseye column, or was given another width in it; `moving` when the card has still to get there. */
   turned(moving: boolean): void;
   crossing(phase: BodyCrossingPhase): void;
   resized(): void;

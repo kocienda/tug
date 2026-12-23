@@ -61,8 +61,9 @@ export interface BullseyeColumnSources {
   readonly paneWidth: () => number;
   readonly subscribePaneWidth: (listener: () => void) => () => void;
   /**
-   * Called once the document has been told, each time the column comes or
-   * goes, with whether the pane has still to change width for it.
+   * Called each time the column comes or goes, once the document has been
+   * told, and each time the pane is bound for another width while it stands,
+   * with whether the pane has still to change width for it.
    */
   readonly onTurn?: (moving: boolean) => void;
 }
@@ -71,6 +72,7 @@ export interface BullseyeColumnSources {
 export function holdBullseyeColumn(root: HTMLElement, sources: BullseyeColumnSources): () => void {
   let held: number | null = null;
   let written: string | null = null;
+  let boundFor: number | null = null;
   const write = (): void => {
     const told = sources.column();
     // Out of bullseye with nothing held, a resize reads and writes nothing.
@@ -79,6 +81,11 @@ export function holdBullseyeColumn(root: HTMLElement, sources: BullseyeColumnSou
     const bound = sources.outerWidth();
     const had = held !== null;
     held = bullseyeColumnHeld(told, held, width, bound);
+    // The card is on its way to another width inside its bullseye, as when a
+    // wider figure has arrived: a turn, like coming and going.
+    const rebound = had && told !== null && bound !== null && boundFor !== null && bound !== boundFor;
+    boundFor = told === null ? null : bound;
+    if (rebound) sources.onTurn?.(Math.abs(width - bound) >= AT_COLUMN_PX);
     const next = held === null ? null : `${bullseyeSlack(held, width)}px`;
     if (next === written) return;
     written = next;

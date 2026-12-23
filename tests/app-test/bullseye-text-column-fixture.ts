@@ -1,7 +1,9 @@
 /**
  * bullseye-text-column-fixture.ts — a resumed Session card at one width
- * preset, taken into bullseye and out again at several transcript zooms, with
- * its text's line breaks and margins read on each side.
+ * preset, holding an image wider than any card, taken into bullseye and out
+ * again at several transcript zooms, with its text's line breaks and margins
+ * read on each side. The image is what makes the card grow, up to Wide; it is
+ * two px tall, so the transcript is as tall whatever width it is drawn at.
  *
  * Shared by the `at1017-bullseye-text-column-*` files, one per preset, so
  * each fits the 20 s file budget.
@@ -9,11 +11,14 @@
  * @module tests/app-test/bullseye-text-column-fixture
  */
 
+import { readFileSync, writeFileSync } from "node:fs";
+
 import { expect } from "bun:test";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankWrite } from "./_harness/tugbank-helpers";
 import { chooseWidth } from "./fixtures/card-width";
+import { greyPng } from "./fixtures/png";
 import { seedFixtureSession } from "./fixtures/resolve";
 import { SCROLLER, openFixtureSession, waitForTranscriptSettled } from "./fixtures/runner";
 
@@ -122,11 +127,30 @@ function compareLines(a: ColumnReading, b: ColumnReading): { shared: number; mov
   };
 }
 
+/** End the seeded transcript's last answer with an image that wants more than Wide. */
+function addWideImage(jsonlPath: string): void {
+  type Block = { type?: string; text?: string };
+  const lines = readFileSync(jsonlPath, "utf8").split("\n");
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (lines[i] === "") continue;
+    const record = JSON.parse(lines[i]!) as { type?: string; message?: { content?: Block[] | string } };
+    const content = record.message?.content;
+    const text = record.type === "assistant" && Array.isArray(content) ? content.find((b) => b.type === "text") : undefined;
+    if (text === undefined) continue;
+    text.text = `${text.text}\n\n![strip](${greyPng(2000, 2)})\n`;
+    lines[i] = JSON.stringify(record);
+    writeFileSync(jsonlPath, lines.join("\n"));
+    return;
+  }
+  throw new Error("the seeded transcript has no answer to end with an image");
+}
+
 /** Take a card at `preset` through a bullseye at each of `zooms`. */
 export async function keepsItsColumn(testName: string, preset: "comfy" | "wide", zooms: readonly number[]): Promise<void> {
   const tugbankPath = mkTempTugbank();
   seedTugbankForLaunch(tugbankPath);
   const seeded = await seedFixtureSession("session-transcript-basic", "at1017");
+  addWideImage(seeded.jsonlPath);
   tugbankWrite(tugbankPath, "dev.tugapp.dev", "recent-projects", "json", JSON.stringify({ paths: [seeded.projectDir] }));
   const app = await launchTugApp({ testName, env: { TUGBANK_PATH: tugbankPath }, skipAccessibilityPreflight: true });
   try {
@@ -167,7 +191,7 @@ export async function keepsItsColumn(testName: string, preset: "comfy" | "wide",
       );
 
       expect(same(before.pane, own), `${label}: the card stands at its preset`).toBe(true);
-      expect(same(held.pane, WIDE_PX), `${label}: a Session card is Wide in bullseye`).toBe(true);
+      expect(same(held.pane, WIDE_PX), `${label}: the card is Wide in bullseye, for its image`).toBe(true);
       expect(across.shared, `${label}: there are wrapped paragraphs to compare`).toBeGreaterThan(2);
       expect(across.moved, `${label}: no line breaks elsewhere in bullseye`).toEqual([]);
       expect(Math.abs(held.height - before.height), `${label}: the transcript is as tall as it was`).toBeLessThanOrEqual(4);

@@ -164,9 +164,9 @@ describe.skipIf(!SHOULD_RUN)(
           });
 
           // ── Door 3: bullseye in. From Slim, because that is the card whose
-          //    text bullseye re-wraps: a Session card there is Wide with its
-          //    text at Comfy or its own width, so a Wide card would not change
-          //    at all and a Comfy one would keep every line. ────────────────
+          //    text bullseye re-wraps: a Session card's text there is at Comfy
+          //    or its own width, so a Wide card would not change at all and a
+          //    Comfy one would keep every line. ─────────────────────────────
           await holdsThrough("bullseye on", async () => {
             await app.nativeKey("b", ["ctrl", "cmd"]);
           });

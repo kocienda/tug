@@ -400,8 +400,8 @@ function holdsOpenSession(state: DeckState, pane: TugPaneState): boolean {
  * is drawn by, or `null` when none stands there. `band` is
  * `DeckManager.getBandWidth()`.
  *
- * Derived at every read and stored nowhere ([D131]): it follows the band while
- * bullseye is held, and leaving restores nothing.
+ * Derived at every read and stored nowhere ([D131]): it follows the band and
+ * the figures while bullseye is held, and leaving restores nothing.
  */
 export function bullseyeWidthsOf(
   state: DeckState,
@@ -421,7 +421,16 @@ export function bullseyeWidthsOf(
     band,
     minWidth: policy.min.width,
     maxWidth: policy.max?.width,
-    figures: holdsOpenSession(state, pane),
+    transcript: holdsOpenSession(state, pane)
+      ? {
+          // The widest across the stack, for the reason the question above is
+          // asked of the stack: a tab switch moves nothing.
+          figureWidth: Math.max(
+            0,
+            ...state.cards.filter((card) => pane.cardIds.includes(card.id)).map((card) => card.figureWidth ?? 0),
+          ),
+        }
+      : null,
   });
 }
 

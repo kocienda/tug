@@ -89,6 +89,7 @@ import React, {
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { PendingArcQuestionContext } from "@/lib/arc-pending-question";
 import { relayFiguresAtRest } from "@/lib/chart/chart-at-rest";
+import { noteFigureWidth, watchFigureWidth } from "@/lib/figure-width";
 import {
   AlarmClock,
   Milestone,
@@ -3707,6 +3708,24 @@ export const SessionTranscriptHost = forwardRef<
     const root = rootRef.current;
     return root === null ? undefined : relayFiguresAtRest(root);
   }, []);
+  // The card is as wide in bullseye as its widest figure needs, so the figures
+  // are watched here and the shell is told. A transcript that got shorter, by
+  // a clear or a rewind, may have lost the one that was widest.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    const watch = watchFigureWidth(root, noteFigureWidth);
+    let turns = codeSessionStore.getSnapshot().transcript.length;
+    const unsubscribe = codeSessionStore.subscribe(() => {
+      const now = codeSessionStore.getSnapshot().transcript.length;
+      if (now < turns) watch.forget();
+      turns = now;
+    });
+    return () => {
+      unsubscribe();
+      watch.release();
+    };
+  }, [codeSessionStore]);
   // The list view surfaces its initial intent from its own mount effect, which
   // runs before this component's root ref is attached — so the write above
   // finds no card then, and this one, after the refs, carries it.

@@ -176,6 +176,7 @@ import {
 import {
   cardContext,
   cardRailAsk,
+  cardFigureWidth,
   cardRailRoom,
   cardCrossing,
   cardFacts,
@@ -822,6 +823,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     // A detached body's rail ask goes with it: the rail's division stands.
     const kind = kindOf(cardId);
     if (kind !== undefined) deck.setRailAsk(kind, null);
+    deck.setCardFigureWidth?.(cardId, null);
     paintGate.forget(cardId);
     closeRefusalStore.clear(cardId);
     surfaces.remove(cardId);
@@ -1603,6 +1605,8 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     const componentId = kindOf(cardId);
     if (componentId !== undefined) deck.setRailAsk(componentId, height);
   });
+  // What the card's figures need of it, which bullseye sizes it by.
+  watchCardStore(cardFigureWidth, (cardId, width: number | null) => deck.setCardFigureWidth?.(cardId, width));
   watchCardStore(cardSurface, (cardId, surface: CardSurface | null) => surfaces.set(cardId, surface));
   watchCardStore(cardFloat, (cardId, float: CardFloat | null) => {
     if (float === null) floats.delete(cardId);

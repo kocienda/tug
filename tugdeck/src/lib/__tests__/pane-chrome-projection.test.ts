@@ -69,7 +69,7 @@ function card(id: string, componentId: string) {
 describe("paneChromeFor", () => {
   test("a session card in bullseye is told its text column, bounded by the band, and no other pane asks for one", () => {
     const deck = (bullseye: boolean, width: number): DeckState => ({
-      cards: [card("s", "session"), card("d", "chrome-proj-doc")],
+      cards: [{ ...card("s", "session"), figureWidth: 1100 }, card("d", "chrome-proj-doc")],
       panes: [pane("p1", ["s"], { size: { width, height: 500 } }), pane("p2", ["d"])],
       imposition: { sidebars: {} },
       activePaneId: "p1",
@@ -91,7 +91,7 @@ describe("paneChromeFor", () => {
     expect(paneChromeFor(deck(true, 675), "s", readers)!.bullseyeColumn).toBe(800);
     expect(paneChromeFor(deck(true, 1500), "s", readers)!.bullseyeColumn).toBe(1400);
     // The width the pane is bound for: bullseye's while it is held, its own once it is let go.
-    expect(paneChromeFor(deck(true, 1000), "s", readers)!.outerWidth).toBe(1230);
+    expect(paneChromeFor(deck(true, 1000), "s", readers)!.outerWidth).toBe(1100);
     expect(paneChromeFor(deck(false, 1000), "s", readers)!.outerWidth).toBe(1000);
   });
 

@@ -458,6 +458,20 @@ export const cardRailAsk = defineSharedStore<number | null>({
 });
 
 /**
+ * The card width, in layout px, that holds the card's widest figure, or null
+ * with no figure to hold (`lib/figure-width.ts`). The shell sizes a card in
+ * bullseye by it, and reads it nowhere else.
+ */
+export const cardFigureWidth = defineSharedStore<number | null>({
+  key: "card.figureWidth",
+  owner: "card",
+  scope: { card: true },
+  clearOnDetach: true,
+  codec: nullable(num),
+  initial: null,
+});
+
+/**
  * A seated rail member's room, as the shell reads it (`CardDeck.railRoomOf`):
  * its height at rest, the most it could stand at with every neighbour at its
  * floor, its height now, whether an ask of its stands, and where its top edge

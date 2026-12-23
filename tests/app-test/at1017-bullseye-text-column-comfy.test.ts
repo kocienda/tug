@@ -1,6 +1,7 @@
 /**
- * at1017-bullseye-text-column-comfy.test.ts — a Comfy Session card grows to
- * Wide in bullseye and not one line of its text breaks anywhere new.
+ * at1017-bullseye-text-column-comfy.test.ts — a Comfy Session card with a very
+ * wide image grows to Wide in bullseye and not one line of its text breaks
+ * anywhere new.
  *
  * The text keeps the column the Comfy card gave it, centered on the wider
  * card with equal margins, at transcript zoom 1 and at another, while its

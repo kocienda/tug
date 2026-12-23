@@ -97,10 +97,15 @@ describe.skipIf(!SHOULD_RUN)(
             expect(await runningBeat(app)).toBe("room");
             // The beat is stamped as its effects are made, a frame before they
             // run, so the census waits for one that is running.
-            let census = await frameAnimations(app);
-            for (let i = 0; i < 20 && !census.some((a) => a.phase === "active"); i += 1) {
-              census = await frameAnimations(app);
-            }
+            await app.waitForCondition<boolean>(
+              `document.getAnimations().some(function (a) {
+                if (!a.effect || a.effect.pseudoElement || !a.effect.target || !a.effect.target.matches(${JSON.stringify(FRAMES)})) return false;
+                var timing = a.effect.getComputedTiming();
+                return timing.localTime !== null && timing.localTime >= (timing.delay || 0);
+              })`,
+              { timeoutMs: 2_000 },
+            );
+            const census = await frameAnimations(app);
             expect(census.some((a) => a.phase === "active"), JSON.stringify(census)).toBe(true);
             expect(effects(census, "p1"), JSON.stringify(census)).toEqual(["width"]);
             expect(effects(census, "p2")).toEqual(["transform,width"]);

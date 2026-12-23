@@ -87,6 +87,18 @@ function askedWidth(img: HTMLImageElement): number {
   return named !== null ? Number(named[1]) : img.naturalWidth;
 }
 
+/** About a space between two images on one line, in px. */
+const IMAGE_SPACE_PX = 9;
+
+/** The px `paragraph`'s images ask for, as its {@link IMAGE_FIGURE_WIDTH_PROPERTY} says it to the stylesheet. */
+export function imageFigureNaturalWidth(paragraph: Element): number {
+  const widths = (imagesAlone(paragraph) ?? []).map((line) => {
+    const shown = line.map(askedWidth).filter((w) => w > 0);
+    return shown.reduce((sum, w) => sum + w, 0) + Math.max(0, shown.length - 1) * IMAGE_SPACE_PX;
+  });
+  return Math.max(0, ...widths);
+}
+
 function markImageFigures(container: HTMLElement): void {
   for (const paragraph of container.querySelectorAll<HTMLElement>(":scope > p")) {
     if (paragraph.querySelector("img") === null) continue;

@@ -3,9 +3,11 @@
  * bullseye, and only a figure does.
  *
  * A Comfy card's diagram of about 1000 px shrinks to its floor and scrolls
- * sideways. In bullseye the card is Wide and the diagram is drawn at full
- * size, centred on the card, from a fence and from a command alike. This holds:
+ * sideways. In bullseye the card is as wide as the widest figure needs and no
+ * wider, and the diagram is drawn at full size, centred on the card, from a
+ * fence and from a command alike. This holds:
  *
+ *  - The card's edges stand a small, equal margin outside its widest figure.
  *  - The wide diagram scrolls before bullseye and not in it, where it is
  *    drawn at its natural width; its keyed table stays in the text column,
  *    centred beneath it.
@@ -13,9 +15,10 @@
  *  - A Bash block widens to hold its diagram, and its header stays in the column.
  *  - An image alone in its paragraph takes its own width; a small one alone,
  *    one among words and one in a list stay in the column.
- *  - At a transcript zoom where the diagram is wider than the card, it spans
- *    the card and no more.
- *  - A window made narrower while bullseye is held narrows the card to the
+ *  - At a transcript zoom where the diagram needs more than Wide, the card is
+ *    Wide, and the diagram spans it and no more; the zoom put back, the card
+ *    fits again.
+ *  - A window made narrower while a card needs all of Wide narrows it to the
  *    band and leaves the text column its width; made wide again, it is as it was.
  *  - Leaving puts every one of them back.
  *
@@ -25,6 +28,7 @@
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card.css
  * @covers tugdeck/src/lib/chart/render-chart.ts
+ * @covers tugdeck/src/lib/figure-width.ts
  * @covers tugdeck/src/lib/markdown/enhance-img.ts
  * @covers tugdeck/styles/tugx-md.css
  */
@@ -33,10 +37,10 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { crc32, deflateSync } from "node:zlib";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
+import { greyPng } from "./fixtures/png";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -69,41 +73,16 @@ function flow(title: string, ids: readonly string[]): unknown {
 const WIDE = ["alpha", "bravo", "charlie", "delta", "echo"];
 const SMALL = ["alpha", "bravo"];
 
-/** A grey PNG of `width` by `height`, as a data URI. */
-function png(width: number, height: number): string {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc32(body));
-    return Buffer.concat([size, body, sum]);
-  };
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(width, 0);
-  head.writeUInt32BE(height, 4);
-  head[8] = 8;
-  const rows = Buffer.alloc((width + 1) * height, 0x80);
-  for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
-  const bytes = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", head),
-    chunk("IDAT", deflateSync(rows)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-  return `data:image/png;base64,${bytes.toString("base64")}`;
-}
-
 const fence = (spec: unknown): string => ["```tugdiagram", JSON.stringify(spec), "```"].join("\n");
 
 const MARKDOWN = [
   "The figures below are read in and out of bullseye.",
   fence(flow("The wide one", WIDE)),
   fence(flow("The small one", SMALL)),
-  `- An item that holds a figure:\n\n  ![listed](${png(1000, 24)})`,
-  `![wide](${png(1000, 24)})`,
-  `![small](${png(200, 24)})`,
-  `Words before ![inline](${png(1000, 24)}) and after.`,
+  `- An item that holds a figure:\n\n  ![listed](${greyPng(1000, 24)})`,
+  `![wide](${greyPng(1000, 24)})`,
+  `![small](${greyPng(200, 24)})`,
+  `Words before ![inline](${greyPng(1000, 24)}) and after.`,
 ].join("\n\n");
 
 interface Box {
@@ -258,8 +237,6 @@ describe.skipIf(!SHOULD_RUN)("at1018 — figures take the card's room in bullsey
         await setZoom(1.25);
         await rested(app, true);
         const zoomed = await read();
-        await setZoom(1);
-        await rested(app, true);
         const size = await app.evalJS<{ width: number; height: number }>(
           `({ width: window.innerWidth, height: window.innerHeight })`,
         );
@@ -274,15 +251,23 @@ describe.skipIf(!SHOULD_RUN)("at1018 — figures take the card's room in bullsey
         };
         const narrowed = await sizedTo(NARROW_WINDOW_PX, `w <= ${NARROW_WINDOW_PX}`);
         const widened = await sizedTo(size.width, "w > 1228");
+        await setZoom(1);
+        await rested(app, true);
+        const fitted = await read();
         await app.nativeKey("b", ["ctrl", "cmd"]);
         await rested(app, false);
         const after = await read();
         note("at1018 before", JSON.stringify(before));
         note("at1018 held", JSON.stringify(held));
         note("at1018 zoomed", JSON.stringify(zoomed));
+        note("at1018 narrowed", JSON.stringify(narrowed));
 
         expect(near(width(before.pane), 800), "the card starts Comfy").toBe(true);
-        expect(near(width(held.pane), 1230), "and is Wide in bullseye").toBe(true);
+        const margin = held.bashBlock.left - held.pane.left;
+        expect(margin, "and in bullseye stands just outside its widest figure").toBeGreaterThan(6);
+        expect(margin, "with no more than a margin's room").toBeLessThan(30);
+        expect(width(held.pane), "short of Wide").toBeLessThan(1200);
+        expect(near(width(zoomed.pane), 1230), "zoomed, its figure needs more than Wide, which is all it gets").toBe(true);
 
         for (const name of ["wide", "bash"] as const) {
           expect(before[name].scrolls, `${name}: scrolls sideways in the Comfy card`).toBe(true);
@@ -318,10 +303,11 @@ describe.skipIf(!SHOULD_RUN)("at1018 — figures take the card's room in bullsey
         }
 
         expect(width(narrowed.pane), "a narrower window narrows the held card to its band").toBeGreaterThan(NARROW_WINDOW_PX - 60);
-        expect(near(width(narrowed.column), width(held.column)), "and not its text column").toBe(true);
+        expect(near(width(narrowed.column), width(zoomed.column)), "and not its text column").toBe(true);
         expect(centred(narrowed.wide, narrowed.pane), "whose figure is still centred").toBe(true);
         expect(narrowed.wide.left, "and inside the card").toBeGreaterThanOrEqual(narrowed.pane.left);
-        expect(widened, "a window made wide again puts the held card back").toEqual(held);
+        expect(widened, "a window made wide again puts the held card back").toEqual(zoomed);
+        expect(fitted, "and the zoom put back fits it to its figure again").toEqual(held);
 
         expect(after, "leaving puts everything back").toEqual(before);
       } finally {
