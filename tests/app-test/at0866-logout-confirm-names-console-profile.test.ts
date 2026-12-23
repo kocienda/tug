@@ -145,7 +145,7 @@ describe.skipIf(!SHOULD_RUN)("AT0866: the logout confirm names a Console profile
           profile: PROFILE,
         });
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === "Logged in as user@example.com"`,
+          `${text(SIGNIN_LABEL)} === "Logged in to Claude" && ${text(SIGNIN_DETAIL)} === "user@example.com · Claude Max"`,
           { timeoutMs: 5000 },
         );
         const fallback = await confirmMessage();
@@ -164,12 +164,12 @@ describe.skipIf(!SHOULD_RUN)("AT0866: the logout confirm names a Console profile
           profile: PROFILE,
         });
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === "Logged in with Console profile “default”"`,
+          `${text(SIGNIN_DETAIL)}.startsWith("Console profile “default”")`,
           { timeoutMs: 5000 },
         );
         const detail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
         note(`at0866 profile row detail: ${detail}`);
-        expect(detail).toBe("Billed per token, not your Claude plan.");
+        expect(detail).toBe("Console profile “default” · Billed per token, not your Claude plan");
         // Not pressed here: its alert is at0867's subject.
         expect((await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim()).toBe("Log Out…");
 

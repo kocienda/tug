@@ -186,7 +186,7 @@ describe("ghStop", () => {
         gh: { state: "signedOut", path: "/x/gh", account: null, detail: "not logged in", offer: "gh auth login", download: null },
       }),
     );
-    expect(out).toMatchObject({ kind: "signedOut", title: "Sign in to GitHub", command: "gh auth login" });
+    expect(out).toMatchObject({ kind: "signedOut", title: "Log in to GitHub", command: "gh auth login" });
   });
 
   test("with no command to offer, the stop does not tell the user to run one", () => {

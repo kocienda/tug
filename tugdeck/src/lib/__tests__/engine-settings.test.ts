@@ -118,7 +118,7 @@ describe("codexAvailability", () => {
   test("no account", () => {
     expect(codexAvailability({ ...base, signedIn: false, account: null })).toEqual({
       available: false,
-      reason: "Sign in with ChatGPT or add an API key",
+      reason: "Log in to ChatGPT or add an API key",
     });
   });
 

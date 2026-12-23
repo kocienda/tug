@@ -50,7 +50,7 @@ describe("a readiness-gate detail", () => {
     expect(title("codex_missing")).toBe("OpenAI Codex isn’t installed");
     expect(title("openai_auth_required")).toBe("Codex has no account to run on");
     expect(title("claude_missing")).toBe("Claude Code isn’t available");
-    expect(title("auth_required")).toBe("You were signed out of Claude");
+    expect(title("auth_required")).toBe("You were logged out of Claude");
     const stale = noticeContent({
       category: "signed_out",
       message: "codex_below_floor\nCodex 0.100.0 is installed; Tug needs 0.166.0 or newer.",

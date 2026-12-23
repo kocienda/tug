@@ -600,7 +600,7 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                         warn!(error = %e, "openai sign-in task failed");
                         let outcome = openai_auth::SignInOutcome {
                             status: openai_status().await,
-                            error: Some("the sign-in stopped unexpectedly".to_string()),
+                            error: Some("the login stopped unexpectedly".to_string()),
                             ..openai_auth::SignInOutcome::default()
                         };
                         send_if_listening(&cat, openai_auth::sign_in_result_body(&outcome));

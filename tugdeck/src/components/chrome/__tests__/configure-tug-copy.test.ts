@@ -45,6 +45,7 @@ import {
   OPENAI_USAGE_LINK,
   MANAGE_USAGE_URL,
   chatgptPlanName,
+  chatgptLogoutConfirmMessage,
   chatgptSignInRowCopy,
   codexInstallRowCopy,
   OPENAI_ENVIRONMENT_KEY_NOTE,
@@ -177,7 +178,7 @@ describe("logout per source", () => {
     const copy = logoutRemainingCopy({ email: null, loginSource: "console_profile", profile });
     expect(copy.title).toBe("Still Logged In");
     expect(copy.message).toBe(
-      `Your subscription login was removed, but Claude Code is still signed in through the ant CLI's "work" Console profile. It is billed per token to its Console organization. To log out of it, run ant auth logout in a terminal.`,
+      `Your subscription login was removed, but Claude Code is still logged in through the ant CLI's "work" Console profile. It is billed per token to its Console organization. To log out of it, run ant auth logout in a terminal.`,
     );
   });
 
@@ -274,7 +275,7 @@ describe("signedInRowCopy", () => {
   test("a subscription reads as its email and plan", () => {
     expect(
       signedInRowCopy({ email: "a@b.com", loginSource: "subscription", subscriptionType: "max" }),
-    ).toEqual({ label: "Logged in as a@b.com", detail: "Claude Max" });
+    ).toEqual({ label: "Logged in to Claude", detail: "a@b.com · Claude Max" });
     expect(signedInRowCopy({ email: null, loginSource: "subscription" })).toEqual({
       label: "Logged in to Claude",
       detail: undefined,
@@ -283,21 +284,21 @@ describe("signedInRowCopy", () => {
 
   test("every other source names what it is and that it is billed per token, not to the plan", () => {
     expect(signedInRowCopy({ email: null, loginSource: "console_profile", profile })).toEqual({
-      label: "Logged in with Console profile “default”",
-      detail: "Billed per token, not your Claude plan.",
+      label: "Logged in to Claude",
+      detail: "Console profile “default” · Billed per token, not your Claude plan",
     });
     expect(
       signedInRowCopy({ email: null, loginSource: "environment_key", apiKeySource: "ANTHROPIC_API_KEY" }),
     ).toEqual({
-      label: "Logged in with an API key",
-      detail: PAID_LOGIN_DETAIL,
+      label: "Logged in to Claude",
+      detail: `API key · ${PAID_LOGIN_DETAIL}`,
     });
-    expect(signedInRowCopy({ email: null, loginSource: "environment_token" }).label).toBe(
-      "Logged in with an auth token",
+    expect(signedInRowCopy({ email: null, loginSource: "environment_token" }).detail).toBe(
+      `Auth token · ${PAID_LOGIN_DETAIL}`,
     );
     expect(signedInRowCopy({ email: null, loginSource: "settings_helper" })).toEqual({
-      label: "Logged in with a key helper",
-      detail: PAID_LOGIN_DETAIL,
+      label: "Logged in to Claude",
+      detail: `Key helper · ${PAID_LOGIN_DETAIL}`,
     });
   });
 
@@ -314,10 +315,10 @@ describe("signedInRowCopy", () => {
     // confirm and the still-logged-in alert, pinned below).
     expect(
       signedInRowCopy({ email: null, loginSource: "settings_helper", subscriptionStored: true }).detail,
-    ).toBe(PAID_LOGIN_DETAIL);
+    ).toEndWith(PAID_LOGIN_DETAIL);
     expect(
       signedInRowCopy({ email: "a@b.com", loginSource: "subscription", subscriptionStored: true }).detail,
-    ).toBeUndefined();
+    ).toBe("a@b.com");
   });
 });
 
@@ -1001,7 +1002,7 @@ describe("the optional Codex rows ([B14])", () => {
   test("until codex is installed, the account rows are dimmed and offer nothing", () => {
     for (const versionProbed of [true, false]) {
       const none = { ...known, installed: null, versionProbed, environmentKey: true };
-      expect(chatgptSignInRowCopy(none)).toEqual({ status: "pending", label: "Sign in with ChatGPT" });
+      expect(chatgptSignInRowCopy(none)).toEqual({ status: "pending", label: "Log in to ChatGPT" });
       expect(openaiKeyRowCopy(none)).toEqual({ status: "pending", label: "Use an OpenAI API key" });
     }
     // An account already here can still be signed out of, or removed.
@@ -1027,7 +1028,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(row.cta).toEqual({ label: "Continue with ChatGPT", action: "sign-in" });
   });
 
-  test("signed in: the account and its plan, and Sign Out", () => {
+  test("logged in: the row reads as Claude's does, with the same way out", () => {
     const row = chatgptSignInRowCopy({
       ...known,
       signedIn: true,
@@ -1037,9 +1038,19 @@ describe("the optional Codex rows ([B14])", () => {
       reason: null,
     });
     expect(row.status).toBe("done");
+    expect(row.label).toBe("Logged in to ChatGPT");
     expect(row.detail).toBe("a@example.com · Plus");
-    expect(row.secondaryCta).toEqual({ label: "Sign Out", action: "sign-out" });
+    expect(row.secondaryCta).toEqual({ label: "Log Out…", action: "sign-out" });
     expect(row.cta).toBeUndefined();
+  });
+
+  test("the Log Out confirm names the account and what it does to Codex sessions", () => {
+    const onPlan = { ...known, signedIn: true, reason: null, email: "a@example.com", account: "plan" as const };
+    expect(chatgptLogoutConfirmMessage(onPlan)).toBe(
+      "You're logged in as a@example.com. Your Codex sessions can't take another turn until you log in again or add an API key.",
+    );
+    expect(chatgptLogoutConfirmMessage({ ...onPlan, keyLastFour: "wxyz" })).toContain("or choose your API key.");
+    expect(chatgptLogoutConfirmMessage({ ...onPlan, account: "key", keyLastFour: "wxyz" })).toContain("so they carry on.");
   });
 
   test("waiting, failed, no plan and a failed check each say so and keep the button", () => {
@@ -1061,7 +1072,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(waiting.secondaryCta).toEqual({ label: "Cancel", action: "cancel-sign-in" });
     expect(waiting.detail).toBe("Waiting for the browser…");
     const open = chatgptSignInRowCopy({ ...known, signingIn: true, signInAlreadyOpen: true });
-    expect(open.detail).toBe("Finish the sign-in already open in your browser.");
+    expect(open.detail).toBe("Finish the login already open in your browser.");
     expect(open.secondaryCta?.action).toBe("cancel-sign-in");
   });
 
@@ -1069,9 +1080,9 @@ describe("the optional Codex rows ([B14])", () => {
     const why = chatgptSignInRowCopy({
       ...known,
       signInFailed: true,
-      signInError: "Tug isn’t connected, so the sign-in couldn’t start.",
+      signInError: "Tug isn’t connected, so the login couldn’t start.",
     });
-    expect(why.detail).toBe("Tug isn’t connected, so the sign-in couldn’t start.");
+    expect(why.detail).toBe("Tug isn’t connected, so the login couldn’t start.");
     expect(why.cta?.action).toBe("sign-in");
   });
 
@@ -1121,7 +1132,7 @@ describe("the optional Codex rows ([B14])", () => {
     expect(chatgptSignInRowCopy(onKey)).toMatchObject({
       detail: "a@example.com · Not in use",
       cta: { label: "Use", action: "use-plan" },
-      secondaryCta: { label: "Sign Out", action: "sign-out" },
+      secondaryCta: { label: "Log Out…", action: "sign-out" },
     });
   });
 

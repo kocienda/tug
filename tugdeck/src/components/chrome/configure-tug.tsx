@@ -35,29 +35,30 @@
  *      and there the row runs a barber pole and offers no Pause, because there
  *      would be nothing behind it.
  *   2. Logged in to Claude — browser OAuth shell-out.
- *   3. Choose a default project directory — a path chooser prefilled with
+ *   3. The optional OpenAI Codex rows (`codex-setup-rows.tsx`): an install row
+ *      showing the one command that suits this Mac, a login row whose button
+ *      reads "Continue with ChatGPT" ([B14], [B23]), and an API-key row. This
+ *      is the one place Codex is set up; Settings has a button that opens it.
+ *   4. Choose a default project directory — a path chooser prefilled with
  *      `~/tug`, which says what the folder is and asks when looking can't tell
  *      (`project-dir-row.tsx`). Confirming creates the directory and writes it
  *      to tugbank as the app-wide default project directory.
- *   4. Start a session — opens the first Session card in that folder when it
+ *   5. Start a session — opens the first Session card in that folder when it
  *      is one project, and on Choose Session when projects live there.
  *      First-run only: a set-up user whose deck goes empty mid-life is left
  *      alone with it.
  *
- * Last stand the optional OpenAI Codex rows (`codex-setup-rows.tsx`): an
- * install row showing the one command that suits this Mac, a "Continue with
- * ChatGPT" sign-in row ([B14], [B23]), and an API-key row. This is the one
- * place Codex is set up; Settings has a button that opens it. The buttons are
- * outlined and never Return's home, and nothing in `required` reads the rows,
- * so a user who skips them is not held back. They go at the end rather than
- * after Claude's sign-in so the first row waiting on the user is always a
- * required one — the row that wears the ring — and an optional offer never
- * reads as the step the wizard is on.
+ * The engines stand together, and where to work comes after them. The two
+ * engines' account rows read alike: the service in the label, the account and
+ * plan in the detail, and Log Out… with a confirm behind it. The Codex buttons
+ * are outlined and never Return's home, and nothing in `required` reads the
+ * rows, so a user who skips them is not held back: the ring passes over them to
+ * the first required row that wants the user.
  *
  * A logged-out revisit of an app that is already configured (the Log Out
  * gesture, or a relaunch with the login revoked) shows only steps 1 and 2:
- * steps 3 and 4 belong to the first run, which already happened, so
- * re-presenting them would be two rows the user cannot act on. A genuine first
+ * the rest belong to the first run, which already happened, so
+ * re-presenting them would be rows the user cannot act on. A genuine first
  * run still gets the whole checklist.
  *
  * After every other row a fold headed "GitHub, for Lookout" holds two more,
@@ -1045,7 +1046,7 @@ export function ConfigureTug(): ReactElement {
     : { key: "project-dir", status: "pending", label: "Choose a default project directory" };
   const projectDirSettled = projectDirStep.status === "done";
 
-  // The optional OpenAI Codex rows, last ([B14]) — see the module doc.
+  // The optional OpenAI Codex rows ([B14]) — see the module doc.
   const codexSteps: Step[] = useCodexSetupRows().map((row) => ({ ...row, optional: true }));
 
   const githubSteps: Step[] = useGhSetupRows().map((row) => ({ ...row, optional: true }));
@@ -1107,11 +1108,11 @@ export function ConfigureTug(): ReactElement {
             ...toolsSteps,
             claudeStep,
             signInRow,
+            ...codexSteps,
             projectDirStep,
             // …and the "open your first session" row is dead weight on a deck
             // that already has work in it; Done takes its place.
             ...(dismissible ? [] : [openStep]),
-            ...codexSteps,
           ];
 
   // The fold stands wherever the whole checklist does.

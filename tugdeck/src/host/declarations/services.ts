@@ -382,7 +382,7 @@ export const menuStateToHost = defineToHost<MenuStatePayload | MenuStateBodyPayl
         hasCustomName: false,
         hasArc: false,
         engine: "claude",
-        engineUnavailable: { codex: "Sign in" },
+        engineUnavailable: { codex: "Log in" },
       },
       file: null,
       document: { cardId: "c1" },

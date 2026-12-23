@@ -6,10 +6,11 @@
  * Three shapes, all read off the real wizard opened through Tug ▸ Configure
  * Tug… on a set-up, logged-in machine:
  *   1. **One ring, on the row that wants the user.** The wizard names one
- *      Return home per render: the first `active`/`error` row's button wears
+ *      Return home per render: the first required `active`/`error` row's button wears
  *      the double ring (`data-default-ring`), and Done does not. On an
  *      on-demand visit the project-directory row reopens, so its Choose is
- *      the home. The directory is seeded with a repository, since Choose is
+ *      the home, though the optional Codex rows stand above it and may be
+ *      `active` too. The directory is seeded with a repository, since Choose is
  *      held, and rings nothing, over a folder the row has to ask about.
  *   2. **The pulse means activity.** An `active` row is the user's turn, not
  *      work in flight, so its dot is `paused` — full, blue, and animating
@@ -44,7 +45,8 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0598-configure-tug-ring-dots-logout";
 const SETUP = '[data-slot="configure-tug"]';
-const ACTIVE_ROW = `${SETUP} .configure-tug-step[data-state="active"]`;
+// Named, because an optional Codex row above it may be `active` as well.
+const ACTIVE_ROW = `${SETUP} .configure-tug-step[data-step-key="project-dir"][data-state="active"]`;
 const ACTIVE_DOT = `${ACTIVE_ROW} [data-state]`;
 const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
 const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;

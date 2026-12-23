@@ -396,6 +396,8 @@ A zone's *location* is contract; its *occupant* is not — every zone is a gener
      active (Log In) ─▶ busy (waiting for the browser) ─▶ done ✓
                     └─▶ error (Retry) ─┘
                           │ done
+   OPTIONAL ── Install OpenAI Codex · Log in to ChatGPT · Use an OpenAI API key   (never holds the steps below)
+                          │
    STEP 3 ── Choose a default project directory
      active (Choose; asks what the folder is when looking can't tell) ─▶ busy ─▶ done ✓
                    └─▶ error (Retry) ─┘
@@ -403,7 +405,6 @@ A zone's *location* is contract; its *occupant* is not — every zone is a gener
    STEP 4 ── Start a session   (success/transition button)
      active (Start) ─▶ one project: a session there · where projects live: Choose Session ─▶ wizard dismisses
 
-   OPTIONAL ── Install OpenAI Codex · Sign in with ChatGPT · Use an OpenAI API key
    FOLD, closed ── GitHub, for Lookout: Install the GitHub CLI · Log in to GitHub
 
    Transport down (replaces body): a "Reconnecting…" step row
@@ -432,7 +433,7 @@ A zone's *location* is contract; its *occupant* is not — every zone is a gener
 | 2 | active | action / paused | Log in to Claude | — | **Log In** |
 | 2 | busy | agent / running | Log in to Claude | "Waiting for the browser…" | — |
 | 2 | error | danger / aborted | Log in to Claude | "Login didn’t finish." | **Retry** |
-| 2 | done | success / completed | Logged in as \<email\> | "Claude \<Tier\> plan" | ✓ |
+| 2 | done | success / completed | Logged in to Claude | "\<email\> · Claude \<Tier\>" | Log Out… (on an on-demand visit), ✓ |
 | 3 | active | action / paused | Choose a default project directory | \<the finding\>, or the question "What is this folder?" | **Choose** (on the chooser's own line) |
 | 3 | busy | agent / running | Choose a default project directory | "Creating the folder…" | — |
 | 3 | error | danger / aborted | Choose a default project directory | "Couldn’t create \<path\>." | **Retry** |
@@ -444,11 +445,11 @@ A zone's *location* is contract; its *occupant* is not — every zone is a gener
 
 **What the folder is.** The default project directory can be one project or the folder a person keeps their projects in, and Tug acts differently on each. The server answers for a path, in one place (`tugrust/crates/tugcast/src/folder.rs`), and every surface reads that answer. **It looks at the disk first and asks only when looking can't tell**: a repository, or a folder inside one, is one project; a folder that holds repositories is where projects live; anything else is unknown, and step 3 asks, with neither answer picked beforehand. The user's answer is stored with the path it was given for, the disk outranks it, and an unknown folder nobody answered for is treated as one project. Where projects live, Start opens Choose Session, which lists the repositories inside and offers a new project there; the Changes and History tabs offer Choose Session in place of Initialize, and the server refuses to make a repository of the folder.
 
-**Codex and GitHub.** Codex is set up in this wizard and nowhere else; Settings keeps Default Engine, with a Configure button that opens the wizard. The two account rows are dimmed until `codex` is installed. The GitHub rows stand in a fold, closed by default, because only Lookout needs `gh`. For both tools the server looks at what the Mac has and shows the one command that suits it, and Tug runs neither. Homebrew's command is shown only to someone who already has Homebrew, and installing Homebrew is never suggested. Lookout reads the same `gh` answer from `tugcore::host_tools`, so the two cannot disagree.
+**Codex and GitHub.** Codex is set up in this wizard and nowhere else; Settings keeps Default Engine, with a Configure button that opens the wizard. The Codex rows stand after Claude's, so the engines are together and where to work comes after them; they are optional, so the default ring passes over them. **The account rows read alike**: the label names the service ("Logged in to Claude", "Logged in to ChatGPT", "Logged in to GitHub"), the detail names the account and its plan, and both engines offer Log Out…, which asks first. The two Codex account rows are dimmed until `codex` is installed. The GitHub rows stand in a fold, closed by default, because only Lookout needs `gh`. For both tools the server looks at what the Mac has and shows the one command that suits it, and Tug runs neither. Homebrew's command is shown only to someone who already has Homebrew, and installing Homebrew is never suggested. Lookout reads the same `gh` answer from `tugcore::host_tools`, so the two cannot disagree.
 
 The step-4 pending row previews the return to work while the user is still logged out (the "Continue working" case, [P04] of): with cards open, re-login auto-closes the wizard straight back to them (the `open` derivation is `notReady || needsFirstSession`, which goes false the instant a logged-in deck has cards), so the preview lives in the logged-out window rather than as an active step. The `pendingOpenStepCopy` helper (`configure-tug-copy.ts`, unit-tested) owns the label/detail branch on card count.
 
-**Verbiage.** Tug uses the consistent **"Log in" / "Log out"** pair for the account action (the `claude` CLI itself says "Sign in"/"Log out" — inconsistent; Tug does not follow it). The `subscriptionLabel` helper (`configure-tug-copy.ts`, unit-tested) formalizes the tier as "Claude Max plan" etc. **Logout** reopens this same wizard: an app-level "Log out…" (File menu + `/logout`) confirms via TugAlert, interrupts every in-progress turn **first** (each tagged `interrupt("logout")` so its Z1B end-state reads "Stopped — logged out"), then runs `claude_logout`, and flips `authStore` logged-out so ConfigureTug returns to the Log-in step (a failed/timed-out logout surfaces a "Couldn't log out" alert and leaves the user logged in). The `TugLogout` orchestrator (deck-root sibling) owns that flow.
+**Verbiage.** Tug uses the consistent **"Log in" / "Log out"** pair for the account action on every service, with OpenAI's required "Continue with ChatGPT" button the one exception (the `claude` CLI itself says "Sign in"/"Log out" — inconsistent; Tug does not follow it). The `subscriptionLabel` helper (`configure-tug-copy.ts`, unit-tested) formalizes the tier as "Claude Max plan" etc. **Logout** reopens this same wizard: an app-level "Log out…" (File menu + `/logout`) confirms via TugAlert, interrupts every in-progress turn **first** (each tagged `interrupt("logout")` so its Z1B end-state reads "Stopped — logged out"), then runs `claude_logout`, and flips `authStore` logged-out so ConfigureTug returns to the Log-in step (a failed/timed-out logout surfaces a "Couldn't log out" alert and leaves the user logged in). The `TugLogout` orchestrator (deck-root sibling) owns that flow.
 
 **One login surface.** ConfigureTug is the *only* login UI. There is no per-card in-card sign-in: when a card's session hits the auth gate (`auth_required` / `claude_missing`), the observer re-probes `check_auth` (flipping `authStore` logged-out → ConfigureTug opens app-modal) and unbinds the card to its picker with a `signed_out` notice, so the user re-logs-in once in the wizard and resumes per card from the picker. See 
 

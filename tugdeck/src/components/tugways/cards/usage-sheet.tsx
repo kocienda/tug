@@ -305,11 +305,11 @@ function UsageAccountLine({
     <div className="usage-sheet-account" data-testid="usage-account">
       {account.email !== null ? (
         <>
-          Signed in as{" "}
+          Logged in as{" "}
           <span className="usage-sheet-account-email">{account.email}</span>
         </>
       ) : (
-        "Signed in"
+        "Logged in"
       )}
       {plan !== undefined ? (
         <span className="usage-sheet-account-plan"> · {plan}</span>

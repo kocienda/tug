@@ -1082,7 +1082,7 @@ pub async fn run_session_bridge(
                     None => {
                         warn!(session = %tug_session_id, "no engine credential for the spawn");
                         last_failure_reason =
-                            Some("the sign-in for this engine could not be read".to_string());
+                            Some("the login for this engine could not be read".to_string());
                         ledger_entry.lock().await.crash_budget.record_crash();
                         tokio::select! {
                             _ = sleep(retry_delay) => continue,

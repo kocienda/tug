@@ -145,7 +145,7 @@ describe.skipIf(!SHOULD_RUN)("AT0226: /usage sheet", () => {
           await body.evalJS<string>(
             `(function(){ var e = document.querySelector(${JSON.stringify(ACCOUNT)}); return e ? (e.textContent || "") : ""; })()`,
           ),
-        ).toBe("Signed in as user@example.com · Claude Max plan");
+        ).toBe("Logged in as user@example.com · Claude Max plan");
 
         const windowLabels = await body.evalJS<string[]>(
           `Array.from(document.querySelectorAll(${JSON.stringify(WINDOW_LABEL)})).map(function(e){ return e.textContent; })`,

@@ -144,9 +144,9 @@ const INITIAL: OpenaiAuthSnapshot = {
 export const SIGN_IN_DEADLINE_MS = 330_000;
 
 /** The sentences a sign-in ends on when tugcast is not the one ending it. */
-export const SIGN_IN_NOT_CONNECTED = "Tug isn’t connected, so the sign-in couldn’t start.";
-export const SIGN_IN_CONNECTION_LOST = "The connection to Tug was lost during the sign-in.";
-export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the sign-in.";
+export const SIGN_IN_NOT_CONNECTED = "Tug isn’t connected, so the login couldn’t start.";
+export const SIGN_IN_CONNECTION_LOST = "The connection to Tug was lost during the login.";
+export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the login.";
 
 /**
  * How long the row waits on a key being checked: tugcast gives OpenAI thirty
@@ -609,7 +609,7 @@ export function codexAvailability(snapshot: OpenaiAuthSnapshot): CodexAvailabili
       available: false,
       reason: hasAccountToChoose(snapshot)
         ? "Choose an OpenAI account"
-        : "Sign in with ChatGPT or add an API key",
+        : "Log in to ChatGPT or add an API key",
     };
   }
   return { available: true };
@@ -631,6 +631,6 @@ export function codexUnavailableShort(snapshot: OpenaiAuthSnapshot): string | nu
   if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
     return "Update needed";
   }
-  if (snapshot.account === null) return hasAccountToChoose(snapshot) ? "Choose account" : "Sign in";
+  if (snapshot.account === null) return hasAccountToChoose(snapshot) ? "Choose account" : "Log in";
   return null;
 }

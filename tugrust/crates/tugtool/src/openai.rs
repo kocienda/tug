@@ -234,7 +234,7 @@ fn run_status(paths: &Paths, json: bool) -> Result<(), AppError> {
             Some(client_id) => println!(
                 "Signed out. Client {client_id} is still registered; `tugtool openai login` reuses it."
             ),
-            None => println!("Not signed in. Run `tugtool openai login`."),
+            None => println!("Not logged in. Run `tugtool openai login`."),
         },
     }
     Ok(())
@@ -266,7 +266,7 @@ fn run_logout(paths: &Paths, json: bool) -> Result<(), AppError> {
                 json!({"signed_in": false, "revoked": false}),
             );
         } else {
-            println!("Not signed in.");
+            println!("Not logged in.");
         }
         return Ok(());
     }

@@ -72,11 +72,11 @@ fn fresh_credential_locked(
     let credential = stored
         .credential
         .clone()
-        .ok_or_else(|| fail("signed_out", "not signed in; run `tugtool openai login`"))?;
+        .ok_or_else(|| fail("signed_out", "not logged in; run `tugtool openai login`"))?;
     if !credential.allows_plan_usage() {
         return Err(fail(
             "no_plan_usage",
-            "signed in, but plan usage was not granted; run `tugtool openai login` and allow it",
+            "logged in, but plan usage was not granted; run `tugtool openai login` and allow it",
         ));
     }
     if credential.needs_refresh(now()) {

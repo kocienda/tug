@@ -352,17 +352,17 @@ describe("computeCommandCapabilities", () => {
     expect(ready["session.engine.codex"]).toMatchObject({ enabled: true, state: false, title: "OpenAI Codex" });
 
     // Codex not ready: its row is dark and its title carries the reason.
-    const signedOut = gatesFor({ engineUnavailable: { codex: "Sign in" } });
+    const signedOut = gatesFor({ engineUnavailable: { codex: "Log in" } });
     expect(signedOut["session.engine.codex"]).toMatchObject({
       enabled: false,
       state: false,
-      title: "OpenAI Codex (Sign in)",
+      title: "OpenAI Codex (Log in)",
     });
     expect(signedOut["session.engine.claude"].enabled).toBe(true);
 
     // A session already on Codex keeps its row whatever the gate says: it
     // is the check mark, and Claude Code is the way back.
-    const onCodex = gatesFor({ engine: "codex", engineUnavailable: { codex: "Sign in" } });
+    const onCodex = gatesFor({ engine: "codex", engineUnavailable: { codex: "Log in" } });
     expect(onCodex["session.engine.codex"]).toMatchObject({ enabled: true, state: true, title: "OpenAI Codex" });
     expect(onCodex["session.engine.claude"]).toMatchObject({ enabled: true, state: false });
 

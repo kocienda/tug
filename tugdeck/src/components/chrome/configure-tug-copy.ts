@@ -122,50 +122,46 @@ export function planName(type: string | null | undefined): string | undefined {
   return subscriptionLabel(type)?.replace(/ plan$/, "");
 }
 
-/** The detail every pay-per-token login carries on the signed-in row. */
-export const PAID_LOGIN_DETAIL = "Billed per token, not your Claude plan.";
+/** What every pay-per-token login says after its source on the logged-in row. */
+export const PAID_LOGIN_DETAIL = "Billed per token, not your Claude plan";
 
 /**
- * The signed-in row's label and detail, naming the source in words ([B01]).
+ * The logged-in row's label and detail, naming the source in words ([B01]).
  *
- * The label says where you stand; the detail is one short line. A
- * subscription reads as its email and plan. Anything else names what it is
- * and says the one thing the user cares about, that it is billed per token
- * rather than to their plan — which also covers a stored subscription being
- * outranked ([B04]); the Log Out alert names the outranked login and where
- * the login is set. The no-email case is the one that left a user unable to
- * tell which account Tug was on, so a source that is not the subscription is
- * never folded into a bare "Logged in".
+ * Every account row in the wizard reads the same way: the label names the
+ * service, and the detail names the account and then its plan. A login that is
+ * not a subscription names its source where the account would stand, and says
+ * the one thing the user cares about, that it is billed per token rather than
+ * to their plan — which also covers a stored subscription being outranked
+ * ([B04]); the Log Out alert names the outranked login and where the login is
+ * set. The no-email case is the one that left a user unable to tell which
+ * account Tug was on, so its detail is never left empty for such a source.
  */
 export function signedInRowCopy(account: LoginFacts | null): {
   label: string;
   detail: string | undefined;
 } {
-  if (account === null) return { label: "Logged in to Claude", detail: undefined };
+  const label = "Logged in to Claude";
+  if (account === null) return { label, detail: undefined };
   const email = account.email?.trim();
   if (account.loginSource === "subscription") {
-    return {
-      label: email ? `Logged in as ${email}` : "Logged in to Claude",
-      detail: planName(account.subscriptionType),
-    };
+    const known = [email, planName(account.subscriptionType)].filter(Boolean);
+    return { label, detail: known.length > 0 ? known.join(" · ") : undefined };
   }
   if (account.loginSource === "unknown") {
-    return {
-      label: "Logged in to Claude",
-      detail: "Unknown account. It may be billed per token.",
-    };
+    return { label, detail: "Unknown account. It may be billed per token." };
   }
-  const label =
+  const source =
     account.loginSource === "console_profile"
       ? account.profile
-        ? `Logged in with Console profile “${account.profile.name}”`
-        : "Logged in with a Console profile"
+        ? `Console profile “${account.profile.name}”`
+        : "Console profile"
       : account.loginSource === "environment_key"
-        ? "Logged in with an API key"
+        ? "API key"
         : account.loginSource === "environment_token"
-          ? "Logged in with an auth token"
-          : "Logged in with a key helper";
-  return { label, detail: PAID_LOGIN_DETAIL };
+          ? "Auth token"
+          : "Key helper";
+  return { label, detail: `${source} · ${PAID_LOGIN_DETAIL}` };
 }
 
 /**
@@ -290,7 +286,7 @@ export function logoutRemainingCopy(account: LoginFacts): {
       : ` It is billed per token to ${billedTo(account)}.`;
   return {
     title: "Still Logged In",
-    message: `Your subscription login was removed, but Claude Code is still signed in through ${loginSourcePhrase(account)}.${billed}${step ? ` ${step}` : ""}`,
+    message: `Your subscription login was removed, but Claude Code is still logged in through ${loginSourcePhrase(account)}.${billed}${step ? ` ${step}` : ""}`,
   };
 }
 
@@ -1027,28 +1023,29 @@ export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy 
 }
 
 /**
- * The ChatGPT sign-in row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
- * wherever it offers a sign-in; signed in, the row names the account and its
- * plan and offers Sign Out, and Use when sessions are not running on it.
- * While it waits on the browser it offers Cancel, and says so when the wait is
- * on a sign-in that was already open.
+ * The ChatGPT login row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
+ * wherever it offers a login, because OpenAI requires those words; every other
+ * word is Claude's row's. Logged in, the row names the account and its plan
+ * and offers Log Out…, and Use when sessions are not running on it. While it
+ * waits on the browser it offers Cancel, and says so when the wait is on a
+ * login that was already open.
  */
 export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
-  const label = "Sign in with ChatGPT";
+  const label = "Log in to ChatGPT";
   const signIn = { label: CHATGPT_SIGN_IN_LABEL, action: "sign-in" as const };
   if (snapshot.signingIn) {
     return {
       status: "busy",
       label,
       detail: snapshot.signInAlreadyOpen
-        ? "Finish the sign-in already open in your browser."
+        ? "Finish the login already open in your browser."
         : "Waiting for the browser…",
       secondaryCta: { label: "Cancel", action: "cancel-sign-in" },
     };
   }
   if (snapshot.installed === null && snapshot.signedIn !== true) return awaitingCodex(label);
   if (!snapshot.authProbed) {
-    return { status: "busy", label, detail: "Checking your sign-in…" };
+    return { status: "busy", label, detail: "Checking your login…" };
   }
   if (snapshot.signedIn === true) {
     const plan = chatgptPlanName(snapshot.planType);
@@ -1056,17 +1053,17 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
     const inUse = snapshot.account === "plan";
     return {
       status: "done",
-      label: "Signed in with ChatGPT",
+      label: "Logged in to ChatGPT",
       detail: [who, plan, inUse ? undefined : "Not in use"].filter((part) => part !== undefined).join(" · "),
       cta: inUse ? undefined : { label: "Use", action: "use-plan" },
-      secondaryCta: { label: "Sign Out", action: "sign-out" },
+      secondaryCta: { label: "Log Out…", action: "sign-out" },
     };
   }
   if (snapshot.signedIn === null) {
     return {
       status: "error",
       label,
-      detail: "Couldn’t check your sign-in.",
+      detail: "Couldn’t check your login.",
       cta: signIn,
     };
   }
@@ -1085,7 +1082,7 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
     return {
       status: "error",
       label,
-      detail: snapshot.signInError ?? "Sign-in didn’t finish.",
+      detail: snapshot.signInError ?? "Login didn’t finish.",
       cta: signIn,
     };
   }
@@ -1095,6 +1092,23 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
     detail: snapshot.account === "key" ? "Moves Codex to your ChatGPT plan" : "Uses your ChatGPT plan",
     cta: signIn,
   };
+}
+
+/**
+ * The Log Out confirm's message for ChatGPT, as {@link logoutConfirmMessage} is
+ * Claude's: the account being given up, then what it does to Codex sessions.
+ * Logging out never moves sessions onto a stored key, so with one here the
+ * message says it is there to choose.
+ */
+export function chatgptLogoutConfirmMessage(snapshot: OpenaiAuthSnapshot): string {
+  const who = snapshot.email
+    ? `You're logged in as ${snapshot.email}.`
+    : "You're logged in with your ChatGPT account.";
+  if (snapshot.account === "key") {
+    return `${who} Your Codex sessions run on your API key, so they carry on.`;
+  }
+  const next = snapshot.keyLastFour !== null ? "choose your API key" : "add an API key";
+  return `${who} Your Codex sessions can't take another turn until you log in again or ${next}.`;
 }
 
 /** The line for an `OPENAI_API_KEY` that is set where Tug runs. */

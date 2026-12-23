@@ -104,7 +104,7 @@ fn reuse(kept: &Kept, account: Option<&AccountKey>, force: bool, now: Instant) -
 fn refusal(auth: &AuthState) -> Option<UsageResult> {
     let reason = match auth {
         AuthState::ClaudeMissing => "Claude Code isn't installed",
-        AuthState::LoggedOut => "Not signed in to Claude Code",
+        AuthState::LoggedOut => "Not logged in to Claude Code",
         AuthState::LoggedIn(_) | AuthState::Unknown => return None,
     };
     Some((false, String::new(), Some(reason.to_string())))
@@ -258,7 +258,7 @@ mod tests {
     fn no_login_is_answered_without_running_usage() {
         assert_eq!(
             refusal(&AuthState::LoggedOut).and_then(|r| r.2).as_deref(),
-            Some("Not signed in to Claude Code")
+            Some("Not logged in to Claude Code")
         );
         assert!(refusal(&AuthState::ClaudeMissing).is_some());
         assert!(refusal(&AuthState::Unknown).is_none());

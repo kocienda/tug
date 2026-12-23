@@ -1,6 +1,6 @@
 /**
  * codex-setup-rows — the optional OpenAI Codex rows of Configure Tug: an
- * install row, a ChatGPT sign-in row and an API-key row, after Claude's.
+ * install row, a ChatGPT login row and an API-key row, after Claude's.
  * Codex is set up here and nowhere else.
  *
  * {@link useCodexSetupRows} is their single reading: each row's state, words
@@ -13,9 +13,10 @@
  * The install row shows the one command tugcast chose for this Mac, to copy
  * and run, and a Recheck that asks for the version again; Tug never runs it
  * ([B14]). Until `codex` is installed the two account rows are dimmed, unless
- * an account is already here. The sign-in row's button reads "Continue with
- * ChatGPT" ([B23]); signed in it names the account and plan and offers Sign
- * Out, which sends `openai_sign_out`. While a sign-in waits on the browser the
+ * an account is already here. The login row's button reads "Continue with
+ * ChatGPT" ([B23]); logged in it names the account and plan and offers Log
+ * Out…, which asks first, as Claude's does, and then sends
+ * `openai_sign_out`. While a login waits on the browser the
  * row offers Cancel; the store gives the wait its own deadline and ends it on
  * a lost connection, and a press with no connection says so ([B04]). A first
  * sign-in shows OpenAI's one-time notice, anchored on the account line.
@@ -41,8 +42,10 @@ import { openaiAuthStore, useOpenaiAuth } from "@/lib/openai-auth-store";
 import { TugInput } from "../tugways/tug-input";
 import { TugPushButton } from "../tugways/tug-push-button";
 import type { TugStepRowState } from "../tugways/tug-step-row";
+import { useTugConfirm } from "../tugways/use-tug-confirm";
 import { OpenaiFirstSignInNotice } from "./chatgpt-plan";
 import {
+  chatgptLogoutConfirmMessage,
   chatgptSignInRowCopy,
   codexInstallRowCopy,
   openaiKeyRowCopy,
@@ -69,7 +72,7 @@ export interface CodexSetupRow {
   secondaryCtas?: readonly CodexRowButton[];
 }
 
-function press(action: CodexRowAction): () => void {
+function press(action: CodexRowAction, logOut: () => void): () => void {
   switch (action) {
     case "recheck":
       return () => getConnection()?.sendControlFrame("check_codex_version");
@@ -78,7 +81,7 @@ function press(action: CodexRowAction): () => void {
     case "cancel-sign-in":
       return () => openaiAuthStore.cancelSignIn(getConnection());
     case "sign-out":
-      return () => getConnection()?.sendControlFrame("openai_sign_out");
+      return logOut;
     case "use-plan":
       return () => openaiAuthStore.chooseAccount(getConnection(), "plan");
     case "use-key":
@@ -101,7 +104,7 @@ function detailNode(copy: CodexRowCopy, key: CodexSetupRow["key"]): ReactNode {
   );
 }
 
-function rowFrom(key: CodexSetupRow["key"], copy: CodexRowCopy): CodexSetupRow {
+function rowFrom(key: CodexSetupRow["key"], copy: CodexRowCopy, logOut: () => void): CodexSetupRow {
   const { command, keyField, cta, secondaryCta } = copy;
   return {
     key,
@@ -109,13 +112,13 @@ function rowFrom(key: CodexSetupRow["key"], copy: CodexRowCopy): CodexSetupRow {
     label: copy.label,
     detail: detailNode(copy, key),
     ...(command !== undefined
-      ? { body: () => <SetupCommand command={command} testId={key} onRecheck={press("recheck")} /> }
+      ? { body: () => <SetupCommand command={command} testId={key} onRecheck={press("recheck", logOut)} /> }
       : keyField !== undefined
         ? { body: () => <OpenaiKeyField waiting={keyField === "waiting"} /> }
         : {}),
-    ...(cta !== undefined ? { cta: { label: cta.label, onClick: press(cta.action) } } : {}),
+    ...(cta !== undefined ? { cta: { label: cta.label, onClick: press(cta.action, logOut) } } : {}),
     ...(secondaryCta !== undefined
-      ? { secondaryCtas: [{ label: secondaryCta.label, onClick: press(secondaryCta.action) }] }
+      ? { secondaryCtas: [{ label: secondaryCta.label, onClick: press(secondaryCta.action, logOut) }] }
       : {}),
   };
 }
@@ -123,14 +126,27 @@ function rowFrom(key: CodexSetupRow["key"], copy: CodexRowCopy): CodexSetupRow {
 /** The three rows, from the store. */
 export function useCodexSetupRows(): CodexSetupRow[] {
   const snapshot = useOpenaiAuth();
-  const signIn = rowFrom("codex-signin", chatgptSignInRowCopy(snapshot));
+  const { ask } = useTugConfirm();
+  const logOut = (): void => {
+    void (async () => {
+      const confirmed = await ask({
+        title: "Log Out of ChatGPT?",
+        message: chatgptLogoutConfirmMessage(openaiAuthStore.getSnapshot()),
+        confirmLabel: "Log Out",
+        cancelLabel: "Cancel",
+        confirm: { role: "danger" },
+      }, "alert");
+      if (confirmed) getConnection()?.sendControlFrame("openai_sign_out");
+    })();
+  };
+  const signIn = rowFrom("codex-signin", chatgptSignInRowCopy(snapshot), logOut);
   return [
-    rowFrom("codex-install", codexInstallRowCopy(snapshot)),
+    rowFrom("codex-install", codexInstallRowCopy(snapshot), logOut),
     // The notice points at the account line it is about.
     signIn.status === "done"
       ? { ...signIn, detail: <OpenaiFirstSignInNotice>{signIn.detail}</OpenaiFirstSignInNotice> }
       : signIn,
-    rowFrom("codex-key", openaiKeyRowCopy(snapshot)),
+    rowFrom("codex-key", openaiKeyRowCopy(snapshot), logOut),
   ];
 }
 

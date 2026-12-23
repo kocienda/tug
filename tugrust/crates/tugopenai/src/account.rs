@@ -124,12 +124,12 @@ impl Stored {
     fn choose(&mut self, account: Account) -> Result<(), OpenaiError> {
         self.choice = match account {
             Account::Plan if self.credential.is_none() => {
-                return Err(fail("signed_out", "not signed in with ChatGPT"));
+                return Err(fail("signed_out", "not logged in to ChatGPT"));
             }
             Account::Plan if !self.has_usable_plan() => {
                 return Err(fail(
                     "no_plan_usage",
-                    "this ChatGPT sign-in was not granted plan usage",
+                    "this ChatGPT login was not granted plan usage",
                 ));
             }
             Account::Key if self.api_key.is_none() => {

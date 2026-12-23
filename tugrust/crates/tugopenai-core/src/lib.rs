@@ -61,7 +61,7 @@ pub fn advice_for(code: &str) -> Option<&'static str> {
         "subscription_sharing_route_not_supported" => {
             "this endpoint or method is not open to plan usage"
         }
-        "subscription_sharing_invalid_user" => "sign in again",
+        "subscription_sharing_invalid_user" => "log in again",
         "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => {
             "the client or its grant is misconfigured"
         }

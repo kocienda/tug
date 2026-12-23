@@ -97,7 +97,7 @@ pub(crate) fn refresh_locked(
     let credential = stored
         .credential
         .clone()
-        .ok_or_else(|| fail("signed_out", "not signed in; run `tugtool openai login`"))?;
+        .ok_or_else(|| fail("signed_out", "not logged in; run `tugtool openai login`"))?;
     match poster.post_token_form(refresh_form(&credential))? {
         TokenAnswer::Tokens(tokens) => {
             let next = credential.refreshed(*tokens, now());
@@ -117,18 +117,18 @@ pub(crate) fn refresh_locked(
                     Err(fail(
                         "signed_out",
                         format!(
-                            "the sign-in has ended ({code}); run `tugtool openai login` to sign in again"
+                            "the login has ended ({code}); run `tugtool openai login` to log in again"
                         ),
                     ))
                 }
                 RefreshFailure::Misconfigured => Err(fail(
                     "token",
-                    format!("the registered client was refused ({code}); the sign-in is kept"),
+                    format!("the registered client was refused ({code}); the login is kept"),
                 )),
                 RefreshFailure::Transient => Err(fail(
                     "network",
                     format!(
-                        "the token endpoint answered HTTP {status} {code}; the sign-in is kept, try again"
+                        "the token endpoint answered HTTP {status} {code}; the login is kept, try again"
                     ),
                 )),
             }

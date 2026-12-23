@@ -20,7 +20,7 @@ import type { CodeSessionStore } from "@/lib/code-session-store";
 import { engineRetryOfferStore, failedTurnPrompt } from "@/lib/code-session-store/retry-offer";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-export const ENGINE_RETRY_OFFER_TITLE = "Your ChatGPT sign-in was renewed";
+export const ENGINE_RETRY_OFFER_TITLE = "Your ChatGPT login was renewed";
 export const ENGINE_RETRY_OFFER_MESSAGE = "Send the turn again?";
 
 export function SessionEngineRetryOffer({

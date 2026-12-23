@@ -148,11 +148,12 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
         // 1. A Console profile: billed per token, and Log Out… names the ant command.
         await inject(PROFILE_LOGIN);
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === "Logged in with Console profile “default”"`,
+          `${text(SIGNIN_DETAIL)}.startsWith("Console profile “default”")`,
           { timeoutMs: 5000 },
         );
         const profileDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        expect(profileDetail).toBe("Billed per token, not your Claude plan.");
+        expect(profileDetail).toBe("Console profile “default” · Billed per token, not your Claude plan");
+        expect(await overlay.evalJS<string>(text(SIGNIN_LABEL))).toBe("Logged in to Claude");
         const profileAlert = await readLogOutAlert("Close");
         note(`at0867 profile row: ${profileDetail} — alert: ${profileAlert}`);
         expect(profileAlert, "a profile is not logged out by Tug; the alert names the step").toContain(
@@ -169,11 +170,11 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
           profile: null,
         });
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === "Logged in with an API key"`,
+          `${text(SIGNIN_DETAIL)}.startsWith("API key")`,
           { timeoutMs: 5000 },
         );
         const keyDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        expect(keyDetail).toBe("Billed per token, not your Claude plan.");
+        expect(keyDetail).toBe("API key · Billed per token, not your Claude plan");
         const keyAlert = await readLogOutAlert("OK");
         note(`at0867 key row: ${keyDetail} — alert: ${keyAlert}`);
         expect(keyAlert).toContain(
@@ -190,7 +191,7 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
         note(`at0867 remaining report: ${title} — ${message}`);
         expect(title).toBe("Still Logged In");
         expect(message).toContain(
-          `Claude Code is still signed in through the ant CLI's "default" Console profile`,
+          `Claude Code is still logged in through the ant CLI's "default" Console profile`,
         );
         expect(message).toContain("run ant auth logout in a terminal");
         const okLabel = (await overlay.evalJS<string>(text(ALERT_BUTTON))).trim();

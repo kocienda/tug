@@ -6,8 +6,10 @@
  *   1. With a fixture credential (a ChatGPT sign-in carrying the plan scope,
  *      written into this launch's own credential file before the app starts),
  *      the real `openai_check` round trip settles the sign-in row signed in:
- *      "Signed in with ChatGPT", the account's email, and Sign Out — no
- *      Continue with ChatGPT.
+ *      "Logged in to ChatGPT", the account's email, and Log Out… — no
+ *      Continue with ChatGPT. Log Out… asks first, as Claude's does, and the
+ *      test presses Cancel. The rows stand after Claude's and before the
+ *      project directory.
  *   2. With no credential file the same round trip offers the sign-in, and
  *      its button reads exactly "Continue with ChatGPT", case included
  *      ([B23]).
@@ -57,6 +59,8 @@ const INSTALL_COMMAND = `${INSTALL_ROW} [data-testid="codex-install-command"]`;
 const INSTALL_COPY = `${INSTALL_ROW} [data-slot="setup-command-copy"]`;
 const INSTALL_RECHECK = `${INSTALL_ROW} [data-testid="codex-install-recheck"]`;
 const KEY_ROW = `${SETUP} .configure-tug-step[data-step-key="codex-key"]`;
+const ALERT = '[data-slot="tug-alert"]';
+const ALERT_CANCEL = `${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`;
 
 const INSTALLER = "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
 
@@ -150,10 +154,30 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
         const secondary = await overlay.evalJS<string>(text(SIGNIN_SECONDARY));
         const offersSignIn = await overlay.evalJS<boolean>(present(SIGNIN_CTA));
         note(`at1002 signed-in row: ${JSON.stringify({ label, detail, secondary })}`);
-        expect(label).toBe("Signed in with ChatGPT");
+        expect(label).toBe("Logged in to ChatGPT");
         expect(detail).toBe("at1002@example.com");
-        expect(secondary.trim()).toBe("Sign Out");
+        expect(secondary.trim()).toBe("Log Out…");
         expect(offersSignIn, "a signed-in row offers no sign-in").toBe(false);
+
+        const order = await overlay.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${SETUP} .configure-tug-step`)})).map(function (row) { return row.getAttribute("data-step-key"); })`,
+        );
+        note(`at1002 row order: ${order.join(", ")}`);
+        const account = order.indexOf("signin");
+        expect(order.slice(account, account + 5), "the engines, then where to work").toEqual([
+          "signin", "codex-install", "codex-signin", "codex-key", "project-dir",
+        ]);
+
+        await overlay.nativeClickAtElement(SIGNIN_SECONDARY);
+        await overlay.waitForCondition<boolean>(present(ALERT), { timeoutMs: 5000 });
+        expect((await overlay.evalJS<string>(text(`${ALERT} .tug-alert-title`))).trim()).toBe("Log Out of ChatGPT?");
+        const asked = await overlay.evalJS<string>(text(`${ALERT} .tug-alert-message`));
+        note(`at1002 logout confirm: ${asked}`);
+        expect(asked).toContain("You're logged in as at1002@example.com.");
+        expect((await overlay.evalJS<string>(text(ALERT_CANCEL))).trim()).toBe("Cancel");
+        await overlay.nativeClickAtElement(ALERT_CANCEL);
+        await overlay.waitForCondition<boolean>(`!(${present(ALERT)})`, { timeoutMs: 5000 });
+        expect(await overlay.evalJS<string>(text(SIGNIN_LABEL)), "Cancel changes nothing").toBe("Logged in to ChatGPT");
       } catch (err) {
         process.stderr.write(`\n[${SID}-signed-in] log tail:\n${app.tailLog(200)}\n`);
         throw err;
@@ -176,7 +200,7 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
           `document.querySelector(${JSON.stringify(SIGNIN_CTA)}).hasAttribute("data-default-ring")`,
         );
         note(`at1002 signed-out row: ${JSON.stringify({ label, cta, ringed })}`);
-        expect(label).toBe("Sign in with ChatGPT");
+        expect(label).toBe("Log in to ChatGPT");
         expect(cta.trim(), "the button is exactly OpenAI's").toBe("Continue with ChatGPT");
         expect(ringed, "an optional row is never Return's home").toBe(false);
 

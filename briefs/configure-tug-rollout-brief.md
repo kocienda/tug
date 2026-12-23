@@ -61,7 +61,7 @@ And for issue #184 (https://github.com/kocienda/tug/issues/184). Its reporter ch
 
 ### The wizard
 
-**[B01] The shipped design stays.** The header, the `TugStepRow` plinths, the dots, the green check on a settled step, and the rows with their labels and order are unchanged. Where this brief and the spike's Improved side disagree on look, the spike wins; where the spike is silent, [B06] applies.
+**[B01] The shipped design stays.** The header, the `TugStepRow` plinths, the dots, the green check on a settled step, and the rows with their labels and order are unchanged. *Reversed in part after landing: the Codex rows now stand after Claude's login and before the project directory, and every account row names its service in the label and its account in the detail.* Where this brief and the spike's Improved side disagree on look, the spike wins; where the spike is silent, [B06] applies.
 
 **[B02] A row's height comes from its content plus padding, and no row sets a height of its own.** Every Configure Tug row takes the three values in [F02], and the 104 px in [F03] goes. A row may grow when its content does; the crowding is the fault being fixed. This is scoped to Configure Tug: Update Tug's rows and its fixed-height guarantee ([F04]) do not change.
 
@@ -85,7 +85,7 @@ And for issue #184 (https://github.com/kocienda/tug/issues/184). Its reporter ch
 | API key, none | Billed per token | Add |
 | API key, added | Ends in 4f2a · Not in use, or · Billed per token | Use, Remove |
 
-"Use ChatGPT Plan" and "Use API Key" both become Use. Sign Out, Remove and Log Out… keep their words.
+"Use ChatGPT Plan" and "Use API Key" both become Use. Remove and Log Out… keep their words. *Reversed after landing: Sign Out becomes Log Out…, with a confirm, so both engines match.*
 
 **[B05] Each kind of control has one place.** A button is on the row's trailing edge. A field or a command takes the row's own second line, with its button beside it. So the project directory, the API key and the install commands all look alike, and the Codex rows use the wizard's own row composition instead of a second one ([F05]).
 

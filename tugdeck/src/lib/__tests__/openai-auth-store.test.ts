@@ -161,11 +161,11 @@ describe("the sign-in never strands its row", () => {
       signIn: true,
       signedIn: false,
       reason: "signed_out",
-      error: "the sign-in was declined; nothing was changed",
+      error: "the login was declined; nothing was changed",
     });
     const s = openaiAuthStore.getSnapshot();
     expect(s.signInFailed).toBe(true);
-    expect(s.signInError).toBe("The sign-in was declined; nothing was changed.");
+    expect(s.signInError).toBe("The login was declined; nothing was changed.");
   });
 
   test("Cancel asks tugcast to end it and gives the row back, with no failure", () => {
@@ -183,7 +183,7 @@ describe("the sign-in never strands its row", () => {
       signedIn: false,
       reason: "signed_out",
       cancelled: true,
-      error: "the sign-in was cancelled; nothing was changed",
+      error: "the login was cancelled; nothing was changed",
     });
     s = openaiAuthStore.getSnapshot();
     expect(s.signInFailed).toBe(false);

@@ -1445,7 +1445,7 @@
             "hasArc": false,
             "engine": "claude",
             "engineUnavailable": {
-              "codex": "Sign in"
+              "codex": "Log in"
             }
           },
           "file": null,

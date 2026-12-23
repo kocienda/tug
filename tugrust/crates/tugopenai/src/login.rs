@@ -32,10 +32,10 @@ pub const CALLBACK_WAIT: Duration = Duration::from_secs(300);
 
 const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Tug</title>\
 <body style=\"font:16px -apple-system,sans-serif;margin:4em auto;max-width:28em\">\
-<h2>Signed in</h2><p>You can close this window and return to Tug.</p>";
+<h2>Logged in</h2><p>You can close this window and return to Tug.</p>";
 const DECLINED_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Tug</title>\
 <body style=\"font:16px -apple-system,sans-serif;margin:4em auto;max-width:28em\">\
-<h2>Not signed in</h2><p>Nothing was changed. You can close this window.</p>";
+<h2>Not logged in</h2><p>Nothing was changed. You can close this window.</p>";
 
 /// A way to end a sign-in that is waiting on the browser, from another
 /// thread. Cancelling sets a flag and connects to the loopback listener, so
@@ -114,10 +114,7 @@ pub struct SignedIn {
 }
 
 fn cancelled() -> OpenaiError {
-    fail(
-        "cancelled",
-        "the sign-in was cancelled; nothing was changed",
-    )
+    fail("cancelled", "the login was cancelled; nothing was changed")
 }
 
 fn respond(stream: &mut TcpStream, status: &str, body: &str) {
@@ -204,7 +201,7 @@ fn wait_for_callback(
         if left.is_zero() {
             return Err(fail(
                 "timeout",
-                "no sign-in arrived within five minutes; nothing was changed",
+                "no login arrived within five minutes; nothing was changed",
             ));
         }
         if !wait_readable(listener, left)
@@ -244,7 +241,7 @@ fn wait_for_callback(
                 respond(&mut stream, "200 OK", DECLINED_PAGE);
                 return Err(fail(
                     "declined",
-                    "the sign-in was declined; nothing was changed",
+                    "the login was declined; nothing was changed",
                 ));
             }
             Err(CallbackError::Server { error, description }) => {
@@ -252,14 +249,14 @@ fn wait_for_callback(
                 let detail = description.map(|d| format!(": {d}")).unwrap_or_default();
                 return Err(fail(
                     "refused",
-                    format!("OpenAI refused the sign-in ({error}{detail})"),
+                    format!("OpenAI refused the login ({error}{detail})"),
                 ));
             }
             Err(CallbackError::Invalid(why)) => {
                 respond(&mut stream, "200 OK", DECLINED_PAGE);
                 return Err(fail(
                     "callback",
-                    format!("the sign-in came back wrong: {why}"),
+                    format!("the login came back wrong: {why}"),
                 ));
             }
         }
@@ -324,7 +321,7 @@ pub fn sign_in(
             return Err(fail(
                 "token",
                 format!(
-                    "the code was refused (HTTP {status} {}); run the sign-in again",
+                    "the code was refused (HTTP {status} {}); log in again",
                     code.unwrap_or_default()
                 ),
             ));
