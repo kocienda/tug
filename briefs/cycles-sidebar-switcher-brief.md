@@ -55,23 +55,34 @@ In the first, six of the seven entries wait on nothing. **(verified)**
 
 **[F09] A running tile's dot is fixed at "working".** `TileBadge` in `tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx` passes the literal phase `streaming`, so a session waiting for an answer looks busy. The arc's line already draws the live one, `TugSessionPhaseDot`, through `LaneSessionDot` in `cycle-arc-line.tsx`, and a session awaiting an answer pulses there in the caution tone. The tile carries the session's callsign and not its id. **(verified)**
 
+**[F10] The mockup settled the layout and the wires.** The spike Cycle Switcher drew both layouts and both ways past an opening, with the shipping layout code, over four real cycles at 320, 452 and 675 px. Spreading each depth column saved rows but tangled the wires: on OpenAI Codex engine at 675 px, some could not be traced. Branches side by side took that map from 6 rows to 3, 2 and 1 with every wire readable. Native drawing layer stays 9 rows at 320 px, where it has no room to gain. Wires taken around an opening bundled at the left edge and narrowed it; wires behind it stayed calm. **(verified in WebKit screenshots of the spike, not in the app)**
+
 ---
 
 ## Decisions {#decisions}
 
 ### The map
 
-**[B01] Spare width spreads a tall column into side-by-side columns within its depth.** Where a band has room left and a depth column stacks more than one row, its entries stand in two or more columns, tallest stack first, until the room is used or nothing is stacked. This generalizes what a block does ([F03]) to entries that do not share the same waits. Depth keeps its meaning: everything at one depth stands left of everything at the next, and the first depth is still what can start now. Entries keep reading order across the spread. A map with no spare room is drawn as it is today.
+**[B01] Spare width stands a band's branches side by side, each kept whole.** Ken approved this from the mockup, over spreading each depth column ([F10]). The rule, for each band:
 
-**[B02] Spreading never costs a band.** Bands are cut first, at their narrowest, as blocks are measured now. So widening the card only ever makes a map shorter or leaves it alone.
+- The hub is the first-column mark that the most others hang from, when more than one does; it is usually sketch A. It is set aside at the left.
+- What is left falls into branches: marks joined by any wire but the hub's. A block stays whole, inside one branch.
+- Each branch is laid out as the map lays out a band today, so nothing inside it changes.
+- The branches are packed into side-by-side stacks, balanced by height and kept in reading order. The packing with the fewest rows that fits the width wins, and on a tie the one with fewer stacks. A block widens into whatever room is left.
+- Only the hub's wires run between stacks, along one line over the first row.
+- A band that this cannot make shorter is drawn exactly as it is today.
 
-**[B03] The rule is the map's, so the shade and the full-size card get it too.** The map is one component laid out one way for every host, and a second rule for one host would break that. On the full-size card, the spread takes only what is left after the room kept for an opened mark.
+This gives up one thing: a depth no longer has one place across the card, so the first column is no longer all of what can start now. The wires and the badges say it instead. Inside a branch, depth still runs left to right.
+
+**[B02] Side-by-side branches never cost a band.** Bands are cut first, at their narrowest, as blocks are measured now. So widening the card only ever makes a map shorter or leaves it alone.
+
+**[B03] The rule is the map's, so the shade and the full-size card get it too.** The map is one component laid out one way for every host, and a second rule for one host would break that. On the full-size card, side-by-side branches take only what is left after the room kept for an opened mark.
 
 **[B04] The sidebar's 675 px ceiling stays.** The complaint is that the width there is goes unused.
 
 ### Opening an arc
 
-**[B05] In the sidebar, an arc opens in place, across the card's full width, directly under its tile's row.** The rows below it slide down, and so do the later bands and shelves. The tile keeps its seat and its chosen ring, and the opening is visibly joined to it. No band is cut again and no neighbor narrows, which is what [F05] rules out. It holds at any sidebar width.
+**[B05] In the sidebar, an arc opens in place, across the card's full width, directly under its tile's row.** The rows below it slide down, and so do the later bands and shelves. The tile keeps its seat and its chosen ring, and the opening is visibly joined to it. No band is cut again and no neighbor narrows, which is what [F05] rules out. It holds at any sidebar width. A wire to a lower row passes behind the opening, which has its own ground, and comes out beneath it at the same place across. With two arcs open on one row, their openings stack under it in tile order, and the second one's join passes behind the first.
 
 **[B06] The opening holds what an opened arc's line holds now.** Its title and how it stands, its steps, its notes, its named rows and its verbs, from the same parts. It is a new place, not new content.
 
@@ -116,7 +127,7 @@ In the first, six of the seven entries wait on nothing. **(verified)**
 
 ## Open Questions {#open-questions}
 
-- **How the opened row and the spread columns look.** Two things need the user's eye on real cycles: how wires that run to lower rows pass an opening that spans the card, and whether a spread column still reads as one depth. The mockup in the Exit settles both. If a full-width opening does not work with the wires, [B05] is what changes.
+None. The mockup settled the two there were: how wires pass an opening ([B05]), and how the map uses spare width ([B01]).
 
 ---
 
@@ -128,17 +139,20 @@ In the first, six of the seven entries wait on nothing. **(verified)**
 - **Making the full-size card stay on screen in Bullseye.** Tito pictures the switcher in the sidebar.
 - **A list or count of the arcs that need an answer.** The mark on the tile is what was asked for.
 - **Opened arcs standing side by side.** Ken confirmed that "columns" means the map's.
+- **Spreading each depth column, and taking wires around an opening.** Both were drawn in the mockup and turned down. See [F10].
 
 ---
 
 ## Exit {#exit}
 
-**A mockup first, then one arc.** The mockup is a spike and not an arc. It draws [B01] and [B05] with the real layout code over real cycles, at 320, 452 and 675 px, closed and with an arc open. The arc opens once Ken has approved it, and this brief is amended with whatever the mockup changes. The arc also starts after `bullseye-figure-room` lands, since that arc is changing Bullseye now.
+**One arc.** The mockup that came before it is done: Ken approved it on 2026-12-23, and this brief carries what it changed. `bullseye-figure-room`, which the arc also waited on, has landed.
+
+The approved drawing is `tugdeck/src/spikes/spike-cycle-switcher-branches.ts`, under the rule "Branches side by side" and the wire pass "Behind the panel". It is a reference for the look and the packing, not code to ship: the map's own layout file is where the rule belongs. Its arc states and steps are made up, its rows jump instead of sliding, and it leaves out exit marks, want bars, hover copies and shelves, all of which the shipping map keeps.
 
 The arc's steps, in order:
 
 1. **The waiting mark**, by [B19] and [B20]. It depends on nothing else.
-2. **The spread columns**, by [B01] to [B03], in the pure layout with unit tests: a wider room never gives a taller map, and depth order holds.
+2. **Branches side by side**, by [B01] to [B03], in the pure layout with unit tests: a wider room never gives a taller map, a branch is never split, and a band with nothing to gain is unchanged.
 3. **Opening in place**, by [B05] to [B09], with the card's one-motion fit.
 4. **Bullseye and sidebar focus**, by [B15] and [B16].
 5. **The workspace follows**, by [B10] to [B14], [B17] and [B18].
