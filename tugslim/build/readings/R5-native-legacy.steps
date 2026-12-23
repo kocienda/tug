@@ -1,0 +1,6 @@
+   635.2 move list
+   844.1 wheel -4
+  1177.7 wait 0.8
+  1981.4 at 300 wheel -1
+  1981.4 flick -40
+  2527.0 wheel -1

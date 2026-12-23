@@ -1,0 +1,514 @@
+# Slim oracle
+
+Each state of each primitive, drawn by slim through each backend and by the deck in WebKit at 2×, and judged over its boxes padded by 6 pt (24 pt for a menu, to take in its shadow). A state passes when all three rules hold. **Geometry:** the web box and slim's agree in x, y, width and height to within 0.0078125 pt (half a 1/64 layout unit). **Flat areas:** where the web picture's 3×3 neighbourhood spans at most 3 levels in every channel, no pixel differs by more than 2. **Edges:** no 8-connected group of pixels differing by more than 16 levels is larger than 12 px, and no pixel differs by more than 64. "Off" counts the device pixels that differ in any channel at all, with the largest difference ("Max", 0 to 255): the distance to zero, kept as a reading that decides nothing. "Δx/Δy/Δw/Δh" are the web box minus slim's, in points.
+
+**States passing: metal 232 of 232; slak 232 of 232.**
+
+## metal
+
+| Primitive | ironclad passed | sloop passed | ironclad off (max) | sloop off (max) | Failed states |
+|---|---:|---:|---:|---:|---|
+| badge | 40 of 40 | 40 of 40 | 11535 (55) | 11309 (33) | — |
+| list-row | 20 of 20 | 20 of 20 | 110376 (4) | 106729 (5) | — |
+| text-field | 56 of 56 | 56 of 56 | 19911 (2) | 21763 (3) | — |
+
+## slak
+
+| Primitive | ironclad passed | sloop passed | ironclad off (max) | sloop off (max) | Failed states |
+|---|---:|---:|---:|---:|---|
+| badge | 40 of 40 | 40 of 40 | 12627 (55) | 1582 (33) | — |
+| list-row | 20 of 20 | 20 of 20 | 79999 (4) | 75959 (4) | — |
+| text-field | 56 of 56 | 56 of 56 | 360 (2) | 547 (3) | — |
+
+## What slak met unaided
+
+Slak draws the CSS with Core Graphics and Core Text, the libraries WebKit draws it with, so some of the corrections the Metal renderer makes to land on WebKit's pixels slak meets by drawing directly, and the rest it carries in its own code. Each correction, as it stands in slak:
+
+| Correction the Metal renderer makes | Slak | How |
+|---|---|---|
+| Colours premultiplied and rounded as WebKit hands them to the blend | unaided | Core Graphics premultiplies and blends in sRGB itself; WebKit is Core Graphics underneath. |
+| Box edges snapped to the device-pixel grid, each edge on its own | carried | The box's edges are rounded to device pixels before the path is built, unless the quad is unsnapped. |
+| Rounded corners and gradients drawn by Core Graphics rather than a distance field | unaided | Every box is a Core Graphics path; there is no GPU estimate to correct. |
+| Bleed avoidance under an opaque border two device pixels or wider | carried | The background is inset one device pixel, as WebKit insets it. |
+| Gradient dither anchored at the box's own top-left pixel | unaided | Gradients are drawn in place with no correction, and every gradient state passes the flat-area rule. |
+| Glyph x truncated to Core Graphics' quarter- or sixth-point quantum | unaided | Core Graphics places the glyph with its own subpixel quantization on. |
+| Glyph colour and smoothing recovered from draws over black and white | unaided | Core Graphics smooths the glyph in its own colour over what is beneath it. |
+| Baseline on a whole device pixel | carried | The baseline is rounded to a device pixel before the line is drawn. |
+| Vectors drawn by Core Graphics, from a whole device pixel and cut to their box | carried | Both backends share `SlimVectorDraw`; slak plays it in place and Metal into its atlas. |
+| Opacity group ended in whole 8-bit steps | unaided | A Core Graphics transparency layer is the arithmetic the Metal shader reproduces. |
+| Box shadows cast by WebKit's own three box blurs rather than a Gaussian | carried | Both backends share `slim_shadow.c`'s mask; Core Graphics scales it up in slak and the shader does in Metal. |
+
+Slak's picture is nearer WebKit's than Metal's (fewer pixels off) in 208 of 232 states.
+States only slak passes: none.
+States only Metal passes: none.
+
+## Every state
+
+| Backend | Theme | State | Verdict | Off | Max | Flat max | Edge group | Δx | Δy | Δw | Δh |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| metal | ironclad | `badge/filled/accent` | pass | 104 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/filled/action` | pass | 123 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/filled/agent` | pass | 280 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/filled/data` | pass | 151 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/filled/danger` | pass | 237 | 6 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/outlined/accent` | pass | 241 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/outlined/action` | pass | 263 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/outlined/agent` | pass | 257 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/outlined/data` | pass | 242 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/outlined/danger` | pass | 265 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/ghost/accent` | pass | 209 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/ghost/action` | pass | 255 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/ghost/agent` | pass | 221 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/ghost/data` | pass | 204 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/ghost/danger` | pass | 237 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/tinted/accent` | pass | 324 | 16 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/tinted/action` | pass | 280 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/tinted/agent` | pass | 317 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/tinted/data` | pass | 235 | 13 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/tinted/danger` | pass | 388 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/2xs` | pass | 232 | 18 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/xs` | pass | 236 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/sm` | pass | 278 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/md` | pass | 313 | 55 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/lg` | pass | 303 | 11 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/xl` | pass | 340 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/2xl` | pass | 367 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/sizes/disabled` | pass | 414 | 6 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/2xs` | pass | 300 | 18 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/xs` | pass | 311 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/sm` | pass | 365 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/md` | pass | 407 | 55 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/lg` | pass | 396 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/xl` | pass | 463 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon-sizes/2xl` | pass | 481 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon/filled` | pass | 282 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon/outlined` | pass | 288 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon/ghost` | pass | 265 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon/tinted` | pass | 406 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `badge/icon/disabled` | pass | 255 | 9 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/filled/accent` | pass | 12 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/filled/action` | pass | 1 | 22 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/filled/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/filled/data` | pass | 22 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/filled/danger` | pass | 15 | 6 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/outlined/accent` | pass | 12 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/outlined/action` | pass | 1 | 8 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/outlined/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/outlined/data` | pass | 30 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/outlined/danger` | pass | 15 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/ghost/accent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/ghost/action` | pass | 1 | 8 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/ghost/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/ghost/data` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/ghost/danger` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/tinted/accent` | pass | 684 | 16 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/tinted/action` | pass | 665 | 17 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/tinted/agent` | pass | 640 | 13 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/tinted/data` | pass | 592 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/tinted/danger` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/2xs` | pass | 400 | 11 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/xs` | pass | 468 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/sm` | pass | 540 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/md` | pass | 667 | 55 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/lg` | pass | 716 | 11 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/xl` | pass | 800 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/2xl` | pass | 888 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/sizes/disabled` | pass | 28 | 6 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/2xs` | pass | 480 | 11 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/xs` | pass | 556 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/sm` | pass | 645 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/md` | pass | 797 | 55 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/lg` | pass | 845 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/xl` | pass | 947 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon-sizes/2xl` | pass | 1052 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon/filled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon/outlined` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon/ghost` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon/tinted` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `badge/icon/disabled` | pass | 28 | 9 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/rest` | pass | 1847 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/hover` | pass | 1846 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/active` | pass | 2132 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/selected` | pass | 2302 | 2 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/selected-hover` | pass | 1818 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/one-line` | pass | 420 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/icon` | pass | 1852 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/icon-selected-hover` | pass | 1862 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/icon-one-line` | pass | 961 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/flush/icon-tall` | pass | 1027 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/rest` | pass | 1980 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/hover` | pass | 1916 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/active` | pass | 2405 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/selected` | pass | 14191 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/selected-hover` | pass | 34733 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/one-line` | pass | 549 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/icon` | pass | 1985 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/icon-selected-hover` | pass | 34448 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/icon-one-line` | pass | 1098 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `list-row/pill/icon-tall` | pass | 1130 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/active` | pass | 40 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/selected` | pass | 254 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/selected-hover` | pass | 40 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/one-line` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/icon` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/icon-selected-hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/icon-one-line` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/flush/icon-tall` | pass | 3 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/rest` | pass | 103 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/hover` | pass | 122 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/active` | pass | 134 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/selected` | pass | 12331 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/selected-hover` | pass | 33551 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/one-line` | pass | 101 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/icon` | pass | 103 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/icon-selected-hover` | pass | 33198 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/icon-one-line` | pass | 103 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `list-row/pill/icon-tall` | pass | 2 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/rest` | pass | 476 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/hover` | pass | 478 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/focus` | pass | 40 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/disabled` | pass | 389 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/read-only` | pass | 442 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/read-only-focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/plain/placeholder` | pass | 395 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/rest` | pass | 472 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/hover` | pass | 478 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/disabled` | pass | 389 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/read-only` | pass | 442 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/read-only-focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/invalid/placeholder` | pass | 391 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/rest` | pass | 464 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/hover` | pass | 478 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/focus` | pass | 16 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/disabled` | pass | 389 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/read-only` | pass | 442 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/read-only-focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/valid/placeholder` | pass | 383 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/rest` | pass | 484 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/hover` | pass | 478 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/disabled` | pass | 389 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/read-only` | pass | 442 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/read-only-focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/warning/placeholder` | pass | 403 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/rest` | pass | 496 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/hover` | pass | 494 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/focus` | pass | 56 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/disabled` | pass | 389 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/read-only` | pass | 442 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/read-only-focus` | pass | 48 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/borderless/placeholder` | pass | 415 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/rest` | pass | 409 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/hover` | pass | 409 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/disabled` | pass | 409 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/read-only` | pass | 409 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/ghost/placeholder` | pass | 493 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/rest` | pass | 461 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/hover` | pass | 514 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/focus` | pass | 76 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/disabled` | pass | 605 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/read-only` | pass | 620 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/read-only-focus` | pass | 46 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/inline/placeholder` | pass | 663 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/sm` | pass | 425 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/md` | pass | 476 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/lg` | pass | 439 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/long` | pass | 660 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/semibold` | pass | 432 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/disabled-placeholder` | pass | 425 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | ironclad | `text-field/sizes/read-only-placeholder` | pass | 552 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/plain/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/invalid/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/valid/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/warning/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/hover` | pass | 20 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/focus` | pass | 60 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/borderless/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/ghost/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/rest` | pass | 54 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/hover` | pass | 46 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/focus` | pass | 50 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/disabled` | pass | 36 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/read-only` | pass | 20 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/read-only-focus` | pass | 20 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/inline/placeholder` | pass | 54 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/sm` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/md` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/lg` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/long` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/semibold` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/disabled-placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | ironclad | `text-field/sizes/read-only-placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/filled/accent` | pass | 132 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/filled/action` | pass | 230 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/filled/agent` | pass | 284 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/filled/data` | pass | 154 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/filled/danger` | pass | 113 | 8 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/outlined/accent` | pass | 348 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/outlined/action` | pass | 298 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/outlined/agent` | pass | 224 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/outlined/data` | pass | 242 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/outlined/danger` | pass | 374 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/ghost/accent` | pass | 308 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/ghost/action` | pass | 262 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/ghost/agent` | pass | 196 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/ghost/data` | pass | 216 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/ghost/danger` | pass | 338 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/tinted/accent` | pass | 318 | 31 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/tinted/action` | pass | 246 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/tinted/agent` | pass | 257 | 21 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/tinted/data` | pass | 242 | 33 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/tinted/danger` | pass | 341 | 33 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/2xs` | pass | 199 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/xs` | pass | 182 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/sm` | pass | 247 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/md` | pass | 263 | 19 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/lg` | pass | 295 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/xl` | pass | 281 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/2xl` | pass | 310 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/sizes/disabled` | pass | 408 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/2xs` | pass | 266 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/xs` | pass | 250 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/sm` | pass | 314 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/md` | pass | 347 | 19 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/lg` | pass | 379 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/xl` | pass | 359 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon-sizes/2xl` | pass | 404 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon/filled` | pass | 125 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon/outlined` | pass | 432 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon/ghost` | pass | 393 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon/tinted` | pass | 357 | 33 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `badge/icon/disabled` | pass | 375 | 23 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/filled/accent` | pass | 12 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/filled/action` | pass | 1 | 22 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/filled/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/filled/data` | pass | 26 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/filled/danger` | pass | 15 | 8 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/outlined/accent` | pass | 12 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/outlined/action` | pass | 1 | 12 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/outlined/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/outlined/data` | pass | 38 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/outlined/danger` | pass | 15 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/ghost/accent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/ghost/action` | pass | 1 | 12 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/ghost/agent` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/ghost/data` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/ghost/danger` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/tinted/accent` | pass | 36 | 31 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/tinted/action` | pass | 41 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/tinted/agent` | pass | 636 | 20 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/tinted/data` | pass | 40 | 32 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/tinted/danger` | pass | 40 | 33 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/2xs` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/xs` | pass | 40 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/sm` | pass | 40 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/md` | pass | 41 | 18 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/lg` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/xl` | pass | 40 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/2xl` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/sizes/disabled` | pass | 28 | 10 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/2xs` | pass | 40 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/xs` | pass | 40 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/sm` | pass | 41 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/md` | pass | 43 | 18 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/lg` | pass | 41 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/xl` | pass | 42 | 14 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon-sizes/2xl` | pass | 44 | 15 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon/filled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon/outlined` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon/ghost` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon/tinted` | pass | 40 | 33 | 0 | 4 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `badge/icon/disabled` | pass | 28 | 23 | 0 | 1 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/rest` | pass | 1887 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/hover` | pass | 1918 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/active` | pass | 2188 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/selected` | pass | 2070 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/selected-hover` | pass | 2386 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/one-line` | pass | 399 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/icon` | pass | 1838 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/icon-selected-hover` | pass | 2429 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/icon-one-line` | pass | 976 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/flush/icon-tall` | pass | 942 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/rest` | pass | 2017 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/hover` | pass | 2303 | 5 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/active` | pass | 2085 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/selected` | pass | 39071 | 5 | 2 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/selected-hover` | pass | 19836 | 3 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/one-line` | pass | 535 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/icon` | pass | 1968 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/icon-selected-hover` | pass | 19859 | 5 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/icon-one-line` | pass | 1124 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `list-row/pill/icon-tall` | pass | 1062 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/active` | pass | 36 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/selected` | pass | 400 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/selected-hover` | pass | 400 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/one-line` | pass | 4 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/icon` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/icon-selected-hover` | pass | 360 | 1 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/icon-one-line` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/flush/icon-tall` | pass | 3 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/rest` | pass | 107 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/hover` | pass | 130 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/active` | pass | 138 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/selected` | pass | 37955 | 4 | 2 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/selected-hover` | pass | 18092 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/one-line` | pass | 107 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/icon` | pass | 107 | 4 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/icon-selected-hover` | pass | 18131 | 4 | 1 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/icon-one-line` | pass | 109 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `list-row/pill/icon-tall` | pass | 2 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/rest` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/hover` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/disabled` | pass | 518 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/read-only` | pass | 531 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/read-only-focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/plain/placeholder` | pass | 397 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/rest` | pass | 560 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/hover` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/focus` | pass | 60 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/disabled` | pass | 518 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/read-only` | pass | 531 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/read-only-focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/invalid/placeholder` | pass | 425 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/rest` | pass | 556 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/hover` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/focus` | pass | 64 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/disabled` | pass | 518 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/read-only` | pass | 531 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/read-only-focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/valid/placeholder` | pass | 421 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/rest` | pass | 560 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/hover` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/focus` | pass | 64 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/disabled` | pass | 518 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/read-only` | pass | 531 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/read-only-focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/warning/placeholder` | pass | 425 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/rest` | pass | 544 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/hover` | pass | 544 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/focus` | pass | 52 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/disabled` | pass | 518 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/read-only` | pass | 531 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/read-only-focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/borderless/placeholder` | pass | 409 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/rest` | pass | 397 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/hover` | pass | 397 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/disabled` | pass | 397 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/read-only` | pass | 397 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/ghost/placeholder` | pass | 450 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/rest` | pass | 545 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/hover` | pass | 557 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/focus` | pass | 68 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/disabled` | pass | 557 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/read-only` | pass | 567 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/read-only-focus` | pass | 45 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/inline/placeholder` | pass | 450 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/sm` | pass | 443 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/md` | pass | 532 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/lg` | pass | 525 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/long` | pass | 717 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/semibold` | pass | 463 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/disabled-placeholder` | pass | 527 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| metal | sloop | `text-field/sizes/read-only-placeholder` | pass | 479 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/plain/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/invalid/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/valid/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/warning/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/rest` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/hover` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/focus` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/borderless/placeholder` | pass | 44 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/rest` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/hover` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/disabled` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/read-only` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/read-only-focus` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/ghost/placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/rest` | pass | 62 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/hover` | pass | 62 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/focus` | pass | 62 | 3 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/disabled` | pass | 41 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/read-only` | pass | 41 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/read-only-focus` | pass | 41 | 1 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/inline/placeholder` | pass | 62 | 2 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/sm` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/md` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/lg` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/long` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/semibold` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/disabled-placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+| slak | sloop | `text-field/sizes/read-only-placeholder` | pass | 0 | 0 | 0 | 0 | +0.000 | +0.000 | +0.000 | +0.000 |
+
+Pictures: `../../../Volumes/My Shared Files/out/oracle/<theme>/<page>-{web,<backend>,<backend>-diff,<backend>-sbs}.png`.

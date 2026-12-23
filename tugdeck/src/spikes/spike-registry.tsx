@@ -36,6 +36,8 @@ import { spike as cycleMapFoldSpike } from "./spike-cycle-map-fold";
 import { spike as cycleShelfSpike } from "./spike-cycle-shelf";
 import { spike as cycleCompletionSpike } from "./spike-cycle-completion";
 import { spike as crossProjectOpenSpike } from "./spike-cross-project-open";
+import { spike as cycleSwitcherSpike } from "./spike-cycle-switcher";
+import { spike as configureTugSpike } from "./spike-configure-tug";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -99,6 +101,8 @@ export const SPIKES: readonly SpikeDef[] = byTitle([
   cycleShelfSpike,
   cycleCompletionSpike,
   crossProjectOpenSpike,
+  cycleSwitcherSpike,
+  configureTugSpike,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

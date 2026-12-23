@@ -1,0 +1,6 @@
+{"page":"chip","theme":"sloop","scale":2,"width":420,"height":72,"background":"tug7-surface-global-primary-normal-default-rest","states":[
+{"name":"chip/0","x":24,"y":24,"w":40.9375,"h":19,"spec":{"c":"chip","label":"main"}},
+{"name":"chip/1","x":72.9375,"y":24,"w":70.5625,"h":19,"spec":{"c":"chip","label":"src/app.ts"}},
+{"name":"chip/2","x":151.5,"y":24,"w":114.609375,"h":19,"spec":{"c":"chip","label":"tugarc/slim-spike"}},
+{"name":"chip/3","x":274.109375,"y":24,"w":30.46875,"h":19,"spec":{"c":"chip","label":"⌘K"}}
+]}

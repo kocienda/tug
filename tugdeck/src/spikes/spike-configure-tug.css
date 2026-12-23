@@ -1,0 +1,254 @@
+/* ============================================================================
+   Configure Tug Spike
+
+   The panel here stands in for the app-modal one, which is fixed to the
+   window; it reads the same header and spacing tokens.
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                             | Surface                                           | Role          | Context |
+ * |-----------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest      | --tug7-surface-global-primary-normal-overlay-rest | content       | .sp-cfg-panel (color) |
+ * | --tug7-element-tone-icon-normal-active-rest         | --tug7-surface-global-primary-normal-overlay-rest | informational | .sp-cfg-head-icon (color) |
+ * | --tug7-element-global-border-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | decorative    | .sp-cfg-panel (border-color) |
+ * | --tug7-element-tone-text-normal-success-rest        | --tug7-surface-global-primary-normal-overlay-rest | informational | .sp-cfg-line-icon (color) |
+ * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-global-primary-normal-overlay-rest | informational | .sp-cfg-line, .sp-cfg-foot-note, .sp-cfg-group-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-card-primary-normal-block-rest     | informational | .sp-cfg-note, .sp-cfg-fact-name (color) |
+ */
+
+.sp-cfg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 560px;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  background: var(--tug7-surface-global-primary-normal-overlay-rest);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.5rem;
+}
+
+.sp-cfg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tugx-header-gap-one);
+  margin-block-end: var(--tugx-header-margin);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-head-icon {
+  flex: none;
+  inline-size: var(--tugx-header-icon-one);
+  block-size: var(--tugx-header-icon-one);
+  color: var(--tug7-element-tone-icon-normal-active-rest);
+}
+
+.sp-cfg-title {
+  font-size: var(--tugx-header-title-size);
+  font-weight: var(--tugx-header-title-weight);
+  line-height: var(--tugx-header-title-lh);
+}
+
+.sp-cfg-verbs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tug-space-sm);
+}
+
+/* Sends what follows it to the trailing edge. */
+.sp-cfg-push {
+  flex: 1 1 auto;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
+.sp-cfg-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- First launch ---- */
+
+.sp-cfg-path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A step before or after its turn: one line, on the panel itself. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 32px;
+  padding-inline: 16px;
+  font-size: 14px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cfg-line[data-state="ahead"] {
+  opacity: 0.6;
+}
+
+.sp-cfg-line-icon {
+  flex: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-line[data-state="done"] > .sp-cfg-line-icon {
+  color: var(--tug7-element-tone-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-line[data-state="done"] > .sp-cfg-line-name {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cfg-line-name {
+  flex: none;
+}
+
+.sp-cfg-line-detail {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+  font-size: 13px;
+}
+
+/* The step whose turn it is: the one plinth in the panel. */
+.sp-cfg-open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-block: 8px;
+  padding: 16px;
+  background: var(--tugx-block-surface);
+  border-radius: var(--tugx-block-chrome-radius);
+}
+
+.sp-cfg-open-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* The reason belongs to the title. */
+.sp-cfg-open-title + .sp-cfg-note {
+  margin-block-start: -8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-foot-note {
+  margin: 8px 0 0;
+  padding-inline: 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cfg-started {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---- Later ---- */
+
+.sp-cfg-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sp-cfg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-cfg-group-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cfg-group-body {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 16px;
+  background: var(--tugx-block-surface);
+  border-radius: var(--tugx-block-chrome-radius);
+}
+
+.sp-cfg-fact {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-cfg-fact-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-md);
+  min-block-size: 38px;
+  font-size: 13px;
+}
+
+/* One column of names down every group. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
+.sp-cfg-fact-name {
+  flex: 0 0 84px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cfg-fact-detail {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cfg-fact-verbs {
+  flex: none;
+}
+
+.sp-cfg-fact-below {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 2px 10px;
+}
+
+.sp-cfg-command {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+.sp-cfg-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--tugx-header-margin);
+}
