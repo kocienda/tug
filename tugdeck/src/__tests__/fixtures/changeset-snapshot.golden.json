@@ -70,6 +70,8 @@
             "status": "pass",
             "passed": 1307,
             "total": 1307,
+            "unit": "test",
+            "reused": true,
             "ms": 30782,
             "started_at": "2026-11-12T10:00:02+00:00"
           },

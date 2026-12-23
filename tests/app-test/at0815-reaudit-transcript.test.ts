@@ -44,7 +44,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { copyFileSync, realpathSync, writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
@@ -113,7 +113,7 @@ const STATUS = `${BLOCK} .reaudit-block-status`;
 const IDENTITY = `${BLOCK} .reaudit-block-identity`;
 const ROWS = `${BLOCK} .reaudit-row`;
 const UNCHECKED = `${BLOCK} [data-slot="reaudit-unchecked"]`;
-const FOLD = `${BLOCK} [data-slot="block-fold-cue"]`;
+const FOLD = `${BLOCK} [data-slot="tool-call-header-disclosure"]`;
 const RUNNING_ROW = `${BLOCK} .reaudit-row[data-status="running"]`;
 const ARC_VALUE = `${CARD} [data-slot="session-telemetry-arc-value"]`;
 const TURN_ENTRIES = `${CARD} .tug-transcript-entry[data-participant="user"], ${CARD} .tug-transcript-entry[data-participant="assistant"]`;
@@ -277,7 +277,6 @@ describe.skipIf(!SHOULD_RUN)("AT0815: the re-audit in the transcript", () => {
           `document.querySelector(${JSON.stringify(RUNNING_ROW)}) !== null`,
           { timeoutMs: 10000 },
         );
-        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-running.png");
         expectOneLineEach(await app.body("A").evalJS<RowReading[]>(READ_ROWS), "running");
         expect(
           await app.body("A").evalJS<string>(
@@ -299,7 +298,6 @@ describe.skipIf(!SHOULD_RUN)("AT0815: the re-audit in the transcript", () => {
           ),
           "a verified run folds to its header",
         ).toBe(0);
-        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-folded.png");
         await app.body("A").evalJS<null>(
           `(document.querySelector(${JSON.stringify(FOLD)}).click(), null)`,
         );
@@ -307,7 +305,6 @@ describe.skipIf(!SHOULD_RUN)("AT0815: the re-audit in the transcript", () => {
           `document.querySelectorAll(${JSON.stringify(ROWS)}).length > 0`,
           { timeoutMs: 5000 },
         );
-        copyFileSync((await app.body("A").screenshot()).path, "/tmp/reaudit-opened.png");
         expectOneLineEach(await app.body("A").evalJS<RowReading[]>(READ_ROWS), "verified, opened");
         expect(
           await app.body("A").evalJS<number>(

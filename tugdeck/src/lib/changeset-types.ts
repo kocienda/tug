@@ -596,6 +596,10 @@ export interface ArcRestampSurfaceWire {
   status: string;
   passed?: number;
   total?: number;
+  /** What the counts count: `test` or `check`. */
+  unit?: string;
+  /** Every check stood on an earlier green record, so nothing ran. */
+  reused?: boolean;
   /** Wall time in whole milliseconds, once it lands. */
   ms?: number;
   /** When the surface started, RFC 3339. */
@@ -890,6 +894,8 @@ function isOptionalArcRestamp(
           typeof s.status === "string" &&
           optNumber(s.passed) &&
           optNumber(s.total) &&
+          optString(s.unit) &&
+          (s.reused === undefined || typeof s.reused === "boolean") &&
           optNumber(s.ms) &&
           optString(s.started_at) &&
           optString(s.title) &&

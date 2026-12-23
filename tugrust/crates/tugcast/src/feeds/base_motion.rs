@@ -741,6 +741,11 @@ pub struct SurfaceRow {
     pub status: &'static str,
     pub passed: Option<u64>,
     pub total: Option<u64>,
+    /// What the counts count: `test` when a check's child recorded its
+    /// tests, otherwise `check`. `None` without counts.
+    pub unit: Option<&'static str>,
+    /// Every check stood on an earlier green record, so nothing ran.
+    pub reused: bool,
     /// The surface's wall time in whole milliseconds, once it lands.
     pub ms: Option<u64>,
     pub started: Option<SystemTime>,
@@ -755,6 +760,8 @@ impl SurfaceRow {
             status: "pending",
             passed: None,
             total: None,
+            unit: None,
+            reused: false,
             ms: None,
             started: None,
             title: None,
@@ -868,7 +875,8 @@ fn scrub(text: &str) -> String {
 
 /// The re-audit's transcript row: one `key: value` line per fact, then one
 /// tab-separated `surface:` line per surface in plan order. The deck parses
-/// it back; a field it has no value for is left empty.
+/// it back; a field it has no value for is left empty. The last two columns,
+/// the counts' unit and `reused`, are absent from rows written before them.
 pub(crate) fn format_reaudit_row(record: &ReauditRecord) -> String {
     use std::fmt::Write as _;
     let stamp = |at: SystemTime| chrono::DateTime::<chrono::Utc>::from(at).to_rfc3339();
@@ -898,7 +906,7 @@ pub(crate) fn format_reaudit_row(record: &ReauditRecord) -> String {
     for row in &record.surfaces {
         let _ = writeln!(
             out,
-            "surface: {}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "surface: {}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             scrub(&row.name),
             row.status,
             num(row.passed),
@@ -906,6 +914,8 @@ pub(crate) fn format_reaudit_row(record: &ReauditRecord) -> String {
             num(row.ms),
             text(&row.title),
             text(&row.message),
+            row.unit.unwrap_or_default(),
+            if row.reused { "reused" } else { "" },
         );
     }
     out
@@ -945,6 +955,12 @@ fn landed_row(
         .map(|d| d.as_millis() as u64);
     row.passed = Some(result.passed.unwrap_or(checks_passed));
     row.total = Some(result.total.unwrap_or(checks));
+    row.unit = Some(if result.total.is_some() {
+        "test"
+    } else {
+        "check"
+    });
+    row.reused = result.relied_on_record;
     (row.status, row.title, row.message) = if horizon {
         ("fail", None, Some(HORIZON_MESSAGE.to_string()))
     } else if let Some(c) = red {
@@ -971,6 +987,8 @@ fn landed_row(
     if checks == 0 {
         row.passed = None;
         row.total = None;
+        row.unit = None;
+        row.reused = false;
     }
 }
 
@@ -3173,6 +3191,7 @@ mod tests {
             rows(&board)[2].message.as_deref(),
             Some("claimed, unchecked")
         );
+        assert_eq!(rows(&board)[2].unit, None);
 
         let green = landed("green", false, vec![command("ran", Some(0))]);
         board.verify_event("a", generation, &VerifyEvent::Finished(&green));
@@ -3181,6 +3200,17 @@ mod tests {
             (rows(&board)[3].passed, rows(&board)[3].total),
             (Some(1), Some(1))
         );
+        assert_eq!(rows(&board)[3].unit, Some("check"));
+        assert!(!rows(&board)[3].reused);
+
+        // Tests are counted when a child recorded them, and a surface that
+        // stood on the record whole says it was reused.
+        let mut recorded = landed("green", false, vec![command("recorded", Some(0))]);
+        (recorded.passed, recorded.total) = (Some(7), Some(7));
+        recorded.relied_on_record = true;
+        board.verify_event("a", generation, &VerifyEvent::Finished(&recorded));
+        assert_eq!(rows(&board)[3].unit, Some("test"));
+        assert!(rows(&board)[3].reused);
 
         let before = rows(&board);
         board.verify_event("a", generation + 1, &VerifyEvent::Planned(&[]));
@@ -3255,6 +3285,7 @@ mod tests {
         let mut rust = SurfaceRow::pending("rust");
         rust.status = "pass";
         (rust.passed, rust.total, rust.ms) = (Some(1307), Some(1307), Some(30782));
+        (rust.unit, rust.reused) = (Some("test"), true);
         record.surfaces = vec![rust, docs];
         let row = format_reaudit_row(&record);
         let lines: Vec<&str> = row.lines().collect();
@@ -3269,8 +3300,8 @@ mod tests {
         assert_eq!(
             surfaces,
             [
-                "rust\tpass\t1307\t1307\t30782\t\t",
-                "docs\tfail\t\t\t\tjust lint\texit 1",
+                "rust\tpass\t1307\t1307\t30782\t\t\ttest\treused",
+                "docs\tfail\t\t\t\tjust lint\texit 1\t\t",
             ]
         );
     }

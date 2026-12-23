@@ -142,6 +142,7 @@ import { useArcForSession } from "@/lib/arc-session-index";
 import { CYCLE_ARC_JOINER, CYCLE_CELL_WIDEST_FRACTION, cycleCellReading } from "./session-cycle-shade-model";
 import { useSessionCycle } from "./use-session-cycle";
 import { arcCellReadingWord, reauditCellReading } from "@/lib/reaudit-row";
+import { ARC_STAGE_AUDIT_STALE } from "@/lib/changeset-types";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { useJobsState } from "@/lib/code-session-store/hooks/use-jobs-state";
@@ -1300,7 +1301,13 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // turn, so nothing else on the row would say the arc is held; the cell reads
   // `Re-auditing` or `Waiting` over a running dot, and a stop or a standing
   // join offer keeps its own reading.
-  const reaudit = arcFact === null ? null : reauditCellReading(arcFact.restamp);
+  const reaudit =
+    arcFact === null
+      ? null
+      : reauditCellReading(
+          arcFact.restamp,
+          arcFact.stage === ARC_STAGE_AUDIT_STALE && arcFact.arc?.done === true,
+        );
   const reauditHeld = reaudit !== null && arcModel?.stopped == null && !joinReady;
   const arcReauditLabel = !reauditHeld
     ? ""

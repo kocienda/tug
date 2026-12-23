@@ -1874,6 +1874,8 @@ fn wire_restamp(
                         status: row.status.to_string(),
                         passed: row.passed,
                         total: row.total,
+                        unit: row.unit.map(str::to_string),
+                        reused: row.reused,
                         ms: row.ms,
                         started_at: row.started.map(stamp),
                         title: row.title.clone(),
@@ -4009,6 +4011,8 @@ mod tests {
             status: "pass",
             passed: Some(3),
             total: Some(4),
+            unit: Some("test"),
+            reused: true,
             ms: Some(1500),
             started: Some(since),
             title: Some("t".to_string()),
@@ -4055,6 +4059,10 @@ mod tests {
         assert_eq!(
             (surface.passed, surface.total, surface.ms),
             (Some(3), Some(4), Some(1500))
+        );
+        assert_eq!(
+            (surface.unit.as_deref(), surface.reused),
+            (Some("test"), true)
         );
         assert!(
             surface

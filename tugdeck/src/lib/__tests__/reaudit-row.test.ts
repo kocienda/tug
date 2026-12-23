@@ -227,6 +227,7 @@ describe("a surface's readings", () => {
 
   test("a reused surface says so in place of a time", () => {
     expect(surfaceTime(surface({}), 0)).toBe("0:07");
+    expect(surfaceTime(surface({ ms: 40 }), 0)).toBe("<1s");
     expect(surfaceTime(surface({ reused: true, ms: 0 }), 0)).toBe("reused");
   });
 
@@ -251,6 +252,11 @@ describe("reauditCellReading", () => {
     });
     expect(reauditCellReading({ seated_why: "x", last_run_id: "r" })).toBeNull();
     expect(reauditCellReading(null)).toBeNull();
+    // Owed a re-audit the engine has not yet said it is running.
+    expect(reauditCellReading(null, true)).toEqual({ word: "Waiting", pose: "running" });
+    expect(reauditCellReading({ running_since: "2027-01-15T08:00:00Z" }, true)?.word).toBe(
+      "Re-auditing",
+    );
   });
 });
 

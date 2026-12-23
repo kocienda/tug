@@ -1010,6 +1010,8 @@ pub struct ArcRestampTrigger {
 }
 
 /// One surface of a re-audit's verify, as it stands.
+/// `passed` and `total` count `unit`s: a surface whose checks recorded what
+/// they ran counts tests, and any other counts its checks.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ArcRestampSurface {
     pub name: String,
@@ -1019,6 +1021,12 @@ pub struct ArcRestampSurface {
     pub passed: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<u64>,
+    /// What the counts count: `test` or `check`. Absent without counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Every check stood on an earlier green record, so nothing ran.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reused: bool,
     /// Wall time in whole milliseconds, once the surface lands — whole,
     /// because the restamp fact compares by `Eq`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -423,7 +423,7 @@ export function surfaceResult(surface: ReauditSurface): string | null {
  *  it lands, its running elapsed while it runs, otherwise nothing. */
 export function surfaceTime(surface: ReauditSurface, nowMs: number): string | null {
   if (surface.reused) return "reused";
-  if (surface.ms !== null) return clockText(surface.ms / 1000);
+  if (surface.ms !== null) return surface.ms < 1000 ? "<1s" : clockText(surface.ms / 1000);
   if (surface.status === "running" && surface.startedAt !== null) {
     const since = Date.parse(surface.startedAt);
     if (!Number.isNaN(since)) return clockText((nowMs - since) / 1000);
@@ -437,15 +437,21 @@ export interface ReauditCellReading {
   pose: "running";
 }
 
-/** The ARC cell's reading of a `restamp` fact: `Waiting` for a wait,
- *  `Re-auditing` for a run going on, and null for neither. */
+/**
+ * The ARC cell's reading of a `restamp` fact: `Waiting` for a wait,
+ * `Re-auditing` for a run going on, and null for neither.
+ *
+ * `owed` is an arc that finished and whose audit no longer stands. The server
+ * can say so a beat before it says what the engine is doing about it, and an
+ * arc owed a re-audit is waiting for one, not finished.
+ */
 export function reauditCellReading(
   restamp: ArcRestampWire | null | undefined,
+  owed = false,
 ): ReauditCellReading | null {
-  if (restamp === null || restamp === undefined) return null;
-  if (restamp.phase === "waiting") return { word: "Waiting", pose: "running" };
-  if (restamp.running_since !== undefined) return { word: "Re-auditing", pose: "running" };
-  return null;
+  if (restamp?.phase === "waiting") return { word: "Waiting", pose: "running" };
+  if (restamp?.running_since !== undefined) return { word: "Re-auditing", pose: "running" };
+  return owed ? { word: "Waiting", pose: "running" } : null;
 }
 
 /**
