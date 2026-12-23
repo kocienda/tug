@@ -51,6 +51,12 @@ And for issue #184 (https://github.com/kocienda/tug/issues/184). Its reporter ch
 
 ---
 
+**[F14] Codex has an installer of its own that needs nothing else on the Mac** — its README leads with `curl -fsSL https://chatgpt.com/codex/install.sh | sh`, ahead of npm and Homebrew. The script puts `codex` in `~/.local/bin`, adds that directory to the shell's `PATH`, and offers to uninstall a copy that npm or Homebrew manages. Tug does not look in `~/.local/bin` for `codex`: `codex_path` in `tugrust/crates/tugcast/src/feeds/openai_auth.rs` tries `PATH` and then Homebrew's two prefixes, and `GH_FALLBACKS` for `gh` is the same. **(verified by reading; the script was not run)**
+
+**[F15] `gh` has no installer script, and its package is unsigned** — GitHub's install page for macOS gives Homebrew and precompiled downloads as the official ways, and lists the rest (MacPorts, Conda and others) as unofficial. The `.pkg` for 2.108.0 has no signature and Gatekeeper rejects it. The `gh` inside the `.zip` is signed by GitHub, and one line, `curl -fsSL <zip> | tar -xf - -C <dir> --strip-components 2 '*/bin/gh' && chmod +x <dir>/gh`, put it in a directory where it ran, with no administrator password. The `chmod` is needed: unpacked from a pipe, the file is not executable. The download's name carries the version, so there is no fixed "latest" link; `github.com/cli/cli/releases/latest` redirects to the newest version. **(verified on Apple silicon)**
+
+---
+
 ## Decisions {#decisions}
 
 ### The wizard
@@ -89,9 +95,20 @@ And for issue #184 (https://github.com/kocienda/tug/issues/184). Its reporter ch
 
 **[B07] Codex is set up in Configure Tug and nowhere else.** The "OpenAI Codex" group leaves Settings, with `CodexSetupRows`. Settings keeps Default Engine, which is a preference and not setup, and a Configure button beside it opens Configure Tug by its existing command. Without that button a user choosing an engine that is not ready would have no way forward from where they stand. The three rows stay visible, not folded; the two account rows are dimmed until `codex` is installed. Codex remains optional and Claude Code remains required to start.
 
-**[B08] The Codex row offers one command, `brew install --cask codex`.** Today it shows the npm command as well. Two commands make the user choose between things they have no reason to tell apart. Tug still runs neither ([B14] of `briefs/second-session-engine-brief.md`).
+**[B08] Tug looks at what the Mac has and shows the one command that suits it, and it never suggests installing Homebrew.** Homebrew is a system for managing software, not an app, and taking it on is not a step toward `codex` or `gh`. So its commands are shown only to someone who already has it:
 
-**[B09] GitHub is a fold, closed by default, headed "GitHub, for Lookout".** It holds two rows: Install the GitHub CLI, then Log in to GitHub, each showing its command with Copy and Recheck, and each settling to a check. It never holds the wizard back. The commands come from `tugcore::host_tools`, so Lookout and Configure Tug cannot disagree. An unknown state shows its reason and Recheck, and never claims `gh` is missing.
+| The Mac has | Codex | GitHub CLI |
+|---|---|---|
+| Homebrew | `brew install --cask codex` | `brew install gh` |
+| No Homebrew | OpenAI's own installer ([F14]) | one line that puts GitHub's signed `gh` in `~/.local/bin`, creating the directory when it is absent ([F15]) |
+
+One command is shown, never a choice of several. Homebrew is found by looking for `brew` on `PATH` and in its two prefixes, and is not run. The npm command goes from the install offer: OpenAI's installer covers a Mac without Homebrew and does not need Node. A `codex` that is too old is offered the update for the way it was installed, npm included, since a second copy installed another way could lose to the old one on `PATH`. Tug still runs none of these ([B14] of `briefs/second-session-engine-brief.md`).
+
+For `gh`, Tug fills in the newest version and the Mac's processor, reading the version from GitHub when the fold is open, `gh` is missing and there is no Homebrew. If it can't, the row offers Download, which opens GitHub's install page. A long command is cut to one line in the row, and Copy takes all of it.
+
+**[B19] Tug looks for both tools in `~/.local/bin`.** Without it, a user who follows the offer and presses Recheck could still be told the tool is missing ([F14]). When `gh` is somewhere the terminal's `PATH` may not reach, the login row's command names it by its full path.
+
+**[B09] GitHub is a fold, closed by default, headed "GitHub, for Lookout".** It holds two rows: Install the GitHub CLI, then Log in to GitHub, each showing its command with Copy and Recheck, and each settling to a check. It never holds the wizard back. The commands come from `tugcore::host_tools`, by [B08], so Lookout and Configure Tug cannot disagree, and Lookout stops telling a Mac without Homebrew to use it. An unknown state shows its reason and Recheck, and never claims `gh` is missing.
 
 **[B10] `gh` is probed for Configure Tug on its own, without a Lookout read.** Setup needs one fact, and a Lookout read also queries GitHub ([F07]). The answer goes to the wizard the way the git probe's does. It runs when the wizard opens and on Recheck, never on a timer. A `gh` that Configure Tug finds ready is made known to Lookout, so its card does not go on saying it is missing.
 
@@ -127,7 +144,7 @@ The question has two answers, "One project" and "Where my projects live", with n
 
 ## Open Questions {#open-questions}
 
-- **What does a Mac without Homebrew do for `codex` and `gh`?** Both rows offer only a `brew` command, and I have not checked how common such Macs are among users. This arc keeps the `brew` commands alone. A link to each tool's own install page is the likely answer if it turns out to matter.
+None.
 
 ---
 
@@ -136,6 +153,7 @@ The question has two answers, "One project" and "Where my projects live", with n
 - **Rearranging the wizard.** Nested or grouped sections for the main steps were tried and rejected.
 - **A "Which engine?" choice, or starting with Codex alone.** It appeared only in the rejected spike.
 - **Running the install commands for the user.** Tug shows them and checks the result.
+- **Suggesting Homebrew, or an unofficial package of `gh`.** [B08] gives the reason for the first, and GitHub does not stand behind the second. GitHub's unsigned `.pkg` is out too ([F15]).
 - **Renaming the step to "Where do your projects live?"** It is the wrong question for someone pointing Tug at one repository.
 - **Forbidding a session in a folder that holds repositories.** The reporter suggested it; [B14] says why not.
 - **A default location for new projects beyond the chosen folder.** The issue's reporter called it over-engineered.
@@ -150,8 +168,8 @@ One arc, `configure-tug-rollout`. Nothing divides it: no part waits on a judgmen
 
 1. The room: padding, no per-row heights, and a list that scrolls ([B02], [B03]).
 2. The words and the one place for each control, across every state ([B04], [B05], [B06]).
-3. Codex on the wizard's own rows, and out of Settings ([B07], [B08]).
-4. The `gh` probe for setup, and the GitHub fold ([B09], [B10]).
+3. Codex on the wizard's own rows, out of Settings, with the command that suits the Mac ([B07], [B08], [B19]).
+4. The `gh` probe for setup, its command, and the GitHub fold ([B08], [B09], [B10], [B19]).
 5. The server's answer to what a folder is, with the stored answer beside it ([B11], [B12]).
 6. The project directory row and Start ([B11], [B13]).
 7. Repositories in Choose Session, and the folder itself as the last option ([B14]).
