@@ -103,6 +103,7 @@ function baseSnap(
     replayEverCompleted: false,
     coldRevealSettled: false,
     replayWindow: null,
+    transcriptIncomplete: false,
     sessionCreatedAtMs: null,
     loadingPrevious: false,
     catchingUp: false,

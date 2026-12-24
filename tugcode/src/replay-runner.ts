@@ -21,6 +21,7 @@ import { IPC_VERSION } from "./types.ts";
 import { realpath } from "node:fs/promises";
 import { Database } from "bun:sqlite";
 import { writeLine, writeLineAndExit, drainPendingWrites } from "./ipc.ts";
+import { ReplayBatcher } from "./replay-batcher.ts";
 import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import {
   type ReplayInput,
@@ -874,22 +875,16 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
     // in Step 5.6,
     // wrapping this path with a pre-pass over `sessions.db`.
     let count = 0;
-    // `messagesEmitted` counts wire lines (one per `writeLine`);
-    // `framesEmitted` counts the inner frames those lines carry. With
-    // batching the two diverge — a `replay_batch` is one wire line
-    // carrying many frames.
-    let messagesEmitted = 0;
-    let framesEmitted = 0;
     let lastProgressPosted = 0;
     const progressBatch = 16;
     // Cold replay ships committed-turn frames in coarse batches: the
     // per-frame syscall / relay / WebSocket cost is what dominates load
-    // time, not the frames themselves. Buffer content frames and flush
-    // them as one `replay_batch` wire line; bracket frames
-    // (`replay_started` / `replay_complete`) and lone flushes stay raw
-    // so the browser's paint gate and fold flush keep their timing.
-    const REPLAY_BATCH_SIZE = 256;
-    const batch: OutboundMessage[] = [];
+    // time, not the frames themselves. Every content frame goes through
+    // the batcher, which holds each line to a frame count and a byte
+    // size; bracket frames (`replay_started` / `replay_complete`) are
+    // written alone so the browser's paint gate and fold flush keep
+    // their timing.
+    const batcher = new ReplayBatcher();
     const yieldToLoop = (): Promise<void> =>
       new Promise((resolve) => setTimeout(resolve, 0));
     // The ask this bracket answers, named on its opener and on whichever
@@ -897,26 +892,6 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
     // other. A request that named no ask leaves the bracket unnamed.
     const named = <T extends OutboundMessage>(m: T): T =>
       askId === undefined ? m : { ...m, ask_id: askId };
-    // Emit a single frame as its own raw wire line: one wire line, one
-    // inner frame.
-    const writeRaw = (m: OutboundMessage): void => {
-      writeLine(m);
-      messagesEmitted += 1;
-      framesEmitted += 1;
-    };
-    // Flush the buffer: empty → no-op; one frame → raw; ≥2 → one
-    // `replay_batch` envelope (one wire line carrying N inner frames).
-    const flushBatch = (): void => {
-      if (batch.length === 0) return;
-      if (batch.length === 1) {
-        writeRaw(batch[0]!);
-      } else {
-        writeLine({ type: "replay_batch", frames: [...batch], ipc_version: IPC_VERSION });
-        messagesEmitted += 1;
-        framesEmitted += batch.length;
-      }
-      batch.length = 0;
-    };
     let aborted:
       | { kind: "timeout" }
       | { kind: "exit"; code: number | null }
@@ -1019,18 +994,20 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
             // reducer's handleAddUserMessage phase guard) so the user's
             // pending submissions render before the JSONL pass emits
             // anything else. See `injectPendingRowSynthetics`.
-            writeRaw(named(msg));
+            batcher.writeAlone(named(msg));
             bracketOpened = true;
             // The arc's earlier stages, in order, ahead of this session's own
             // turns — inside the one bracket, because one restore is one
             // replay however many JSONLs it read ([P10]). Empty for every
             // card that is not an arc.
-            for (const frame of lineagePrefix) batch.push(frame);
+            for (const frame of lineagePrefix) {
+              if (batcher.push(frame)) await yieldToLoop();
+            }
             if (!pendingRowSyntheticsInjected) {
               pendingRowSyntheticsInjected = true;
               this.injectPendingRowSynthetics(
                 input,
-                (m) => batch.push(m),
+                (m) => batcher.push(m),
                 wheelPrompts,
               );
             }
@@ -1043,13 +1020,12 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
           // `SessionMetadataStore` consumes STANDALONE frames and does not
           // unwrap a `replay_batch`. Swept into a batch, the synth's model
           // frame never reaches that store, so MODEL and the CONTEXT
-          // denominator stay unresolved (the active model is lost). Flush any
-          // buffered content first so wire order is preserved, then emit the
-          // metadata frame raw so tugcast's fan-out rewraps it onto
-          // SESSION_SIDEBAND as its own line.
+          // denominator stay unresolved (the active model is lost). Written
+          // alone, after any buffered content so wire order is preserved,
+          // tugcast's fan-out rewraps it onto SESSION_SIDEBAND as its own
+          // line.
           if (msg.type === "system_metadata" || msg.type === "session_capabilities") {
-            flushBatch();
-            writeRaw(msg);
+            batcher.writeAlone(msg);
             continue;
           }
           // Committed-turn content: buffer and flush in batches. The
@@ -1068,16 +1044,12 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
               // the first thing said after the move; otherwise the boundary
               // lies above this page, which draws no divider.
               if (carriedPromptSeen || msg.promptUuid === firstUncarriedPrompt) {
-                batch.push(relocationDivider);
+                batcher.push(relocationDivider);
               }
               relocationDivider = null;
             }
           }
-          batch.push(msg);
-          if (batch.length >= REPLAY_BATCH_SIZE) {
-            flushBatch();
-            await yieldToLoop();
-          }
+          if (batcher.push(msg)) await yieldToLoop();
         } else {
           aborted = winner;
           break;
@@ -1089,13 +1061,13 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
       // carried. Only on the pass that builds the transcript — the end of a
       // backward page is not the end of the transcript.
       if (aborted === null && relocationDivider !== null && !backwardPage) {
-        batch.push(relocationDivider);
+        batcher.push(relocationDivider);
       }
 
       // Flush any committed-turn content still in the buffer before the
       // in-flight snapshot and the bracket-close, so wire order stays
       // content → snapshot → replay_complete.
-      flushBatch();
+      batcher.flush();
 
       // After the JSONL pass and before the bracket-close: emit the
       // in-flight turn's snapshot from `ActiveTurn` state. This is the
@@ -1138,7 +1110,7 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
       // After clean iterator completion (no abort): emit the buffered
       // replay_complete raw to close the bracket.
       if (aborted === null && bufferedReplayComplete !== null) {
-        writeRaw(bufferedReplayComplete);
+        batcher.writeAlone(bufferedReplayComplete);
         bracketClosed = true;
       }
     } catch (err) {
@@ -1196,9 +1168,9 @@ export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
       // `messages`/`batches` are wire lines emitted (the count that
       // collapses under batching); `frames` is the inner-frame total
       // those lines carry (≈ the browser's dispatched-frame count).
-      messages: messagesEmitted,
-      batches: messagesEmitted,
-      frames: framesEmitted,
+      messages: batcher.lines,
+      batches: batcher.lines,
+      frames: batcher.frames,
       turns: count,
     });
 

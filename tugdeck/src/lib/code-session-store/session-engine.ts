@@ -47,6 +47,7 @@ import {
   type DecodedTag,
 } from "@tugproto/outbound-decoders";
 import { devLog, lifecycleLog } from "@/lib/dev-log-port";
+import { readFrameRefusal } from "@/lib/frame-refused";
 import { createAtomBytesStore, type AtomBytesStore } from "@/lib/atom-bytes-store";
 import { synthesizeUserMessageFromBlocks } from "@/lib/synthesize-user-message";
 import { isCompactionSummarizeText, splitCompactionSeed } from "@/lib/compaction-request";
@@ -1114,6 +1115,14 @@ export class SessionEngine {
       if (ce.type === "request_replay_dropped") {
         const askId = (decoded as { ask_id?: unknown }).ask_id;
         return typeof askId === "string" ? { type: "request_replay_dropped", askId } : null;
+      }
+      // And its notice that it did not send a frame. Only CODE_OUTPUT carries
+      // the transcript, so only a frame refused there is a piece of it lost.
+      const refusal = readFrameRefusal(decoded);
+      if (refusal !== null) {
+        return refusal.feed === FeedId.CODE_OUTPUT
+          ? { type: "transcript_frame_refused", frameType: refusal.frameType ?? null }
+          : null;
       }
       if (ce.type !== "error") return null;
       if (ce.detail === "session_unknown") {

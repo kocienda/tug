@@ -78,6 +78,7 @@ import type {
   SetPermissionModeActionEvent,
   SessionNotOwnedEvent,
   RequestReplayDroppedEvent,
+  TranscriptFrameRefusedEvent,
   SessionStateErroredEvent,
   SessionSpawnStateEvent,
   SessionUnknownEvent,
@@ -1183,6 +1184,20 @@ export interface CodeSessionState {
    */
   replayWindow: ReplayWindowMeta | null;
   /**
+   * tugcast refused a frame of this card's transcript for its size, and
+   * nothing since has brought it. Mirrored to
+   * `CodeSessionSnapshot.transcriptIncomplete`.
+   */
+  transcriptIncomplete: boolean;
+  /**
+   * The open bracket is one the card builds its whole transcript from, and
+   * nothing of it has been refused so far: its success clears
+   * {@link transcriptIncomplete}. Set as a bracket is entered on a card
+   * holding no committed turn ({@link bracketBuildsTranscript}). Internal-only
+   * — not surfaced on the snapshot.
+   */
+  bracketMendsTranscript: boolean;
+  /**
    * Wall-clock (epoch ms) of the session's first real turn — session-level
    * (unlike `replayWindow`, present on a full load too). Set from every
    * success `replay_complete`'s `sessionCreatedAtMs`, retained when a frame
@@ -1693,11 +1708,14 @@ const SHADOWED_FRAME_TYPES: ReadonlySet<string> = new Set(
  * is lost: the bracket carries every committed turn after the card's newest,
  * and the in-flight one in its snapshot.
  */
-const CATCH_UP_HELD_FRAME_TYPES: ReadonlySet<string> = new Set(
-  [...BRACKET_FRAME_TYPES].filter(
+const CATCH_UP_HELD_FRAME_TYPES: ReadonlySet<string> = new Set([
+  ...[...BRACKET_FRAME_TYPES].filter(
     (t) => t !== "replay_started" && t !== "replay_batch",
   ),
-);
+  // A frame refused here would have been set aside with the rest, and the
+  // bracket brings what it held.
+  "transcript_frame_refused",
+]);
 
 /**
  * Whether a catch-up has asked and its bracket has not yet opened: outside a
@@ -2245,6 +2263,8 @@ export function createInitialState(
     replayEverCompleted: false,
     coldRevealSettled: false,
     replayWindow: null,
+    transcriptIncomplete: false,
+    bracketMendsTranscript: false,
     sessionCreatedAtMs: null,
     replayPrependActive: false,
     catchUp: NO_CATCH_UP,
@@ -7546,6 +7566,7 @@ function handleReplayStarted(
           pendingQuestion: null,
           waitingQuestions: [],
           prevPhase: null,
+          bracketMendsTranscript: bracketBuildsTranscript(state),
         },
         effects: [{ kind: "cancel_timer", name: "catch_up" }],
       };
@@ -7646,6 +7667,7 @@ function handleReplayStarted(
       prevPhase: null,
       // Clear lastReplayResult — the new window is the new outcome.
       lastReplayResult: null,
+      bracketMendsTranscript: bracketBuildsTranscript(state),
       // Replay-clock: opening a replay window clears preflight (its
       // job is done) and the prior window's timeout-dwell (the new
       // window supersedes the prior outcome). Soft-budget starts
@@ -7684,6 +7706,36 @@ function handleReplayStarted(
       },
     ],
   };
+}
+
+/**
+ * Whether a bracket entered now is one the card builds its whole transcript
+ * from. Only a card holding no committed turn does: a turn already held keeps
+ * its first copy when a replay repeats it (`committedMsgIds`), so a bracket
+ * read over held turns cannot mend a hole in one, and a load-previous or a
+ * catch-up brings only the turns before or after them.
+ */
+function bracketBuildsTranscript(state: CodeSessionState): boolean {
+  return state.committedMsgIds.size === 0 && !state.replayPrependActive;
+}
+
+/**
+ * tugcast refused a frame of this card's transcript for its size. The card
+ * stands as it is, known to be missing something, and the bracket it fell in
+ * can no longer clear that.
+ *
+ * A batch refused under a shadow is no loss: the shadow was setting the batch
+ * aside, since the card holds what it carries. The one shadowed bracket with
+ * news in it answers `request_inflight`, so a batch of that one counts.
+ */
+function handleTranscriptFrameRefused(
+  state: CodeSessionState,
+  event: TranscriptFrameRefusedEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  if (state.replayShadowActive && !state.replayShadowInflight && event.frameType === "replay_batch") {
+    return { state, effects: [] };
+  }
+  return { state: { ...state, transcriptIncomplete: true, bracketMendsTranscript: false }, effects: [] };
 }
 
 /**
@@ -10698,6 +10750,8 @@ function reduceEvent(
       return endCatchUpWithTheSession(state, (s) => handleSessionUnknown(s, event, state.catchUp.stage !== "none"));
     case "session_not_owned":
       return endCatchUpWithTheSession(state, (s) => handleSessionNotOwned(s, event, state.catchUp.stage !== "none"));
+    case "transcript_frame_refused":
+      return handleTranscriptFrameRefused(state, event);
     case "request_replay_dropped":
       return handleRequestReplayDropped(state, event);
     case "seed_queued_sends":
@@ -10736,9 +10790,21 @@ function reduceEvent(
         typeof event.sessionCreatedAtMs === "number"
           ? event.sessionCreatedAtMs
           : result.state.sessionCreatedAtMs;
-      return sessionCreatedAtMs === result.state.sessionCreatedAtMs
+      // A bracket that built the whole transcript with nothing refused is the
+      // one thing that says the card is no longer missing any of it. Under a
+      // shadow no bracket was entered, so none can.
+      const closed = !state.replayShadowActive && state.phase === "replaying";
+      const mended = closed && state.bracketMendsTranscript && !event.error && event.aborted !== true;
+      const transcriptIncomplete = mended ? false : result.state.transcriptIncomplete;
+      const bracketMendsTranscript = closed ? false : result.state.bracketMendsTranscript;
+      return sessionCreatedAtMs === result.state.sessionCreatedAtMs &&
+        transcriptIncomplete === result.state.transcriptIncomplete &&
+        bracketMendsTranscript === result.state.bracketMendsTranscript
         ? result
-        : { ...result, state: { ...result.state, sessionCreatedAtMs } };
+        : {
+            ...result,
+            state: { ...result.state, sessionCreatedAtMs, transcriptIncomplete, bracketMendsTranscript },
+          };
     }
     case "add_user_message":
       return handleAddUserMessage(state, event);

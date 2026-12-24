@@ -63,6 +63,7 @@ import {
   type GitDiffPayload,
   diffStatusLabel,
   diffStatusLetter,
+  fileDiffNote,
   fileStatLabel,
 } from "@/lib/git-diff-store";
 
@@ -130,17 +131,17 @@ const AUTO_EXPAND_TOTAL_LINES = 400;
  * The files that open expanded when a payload lands: short ones, in document
  * order, until the document budget runs out. A long file is skipped (it stays
  * collapsed) but doesn't stop the walk — the shorter files after it still open.
- * Binary files have no textual diff, so they never auto-expand.
+ * A file with no diff to show, binary or too large, never auto-expands.
  */
 function defaultOpenKeys(
   files: readonly GitDiffFile[],
   openAll = false,
 ): string[] {
-  if (openAll) return files.filter((f) => !f.binary).map(fileKey);
+  if (openAll) return files.filter((f) => fileDiffNote(f) === null).map(fileKey);
   const keys: string[] = [];
   let budget = AUTO_EXPAND_TOTAL_LINES;
   for (const file of files) {
-    if (file.binary) continue;
+    if (fileDiffNote(file) !== null) continue;
     const lines = file.added + file.removed;
     if (lines > AUTO_EXPAND_FILE_LINES || lines > budget) continue;
     budget -= lines;
@@ -208,7 +209,7 @@ function FileTrigger({
   );
 }
 
-/** The expanded body: hunks via DiffBlock, or a note for binary files. */
+/** The expanded body: hunks via DiffBlock, or a note for a file without any. */
 function FileBody({
   file,
   viewMode,
@@ -216,10 +217,11 @@ function FileBody({
   file: GitDiffFile;
   viewMode: DiffViewMode;
 }): React.ReactElement {
-  if (file.binary) {
+  const note = fileDiffNote(file);
+  if (note !== null) {
     return (
-      <p className="diff-document-binary-note" role="note">
-        Binary file — no textual diff.
+      <p className="diff-document-note" role="note">
+        {note}
       </p>
     );
   }

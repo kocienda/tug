@@ -996,6 +996,7 @@ export class CodeSessionStore extends Subscribable {
       replayEverCompleted: this.state.replayEverCompleted,
       coldRevealSettled: this.state.coldRevealSettled,
       replayWindow: this.state.replayWindow,
+      transcriptIncomplete: this.state.transcriptIncomplete,
       sessionCreatedAtMs: this.state.sessionCreatedAtMs,
       loadingPrevious: this.state.replayPrependActive,
       catchingUp: this.state.catchUp.stage !== "none",

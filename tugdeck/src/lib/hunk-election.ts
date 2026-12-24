@@ -79,6 +79,25 @@ export function electionToPersist(
   return defaultElection(ids, ownHunks).partial === null ? null : next;
 }
 
+/**
+ * What to persist so that a file lands whole, or `undefined` when it already
+ * does.
+ *
+ * For a file whose hunks cannot be shown. It has no boxes to check, yet its
+ * landing may be narrowed all the same, by an election made while it was
+ * smaller or by this session's own hunks on a contended path, so the row
+ * offers the one choice that is left.
+ */
+export function wholeFileElection(
+  ids: readonly string[],
+  persisted: readonly string[] | null,
+  ownHunks?: readonly string[],
+): readonly string[] | null | undefined {
+  const display = reconcileHunkElection(ids, persisted, ownHunks);
+  if (display.partial === null && !display.stale) return undefined;
+  return electionToPersist(ids, ids, ownHunks);
+}
+
 /** What the row should render for one file's election. */
 export interface HunkElectionDisplay {
   /** The ids whose boxes are checked. */

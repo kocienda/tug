@@ -81,6 +81,7 @@ import {
 } from "@tugproto/rendered";
 import { FeedId, FrameFlags } from "@/protocol";
 import { devLog } from "@/lib/dev-log-port";
+import { readFrameRefusal } from "@/lib/frame-refused";
 import { FALLBACK_FRAME_PERIOD_MS } from "@/lib/frame-period";
 import {
   DEFAULT_TIMER_SOURCE,
@@ -638,6 +639,12 @@ export class IngestHost {
    * its own: it is reported and the rest still run. A routed CODE_OUTPUT type
    * goes to the mirror of every open engine whose session it names instead,
    * and is not kept: it is no engine's to replay.
+   *
+   * tugcast's notice of a frame it did not send is routed and not kept either:
+   * it is about one moment of one engine's stream, so an engine opened later
+   * must not hear it, and keeping it would push out the CONTROL frame a later
+   * engine does need. A refused frame of a routed type was no engine's, so its
+   * notice is dropped here.
    */
   private routeSessionFrame(feedId: number, payload: Uint8Array): void {
     if (!SESSION_FEED_SET.has(feedId)) return;
@@ -652,7 +659,9 @@ export class IngestHost {
       this.routeToMirrors(feedId, decoded);
       return;
     }
-    this.sessionCache.set(feedId, decoded);
+    const refusal = feedId === FeedId.CONTROL ? readFrameRefusal(decoded) : null;
+    if (refusal === null) this.sessionCache.set(feedId, decoded);
+    else if (refusal.frameType !== undefined && ROUTED_CODE_OUTPUT_TYPES.has(refusal.frameType)) return;
     const id = stampedSessionId(decoded);
     if (id === undefined) return;
     for (const engine of this.engines.values()) {

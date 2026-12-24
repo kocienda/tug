@@ -268,14 +268,82 @@ pub(crate) async fn init_repository(dir: &Path) -> Result<(), String> {
 /// `/diff` shows "Uncommitted changes (git diff HEAD)"; we match it.
 const GIT_DIFF_BASE: &str = "HEAD";
 
+/// The bytes of diff text one reply may carry, as they are encoded on the wire.
+/// Half of what a page accepts in a frame, so the file list and its counts,
+/// which are never left out, have the other half.
+const DIFF_BODY_BUDGET: usize = tugcast_core::MAX_PAYLOAD_SIZE / 2;
+
+/// The length of `value` once encoded as JSON, without building the encoding.
+fn encoded_len<T: serde::Serialize + ?Sized>(value: &T) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    serde_json::to_writer(&mut count, value).expect("counting cannot fail");
+    count.0
+}
+
+/// Leave out the diff text of the files that do not fit in `budget`, marking
+/// each `too_large`. Every file keeps its row, status, counts and hunk ids.
+///
+/// The hunk ids are kept whatever happens, so they are charged first. Text is
+/// then admitted smallest first, so one large file costs only itself and never
+/// the small files beside it.
+fn bound_diff_bodies(files: &mut [GitDiffFile], budget: usize) {
+    let ids: usize = files.iter().map(|f| encoded_len(&f.hunks)).sum();
+    let mut left = budget.saturating_sub(ids);
+    let mut by_size: Vec<(usize, &mut GitDiffFile)> = files
+        .iter_mut()
+        .map(|f| (encoded_len(&f.unified), f))
+        .collect();
+    by_size.sort_by_key(|(size, _)| *size);
+    for (size, file) in by_size {
+        if size <= left {
+            left -= size;
+        } else {
+            left = 0;
+            file.unified = String::new();
+            file.too_large = true;
+        }
+    }
+}
+
+/// The reply for a diff of `files` in a repository. The totals are summed from
+/// the files, so the header always equals what the client renders, and the diff
+/// text is bounded here for every flavor of diff alike.
+fn diff_snapshot(
+    request_id: String,
+    workspace_key: &str,
+    base: String,
+    mut files: Vec<GitDiffFile>,
+) -> GitDiffSnapshot {
+    bound_diff_bodies(&mut files, DIFF_BODY_BUDGET);
+    GitDiffSnapshot {
+        request_id,
+        workspace_key: workspace_key.to_string(),
+        base,
+        no_repo: false,
+        file_count: files.len() as u32,
+        total_added: files.iter().map(|f| f.added).sum(),
+        total_removed: files.iter().map(|f| f.removed).sum(),
+        files,
+    }
+}
+
 /// Run `git diff HEAD` in `repo_dir` and assemble a single-shot
 /// [`GitDiffSnapshot`] for a `/diff` request.
 ///
 /// The diff is computed in the project dir tugcast already keys git by (the
 /// dir behind the Z4B GIT-status chip). Rename detection is on (`-M`),
 /// colorization off, and `core.quotepath=false` so non-ASCII paths arrive
-/// literal. The `total_*` summary is derived from the parsed files so the
-/// header totals always equal the sum the client renders.
+/// literal. The reply is assembled by [`diff_snapshot`], which bounds it.
 ///
 /// On a git error — most commonly a repository with no commits, where `HEAD`
 /// does not resolve — the snapshot is empty (`file_count = 0`); the sheet
@@ -308,18 +376,7 @@ pub async fn build_git_diff_snapshot(
         Some((output, listed)) => parse_git_diff(&output, &listed),
         None => Vec::new(),
     };
-    let total_added = files.iter().map(|f| f.added).sum();
-    let total_removed = files.iter().map(|f| f.removed).sum();
-    GitDiffSnapshot {
-        request_id,
-        workspace_key: workspace_key.to_string(),
-        base: GIT_DIFF_BASE.to_string(),
-        no_repo: false,
-        file_count: files.len() as u32,
-        total_added,
-        total_removed,
-        files,
-    }
+    diff_snapshot(request_id, workspace_key, GIT_DIFF_BASE.to_string(), files)
 }
 
 /// Assemble a single-shot [`GitDiffSnapshot`] for one **commit** — what the
@@ -374,18 +431,7 @@ pub async fn build_commit_diff_snapshot(
         Some(output) => parse_git_diff(&output, &listed),
         None => Vec::new(),
     };
-    let total_added = files.iter().map(|f| f.added).sum();
-    let total_removed = files.iter().map(|f| f.removed).sum();
-    GitDiffSnapshot {
-        request_id,
-        workspace_key: workspace_key.to_string(),
-        base: sha.to_string(),
-        no_repo: false,
-        file_count: files.len() as u32,
-        total_added,
-        total_removed,
-        files,
-    }
+    diff_snapshot(request_id, workspace_key, sha.to_string(), files)
 }
 
 /// One GIT_COMMIT_FILES_QUERY, as the page sends it.
@@ -994,18 +1040,7 @@ pub async fn build_arc_diff_snapshot(
         Some((output, listed)) => parse_git_diff(&output, &listed),
         None => Vec::new(),
     };
-    let total_added = files.iter().map(|f| f.added).sum();
-    let total_removed = files.iter().map(|f| f.removed).sum();
-    GitDiffSnapshot {
-        request_id,
-        workspace_key: workspace_key.to_string(),
-        base: range,
-        no_repo: false,
-        file_count: files.len() as u32,
-        total_added,
-        total_removed,
-        files,
-    }
+    diff_snapshot(request_id, workspace_key, range, files)
 }
 
 /// Fetch an arc's "rounds + worktree dirt" diff ([P19]).
@@ -1296,6 +1331,7 @@ pub fn parse_git_diff(output: &str, listed: &[tugchanges_core::NumstatEntry]) ->
                 binary: f.binary,
                 unified: f.unified,
                 hunks,
+                too_large: false,
             }
         })
         .collect()
@@ -1955,6 +1991,95 @@ index 1111111..2222222 100644
         .await;
         assert_eq!(scoped.file_count, 1);
         assert_eq!(scoped.files[0].path, "fresh.txt");
+    }
+
+    /// Text whose diff alone is over the reply's budget.
+    fn oversized_text() -> String {
+        "0123456789abcdef0123456789abcde\n".repeat(DIFF_BODY_BUDGET / 32 + 1)
+    }
+
+    /// `big` keeps its row and counts without its text, `small` keeps its text,
+    /// and the whole reply is one a page accepts.
+    fn assert_only_the_big_file_is_marked(snapshot: &GitDiffSnapshot, big: &str, small: &str) {
+        let by_path = |p: &str| snapshot.files.iter().find(|f| f.path == p).unwrap();
+        let marked = by_path(big);
+        let lines = oversized_text().lines().count() as u32;
+        assert!(marked.too_large);
+        assert!(marked.unified.is_empty());
+        assert_eq!(marked.status, GitDiffFileStatus::Added);
+        assert_eq!(marked.added, lines);
+        assert!(snapshot.total_added > lines, "the totals count both files");
+        let kept = by_path(small);
+        assert!(!kept.too_large);
+        assert!(kept.unified.contains("@@"));
+        assert!(encoded_len(snapshot) < tugcast_core::MAX_PAYLOAD_SIZE);
+    }
+
+    #[tokio::test]
+    async fn a_large_untracked_file_costs_only_its_own_diff() {
+        let temp = init_diff_fixture_repo().await;
+        let repo = temp.path();
+        // First in git's order, so admission by order would starve the other.
+        fs::write(repo.join("a-big.txt"), oversized_text()).unwrap();
+        fs::write(repo.join("small.txt"), "one\n").unwrap();
+        let snapshot = build_git_diff_snapshot(repo, "r".to_string(), "ws", &[]).await;
+        assert_only_the_big_file_is_marked(&snapshot, "a-big.txt", "small.txt");
+    }
+
+    #[tokio::test]
+    async fn a_large_file_in_a_commit_costs_only_its_own_diff() {
+        let temp = init_diff_fixture_repo().await;
+        let repo = temp.path();
+        fs::write(repo.join("a-big.txt"), oversized_text()).unwrap();
+        fs::write(repo.join("small.txt"), "one\n").unwrap();
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-m", "big"]);
+        let sha = run_git_line(repo, &["rev-parse", "HEAD"]).await.unwrap();
+        let snapshot = build_commit_diff_snapshot(repo, "r".to_string(), "ws", &sha, &[]).await;
+        assert_only_the_big_file_is_marked(&snapshot, "a-big.txt", "small.txt");
+    }
+
+    #[tokio::test]
+    async fn a_large_file_in_an_arc_costs_only_its_own_diff() {
+        let (temp, worktree_abs) = init_arc_fixture_repo().await;
+        let worktree = Path::new(&worktree_abs);
+        fs::write(worktree.join("a-big.txt"), oversized_text()).unwrap();
+        git(worktree, &["add", "-A"]);
+        git(worktree, &["commit", "-m", "round 2"]);
+        let snapshot = build_arc_diff_snapshot(
+            temp.path(),
+            "r".to_string(),
+            "ws",
+            &worktree_abs,
+            "main",
+            "tugarc/demo",
+            &[],
+        )
+        .await;
+        assert_only_the_big_file_is_marked(&snapshot, "a-big.txt", "round.txt");
+    }
+
+    #[test]
+    fn the_budget_counts_encoded_bytes_and_keeps_every_hunk_id() {
+        let mut files = parse_git_diff(&format!("{MODIFIED}{DELETED}"), &[]);
+        // A control byte is one byte in memory and six on the wire.
+        files[0].unified.push_str(&"\u{1}".repeat(100));
+        assert!(files[0].unified.len() + 500 < encoded_len(&files[0].unified));
+        let ids: Vec<Vec<String>> = files.iter().map(|f| f.hunks.clone()).collect();
+        assert!(ids.iter().all(|h| !h.is_empty()));
+        let whole: usize = files
+            .iter()
+            .map(|f| encoded_len(&f.hunks) + encoded_len(&f.unified))
+            .sum();
+
+        bound_diff_bodies(&mut files, whole);
+        assert!(files.iter().all(|f| !f.too_large && !f.unified.is_empty()));
+
+        bound_diff_bodies(&mut files, whole - 1);
+        assert!(files[0].too_large && files[0].unified.is_empty());
+        assert!(!files[1].too_large && !files[1].unified.is_empty());
+        let kept: Vec<Vec<String>> = files.iter().map(|f| f.hunks.clone()).collect();
+        assert_eq!(kept, ids);
     }
 
     #[tokio::test]

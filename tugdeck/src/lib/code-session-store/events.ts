@@ -1050,6 +1050,17 @@ export interface RequestReplayDroppedEvent {
 }
 
 /**
+ * Internal event mapped from tugcast's `frame_refused` notice (see
+ * `lib/frame-refused.ts`) when the refused frame was on CODE_OUTPUT: a piece
+ * of this card's transcript was too large to send, and is not coming.
+ */
+export interface TranscriptFrameRefusedEvent {
+  type: "transcript_frame_refused";
+  /** The refused frame's own `type`, or null when tugcast could not read it. */
+  frameType: string | null;
+}
+
+/**
  * Emitted by tugcode when a `--session-mode resume` spawn fails.
  * Forwarded by tugcast on the CODE_OUTPUT feed as a normal stream-json
  * message; `CodeSessionStore`'s `acceptFrame` maps it to this event
@@ -1809,6 +1820,7 @@ export type CodeSessionEvent =
   | SessionUnknownEvent
   | SessionNotOwnedEvent
   | RequestReplayDroppedEvent
+  | TranscriptFrameRefusedEvent
   | TransportCloseEvent
   | TransportOpenEvent
   | TransportSettledEvent

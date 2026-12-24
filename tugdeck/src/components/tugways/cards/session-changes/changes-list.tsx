@@ -87,9 +87,11 @@ import {
 import {
   electionToPersist,
   reconcileHunkElection,
+  wholeFileElection,
 } from "@/lib/hunk-election";
 import {
   diffDescriptorKey,
+  fileDiffNote,
   type DiffDescriptor,
   type GitDiffFile,
   type GitDiffSnapshot,
@@ -545,11 +547,30 @@ function fileBlockBody(
       </TugStateLine>
     );
   }
-  if (file.binary) {
+  const note = fileDiffNote(file);
+  if (note !== null) {
+    // Its hunks are not on screen to choose among, but the row may still be
+    // landing only some of them, so the way back to a whole file is here.
+    const whole =
+      election === undefined
+        ? undefined
+        : wholeFileElection(file.hunks ?? [], election.elected, election.own);
     return (
-      <TugStateLine as="p" role="note">
-        Binary file — no textual diff.
-      </TugStateLine>
+      <>
+        <TugStateLine as="p" role="note">
+          {note}
+        </TugStateLine>
+        {election !== undefined && whole !== undefined ? (
+          <TugPushButton
+            size="xs"
+            emphasis="outlined"
+            onClick={() => election.onElect(whole)}
+            data-testid="tug-changes-list-land-whole"
+          >
+            Land Whole File
+          </TugPushButton>
+        ) : null}
+      </>
     );
   }
   // One component type for every diff, whatever the hunk count and whatever

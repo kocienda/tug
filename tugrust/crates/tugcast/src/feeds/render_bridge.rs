@@ -1580,6 +1580,8 @@ mod tests {
         let h = Harness::bare();
         h.pages.register(A, &identity(PageRole::Shell, None));
         h.pages.register(B, &identity(PageRole::Body, Some("cB")));
+        h.pages
+            .set_sessions(B, SessionSubscription::All, SessionSubscription::none());
         h.control_from(
             A,
             json!({"kind": "motion", "holder": "h1", "held": true, "capMs": 5000}),
@@ -1617,6 +1619,8 @@ mod tests {
         let h = Harness::bare();
         h.pages.register(A, &identity(PageRole::Shell, None));
         h.pages.register(B, &identity(PageRole::Body, Some("cB")));
+        h.pages
+            .set_sessions(B, SessionSubscription::All, SessionSubscription::none());
         h.control_from(A, json!({"kind": "display-period", "periodMs": 50.0}))
             .await;
         h.text("s1", true, "One.\n\n");

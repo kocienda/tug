@@ -576,7 +576,13 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // import. The Codex engine is what reaches them, they have unit tests of
     // their own, and `just codex-auto-check` runs them in a real session, so
     // the binary is still the unit. Raised in place.
-    "tugcode/": 63,
+    //
+    // 63 → 65 for `replay-batcher.ts`, which packs a replay's events into
+    // batches limited by count and bytes, and `fit-event.ts`, which shortens
+    // one event too large for the wire. Every line the bridge writes passes
+    // through them and both have unit tests of their own, so the binary is
+    // still the unit. Raised in place.
+    "tugcode/": 65,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.

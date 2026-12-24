@@ -11,7 +11,7 @@
  *     determinate progress bar over a modal (inert + scrimmed) region.
  *   - **metadata** — the steady state: "Session created <datetime>" on the
  *     left, "Turns displayed X of Y" + a "Load N more" / "All loaded"
- *     status on the right.
+ *     status on the right, or that part of it could not be loaded.
  *
  * {@link deriveControlBarState} is the trivial mode selector (loading wins
  * over metadata). {@link deriveLoadStatus} is the pure turns math for the
@@ -71,6 +71,9 @@ export interface LoadStatus {
   /** The fixed-step "Load N more" count, clamped to what remains (`0`
    *  when nothing remains). */
   loadStep: number;
+  /** Whether the row may say "All loaded": nothing older remains, and
+   *  nothing of what was loaded is known to be missing. */
+  allLoaded: boolean;
 }
 
 /**
@@ -78,6 +81,11 @@ export interface LoadStatus {
  * `totalTurns` are `null` on a full (non-windowed) replay — there, the
  * whole session is loaded, so displayed == total and nothing is older.
  * `step` is the fixed page size (clamped to the older count).
+ *
+ * `transcriptIncomplete` is the store's own word that a piece never arrived
+ * (`CodeSessionSnapshot.transcriptIncomplete`). It is an input because the
+ * counts cannot say it: they come from different counters and can differ
+ * with nothing missing.
  *
  * `claudeTurnsDisplayed` counts Claude turns, not transcript rows: shell
  * rows are `#s` non-context ink ([D111]) interleaved into the same
@@ -89,6 +97,7 @@ export function deriveLoadStatus(input: {
   firstLoadedTurnIndex: number | null;
   totalTurns: number | null;
   step: number;
+  transcriptIncomplete: boolean;
 }): LoadStatus {
   const displayed = input.claudeTurnsDisplayed;
   const total = input.totalTurns ?? displayed;
@@ -99,5 +108,6 @@ export function deriveLoadStatus(input: {
     total,
     hasOlder,
     loadStep: Math.max(0, Math.min(input.step, earlier)),
+    allLoaded: !hasOlder && !input.transcriptIncomplete,
   };
 }

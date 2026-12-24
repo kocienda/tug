@@ -62,6 +62,7 @@ export const NOTICE_IDS = {
   apiRetry: "notice-api-retry",
   transport: "notice-transport",
   replayTimeout: "notice-replay-timeout",
+  transcriptIncomplete: "notice-transcript-incomplete",
   unknownEvent: "notice-unknown-event",
   refusalFallback: "notice-refusal-fallback",
   outputTruncated: "notice-output-truncated",
@@ -143,6 +144,19 @@ export function projectNotices(
       description: "Resuming with an empty transcript.",
       tone: "caution",
       persistence: "condition",
+    });
+  }
+
+  // A piece of the transcript never came. The transcript's top row says so
+  // for as long as it is true; this says it where the reader is, which on a
+  // restored card is the bottom, and stands until they acknowledge it.
+  if (snap.transcriptIncomplete) {
+    out.push({
+      id: NOTICE_IDS.transcriptIncomplete,
+      message: "Part of this transcript couldn't be loaded",
+      description: "Some of it was too large to send. The session itself is unaffected.",
+      tone: "caution",
+      persistence: "ack",
     });
   }
 

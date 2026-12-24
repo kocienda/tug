@@ -15,6 +15,7 @@ import {
   diffStatusLabel,
   diffStatusLetter,
   diffSummaryLine,
+  fileDiffNote,
   fileStatLabel,
   formatDiffStat,
   parseGitDiffPayload,
@@ -62,6 +63,17 @@ describe("fileStatLabel", () => {
     expect(fileStatLabel(file({ binary: true, added: 0, removed: 0 }))).toBe(
       "binary",
     );
+  });
+});
+
+describe("fileDiffNote", () => {
+  test("a file with its diff has no note, whatever its hunks", () => {
+    expect(fileDiffNote(file({ unified: "@@", hunks: ["aaa", "bbb"] }))).toBeNull();
+  });
+  test("a marked file says so instead of showing hunks to choose, and keeps its counts", () => {
+    const marked = file({ added: 300_000, too_large: true, hunks: ["aaa", "bbb"] });
+    expect(fileDiffNote(marked)).toBe("This file’s diff is too large to show.");
+    expect(fileStatLabel(marked)).toBe("+300000 −0");
   });
 });
 

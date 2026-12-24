@@ -15,6 +15,8 @@
  *   "Project Diff";
  * - the document renders the real working-tree diff, scratch file included,
  *   under the "Uncommitted changes (git diff HEAD)" label;
+ * - a scratch file too large for the reply keeps its row, and opening it says
+ *   its diff is too large to show, while the small file beside it has a diff;
  * - a second `/diff` reuses the already-open card (descriptor-keyed reuse)
  *   rather than stacking a duplicate.
  *
@@ -61,14 +63,20 @@ const DIFF_FILE = `${DIFF_CARD} [data-testid="diff-file"]`;
 const PROJECT_DIR = realpathSync(resolve(import.meta.dir, "..", ".."));
 const DIRTY_FILE = "at0360-scratch.txt";
 const scratchPath = join(PROJECT_DIR, DIRTY_FILE);
+// Over the 8 MB of diff text one reply carries.
+const BIG_FILE = "at0360-big-scratch.txt";
+const bigPath = join(PROJECT_DIR, BIG_FILE);
 
 beforeAll(() => {
   if (!SHOULD_RUN) return;
   writeFileSync(scratchPath, "at0360 scratch\n");
+  writeFileSync(bigPath, `${"x".repeat(1024 * 1024)}\n`.repeat(9));
 });
 
 afterAll(() => {
-  if (existsSync(scratchPath)) rmSync(scratchPath, { force: true });
+  for (const path of [scratchPath, bigPath]) {
+    if (existsSync(path)) rmSync(path, { force: true });
+  }
 });
 
 const settle = (ms = 200) => new Promise((r) => setTimeout(r, ms));
@@ -170,6 +178,37 @@ describe.skipIf(!SHOULD_RUN)("AT0360: /diff opens the Project Diff card", () => 
         );
         expect(doc.label).toBe("Uncommitted changes (git diff HEAD)");
         expect(doc.hasScratch).toBe(true);
+
+        // ── A file too large for the reply keeps its row and says why ──────
+        await kindBody(app, "diff").evalJS<null>(
+          `(document.querySelector('${DIFF_CARD} [data-testid="diff-expand-all"]').click(), null)`,
+        );
+        const bodies = await kindBody(app, "diff").waitForCondition<{
+          stat: string;
+          note: string;
+          smallHasDiff: boolean;
+        }>(
+          `(() => {
+             const row = (path) =>
+               Array.from(document.querySelectorAll(${JSON.stringify(DIFF_FILE)})).find(
+                 (el) => el.querySelector(".diff-document-file-path")?.textContent === path,
+               );
+             const note = row(${JSON.stringify(BIG_FILE)})?.querySelector(".diff-document-note");
+             const small = row(${JSON.stringify(DIRTY_FILE)})?.querySelector(".diff-document-file-diff");
+             if (note == null || small == null) return false;
+             return {
+               stat: row(${JSON.stringify(BIG_FILE)}).querySelector(".diff-document-file-stat").textContent,
+               note: note.textContent,
+               smallHasDiff: small.textContent.includes("at0360 scratch"),
+             };
+           })()`,
+          { timeoutMs: 10000 },
+        );
+        expect(bodies).toEqual({
+          stat: "+9−0",
+          note: "This file’s diff is too large to show.",
+          smallHasDiff: true,
+        });
 
         // ── A second /diff reuses the open card ([P20]) ────────────────────
         await runDiff(app);

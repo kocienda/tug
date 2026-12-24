@@ -57,8 +57,9 @@ describe("deriveLoadStatus — metadata row turns math", () => {
         firstLoadedTurnIndex: 37,
         totalTurns: 40,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 3, total: 40, hasOlder: true, loadStep: 25 });
+    ).toEqual({ displayed: 3, total: 40, hasOlder: true, loadStep: 25, allLoaded: false });
   });
 
   test("load step clamps to the older count when fewer than the page", () => {
@@ -68,8 +69,9 @@ describe("deriveLoadStatus — metadata row turns math", () => {
         firstLoadedTurnIndex: 5,
         totalTurns: 40,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 35, total: 40, hasOlder: true, loadStep: 5 });
+    ).toEqual({ displayed: 35, total: 40, hasOlder: true, loadStep: 5, allLoaded: false });
   });
 
   test("full (non-windowed) load: displayed == total, all loaded", () => {
@@ -80,8 +82,9 @@ describe("deriveLoadStatus — metadata row turns math", () => {
         firstLoadedTurnIndex: null,
         totalTurns: null,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 12, total: 12, hasOlder: false, loadStep: 0 });
+    ).toEqual({ displayed: 12, total: 12, hasOlder: false, loadStep: 0, allLoaded: true });
   });
 
   test("windowed but whole session fits: all loaded", () => {
@@ -91,8 +94,29 @@ describe("deriveLoadStatus — metadata row turns math", () => {
         firstLoadedTurnIndex: 0,
         totalTurns: 40,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 40, total: 40, hasOlder: false, loadStep: 0 });
+    ).toEqual({ displayed: 40, total: 40, hasOlder: false, loadStep: 0, allLoaded: true });
+  });
+});
+
+describe("deriveLoadStatus — a piece known to be missing", () => {
+  const whole = { claudeTurnsDisplayed: 40, firstLoadedTurnIndex: 0, totalTurns: 40, step: 25 };
+
+  test("never all loaded, whatever the counts say", () => {
+    expect(deriveLoadStatus({ ...whole, transcriptIncomplete: true }).allLoaded).toBe(false);
+  });
+
+  test("counts that differ over nothing are still all loaded", () => {
+    expect(
+      deriveLoadStatus({ ...whole, claudeTurnsDisplayed: 39, transcriptIncomplete: false }).allLoaded,
+    ).toBe(true);
+  });
+
+  test("older turns can still be paged in", () => {
+    expect(
+      deriveLoadStatus({ ...whole, firstLoadedTurnIndex: 5, transcriptIncomplete: true }),
+    ).toMatchObject({ hasOlder: true, loadStep: 5, allLoaded: false });
   });
 });
 
@@ -110,8 +134,9 @@ describe("deriveLoadStatus — a lineage replay's several segments", () => {
         firstLoadedTurnIndex: 0,
         totalTurns: 18,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 18, total: 18, hasOlder: false, loadStep: 0 });
+    ).toEqual({ displayed: 18, total: 18, hasOlder: false, loadStep: 0, allLoaded: true });
   });
 
   test("whole ancestors under a windowed tip: 39 of 54, the step clamped to the tip's 15", () => {
@@ -125,8 +150,9 @@ describe("deriveLoadStatus — a lineage replay's several segments", () => {
         firstLoadedTurnIndex: 15,
         totalTurns: 54,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 39, total: 54, hasOlder: true, loadStep: 15 });
+    ).toEqual({ displayed: 39, total: 54, hasOlder: true, loadStep: 15, allLoaded: false });
   });
 });
 
@@ -156,7 +182,8 @@ describe("countClaudeTurns — shell rows are not conversation turns", () => {
         firstLoadedTurnIndex: 0,
         totalTurns: 68,
         step: 25,
+        transcriptIncomplete: false,
       }),
-    ).toEqual({ displayed: 68, total: 68, hasOlder: false, loadStep: 0 });
+    ).toEqual({ displayed: 68, total: 68, hasOlder: false, loadStep: 0, allLoaded: true });
   });
 });

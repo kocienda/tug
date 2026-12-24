@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { electionToPersist, reconcileHunkElection } from "@/lib/hunk-election";
+import {
+  electionToPersist,
+  reconcileHunkElection,
+  wholeFileElection,
+} from "@/lib/hunk-election";
 
 const IDS = ["aaa", "bbb", "ccc"] as const;
 
@@ -122,6 +126,26 @@ describe("defaultElection — the own-hunk default ([P12])", () => {
       partial: { elected: 1, total: 3 },
       stale: false,
     });
+  });
+});
+
+describe("wholeFileElection — landing a file whose hunks cannot be shown", () => {
+  test("a file that already lands whole is offered nothing", () => {
+    expect(wholeFileElection(IDS, null, [])).toBeUndefined();
+    expect(wholeFileElection(IDS, IDS, ["aaa"])).toBeUndefined();
+    expect(wholeFileElection([], null, [])).toBeUndefined();
+  });
+
+  test("a partial or drifted election is cleared", () => {
+    expect(wholeFileElection(IDS, ["aaa"], [])).toBeNull();
+    expect(wholeFileElection(IDS, ["gone"], [])).toBeNull();
+  });
+
+  // Clearing would fall back to this session's own hunks, so every id is said.
+  test("on a contended path the offer lands every hunk", () => {
+    const persisted = wholeFileElection(IDS, null, ["aaa"]);
+    expect(persisted).toEqual(IDS);
+    expect(wholeFileElection(IDS, persisted ?? null, ["aaa"])).toBeUndefined();
   });
 });
 

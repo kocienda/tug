@@ -106,6 +106,11 @@ pub enum GitDiffFileStatus {
 /// itself — the ids are computed in Rust only. It is empty for files no hunk
 /// election can address (binary files, and created files, whose diff is
 /// synthesized rather than parsed from the index).
+///
+/// `too_large` marks a file whose `unified` was left out, and is empty, because
+/// the reply had no room for it. Everything else about the file still holds,
+/// its counts and its hunk ids included: a landing may already be narrowed to
+/// some of its hunks, and the client has to be able to say so.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GitDiffFile {
     /// Path relative to the repo root (the rename *destination* when renamed).
@@ -126,6 +131,9 @@ pub struct GitDiffFile {
     /// Content-hash id per hunk of `unified`, in hunk order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hunks: Vec<String>,
+    /// True when `unified` was left out to keep the reply small enough to send.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub too_large: bool,
 }
 
 /// A single-shot `git diff HEAD` payload, delivered on the GIT_DIFF feed
@@ -2345,6 +2353,7 @@ mod tests {
             binary: false,
             unified: "@@ -1 +1,3 @@\n a\n+b\n+c\n".to_string(),
             hunks: Vec::new(),
+            too_large: false,
         };
         let json = serde_json::to_string(&file).unwrap();
         assert!(
@@ -2354,6 +2363,10 @@ mod tests {
         assert!(
             !json.contains("hunks"),
             "an empty hunk list must be omitted"
+        );
+        assert!(
+            !json.contains("too_large"),
+            "a file with its diff must carry no mark"
         );
         let decoded: GitDiffFile = serde_json::from_str(&json).unwrap();
         assert_eq!(file, decoded);
@@ -2379,6 +2392,7 @@ mod tests {
                     binary: false,
                     unified: "diff --git a/old.rs b/renamed.rs\n".to_string(),
                     hunks: vec!["a1b2c3d4e5f60718".to_string()],
+                    too_large: false,
                 },
                 GitDiffFile {
                     path: "img.png".to_string(),
@@ -2389,6 +2403,7 @@ mod tests {
                     binary: true,
                     unified: "Binary files a/img.png and b/img.png differ\n".to_string(),
                     hunks: Vec::new(),
+                    too_large: true,
                 },
             ],
         };

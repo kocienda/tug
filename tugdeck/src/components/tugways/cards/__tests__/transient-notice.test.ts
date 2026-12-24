@@ -65,6 +65,7 @@ function baseSnap(
     replayEverCompleted: false,
     coldRevealSettled: false,
     replayWindow: null,
+    transcriptIncomplete: false,
     sessionCreatedAtMs: null,
     loadingPrevious: false,
     catchingUp: false,
@@ -129,6 +130,16 @@ describe("projectNotices", () => {
   it("projects transport offline but not restoring (placeholder owns restoring)", () => {
     expect(projectNotices(baseSnap({ transportState: "offline" }), NOW)).toHaveLength(1);
     expect(projectNotices(baseSnap({ transportState: "restoring" }), NOW)).toEqual([]);
+  });
+
+  it("projects a missing piece of the transcript until it is acknowledged or arrives", () => {
+    const missing = projectNotices(baseSnap({ transcriptIncomplete: true }), NOW);
+    expect(missing.map((n) => [n.id, n.message, n.persistence])).toEqual([
+      [NOTICE_IDS.transcriptIncomplete, "Part of this transcript couldn't be loaded", "ack"],
+    ]);
+    expect(reconcileNotices(missing, projectNotices(baseSnap(), NOW))).toEqual([
+      { type: "dismiss", id: NOTICE_IDS.transcriptIncomplete },
+    ]);
   });
 
   it("projects the unknown-event notice as an ack (sticky) FYI", () => {

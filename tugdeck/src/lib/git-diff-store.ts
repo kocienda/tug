@@ -12,6 +12,12 @@
  * in-flight request. Stale responses (a slow reply to a superseded request,
  * or a workspace-filtered replay) are ignored.
  *
+ * A reply too large for the wire never comes: tugcast sends a
+ * `frame_refused` notice on CONTROL instead, naming the request, and the
+ * store takes that as the request's answer and moves to `error`. The notice
+ * names no workspace, so it is read from the connection and matched on the
+ * request id alone.
+ *
  * The owning `FeedStore` is workspace-key-filtered (see `card-services-store`)
  * so a card only ever sees its own project's diff; `requestId` disambiguates
  * rapid refreshes within that card.
@@ -29,6 +35,9 @@ import type { FeedStore } from "./feed-store";
 import type { FeedIdValue } from "../protocol";
 import { FeedId } from "../protocol";
 import { getConnection } from "./connection-singleton";
+import type { TugConnection } from "../connection";
+import { readFrameRefusal } from "./frame-refused";
+import { formatBytes } from "./transfer-rate";
 
 // ── Wire types (mirror tugcast-core `GitDiffSnapshot`) ──────────────────────
 
@@ -58,6 +67,11 @@ export interface GitDiffFile {
    * synthesized rather than read out of the index).
    */
   hunks?: string[];
+  /**
+   * True when tugcast left `unified` out, and empty, because the reply had no
+   * room for it. The counts and the hunk ids still hold.
+   */
+  too_large?: boolean;
 }
 
 /** A single-shot `git diff HEAD` payload from tugcast (GIT_DIFF feed). */
@@ -136,6 +150,17 @@ export function formatDiffStat(added: number, removed: number): string {
  */
 export function fileStatLabel(file: GitDiffFile): string {
   return file.binary ? "binary" : formatDiffStat(file.added, file.removed);
+}
+
+/**
+ * What a file's body says in place of hunks, or `null` for a file whose diff
+ * is there to render. A file with a note has no hunk on screen, so none of its
+ * hunks can be chosen.
+ */
+export function fileDiffNote(file: GitDiffFile): string | null {
+  if (file.binary) return "Binary file — no textual diff.";
+  if (file.too_large === true) return "This file’s diff is too large to show.";
+  return null;
 }
 
 /**
@@ -280,6 +305,8 @@ export class GitDiffStore extends Subscribable {
   private _snapshot: GitDiffSnapshot = EMPTY_SNAPSHOT;
   private _unsubscribeFeed: (() => void) | null = null;
   private _lastPayloadRef: unknown = undefined;
+  /** The connection refusals are heard on, and the release of that. */
+  private _refusals: { conn: TugConnection; release: () => void } | null = null;
   private readonly _feedStore: FeedStore;
   private readonly _feedId: FeedIdValue;
   private readonly _projectDir: string | undefined;
@@ -315,6 +342,35 @@ export class GitDiffStore extends Subscribable {
       requestId: parsed.request_id,
       payload: parsed,
       error: null,
+    });
+  }
+
+  /** Hear refusals on `conn` from the first request sent on it until disposed. */
+  private _hearRefusals(conn: TugConnection): void {
+    if (this._refusals?.conn === conn) return;
+    this._refusals?.release();
+    const release = conn.onFrame(FeedId.CONTROL, (payload) => this._onControl(payload));
+    this._refusals = { conn, release };
+  }
+
+  private _onControl(payload: Uint8Array): void {
+    // CONTROL is busy and a refusal only answers a request in flight, so
+    // nothing is decoded while none is.
+    if (this._snapshot.phase !== "loading") return;
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(new TextDecoder().decode(payload));
+    } catch {
+      return;
+    }
+    const refusal = readFrameRefusal(decoded);
+    if (refusal === null || refusal.feed !== this._feedId) return;
+    if (refusal.requestId !== this._snapshot.requestId) return;
+    this._set({
+      phase: "error",
+      requestId: this._snapshot.requestId,
+      payload: null,
+      error: `This diff is too large to show (${formatBytes(refusal.size)}).`,
     });
   }
 
@@ -380,6 +436,7 @@ export class GitDiffStore extends Subscribable {
       payload: this._snapshot.payload,
       error: null,
     });
+    this._hearRefusals(conn);
     const bytes = new TextEncoder().encode(JSON.stringify(query));
     conn.send(FeedId.GIT_DIFF_QUERY, bytes);
   }
@@ -416,6 +473,8 @@ export class GitDiffStore extends Subscribable {
       this._unsubscribeFeed();
       this._unsubscribeFeed = null;
     }
+    this._refusals?.release();
+    this._refusals = null;
     this.clearListeners();
   }
 }

@@ -2049,7 +2049,15 @@ export interface HandoverTaken {
  * unwraps `frames` at the FeedStore ingest boundary and dispatches each
  * inner frame through the normal per-frame path. Brackets
  * (`replay_started` / `replay_complete`) are never batched — they stay
- * raw so the paint gate and fold flush keep their timing.
+ * raw so the paint gate and fold flush keep their timing. So do
+ * `system_metadata` and `session_capabilities`, which another feed
+ * carries on.
+ *
+ * A batch holds at most 256 frames and at most 4 MB of encoded UTF-8,
+ * whichever is met first, because a page discards any wire frame over
+ * 16 MB. A frame that is over 4 MB by itself travels alone, outside any
+ * batch. The grouping carries no meaning: order and content are the
+ * same however the frames fall into batches.
  */
 export interface ReplayBatch {
   type: "replay_batch";

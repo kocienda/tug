@@ -1429,8 +1429,13 @@ impl TestWs {
     /// client that connects while the server is still coming up sees frames a
     /// client connecting a moment later never will. A scout that quiesces
     /// first turns that difference into something the test controls.
+    ///
+    /// Lookout reads GitHub's `gh` once at launch and is silent while it
+    /// waits, for longer than `quiet`, so silence before that read has
+    /// finished does not count.
     pub async fn quiesce(&mut self, quiet: Duration, budget: Duration) -> bool {
         let deadline = Instant::now() + budget;
+        let mut lookout_at_rest = false;
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
@@ -1441,9 +1446,20 @@ impl TestWs {
                 // Nothing came for the whole window: quiet if the window was
                 // the silence being asked for, and merely out of budget if it
                 // was the budget's own tail.
-                Err(_) => return window == quiet,
+                Err(_) if window < quiet => return false,
+                Err(_) if lookout_at_rest => return true,
+                Err(_) => continue,
                 // A frame, discarded — the silence has to start over.
-                Ok(Some(Ok(_))) => continue,
+                Ok(Some(Ok(message))) => {
+                    if let Message::Binary(bytes) = message
+                        && let Ok((frame, _)) = Frame::decode(&bytes)
+                        && frame.feed_id == FeedId::LOOKOUT
+                    {
+                        let read: serde_json::Value =
+                            serde_json::from_slice(&frame.payload).unwrap_or_default();
+                        lookout_at_rest = read["reading"] == false && read["readAtMs"].is_i64();
+                    }
+                }
                 // The socket is gone; nothing more can arrive, which is as
                 // quiet as it gets.
                 Ok(Some(Err(_)) | None) => return true,

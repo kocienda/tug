@@ -147,6 +147,26 @@ describe("IngestHost — the session half", () => {
     expect(structures(batches, `${A}#2`)).toEqual([]);
   });
 
+  test("a refused frame's notice reaches the session's open engine and no engine opened later", () => {
+    const { channel, batches, ws } = openWire();
+    open(channel, `${A}#1`, A);
+    batches.length = 0;
+
+    send(ws, FeedId.CONTROL, {
+      type: "frame_refused",
+      feed: FeedId.CODE_OUTPUT,
+      frame_type: "replay_batch",
+      tug_session_id: A,
+      size: 78_000_000,
+    });
+    expect(structures(batches, `${A}#1`)[0]!.payload.state?.transcriptIncomplete).toBe(true);
+
+    // The loss was the first engine's; one opened now reads its own replay.
+    batches.length = 0;
+    open(channel, `${A}#2`, A);
+    expect(structures(batches, `${A}#2`)).toEqual([]);
+  });
+
   test("a store rebuilt for the same session never applies its predecessor's patches", () => {
     const { channel, batches, ws } = openWire();
     open(channel, `${A}#1`, A);

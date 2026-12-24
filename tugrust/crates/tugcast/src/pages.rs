@@ -157,7 +157,7 @@ pub(crate) fn deliver_to(ids: impl IntoIterator<Item = u64>) -> Delivery {
 /// Which sessions a page receives session-scoped frames for.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) enum SessionSubscription {
-    /// Every session. The state of a page that has never narrowed it.
+    /// Every session: what a `subscribe_feeds` naming no sessions asks for.
     #[default]
     All,
     /// Exactly these `tug_session_id`s; an empty set means none.
@@ -168,6 +168,16 @@ impl SessionSubscription {
     /// No session at all: the default of a page's watch scope.
     pub(crate) fn none() -> Self {
         SessionSubscription::Only(HashSet::new())
+    }
+
+    /// What a connection hears of sessions before its first
+    /// `subscribe_feeds`. A body hears none, so one that never subscribes is
+    /// not sent every session's transcript. The shell and a tool hear all.
+    pub(crate) fn before_subscribing(role: PageRole) -> Self {
+        match role {
+            PageRole::Body => Self::none(),
+            PageRole::Shell | PageRole::Tool => SessionSubscription::All,
+        }
     }
 
     /// Does this subscription take frames for `session`?
@@ -265,7 +275,7 @@ impl PageRegistry {
             page_id: identity.page_id.clone(),
             card_id: identity.card_id.clone(),
             connected_at_ms: now_ms(),
-            sessions: SessionSubscription::All,
+            sessions: SessionSubscription::before_subscribing(identity.role),
             watch: SessionSubscription::none(),
             bound_from_spare: false,
         };
@@ -522,7 +532,11 @@ mod tests {
         let reg = PageRegistry::new();
         reg.register(2, &body("b", "c"));
         let fresh = serde_json::to_value(reg.record(2).unwrap()).unwrap();
-        assert_eq!(fresh["sessions"], serde_json::Value::Null);
+        assert_eq!(
+            fresh["sessions"],
+            serde_json::json!([]),
+            "a body hears no session until it subscribes"
+        );
         assert_eq!(
             fresh["watch"],
             serde_json::json!([]),

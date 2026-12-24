@@ -404,6 +404,10 @@ function formatLoadPreviousValue(value: number, max: number): string {
  * needs only the store and the load callback, and stays mounted across mode
  * swaps.
  *
+ * When a piece of the transcript never arrived the row says that part could
+ * not be loaded, in place of "All loaded" and beside the load action when
+ * older turns remain.
+ *
  * **The bar is about the load window, and only that.** It used to open with
  * "Session created: <datetime>" on the left. That is session telemetry, not
  * load state, and it now reads once in the masthead's telemetry placard
@@ -429,6 +433,10 @@ function ControlBarMetadata({
     codeSessionStore.subscribe,
     () => codeSessionStore.getSnapshot().replayWindow,
   );
+  const transcriptIncomplete = useSyncExternalStore(
+    codeSessionStore.subscribe,
+    () => codeSessionStore.getSnapshot().transcriptIncomplete,
+  );
   const focusGroup = React.useId();
 
   const status = deriveLoadStatus({
@@ -436,6 +444,7 @@ function ControlBarMetadata({
     firstLoadedTurnIndex: replayWindow?.firstLoadedTurnIndex ?? null,
     totalTurns: replayWindow?.totalTurns ?? null,
     step: LOAD_PREVIOUS_STEP,
+    transcriptIncomplete,
   });
 
   return (
@@ -464,6 +473,20 @@ function ControlBarMetadata({
             <span className="session-load-control-bar-meta-sep" aria-hidden="true">
               ·
             </span>
+            {transcriptIncomplete ? (
+              <TugLabel
+                volume="proposal"
+                className="session-load-control-bar-actions-label"
+                data-slot="session-transcript-incomplete"
+              >
+                Part could not be loaded
+              </TugLabel>
+            ) : null}
+            {transcriptIncomplete && status.hasOlder ? (
+              <span className="session-load-control-bar-meta-sep" aria-hidden="true">
+                ·
+              </span>
+            ) : null}
             {status.hasOlder ? (
               <>
                 <TugLabel
@@ -490,14 +513,15 @@ function ControlBarMetadata({
                   more
                 </TugLabel>
               </>
-            ) : (
+            ) : null}
+            {status.allLoaded ? (
               <TugLabel
                 volume="proposal"
                 className="session-load-control-bar-actions-label"
               >
                 All loaded
               </TugLabel>
-            )}
+            ) : null}
           </>
         )}
       </div>

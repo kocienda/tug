@@ -7,6 +7,7 @@ import type {
   OutboundMessage,
 } from "./types.ts";
 import { IPC_VERSION, isInboundMessage } from "./types.ts";
+import { fitEvent } from "./fit-event.ts";
 import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import { LineSplitter } from "./line-splitter.ts";
 
@@ -80,8 +81,26 @@ let writeTail: Promise<unknown> = Promise.resolve();
  * for the corruption pattern this prevents.
  */
 export function writeLine(msg: OutboundMessage): void {
-  const json = JSON.stringify(msg) + "\n";
-  writeTail = writeTail.then(() => Bun.write(Bun.stdout, json));
+  writeEncoded(encodeMessage(msg));
+}
+
+/**
+ * The JSON text an outbound message travels as, without its newline. The one
+ * encoder for live and replayed events alike, so an event too large for the
+ * wire is shortened here, whichever way it came ({@link fitEvent}).
+ */
+export function encodeMessage(msg: OutboundMessage): string {
+  return fitEvent(msg, JSON.stringify(msg));
+}
+
+/**
+ * Write text {@link encodeMessage} already produced as one line, in the same
+ * serialized order as every `writeLine`. For a caller that had to know a
+ * message's encoded size before deciding which line it travels on.
+ */
+export function writeEncoded(json: string): void {
+  const line = json + "\n";
+  writeTail = writeTail.then(() => Bun.write(Bun.stdout, line));
 }
 
 /**
@@ -130,7 +149,7 @@ export async function writeLineAndExit(
   // the write is still pending, producing a zero-byte stdout the
   // bridge can't parse.
   await writeTail;
-  const json = JSON.stringify(msg) + "\n";
+  const json = encodeMessage(msg) + "\n";
   await Bun.write(Bun.stdout, json);
   process.exit(code);
   // process.exit normally never returns. In tests `process.exit` is

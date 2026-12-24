@@ -1517,6 +1517,15 @@ export interface CodeSessionSnapshot {
   replayWindow: ReplayWindowMeta | null;
 
   /**
+   * Whether a piece of the transcript this card holds never arrived: tugcast
+   * said it refused a frame of it for its size. Known only from that notice,
+   * never from comparing turn counts, which are kept by different counters and
+   * can differ over nothing. Falls when a replay the card builds its whole
+   * transcript from closes without another loss.
+   */
+  transcriptIncomplete: boolean;
+
+  /**
    * Wall-clock (epoch ms) of the session's first real turn — when the
    * conversation began. Session-level (unlike {@link replayWindow}, it is
    * NOT null on a full load): every success `replay_complete` carries it,

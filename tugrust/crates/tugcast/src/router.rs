@@ -44,6 +44,7 @@ use crate::feeds::agent_supervisor::{AgentSupervisor, ControlError, ControlOutco
 use crate::feeds::code::{parse_tug_session_id, splice_tug_session_id};
 use crate::feeds::defaults::DefaultsFeed;
 use crate::feeds::terminal;
+use crate::frame_limit::{FrameFacts, is_oversized, refusal_notice};
 use crate::pages::{AddressedFrame, ClientFrame, PageRegistry, PageTarget, SessionSubscription};
 
 /// Broadcast channel capacity for stream feeds (re-exported so existing
@@ -1231,6 +1232,8 @@ enum Refusal {
     Scope,
     /// The host has declared the body dormant.
     Dormant,
+    /// The payload is larger than a page accepts.
+    Size,
 }
 
 /// Where a `CODE_OUTPUT` frame stands in a replay bracket: its opener or its
@@ -1283,6 +1286,7 @@ struct CatchUpTally {
     dropped_feed: u64,
     dropped_scope: u64,
     dropped_dormant: u64,
+    dropped_size: u64,
 }
 
 impl CatchUpTally {
@@ -1321,12 +1325,13 @@ impl CatchUpTally {
             Some(Refusal::Feed) => self.dropped_feed += 1,
             Some(Refusal::Scope) => self.dropped_scope += 1,
             Some(Refusal::Dormant) => self.dropped_dormant += 1,
+            Some(Refusal::Size) => self.dropped_size += 1,
         }
         self.close.is_some()
     }
 
     fn dropped(&self) -> u64 {
-        self.dropped_feed + self.dropped_scope + self.dropped_dormant
+        self.dropped_feed + self.dropped_scope + self.dropped_dormant + self.dropped_size
     }
 
     /// How the opener or the close fared, as the line says it.
@@ -1337,6 +1342,7 @@ impl CatchUpTally {
             Some(Some(Refusal::Feed)) => "dropped:feed",
             Some(Some(Refusal::Scope)) => "dropped:scope",
             Some(Some(Refusal::Dormant)) => "dropped:dormant",
+            Some(Some(Refusal::Size)) => "dropped:size",
         }
     }
 
@@ -1353,9 +1359,10 @@ impl CatchUpTally {
                 dropped_scope = self.dropped_scope,
                 dropped_dormant = self.dropped_dormant,
                 dropped_feed = self.dropped_feed,
+                dropped_size = self.dropped_size,
                 opener,
                 close,
-                "a body's filter refused frames of its catch-up's answer"
+                "frames of a body's catch-up answer were refused"
             );
         } else {
             info!(
@@ -1451,10 +1458,9 @@ fn build_feed_stats_json(
 
 /// What became of a frame handed to [`ClientSink::send_frame`].
 ///
-/// `Dropped` is what the subscription filter will answer once a connection
-/// can name the feeds it wants. Nothing constructs it yet; the variant is
-/// here so every call site is written once against its final shape. A
-/// dropped frame is **not** a disconnect and must never trigger teardown.
+/// `Dropped` is a frame the connection's subscription refused, or one too
+/// large for the page to accept. A dropped frame is **not** a disconnect and
+/// must never trigger teardown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SendOutcome {
     Sent,
@@ -1485,7 +1491,8 @@ struct ClientSink {
     /// `None` is not "no feeds" — it is "everything", which is why an
     /// existing client that never learns the verb is unaffected.
     subscription: Option<HashSet<FeedId>>,
-    /// The sessions this connection takes session-scoped frames for.
+    /// The sessions this connection takes session-scoped frames for. A body
+    /// starts with none ([`SessionSubscription::before_subscribing`]).
     sessions: SessionSubscription,
     /// The sessions this connection watches: it takes frames on the watch
     /// feeds for them too. None until a `subscribe_feeds` names some.
@@ -1528,12 +1535,13 @@ impl ClientSink {
         watch_feeds: Arc<HashSet<FeedId>>,
         dormant_cards: watch::Receiver<HashSet<String>>,
     ) -> Self {
+        let sessions = SessionSubscription::before_subscribing(identity.role);
         Self {
             socket,
             client_id,
             identity,
             subscription: None,
-            sessions: SessionSubscription::All,
+            sessions,
             watch: SessionSubscription::none(),
             session_feeds,
             watch_feeds,
@@ -1558,6 +1566,11 @@ impl ClientSink {
     /// session outside this connection's session subscription. Replay needs
     /// no rule of its own: lag-recovery replay and tugcode's replay frames
     /// pass through here on `CODE_OUTPUT` and are filtered the same way.
+    ///
+    /// A frame the connection does want, but whose payload is over
+    /// `MAX_PAYLOAD_SIZE`, is refused too, because the page would discard it
+    /// without a word. The page is sent a notice in its place
+    /// ([`Self::report_oversized`]), and the connection carries on.
     async fn send_frame(&mut self, frame: Frame) -> SendOutcome {
         let feed_id = frame.feed_id;
         let refusal = if !admits(self.subscription.as_ref(), feed_id) {
@@ -1572,15 +1585,54 @@ impl ClientSink {
             Some(Refusal::Scope)
         } else if self.declared_dormant() && !admits_while_dormant(&self.session_feeds, &frame) {
             Some(Refusal::Dormant)
+        } else if is_oversized(&frame.payload) {
+            Some(Refusal::Size)
         } else {
             None
         };
         self.watch_catch_up(&frame, refusal);
-        if refusal.is_some() {
+        if let Some(refusal) = refusal {
             self.counters.record_dropped(feed_id);
             self.global_counters.record_dropped(feed_id);
+            if refusal == Refusal::Size {
+                return self.report_oversized(&frame).await;
+            }
             return SendOutcome::Dropped;
         }
+        self.write_frame(&frame).await
+    }
+
+    /// Log a frame too large to send, naming what it was, and tell the page
+    /// the same facts in a CONTROL notice. The answer is `Dropped`, unless
+    /// the socket closed under the notice.
+    async fn report_oversized(&mut self, frame: &Frame) -> SendOutcome {
+        let facts = FrameFacts::read(&frame.payload);
+        let size = frame.payload.len();
+        error!(
+            client_id = self.client_id,
+            card = self.identity.card_id.as_deref(),
+            feed = %frame.feed_id,
+            session = facts.session.as_deref(),
+            frame_type = facts.frame_type.as_deref(),
+            request_id = facts.request_id.as_deref(),
+            size,
+            limit = tugcast_core::MAX_PAYLOAD_SIZE,
+            "refused a frame larger than a page accepts"
+        );
+        let notice = refusal_notice(frame.feed_id, &facts, size);
+        let payload = serde_json::to_vec(&notice).unwrap_or_default();
+        match self
+            .write_frame(&Frame::new(FeedId::CONTROL, payload))
+            .await
+        {
+            SendOutcome::Disconnected => SendOutcome::Disconnected,
+            _ => SendOutcome::Dropped,
+        }
+    }
+
+    /// Encode, send and count a frame that has passed the gate.
+    async fn write_frame(&mut self, frame: &Frame) -> SendOutcome {
+        let feed_id = frame.feed_id;
         let bytes = frame.encode();
         let byte_len = bytes.len();
         if self
@@ -2409,9 +2461,17 @@ async fn handle_client(mut socket: WebSocket, mut router: FeedRouter, session_id
                                                             Some((set, (sessions, watch))) => {
                                                                 // The add-set is a difference, not
                                                                 // the whole set: a previous None
-                                                                // already had everything, so a
-                                                                // first subscribe_feeds adds
-                                                                // nothing and re-delivers nothing.
+                                                                // already had every retained
+                                                                // value, so a first
+                                                                // subscribe_feeds re-delivers
+                                                                // none. That holds for a body
+                                                                // too, which had no session's
+                                                                // frames: no session feed keeps a
+                                                                // latest value. Its activity
+                                                                // windows go out below, and a
+                                                                // session's state is replayed by
+                                                                // the `spawn_session` the page
+                                                                // sends once it has subscribed.
                                                                 let added: Vec<FeedId> = match &sink.subscription {
                                                                     None => Vec::new(),
                                                                     Some(prev) => set.difference(prev).copied().collect(),
@@ -4797,6 +4857,335 @@ mod tests {
             &global,
         );
         assert_eq!(some["sessions"], serde_json::json!(["s-a", "s-b"]));
+    }
+
+    /// Hand `frames` to a real [`ClientSink`] over a real socket. Answers
+    /// with each frame's outcome, everything the page received, and the
+    /// sink's drop count for `feed`.
+    async fn sent_through_a_sink(
+        identity: PageIdentity,
+        scope: SessionSubscription,
+        feed: FeedId,
+        frames: Vec<Frame>,
+    ) -> (Vec<SendOutcome>, Vec<Frame>, u64) {
+        use futures::StreamExt;
+        use tokio_tungstenite::tungstenite::{Message as Wire, protocol::WebSocketConfig};
+
+        let (done_tx, mut done_rx) = mpsc::channel(1);
+        let app = axum::Router::new().route(
+            "/ws",
+            axum::routing::get(move |ws: WebSocketUpgrade| async move {
+                ws.on_upgrade(move |socket| async move {
+                    let mut sink = ClientSink::new(
+                        socket,
+                        1,
+                        identity,
+                        Arc::default(),
+                        Arc::new(HashSet::from([FeedId::CODE_OUTPUT])),
+                        Arc::default(),
+                        PageRegistry::new().dormant_cards(),
+                    );
+                    sink.sessions = scope;
+                    let mut outcomes = Vec::new();
+                    for frame in frames {
+                        outcomes.push(sink.send_frame(frame).await);
+                    }
+                    let dropped = sink.counters.dropped[feed.as_byte() as usize];
+                    let _ = done_tx.send((outcomes, dropped)).await;
+                })
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+
+        // The client's own limits are lifted: the gate is what is under test.
+        let config = WebSocketConfig::default()
+            .max_message_size(None)
+            .max_frame_size(None);
+        let (mut page, _) = tokio_tungstenite::connect_async_with_config(url, Some(config), false)
+            .await
+            .expect("connect");
+        let mut received = Vec::new();
+        while let Some(Ok(message)) = page.next().await {
+            if let Wire::Binary(bytes) = message {
+                received.push(Frame::decode(&bytes).expect("a frame the page accepts").0);
+            }
+        }
+        let (outcomes, dropped) = done_rx.recv().await.expect("the sink finished");
+        server.abort();
+        (outcomes, received, dropped)
+    }
+
+    /// `head` with a `text` field that brings the payload to `size` bytes.
+    fn payload_of(size: usize, head: &str) -> Vec<u8> {
+        let mut payload = format!("{{{head},\"text\":\"").into_bytes();
+        payload.resize(size - 2, b'x');
+        payload.extend_from_slice(b"\"}");
+        payload
+    }
+
+    #[tokio::test]
+    async fn an_oversized_frame_is_refused_and_reported_and_the_next_arrives() {
+        const LIMIT: usize = tugcast_core::MAX_PAYLOAD_SIZE;
+        let head = r#""tug_session_id":"s-1","type":"replay_batch""#;
+        let at_limit = Frame::new(FeedId::CODE_OUTPUT, payload_of(LIMIT, head));
+        let over = Frame::new(FeedId::CODE_OUTPUT, payload_of(LIMIT + 1, head));
+        let next = Frame::new(
+            FeedId::CODE_OUTPUT,
+            b"{\"tug_session_id\":\"s-1\"}".to_vec(),
+        );
+
+        let (outcomes, received, dropped) = sent_through_a_sink(
+            PageIdentity::tool(),
+            SessionSubscription::All,
+            FeedId::CODE_OUTPUT,
+            vec![at_limit.clone(), over, next.clone()],
+        )
+        .await;
+
+        assert_eq!(
+            outcomes,
+            [SendOutcome::Sent, SendOutcome::Dropped, SendOutcome::Sent],
+            "a refusal is a drop, never a disconnect"
+        );
+        assert_eq!(dropped, 1);
+        assert_eq!(received.len(), 3);
+        assert!(received[0].payload == at_limit.payload, "sent whole");
+        assert_eq!(received[1].feed_id, FeedId::CONTROL);
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&received[1].payload).unwrap(),
+            serde_json::json!({
+                "type": "frame_refused",
+                "feed": FeedId::CODE_OUTPUT.as_byte(),
+                "feed_name": "CodeOutput",
+                "tug_session_id": "s-1",
+                "frame_type": "replay_batch",
+                "size": LIMIT + 1,
+                "limit": LIMIT,
+            })
+        );
+        assert_eq!(received[2].payload, next.payload);
+    }
+
+    #[tokio::test]
+    async fn a_refused_reply_is_reported_with_its_request_id() {
+        let reply = payload_of(
+            tugcast_core::MAX_PAYLOAD_SIZE + 1,
+            r#""request_id":"diff-7","workspace_key":"/p""#,
+        );
+        let (_, received, _) = sent_through_a_sink(
+            PageIdentity::tool(),
+            SessionSubscription::All,
+            FeedId::GIT_DIFF,
+            vec![Frame::new(FeedId::GIT_DIFF, reply)],
+        )
+        .await;
+        assert_eq!(received.len(), 1);
+        let notice: serde_json::Value = serde_json::from_slice(&received[0].payload).unwrap();
+        assert_eq!(notice["request_id"], "diff-7");
+        assert_eq!(notice["feed_name"], "GitDiff");
+        assert!(notice.get("tug_session_id").is_none());
+    }
+
+    #[tokio::test]
+    async fn an_oversized_frame_the_page_never_wanted_is_not_reported() {
+        let other = payload_of(
+            tugcast_core::MAX_PAYLOAD_SIZE + 1,
+            r#""tug_session_id":"s-2","type":"replay_batch""#,
+        );
+        let (outcomes, received, dropped) = sent_through_a_sink(
+            PageIdentity::tool(),
+            only(&["s-1"]),
+            FeedId::CODE_OUTPUT,
+            vec![Frame::new(FeedId::CODE_OUTPUT, other)],
+        )
+        .await;
+        assert_eq!(outcomes, [SendOutcome::Dropped]);
+        assert!(received.is_empty());
+        assert_eq!(dropped, 1);
+    }
+
+    /// A page on a real socket, served by the whole of [`handle_client`].
+    struct ServedPage {
+        socket: tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >,
+    }
+
+    impl ServedPage {
+        async fn connect(url: &str, hello: serde_json::Value) -> Self {
+            use futures::SinkExt;
+            let (mut socket, _) = tokio_tungstenite::connect_async(url)
+                .await
+                .expect("connect");
+            socket
+                .send(hello.to_string().into())
+                .await
+                .expect("say hello");
+            Self { socket }
+        }
+
+        async fn control(&mut self, payload: serde_json::Value) {
+            use futures::SinkExt;
+            let frame = Frame::new(FeedId::CONTROL, payload.to_string().into_bytes());
+            self.socket
+                .send(tokio_tungstenite::tungstenite::Message::Binary(
+                    frame.encode().into(),
+                ))
+                .await
+                .expect("send a control frame");
+        }
+
+        /// Every frame up to and including the first `last` accepts, as its
+        /// feed and the session it names.
+        async fn until(&mut self, last: impl Fn(&Frame) -> bool) -> Vec<(FeedId, Option<String>)> {
+            use futures::StreamExt;
+            let mut heard = Vec::new();
+            loop {
+                let message = tokio::time::timeout(Duration::from_secs(10), self.socket.next())
+                    .await
+                    .expect("the awaited frame arrives")
+                    .expect("the socket stays open")
+                    .expect("a readable message");
+                let tokio_tungstenite::tungstenite::Message::Binary(bytes) = message else {
+                    continue;
+                };
+                let frame = Frame::decode(&bytes).expect("a frame").0;
+                heard.push((
+                    frame.feed_id,
+                    session_of(&frame.payload).map(Cow::into_owned),
+                ));
+                if last(&frame) {
+                    return heard;
+                }
+            }
+        }
+    }
+
+    /// A body is sent no session's frames until it subscribes, and every
+    /// other feed as before. Its first subscription brings the activity its
+    /// session already had, and that session's frames from then on. The shell
+    /// hears every session from the moment it connects.
+    #[tokio::test]
+    async fn a_body_hears_no_session_until_it_subscribes() {
+        use crate::feeds::session_scoped::SessionScopedFeed;
+
+        let (sup, _register_rx) = crate::feeds::agent_supervisor::test_minimal_supervisor();
+        for session in ["s-1", "s-2"] {
+            sup.activity_tapes.record_channels(
+                session,
+                serde_json::json!({ "text": 2 }).as_object().unwrap(),
+                std::time::SystemTime::now(),
+            );
+        }
+        let (shutdown_tx, _) = mpsc::channel(1);
+        let mut router = FeedRouter::new(
+            "test".into(),
+            crate::auth::new_shared_auth_state(0),
+            shutdown_tx,
+            crate::dev::new_shared_dev_state(),
+        );
+        let state = SessionScopedFeed::new(FeedId::SESSION_STATE, 16, LagPolicy::Warn);
+        router.register_session_feed(&state);
+        router.register_watch_feed(&SessionScopedFeed::new(
+            FeedId::ACTIVITY,
+            16,
+            LagPolicy::Warn,
+        ));
+        let (_jots_tx, jots_rx) =
+            watch::channel(Frame::new(FeedId::JOTS, b"{\"jots\":[]}".to_vec()));
+        router.add_snapshot_watches(vec![jots_rx]);
+        router.set_supervisor(sup);
+
+        let app = axum::Router::new().route(
+            "/ws",
+            axum::routing::get(move |ws: WebSocketUpgrade| async move {
+                ws.on_upgrade(move |socket| handle_client(socket, router, None))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+
+        // One channel carries all three, in order, and a frame naming no
+        // session reaches every page: once it is in, the others were ruled on.
+        let publish = || {
+            for payload in [
+                r#"{"tug_session_id":"s-1"}"#,
+                r#"{"tug_session_id":"s-2"}"#,
+                "{}",
+            ] {
+                let frame = Frame::new(FeedId::SESSION_STATE, payload.as_bytes().to_vec());
+                state.sender().send(frame).expect("a page is listening");
+            }
+        };
+        let is_last = |f: &Frame| f.feed_id == FeedId::SESSION_STATE && f.payload == b"{}";
+        let on = |heard: &[(FeedId, Option<String>)], feed: FeedId| -> Vec<Option<String>> {
+            let mut sessions: Vec<_> = heard
+                .iter()
+                .filter(|(f, _)| *f == feed)
+                .map(|(_, s)| s.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let (s1, s2) = (Some("s-1".to_string()), Some("s-2".to_string()));
+
+        let mut body = ServedPage::connect(
+            &url,
+            serde_json::json!({
+                "protocol": PROTOCOL_NAME, "version": PROTOCOL_VERSION,
+                "role": "body", "page_id": "b", "card_id": "c",
+            }),
+        )
+        .await;
+        // The snapshot feeds go out once every stream is listened to.
+        let mut heard = body.until(|f| f.feed_id == FeedId::JOTS).await;
+        publish();
+        heard.extend(body.until(is_last).await);
+        assert_eq!(on(&heard, FeedId::SESSION_STATE), [None]);
+        assert!(on(&heard, FeedId::ACTIVITY).is_empty());
+        assert_eq!(on(&heard, FeedId::JOTS).len(), 1);
+
+        let feeds = [FeedId::SESSION_STATE, FeedId::ACTIVITY, FeedId::JOTS];
+        body.control(serde_json::json!({
+            "action": "subscribe_feeds",
+            "feeds": feeds.map(|f| f.as_byte()),
+            "sessions": ["s-1"],
+        }))
+        .await;
+        let mut heard = body.until(|f| f.feed_id == FeedId::ACTIVITY).await;
+        publish();
+        heard.extend(body.until(is_last).await);
+        assert_eq!(on(&heard, FeedId::ACTIVITY), std::slice::from_ref(&s1));
+        assert_eq!(on(&heard, FeedId::SESSION_STATE), [None, s1.clone()]);
+        assert!(on(&heard, FeedId::JOTS).is_empty(), "it already had it");
+
+        let mut shell = ServedPage::connect(
+            &url,
+            serde_json::json!({
+                "protocol": PROTOCOL_NAME, "version": PROTOCOL_VERSION,
+                "role": "shell", "page_id": "s",
+            }),
+        )
+        .await;
+        let mut heard = shell.until(|f| f.feed_id == FeedId::JOTS).await;
+        publish();
+        heard.extend(shell.until(is_last).await);
+        assert_eq!(on(&heard, FeedId::ACTIVITY), [s1.clone(), s2.clone()]);
+        assert_eq!(on(&heard, FeedId::SESSION_STATE), [None, s1, s2]);
+        server.abort();
+    }
+
+    #[test]
+    fn a_catch_up_whose_answer_was_too_large_says_so() {
+        let mut tally = CatchUpTally::new("s-1", "ask-1");
+        let ask = Some("ask-1".to_string());
+        tally.observe(Some(&BracketMark::Started(ask.clone())), None);
+        tally.observe(None, Some(Refusal::Size));
+        assert!(tally.observe(Some(&BracketMark::Complete(ask)), None));
+        assert_eq!((tally.sent, tally.dropped()), (2, 1));
     }
 
     #[test]

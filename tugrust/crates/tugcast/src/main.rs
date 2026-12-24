@@ -24,6 +24,7 @@ mod draft_gc;
 mod external_sessions;
 mod feeds;
 mod folder;
+mod frame_limit;
 mod fs_blob;
 mod fs_complete;
 mod fs_mkdir;

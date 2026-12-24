@@ -218,6 +218,36 @@ describe("session subscription", () => {
   });
 });
 
+describe("a body before it subscribes", () => {
+  test("it hears no session, and has its own session's state once it subscribes and asks", async () => {
+    const shell = page({ role: "shell", page_id: "shell-unsubscribed" });
+    const body = page({ role: "body", page_id: "body-unsubscribed", card_id: "cU" });
+    await Promise.all([shell.connect(), body.connect()]);
+    expect((await listedPages()).find((p) => p.page_id === "body-unsubscribed")?.sessions).toEqual([]);
+    const spawn = (client: PageClient): void => {
+      client.sendControl("spawn_session", {
+        card_id: "cU",
+        tug_session_id: "s-u",
+        project_dir: tugcast.repo,
+        session_mode: "new",
+        line_id: crypto.randomUUID(),
+      });
+    };
+    const state = (client: PageClient) => () =>
+      client.frameOn(FeedId.SESSION_STATE, (j) => j.tug_session_id === "s-u");
+
+    spawn(shell);
+    await shell.waitFor(state(shell), "s-u's state at the shell, which has not subscribed either");
+    await socketBarrier(body);
+    expect(state(body)()).toBeUndefined();
+
+    // What a body does on every open: subscribe, then announce its session.
+    body.subscribe([FeedId.SESSION_STATE], ["s-u"]);
+    spawn(body);
+    await body.waitFor(state(body), "s-u's state at the body");
+  });
+});
+
 /** The JSON of every frame a page received on `feed`. */
 function jsonOn(client: PageClient, feed: number): Array<Record<string, unknown>> {
   return client.frames
