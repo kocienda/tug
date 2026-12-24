@@ -131,6 +131,8 @@ The pointer reads that promise. A pill whose host gave it an act takes the point
 
 This is deliberately narrower than it looks. File paths, commands, and session refs stay as-written — their spelling *is* authorship (a relative vs. absolute path, a flag order, a nickname). The commit sha is the one entity whose written form carries zero authorial intent, which is why it is the one entity that normalizes.
 
+**The label does not explain the commit; the author does.** `commit:<8ch>` says what kind of thing the hash is, and only when the resolver finds it in the session's project. A sha from another repository stays bare hex. So prose for these surfaces says what the change is in the same sentence as its sha, and `tugplug/transcript-prose.md` carries that rule to every session.
+
 One consequence worth stating: because the label is what the DOM holds, and plain copy writes the selection's own text, the label is also the clipboard spelling. One string, not two — and for a commit mention that string is `commit:<8ch>`, the same one the atom's right-click Copy writes.
 
 ## A commit wears the identity pill

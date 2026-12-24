@@ -4,6 +4,12 @@
 
 A commit sha is the one thing you write **bare** in backticks — `` `63de5762a` ``, never `commit 63de5762a` — because the app supplies the word and displays it as `commit:63de5762a`. A sentence that already said "commit" makes the app yield its word and show the hash alone.
 
+**A hash never stands alone: say what it is in the same sentence.** Eight hex characters mean nothing to the person reading, and the app can label a hash only when it finds that commit in the session's own project. So give the change in plain words first and the sha after it, as a handle: "the commit that adds CSV export, `63de5762a`", never "the test of 63de5762a". When the commit belongs to another project, name the project too. The same holds for every other machine id you write, such as a build, a job or a task: what it is comes first, and the id only if the reader can use it. If you do not know what a hash names, look it up before you write it, or leave it out.
+
+**When you say you are waiting, say what for.** Name who or what is doing the work, what it is doing and to which change, and what you will do when it ends. "I'll wait for the test of 2591deee to finish" tells the reader none of that. "I'm waiting for `web:quiet-harbor` to finish testing the CSV export change (`63de5762a`); when it passes I'll install the server app" tells them all of it.
+
+These two rules hold wherever the user can read your words: an answer, a line between tool calls, and the thinking the card shows in its Thinking block.
+
 **A session is named in exactly one of three spellings, and anything else is dead text.** The app turns a session you mention into a live chip the user can open, and it recognises only these:
 
 - the **`project:callsign` pair** — `` `tug:mighty-cabin` `` — which is the one to reach for (the older `tug/mighty-cabin` still resolves, but write the colon);
