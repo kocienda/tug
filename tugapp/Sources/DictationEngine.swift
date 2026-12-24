@@ -427,24 +427,21 @@ final class DictationEngine {
     }
 }
 
-/// The tones macOS's own dictation plays as the microphone opens and closes,
-/// `begin_record.caf` and `end_record.caf` from CoreAudio's system sounds.
+/// Tug's own tones for the microphone opening and closing, `dictation-on.aif`
+/// and `dictation-off.aif` from the app bundle (`tugapp/Sounds/`).
 ///
 /// They play through System Sound Services rather than `NSSound`, which is
 /// what the OS's dictation does and what keeps them out of the app's own
 /// audio graph: an `NSSound` played beside a running `AVAudioEngine` input
 /// was heard on the first session and silent on every one after it. A
-/// system without the file — a future macOS that moves it — creates no
-/// sound and plays nothing, which costs dictation nothing.
+/// bundle without the file creates no sound and plays nothing, which costs
+/// dictation nothing.
 enum DictationCue {
     case begin
     case end
 
-    private static let directory =
-        "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/"
-
-    private static let beginSound = load("begin_record.caf")
-    private static let endSound = load("end_record.caf")
+    private static let beginSound = load("dictation-on")
+    private static let endSound = load("dictation-off")
 
     func play() {
         let sound = self == .begin ? Self.beginSound : Self.endSound
@@ -453,7 +450,10 @@ enum DictationCue {
     }
 
     private static func load(_ name: String) -> SystemSoundID? {
-        let url = URL(fileURLWithPath: directory + name)
+        guard let url = Bundle.main.url(forResource: name, withExtension: "aif") else {
+            TugLog.info("dictation", "cue \(name) missing from the bundle")
+            return nil
+        }
         var id: SystemSoundID = 0
         let status = AudioServicesCreateSystemSoundID(url as CFURL, &id)
         guard status == noErr else {
