@@ -58,6 +58,14 @@ describe("latestPostForSession", () => {
     expect(latestPostForSession(posts, "s3")).toBeNull();
   });
 
+  it("answers with a post filed under the segment the card is seated on", () => {
+    const posts = [post("1", "observer", "thread-1", "Porting the feeds.")];
+    expect(latestPostForSession(posts, "tug-1")).toBeNull();
+    expect(latestPostForSession(posts, "tug-1", "thread-1")?.body).toBe(
+      "Porting the feeds.",
+    );
+  });
+
   it("never answers with a post the Observer did not write", () => {
     // The channel carries the user's own questions and the Operator's answers.
     // Neither is an account of what the session is doing, and a masthead

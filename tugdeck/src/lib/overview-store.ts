@@ -213,16 +213,21 @@ export const PENDING_QUESTION_TIMEOUT_MS = 5 * 60 * 1000;
  * the reader their own question back would be saying less than the blank it
  * replaced. An app-wide post (`sessionId` null) is never returned either: this
  * line is about ONE session, and ambience is not.
+ *
+ * `seatedId` is the ledger segment the session's card is seated on. A post
+ * names a ledger row, and a live Codex session's row is under the thread id
+ * Codex minted rather than the address its card holds, so either id matches.
  */
 export function latestPostForSession(
   posts: readonly OverviewPostEntry[],
   sessionId: string,
+  seatedId: string = sessionId,
 ): OverviewPostEntry | null {
   if (sessionId.length === 0) return null;
   for (let i = posts.length - 1; i >= 0; i--) {
     const post = posts[i];
     if (post.author !== "observer") continue;
-    if (post.sessionId !== sessionId) continue;
+    if (post.sessionId !== sessionId && post.sessionId !== seatedId) continue;
     return post;
   }
   return null;
@@ -878,10 +883,14 @@ function readIdleOverview(): OverviewSnapshot {
  * that leaves this session's newest post where it was — another session's
  * post, a page arriving, a question going out — does not re-render the caller.
  */
-export function useLatestPostForSession(sessionId: string): OverviewPostEntry | null {
+export function useLatestPostForSession(
+  sessionId: string,
+  seatedId: string = sessionId,
+): OverviewPostEntry | null {
   const read = useCallback(
-    (): OverviewPostEntry | null => latestPostForSession(readOverview().posts, sessionId),
-    [sessionId],
+    (): OverviewPostEntry | null =>
+      latestPostForSession(readOverview().posts, sessionId, seatedId),
+    [sessionId, seatedId],
   );
   return useSyncExternalStore(subscribeOverview, read, readNoPost);
 }

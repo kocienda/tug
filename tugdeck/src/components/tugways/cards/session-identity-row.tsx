@@ -210,6 +210,7 @@ import {
   useLatestPostForSession,
   useSessionCurrentLine,
 } from "@/lib/overview-store";
+import { useLedgerSegmentForCard } from "@/lib/card-session-binding-store";
 import {
   sessionActivityBeat,
   sessionActivityFactsLine,
@@ -1075,7 +1076,8 @@ export function SessionIdentityRow({
   // this session's current line and its newest post, each selected alone, so
   // a line or a post about another session re-renders nothing here.
   const currentEntry = useSessionCurrentLine(sessionId);
-  const newestPost = useLatestPostForSession(sessionId);
+  const seatedId = useLedgerSegmentForCard(cardId ?? "", sessionId);
+  const newestPost = useLatestPostForSession(sessionId, seatedId);
   // Scoped to THIS card, not the whole runs map: a map snapshot changes
   // identity on every write to any card, so one `/compact` re-rendered every
   // session row in the app. A row with no card subscribes to nothing at all.

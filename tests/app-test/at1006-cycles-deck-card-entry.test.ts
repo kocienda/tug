@@ -9,11 +9,16 @@
  *      sketch, and Escape still closes what a link opened.
  *   4. A stub says who promised it and offers Brief.
  *   5. A press on the brief's atom opens the brief in a card.
+ *   6. A step, the cycle's name and the arc's, cut short, each say themselves
+ *      whole on hover, as a shelf's heading does.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.css
  * @covers tugdeck/src/components/arcs/cycles-card-rows.ts
+ * @covers tugdeck/src/components/arcs/arc-step-list.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
  * @covers tugdeck/src/components/tugways/use-read-only-text-surface.tsx
  */
@@ -238,6 +243,34 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await app.nativeKey("a", ["cmd"]);
         await card.waitForCondition<boolean>(`window.getSelection().toString().includes("Steps")`, { timeoutMs: 3000 });
         await card.evalJS<boolean>(`(() => { window.getSelection().removeAllRanges(); return true; })()`);
+
+        // What is cut short says itself whole on hover. Each part is squeezed
+        // here, since how much room it has is the card's width to say.
+        const cut: [trigger: string, squeezed: string, whole: string][] = [
+          [`${DETAIL} [data-slot="arc-step"] .tug-popup-list-item-primary`, "", "The only step"],
+          [`${DETAIL} [data-slot="cycle-atom"] .cycle-atom-name`, "", "at1006"],
+          [`${DETAIL} [data-row="Arc"] .tug-arc-atom`, ".tug-session-identity-arc-name", ARC],
+          [`.cycle-map-shelf-words`, "", "1 stub"],
+        ];
+        for (const [trigger, squeezed, whole] of cut) {
+          await card.evalJS<boolean>(`(() => {
+            const el = document.querySelector(${JSON.stringify(trigger)});
+            const part = ${JSON.stringify(squeezed)} === "" ? el : el.querySelector(${JSON.stringify(squeezed)});
+            part.style.maxWidth = "20px";
+            el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+            return true;
+          })()`);
+          await card.waitForCondition<boolean>(
+            `(document.querySelector('.tug-tooltip-content')?.textContent ?? "").includes(${JSON.stringify(whole)})`,
+            { timeoutMs: 5000 },
+          );
+          await card.evalJS<boolean>(`(() => {
+            const el = document.querySelector(${JSON.stringify(trigger)});
+            const part = ${JSON.stringify(squeezed)} === "" ? el : el.querySelector(${JSON.stringify(squeezed)});
+            part.style.maxWidth = "";
+            return true;
+          })()`);
+        }
 
         // Discard asks, and Cancel leaves everything as it was.
         await card.nativeClickAtElement(`${DETAIL} [data-slot="arc-verb"][data-verb="discard"]`);
