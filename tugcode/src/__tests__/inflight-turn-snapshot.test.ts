@@ -93,6 +93,25 @@ describe("request_inflight — the turn as it now stands, and nothing older", ()
     expect(emitted.some((m) => m.type === "turn_complete")).toBe(false);
   });
 
+  test("a turn that is compacting says so, and one that is not says nothing", async () => {
+    const turn = streamingTurn();
+    const manager = newManagerWithTurn(turn);
+    const quiet = await captureStdout(() => manager.requestInflight());
+    expect(quiet.emitted.some((m) => m.type === "compaction_status")).toBe(false);
+
+    const dispatch = (event: Record<string, unknown>) =>
+      captureStdout(async () => {
+        (manager as unknown as { dispatchEventToTurn(t: ActiveTurn, e: unknown): void }).dispatchEventToTurn(turn, event);
+      });
+    await dispatch({ type: "system", subtype: "status", status: "compacting" });
+    const during = await captureStdout(() => manager.requestInflight());
+    expect(during.emitted.find((m) => m.type === "compaction_status")).toMatchObject({ active: true });
+
+    await dispatch({ type: "system", subtype: "status", status: null, compact_result: "success" });
+    const after = await captureStdout(() => manager.requestInflight());
+    expect(after.emitted.some((m) => m.type === "compaction_status")).toBe(false);
+  });
+
   test("a turn that finished while the card was away: its snapshot carries the end", async () => {
     const manager = newManagerWithTurn(streamingTurn());
     const finished = (manager as unknown as { activeTurn: ActiveTurn }).activeTurn;

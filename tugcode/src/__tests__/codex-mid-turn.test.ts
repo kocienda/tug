@@ -66,6 +66,40 @@ describe("a message sent after Codex reports on a finished turn", () => {
   });
 });
 
+describe("a compaction Codex begins by itself in the middle of a turn", () => {
+  const item = { id: "compact-1", type: "contextCompaction" };
+  const said = (frames: OutboundMessage[]) =>
+    frames.flatMap((f) => (f.type === "compaction_status" ? [f.active] : []));
+
+  test("is said when it starts and when it ends", async () => {
+    const { transport, frames } = await running();
+    transport.push("item/started", { turnId: "turn-1", item });
+    await settle();
+    expect(said(frames)).toEqual([true]);
+    expect(frames.some((f) => f.type === "compact_boundary")).toBe(false);
+
+    transport.push("item/completed", { turnId: "turn-1", item });
+    await settle();
+    expect(said(frames)).toEqual([true, false]);
+    expect(frames.find((f) => f.type === "compact_boundary")).toMatchObject({ trigger: "auto" });
+  });
+
+  test("is told to a card that connects while it runs, and reads as over to one that connects after", async () => {
+    const { engine, transport, frames } = await running();
+    transport.push("item/started", { turnId: "turn-1", item });
+    await settle();
+    frames.length = 0;
+    engine.requestInflight();
+    expect(said(frames).at(-1)).toBe(true);
+
+    transport.push("item/completed", { turnId: "turn-1", item });
+    await settle();
+    frames.length = 0;
+    engine.requestInflight();
+    expect(said(frames).at(-1)).toBe(false);
+  });
+});
+
 describe("a message sent while a turn runs", () => {
   test("is steered into the running turn, which is never started again", async () => {
     const { engine, transport, frames } = await running();
