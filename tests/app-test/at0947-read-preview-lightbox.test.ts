@@ -18,6 +18,8 @@
  *    transcript's two assets with the image current;
  *  - **the host names the app**: Open in Default App's label turns from the
  *    generic words to the app the host says opens a PNG;
+ *  - **each icon button names itself on hover**: its tooltip opens and is
+ *    drawn over the preview's panel, not behind it;
  *  - **Right Arrow walks to the next asset**: the PDF Read later in the
  *    transcript, on the PDF surface;
  *  - **the counts follow the window**: past five assets the pager shows five
@@ -43,6 +45,7 @@
  * @covers tugdeck/src/components/tugways/cards/preview-lightbox.css
  * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.tsx
  * @covers tugdeck/src/components/tugways/cards/open-app-preview.ts
+ * @covers tugdeck/src/components/tugways/tug-tooltip.css
  */
 
 import { describe, expect, test } from "bun:test";
@@ -301,6 +304,39 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
             `document.querySelector('[data-slot="preview-lightbox__open-in-app"]').getAttribute("aria-label")`,
           ),
         );
+
+        // Each icon button's tooltip opens, and is what is drawn at its own
+        // centre: at the ordinary tooltip tier the panel covers it.
+        for (const slot of ["open", "open-in-app", "reveal", "copy"]) {
+          const button = JSON.stringify(`[data-slot="preview-lightbox__${slot}"]`);
+          await overlay.evalJS<void>(
+            `(function () {
+              var b = document.querySelector(${button});
+              b.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+            })()`,
+          );
+          await overlay.waitForCondition<boolean>(
+            `(function () {
+              var b = document.querySelector(${button});
+              var tip = document.querySelector('[data-slot="tug-tooltip"]');
+              if (tip === null) return false;
+              if ((tip.textContent || "").toLowerCase().indexOf(b.getAttribute("aria-label").toLowerCase()) !== 0) return false;
+              var r = tip.getBoundingClientRect();
+              return tip.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            })()`,
+            { timeoutMs: 5_000 },
+          );
+          await overlay.evalJS<void>(
+            `(function () {
+              var b = document.querySelector(${button});
+              b.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body }));
+            })()`,
+          );
+          await overlay.waitForCondition<boolean>(
+            `document.querySelector('[data-slot="tug-tooltip"]') === null`,
+            { timeoutMs: 5_000 },
+          );
+        }
 
         // The arrows walk the transcript: the next asset is the PDF Read.
         await app.nativeKey("ArrowRight");

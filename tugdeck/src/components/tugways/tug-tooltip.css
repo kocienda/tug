@@ -74,6 +74,13 @@ body {
   transform-origin: var(--radix-tooltip-content-transform-origin);
 }
 
+/* Tooltip-in-modal: `TugTooltip` reads `TugModalStackingContext` and adds this
+   class inside a `TugModalPanel`, whose content sits at the app-modal tier and
+   would otherwise cover the bubble. */
+.tug-tooltip-content.tug-tooltip-in-modal {
+  z-index: var(--tug-z-overlay-tooltip-in-modal);
+}
+
 /* An entity tip is a block of facts, not a phrase: it flows as a block (its
    own rows decide their layout) and takes a wider cap, because a file roster
    in a 300px column wraps every path it lists. */

@@ -87,6 +87,7 @@ import {
 } from "@/lib/open-tooltip-registry";
 import { useTransientDismissal } from "@/components/tugways/use-environment";
 import { composeRefs, refOfElement } from "@/components/tugways/compose-refs";
+import { TugModalStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
 import { nativeTooltipDelayMs, tooltipsOff, useTooltipDelay } from "@/lib/tooltip-delay";
 import { postToHost } from "@/host/channel";
 import { tooltipDelayToHost } from "@/host/declarations/services";
@@ -360,6 +361,7 @@ export function TugTooltip({
   ...rest
 }: TugTooltipProps) {
   const overlayRoot = useCanvasOverlay();
+  const inModal = React.useContext(TugModalStackingContext);
   // A tooltip that names a command re-renders when a binding changes, so a
   // rebind reaches it without a reload [L02]. Called unconditionally: with no
   // `action` the subscription is a no-op and the snapshot a constant.
@@ -587,7 +589,7 @@ export function TugTooltip({
           data-slot="tug-tooltip"
           data-variant={variant}
           data-pinned={pinned ? "true" : undefined}
-          className={cn("tug-tooltip-content")}
+          className={cn("tug-tooltip-content", inModal && "tug-tooltip-in-modal")}
           side={side}
           align={align}
           sideOffset={sideOffset}

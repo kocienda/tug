@@ -25,6 +25,7 @@
  *   --tug-z-overlay-dialog           — TugSheet (canvas-tier sheet)
  *   --tug-z-overlay-popup-in-dialog  — TugPopover opened inside a sheet [D09]
  *   --tug-z-overlay-menu-in-dialog   — TugPopupMenu / TugContextMenu inside a sheet [D09]
+ *   --tug-z-overlay-tooltip-in-modal — TugTooltip inside an app-modal panel
  *
  * The two `*-in-dialog` tiers preserve the menu-above-popup ordering
  * inside dialogs (`menu-in-dialog` 9600 > `popup-in-dialog` 9500) and
@@ -43,9 +44,10 @@
   --tug-z-overlay-popup-in-dialog: 9500;
   --tug-z-overlay-menu-in-dialog:  9600;
   /* Inside an app-modal panel (content at 99991, tug-alert.css), read through
-     `TugModalStackingContext`; the banner's 99999 stays above both. */
-  --tug-z-overlay-popup-in-modal:  99992;
-  --tug-z-overlay-menu-in-modal:   99993;
+     `TugModalStackingContext`; the banner's 99999 stays above them all. */
+  --tug-z-overlay-tooltip-in-modal: 99992;
+  --tug-z-overlay-popup-in-modal:  99993;
+  --tug-z-overlay-menu-in-modal:   99994;
 }
 
 /* ---- Pane tier: a pane holding an open sheet ([B03]) ----

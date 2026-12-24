@@ -42,7 +42,8 @@ export const TugSheetStackingContext = createContext<boolean>(false);
  * `<TugModalPanel>` (an alert, a wizard, a gate). A modal panel's content sits
  * at the app-modal tier (`tug-alert.css`, 99991), far above the sheet's 9400,
  * so a popup opened from a control inside one takes the in-modal tokens
- * (`--tug-z-overlay-popup-in-modal`, `--tug-z-overlay-menu-in-modal`) through
- * the `tug-popup-in-modal` / `tug-menu-in-modal` classes. Default `false`.
+ * (`--tug-z-overlay-tooltip-in-modal`, `--tug-z-overlay-popup-in-modal`,
+ * `--tug-z-overlay-menu-in-modal`) through the `tug-tooltip-in-modal` /
+ * `tug-popup-in-modal` / `tug-menu-in-modal` classes. Default `false`.
  */
 export const TugModalStackingContext = createContext<boolean>(false);
