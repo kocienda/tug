@@ -281,6 +281,13 @@ export interface BlockHeaderProps {
    */
   actions?: React.ReactNode;
   /**
+   * Content rendered at the head of the actions cluster, LEFT of the
+   * body-specific slot and Copy, in BOTH states: an act on the call itself
+   * (stopping a running background job), which must be reachable while the
+   * block is collapsed, and stands away from the chevron.
+   */
+  actionsLeading?: React.ReactNode;
+  /**
    * Content rendered on the header's trailing edge, AFTER the standard Copy
    * affordance — a block's own disclosure control, where the whole-block
    * chevron would sit. Visible in both states (unlike `actions`), because a
@@ -338,6 +345,7 @@ export const BlockHeader = React.forwardRef<
     copyText,
     disclosure,
     actions,
+    actionsLeading,
     actionsTrailing,
     actionsSlotRef,
     altitude = "leaf",
@@ -435,6 +443,7 @@ export const BlockHeader = React.forwardRef<
   // `tool-call-header-actions` span; this is what sits inside it.
   const actionsNode = (
     <>
+      {actionsLeading}
       {/* Body-specific, expanded-only controls (Find, view-mode, expand-all)
           portal into this slot, sitting LEFT of the header-owned Copy +
           chevron. Present only when expanded (the body is mounted); the

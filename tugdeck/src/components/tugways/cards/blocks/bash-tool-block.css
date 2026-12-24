@@ -145,26 +145,57 @@
 }
 
 /* A running background job's download, read from its output (`BashJobProgress`).
-   It rides the notice band's strip — same surface, padding, rule and type — so
-   it reads as the live band does; the line sits over a thin full-width bar. The
-   bar's fill is painted onto the indicator's own custom property [L06]. */
+   It rides the notice band's strip, with the words in the interface face: the
+   name and the percent over a full-width bar, the amount, rate and time left
+   under it. Its figures are tabular, so a reading moves nothing beside it. The
+   fill is painted onto the indicator's own custom property [L06]. */
 .bash-job-progress {
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-xs);
-  padding: var(--tugx-toolnotice-padding);
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-sm) var(--tug-space-md);
   background: var(--tugx-block-strip-bg);
   border-top: 1px solid var(--tugx-block-strip-border);
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
+  font-family: var(--tug-font-family-sans);
+  font-variant-numeric: tabular-nums;
   font-size: var(--tugx-toolnotice-text-size);
   line-height: var(--tugx-toolnotice-line);
 }
 
-.bash-job-progress-line {
-  overflow: hidden;
+.bash-job-progress-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
   white-space: nowrap;
+}
+
+.bash-job-progress-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.bash-job-progress-percent {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.bash-job-progress-facts {
+  color: var(--tugx-block-text-color-muted);
+  font-size: var(--tug-font-size-xs);
+}
+
+.bash-job-progress-left {
+  margin-left: auto;
+}
+
+/* A term the reading lacks takes no gap, and a row with none takes no line. */
+.bash-job-progress-row > span:empty,
+.bash-job-progress-row:not(:has(> span:not(:empty))) {
+  display: none;
 }
 
 .bash-job-progress > .bash-job-progress-bar {

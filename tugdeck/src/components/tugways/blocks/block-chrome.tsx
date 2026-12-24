@@ -329,6 +329,12 @@ export interface BlockChromeProps {
    */
   headerActions?: React.ReactNode;
   /**
+   * Wrapper-supplied affordance(s) at the head of the header's actions
+   * cluster, LEFT of everything else there, visible in both states: an act on
+   * the running call itself, such as stopping its background job.
+   */
+  headerActionsLeading?: React.ReactNode;
+  /**
    * Wrapper-supplied affordance(s) on the header's trailing edge, RIGHT of the
    * chrome-owned Copy — where the whole-block chevron sits. For a block that
    * discloses part of its OWN body, as distinct from the transcript's
@@ -371,6 +377,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   rootSlot = "tool-block-chrome",
   copyText,
   headerActions,
+  headerActionsLeading,
   headerActionsTrailing,
   headerAccessory,
   forceExpanded = false,
@@ -558,6 +565,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         copyText={copyText ?? blockCollapse?.copyText}
         disclosure={disclosure}
         actions={headerActions}
+        actionsLeading={headerActionsLeading}
         actionsTrailing={headerActionsTrailing}
         actionsSlotRef={setActionsTarget}
       />

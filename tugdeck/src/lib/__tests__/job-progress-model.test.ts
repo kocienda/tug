@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   jobProgressFraction,
-  jobProgressLine,
+  jobProgressParts,
   narrowJobProgressReading,
 } from "../job-progress-model";
 import { ReportStore } from "../report-store";
@@ -21,27 +21,43 @@ describe("job progress — a background job's download, as its block draws it", 
       leftSecs: 3,
     };
     expect(jobProgressFraction(reading)).toBe(0.4);
-    expect(jobProgressLine(reading)).toBe(
-      "flito_vae.safetensors · 408 MB of 1.0 GB · 200 MB/s · a few seconds left",
-    );
+    expect(jobProgressParts(reading)).toEqual({
+      title: "flito_vae.safetensors",
+      percent: "40%",
+      amount: "408 MB of 1.0 GB",
+      rate: "200 MB/s",
+      left: "a few seconds left",
+    });
   });
 
   test("with no estimate of its own, the time left comes from the rate", () => {
     const reading = { format: "curl", done: 100e6, total: 400e6, unit: "B", rate: 10e6 };
     expect(jobProgressFraction(reading)).toBe(0.25);
-    expect(jobProgressLine(reading)).toBe("100 MB of 400 MB · 10.0 MB/s · about 30 s left");
+    expect(jobProgressParts(reading)).toEqual({
+      title: "100 MB of 400 MB",
+      percent: "25%",
+      amount: "",
+      rate: "10.0 MB/s",
+      left: "about 30 s left",
+    });
   });
 
   test("a count with no total has no fraction, and reads as counted", () => {
     const reading = { format: "tqdm", name: "steps", done: 37, unit: "it", rate: 4.5 };
     expect(jobProgressFraction(reading)).toBeNull();
-    expect(jobProgressLine(reading)).toBe("steps · 37 it · 4.5 it/s");
+    expect(jobProgressParts(reading)).toEqual({
+      title: "steps",
+      percent: "",
+      amount: "37 it",
+      rate: "4.5 it/s",
+      left: "",
+    });
   });
 
   test("a line with only a percent says the percent", () => {
     const reading = { format: "tqdm", percent: 62.4 };
     expect(jobProgressFraction(reading)).toBeCloseTo(0.624);
-    expect(jobProgressLine(reading)).toBe("62%");
+    expect(jobProgressParts(reading)).toEqual({ title: "", percent: "62%", amount: "", rate: "", left: "" });
   });
 
   test("the fraction stays inside the bar", () => {

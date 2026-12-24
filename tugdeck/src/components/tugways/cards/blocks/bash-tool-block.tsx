@@ -96,6 +96,7 @@
 import "./bash-tool-block.css";
 
 import React from "react";
+import { Square } from "lucide-react";
 
 import { useAnnotatedElement, useAnnotationScope } from "@/components/tugways/annotation-scope";
 
@@ -123,9 +124,10 @@ import {
   NOTICE_GLYPH_SIZE,
   type BlockNotice,
 } from "../../blocks/block-notice";
+import { TugIconButton } from "../../tug-icon-button";
 import { TugProgressIndicator } from "../../tug-progress-indicator";
 import { useHasJobProgress, useReport, useReportStore, useSettledRun } from "../../blocks/report-context";
-import { jobProgressFraction, jobProgressLine } from "@/lib/job-progress-model";
+import { jobProgressFraction, jobProgressParts, type JobProgressParts } from "@/lib/job-progress-model";
 import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
 import { formatReportLine, type Report } from "@/lib/report-store";
@@ -369,13 +371,13 @@ export const BashLiveBand: React.FC<{ toolUseId: string }> = ({ toolUseId }) => 
 
 /**
  * A running background job's download, as its output says it is going: a bar
- * filled to the line's fraction, and the line beside it — the file's name,
- * how much of how much, the rate, the time left. tugcast reads the line from
- * the job's output; nothing the command does has to change for it.
+ * filled to the reading's fraction, the file's name and the percent over it,
+ * and how much of how much, the rate and the time left under it. tugcast
+ * reads them from the job's output; nothing the command does has to change.
  *
  * It stands in only where the command reports nothing of its own: a command's
  * own report is what it says it is doing, and wins. With no reading yet it
- * renders nothing. The bar and the line are painted from the store onto
+ * renders nothing. The bar and the words are painted from the store onto
  * their elements, since a reading lands several times a second [L06]; only
  * whether there is one enters React [L02]. At the job's end the store drops
  * the reading, and the band goes with it.
@@ -384,9 +386,9 @@ export const BashJobProgress: React.FC<{ toolUseId: string }> = ({ toolUseId }) 
   const store = useReportStore();
   const shown = useHasJobProgress(toolUseId);
   const [bar, setBar] = React.useState<HTMLSpanElement | null>(null);
-  const [line, setLine] = React.useState<HTMLSpanElement | null>(null);
+  const [band, setBand] = React.useState<HTMLDivElement | null>(null);
   React.useLayoutEffect(() => {
-    if (store === null || bar === null || line === null) return;
+    if (store === null || bar === null || band === null) return;
     const paint = (): void => {
       const reading = store.getJobProgress(toolUseId);
       if (reading === null) return;
@@ -400,26 +402,55 @@ export const BashJobProgress: React.FC<{ toolUseId: string }> = ({ toolUseId }) 
         bar.setAttribute("data-painted", "");
         bar.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
       }
-      line.textContent = jobProgressLine(reading);
+      const parts = jobProgressParts(reading);
+      for (const el of band.querySelectorAll<HTMLElement>("[data-part]")) {
+        el.textContent = parts[el.dataset.part as keyof JobProgressParts];
+      }
     };
     paint();
     return store.subscribe(toolUseId, paint);
-  }, [store, bar, line, toolUseId]);
+  }, [store, bar, band, toolUseId]);
   if (!shown) return null;
   return (
-    <div data-slot="bash-job-progress" className="bash-job-progress">
-      <span ref={setLine} data-slot="bash-job-progress-line" className="bash-job-progress-line" />
+    <div ref={setBand} data-slot="bash-job-progress" className="bash-job-progress">
+      <div className="bash-job-progress-row">
+        <span data-part="title" className="bash-job-progress-title" />
+        <span data-part="percent" className="bash-job-progress-percent" />
+      </div>
       <TugProgressIndicator
         ref={setBar}
         variant="bar"
         state="running"
-        size={4}
+        size={6}
         aria-label="Download progress"
         className="bash-job-progress-bar"
       />
+      <div className="bash-job-progress-row bash-job-progress-facts">
+        <span data-part="amount" />
+        <span data-part="rate" />
+        <span data-part="left" className="bash-job-progress-left" />
+      </div>
     </div>
   );
 };
+
+/**
+ * Stop the background job this call became, from its own block. It sends the
+ * same request the JOBS popover's row does and flips nothing itself: the block
+ * settles, and this button leaves, when the wire says the job has ended.
+ */
+export const BashStopJob: React.FC<{ onStop: () => void }> = ({ onStop }) => (
+  <TugIconButton
+    data-slot="bash-stop-job"
+    icon={<Square strokeWidth={3} />}
+    aria-label="Stop background command"
+    tooltip="Stop this command"
+    role="danger"
+    emphasis="filled"
+    size="2xs"
+    onClick={() => onStop()}
+  />
+);
 
 // ---------------------------------------------------------------------------
 // Component
@@ -747,6 +778,11 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
           <BlockHeightCrossing crossKey={live && !preview ? "live" : "settled"} data-slot="bash-band-crossing">
             {band}
           </BlockHeightCrossing>
+        ) : undefined
+      }
+      headerActionsLeading={
+        jobRunning && !preview && session !== undefined ? (
+          <BashStopJob onStop={() => session.stopJob(job.jobId)} />
         ) : undefined
       }
       footerBadges={footerBadges}

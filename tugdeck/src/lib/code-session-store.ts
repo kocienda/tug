@@ -1635,7 +1635,8 @@ export class CodeSessionStore extends Subscribable {
    * stop with `task_updated{status:"killed"}` + a `stopped` task
    * notification (pinned by the v2.1.173-jobs-spike capture), and the
    * ledger row flips when those land — the row stays truthful rather than
-   * guessing. The Jobs popover's per-row stop button is the only caller.
+   * guessing. The Jobs popover's per-row stop button calls it, and so does
+   * the running job's own Bash block.
    */
   stopJob(taskId: string): void {
     if (this._disposed) return;

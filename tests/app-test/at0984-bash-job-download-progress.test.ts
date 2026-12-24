@@ -1,19 +1,22 @@
 /**
  * at0984-bash-job-download-progress.test.ts — a background Bash job that
- * downloads draws its progress on its block: a bar, and the line beside it.
+ * downloads draws its progress on its block, and can be stopped from it.
  *
  * A background job's block used to say only that it was running. tugcast
  * now follows the job's output, reads the newest progress line there —
  * tqdm's, curl's — and sends it as a `job_progress` frame for the call that
  * started the job. The block's live band draws it: the bar filled to the
- * line's fraction, and the file's name, how much of how much, the rate and
- * the time left. When the job ends the band goes with it, since a bar left
- * at its last reading would read as a download that stalled.
+ * reading's fraction, the file's name and the percent over it, and how much
+ * of how much, the rate and the time left under it. When the job ends the
+ * band goes with it, since a bar left at its last reading would read as a
+ * download that stalled. The header carries a Stop button for exactly as long
+ * as the job runs, reading or no reading; the harness has no seam onto
+ * outbound CODE_INPUT, so the press itself is `bash-stop-job.test.tsx`'s.
  *
  * The drive: a `run_in_background` Bash launch, its `task_started`, the
  * launch's `tool_result` naming the output file, `turn_complete`, two
  * readings, the terminal `task_updated`, and a reading that crossed the
- * job's end on the wire. Asserted: the band shows the first reading's line
+ * job's end on the wire. Asserted: the band shows the first reading's words
  * with the bar painted to 40%, moves to 80% on the second, leaves at the
  * job's end, and does not come back for the late reading.
  *
@@ -38,7 +41,8 @@ const USE_ID = `${SID}-tc1`;
 const TASK_ID = "bjp4w2k9x";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const BAND = `${BLOCK} [data-slot="bash-job-progress"]`;
-const LINE = `${BAND} [data-slot="bash-job-progress-line"]`;
+const PART = (name: string): string => `${BAND} [data-part="${name}"]`;
+const STOP = `${BLOCK} [data-slot="bash-stop-job"]`;
 const BAR = `${BAND} .bash-job-progress-bar`;
 const NEXT_ID = `${SID}-tc2`;
 const NEXT_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${NEXT_ID}"]`;
@@ -133,15 +137,20 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
         await frame(app, { type: "tool_result", tool_use_id: USE_ID, is_error: false, output: LAUNCH_RESULT });
         await frame(app, { type: "turn_complete", msg_id: `${SID}-m1`, result: "success", seq: 2 });
         expect(await count(card, BAND), "no band before a reading").toBe(0);
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(STOP)})`, {
+          timeoutMs: 10_000,
+        });
 
         // ── The download, as its output says it is going ─────────────────
         await reading(app, 40);
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(BAND)})`, {
           timeoutMs: 10_000,
         });
-        expect(await text(card, LINE)).toBe(
-          "flito_vae.safetensors · 408 MB of 1.0 GB · 200 MB/s · a few seconds left",
-        );
+        expect(await text(card, PART("title"))).toBe("flito_vae.safetensors");
+        expect(await text(card, PART("percent"))).toBe("40%");
+        expect(await text(card, PART("amount"))).toBe("408 MB of 1.0 GB");
+        expect(await text(card, PART("rate"))).toBe("200 MB/s");
+        expect(await text(card, PART("left"))).toBe("a few seconds left");
         expect(await attr(card, BAR, "aria-valuenow"), "the bar is painted to the reading").toBe("40");
         expect(await attr(card, BAR, "data-painted"), "a measured bar, not the barber pole").toBe("");
 
@@ -150,7 +159,7 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
           `(document.querySelector(${JSON.stringify(BAR)}) || { getAttribute: () => null }).getAttribute("aria-valuenow") === "80"`,
           { timeoutMs: 10_000 },
         );
-        expect(await text(card, LINE)).toContain("816 MB of 1.0 GB");
+        expect(await text(card, PART("amount"))).toBe("816 MB of 1.0 GB");
 
         // ── The job ends, and its bar with it ────────────────────────────
         await frame(app, {
@@ -163,6 +172,8 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
         await card.waitForCondition<boolean>(`!document.querySelector(${JSON.stringify(BAND)})`, {
           timeoutMs: 10_000,
         });
+
+        expect(await count(card, STOP), "nothing left to stop").toBe(0);
 
         // A reading that crossed the job's end on the wire does not bring the
         // bar back. The call after it proves the frame was taken in.
