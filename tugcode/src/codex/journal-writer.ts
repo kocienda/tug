@@ -21,7 +21,17 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { dirname } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
@@ -282,6 +292,34 @@ export class CodexJournal {
     closeSync(this.fd);
     this.fd = null;
   }
+}
+
+/**
+ * Begin a forked thread's journal with its parent's history, as Claude Code
+ * begins a fork's file. Every record becomes the fork's own, since the scan
+ * leaves out a file whose records name another session or project, and keeps
+ * its `uuid`, which is how a replay tells what was carried from what was said
+ * since. A line torn by a crash is no record and is left behind.
+ *
+ * The file is put in place whole, so no reader ever finds half a history.
+ */
+export function carryJournal(from: string, to: CodexJournalOptions): void {
+  const carried: string[] = [];
+  for (const line of readFileSync(from, "utf8").split("\n")) {
+    if (line.length === 0) continue;
+    let record: unknown;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (typeof record !== "object" || record === null) continue;
+    carried.push(`${JSON.stringify({ ...record, cwd: to.cwd, sessionId: to.sessionId })}\n`);
+  }
+  mkdirSync(dirname(to.path), { recursive: true });
+  const partial = `${to.path}.partial`;
+  writeFileSync(partial, carried.join(""));
+  renameSync(partial, to.path);
 }
 
 /**

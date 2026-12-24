@@ -23,6 +23,7 @@ import type { TugConnection } from "../connection";
 import { resolveAtomFilePath } from "./atom-file-path";
 import { joinPath } from "./annotator/path-resolution";
 import type { CardSessionBinding } from "./card-session-binding-store";
+import { readCardEngine } from "./engine-settings";
 import type { DraftAtom } from "./slash-commands";
 import {
   provisionSpawnLine,
@@ -141,6 +142,9 @@ export function beginDirectoryChange(args: {
     provisionSpawnTag(lineId),
     lineId,
     args.binding.tugSessionId,
+    undefined,
+    // The conversation moves, so it stays on the engine it is held by.
+    readCardEngine(args.cardId) ?? undefined,
   );
 }
 

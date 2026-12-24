@@ -335,6 +335,7 @@ async function makeEngine(name: EngineName): Promise<SessionEngine> {
         sessionId,
         sessionMode,
         resumeThreadId: resumeSessionId,
+        relocation,
         initialPermissionMode: permissionMode,
         initialEffort: effort,
         accessToken,

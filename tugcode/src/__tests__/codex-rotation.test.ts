@@ -17,8 +17,11 @@ import type { OutboundMessage } from "@tugproto/outbound";
 import { turnLimitsPath } from "../codex/access.ts";
 import { CodexEngine, type CodexEngineOptions } from "../codex/engine.ts";
 import { hookCommand } from "../codex/home.ts";
+import { CodexJournal } from "../codex/journal-writer.ts";
+import { drainPendingWrites } from "../ipc.ts";
 import { type HistoryRoots, historyRootsFromEnv, jsonlPathFor } from "../journal.ts";
 import type { SessionStageSpec, UserMessage } from "../types.ts";
+import { unwrapReplayBatches } from "./capture-ipc.ts";
 import { recordedProbeResult, recordedResult, ScriptedTransport, settle } from "./codex-fixture.ts";
 
 const TUGTOOL = "/Applications/Tug.app/Contents/MacOS/tugtool";
@@ -373,10 +376,9 @@ describe("a plain /new", () => {
     expect(live().env).not.toHaveProperty("TUG_ARC");
   });
 
-  test("a fork or a continue, which Codex has no counterpart to, changes nothing", async () => {
+  test("a continue, which Codex has no counterpart to, changes nothing", async () => {
     const { engine, frames, launched } = await opened();
     const before = [frames.length, launched.length];
-    await engine.handleSessionCommand("fork", STAGE);
     await engine.handleSessionCommand("continue", STAGE);
     expect([frames.length, launched.length]).toEqual(before);
     expect(engine.submitUserMessage(say("still here"))).toBe("taken");
@@ -458,6 +460,154 @@ describe("a turn open when the session is replaced", () => {
     await engine.handleSessionCommand("new", STAGE);
     expect(of("turn_cancelled")).toEqual([]);
     expect(of("error")).toEqual([]);
+  });
+});
+
+/** What `run` writes to tugcast, which is where a replay goes. */
+async function written(run: () => Promise<void>): Promise<OutboundMessage[]> {
+  const lines: string[] = [];
+  const write = Bun.write;
+  (Bun as Loose).write = async (dest: unknown, data: unknown) => {
+    const text = typeof data === "string" ? data : new TextDecoder().decode(data as Uint8Array);
+    if (dest === Bun.stdout) lines.push(...text.split("\n").filter((line) => line.length > 0));
+    return text.length;
+  };
+  try {
+    await run();
+    await drainPendingWrites();
+  } finally {
+    (Bun as Loose).write = write;
+  }
+  return unwrapReplayBatches(lines.map((line) => JSON.parse(line) as OutboundMessage));
+}
+
+describe("a session forked from another", () => {
+  const PARENT = "thread-parent";
+  const PROMPT = "0f3c1e5a-1b2c-4d5e-8f90-0000000000b1";
+
+  /** Give the parent a turn on file, in `project`, and Codex a way to fork it. */
+  const parentIn = (project: string) => {
+    const path = jsonlPathFor("codex", roots(), realpathSync(project), PARENT);
+    const journal = new CodexJournal({ path, sessionId: PARENT, cwd: realpathSync(project) });
+    journal.userTurn([{ type: "text", text: "remember the blue door" }], "default", PROMPT);
+    journal.frame({ type: "assistant_text", msg_id: "m1", text: "I will.", is_partial: false } as OutboundMessage);
+    journal.frame({ type: "turn_complete", msg_id: "m1", result: "success" } as OutboundMessage);
+    journal.close();
+    return path;
+  };
+  const forks = ({ transport }: Launched) => {
+    const start = recordedResult("thread/start");
+    transport.answers.set("thread/fork", () => ({ ...start, thread: { ...start.thread, id: "thread-fork" } }));
+  };
+  const records = (path: string): Loose[] =>
+    readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+
+  /** A card that moved here from `elsewhere`. */
+  const moved = async (overrides: Partial<CodexEngineOptions> = {}, script = forks) => {
+    const elsewhere = join(root, "elsewhere");
+    mkdirSync(elsewhere, { recursive: true });
+    const parentJournal = parentIn(elsewhere);
+    const relocation = { parentClaudeId: PARENT, parentProjectDir: elsewhere };
+    return { ...(await opened({ relocation, ...overrides }, script)), parentJournal, elsewhere };
+  };
+
+  test("by a directory change is Codex's fork, announced before the init that seats it", async () => {
+    const { launched, live, frames, of } = await moved();
+    const [first, second] = launched;
+    expect(launched).toHaveLength(2);
+    const asked = first!.transport.requests("thread/fork")[0].params;
+    expect(asked).toMatchObject({ threadId: PARENT, cwd: join(root, "project") });
+    // The parent's instructions come with its history.
+    expect(asked).not.toHaveProperty("developerInstructions");
+    expect(second!.transport.requests("thread/resume")[0].params).toMatchObject({ threadId: "thread-fork" });
+    expect(second!.transport.requests("thread/resume")[0].params).not.toHaveProperty("developerInstructions");
+    expect(sentTo(launched, "thread/start")).toEqual([]);
+    expect(live().env.TUG_SESSION_ID).toBe("thread-fork");
+
+    expect(of("session_segment")).toEqual([
+      { type: "session_segment", kind: "relocate", parentSessionId: PARENT, newSessionId: "thread-fork", ipc_version: 2 },
+    ]);
+    const types = frames.map((f) => f.type);
+    expect(types.indexOf("session_segment")).toBeLessThan(types.indexOf("session_init"));
+    expect(of("session_init")[0]!.session_id).toBe("thread-fork");
+  });
+
+  test("begins its journal with the parent's, as records of its own", async () => {
+    const { parentJournal } = await moved();
+    const before = records(parentJournal);
+    const carried = records(journalOf("thread-fork"));
+    expect(carried.map((r) => r.uuid)).toEqual(before.map((r) => r.uuid));
+    expect(carried.map((r) => r.message)).toEqual(before.map((r) => r.message));
+    expect(new Set(carried.map((r) => r.sessionId))).toEqual(new Set(["thread-fork"]));
+    expect(new Set(carried.map((r) => r.cwd))).toEqual(new Set([realpathSync(join(root, "project"))]));
+    expect(before.every((r) => r.sessionId === PARENT)).toBe(true);
+  });
+
+  test("replays what was said before the move, then the move, then what was said since", async () => {
+    const { engine, live, elsewhere } = await moved();
+    const shown = async () => {
+      const replayed: Loose[] = await written(() => engine.runReplay());
+      return replayed
+        .filter((f) => f.type === "add_user_message" || f.type === "replay_relocation")
+        .map((f) => (f.type === "add_user_message" ? f.promptUuid : f.from_dir));
+    };
+    expect(await shown()).toEqual([PROMPT, elsewhere]);
+
+    const next = "0f3c1e5a-1b2c-4d5e-8f90-0000000000b2";
+    engine.submitUserMessage(say("which door?", next));
+    await settle();
+    live().transport.push("turn/completed", {
+      threadId: "thread-fork",
+      turn: { id: "turn-scripted", status: "completed" },
+    });
+    await settle();
+    expect(await shown()).toEqual([PROMPT, elsewhere, next]);
+  });
+
+  test("goes back to its own thread when its process is started again", async () => {
+    const { launched, of } = await moved({ resumeThreadId: "thread-fork" });
+    expect(sentTo(launched, "thread/fork")).toEqual([]);
+    expect(launched[0]!.transport.requests("thread/resume")[0].params.threadId).toBe("thread-fork");
+    expect(of("session_segment")).toEqual([]);
+    expect(of("session_init")[0]!.session_id).toBe("thread-fork");
+  });
+
+  test("a move Codex will not fork fails, and does not open an empty session", async () => {
+    const failed = moved({}, ({ transport }) => void transport.refuse.add("thread/fork"));
+    await expect(failed).rejects.toThrow("refused by the script");
+    expect(existsSync(journalOf("thread-fork"))).toBe(false);
+  });
+
+  test("in place keeps the card's settings and the conversation", async () => {
+    parentIn(join(root, "project"));
+    const { engine, frames, launched, live } = await opened(
+      { sessionMode: "resume", resumeThreadId: PARENT },
+      forks,
+    );
+    engine.handleModelChange("gpt-chosen");
+    const from = frames.length;
+    await engine.handleSessionCommand("fork");
+    const said = frames.slice(from) as Loose[];
+    expect(said.map((f) => f.type)).toEqual([
+      "session_segment",
+      "session_init",
+      "system_metadata",
+      "session_capabilities",
+    ]);
+    expect(said[0]).toMatchObject({ kind: "fork", parentSessionId: PARENT, newSessionId: "thread-fork" });
+    expect(said[2]).toMatchObject({ session_id: "thread-fork", model: "gpt-chosen" });
+    expect(sentTo(launched, "thread/fork")).toHaveLength(1);
+    expect(live().env.TUG_SESSION_ID).toBe("thread-fork");
+    expect(records(journalOf("thread-fork")).map((r) => r.uuid)).toContain(PROMPT);
+  });
+
+  test("in place before any turn is a new thread, since there is nothing to carry", async () => {
+    const { engine, launched, of } = await opened({}, forks);
+    await engine.handleSessionCommand("fork");
+    expect(sentTo(launched, "thread/fork")).toEqual([]);
+    expect(of("session_segment")).toEqual([
+      expect.objectContaining({ kind: "fork", parentSessionId: "thread-1", newSessionId: "thread-2" }),
+    ]);
   });
 });
 

@@ -107,6 +107,19 @@ export interface ThreadResumeParams extends ThreadPolicyParams {
   developerInstructions?: string | null;
 }
 
+/**
+ * A new thread that begins with everything said on another, which is read
+ * from disk and left as it is. The instructions the parent was given are part
+ * of what it carries, so a fork is given none.
+ */
+export interface ThreadForkParams extends ThreadPolicyParams {
+  threadId: string;
+  cwd?: string | null;
+  config?: ThreadConfig | null;
+  /** Answer without the turns the fork carries, which can be the whole of a long conversation. */
+  excludeTurns?: boolean;
+}
+
 /** One piece of a turn's input: words, a skill to start, or an image by URL. */
 export type UserInput =
   | { type: "text"; text: string; text_elements: [] }
@@ -201,7 +214,7 @@ export interface Thread {
   cliVersion?: string;
 }
 
-/** What `thread/start` and `thread/resume` both answer with. */
+/** What `thread/start`, `thread/resume` and `thread/fork` all answer with. */
 export interface ThreadOpenedResponse {
   thread?: Thread;
   model?: string;
@@ -239,6 +252,7 @@ export interface ClientRequests {
   "skills/extraRoots/set": { params: SkillsExtraRootsSetParams; result: JsonObject };
   "thread/start": { params: ThreadStartParams; result: ThreadOpenedResponse };
   "thread/resume": { params: ThreadResumeParams; result: ThreadOpenedResponse };
+  "thread/fork": { params: ThreadForkParams; result: ThreadOpenedResponse };
   "thread/name/set": { params: ThreadSetNameParams; result: JsonObject };
   "turn/start": { params: TurnStartParams; result: TurnStartResponse };
   "turn/steer": { params: TurnSteerParams; result: TurnSteerResponse };

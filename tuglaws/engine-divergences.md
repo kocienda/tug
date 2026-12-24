@@ -45,7 +45,7 @@ Codex's app-server sends notifications as a session runs. The engine acts on the
 
 | Notification | Why Tug does not map it |
 |---|---|
-| `thread/started` | the engine reads the thread from the answer to its own `thread/start` or `thread/resume` |
+| `thread/started` | the engine reads the thread from the answer to its own `thread/start`, `thread/resume` or `thread/fork` |
 | `thread/readState/changed`, `thread/archived`, `thread/unarchived`, `thread/deleted`, `thread/closed`, `thread/reverted`, `thread/name/updated`, `thread/section/changed`, `thread/attachment/updated`, `thread/prediction/updated`, `thread/queue/changed`, `thread/project/updated`, `project/changed`, `thread/settings/updated`, `thread/search/partial`, `thread/sample/textDelta` | Codex's own bookkeeping of its thread list: Tug keeps sessions in its own ledger, names them itself, and asks for none of these features |
 | `thread/goal/updated`, `thread/goal/cleared` | Codex's thread goals: Tug sets none on a Codex session |
 | `thread/environment/connected`, `thread/environment/disconnected`, `remoteControl/status/changed` | remote environments and remote control, which Tug does not use: the session runs on this machine |

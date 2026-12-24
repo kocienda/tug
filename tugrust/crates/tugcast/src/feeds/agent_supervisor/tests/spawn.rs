@@ -811,6 +811,65 @@ async fn spawn_session_relocate_from_resolves_the_live_parent() {
     );
 }
 
+/// A move stays on the engine of the session it leaves, whatever the frame
+/// names: a deck that names the app's default would otherwise ask Claude to
+/// fork a Codex conversation. A parent that never had a turn has nothing to
+/// fork, and its engine is kept all the same.
+#[tokio::test]
+async fn a_move_keeps_the_engine_of_the_session_it_leaves() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (sup, ledger, _rx) = make_supervisor_for_ledger(ledger_in(&tmp), None);
+    let (a, b) = two_project_dirs(&tmp);
+    let codex = tugcore::engine::Engine::Codex;
+
+    for (card, parent) in [("card-1", "p-full"), ("card-2", "p-empty")] {
+        sup.handle_control("spawn_session", &spawn_payload_in(card, parent, &a), 10)
+            .await
+            .expect_handled();
+        let live = sup.ledger.lock().await;
+        let mut entry = live
+            .get(&TugSessionId::new(parent))
+            .expect("parent entry")
+            .lock()
+            .await;
+        entry.engine = codex;
+        entry.engine_session_id = Some(format!("{parent}-thread"));
+    }
+    let journal = tugcore::transcript_source::history_path(
+        codex,
+        ledger.history_roots(),
+        &a,
+        "p-full-thread",
+    );
+    std::fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    std::fs::write(&journal, "{}\n").unwrap();
+
+    for (card, moved, parent) in [
+        ("card-1", "m-full", "p-full"),
+        ("card-2", "m-empty", "p-empty"),
+    ] {
+        let mut payload: serde_json::Value =
+            serde_json::from_slice(&relocate_payload(card, moved, &b, parent)).unwrap();
+        payload["engine"] = "claude".into();
+        sup.handle_control("spawn_session", &serde_json::to_vec(&payload).unwrap(), 10)
+            .await
+            .expect_handled();
+        let live = sup.ledger.lock().await;
+        let entry = live.get(&TugSessionId::new(moved)).expect("moved entry");
+        assert_eq!(entry.lock().await.engine, codex, "{moved}");
+    }
+
+    assert_eq!(
+        relocate_from_of(&sup, "m-full").await,
+        Some(RelocateOrigin {
+            parent_session_id: "p-full-thread".to_string(),
+            parent_project_dir: a.clone(),
+        }),
+        "the origin is found in the Codex journals"
+    );
+    assert_eq!(relocate_from_of(&sup, "m-empty").await, None);
+}
+
 /// Two moves before a turn: the first move's fork is unwritten, so the
 /// session it made has no transcript of its own, and its whole context is
 /// still the original parent's. The second move forks from that parent

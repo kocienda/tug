@@ -84,7 +84,7 @@ import {
   trustVouched,
 } from "./home.ts";
 import { type HookCall, HookDoor } from "./hook-door.ts";
-import { CodexJournal } from "./journal-writer.ts";
+import { CodexJournal, carryJournal } from "./journal-writer.ts";
 import {
   JUDGE_EFFORT,
   JUDGE_MODEL,
@@ -253,8 +253,18 @@ export interface CodexEngineOptions {
   /** Tug's id for the session, used until the thread names its own. */
   sessionId: string;
   sessionMode: "new" | "resume";
-  /** The thread to resume: the id of the segment being resumed. */
+  /**
+   * The thread the session is already on. A resume names the segment being
+   * resumed; a session opened new names one once it has had a thread, when
+   * its process is started again after a crash.
+   */
   resumeThreadId?: string;
+  /**
+   * The conversation this session forks from when a card changes its project
+   * directory (`--relocate-from`, `--relocate-from-dir`). Read only until the
+   * session has a thread of its own.
+   */
+  relocation?: { parentClaudeId: string; parentProjectDir: string };
   initialPermissionMode?: string;
   initialEffort?: string;
   /** The account's credential, a plan token or an API key. A key is given to the child by environment; a plan's child asks `tugtool` for its own. */
@@ -331,6 +341,12 @@ interface OpenTurn {
   /** What the turn has emitted, with each block's streamed text gathered into one frame. */
   frames: OutboundMessage[];
   done: boolean;
+}
+
+/** The thread a fork is made from, and the project directory its journal is filed under. */
+interface ForkParent {
+  threadId: string;
+  projectDir: string;
 }
 
 /** A thread open on a process whose environment names it. */
@@ -463,12 +479,22 @@ export class CodexEngine implements SessionEngine {
         this.mapper.account === "key" && this.opts.keyModels !== undefined
           ? this.opts.keyModels(token).catch(() => null)
           : null;
+      // A session opened new that is started again after a crash names the
+      // thread it had, and goes back to it rather than opening or forking
+      // another.
       const resume =
-        this.opts.sessionMode === "resume" ? (this.opts.resumeThreadId ?? this.opts.sessionId) : null;
-      const opened = await this.openSession(resume, true);
+        this.opts.resumeThreadId ?? (this.opts.sessionMode === "resume" ? this.opts.sessionId : null);
+      const relocation = resume === null ? this.opts.relocation : undefined;
+      const parent: ForkParent | null =
+        relocation === undefined
+          ? null
+          : { threadId: relocation.parentClaudeId, projectDir: relocation.parentProjectDir };
+      const opened = await this.openSession(resume, true, parent);
       if (this.mapper.account !== "key") this.accessToken = "";
       this.model = opened.model;
-      this.defaultModel = (resume === null ? opened.model : null) ?? defaultModel(opened.models?.data);
+      // A fork opens on its parent's model, which the card may have chosen.
+      this.defaultModel =
+        (resume === null && parent === null ? opened.model : null) ?? defaultModel(opened.models?.data);
       this.seat(opened);
       this.models = capabilityModels(opened.models?.data, await allowed);
 
@@ -476,6 +502,17 @@ export class CodexEngine implements SessionEngine {
       // model list under Codex's catalog rather than Claude's.
       this.emitMetadata();
       this.emitCapabilities();
+      // Announced before the init, as Claude's is, so tugcast has the edge
+      // to record when the id it names arrives.
+      if (parent !== null) {
+        this.emit({
+          type: "session_segment",
+          kind: "relocate",
+          parentSessionId: parent.threadId,
+          newSessionId: opened.thread.id,
+          ipc_version: IPC_VERSION,
+        });
+      }
       this.emit({ type: "session_init", session_id: opened.thread.id, ipc_version: IPC_VERSION });
       this.emitMetadata();
     } catch (err) {
@@ -495,18 +532,25 @@ export class CodexEngine implements SessionEngine {
   }
 
   /**
-   * Open a thread, resumed or new, on a process whose environment carries the
-   * thread's own id. The hook, every command and the skills read that id as
-   * `TUG_SESSION_ID`, and it is the one the ledger has a row for.
+   * Open a thread, resumed, forked or new, on a process whose environment
+   * carries the thread's own id. The hook, every command and the skills read
+   * that id as `TUG_SESSION_ID`, and it is the one the ledger has a row for.
    *
    * Codex names a new thread only once it is open, by which time the process
    * and its environment exist. So a new thread is opened by one process, put
    * on disk by naming it, and resumed by a second that has the id from birth.
+   * A fork is a new thread too, and begins with its parent's history on both
+   * sides: Codex's, which the model reads, and Tug's journal, which the card
+   * does.
    *
    * `listModels` asks Codex for its models too, which a session replaced in
    * place already has.
    */
-  private async openSession(resume: string | null, listModels: boolean): Promise<OpenedSession> {
+  private async openSession(
+    resume: string | null,
+    listModels: boolean,
+    parent: ForkParent | null = null,
+  ): Promise<OpenedSession> {
     const home = this.prepareHome();
     if (home !== null) {
       this.limitsPath = turnLimitsPath(home.home, this.opts.sessionId);
@@ -523,16 +567,17 @@ export class CodexEngine implements SessionEngine {
     const models = listModels ? await client.request("model/list", {}) : null;
     // Before the thread, so its first turn already knows them.
     this.skills = await this.registerSkills(client);
-    let opened = await this.openThread(client, resume);
+    let opened = parent === null ? await this.openThread(client, resume) : await this.forkThread(client, parent);
     const id = threadIdOf(opened);
     if (home !== null && id !== named) {
       await client.request("thread/name/set", { threadId: id, name: CLIENT_INFO.title });
       await this.restart(client);
       ({ client, init } = await this.connect(home, id));
       this.skills = await this.registerSkills(client);
-      opened = await this.resumeThread(client, id, true);
+      opened = await this.resumeThread(client, id, parent === null);
       if (threadIdOf(opened) !== id) throw new Error("codex resumed another thread");
     }
+    if (parent !== null) this.carryHistory(parent, id);
     return {
       client,
       init,
@@ -618,13 +663,14 @@ export class CodexEngine implements SessionEngine {
   // ---- A new session in place --------------------------------------------
 
   /**
-   * Replace the session with a fresh one: the wheel seating a stage, or a
-   * plain `/new`. Codex has no counterpart to Claude Code's `--continue`, so
-   * a fork or a continue does nothing here.
+   * Replace the session: with a fresh one, the wheel seating a stage or a
+   * plain `/new`, or with a fork of the one the card is on. Codex has no
+   * counterpart to Claude Code's `--continue`, so a continue does nothing
+   * here.
    */
   async handleSessionCommand(command: "fork" | "continue" | "new", stage?: SessionStageSpec): Promise<void> {
-    if (command !== "new") {
-      console.error(`[codex] a session cannot ${command} on Codex; the command was dropped`);
+    if (command === "continue") {
+      console.error("[codex] a session cannot continue on Codex; the command was dropped");
       return;
     }
     while (this.replacing !== null) await this.replacing;
@@ -635,7 +681,7 @@ export class CodexEngine implements SessionEngine {
     });
     this.replacing = gate;
     try {
-      await this.newSession(stage);
+      await (command === "fork" ? this.forkSession() : this.newSession(stage));
     } finally {
       this.replacing = null;
       release();
@@ -684,6 +730,40 @@ export class CodexEngine implements SessionEngine {
             ...(stage.submission_id !== undefined ? { submission_id: stage.submission_id } : {}),
           }
         : {}),
+      ipc_version: IPC_VERSION,
+    });
+    this.emit({ type: "session_init", session_id: opened.thread.id, ipc_version: IPC_VERSION });
+    this.emitMetadata();
+    this.emitCapabilities();
+  }
+
+  /**
+   * End the thread's process and go on in a fork of the thread, announced as
+   * a new session in place is. What the card was set to stays: the arc, the
+   * model, the effort and the mode. A thread that has had no turn holds
+   * nothing to carry, and Codex may keep nothing of it to fork, so its fork
+   * is a thread opened new.
+   */
+  private async forkSession(): Promise<void> {
+    const parentSessionId = this.threadId ?? this.opts.resumeThreadId ?? this.opts.sessionId;
+    await this.endThread();
+    const parent = this.hasJournal(parentSessionId)
+      ? { threadId: parentSessionId, projectDir: this.opts.projectDir }
+      : null;
+    let opened: OpenedSession;
+    try {
+      opened = await this.openSession(null, false, parent);
+    } catch (err) {
+      if (!this.shuttingDown) this.openFailed(err);
+      return;
+    }
+    this.model ??= opened.model;
+    this.seat(opened);
+    this.emit({
+      type: "session_segment",
+      kind: "fork",
+      parentSessionId,
+      newSessionId: opened.thread.id,
       ipc_version: IPC_VERSION,
     });
     this.emit({ type: "session_init", session_id: opened.thread.id, ipc_version: IPC_VERSION });
@@ -923,6 +1003,36 @@ export class CodexEngine implements SessionEngine {
     });
   }
 
+  /**
+   * Fork a thread. Codex carries the parent's instructions with its history,
+   * so none are given: a second copy would only fill the window.
+   */
+  private forkThread(client: CodexClient, parent: ForkParent): Promise<ThreadOpenedResponse> {
+    return client.request("thread/fork", {
+      threadId: parent.threadId,
+      cwd: this.opts.projectDir,
+      excludeTurns: true,
+      ...this.threadPolicy(),
+      ...this.threadConfig(),
+    });
+  }
+
+  /**
+   * Begin a fork's journal with its parent's. A journal that cannot be
+   * carried costs the card its history and not the conversation, which Codex
+   * holds, so the session goes on.
+   */
+  private carryHistory(parent: ForkParent, threadId: string): void {
+    const from = this.journalFile(parent.threadId, parent.projectDir);
+    const to = this.journalFile(threadId);
+    if (from === null || to === null || from.path === to.path) return;
+    try {
+      carryJournal(from.path, { ...to, sessionId: threadId });
+    } catch (err) {
+      console.error(`[codex] the history of ${parent.threadId} was not carried into its fork: ${describe(err)}`);
+    }
+  }
+
   private threadPolicy(): ThreadPolicyParams {
     const row = codexModeRow(this.permissionMode);
     return {
@@ -955,10 +1065,10 @@ export class CodexEngine implements SessionEngine {
   }
 
   /** Where a thread's journal is, and the project directory it is filed under. */
-  private journalFile(threadId: string): { path: string; cwd: string } | null {
+  private journalFile(threadId: string, inProject = this.opts.projectDir): { path: string; cwd: string } | null {
     if (this.opts.journalPath === null) return null;
     // The directory is named for the resolved project path, as replay looks it up.
-    let projectDir = this.opts.projectDir;
+    let projectDir = inProject;
     try {
       projectDir = realpathSync(projectDir);
     } catch {
@@ -2078,7 +2188,7 @@ export class CodexEngine implements SessionEngine {
       historyRoots: () => this.historyRoots(),
       engine: () => this.engineName,
       readJsonl: (path) => (this.opts.jsonlReader ?? defaultJsonlReader)(path),
-      relocation: () => null,
+      relocation: () => this.opts.relocation ?? null,
       // Codex's process is its app-server, which outlives a replay; a replay
       // is read from the journal and never races it.
       liveProcess: () => null,

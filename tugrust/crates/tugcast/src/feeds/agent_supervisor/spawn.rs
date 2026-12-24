@@ -616,6 +616,18 @@ impl AgentSupervisor {
                 to_dir = %project_dir_str,
             );
         }
+        // A card that changes directory takes its engine along: only that
+        // engine can fork the conversation, and one with nothing to fork is
+        // still the session the user had. Read here because the entry stamped
+        // below is locked by then, and the ledger is locked before an entry.
+        let left = match (&relocate_from, session_mode) {
+            (Some(from), SessionMode::New) => self.ledger.lock().await.get(from).cloned(),
+            _ => None,
+        };
+        let engine_left = match left {
+            Some(entry) => Some(entry.lock().await.engine),
+            None => None,
+        };
         let content_empty = self.session_is_content_empty(&tug_session_id, &project_dir_str);
         let spawn_mode = if relocation.is_some() {
             SessionMode::New
@@ -798,14 +810,15 @@ impl AgentSupervisor {
                 // under the id it had, and the engine that frame names is the
                 // app's default, not the session's. The row is read here
                 // because an entry built for this spawn starts on the default.
-                // Only a segment with no row takes the engine the frame names.
+                // A move is on the engine of the session it leaves. Only a
+                // segment with neither takes the engine the frame names.
                 let recorded = self
                     .session_ledger
                     .as_ref()
                     .and_then(|ledger| ledger.get(tug_session_id.as_str()).ok().flatten())
                     .and_then(|row| row.known_engine());
                 let named = engine.filter(|_| session_mode == SessionMode::New);
-                if let Some(engine) = recorded.or(named) {
+                if let Some(engine) = recorded.or(engine_left).or(named) {
                     entry.engine = engine;
                 }
                 // The directory change's origin, stamped on the same path: the

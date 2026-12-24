@@ -16,7 +16,10 @@ import {
   settleDirectoryChangeAck,
   settleDirectoryChangeError,
 } from "../directory-change";
+import { CARD_ENGINE_DOMAIN } from "../engine-settings";
 import type { DraftAtom } from "../slash-commands";
+import type { TugbankClient } from "../tugbank-client";
+import { setTugbankClient } from "../tugbank-singleton";
 
 afterEach(() => _resetDirectoryChangeForTests());
 
@@ -149,6 +152,21 @@ describe("settling a pending move", () => {
       relocate_from: "old-session",
     });
     expect(newId).not.toBe("old-session");
+  });
+
+  test("the move names the engine the card is on, not the default", () => {
+    setTugbankClient({
+      get: (domain: string, key: string) =>
+        domain === CARD_ENGINE_DOMAIN && key === "card-1" ? { kind: "string", value: "codex" } : undefined,
+      setLocalValue: () => {},
+      onDomainChanged: () => () => {},
+    } as unknown as TugbankClient);
+    try {
+      begin();
+      expect(sent[0]).toMatchObject({ engine: "codex" });
+    } finally {
+      setTugbankClient(null);
+    }
   });
 
   test("an ack for another session is a no-op; the move's own ack answers the target once", () => {
