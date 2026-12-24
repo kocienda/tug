@@ -35,6 +35,7 @@
   --tug7-element-segment-border-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | informational
   --tug7-element-control-border-tinted-action-rest      | --tug7-surface-global-primary-normal-default-rest           | informational
   --tug7-element-field-text-normal-label-rest           | --tug7-surface-global-primary-normal-default-rest           | content
+  --tug7-element-segment-text-normal-plain-rest         | --tug7-surface-global-primary-normal-default-rest           | control
   --tug7-element-control-text-tinted-action-rest        | --tug7-surface-control-primary-tinted-action-rest           | control
   --tug7-element-control-text-tinted-action-active      | --tug7-surface-control-primary-tinted-action-active         | control
 } */
@@ -50,7 +51,8 @@
  * | --tug7-element-segment-text-normal-plain-disabled   | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control-item:disabled (color)                             |
  * | --tug7-element-segment-border-normal-plain-rest     | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control (border-color)                                       |
  * | --tug7-element-control-border-tinted-action-rest    | --tug7-surface-global-primary-normal-default-rest           | informational | .tug-segmented-control[data-lines="2"] (border-color) — the two-line chip frame |
- * | --tug7-element-field-text-normal-label-rest         | --tug7-surface-global-primary-normal-default-rest           | content       | .tug-segmented-control-item-title (color) — two-line caption                |
+ * | --tug7-element-field-text-normal-label-rest         | --tug7-surface-global-primary-normal-default-rest           | content       | .tug-segmented-control-item-title (color) — two-line caption, selected      |
+ * | --tug7-element-segment-text-normal-plain-rest       | --tug7-surface-global-primary-normal-default-rest           | control       | [data-lines="2"] .tug-segmented-control-item:not([data-state="on"]) (color, at 60%) — two-line, unselected |
  * | --tug7-element-control-text-tinted-action-rest      | --tug7-surface-control-primary-tinted-action-rest           | control       | [data-lines="2"] .tug-segmented-control-item[data-state="on"] (color) — two-line, selected |
  * | --tug7-element-control-text-tinted-action-active    | --tug7-surface-control-primary-tinted-action-active         | control       | [data-lines="2"] .tug-segmented-control-item[data-state="on"]:active (color) — two-line, selected, pressed |
  */
@@ -991,8 +993,9 @@ html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-ke
   line-height: 1;
 }
 
-/* The caption line. It shares the two-line chip's caption colour, not the
-   segment's ink, so it reads as the captions beside it do in every state. */
+/* The caption line. On the selected segment it shares the two-line chip's
+   caption colour, not the segment's ink, so it reads as the captions beside
+   it do; an unselected segment's is faded, below. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-segmented-control-item-title {
   display: inline-flex;
@@ -1014,4 +1017,24 @@ html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-ke
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A segment that is not selected recedes whole: both lines in one faded gray
+   at regular weight, so the selected one is the only one that reads as in
+   force. The weight of this selector is chosen: it outranks the segment's rest
+   and disabled inks and stays under the hover and pressed ones, which bring
+   the ink back while the pointer is on it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-segmented-control[data-lines="2"] .tug-segmented-control-item:not([data-state="on"]) {
+  color: color-mix(in oklab, var(--tug7-element-segment-text-normal-plain-rest) 60%, transparent);
+}
+
+.tug-segmented-control.tug-segmented-control[data-lines="2"] .tug-segmented-control-item:not([data-state="on"]),
+.tug-segmented-control-item:not([data-state="on"]) .tug-segmented-control-item-title {
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* The caption follows the segment's ink here, not the chip's caption colour. */
+.tug-segmented-control-item:not([data-state="on"]) .tug-segmented-control-item-title {
+  color: inherit;
 }
