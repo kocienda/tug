@@ -290,7 +290,7 @@ function RowContent({
 
 /** The commit an arc joined as. A press opens its card. */
 function CommitAtom({ root, sha }: { root: string; sha: string }): React.ReactElement {
-  return <TugCommitShaText sha={sha} onPress={() => requestCommitCard({ root, sha })} />;
+  return <TugCommitShaText sha={sha} root={root} onPress={() => requestCommitCard({ root, sha })} />;
 }
 
 /** A brief, as its file's atom. One no longer on disk is named, and opens nothing. */

@@ -82,6 +82,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import { afterGesture, gestureScope, useSyncExternalStore } from "@/lib/gesture-scope";
 import { layoutRectOf, pageZoomStore } from "@/lib/page-zoom-store";
 import { EditorView } from "@codemirror/view";
@@ -361,6 +362,7 @@ function refTip(
     };
   }
   if (ref.kind === "commit" && resolution.facts !== undefined) {
+    const { payload } = resolution;
     return {
       content: commitTip({
         sha: ref.target,
@@ -368,6 +370,10 @@ function refTip(
         author: resolution.facts.author,
         date: resolution.facts.date,
         files: resolution.facts.files,
+        projectDir:
+          payload.kind === "commit-sha" && payload.project !== undefined
+            ? payload.root
+            : undefined,
       }),
       variant: "entity",
     };
@@ -509,8 +515,8 @@ function RefAtom({
   //
   // A commit takes its own pill and reads the resolution itself. `actionable`
   // is the state where this row's wrapper opens the commit's own card, so that
-  // is the one that earns the pointer cursor; `inert` is a sha this repository does not
-  // have, and the pill answers it by keeping its shape and dashing its border
+  // is the one that earns the pointer cursor; `inert` is a sha no project here
+  // has, and the pill answers it by keeping its shape and dashing its border
   // rather than degrading to a bare label — a reader still needs to know what
   // kind of thing failed to resolve. `pending` is neither: a probe in flight
   // is not a failure, and a mark that flashed dashed on the way to resolving
@@ -526,6 +532,16 @@ function RefAtom({
     chipRef.kind === "commit" ? (
       <TugCommitAtom
         sha={chipRef.target}
+        project={
+          resolution.state === "actionable" && resolution.payload.kind === "commit-sha"
+            ? resolution.payload.project
+            : undefined
+        }
+        root={
+          resolution.state === "actionable" && resolution.payload.kind === "commit-sha"
+            ? resolution.payload.root
+            : undefined
+        }
         interactive={resolution.state === "actionable"}
         missing={resolution.state === "inert"}
       />
@@ -572,6 +588,9 @@ function useOverviewAnnotation(root: OverviewRefRoot | null): AnnotationContext 
   return useAnnotationContextFor({
     projectDir,
     workspaceKey: root?.workspaceKey ?? null,
+    // Null, as the post's refs ask: one post's prose and its refs must not
+    // read one hash two ways.
+    sessionId: null,
     // Relative paths in the prose are relative to the narrated session's
     // project, the same root its refs were spelled under.
     cwd: projectDir,
@@ -2571,6 +2590,7 @@ function OverviewComposer({
         label: a.label,
         value: a.value,
         id: a.id,
+        ...commitRefField(a.commit),
       })),
       timestamp: Date.now(),
     });

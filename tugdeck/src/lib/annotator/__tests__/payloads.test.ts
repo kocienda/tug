@@ -77,6 +77,13 @@ describe("payload ↔ dataset round trip", () => {
     ).toEqual({ kind: "file-path", path: "/a.ts", line: 3 });
   });
 
+  test("a commit of another project keeps the project's name, and one's own claims none", () => {
+    const own = { kind: "commit-sha", sha: "b089d34a8", root: "/repo", paths: ["a.ts"] } as const;
+    const foreign = { ...own, paths: ["a.ts"], root: "/work/arthur", project: "arthur" };
+    expect(payloadFromDataset("commit-sha", datasetForPayload(foreign))).toEqual(foreign);
+    expect("commitProject" in datasetForPayload({ ...own, paths: ["a.ts"] })).toBe(false);
+  });
+
   test("the dataset carries only the keys its kind needs", () => {
     expect(datasetForPayload({ kind: "url", url: "https://x.y" })).toEqual({
       url: "https://x.y",

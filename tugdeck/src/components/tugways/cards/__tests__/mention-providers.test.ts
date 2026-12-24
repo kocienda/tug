@@ -176,6 +176,7 @@ describe("the commit provider", () => {
           type: COMMIT_ATOM_TYPE,
           label: "commit:85d5b388",
           value: NEW.sha,
+          commit: { projectDir: "/u/src/tug" },
         },
       },
       {
@@ -186,6 +187,7 @@ describe("the commit provider", () => {
           type: COMMIT_ATOM_TYPE,
           label: "commit:b0ab1b0d",
           value: OLD.sha,
+          commit: { projectDir: "/u/src/tug" },
         },
       },
     ]);

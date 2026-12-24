@@ -58,6 +58,9 @@ describe("footLine", () => {
     expect(footLine({ payload: { kind: "commit-sha", sha: "63de5762a9c1", root: "/repo", paths: [] } }, null)).toBe(
       "Open commit:63de5762",
     );
+    expect(
+      footLine({ payload: { kind: "commit-sha", sha: "63de5762a9c1", root: "/work/arthur", paths: [], project: "arthur" } }, null),
+    ).toBe("Open commit:arthur/63de5762");
     expect(footLine({ payload: { kind: "arc", name: "x", root: "/repo", joinSha: "302d43b5d1" } }, null)).toBe(
       "Open the join commit",
     );

@@ -126,7 +126,7 @@ function SessionRow({ record }: { record: ReportSession }): React.ReactElement {
 }
 
 /** An arc: its atom, then what the log holds of it. */
-function ArcRow({ record }: { record: ReportArc }): React.ReactElement {
+function ArcRow({ record, projectDir }: { record: ReportArc; projectDir: string }): React.ReactElement {
   const started = stamp(record.startedAtMs);
   const ended = stamp(record.endedAtMs);
   return (
@@ -135,7 +135,7 @@ function ArcRow({ record }: { record: ReportArc }): React.ReactElement {
       <span className="tugx-chart-report-fact" data-fate={record.fate}>
         {record.fate}
       </span>
-      {record.fate === "joined" && record.joinSha !== null ? <TugCommitAtom sha={record.joinSha} /> : null}
+      {record.fate === "joined" && record.joinSha !== null ? <TugCommitAtom sha={record.joinSha} root={projectDir} /> : null}
       {started !== "" ? <span className="tugx-chart-report-fact">started {started}</span> : null}
       {ended !== "" ? <span className="tugx-chart-report-fact">ended {ended}</span> : null}
       {record.stepCommits > 0 ? (
@@ -277,7 +277,7 @@ function runOutcome(status: string): "good" | "bad" | "neutral" {
 }
 
 /** One recorded run of a test file: how it went, when, and on what commit. */
-function RunRow({ record }: { record: ReportRun }): React.ReactElement {
+function RunRow({ record, projectDir }: { record: ReportRun; projectDir: string }): React.ReactElement {
   const ended = stamp(record.endedAtMs);
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-run">
@@ -293,7 +293,7 @@ function RunRow({ record }: { record: ReportRun }): React.ReactElement {
         </span>
       ) : null}
       {record.commit !== undefined ? (
-        <TugCommitAtom sha={record.commit.sha} />
+        <TugCommitAtom sha={record.commit.sha} root={projectDir} />
       ) : record.headSha !== "" ? (
         <span className="tugx-chart-report-fact">{record.headSha}</span>
       ) : null}
@@ -302,7 +302,7 @@ function RunRow({ record }: { record: ReportRun }): React.ReactElement {
 }
 
 /** One stage or step of an arc: its bounds, and the session or commit it links. */
-function SpanRow({ row, record }: { row: ReportRow; record: ReportSpan }): React.ReactElement {
+function SpanRow({ row, record, projectDir }: { row: ReportRow; record: ReportSpan; projectDir: string }): React.ReactElement {
   const started = stamp(record.startMs);
   const ended = stamp(record.endMs);
   const duration =
@@ -318,7 +318,7 @@ function SpanRow({ row, record }: { row: ReportRow; record: ReportSpan }): React
       {row.session !== undefined ? (
         <SessionCitation citedId={row.session.id} recordedTag={row.session.callsign} />
       ) : row.commit !== undefined ? (
-        <TugCommitAtom sha={row.commit.sha} />
+        <TugCommitAtom sha={row.commit.sha} root={projectDir} />
       ) : row.ref !== null ? (
         <span className="tugx-chart-report-fact">{refLabel(row.ref)}</span>
       ) : null}
@@ -334,7 +334,7 @@ function ReportRowMain({ row, descriptor }: { row: ReportRow; descriptor: Report
     return <CommitRow commit={row.commit} projectDir={projectDir} metaFields={META_FIELDS} />;
   }
   if (row.kind === "session" && row.session !== undefined) return <SessionRow record={row.session} />;
-  if (row.kind === "arc" && row.arc !== undefined) return <ArcRow record={row.arc} />;
+  if (row.kind === "arc" && row.arc !== undefined) return <ArcRow record={row.arc} projectDir={projectDir} />;
   if ((row.kind === "file" || row.kind === "dir") && row.path !== undefined) {
     return <PathRow row={row} record={row.path} descriptor={descriptor} />;
   }
@@ -342,8 +342,8 @@ function ReportRowMain({ row, descriptor }: { row: ReportRow; descriptor: Report
   if (row.kind === "url" && row.url !== undefined && row.ref !== null) {
     return <UrlRow url={refValueOf(row.ref)} record={row.url} />;
   }
-  if (row.kind === "run" && row.run !== undefined) return <RunRow record={row.run} />;
-  if (row.kind === "span" && row.span !== undefined) return <SpanRow row={row} record={row.span} />;
+  if (row.kind === "run" && row.run !== undefined) return <RunRow record={row.run} projectDir={projectDir} />;
+  if (row.kind === "span" && row.span !== undefined) return <SpanRow row={row} record={row.span} projectDir={projectDir} />;
   return <span className="tugx-chart-report-plain">{row.ref === null ? "" : refLabel(row.ref)}</span>;
 }
 

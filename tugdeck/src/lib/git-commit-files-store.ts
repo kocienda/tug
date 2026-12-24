@@ -47,7 +47,15 @@ export interface GitCommitFile {
 export interface GitCommitFilesPayload {
   request_id: string;
   workspace_key: string;
+  /** The sha as the query spelled it. */
   sha: string;
+  /** The commit's full sha; empty when `sha` names no commit. */
+  full_sha: string;
+  /**
+   * The directory the commit was read in: the query's own `root`, or another
+   * project's checkout when the query asked for one. Empty with no commit.
+   */
+  root: string;
   /** True when the project dir is not inside a git working tree. */
   no_repo: boolean;
   /** The commit's subject line; empty when the sha resolved to nothing. */
@@ -104,6 +112,8 @@ export function parseGitCommitFilesPayload(
     request_id: p.request_id,
     workspace_key: typeof p.workspace_key === "string" ? p.workspace_key : "",
     sha: typeof p.sha === "string" ? p.sha : "",
+    full_sha: typeof p.full_sha === "string" ? p.full_sha : "",
+    root: typeof p.root === "string" ? p.root : "",
     no_repo: p.no_repo === true,
     subject: typeof p.subject === "string" ? p.subject : "",
     body: typeof p.body === "string" ? p.body : "",

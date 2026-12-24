@@ -146,6 +146,7 @@ export function CommitMetaCell({
  */
 export function CommitIdentityLine({
   sha,
+  root,
   subject,
   author,
   dateIso,
@@ -158,6 +159,8 @@ export function CommitIdentityLine({
   className,
 }: {
   sha: string;
+  /** The repository the commit belongs to, for the pill's identity. */
+  root?: string;
   subject: string;
   /**
    * What the hover adds to the words on the line. The line shows an
@@ -212,6 +215,7 @@ export function CommitIdentityLine({
       >
         <TugCommitShaText
           sha={sha}
+          root={root}
           content={shaContent}
           menu={shaMenu}
           onPress={onShaPress}

@@ -619,6 +619,7 @@ export function CycleArcOpen({
               <span className="cycle-arc-joined" data-slot="cycle-arc-joined">
                 <TugCommitShaText
                   sha={entry.joinedAs}
+                  root={entry.arcProject ?? read.projectDir}
                   onPress={() =>
                     requestCommitCard({ root: entry.arcProject ?? read.projectDir, sha: entry.joinedAs as string })
                   }

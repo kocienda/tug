@@ -58,6 +58,12 @@ export interface CommitTipFacts {
   date?: string;
   /** The files it touched, when the surface knows them. */
   files?: readonly CommitFileShape[];
+  /**
+   * The directory of the project it belongs to, for a commit of another
+   * project than the surface's own. The label names that project and two
+   * projects can share a name, so the hover says which one it is.
+   */
+  projectDir?: string;
 }
 
 /**
@@ -84,6 +90,9 @@ export function commitTip(facts: CommitTipFacts): React.ReactNode {
       </span>
       {attribution.length > 0 ? (
         <span className="tugx-tip-meta">{attribution.join(" · ")}</span>
+      ) : null}
+      {facts.projectDir !== undefined ? (
+        <span className="tugx-tip-mono">{facts.projectDir}</span>
       ) : null}
       <span className="tugx-tip-mono">{facts.sha}</span>
       {files.length > 0 ? (

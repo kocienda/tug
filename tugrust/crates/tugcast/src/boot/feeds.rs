@@ -355,7 +355,7 @@ pub(crate) fn feeds(
     });
 
     // Adapter: router sends each GIT_DIFF_QUERY frame with its sender's id ([#step-10a]). Parse
-    // `{root, requestId}`, resolve the workspace the diff belongs to (the
+    // `{root, requestId}`, resolve the workspace a working-tree diff belongs to (the
     // card's project dir — the Z4B chip's dir — falling back to bootstrap
     // exactly like the FILETREE adapter), then run a single `git diff HEAD`
     // there and publish the `GitDiffSnapshot` on GIT_DIFF to the page that
@@ -403,7 +403,17 @@ pub(crate) fn feeds(
                 }
             };
             let root_pb = raw.root.map(PathBuf::from);
-            let entry = gd_registry.resolve_diff_target(root_pb.as_deref(), &gd_bootstrap);
+            // A commit is read in the repository that holds it, open or not;
+            // the other flavors read a workspace's working tree.
+            let (project_dir, workspace_key) = if raw.sha.is_some() {
+                WorkspaceRegistry::repository_target(root_pb, &gd_bootstrap)
+            } else {
+                let entry = gd_registry.resolve_diff_target(root_pb.as_deref(), &gd_bootstrap);
+                (
+                    entry.project_dir.clone(),
+                    entry.workspace_key.as_ref().to_string(),
+                )
+            };
             let request_id = raw.request_id.unwrap_or_default();
             let paths = raw.paths.unwrap_or_default();
             let branch = raw.branch;
@@ -417,9 +427,9 @@ pub(crate) fn feeds(
                 // (today's `git diff HEAD`, whole tree or pathspec-scoped).
                 let snapshot = if let Some(sha) = sha {
                     crate::feeds::git::build_commit_diff_snapshot(
-                        &entry.project_dir,
+                        &project_dir,
                         request_id,
-                        entry.workspace_key.as_ref(),
+                        &workspace_key,
                         &sha,
                         &paths,
                     )
@@ -428,9 +438,9 @@ pub(crate) fn feeds(
                     match branch {
                         Some(branch) => {
                             crate::feeds::git::build_arc_diff_snapshot(
-                                &entry.project_dir,
+                                &project_dir,
                                 request_id,
-                                entry.workspace_key.as_ref(),
+                                &workspace_key,
                                 worktree.as_deref().unwrap_or_default(),
                                 base.as_deref().unwrap_or("main"),
                                 &branch,
@@ -440,9 +450,9 @@ pub(crate) fn feeds(
                         }
                         None => {
                             crate::feeds::git::build_git_diff_snapshot(
-                                &entry.project_dir,
+                                &project_dir,
                                 request_id,
-                                entry.workspace_key.as_ref(),
+                                &workspace_key,
                                 &paths,
                             )
                             .await
@@ -508,22 +518,8 @@ pub(crate) fn feeds(
                 }
             };
             let root_pb = raw.root.map(PathBuf::from);
-            let (project_dir, workspace_key) = match root_pb {
-                Some(root) if root.is_dir() => {
-                    // Canonical identity through the one gateway ([canonical-path
-                    // -identity]) — the same key a registered workspace and its
-                    // git watch carry, so a later GIT_HEAD correlates, and never a
-                    // second ad-hoc canonicalization that could drift from it.
-                    let key = crate::path_resolver::CanonicalPath::from_raw(&root)
-                        .as_str()
-                        .to_string();
-                    (root, key)
-                }
-                _ => (
-                    gl_bootstrap.project_dir.clone(),
-                    gl_bootstrap.workspace_key.as_ref().to_string(),
-                ),
-            };
+            let (project_dir, workspace_key) =
+                WorkspaceRegistry::repository_target(root_pb, &gl_bootstrap);
             let request_id = raw.request_id.unwrap_or_default();
             let offset = raw.offset.unwrap_or(0);
             // The ceiling is a page size, not a history depth — a client walks
@@ -560,8 +556,9 @@ pub(crate) fn feeds(
         }
     });
 
-    // Adapter: router sends each GIT_COMMIT_FILES_QUERY frame with its sender's id. Parse `{root,
-    // requestId, sha}`, then run `git show --numstat/--name-status` there and
+    // Adapter: router sends each GIT_COMMIT_FILES_QUERY frame with its sender's id. Parse the
+    // `CommitFilesQuery`, then run `git show` in its root, or in whichever
+    // other project holds the commit when the query asks for that, and
     // publish the `GitCommitFilesSnapshot` on GIT_COMMIT_FILES to the page
     // that asked. Each request runs in its own task; within the page,
     // correlation is by `request_id`. Root resolution
@@ -571,17 +568,15 @@ pub(crate) fn feeds(
     let (gcf_input_tx, mut gcf_input_rx) = mpsc::channel::<ClientFrame>(16);
     let gcf_bootstrap = Arc::clone(&bootstrap);
     let gcf_response_tx_loop = gcf_response_tx.clone();
+    let commit_search = Arc::new(crate::feeds::git::commit_search::CommitSearch::new(
+        tugcore::instance::changes_db_path(),
+        tugcore::instance::session_index_db_path(),
+    ));
     tokio::spawn(async move {
-        #[derive(serde::Deserialize)]
-        struct RawCommitFilesQuery {
-            root: Option<String>,
-            #[serde(rename = "requestId")]
-            request_id: Option<String>,
-            sha: Option<String>,
-        }
+        use crate::feeds::git::{CommitFilesQuery, Elsewhere, build_commit_files_snapshot};
         while let Some(ClientFrame { client_id, frame }) = gcf_input_rx.recv().await {
-            let raw = match serde_json::from_slice::<RawCommitFilesQuery>(&frame.payload) {
-                Ok(raw) => raw,
+            let query = match serde_json::from_slice::<CommitFilesQuery>(&frame.payload) {
+                Ok(query) => query,
                 Err(e) => {
                     warn!(
                         error = %e,
@@ -591,28 +586,22 @@ pub(crate) fn feeds(
                     continue;
                 }
             };
-            let root_pb = raw.root.map(PathBuf::from);
-            let (project_dir, workspace_key) = match root_pb {
-                Some(root) if root.is_dir() => {
-                    let key = crate::path_resolver::CanonicalPath::from_raw(&root)
-                        .as_str()
-                        .to_string();
-                    (root, key)
-                }
-                _ => (
-                    gcf_bootstrap.project_dir.clone(),
-                    gcf_bootstrap.workspace_key.as_ref().to_string(),
-                ),
-            };
-            let request_id = raw.request_id.unwrap_or_default();
-            let sha = raw.sha.unwrap_or_default();
+            let root_pb = query.root.map(PathBuf::from);
+            let (project_dir, workspace_key) =
+                WorkspaceRegistry::repository_target(root_pb, &gcf_bootstrap);
             let response_tx = gcf_response_tx_loop.clone();
+            let search = Arc::clone(&commit_search);
             tokio::spawn(async move {
-                let snapshot = crate::feeds::git::build_commit_files_snapshot(
+                let elsewhere = query.elsewhere.then(|| Elsewhere {
+                    search: &search,
+                    session: query.session.as_deref(),
+                });
+                let snapshot = build_commit_files_snapshot(
                     &project_dir,
-                    request_id,
+                    query.request_id,
                     &workspace_key,
-                    &sha,
+                    &query.sha,
+                    elsewhere,
                 )
                 .await;
                 match serde_json::to_vec(&snapshot) {

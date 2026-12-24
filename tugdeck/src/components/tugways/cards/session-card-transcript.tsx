@@ -3553,6 +3553,15 @@ export const SessionTranscriptHost = forwardRef<
     const { query, options } = findSnap;
     const { matches, activeIndex } = engineSnap;
     if (matches.length === 0 || query === "") {
+      // The raw text can hold no match where the rendered row does: a commit
+      // reads as its label, and nobody wrote the label. So the mounted rows
+      // are compared before the answer is taken as none, and a heal that
+      // finds one publishes it, which brings this effect back with the
+      // gesture still unanswered.
+      if (query !== "" && engineSnap.query === query) {
+        highlighter.paint(buildPaintInput());
+        if (findEngine.getSnapshot().matches.length > 0) return;
+      }
       findPrevActiveRef.current = null;
       findRevealedNavRef.current = findSnap.navSeq;
       // The reveal was an answer to a question that no longer has one.
@@ -3631,6 +3640,7 @@ export const SessionTranscriptHost = forwardRef<
   }, [
     findSnap,
     engineSnap,
+    findEngine,
     findTargets,
     startFindReveal,
     cardId,
@@ -3640,8 +3650,8 @@ export const SessionTranscriptHost = forwardRef<
 
   // Repaint when the list's mounted window turns over (hand-scroll, resize):
   // rows that mount as they enter the viewport get their matches painted, and
-  // rows that leave drop cleanly. The count is authoritative from the index and
-  // never changes here — only the paint follows the mounted set (Risk R01).
+  // rows that leave drop cleanly. The count is authoritative from the index, and
+  // moves here only when a row's rendered text corrects it.
   //
   // It is PAINT-ONLY, and that is the point: a live reveal is the list
   // view's, which fires `onRowMounted` on the same commit and asks the host
@@ -3660,11 +3670,12 @@ export const SessionTranscriptHost = forwardRef<
     const highlighter = findHighlighterRef.current;
     if (highlighter === null) return;
     const { query } = findSession.getSnapshot();
-    const { matches } = findEngine.getSnapshot();
-    if (matches.length === 0 || query === "") {
+    if (query === "") {
       highlighter.clear();
       return;
     }
+    // With no match yet this only compares the rows that just mounted, whose
+    // rendered text may hold one the raw text does not.
     highlighter.paint(buildPaintInput());
   }, [findSession, findEngine, buildPaintInput]);
 

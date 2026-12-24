@@ -51,6 +51,7 @@ export function ReauditCommit({ sha, root }: { sha: string; root: string }): Rea
   return (
     <TugCommitShaText
       sha={sha}
+      root={root}
       onPress={() => requestCommitCard({ root, sha }, undefined, hostCardId)}
     />
   );

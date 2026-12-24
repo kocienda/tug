@@ -38,6 +38,16 @@ Cycle references in this message (read one with the command shown; do not guess 
 
 One line per distinct reference. An arc line names the checkout, the generation's start when it is known (`created`), and its fate: `live`, `joined <sha>`, or `discarded`. A sketch line names the checkout that holds it, the arc it belongs to when it has one, and how many versions it has. A cycle line names the cycle as a quoted string, the checkout that holds it, how many of its scoped entries have landed out of all of them, how many are still to brief when any are (work a brief promised and no brief has been written for, counted beside the rest and never in it), and whether it is `open`, `finished`, `shelved` or `closed`. A finished cycle has nothing left to run and is still on every surface, waiting for the user to move it to Completed; moving it is the user's act, so never run `tugtool cycle complete` unless the user asks. Run the command the line gives: it already carries the `--created` and `--project` the reference needs.
 
+A commit the user places arrives as its bare hash, `` `@<sha>` ``, and one of this session's own project needs nothing more. When a message carries commits of another project, a last block names the repository of each:
+
+```text
+<!-- tug:commit-refs -->
+Commits in this message that belong to another project than this session's (read one with the command shown):
+- @63de5762 — project /work/arthur — read: git -C /work/arthur show 63de5762
+```
+
+Read such a commit with the command its line gives. It is not in the repository you are working in, so a plain `git show` there does not find it.
+
 The blocks are plumbing: they are addressed to you, the user does not see them, and there is no reason to quote them back. When you name an arc in your own prose, write its bare name in backticks; a sketch or a cycle, its id.
 
 ## The verdicts

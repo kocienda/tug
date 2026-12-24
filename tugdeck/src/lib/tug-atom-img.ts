@@ -26,6 +26,7 @@ import { getTokenValue } from "@/theme-tokens";
 import { applyAtomIdentityAttrs } from "@/lib/atom-identity-attrs";
 import type {
   AtomArcRef,
+  AtomCommitRef,
   AtomCycleRef,
   AtomSessionRef,
   AtomSketchRef,
@@ -147,6 +148,8 @@ export interface AtomSegment {
   sketch?: AtomSketchRef;
   /** For a cycle atom: the checkout its cycle belongs to. */
   cycle?: AtomCycleRef;
+  /** For a commit atom: the repository its commit belongs to. */
+  commit?: AtomCommitRef;
 }
 
 /** Label display mode for file paths. */
@@ -199,6 +202,8 @@ export interface AtomImgOptions {
   sketch?: AtomSketchRef;
   /** For a cycle atom: written onto the `<img>` as `data-atom-cycle-*`. */
   cycle?: AtomCycleRef;
+  /** For a commit atom: written onto the `<img>` as `data-atom-commit-*`. */
+  commit?: AtomCommitRef;
   /**
    * Which face to bake, and the value the `<img>` records in
    * `data-chip-variant`. Defaults to `"default"`. The widget passes
@@ -1301,6 +1306,7 @@ export function createAtomImgElement(
     ...(options?.arc !== undefined ? { arc: options.arc } : {}),
     ...(options?.sketch !== undefined ? { sketch: options.sketch } : {}),
     ...(options?.cycle !== undefined ? { cycle: options.cycle } : {}),
+    ...(options?.commit !== undefined ? { commit: options.commit } : {}),
   });
   img.title = value;
   // [L06] — the face is DOM, not state. Written always, including the

@@ -381,6 +381,48 @@ pub fn all_entries(path: &Path) -> Vec<IndexEntry> {
     query(path, &sql, &[])
 }
 
+/// Every project directory a session has been opened on, the one used most
+/// recently first, spelled as the recording ledger held it. Whether each is
+/// still on disk is the caller's to ask.
+pub fn project_dirs(path: &Path) -> Vec<String> {
+    strings(
+        path,
+        "SELECT project_dir FROM session_index WHERE project_dir <> '' \
+         GROUP BY project_dir ORDER BY MAX(updated_at_ms) DESC, project_dir",
+        &[],
+    )
+}
+
+/// Every segment of the line of work `session_id` belongs to, itself always
+/// among them: a session the index does not know, or one on no line, is a line
+/// of one.
+pub fn line_segments(path: &Path, session_id: &str) -> Vec<String> {
+    let mut segments = strings(
+        path,
+        "SELECT session_id FROM session_index WHERE line_id <> '' AND line_id = \
+         (SELECT line_id FROM session_index WHERE session_id = ?1) ORDER BY session_id",
+        &[&session_id],
+    );
+    if !segments.iter().any(|segment| segment == session_id) {
+        segments.push(session_id.to_owned());
+    }
+    segments
+}
+
+/// The first column of every row `sql` selects, empty when the index cannot
+/// be read.
+fn strings(path: &Path, sql: &str, args: &[&dyn rusqlite::ToSql]) -> Vec<String> {
+    let Some(conn) = open_reader(path) else {
+        return Vec::new();
+    };
+    let Ok(mut stmt) = conn.prepare(sql) else {
+        return Vec::new();
+    };
+    stmt.query_map(args, |row| row.get(0))
+        .map(|rows| rows.filter_map(Result::ok).collect())
+        .unwrap_or_default()
+}
+
 /// Where the machine-wide record begins: the oldest segment's `created_at_ms`
 /// and the row count, read through the same read-only open every other
 /// reader takes. `None` is an index that cannot be read — no file yet, or a
@@ -485,6 +527,43 @@ mod tests {
         assert_eq!(found[0].project_leaf, "eucit");
         assert_eq!(found[0].callsign.as_deref(), Some("curly-apple"));
         assert_eq!(found[0].instance, "debug-a");
+    }
+
+    #[test]
+    fn project_dirs_are_named_once_the_most_recent_first() {
+        let (_dir, path) = on_disk();
+        assert!(project_dirs(&path).is_empty(), "no file is no projects");
+        let index = SessionIndex::open(&path).unwrap();
+        for (uuid, dir, at) in [
+            ("aaaa1111", "/u/src/eucit", 1),
+            ("bbbb2222", "/u/src/tug", 2),
+            ("cccc3333", "/u/src/eucit", 3),
+        ] {
+            let mut row = entry(uuid, "curly-apple", dir);
+            row.updated_at_ms = at;
+            index.upsert(&row).unwrap();
+        }
+        assert_eq!(project_dirs(&path), ["/u/src/eucit", "/u/src/tug"]);
+    }
+
+    #[test]
+    fn a_line_is_its_segments_and_an_unknown_session_is_a_line_of_one() {
+        let (_dir, path) = on_disk();
+        let index = SessionIndex::open(&path).unwrap();
+        for (uuid, line) in [
+            ("aaaa1111", "line-1"),
+            ("bbbb2222", "line-1"),
+            ("cccc3333", "line-2"),
+            ("dddd4444", ""),
+            ("eeee5555", ""),
+        ] {
+            let mut row = entry(uuid, "curly-apple", "/u/src/tug");
+            row.line_id = line.into();
+            index.upsert(&row).unwrap();
+        }
+        assert_eq!(line_segments(&path, "bbbb2222"), ["aaaa1111", "bbbb2222"]);
+        assert_eq!(line_segments(&path, "dddd4444"), ["dddd4444"]);
+        assert_eq!(line_segments(&path, "ffff6666"), ["ffff6666"]);
     }
 
     #[test]

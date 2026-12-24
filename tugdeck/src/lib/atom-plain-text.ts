@@ -22,7 +22,9 @@
  *  - **commit** → `commit:<8>`. Its value is a bare sha, which names nothing a
  *    reader outside Tug can place, and `commit:<8>` is what every commit
  *    surface already draws — so what the eye read and what the clipboard
- *    carries are one string. [D174] and `tuglaws/entity-presentation.md`.
+ *    carries are one string. A commit of another project is drawn, and so
+ *    written, `commit:<project>/<8>`. [D174] and
+ *    `tuglaws/entity-presentation.md`.
  *  - **session** → its identity line. See the caveat below.
  *  - **arc** → `arc:<name>`, the spelling the prose scanner reads; **sketch** →
  *    `sketch:<id>`, its own label.
@@ -60,7 +62,7 @@
  */
 
 import { chipDisplayLabel, COMMIT_ATOM_TYPE } from "./command-atom";
-import { commitAtomLabel } from "./commit-format";
+import { commitAtomLabel, projectOfCommitLabel } from "./commit-format";
 import { isSessionAtomType } from "./session-atom-shape";
 import {
   arcAtomName,
@@ -88,7 +90,11 @@ export function atomPlainText(atom: AtomPlainTextInput): string {
   // From the VALUE rather than from the label: the label is whatever drew the
   // chip, and a commit's spelling is derived from its sha wherever it came
   // from — which is the same rule `TugCommitAtom` renders under.
-  if (type === COMMIT_ATOM_TYPE) return commitAtomLabel(value);
+  // What the label alone knows is the project of a commit from another one,
+  // so that much is taken from it.
+  if (type === COMMIT_ATOM_TYPE) {
+    return commitAtomLabel(value, projectOfCommitLabel(label, value));
+  }
   // The identity line, which is all the segment holds. The citation belongs to
   // `atomPlainTextFor`, above the substrate, where the session id is.
   if (isSessionAtomType(type)) return value;

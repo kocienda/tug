@@ -19,6 +19,8 @@
  * @module lib/commit-format
  */
 
+import { projectLeafOf } from "./record-atom-shape";
+
 /**
  * A changed file, as any surface knows it. Structural on purpose — the
  * commit-files store, the receipt parser, and the annotator's facts all
@@ -39,7 +41,9 @@ export interface CommitFileShape {
 export const COMMIT_LABEL_LENGTH = 8;
 
 /**
- * The label a commit atom carries — `commit:<8ch>`.
+ * The label a commit atom carries — `commit:<8ch>`, or
+ * `commit:<project>/<8ch>` for a commit of another project than the surface's
+ * own, whose hash would otherwise be read as one of this repository's.
  *
  * The whole app's one spelling for naming a commit: what the pill prints, what
  * `Copy Short Hash` writes, and what an atom copy's `text/plain` flavor
@@ -50,9 +54,49 @@ export const COMMIT_LABEL_LENGTH = 8;
  * It lives here beside {@link COMMIT_LABEL_LENGTH} rather than in a component,
  * because the clipboard paths and the annotator's atom vocabulary both need it
  * and neither may import a `components/` module.
+ *
+ * A slash parts the two because `<project>:<8 hex>` is how a session is
+ * written.
  */
-export function commitAtomLabel(sha: string): string {
-  return `commit:${sha.slice(0, COMMIT_LABEL_LENGTH)}`;
+export function commitAtomLabel(sha: string, project?: string): string {
+  const hash = sha.slice(0, COMMIT_LABEL_LENGTH);
+  return project === undefined ? `commit:${hash}` : `commit:${project}/${hash}`;
+}
+
+/**
+ * The project a label written by {@link commitAtomLabel} for `sha` names, or
+ * `undefined` when it names none, or was not written by it.
+ */
+export function projectOfCommitLabel(label: string, sha: string): string | undefined {
+  const lead = "commit:";
+  const tail = `/${sha.slice(0, COMMIT_LABEL_LENGTH)}`;
+  if (!label.startsWith(lead) || !label.endsWith(tail)) return undefined;
+  const project = label.slice(lead.length, -tail.length);
+  return project === "" ? undefined : project;
+}
+
+/**
+ * The project a commit atom's label names on a surface whose project is
+ * `projectDir`, or `undefined` for a commit of that project.
+ *
+ * It is decided where the atom is read, because an atom travels: a commit
+ * copied in its own project is another project's once it is pasted in a card
+ * elsewhere, and the reverse. The two directories' own names are what is
+ * compared, since one directory can be spelled two ways and both end in the
+ * same name; where the names agree and the paths do not, the label the atom
+ * was made with is the better witness, and is kept. An atom with no recorded
+ * root has only that label.
+ */
+export function projectOfCommitAtom(
+  atom: { value: string; label?: string; commit?: { projectDir: string } },
+  projectDir: string | null,
+): string | undefined {
+  const labelled = atom.label === undefined ? undefined : projectOfCommitLabel(atom.label, atom.value);
+  const root = atom.commit?.projectDir ?? "";
+  if (root === "" || projectDir === null) return labelled;
+  if (root === projectDir) return undefined;
+  const leaf = projectLeafOf(root);
+  return leaf === projectLeafOf(projectDir) ? labelled : leaf;
 }
 
 /** How many files a hover lists before it starts counting instead. */

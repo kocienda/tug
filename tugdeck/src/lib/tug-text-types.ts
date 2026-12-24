@@ -11,6 +11,7 @@
  * TugTextEditingState}, used by the [L23] state-preservation pipeline).
  */
 
+import type { AtomCommitRef } from "./atom-identity-attrs";
 import type { AtomSegment } from "./tug-atom-img";
 
 export type { AtomSegment };
@@ -143,6 +144,9 @@ export interface TugSubstrateAtom {
   label: string;
   value: string;
   id?: string;
+  /** The repository a commit atom recorded, without which it would be read in
+   *  the project of whichever card it is restored to. */
+  commit?: AtomCommitRef;
 }
 
 /**

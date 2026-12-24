@@ -181,6 +181,7 @@ export function useAnnotationContext(
   return useAnnotationContextFor({
     projectDir: binding?.projectDir ?? null,
     workspaceKey: binding?.workspaceKey ?? null,
+    sessionId: binding?.tugSessionId ?? null,
     cwd,
     isKnownSlashCommand,
     withAtomRoots: true,

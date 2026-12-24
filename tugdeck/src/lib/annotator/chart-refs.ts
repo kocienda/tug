@@ -7,7 +7,7 @@
  * `data-tugx-ref`: an atom in a Table view cell, and (later) a mark's hit
  * path. Nothing about a ref is trusted for being written. Whether it becomes
  * a link is decided here, by the same resolvers prose goes through, so a
- * chart can name a file that is gone, a commit from another repository, or a
+ * chart can name a file that is gone, a commit no project here holds, or a
  * session nobody has, and the reader sees it as written and claimed neither
  * way.
  *
@@ -25,11 +25,17 @@
  */
 
 import { refKindOf, refLabel, refValueOf } from "@/lib/chart/chart-table-refs";
+import { commitAtomLabel } from "@/lib/commit-format";
 import { splitSessionPair } from "@/lib/session-atom-shape";
 
 import { clearAnnotation, stampAnnotation } from "./annotation-element";
 import { detectPathReference, type PathReference } from "./detect-path-reference";
-import { classifyInlineCode, payloadForReference, type AnnotationPayload } from "./payloads";
+import {
+  classifyInlineCode,
+  payloadForConfirmedCommit,
+  payloadForReference,
+  type AnnotationPayload,
+} from "./payloads";
 import { ANNOTATION_CLASS, type AnnotationContext } from "./types";
 import { hasUrlScheme } from "./url-grammar";
 import { NO_SCAN_ATTRIBUTE } from "./wrap-matches";
@@ -163,7 +169,7 @@ export function payloadForRef(ref: string, context: AnnotationContext): Annotati
       const root = context.commitRoot;
       if (root === null) return null;
       const verdict = context.resolveCommit(value);
-      if (verdict.state === "confirmed") return { kind: "commit-sha", sha: value, root, paths: verdict.paths };
+      if (verdict.state === "confirmed") return payloadForConfirmedCommit(value, verdict, root);
       return verdict.state === "missing" ? null : "pending";
     }
     case "file":
@@ -256,7 +262,7 @@ export function refActionLabel(payload: AnnotationPayload, sessionAct: SessionAc
     case "directory":
       return `Show ${basename(payload.path)} in Finder`;
     case "commit-sha":
-      return `Open commit:${payload.sha.slice(0, 8)}`;
+      return `Open ${commitAtomLabel(payload.sha, payload.project)}`;
     case "session":
       return sessionAct === "raise" ? "Go to session" : sessionAct === "resume" ? "Resume session" : "Session not open here";
     case "arc":

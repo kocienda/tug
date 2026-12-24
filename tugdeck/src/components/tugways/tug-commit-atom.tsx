@@ -80,6 +80,20 @@ export interface TugCommitAtomProps
   /** The commit's sha. Abbreviated to {@link COMMIT_LABEL_LENGTH} for display. */
   sha: string;
   /**
+   * The name of the project the commit belongs to, for a commit that is not
+   * of the surface's own. It stands between the word and the hash, and stays
+   * when the word yields: a hash of another repository is the one a reader
+   * would go looking for in this one.
+   */
+  project?: string;
+  /**
+   * The repository the commit belongs to, published with the pill's identity
+   * so a copy across it still names the commit in another project's card.
+   * Omitted on a mount that does not know it, whose copy is then read in the
+   * project of the card it lands in.
+   */
+  root?: string;
+  /**
    * The hash run's content, when the surface paints those characters itself
    * rather than merely printing them — a History filter's `<mark>`s over the
    * ones it matched.
@@ -145,6 +159,8 @@ export const TugCommitAtom = React.forwardRef<
 >(function TugCommitAtom(
   {
     sha,
+    project,
+    root,
     labelContent,
     interactive = false,
     missing = false,
@@ -175,8 +191,9 @@ export const TugCommitAtom = React.forwardRef<
       // flag's business, and what it IS does not change with it.
       {...atomIdentityAttrs({
         type: COMMIT_ATOM_TYPE,
-        label: commitAtomLabel(sha),
+        label: commitAtomLabel(sha, project),
         value: sha,
+        ...(root !== undefined ? { commit: { projectDir: root } } : {}),
       })}
       // No register vars: the borrowed skin reads them as its stylesheet's
       // fallbacks, and a pill that published them on itself would overrule the
@@ -187,6 +204,12 @@ export const TugCommitAtom = React.forwardRef<
       <span className="tug-commit-atom-label">
         {word ? (
           <span className="tug-commit-atom-word">{COMMIT_LABEL_WORD}</span>
+        ) : null}
+        {project !== undefined ? (
+          <>
+            <span className="tug-commit-atom-project">{project}</span>
+            <span className="tug-commit-atom-slash">/</span>
+          </>
         ) : null}
         <span className="tug-commit-atom-hash">
           {labelContent ?? sha.slice(0, COMMIT_LABEL_LENGTH)}

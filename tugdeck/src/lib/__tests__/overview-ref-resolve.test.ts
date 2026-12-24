@@ -203,6 +203,9 @@ describe("resolveOverviewRef", () => {
           expect(root).toEqual(ROOT);
           expect(sha).toBe("957d2350b422");
           return {
+            sha: "957d2350b4220123456789abcdef0123456789ab",
+            root: root.projectDir,
+            elsewhere: false,
             state: "confirmed",
             paths: ["a.ts", "b.css"],
             facts: {
@@ -231,6 +234,27 @@ describe("resolveOverviewRef", () => {
     // the tip from them.
     expect(r.facts?.subject).toBe("fix the thing");
     expect(r.facts?.files).toHaveLength(2);
+  });
+
+  test("a commit found in another project is rooted there, not in the post's", () => {
+    const r = resolveOverviewRef(
+      commit("957d2350b422"),
+      ROOT,
+      resolvers({
+        lookupCommit: (): CommitVerdict => ({
+          state: "confirmed",
+          sha: "957d2350b4220123456789abcdef0123456789ab",
+          root: "/other",
+          elsewhere: true,
+          paths: ["a.ts"],
+          facts: { subject: "s", author: "a", date: "2026-08-12", files: [] },
+        }),
+      }),
+    );
+    expect(r).toMatchObject({
+      state: "actionable",
+      payload: { kind: "commit-sha", sha: "957d2350b422", root: "/other", project: "other" },
+    });
   });
 
   test("a sha git cannot show is inert with the repo named", () => {

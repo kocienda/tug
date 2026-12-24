@@ -65,6 +65,7 @@ import {
   withClipboardOrigins,
 } from "@/lib/clipboard-origin";
 import { atomPlainText } from "@/lib/atom-plain-text";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import {
   TUG_ATOMS_MIME,
   type TugAtomsClipboardAssetRange,
@@ -259,6 +260,7 @@ export function parseClipboardSidecar(
       ) {
         segment.cycle = { projectDir: cycle.projectDir };
       }
+      Object.assign(segment, commitRefField(seg.commit));
       const out_entry: TugAtomsClipboardEntry = {
         position: entry.position,
         segment,

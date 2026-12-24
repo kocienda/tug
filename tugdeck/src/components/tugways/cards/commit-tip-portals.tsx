@@ -79,7 +79,7 @@ import { commitTip } from "@/components/tugways/cards/entity-tips";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useSpanPortals } from "@/components/tugways/use-span-portals";
-import type { CommitFacts } from "@/lib/annotator/commit-resolution";
+import { namedProjectOf } from "@/lib/annotator/payloads";
 import type { AnnotationContext } from "@/lib/annotator/types";
 
 /**
@@ -143,6 +143,8 @@ interface CommitTipMount {
   host: HTMLElement;
   /** The sha as the payload recorded it — what the tip describes. */
   sha: string;
+  /** The repository the payload recorded, as this surface spells it. */
+  root: string | undefined;
   /**
    * The spelling the prose used. Preserved for re-scan under either mark, and
    * under `"mention"` it is also what goes back into the run.
@@ -217,7 +219,7 @@ export function useCommitTipPortals(
       // run goes back as characters, and a sha in backticks is then the same
       // kind of run as a path in backticks beside it.
       if (mark === "atom") markAtomCode(host);
-      return { host, sha, text, worded: wordedByProse(host) };
+      return { host, sha, root: host.dataset.root, text, worded: wordedByProse(host) };
     },
     render: (mount) => renderCommitTip(mount, resolveCommit, mark),
     // Indexed, because one post can cite the same sha twice — two hosts,
@@ -228,18 +230,18 @@ export function useCommitTipPortals(
 
 /** The node portalled into one commit host. */
 function renderCommitTip(
-  { sha, text, worded }: CommitTipMount,
+  { sha, root, text, worded }: CommitTipMount,
   resolveCommit: AnnotationContext["resolveCommit"] | undefined,
   mark: CommitMark,
 ): React.ReactNode {
   const verdict = resolveCommit?.(sha) ?? { state: "unknown" as const };
-  const facts: CommitFacts | null =
-    verdict.state === "confirmed" ? verdict.facts : null;
+  const commit = verdict.state === "confirmed" ? verdict : null;
   // The atom, not the prose spelling — the same pill, with the same
   // `commit:<8ch>` label, that a History row and a receipt header draw. The
   // as-written characters stay on the host attribute; what the reader sees
   // is one mark wherever a commit is named — except for the word, which the
-  // sentence takes back when it has already said it.
+  // sentence takes back when it has already said it. A commit of another
+  // project names that project either way: no sentence is trusted to have.
   //
   // Interactive only on a CONFIRMED commit, which is also the only case the
   // annotator stamps the payload the click reads. An unconfirmed run gets
@@ -252,9 +254,16 @@ function renderCommitTip(
     mark === "mention" ? (
       <span>{text}</span>
     ) : (
-      <TugCommitAtom sha={sha} interactive={facts !== null} word={!worded} />
+      <TugCommitAtom
+        sha={sha}
+        project={commit === null ? undefined : namedProjectOf(commit)}
+        root={root}
+        interactive={commit !== null}
+        word={!worded}
+      />
     );
-  if (facts === null) return run;
+  if (commit === null) return run;
+  const { facts } = commit;
   return (
     <TugTooltip
       variant="entity"
@@ -265,6 +274,7 @@ function renderCommitTip(
         author: facts.author,
         date: facts.date,
         files: facts.files,
+        projectDir: commit.elsewhere ? commit.root : undefined,
       })}
     >
       {run}

@@ -25,13 +25,15 @@ import {
   detectPathReference,
   type PathReference,
 } from "./detect-path-reference";
+import type { ConfirmedCommit } from "./commit-resolution";
 import type { PathVerdict } from "./path-resolution";
 import type { AnnotationKind } from "./types";
 import { isHelpDocName } from "@/lib/help-docs";
 import type { HelpCardSeed } from "@/lib/open-help-in-card";
 import { resolveAtomFilePath, type AtomPathRoots } from "@/lib/atom-file-path";
 import { COMMIT_ATOM_TYPE } from "@/lib/command-atom";
-import { ARC_ATOM_TYPE, CYCLE_ATOM_TYPE, arcAtomName } from "@/lib/record-atom-shape";
+import { projectOfCommitAtom } from "@/lib/commit-format";
+import { ARC_ATOM_TYPE, CYCLE_ATOM_TYPE, arcAtomName, projectLeafOf } from "@/lib/record-atom-shape";
 
 /** A URL in transcript ink. */
 export interface UrlPayload {
@@ -98,7 +100,7 @@ export interface ImagePayload {
   label: string;
 }
 
-/** A commit that exists in the card's repository. */
+/** A commit that exists, in the card's repository or in another project's. */
 export interface CommitShaPayload {
   kind: "commit-sha";
   /** The sha as written — short or full; git resolves either. */
@@ -107,6 +109,11 @@ export interface CommitShaPayload {
   root: string;
   /** The files the commit touched, which scope the diff a click opens. */
   paths: string[];
+  /**
+   * The name of the project the commit belongs to, when that is not the
+   * surface's own. Every label written from the payload carries it.
+   */
+  project?: string;
 }
 
 /**
@@ -185,6 +192,8 @@ export interface AtomLike {
   arc?: { projectDir: string };
   /** A cycle atom's checkout, the same way. */
   cycle?: { projectDir: string };
+  /** The repository a commit atom recorded, where it recorded one. */
+  commit?: { projectDir: string };
 }
 
 /**
@@ -226,11 +235,10 @@ function mentionPathOf(value: string, roots?: AtomPathRoots): string | null {
  * openable target, and guessing what a bare name is relative to is how a
  * link starts dead-ending.
  *
- * **A commit resolves the same way, through the same root.** Its value is the
- * sha and nothing else, so the repository the sha belongs to has to come from
- * somewhere — and that somewhere is `roots.projectDir`, the card's own project
- * directory, exactly the root a relative file value counts from. With no root
- * the answer is `null`, for the file arm's reason: a diff descriptor naming no
+ * **A commit is read in the repository its atom recorded**, and one that
+ * recorded none in `roots.projectDir`, the card's own project directory,
+ * exactly the root a relative file value counts from. With neither, the
+ * answer is `null`, for the file arm's reason: a diff descriptor naming no
  * repository opens nothing, and an atom that looked actionable and was not is
  * the failure this whole function exists to avoid.
  *
@@ -269,10 +277,22 @@ export function payloadForAtom(
   }
   if (type === "link" && value !== "") return { kind: "url", url: value };
   if (type === COMMIT_ATOM_TYPE && value !== "") {
-    const root = roots?.projectDir ?? null;
-    return root === null
-      ? null
-      : { kind: "commit-sha", sha: value, root, paths: [] };
+    const own = roots?.projectDir ?? null;
+    const recorded = atom.commit?.projectDir ?? "";
+    const root = recorded !== "" ? recorded : own;
+    if (root === null) return null;
+    const project = projectOfCommitAtom(atom, own);
+    // A label that names another project, with no record of where that project
+    // is, cannot be opened: the card's own repository is the one place the
+    // atom says the commit is not.
+    if (recorded === "" && project !== undefined && project !== projectLeafOf(root)) return null;
+    return {
+      kind: "commit-sha",
+      sha: value,
+      root,
+      paths: [],
+      ...(project === undefined ? {} : { project }),
+    };
   }
   // An arc atom names its arc in the checkout it recorded; one with no
   // recorded checkout has no log to look in, and so no gesture.
@@ -334,6 +354,7 @@ export const ANNOTATION_DATASET_KEYS = [
   "sha",
   "root",
   "commitPaths",
+  "commitProject",
   "target",
   "arcName",
   "arcRoot",
@@ -380,6 +401,7 @@ export function datasetForPayload(payload: AnnotationPayload): AnnotationDataset
         sha: payload.sha,
         root: payload.root,
         commitPaths: payload.paths.join("\n"),
+        ...(payload.project === undefined ? {} : { commitProject: payload.project }),
       };
     case "session":
       return { target: payload.target };
@@ -501,7 +523,14 @@ export function payloadFromDataset(
       if (sha === undefined || sha === "") return null;
       if (root === undefined || root === "") return null;
       const raw = record.commitPaths ?? "";
-      return { kind, sha, root, paths: raw === "" ? [] : raw.split("\n") };
+      const project = record.commitProject;
+      return {
+        kind,
+        sha,
+        root,
+        paths: raw === "" ? [] : raw.split("\n"),
+        ...(project === undefined || project === "" ? {} : { project }),
+      };
     }
     case "session": {
       const target = record.target;
@@ -620,6 +649,40 @@ export function classifyInlineCode(
   const reference = detectPathReference(text);
   if (reference === null) return null;
   return payloadForReference(reference, resolvePath(reference));
+}
+
+/**
+ * The name a confirmed commit's label gives its project: the directory's own
+ * name for a commit found in another project, and `undefined` for one of the
+ * surface's own, which needs none.
+ */
+export function namedProjectOf(verdict: ConfirmedCommit): string | undefined {
+  return verdict.elsewhere ? projectLeafOf(verdict.root) : undefined;
+}
+
+/**
+ * The payload of a commit its resolver confirmed, for `sha` as it was written
+ * on a surface whose project is `askedRoot`.
+ *
+ * A commit found in another project is rooted there, or every gesture made
+ * from the payload would ask the wrong repository for it. One of the surface's
+ * own keeps the surface's spelling of its root: the verdict is shared by every
+ * card on the project, two of which can spell the directory differently, and a
+ * Commit card is matched for reuse by the root's exact spelling.
+ */
+export function payloadForConfirmedCommit(
+  sha: string,
+  verdict: ConfirmedCommit,
+  askedRoot: string,
+): CommitShaPayload {
+  const project = namedProjectOf(verdict);
+  return {
+    kind: "commit-sha",
+    sha,
+    root: verdict.elsewhere ? verdict.root : askedRoot,
+    paths: verdict.paths,
+    ...(project === undefined ? {} : { project }),
+  };
 }
 
 /**

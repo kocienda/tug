@@ -217,6 +217,26 @@ function tagAtomHosts(
   }
 }
 
+/** A sent commit atom's pill, named and rooted by the payload its host opens. */
+function SentCommitAtom({
+  atom,
+  roots,
+}: {
+  atom: AtomSegment;
+  roots: AtomPathRoots | undefined;
+}): React.ReactElement {
+  const payload = payloadForAtom(atom, roots);
+  const commit = payload?.kind === "commit-sha" ? payload : null;
+  return (
+    <TugCommitAtom
+      sha={atom.value}
+      project={commit?.project}
+      root={commit?.root}
+      interactive={commit !== null}
+    />
+  );
+}
+
 export interface AtomMarkdownBodyProps {
   /** Raw substrate text with `U+FFFC` placeholders at atom positions. */
   text: string;
@@ -357,10 +377,7 @@ export const AtomMarkdownBody = React.forwardRef<
             // say about the gesture. The `data-atom-*` identity the selection
             // serializer reads a chip through is the pill's own now, so there
             // is nothing here to spread.
-            <TugCommitAtom
-              sha={atom.value}
-              interactive={payloadForAtom(atom, atomPathRoots) !== null}
-            />
+            <SentCommitAtom atom={atom} roots={atomPathRoots} />
           ) : isArcAtomType(atom.type) ? (
             // An arc atom portals the arc's own pill, for the commit arm's
             // reason: the mark a reader saw in the composer is the mark they

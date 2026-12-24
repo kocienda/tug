@@ -43,6 +43,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import {
@@ -4830,6 +4831,7 @@ export function SessionCardBody({
           label: atom.label,
           value: atom.value,
           id: atom.id,
+          ...commitRefField(atom.commit),
         })),
         timestamp: Date.now(),
       });

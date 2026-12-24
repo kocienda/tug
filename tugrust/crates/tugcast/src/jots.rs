@@ -54,6 +54,18 @@ pub struct JotAtom {
     /// Bytes-store key for an image atom, absent for every self-contained one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    /// The repository a commit atom's commit belongs to. A jot belongs to no
+    /// project, so nothing else in the file says where to read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<JotCommitRef>,
+}
+
+/// Where a commit atom's commit is. Mirrors `AtomCommitRef` in
+/// `tugdeck/src/lib/atom-identity-attrs.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JotCommitRef {
+    pub project_dir: String,
 }
 
 /// One reusable jot: an opaque, client-generated `id` (stable across edits,
@@ -533,6 +545,7 @@ mod tests {
                         label: "atom-text.ts".into(),
                         value: "tugdeck/src/lib/atom-text.ts".into(),
                         id: None,
+                        commit: None,
                     },
                     JotAtom {
                         position: 10,
@@ -540,6 +553,7 @@ mod tests {
                         label: "shot.png".into(),
                         value: "shot.png".into(),
                         id: Some("1f8c2e04-7b3a-4d51-9c60-2a8e5f7b1d33".into()),
+                        commit: None,
                     },
                 ],
             }],
@@ -564,7 +578,8 @@ mod tests {
     fn an_atom_reads_the_shape_the_frontend_writes() {
         let parsed: JotsDoc = serde_json::from_str(
             r#"{"version":1,"jots":[{"id":"jt_a","text":"￼","atoms":[
-                 {"position":0,"type":"commit","label":"commit:64747b8c","value":"64747b8c9a"}]}]}"#,
+                 {"position":0,"type":"commit","label":"commit:64747b8c","value":"64747b8c9a",
+                  "commit":{"projectDir":"/work/arthur"}}]}]}"#,
         )
         .unwrap();
         let atom = &parsed.jots[0].atoms[0];
@@ -574,6 +589,10 @@ mod tests {
         assert_eq!(atom.id, None);
         let text = String::from_utf8(serialize_doc(&parsed)).unwrap();
         assert!(text.contains(r#""type": "commit""#), "got: {text}");
+        assert!(
+            text.contains(r#""projectDir": "/work/arthur""#),
+            "got: {text}"
+        );
         assert!(!text.contains("atom_type"), "got: {text}");
     }
 

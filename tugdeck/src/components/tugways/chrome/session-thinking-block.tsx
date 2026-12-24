@@ -72,6 +72,7 @@ import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 
 import type { PropertyStore } from "@/lib/property-store";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { ToolBlockExpansionContext } from "@/components/tugways/blocks/collapse-context";
 
 /**
@@ -174,6 +175,49 @@ export interface SessionThinkingBlockProps {
    * per [L20].
    */
   className?: string;
+}
+
+/**
+ * The reasoning itself, with the marks an answer's prose gets: a commit's pill
+ * and its hover, a session's citation, a path's tip. The markdown block finds
+ * the references on its own, from the scope around the transcript; what it
+ * cannot do is mount anything into them.
+ *
+ * A leaf of its own because the portals are state, and a streaming delta that
+ * moves them must re-render this and not the block's chrome ([L22]). A path
+ * keeps its words alone: the chip an answer adds beside a picture opens an item
+ * of the message's preview walk, and reasoning has none.
+ */
+function ThinkingProse({
+  initialText,
+  streamingStore,
+  streamingPath,
+}: Pick<
+  SessionThinkingBlockProps,
+  "initialText" | "streamingStore" | "streamingPath"
+>): React.ReactElement {
+  const { onAnnotated, portals } = useAnnotationPortals(undefined, {
+    fileMark: "mention",
+  });
+  return (
+    <>
+      {streamingStore !== undefined ? (
+        <TugMarkdownBlock
+          streamingStore={streamingStore}
+          streamingPath={streamingPath}
+          findable
+          onAnnotated={onAnnotated}
+        />
+      ) : (
+        <TugMarkdownBlock
+          initialText={initialText ?? ""}
+          findable
+          onAnnotated={onAnnotated}
+        />
+      )}
+      {portals}
+    </>
+  );
 }
 
 export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
@@ -386,15 +430,11 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       >
         <div className="session-thinking-block-viewport">
           <div className="session-thinking-block-content">
-            {isStreaming ? (
-              <TugMarkdownBlock
-                streamingStore={streamingStore}
-                streamingPath={streamingPath}
-                findable
-              />
-            ) : (
-              <TugMarkdownBlock initialText={initialText ?? ""} findable />
-            )}
+            <ThinkingProse
+              initialText={initialText}
+              streamingStore={streamingStore}
+              streamingPath={streamingPath}
+            />
           </div>
         </div>
       </div>

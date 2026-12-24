@@ -205,13 +205,11 @@ function unitListSample(texts: readonly string[], head = 24): string {
  * correspondence, per-unit texts are no longer comparable, and pairing them
  * off anyway would report a cascade of differences that are all one defect.
  *
- * **This only ever runs under a query with at least one match.** Both of the
- * host's call sites return early with `clear()` when `matches.length === 0
- * || query === ""`, so `paint()` is never reached with an empty match set,
- * and the sweep can therefore never see a row whose projection found
- * *nothing* where the DOM has something. A fixture meant to sweep every row
- * must use a query that matches in every row — a one-letter probe — or it
- * quietly narrows the sweep to the rows that happened to hit.
+ * **This runs under any query, matched or not.** A query with no match in the
+ * projection may still have one in the DOM — a commit's label, which the raw
+ * text does not contain — so the host paints with an empty match set too. Only
+ * mounted rows are compared: a row off screen is answered from its projection
+ * until it mounts.
  *
  * A `pending` unit — one tugcast answers for, whose text has not arrived —
  * is not compared: its text is a placeholder, and the engine repaints once

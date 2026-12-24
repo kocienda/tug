@@ -197,6 +197,7 @@ function atomOf(el: Element): AtomSegment | null {
   const arcCreated = el.getAttribute("data-atom-arc-created");
   const sketchDir = el.getAttribute("data-atom-sketch-project-dir");
   const cycleDir = el.getAttribute("data-atom-cycle-project-dir");
+  const commitDir = el.getAttribute("data-atom-commit-project-dir");
   return {
     kind: "atom",
     type,
@@ -220,6 +221,9 @@ function atomOf(el: Element): AtomSegment | null {
       : {}),
     ...(cycleDir !== null && cycleDir !== ""
       ? { cycle: { projectDir: cycleDir } }
+      : {}),
+    ...(commitDir !== null && commitDir !== ""
+      ? { commit: { projectDir: commitDir } }
       : {}),
   };
 }

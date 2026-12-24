@@ -13,6 +13,7 @@
  * handlers.
  */
 
+import { commitRefField } from "./atom-identity-attrs";
 import type { AtomSegment } from "./tug-atom-img";
 import { formatAtomTextForCopy } from "./atom-text";
 import { deckRootElement, layoutRectOf } from "./page-zoom-store";
@@ -144,6 +145,7 @@ export function readJotDrag(dt: DataTransfer | null): JotDragPayload | null {
         label: a.label,
         value: a.value,
         ...(typeof a.id === "string" && a.id !== "" ? { id: a.id } : {}),
+        ...commitRefField(a.commit),
       });
     }
   }

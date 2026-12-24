@@ -64,6 +64,8 @@ export interface TugCommitShaTextProps
   extends Omit<React.ComponentPropsWithoutRef<"span">, "content" | "children"> {
   /** The full commit sha; displayed and copied truncated to the short form. */
   sha: string;
+  /** The repository the commit belongs to, for the pill's identity. */
+  root?: string;
   /**
    * Whether the sha carries its own single-item Copy menu. Off where a HOST
    * claims the right-click for the whole commit — a History row, whose menu
@@ -95,7 +97,7 @@ export interface TugCommitShaTextProps
 
 /** A placed commit: the commit's pill, owning every pointer gesture on it. */
 export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTextProps>(function TugCommitShaText(
-  { sha, content, menu = true, onPress, className, ...rest },
+  { sha, root, content, menu = true, onPress, className, ...rest },
   forwardedRef,
 ) {
   const ref = useRef<HTMLElement | null>(null);
@@ -138,6 +140,7 @@ export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTe
             else, which is what a filter matched and all it may paint. */}
         <TugCommitAtom
           sha={sha}
+          root={root}
           labelContent={content}
           interactive={onPress !== undefined}
         />

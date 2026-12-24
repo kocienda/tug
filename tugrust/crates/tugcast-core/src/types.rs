@@ -300,17 +300,30 @@ pub struct GitCommitFile {
 /// GIT_COMMIT_FILES feed (0x28) in response to a GIT_COMMIT_FILES_QUERY (0x29).
 ///
 /// `request_id` echoes the query's correlation id; `sha` is the commit the
-/// files belong to; `workspace_key` identifies the project dir the commit was
-/// read in. A missing sha (rebase, gc) or a non-git dir yields empty `files`.
+/// files belong to; `workspace_key` identifies the project dir the query named.
+/// A sha that names no commit (rebase, gc) or a non-git dir yields an empty
+/// `full_sha` and empty `files`; a commit that changed no files has only the
+/// latter. A query may ask for the machine's other projects to be searched
+/// when its own holds no such commit, and `root` says where the answer is from.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GitCommitFilesSnapshot {
     /// Correlation id echoed from the request.
     pub request_id: String,
-    /// Canonical key of the workspace the commit was read in.
+    /// Canonical key of the workspace the query named.
     pub workspace_key: String,
-    /// The commit sha whose files these are.
+    /// The commit sha whose files these are, spelled as the query spelled it.
     pub sha: String,
+    /// The commit's full sha. Empty when `sha` names no commit, which is how a
+    /// reader tells that from a commit that changed no files.
+    #[serde(default)]
+    pub full_sha: String,
+    /// The directory the commit was read in: the query's own project, in the
+    /// spelling it used, or the checkout of another project the search found it
+    /// in. Empty when there is no commit.
+    #[serde(default)]
+    pub root: String,
     /// True when the project dir is **not** inside a git working tree.
+    /// False whenever there is a commit to show, wherever it was found.
     #[serde(default)]
     pub no_repo: bool,
     /// The commit's subject line (`%s`). Empty when the sha resolves to
@@ -2436,7 +2449,9 @@ mod tests {
         let snapshot = GitCommitFilesSnapshot {
             request_id: "gcf-1".to_string(),
             workspace_key: "/work/repo".to_string(),
-            sha: "0123456789abcdef0123456789abcdef01234567".to_string(),
+            sha: "01234567".to_string(),
+            full_sha: "0123456789abcdef0123456789abcdef01234567".to_string(),
+            root: "/work/other".to_string(),
             no_repo: false,
             subject: "overview(ref-annotation): summarize commits on hover".to_string(),
             body: "The hover card reads the commit's own record.\n\nTug-Session: ken (1a2b3c4d)"

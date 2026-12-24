@@ -25,6 +25,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { commitAtomLabel } from "@/lib/commit-format";
 import { atomIdentityAttrs } from "@/lib/atom-identity-attrs";
@@ -70,6 +71,17 @@ describe("TugCommitAtom carries its own identity", () => {
     const { props } = renderCommitAtom({ sha: SHA, word: false });
     expect(props["data-atom-type"]).toBe(COMMIT_ATOM_TYPE);
     expect(props["data-atom-label"]).toBe(commitAtomLabel(SHA));
+    expect(props["data-atom-value"]).toBe(SHA);
+  });
+
+  test("a commit of another project prints that project, with the word or without it", () => {
+    const text = (props: TugCommitAtomProps): string =>
+      renderToStaticMarkup(<TugCommitAtom {...props} />).replace(/<[^>]*>/g, "");
+    expect(text({ sha: SHA })).toBe("commit:64747b8c");
+    expect(text({ sha: SHA, project: "arthur" })).toBe("commit:arthur/64747b8c");
+    expect(text({ sha: SHA, project: "arthur", word: false })).toBe("arthur/64747b8c");
+    const { props } = renderCommitAtom({ sha: SHA, project: "arthur", word: false });
+    expect(props["data-atom-label"]).toBe("commit:arthur/64747b8c");
     expect(props["data-atom-value"]).toBe(SHA);
   });
 

@@ -6,6 +6,8 @@
 //! single-shot `git diff HEAD` sourcing for the `/diff` sheet (GIT_DIFF,
 //! 0x21).
 
+pub mod commit_search;
+
 use std::path::Path;
 
 use tokio::process::Command;
@@ -386,6 +388,31 @@ pub async fn build_commit_diff_snapshot(
     }
 }
 
+/// One GIT_COMMIT_FILES_QUERY, as the page sends it.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct CommitFilesQuery {
+    pub root: Option<String>,
+    #[serde(default, rename = "requestId")]
+    pub request_id: String,
+    #[serde(default)]
+    pub sha: String,
+    /// Whether a commit `root` does not hold may be answered from another
+    /// project. Asked for by a reader of prose, which wants to know what a hash
+    /// names; not by one opening a commit in a repository it has already named,
+    /// where another project's commit would be the wrong answer.
+    #[serde(default)]
+    pub elsewhere: bool,
+    /// The session the hash was written in, whose edited projects are searched
+    /// first. Absent on a surface that belongs to no session.
+    pub session: Option<String>,
+}
+
+/// Where else to look for a commit the query's own project does not hold.
+pub struct Elsewhere<'a> {
+    pub search: &'a commit_search::CommitSearch,
+    pub session: Option<&'a str>,
+}
+
 /// Assemble a single-shot [`GitCommitFilesSnapshot`] — the changed files of one
 /// commit (name-status joined with numstat counts), what a History row expands
 /// into ([P10]). This is the light list, no unified diff text: each file's hunks
@@ -398,26 +425,45 @@ pub async fn build_commit_diff_snapshot(
 /// commit" by failing quietly, and each answer is kept in a server-side cache
 /// keyed by the repository and the sha ([`CommitCache`]), so a transcript
 /// scrolled past the same hash again asks git nothing. A missing sha (rebase,
-/// gc) yields empty `files`, not an error; a non-git dir returns
+/// gc) yields an empty `full_sha`, not an error; a non-git dir returns
 /// `no_repo: true`.
+///
+/// With `elsewhere`, a commit `repo_dir` does not hold is looked for in the
+/// machine's other projects, and the snapshot's `root` names the one that
+/// answered. `repo_dir` always answers first.
 pub async fn build_commit_files_snapshot(
     repo_dir: &Path,
     request_id: String,
     workspace_key: &str,
     sha: &str,
+    elsewhere: Option<Elsewhere<'_>>,
 ) -> GitCommitFilesSnapshot {
     let no_repo = !is_within_git_worktree(repo_dir).await;
-    let reading = if no_repo {
+    let mut root = repo_dir.to_path_buf();
+    let mut reading = if no_repo {
         None
     } else {
         read_commit_cached(repo_dir, sha).await
     };
+    if let (None, Some(Elsewhere { search, session })) = (&reading, elsewhere) {
+        if let Some(found) = search.find(repo_dir, session, sha).await {
+            reading = read_commit_cached(&found.root, &found.sha).await;
+            root = found.root;
+        }
+    }
+    let found = reading.is_some();
     let reading = reading.unwrap_or_default();
     GitCommitFilesSnapshot {
         request_id,
         workspace_key: workspace_key.to_string(),
         sha: sha.to_string(),
-        no_repo,
+        full_sha: reading.full_sha,
+        root: if found {
+            root.to_string_lossy().into_owned()
+        } else {
+            String::new()
+        },
+        no_repo: no_repo && !found,
         subject: reading.subject,
         body: reading.body,
         author: reading.author,
@@ -432,6 +478,7 @@ pub async fn build_commit_files_snapshot(
 /// [`GitCommitFilesSnapshot`] that is the same for every request.
 #[derive(Clone, Default, Debug, PartialEq)]
 struct CommitReading {
+    full_sha: String,
     subject: String,
     body: String,
     author: String,
@@ -488,7 +535,7 @@ async fn read_commit(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
     let dir = repo_dir.to_path_buf();
     let rev = format!("{sha}^{{commit}}");
     let format = format!(
-        "%s{LOG_FIELD_SEP}%an{LOG_FIELD_SEP}%ae{LOG_FIELD_SEP}%ad{LOG_FIELD_SEP}%aI{LOG_FIELD_SEP}%b"
+        "%H{LOG_FIELD_SEP}%s{LOG_FIELD_SEP}%an{LOG_FIELD_SEP}%ae{LOG_FIELD_SEP}%ad{LOG_FIELD_SEP}%aI{LOG_FIELD_SEP}%b"
     );
     let read = tokio::task::spawn_blocking(move || {
         tugchanges_core::read_commit_show(&dir, &rev, &format, &["--date=short"])
@@ -508,8 +555,8 @@ async fn read_commit(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
     };
     let mut fields = header.trim_end_matches('\n').split(LOG_FIELD_SEP);
     let mut next = || fields.next().unwrap_or_default().to_string();
-    let (subject, author, author_email, date, author_date) =
-        (next(), next(), next(), next(), next());
+    let (full_sha, subject, author, author_email, date, author_date) =
+        (next(), next(), next(), next(), next(), next());
     let body = next().trim_end().to_string();
     let files = stats
         .into_iter()
@@ -521,6 +568,7 @@ async fn read_commit(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
         })
         .collect();
     Some(CommitReading {
+        full_sha,
         subject,
         body,
         author,
@@ -1917,11 +1965,13 @@ index 1111111..2222222 100644
         // A session id's first eight hex digits, the shape the annotator
         // asks about most.
         let missing =
-            build_commit_files_snapshot(&repo, "req-m".to_string(), "ws", "580990c5").await;
+            build_commit_files_snapshot(&repo, "req-m".to_string(), "ws", "580990c5", None).await;
         assert!(!missing.no_repo);
         assert_eq!(missing.sha, "580990c5");
         assert!(missing.files.is_empty());
         assert!(missing.subject.is_empty());
+        assert!(missing.full_sha.is_empty());
+        assert!(missing.root.is_empty());
         assert!(missing.author.is_empty());
         assert!(missing.date.is_empty());
         assert!(missing.body.is_empty());
@@ -1930,9 +1980,98 @@ index 1111111..2222222 100644
 
         // The same call on a real sha still describes it.
         let sha = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
-        let found = build_commit_files_snapshot(&repo, "req-f".to_string(), "ws", &sha).await;
+        let found = build_commit_files_snapshot(&repo, "req-f".to_string(), "ws", &sha, None).await;
         assert!(!found.subject.is_empty());
         assert!(!found.files.is_empty());
+        assert_eq!(found.full_sha, sha);
+        assert_eq!(found.root, repo.to_string_lossy());
+    }
+
+    #[test]
+    fn a_commit_files_query_searches_elsewhere_only_when_it_says_so() {
+        let plain: CommitFilesQuery =
+            serde_json::from_str(r#"{"root":"/p","requestId":"gcf-1-1","sha":"abc1234"}"#).unwrap();
+        assert_eq!(
+            (plain.request_id.as_str(), plain.sha.as_str()),
+            ("gcf-1-1", "abc1234")
+        );
+        assert!(!plain.elsewhere);
+        assert_eq!(plain.session, None);
+
+        let prose: CommitFilesQuery = serde_json::from_str(
+            r#"{"root":"/p","requestId":"a-1","sha":"abc1234","elsewhere":true,"session":"s-1"}"#,
+        )
+        .unwrap();
+        assert!(prose.elsewhere);
+        assert_eq!(prose.session.as_deref(), Some("s-1"));
+        let post: CommitFilesQuery =
+            serde_json::from_str(r#"{"elsewhere":true,"session":null}"#).unwrap();
+        assert_eq!(post.session, None);
+    }
+
+    /// A commit of another project is answered with that project's root and the
+    /// commit's full sha, and only to a query that asked for the search.
+    #[tokio::test]
+    async fn a_commit_found_elsewhere_names_its_own_repository() {
+        let home = init_diff_fixture_repo().await;
+        let other = init_diff_fixture_repo().await;
+        fs::write(other.path().join("keep.txt"), "theirs\n").unwrap();
+        git(other.path(), &["commit", "-am", "another project's change"]);
+        let sha = git(other.path(), &["rev-parse", "HEAD"]).trim().to_string();
+        let plain = TempDir::new().unwrap();
+
+        let ledgers = TempDir::new().unwrap();
+        let changes_db = tugcore::test_fixtures::ledgers(ledgers.path()).changes_db();
+        tugcore::test_fixtures::Ledgers::at(ledgers.path())
+            .changes()
+            .execute(
+                "INSERT INTO file_events
+                    (tug_session_id, tool_use_id, file_path, tool_name, op, origin, project_dir, at)
+                 VALUES ('s-1', 't-1', 'keep.txt', 'Write', 'edit', 'exact', ?1, 1)",
+                [other.path().to_string_lossy()],
+            )
+            .unwrap();
+        let search =
+            commit_search::CommitSearch::new(changes_db, ledgers.path().join("session_index.db"));
+        let ask = |dir: &Path, elsewhere: bool, session: Option<&'static str>| {
+            let (dir, search, short) = (dir.to_path_buf(), &search, sha[..8].to_string());
+            async move {
+                let elsewhere = elsewhere.then_some(Elsewhere { search, session });
+                build_commit_files_snapshot(&dir, "req".to_string(), "ws", &short, elsewhere).await
+            }
+        };
+
+        let unasked = ask(home.path(), false, Some("s-1")).await;
+        assert!(unasked.full_sha.is_empty() && unasked.root.is_empty());
+        assert!(ask(home.path(), true, None).await.full_sha.is_empty());
+
+        let found = ask(home.path(), true, Some("s-1")).await;
+        assert_eq!(found.sha, sha[..8]);
+        assert_eq!(found.full_sha, sha);
+        assert_eq!(found.subject, "another project's change");
+        assert_eq!(found.files.len(), 1);
+        let root = crate::path_resolver::CanonicalPath::from_raw(other.path());
+        assert_eq!(found.root, root.as_str());
+        assert_eq!(found.workspace_key, "ws");
+
+        // A project that is no repository can still talk about one that is.
+        let from_plain = ask(plain.path(), true, Some("s-1")).await;
+        assert!(!from_plain.no_repo);
+        assert_eq!(from_plain.root, root.as_str());
+        assert!(ask(plain.path(), false, None).await.no_repo);
+    }
+
+    /// A commit with no changed files is still a commit.
+    #[tokio::test]
+    async fn an_empty_commit_is_told_from_a_missing_one() {
+        let temp = init_diff_fixture_repo().await;
+        git(temp.path(), &["commit", "--allow-empty", "-m", "empty"]);
+        let sha = git(temp.path(), &["rev-parse", "HEAD"]).trim().to_string();
+        let snap =
+            build_commit_files_snapshot(temp.path(), "req-e".to_string(), "ws", &sha, None).await;
+        assert!(snap.files.is_empty());
+        assert_eq!(snap.full_sha, sha);
+        assert_eq!(snap.subject, "empty");
     }
 
     /// The one `git show` reads a commit's files exactly as the two reads it
@@ -1978,7 +2117,7 @@ index 1111111..2222222 100644
         let temp = init_diff_fixture_repo().await;
         let repo = temp.path().to_path_buf();
         let sha = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
-        let first = build_commit_files_snapshot(&repo, "req-1".to_string(), "ws", &sha).await;
+        let first = build_commit_files_snapshot(&repo, "req-1".to_string(), "ws", &sha, None).await;
         assert_eq!(first.subject, "init");
 
         let objects = repo.join(".git").join("objects");
@@ -1990,17 +2129,19 @@ index 1111111..2222222 100644
             "git cannot read the commit now"
         );
         let short = sha[..9].to_ascii_uppercase();
-        let again = build_commit_files_snapshot(&repo, "req-2".to_string(), "ws", &sha).await;
+        let again = build_commit_files_snapshot(&repo, "req-2".to_string(), "ws", &sha, None).await;
         assert_eq!(again.request_id, "req-2");
         assert_eq!(
             (again.subject, again.files),
             (first.subject.clone(), first.files.clone())
         );
         // A miss is remembered too, for a while, under its own key.
-        let miss = build_commit_files_snapshot(&repo, "req-3".to_string(), "ws", &short).await;
+        let miss =
+            build_commit_files_snapshot(&repo, "req-3".to_string(), "ws", &short, None).await;
         assert!(miss.subject.is_empty());
         fs::rename(repo.join("objects-away"), &objects).unwrap();
-        let still = build_commit_files_snapshot(&repo, "req-4".to_string(), "ws", &short).await;
+        let still =
+            build_commit_files_snapshot(&repo, "req-4".to_string(), "ws", &short, None).await;
         assert!(still.subject.is_empty(), "a miss is believed for a while");
     }
 
@@ -2028,7 +2169,7 @@ index 1111111..2222222 100644
         );
 
         let sha = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
-        let snap = build_commit_files_snapshot(&repo, "req-w".to_string(), "ws", &sha).await;
+        let snap = build_commit_files_snapshot(&repo, "req-w".to_string(), "ws", &sha, None).await;
 
         assert_eq!(snap.subject, "widen the reply");
         assert_eq!(

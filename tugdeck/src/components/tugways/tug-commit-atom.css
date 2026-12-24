@@ -113,15 +113,15 @@
 
 /* ── The label ─────────────────────────────────────────────────────────────
    `commit:<8>` — the clipboard's own spelling, one token, and the only run
-   there is.
+   there is. A commit of another project names it: `commit:<project>/<8>`.
 
    It shrinks and elides INSIDE itself rather than refusing to fit. The session
    pill learned this the hard way: an incompressible atom pushes its
    neighbours, and an Overview header's clock broke onto a second line to make
    room for one. Which characters a reader loses is a rule; the atom refusing
-   to fit is a bug. There is no elision ORDER to author here the way the
-   session pill has one, because a commit atom has a single run — the word and
-   the hash are one label, and a squeeze takes the hash's tail. */
+   to fit is a bug. A squeeze takes the project's tail first, because a
+   directory name can be any length and still reads when it is cut, and only
+   then the hash's. */
 .tug-commit-atom-label {
   display: inline-flex;
   align-items: baseline;
@@ -143,6 +143,19 @@
 .tug-commit-atom-word {
   flex: none;
   color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The project of a commit from another one. Part of the address, so it takes
+   the hash's ink and not the word's. */
+.tug-commit-atom-project {
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tug-commit-atom-slash {
+  flex: none;
 }
 
 /* `tabular-nums` survives the face change and matters MORE in proportional

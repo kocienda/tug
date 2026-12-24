@@ -41,6 +41,7 @@ pub use hunks::{
     HUNK_DIFF_FLAGS, Hunk, HunkDrift, content_hash, file_diff_hunks, file_header, file_hunks,
     filtered_patch, hunk_id, parse_hunks,
 };
+pub use ledger::edited_project_dirs;
 pub use line_kinds::{KindSet, LineKind, LineKinds};
 pub use place::{OwnerPlace, owner_place};
 pub use preflight::{

@@ -56,6 +56,7 @@ import type { ArcRefFate, ArcRefVerdict } from "./arc-ref-block";
 import type { SketchRefVerdict } from "./sketch-ref-block";
 import type { CycleRefStateWord, CycleRefVerdict } from "./cycle-ref-block";
 import { arcCitationStore } from "./arc-citation-store";
+import { readCanonicalOf } from "./canonical-dir-store";
 import { sketchCitationStore } from "./sketch-citation-store";
 import { cycleCitationStore } from "./cycle-citation-store";
 import { arcAtomName } from "./record-atom-shape";
@@ -422,6 +423,11 @@ export interface CodeSessionStoreOptions {
    */
   projectKey?: string;
   /**
+   * The project directory as the card spells it, which is how a commit atom
+   * made in this card spells its repository.
+   */
+  projectDir?: string;
+  /**
    * The per-card queue of shell / `/btw` interactions staged to ride the next
    * code-route submission as attributed `<tug-context>` context. Consulted at
    * {@link CodeSessionStore.send}: a non-suppressed, non-command submission
@@ -473,6 +479,7 @@ export class CodeSessionStore extends Subscribable {
   private readonly conn: TugConnection;
   private readonly offWire: boolean;
   private readonly projectKey: string | undefined;
+  private readonly projectDir: string | undefined;
   private readonly lifecycle: ConnectionLifecycle;
   readonly tugSessionId: string;
   private readonly displayLabel: string;
@@ -630,6 +637,7 @@ export class CodeSessionStore extends Subscribable {
     this.conn = options.conn;
     this.offWire = options.offWire === true;
     this.projectKey = options.projectKey;
+    this.projectDir = options.projectDir;
     this.lifecycle = options.lifecycle;
     this.tugSessionId = options.tugSessionId;
     this.displayLabel = options.displayLabel ?? options.tugSessionId.slice(0, 8);
@@ -1101,6 +1109,7 @@ export class CodeSessionStore extends Subscribable {
       arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
       sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
       cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
+      isOwnProject: this.isOwnProject,
     });
     // A leading command atom is sent as a clean `/name` for claude to
     // expand (no `@`-mention marker), so `wire.content` can't round-trip the
@@ -1710,6 +1719,18 @@ export class CodeSessionStore extends Subscribable {
   }
 
   /**
+   * Whether a directory a commit atom recorded is this session's project: the
+   * card's own spelling of it, or one the server makes the same place as the
+   * workspace key ([L29]). A spelling the server has not answered for yet
+   * reads as another project, which names the repository to the model where it
+   * need not have been and never leaves it out.
+   */
+  private readonly isOwnProject = (dir: string): boolean =>
+    dir === this.projectDir
+    || (this.projectKey !== undefined
+      && (dir === this.projectKey || readCanonicalOf(dir) === this.projectKey));
+
+  /**
    * A programmatic send whose rightness depends on the session's state —
    * idle, a scheduled job, an active goal. The engine checks `condition`
    * against its own state and drops the send when it fails, because this
@@ -1723,6 +1744,7 @@ export class CodeSessionStore extends Subscribable {
       arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
       sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
       cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
+      isOwnProject: this.isOwnProject,
     });
     const synth = synthesizeUserMessageFromBlocks(wire.content, this.atomBytesStore, {
       atomIdAt: wire.atomIdAt,
@@ -1859,6 +1881,7 @@ export class CodeSessionStore extends Subscribable {
       arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
       sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
       cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
+      isOwnProject: this.isOwnProject,
     }).content;
   }
 

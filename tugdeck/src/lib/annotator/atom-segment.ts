@@ -105,12 +105,15 @@ export function atomSegmentFor(payload: AnnotationPayload): AtomSegment | null {
       type: COMMIT_ATOM_TYPE,
       // The label every commit surface shows, so what a reader copied and what
       // they were looking at are one string.
-      label: commitAtomLabel(payload.sha),
+      label: commitAtomLabel(payload.sha, payload.project),
       // The sha AS THE PAYLOAD CARRIES IT — short or full, whichever the
       // reference was written with; git resolves either, and the round trip
       // through `payloadForAtom` is the identity function on this field for
       // the same reason the file arm's is on its path.
       value: payload.sha,
+      // The repository, so the atom still names the commit in a card on
+      // another project.
+      commit: { projectDir: payload.root },
     };
   }
   if (payload.kind === "arc") {

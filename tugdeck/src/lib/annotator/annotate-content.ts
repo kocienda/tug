@@ -128,6 +128,7 @@ import { annotateChartRefs, insideReport } from "./chart-refs";
 import { isSessionShortId, scanSessionRefs } from "./detect-session-ref";
 import {
   classifyInlineCode,
+  payloadForConfirmedCommit,
   payloadForReference,
   type AnnotationPayload,
 } from "./payloads";
@@ -291,13 +292,15 @@ function annotatePathsInText(
  * answer.
  *
  * A **short id** contends with the commit scan instead: eight hex characters
- * are a short sha as much as a session's leading characters. The commit
- * wins a run it confirms — a commit written at eight characters is the far
- * commoner citation — so the session yields to a confirmed commit, holds the
- * run while the commit's verdict is still out, and decides only once the
- * repository has said no (or there is no repository to ask).
+ * are a short sha as much as a session's leading characters. A commit of the
+ * card's own repository wins the run — a commit written at eight characters is
+ * the far commoner citation — so the session yields to one, and holds the run
+ * while the commit's verdict is still out. A commit found in another project
+ * is weaker evidence than a session that exists, so the session keeps the run
+ * from it, as it does when no repository has the commit or there is none to
+ * ask.
  */
-function sessionMatch(
+export function sessionMatch(
   found: { target: string; start: number; end: number },
   context: AnnotationContext,
 ): TextRunMatch | null {
@@ -305,11 +308,11 @@ function sessionMatch(
   if (resolve === undefined) return null;
   const verdict = resolve(found.target);
   if (verdict.state === "refuted") return null;
-  const commitState = isSessionShortId(found.target) && context.commitRoot !== null
-    ? context.resolveCommit(found.target).state
+  const commit = isSessionShortId(found.target) && context.commitRoot !== null
+    ? context.resolveCommit(found.target)
     : null;
-  if (commitState === "confirmed") return null;
-  if (verdict.state === "pending" || commitState === "pending") {
+  if (commit?.state === "confirmed" && !commit.elsewhere) return null;
+  if (verdict.state === "pending" || commit?.state === "pending") {
     return {
       start: found.start,
       end: found.end,
@@ -351,7 +354,7 @@ function payloadForArc(
 
 /**
  * The commit-sha payload for a verified sha. `null` when it is not a commit
- * here, or not yet known to be one.
+ * in any project known here, or not yet known to be one.
  *
  * What the sha IS — the subject, the attribution, the shape — is said by the
  * hover, which is a real tooltip mounted onto this mark by
@@ -365,12 +368,7 @@ function payloadForCommit(
   if (context.commitRoot === null) return null;
   const verdict = context.resolveCommit(sha);
   if (verdict.state !== "confirmed") return null;
-  return {
-    kind: "commit-sha",
-    sha,
-    root: context.commitRoot,
-    paths: verdict.paths,
-  };
+  return payloadForConfirmedCommit(sha, verdict, context.commitRoot);
 }
 
 /**

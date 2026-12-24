@@ -73,15 +73,18 @@ export interface AnnotationContext {
    */
   resolvePath: (reference: PathReference) => PathVerdict;
   /**
-   * Is this run of hex a commit in the card's repository? Same contract as
-   * {@link resolvePath}: synchronous, cached, and the answer that arrives
-   * later re-runs the pass. A `confirmed` verdict carries the files the
-   * commit touched, which is what the diff a click opens is scoped to.
+   * Is this run of hex a commit, in the card's repository or in another the
+   * machine knows? Same contract as {@link resolvePath}: synchronous, cached,
+   * and the answer that arrives later re-runs the pass. A `confirmed` verdict
+   * carries the repository it was found in and the files the commit touched,
+   * which is what the diff a click opens is scoped to.
    */
   resolveCommit: (sha: string) => CommitVerdict;
   /**
-   * The repository a confirmed commit belongs to. `null` when the card is
-   * bound to no project — then no sha resolves, and the field is unused.
+   * The card's own repository, which a commit is looked for in first; one
+   * found in another project is rooted by its verdict instead. `null` when the
+   * card is bound to no project — then no sha resolves, and the field is
+   * unused.
    */
   commitRoot: string | null;
   /**

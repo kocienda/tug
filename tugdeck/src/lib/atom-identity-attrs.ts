@@ -74,6 +74,30 @@ export interface AtomCycleRef {
   projectDir: string;
 }
 
+/**
+ * The repository a commit atom's commit belongs to. The sha is found by git
+ * only there, so an atom that crosses to another project's card needs it; one
+ * with none is read in the project of the card it stands in.
+ */
+export interface AtomCommitRef {
+  projectDir: string;
+}
+
+/**
+ * A commit atom's recorded repository as the field to spread into a copy of
+ * the atom, read from anything: another atom's `commit`, or that much of a
+ * parsed file. Empty where there is none or it is malformed.
+ *
+ * Every store that keeps an atom names the fields it keeps, and one that left
+ * this out would hold a commit labelled with one project and addressed to
+ * whichever card the atom came back in.
+ */
+export function commitRefField(raw: unknown): { commit?: AtomCommitRef } {
+  if (typeof raw !== "object" || raw === null) return {};
+  const { projectDir } = raw as Record<string, unknown>;
+  return typeof projectDir === "string" && projectDir !== "" ? { commit: { projectDir } } : {};
+}
+
 /** The identity an atom publishes — the shape `AtomSegment` already carries. */
 export interface AtomIdentity {
   type: string;
@@ -89,6 +113,8 @@ export interface AtomIdentity {
   sketch?: AtomSketchRef;
   /** The checkout a cycle atom's cycle belongs to. */
   cycle?: AtomCycleRef;
+  /** The repository a commit atom's commit belongs to. */
+  commit?: AtomCommitRef;
 }
 
 /**
@@ -110,6 +136,7 @@ export interface AtomIdentityAttrs {
   "data-atom-arc-created"?: string;
   "data-atom-sketch-project-dir"?: string;
   "data-atom-cycle-project-dir"?: string;
+  "data-atom-commit-project-dir"?: string;
 }
 
 /**
@@ -153,6 +180,9 @@ export function atomIdentityAttrs(atom: AtomIdentity): AtomIdentityAttrs {
   }
   if (atom.cycle !== undefined && atom.cycle.projectDir !== "") {
     attrs["data-atom-cycle-project-dir"] = atom.cycle.projectDir;
+  }
+  if (atom.commit !== undefined && atom.commit.projectDir !== "") {
+    attrs["data-atom-commit-project-dir"] = atom.commit.projectDir;
   }
   return attrs;
 }

@@ -93,11 +93,12 @@ function context(answers: Answers, extra: Partial<AnnotationContext> = {}): Anno
   };
 }
 
+const SHA = "63de5762a9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5";
 const FACTS = { subject: "s", author: "a", date: "2026-11-16", files: [] };
 
 describe("payloadForRef", () => {
   test("commit: confirmed, pending, missing, and no repository", () => {
-    expect(payloadForRef("commit:63de5762", context({ commit: { state: "confirmed", paths: ["a.ts"], facts: FACTS } }))).toEqual({
+    expect(payloadForRef("commit:63de5762", context({ commit: { state: "confirmed", sha: SHA, root: "/repo", elsewhere: false, paths: ["a.ts"], facts: FACTS } }))).toEqual({
       kind: "commit-sha",
       sha: "63de5762",
       root: "/repo",
@@ -106,8 +107,24 @@ describe("payloadForRef", () => {
     expect(payloadForRef("commit:63de5762", context({ commit: { state: "pending" } }))).toBe("pending");
     expect(payloadForRef("commit:63de5762", context({ commit: { state: "unknown" } }))).toBe("pending");
     expect(payloadForRef("commit:63de5762", context({ commit: { state: "missing" } }))).toBeNull();
-    const unbound = context({ commit: { state: "confirmed", paths: [], facts: FACTS } }, { commitRoot: null });
+    const unbound = context({ commit: { state: "confirmed", sha: SHA, root: "/repo", elsewhere: false, paths: [], facts: FACTS } }, { commitRoot: null });
     expect(payloadForRef("commit:63de5762", unbound)).toBeNull();
+  });
+
+  test("commit: one found in another project is rooted there", () => {
+    const elsewhere = context({ commit: { state: "confirmed", sha: SHA, root: "/other", elsewhere: true, paths: ["a.ts"], facts: FACTS } });
+    expect(payloadForRef("commit:63de5762", elsewhere)).toEqual({
+      kind: "commit-sha",
+      sha: "63de5762",
+      root: "/other",
+      paths: ["a.ts"],
+      project: "other",
+    });
+  });
+
+  test("commit: one of the card's own keeps the card's spelling of its root", () => {
+    const spelled = context({ commit: { state: "confirmed", sha: SHA, root: "/Volumes/repo", elsewhere: false, paths: [], facts: FACTS } });
+    expect(payloadForRef("commit:63de5762", spelled)).toMatchObject({ root: "/repo" });
   });
 
   test("file and dir: the filesystem decides the kind", () => {
@@ -180,7 +197,7 @@ describe("payloadForRef", () => {
   test("an unanswerable context resolves nothing, so every ref is shown as written", () => {
     const share = context(
       {
-        commit: { state: "confirmed", paths: [], facts: FACTS },
+        commit: { state: "confirmed", sha: SHA, root: "/repo", elsewhere: false, paths: [], facts: FACTS },
         path: { state: "confirmed", canonical: "/x", isDir: false },
       },
       { unanswerable: true },

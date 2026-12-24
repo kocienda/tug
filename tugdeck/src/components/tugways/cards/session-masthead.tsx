@@ -820,6 +820,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
   const annotation = useAnnotationContextFor({
     projectDir: projectDir.length > 0 ? projectDir : null,
     workspaceKey: workspaceKey.length > 0 ? workspaceKey : null,
+    sessionId,
     cwd: projectDir.length > 0 ? projectDir : null,
     isKnownSlashCommand: NO_SLASH_COMMANDS,
   });

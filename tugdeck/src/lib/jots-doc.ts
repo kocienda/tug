@@ -10,6 +10,7 @@
  * Mirrors the Rust model in `tugcast/src/jots.rs` (Spec S01/S02).
  */
 
+import { commitRefField, type AtomCommitRef } from "./atom-identity-attrs";
 import type { AtomSegment } from "./tug-atom-img";
 
 /** The only document version this build reads and writes. */
@@ -36,6 +37,9 @@ export interface JotAtom {
    *  identity, and because a jot moved back into a card whose store still
    *  holds the row resolves it. */
   id?: string;
+  /** The repository a commit atom recorded. A jot belongs to no project, so
+   *  this is all that says where its commit is. */
+  commit?: AtomCommitRef;
 }
 
 /** One reusable jot: an opaque id and its (possibly multi-line) text. The
@@ -190,7 +194,7 @@ export function parseJotAtom(raw: unknown): JotAtom | null {
     value: a.value,
   };
   if (typeof a.id === "string" && a.id !== "") atom.id = a.id;
-  return atom;
+  return { ...atom, ...commitRefField(a.commit) };
 }
 
 /**
@@ -213,6 +217,7 @@ export function jotAtomSegments(jot: Jot): AtomSegment[] {
     label: atom.label,
     value: atom.value,
     ...(atom.id !== undefined ? { id: atom.id } : {}),
+    ...commitRefField(atom.commit),
   }));
 }
 

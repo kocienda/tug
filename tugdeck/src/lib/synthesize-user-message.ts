@@ -132,6 +132,8 @@ import {
   type ParsedCycleRef,
 } from "./cycle-ref-block";
 import { commitAtomLabel } from "./commit-format";
+import { projectLeafOf } from "./record-atom-shape";
+import { isCommitRefBlock, parseCommitRefBlock } from "./commit-ref-block";
 import { isCommitSha } from "./annotator/detect-commit-sha";
 import { isLandingsBlock } from "./landings-block";
 import { isArcBindingBlock } from "./arc-binding-block";
@@ -389,6 +391,7 @@ export function synthesizeUserMessageFromBlocks(
   const arcRefs = new Map<string, ParsedArcRef>();
   const sketchRefs = new Map<string, ParsedSketchRef>();
   const cycleRefs = new Map<string, ParsedCycleRef>();
+  const commitRoots = new Map<string, string>();
   const bodyBlocks: ContentBlock[] = [];
   for (const block of blocks) {
     if (block.type === "text" && isSessionRefBlock(block.text)) {
@@ -412,6 +415,12 @@ export function synthesizeUserMessageFromBlocks(
     if (block.type === "text" && isCycleRefBlock(block.text)) {
       for (const ref of parseCycleRefBlock(block.text)) {
         if (!cycleRefs.has(ref.value)) cycleRefs.set(ref.value, ref);
+      }
+      continue;
+    }
+    if (block.type === "text" && isCommitRefBlock(block.text)) {
+      for (const { value, projectDir } of parseCommitRefBlock(block.text)) {
+        if (!commitRoots.has(value)) commitRoots.set(value, projectDir);
       }
       continue;
     }
@@ -455,6 +464,17 @@ export function synthesizeUserMessageFromBlocks(
         ...(cycleRef.projectDir !== undefined
           ? { cycle: { projectDir: cycleRef.projectDir } }
           : {}),
+      };
+    }
+    if (atom.type === COMMIT_ATOM_TYPE) {
+      // The block names only commits of other projects, so one it names is
+      // labelled with its project, and one it does not is the card's own.
+      const projectDir = commitRoots.get(atom.value);
+      if (projectDir === undefined) return atom;
+      return {
+        ...atom,
+        label: commitAtomLabel(atom.value, projectLeafOf(projectDir)),
+        commit: { projectDir },
       };
     }
     const ref = refs.get(atom.value);

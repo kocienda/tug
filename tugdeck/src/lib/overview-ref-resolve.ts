@@ -36,7 +36,10 @@ import {
   pathResolutionStore,
   type PathVerdict,
 } from "./annotator/path-resolution";
-import type { AnnotationPayload } from "./annotator/payloads";
+import {
+  payloadForConfirmedCommit,
+  type AnnotationPayload,
+} from "./annotator/payloads";
 import type { OverviewRef } from "@/protocol";
 
 /** The workspace a post's refs resolve inside. */
@@ -75,7 +78,8 @@ const PRODUCTION_RESOLVERS: OverviewRefResolvers = {
     fileNameResolverFor(root.projectDir, root.workspaceKey)?.lookup(name) ??
     null,
   lookupCommit: (root, sha) =>
-    commitResolverFor(root.projectDir, root.workspaceKey)?.lookup(sha) ?? null,
+    commitResolverFor(root.projectDir, root.workspaceKey)?.lookup(sha, null) ??
+    null,
 };
 
 const NO_ROOT: OverviewRefResolution = {
@@ -134,12 +138,7 @@ export function resolveOverviewRef(
       case "confirmed":
         return {
           state: "actionable",
-          payload: {
-            kind: "commit-sha",
-            sha: target,
-            root: root.projectDir,
-            paths: verdict.paths,
-          },
+          payload: payloadForConfirmedCommit(target, verdict, root.projectDir),
           // A trailing chip stands with no sentence around it, so the hover
           // is the only thing that can say which change this is.
           facts: verdict.facts,
@@ -149,7 +148,7 @@ export function resolveOverviewRef(
       case "missing":
         return {
           state: "inert",
-          reason: `Not a commit in ${root.projectDir}.`,
+          reason: `No one commit answers to this hash in ${root.projectDir} or in another project.`,
         };
       case "unknown":
         return { state: "inert", reason: "Couldn't verify this commit." };

@@ -67,6 +67,7 @@ const ALLOW: readonly string[] = [
   "@/lib/atom-mention-marker",
   "@/lib/command-atom",
   "@/lib/commit-format",
+  "@/lib/commit-ref-block",
   "@/lib/compaction-request",
   "@/lib/cycle-ref-block",
   "@/lib/dev-log-port",

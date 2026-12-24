@@ -70,6 +70,15 @@ export interface AnnotationContextInputs {
   /** Scopes the shared FILETREE feed the name resolver reads. */
   workspaceKey: string | null;
   /**
+   * The session whose prose this is. A commit the project does not hold is
+   * looked for first in the other projects this session has edited; `null`
+   * for a surface that belongs to no session, which skips that. The card's
+   * address rather than its seated segment: the search reads the whole line
+   * of work, so either answers alike, and only the address stays put when the
+   * card rotates.
+   */
+  sessionId: string | null;
+  /**
    * The directory a relative path in the prose is counted from. The live
    * session's cwd where there is a session; the project directory where the
    * prose is read long after its session closed.
@@ -106,6 +115,7 @@ export interface AnnotationContextInputs {
 export function useAnnotationContextFor({
   projectDir,
   workspaceKey,
+  sessionId,
   cwd,
   isKnownSlashCommand,
   withAtomRoots = false,
@@ -118,8 +128,9 @@ export function useAnnotationContextFor({
     [names, cwd],
   );
   const resolveCommit = useMemo(
-    () => (sha: string) => commits?.lookup(sha) ?? NO_COMMIT_VERDICT,
-    [commits],
+    () => (sha: string) =>
+      commits?.lookup(sha, sessionId) ?? NO_COMMIT_VERDICT,
+    [commits, sessionId],
   );
   // An arc lives in its project's arc log, so a surface with no project has
   // no log to ask and refutes every name rather than leaving it pending.

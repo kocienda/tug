@@ -45,8 +45,12 @@ export interface CommitMentionProviderOptions {
   now?: () => number;
 }
 
-/** The popup item for a searched commit ([B10]). */
-export function commitMentionItem(commit: GitLogCommit, query: string): CompletionItem {
+/** The popup item for a commit searched in the repository at `projectDir` ([B10]). */
+export function commitMentionItem(
+  commit: GitLogCommit,
+  query: string,
+  projectDir: string,
+): CompletionItem {
   const label = commit.sha.slice(0, COMMIT_LABEL_LENGTH);
   const item: CompletionItem = {
     label,
@@ -57,6 +61,7 @@ export function commitMentionItem(commit: GitLogCommit, query: string): Completi
       // The full sha: the log is where it came from, and a reference that
       // carries all of it cannot become ambiguous as the history grows.
       value: commit.sha,
+      ...(projectDir !== "" ? { commit: { projectDir } } : {}),
     },
   };
   // A sha is matched from its first character or not at all: a fragment found
@@ -115,6 +120,6 @@ export function createCommitMentionProvider(
     stillMatches: (commit, query) =>
       commit.subject.toLowerCase().includes(query) ||
       (query.length >= SHA_PREFIX_MIN && commit.sha.toLowerCase().startsWith(query)),
-    toItem: commitMentionItem,
+    toItem: (commit, query) => commitMentionItem(commit, query, options.projectDir()),
   });
 }

@@ -212,6 +212,8 @@ export const AtomTextBody = React.forwardRef<
             <TugCommitAtom
               key={`a-${i}`}
               sha={seg.atom.value}
+              project={payload?.kind === "commit-sha" ? payload.project : undefined}
+              root={payload?.kind === "commit-sha" ? payload.root : undefined}
               interactive={payload !== null}
             />
           ) : isArcAtomType(seg.atom.type) ? (

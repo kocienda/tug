@@ -836,8 +836,8 @@ impl WorkspaceRegistry {
         let _ = bootstrap_tx.send(ftq).await;
     }
 
-    /// Resolve the workspace a query feed targets — the generic root → entry,
-    /// else bootstrap resolver shared by GIT_DIFF and GIT_LOG.
+    /// Resolve the workspace a working-tree diff targets: the root's entry,
+    /// else the bootstrap.
     ///
     /// Returns the entry whose canonical key matches `root`, or `bootstrap`
     /// when `root` is `None` or matches no registered workspace — the same
@@ -853,6 +853,35 @@ impl WorkspaceRegistry {
     ) -> Arc<WorkspaceEntry> {
         root.and_then(|p| self.find_entry_by_path(p))
             .unwrap_or_else(|| Arc::clone(bootstrap))
+    }
+
+    /// The directory a repository query reads, and the workspace key its
+    /// answer carries: `root` itself when it is a directory, whether or not a
+    /// workspace is open on it, and otherwise `bootstrap`'s.
+    ///
+    /// Unlike [`Self::resolve_diff_target`], which answers an unopened root
+    /// with the bootstrap's project. A query that names something of one
+    /// repository — its log, one of its commits — must be read there or
+    /// answered as absent: a commit of a project no card has open is looked up
+    /// in that project, never in whichever one the app started on. The key is
+    /// the canonical path, the same one a registered workspace and its git
+    /// watch carry, so a later GIT_HEAD correlates.
+    pub fn repository_target(
+        root: Option<PathBuf>,
+        bootstrap: &WorkspaceEntry,
+    ) -> (PathBuf, String) {
+        match root {
+            Some(root) if root.is_dir() => {
+                let key = crate::path_resolver::CanonicalPath::from_raw(&root)
+                    .as_str()
+                    .to_string();
+                (root, key)
+            }
+            _ => (
+                bootstrap.project_dir.clone(),
+                bootstrap.workspace_key.as_ref().to_string(),
+            ),
+        }
     }
 
     /// Decrement the refcount for `key` and, if it reaches zero, fire
@@ -1266,6 +1295,35 @@ mod tests {
         drop(bootstrap);
         drop(by_unknown);
         drop(by_none);
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn test_repository_target_reads_a_root_no_workspace_is_open_on() {
+        let bootstrap_dir = TempDir::new().expect("bootstrap tempdir");
+        let cancel = CancellationToken::new();
+        let registry = WorkspaceRegistry::new_for_test();
+        let bootstrap = registry
+            .get_or_create(bootstrap_dir.path(), cancel.clone())
+            .expect("bootstrap get_or_create");
+
+        let unopened = TempDir::new().expect("unopened tempdir");
+        let (dir, key) =
+            WorkspaceRegistry::repository_target(Some(unopened.path().to_path_buf()), &bootstrap);
+        assert_eq!(dir, unopened.path());
+        assert_eq!(
+            key,
+            crate::path_resolver::CanonicalPath::from_raw(unopened.path()).as_str(),
+        );
+
+        // No root, or one that is gone, is the bootstrap's to answer.
+        for root in [None, Some(unopened.path().join("gone"))] {
+            let (dir, key) = WorkspaceRegistry::repository_target(root, &bootstrap);
+            assert_eq!(dir, bootstrap.project_dir);
+            assert_eq!(key, bootstrap.workspace_key.as_ref());
+        }
+
+        drop(bootstrap);
         drain_and_drop(registry, cancel).await;
     }
 

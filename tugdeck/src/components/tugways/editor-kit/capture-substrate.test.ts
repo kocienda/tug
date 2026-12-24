@@ -109,6 +109,13 @@ describe("captureSubstrate reports both halves", () => {
     expect(captureSubstrate(state).atoms[0]!.id).toBe(IMAGE_ATOM.id);
   });
 
+  test("a commit atom keeps the repository it was made from", () => {
+    const commit = { projectDir: "/work/arthur" };
+    const atom: AtomSegment = { kind: "atom", type: "commit", label: "commit:arthur/64747b8c", value: "64747b8c9a", commit };
+    const state = insertMixed(emptyEditor(), [{ atom }]);
+    expect(captureSubstrate(state).atoms[0]!.commit).toEqual(commit);
+  });
+
   test("an atom with no id claims none rather than an undefined key", () => {
     const state = insertMixed(emptyEditor(), [{ atom: FILE_ATOM }]);
     expect("id" in captureSubstrate(state).atoms[0]!).toBe(false);

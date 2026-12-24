@@ -40,6 +40,7 @@ import {
   writeClipboardViaNative,
 } from "./tug-native-clipboard";
 import { TUG_ATOM_CHAR, type AtomSegment } from "./tug-atom-img";
+import { commitRefField } from "./atom-identity-attrs";
 import type { TugSubstrateAtom } from "./tug-text-types";
 
 // ---------------------------------------------------------------------------
@@ -185,6 +186,7 @@ export function substrateSegments(
     label: atom.label,
     value: atom.value,
     ...(atom.id !== undefined ? { id: atom.id } : {}),
+    ...commitRefField(atom.commit),
   }));
 }
 

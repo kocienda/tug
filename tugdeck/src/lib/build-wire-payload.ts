@@ -74,6 +74,10 @@
  * same terms: written only when the message carries one. See
  * `arc-ref-block.ts` and `sketch-ref-block.ts`.
  *
+ * A commit keeps its untyped marker, and earns a `tug:commit-refs` line, last,
+ * only when it belongs to another project than the session's: its hash is one
+ * the session's repository does not have. See `commit-ref-block.ts`.
+ *
  * ## Returned `atomIdAt` resolver
  *
  * The walk that produces blocks also tracks which atoms became image
@@ -133,7 +137,8 @@ import {
   wrapSketchMention,
 } from "./atom-mention-marker";
 import { isArcAtomType, isCycleAtomType, isSketchAtomType } from "./record-atom-shape";
-import { commandWireText } from "./command-atom";
+import { COMMIT_ATOM_TYPE, commandWireText } from "./command-atom";
+import { buildCommitRefBlock, type CommitRefEntry } from "./commit-ref-block";
 import { isSessionAtomType } from "./session-atom-shape";
 import {
   buildSessionRefBlock,
@@ -223,6 +228,11 @@ export interface WirePayloadOptions {
     unbriefed?: number;
     state?: CycleRefStateWord;
   };
+  /**
+   * Whether `projectDir`, the repository a commit atom recorded, is this
+   * session's own project. Omitted, none is, and every recorded one is named.
+   */
+  isOwnProject?: (projectDir: string) => boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -263,6 +273,8 @@ export function buildWirePayload(
   const arcAtoms = new Map<string, AtomSegment>();
   const sketchAtoms = new Map<string, AtomSegment>();
   const cycleAtoms = new Map<string, AtomSegment>();
+  // The commits of other projects, for theirs.
+  const commitRefs = new Map<string, CommitRefEntry>();
 
   function flushText(): void {
     if (textBuf.length > 0) {
@@ -358,6 +370,12 @@ export function buildWirePayload(
       if (!cycleAtoms.has(atom.value)) cycleAtoms.set(atom.value, atom);
       continue;
     }
+    if (atom.type === COMMIT_ATOM_TYPE) {
+      const projectDir = atom.commit?.projectDir ?? "";
+      if (projectDir !== "" && options?.isOwnProject?.(projectDir) !== true && !commitRefs.has(atom.value)) {
+        commitRefs.set(atom.value, { value: atom.value, projectDir });
+      }
+    }
     // Non-image, bytes-less, or otherwise not promoted to an image
     // block — substitute the atom's value into the current text run
     // wrapped as a backtick-`@` mention marker so the atom's position
@@ -447,6 +465,9 @@ export function buildWirePayload(
   }
   const cycleBlock = buildCycleRefBlock(cycleEntries);
   if (cycleBlock !== null) content.push({ type: "text", text: cycleBlock });
+
+  const commitBlock = buildCommitRefBlock([...commitRefs.values()]);
+  if (commitBlock !== null) content.push({ type: "text", text: commitBlock });
 
   return {
     content,

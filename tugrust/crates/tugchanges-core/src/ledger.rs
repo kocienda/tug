@@ -455,6 +455,29 @@ pub(crate) fn resolve_changes_db_path() -> PathBuf {
     tugcore::instance::changes_db_path()
 }
 
+/// The project directories the self set's `file_events` rows are stamped with,
+/// the one edited most recently first: each row carries the project its file
+/// belongs to, which is not always the session's own. Empty when the ledger
+/// cannot be read.
+pub fn edited_project_dirs(changes_db: &Path, selves: &[String]) -> Vec<String> {
+    let read = || -> Result<Vec<String>, String> {
+        let conn = open_readonly(changes_db)?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT project_dir FROM file_events
+                 WHERE tug_session_id IN ({}) AND project_dir <> ''
+                 GROUP BY project_dir ORDER BY MAX(at) DESC, project_dir",
+                placeholder_tuple(1, selves.len())
+            ))
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(selves), |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+    };
+    read().unwrap_or_default()
+}
+
 /// Whether any of the self set's ids holds a `file_events` row at all — the
 /// shared-ledger half of the "known session" test (a session recorded by
 /// another instance has rows here but no `sessions` row in this instance's
@@ -526,6 +549,23 @@ mod tests {
         assert_eq!(segments, ["seg-new", "seg-old"]);
         assert!(line_segments(&conn, "lineless").is_empty());
         assert!(line_segments(&conn, "unknown").is_empty());
+    }
+
+    #[test]
+    fn edited_project_dirs_are_the_self_sets_own_the_most_recent_first() {
+        let db = seed(&[
+            ("seg-old", "a.rs", "exact", "/p/one", 1),
+            ("seg-new", "b.rs", "exact", "/p/two", 2),
+            ("seg-new", "c.rs", "bash", "/p/one", 3),
+            ("stranger", "d.rs", "exact", "/p/three", 4),
+        ]);
+        let changes_db = db.path().join("changes.db");
+        let selves = ["seg-new".to_owned(), "seg-old".to_owned()];
+        assert_eq!(
+            edited_project_dirs(&changes_db, &selves),
+            ["/p/one", "/p/two"]
+        );
+        assert!(edited_project_dirs(&db.path().join("absent.db"), &selves).is_empty());
     }
 
     #[test]

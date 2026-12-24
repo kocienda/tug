@@ -156,6 +156,7 @@
  */
 
 import "./session-question-dialog.css";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import { layoutRectOf } from "@/lib/page-zoom-store";
 
 import React from "react";
@@ -634,6 +635,7 @@ function isSubstrateAtomArray(value: unknown): value is TugSubstrateAtom[] {
     if (typeof a.label !== "string") return false;
     if (typeof a.value !== "string") return false;
     if (a.id !== undefined && typeof a.id !== "string") return false;
+    if (a.commit !== undefined && commitRefField(a.commit).commit === undefined) return false;
   }
   return true;
 }

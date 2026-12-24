@@ -94,6 +94,7 @@ import type {
   TugTextEditingState,
   TugTextSubstrate,
 } from "@/lib/tug-text-types";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import {
   DEFAULT_BUTTON_PRESS_MS,
@@ -188,6 +189,7 @@ export function captureSubstrate(state: EditorState): TugTextSubstrate {
         // (fast-refresh / remount) keeps an in-progress image atom linked
         // to its bytes. Undefined for self-contained atoms.
         ...(widget.segment.id !== undefined ? { id: widget.segment.id } : {}),
+        ...commitRefField(widget.segment.commit),
       });
     }
     cursor.next();
@@ -279,6 +281,7 @@ export function buildEditStateTransaction(
       // editor, payload on re-submit). History-nav atoms carry no `id`, so
       // they pass `undefined` — no behavior change on that shared path.
       ...(a.id !== undefined ? { id: a.id } : {}),
+      ...commitRefField(a.commit),
     } satisfies AtomSegment,
   }));
   const docLen = view.state.doc.length;

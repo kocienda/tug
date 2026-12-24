@@ -618,6 +618,14 @@ describe("buildEditingStateFromDraftRestore — atom id round-trip", () => {
     });
   });
 
+  it("preserves the repository a commit atom recorded", () => {
+    const commit = { projectDir: "/work/arthur" };
+    const atoms: AtomSegment[] = [
+      { kind: "atom", type: "commit", label: "commit:arthur/63de5762", value: "63de5762a1", commit },
+    ];
+    expect(buildEditingStateFromDraftRestore(A, atoms).atoms[0]!.commit).toEqual(commit);
+  });
+
   it("leaves id undefined for a self-contained (file) atom", () => {
     const atoms: AtomSegment[] = [
       { kind: "atom", type: "file", label: "main.rs", value: "src/main.rs" },

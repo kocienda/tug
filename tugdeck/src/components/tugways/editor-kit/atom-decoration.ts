@@ -53,6 +53,7 @@ import { acquireMotionHold } from "@/lib/motion-guard";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import { stampAnnotation } from "@/lib/annotator/annotation-element";
 import { payloadForAtom } from "@/lib/annotator/payloads";
+import { commitAtomLabel } from "@/lib/commit-format";
 import { isSessionAtomType } from "@/lib/session-atom-shape";
 import {
   HOST_SELECTED_ATTR,
@@ -202,6 +203,7 @@ export class AtomWidget extends WidgetType {
       && this.segment.arc?.created === other.segment.arc?.created
       && this.segment.sketch?.projectDir === other.segment.sketch?.projectDir
       && this.segment.cycle?.projectDir === other.segment.cycle?.projectDir
+      && this.segment.commit?.projectDir === other.segment.commit?.projectDir
     );
   }
 
@@ -233,9 +235,17 @@ export class AtomWidget extends WidgetType {
     const verdicts = view.state.facet(atomChipVerdictsFacet);
     verdicts?.request(this.segment);
     const variant = verdicts?.verdict(this.segment) ?? "default";
+    const payload = payloadForAtom(
+      this.segment,
+      view.state.facet(atomPathRootsFacet)() ?? undefined,
+    );
     const img = createAtomImgElement(
       this.segment.type,
-      this.segment.label,
+      // A commit is labelled for the card the chip stands in: one pasted from
+      // another project's card names that project here, whatever it said there.
+      payload?.kind === "commit-sha"
+        ? commitAtomLabel(payload.sha, payload.project)
+        : this.segment.label,
       this.segment.value,
       // `session` rides through so the baked `<img>` carries the
       // `data-atom-session-*` pair a selection across it reads back — an atom
@@ -248,6 +258,7 @@ export class AtomWidget extends WidgetType {
         arc: this.segment.arc,
         sketch: this.segment.sketch,
         cycle: this.segment.cycle,
+        commit: this.segment.commit,
         variant,
         // Only a session chip leaves its dot to the layer: it is the one mark
         // that changes while the chip sits there. A commit's ring is ink and a
@@ -263,10 +274,6 @@ export class AtomWidget extends WidgetType {
     // an atom in an editor is a manipulable object — the guard's
     // `preventDefault` on mousedown is also what begins a selection, and a
     // chip that cannot be selected cannot be deleted where it sits.
-    const payload = payloadForAtom(
-      this.segment,
-      view.state.facet(atomPathRootsFacet)() ?? undefined,
-    );
     if (payload !== null) stampAnnotation(img, payload, { guardPress: false });
     return img;
   }

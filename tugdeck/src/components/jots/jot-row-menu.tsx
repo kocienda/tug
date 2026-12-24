@@ -77,6 +77,7 @@ import { usePointMenu } from "@/components/tugways/use-point-menu";
 import { parseClipboardSidecar } from "@/components/tugways/editor-kit/clipboard-filters";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { copyAtomTextWithOrigins, formatAtomTextForCopy } from "@/lib/atom-text";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import { jotAtomSegments, type Jot, type JotAtom } from "@/lib/jots-doc";
 import { stripMarkdown } from "@/lib/paste-transforms";
 import {
@@ -137,7 +138,7 @@ async function readClipboardForJot(): Promise<JotRowMenuPaste | null> {
       return {
         text: sidecar.text,
         // The sidecar's positioned entries, in the jot document's own atom
-        // shape (`tugcast/src/jots.rs`'s `JotAtom`): the same five fields,
+        // shape (`tugcast/src/jots.rs`'s `JotAtom`): the same fields,
         // with the segment flattened out of its envelope.
         atoms: sidecar.atoms.map((entry) => ({
           position: entry.position,
@@ -145,6 +146,7 @@ async function readClipboardForJot(): Promise<JotRowMenuPaste | null> {
           label: entry.segment.label,
           value: entry.segment.value,
           ...(entry.segment.id !== undefined ? { id: entry.segment.id } : {}),
+          ...commitRefField(entry.segment.commit),
         })),
         origins: sidecar.origins ?? [],
       };

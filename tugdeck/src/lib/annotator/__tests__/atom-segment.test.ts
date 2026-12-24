@@ -12,6 +12,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { atomPlainTextFor, atomSegmentFor } from "../atom-segment";
+import { atomPlainText } from "@/lib/atom-plain-text";
 import { payloadForAtom, type AnnotationPayload } from "../payloads";
 import { sessionTagStore } from "@/lib/session-tag-store";
 
@@ -33,6 +34,15 @@ const COMMIT: AnnotationPayload = {
   root: "/repo",
   paths: ["lib/a.ts"],
 };
+
+describe("a commit of another project", () => {
+  test("is named with its project, in the atom and in the plain text of a copy", () => {
+    const segment = atomSegmentFor({ ...COMMIT, root: "/work/arthur", project: "arthur" });
+    expect(segment?.label).toBe("commit:arthur/63de5762");
+    expect(segment?.value).toBe(COMMIT_SHA);
+    expect(atomPlainText(segment!)).toBe("commit:arthur/63de5762");
+  });
+});
 
 describe("atomSegmentFor", () => {
   test("a file path answers a file segment labelled by its filename", () => {
@@ -187,6 +197,7 @@ describe("a commit", () => {
       type: "commit",
       label: "commit:63de5762",
       value: COMMIT_SHA,
+      commit: { projectDir: "/repo" },
     });
   });
 

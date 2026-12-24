@@ -29,6 +29,7 @@
  */
 
 import "./prompt-entry.css";
+import { commitRefField } from "@/lib/atom-identity-attrs";
 import { layoutRectOf } from "@/lib/page-zoom-store";
 
 import { TugEntryShell } from "@/components/tugways/tug-entry-shell";
@@ -566,6 +567,7 @@ export function buildEditingStateFromDraftRestore(
       // bytes survive a queued-send cancel — only this linkage was lost.
       // Self-contained atoms have no `id`; the field stays undefined.
       id: segment.id,
+      ...commitRefField(segment.commit),
     };
   });
   return {
@@ -3649,6 +3651,7 @@ export const PromptEntry = React.forwardRef<
         label: a.segment.label,
         value: a.segment.value,
         id: a.segment.id,
+        ...commitRefField(a.segment.commit),
         // The stored original, and only it — the preview a recalled prompt
         // shows is re-derived from these bytes, so persisting the baked
         // thumbnail alongside would store the same picture twice. Undefined

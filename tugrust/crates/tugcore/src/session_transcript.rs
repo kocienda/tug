@@ -75,6 +75,7 @@ const SWALLOWED_MARKERS: &[&str] = &[
     "<!-- tug:arc-refs -->",
     "<!-- tug:sketch-refs -->",
     "<!-- tug:cycle-refs -->",
+    "<!-- tug:commit-refs -->",
     "<!-- tug:compact-seed -->",
     HANDOVER_MARKER,
 ];
@@ -679,6 +680,7 @@ mod tests {
                 { "type": "text", "text": "<!-- tug:arc-refs -->\nArc references in this message:\n- @arc:tug/gpu-wedge — verdict: absent" },
                 { "type": "text", "text": "<!-- tug:sketch-refs -->\nSketch references in this message:\n- @sketch:3f9a1c2e — verdict: absent" },
                 { "type": "text", "text": "<!-- tug:cycle-refs -->\nCycle references in this message:\n- @cycle:7a1b2c3d — verdict: absent" },
+                { "type": "text", "text": "<!-- tug:commit-refs -->\nCommits in this message:\n- @63de5762 — project /work/arthur" },
             ])),
             serde_json::json!({
                 "type": "assistant",

@@ -423,6 +423,9 @@ function mapMessageStrings(m: Message, f: (s: string) => string): Message {
           ...(atom.cycle !== undefined
             ? { cycle: mapStrings(atom.cycle, f) as typeof atom.cycle }
             : {}),
+          ...(atom.commit !== undefined
+            ? { commit: mapStrings(atom.commit, f) as typeof atom.commit }
+            : {}),
         })),
       };
     case "assistant_text":

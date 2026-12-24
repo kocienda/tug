@@ -19,6 +19,7 @@
  * @module lib/prompt-history-store
  */
 
+import { commitRefField, type AtomCommitRef } from "./atom-identity-attrs";
 import { Subscribable } from "./subscribable";
 import type {
   HistoryProvider,
@@ -68,6 +69,9 @@ export interface SerializedAtom {
    * `patchAtomPath` once the upload arrives.
    */
   path?: string;
+  /** The repository a commit atom recorded, so a recalled prompt still names
+   *  the commit of another project where it is. */
+  commit?: AtomCommitRef;
 }
 
 /**
@@ -215,7 +219,8 @@ function sameContent(state: TugTextEditingState, entry: HistoryEntry): boolean {
     return a.position === b.position
       && a.type === b.type
       && a.label === b.label
-      && a.value === b.value;
+      && a.value === b.value
+      && a.commit?.projectDir === b.commit?.projectDir;
   });
 }
 
@@ -376,6 +381,7 @@ function entryToEditingState(entry: HistoryEntry): TugTextEditingState {
       label: a.label,
       value: a.value,
       id: a.id,
+      ...commitRefField(a.commit),
     })),
     selection: null,
   };

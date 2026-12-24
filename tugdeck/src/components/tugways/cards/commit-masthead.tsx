@@ -112,7 +112,7 @@ export function CommitMasthead({
              setting both mastheads beside this one pass. */
           subAlign="title"
           name={
-            <TugCommitAtom sha={payload.sha} data-testid="commit-masthead-atom" />
+            <TugCommitAtom sha={payload.sha} root={payload.root} data-testid="commit-masthead-atom" />
           }
           /* ALWAYS rendered, empty string and all — the description is what
              tells the row it is wearing the three-level stack, so omitting it

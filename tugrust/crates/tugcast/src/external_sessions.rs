@@ -509,12 +509,13 @@ pub(crate) fn user_submission_opens_turn(
 /// ([`tugcore::session_transcript::is_arc_block`]).
 const SESSION_REFS_MARKER: &str = "<!-- tug:session-refs -->";
 
-/// The arc, sketch and cycle reference blocks, written beside the session
-/// block on the same terms and dropped for the same reason.
-const RECORD_REFS_MARKERS: [&str; 3] = [
+/// The arc, sketch, cycle and commit reference blocks, written beside the
+/// session block on the same terms and dropped for the same reason.
+const RECORD_REFS_MARKERS: [&str; 4] = [
     "<!-- tug:arc-refs -->",
     "<!-- tug:sketch-refs -->",
     "<!-- tug:cycle-refs -->",
+    "<!-- tug:commit-refs -->",
 ];
 
 /// Extract the submission's display text: string content verbatim, or
@@ -1828,7 +1829,7 @@ mod tests {
     }
 
     #[test]
-    fn submission_text_drops_the_arc_sketch_and_cycle_reference_blocks() {
+    fn submission_text_drops_the_arc_sketch_cycle_and_commit_reference_blocks() {
         let content = serde_json::json!([
             { "type": "text", "text": "hi" },
             { "type": "text",
@@ -1837,6 +1838,8 @@ mod tests {
               "text": "<!-- tug:sketch-refs -->\nSketch references in this message:\n- @sketch:00ff00ff — verdict: absent — this sketch is not on this machine" },
             { "type": "text",
               "text": "<!-- tug:cycle-refs -->\nCycle references in this message:\n- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine" },
+            { "type": "text",
+              "text": "<!-- tug:commit-refs -->\nCommits in this message:\n- @63de5762 — project /work/arthur" },
         ]);
         assert_eq!(submission_text(&content), "hi");
     }
