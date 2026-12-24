@@ -3333,6 +3333,153 @@
           ]
         }
       }
+    },
+    {
+      "name": "native-question",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "request": {
+          "threadId": "01a2a8f0-7b3f-7400-8e5e-f7025f17a60c",
+          "turnId": "01a2a8f0-7cef-7421-ae3e-2624993e2d7f",
+          "itemId": "exec-c9bd4596-b7ea-4b1d-b2f3-259e74b11f5d",
+          "questions": [
+            {
+              "id": "colour",
+              "header": "Colour",
+              "question": "Which colour do you prefer?",
+              "isOther": true,
+              "isSecret": false,
+              "options": [
+                {
+                  "label": "Red",
+                  "description": "Choose red as your preferred colour."
+                },
+                {
+                  "label": "Blue",
+                  "description": "Choose blue as your preferred colour."
+                }
+              ]
+            }
+          ],
+          "isBlocking": false,
+          "autoResolutionMs": null
+        },
+        "heldOpenMs": 35000,
+        "itemAnnounced": false,
+        "text": "I’ll use the synchronous question tool and wait for your answer.\nYou chose teal.",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "agentMessage"
+        ],
+        "nestedNames": "I’ll run the snippet and return its output verbatim.\nmessage_user__request_user_input",
+        "warnings": []
+      }
+    },
+    {
+      "name": "native-question-resumed",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "request": {
+          "threadId": "01a2a8f1-4ede-72d3-b5d7-432b7c4dc593",
+          "turnId": "01a2a8f1-5c43-79a1-94ea-662623f1b55f",
+          "itemId": "exec-53688bd3-c056-47fb-b1b8-3ed883f57a3a",
+          "questions": [
+            {
+              "id": "colour",
+              "header": "Colour",
+              "question": "Which colour do you prefer?",
+              "isOther": true,
+              "isSecret": false,
+              "options": [
+                {
+                  "label": "Red",
+                  "description": "Choose red as your preferred colour."
+                },
+                {
+                  "label": "Blue",
+                  "description": "Choose blue as your preferred colour."
+                }
+              ]
+            }
+          ],
+          "isBlocking": false,
+          "autoResolutionMs": null
+        },
+        "heldOpenMs": 0,
+        "itemAnnounced": false,
+        "text": "I’ll check for the synchronous question tool.\nYou chose teal.",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "agentMessage"
+        ]
+      }
+    },
+    {
+      "name": "async-question-no-choices",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "asked": {
+          "delivery": "async",
+          "phase": "final_answer",
+          "questions": [
+            {
+              "title": "What should the boat be named?",
+              "options": null
+            }
+          ],
+          "text": "What should the boat be named?"
+        },
+        "steer": {
+          "ok": true,
+          "result": {
+            "turnId": "01a2a8f1-b0e4-7a00-92ba-cd41c7b50608"
+          }
+        },
+        "text": "I’ll ask for the boat’s name, then run `sleep 15` and wait for your answer.\nWhat should the boat be named?\nHalcyon",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "agentMessage",
+          "userMessage",
+          "commandExecution",
+          "agentMessage"
+        ]
+      }
+    },
+    {
+      "name": "native-question-interrupted",
+      "ok": true,
+      "note": {
+        "model": "gpt-6.3-astra",
+        "status": "interrupted",
+        "interrupt": {
+          "ok": true,
+          "result": {}
+        },
+        "resolved": {
+          "threadId": "01a2a8f4-ae50-75b2-b67e-61646f5f9b45",
+          "requestId": 0
+        },
+        "settledBeforeTurnEnd": true,
+        "methods": [
+          "thread/started",
+          "thread/status/changed",
+          "turn/started",
+          "item/started",
+          "item/completed",
+          "item/agentMessage/delta",
+          "turn/moderationMetadata",
+          "thread/tokenUsage/updated",
+          "account/rateLimits/updated",
+          "serverRequest/resolved",
+          "turn/completed"
+        ]
+      }
     }
   ],
   "seen": {

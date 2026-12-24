@@ -192,7 +192,7 @@ export interface ClaudeSpawnConfig {
 }
 
 /**
- * The plugin-root markdown files whose text rides the system prompt, in the
+ * The plugin-root markdown files whose text rides Claude's system prompt, in the
  * order they are appended: what passes between user and model first (the work
  * grammar), then how to edit a project's files so the change stays attributed,
  * then the rules about what the Session card does with the model's
@@ -234,12 +234,20 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
 export const CLAUDE_PROMPT_FILES: readonly string[] = ["claude-code-tools.md", "ask-user-question.md"];
 
 /**
- * The prompt files a Codex session is given, as `thread/start`'s developer
- * instructions: every one that is not Claude Code's alone. They are read from
- * Codex's own folder, whose text names Codex's tools.
+ * The prompt files about Codex's own tools, kept in `tugplug/engines/codex/`,
+ * each by the Claude Code file whose place it takes.
  */
-export const CODEX_PROMPT_FILES: readonly string[] = PLUGIN_PROMPT_FILES.filter(
-  (file) => !CLAUDE_PROMPT_FILES.includes(file),
+const CODEX_IN_PLACE_OF: Readonly<Record<string, string>> = {
+  "ask-user-question.md": "asking-questions.md",
+};
+
+/**
+ * The prompt files a Codex session is given, as `thread/start`'s developer
+ * instructions: every one that is not Claude Code's alone, and Codex's own.
+ * They are read from Codex's folder, whose text names Codex's tools.
+ */
+export const CODEX_PROMPT_FILES: readonly string[] = PLUGIN_PROMPT_FILES.flatMap((file) =>
+  CLAUDE_PROMPT_FILES.includes(file) ? (CODEX_IN_PLACE_OF[file] ?? []) : [file],
 );
 
 /**

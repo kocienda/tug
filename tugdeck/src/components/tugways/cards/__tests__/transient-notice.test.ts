@@ -33,6 +33,7 @@ function baseSnap(
     pendingApproval: null,
     pendingAsk: null,
     pendingQuestion: null,
+    waitingQuestions: [],
     queuedSends: [],
     transcript: [],
     rewindPreviews: new Map(),

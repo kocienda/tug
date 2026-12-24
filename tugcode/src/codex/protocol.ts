@@ -285,7 +285,7 @@ export type FileChangeItem = ThreadItem & {
 };
 
 /** A question an agent message puts to the user. */
-export type AgentMessageQuestion = { title?: string; options?: string[] };
+export type AgentMessageQuestion = { title?: string; options?: string[] | null };
 
 export type AgentMessageItem = ThreadItem & {
   type: "agentMessage";
@@ -470,7 +470,10 @@ export interface FileChangeRequestApprovalParams extends OfTurn {
 }
 
 export interface ToolRequestUserInputParams extends OfTurn {
+  /** Names no item: Codex announces none for the question. */
   itemId?: string;
+  /** `false` in every recorded request, though the turn waits for the answer. */
+  isBlocking?: boolean;
   questions?: Array<{
     id?: string;
     header?: string;

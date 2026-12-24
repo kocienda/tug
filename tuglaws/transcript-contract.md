@@ -66,7 +66,7 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 | `tool_result` | `tool_use_id`, `content` (a string or `text` parts), `is_error` | semantic, replay |
 | `image` | its source | scan (a submission with an image is never an interrupt marker), replay |
 
-A user record's `toolUseResult`, beside its `tool_result` block, becomes replay's `tool_use_structured` frame.
+A user record's `toolUseResult`, beside its `tool_result` block, becomes replay's `tool_use_structured` frame. The Codex engine writes one for a question alone: the questions, and the `answers` or the `response` the user gave. One closed with nobody answering it has empty `answers` and `interrupted: true`. A question its turn did not wait on may be answered after that turn is closed, so its result can stand between turns or inside a later one; a reader pairs it with its call by id.
 
 A user record's `blocked`, which the Codex engine writes beside the `tool_result` of a call Auto refused, is read by no reader of the history. The judge reads it when the session is resumed (`tugcode/src/codex/record.ts`).
 

@@ -107,7 +107,7 @@ import type {
   UserMessage,
 } from "@/lib/code-session-store";
 import type { TurnOrigin } from "@/lib/code-session-store/types";
-import { isInkOrigin } from "@/lib/code-session-store/types";
+import { isInkOrigin, questionHoldsTurn } from "@/lib/code-session-store/types";
 import { deriveContextWindows } from "@/lib/code-session-store/end-state";
 import type { ContextWindowStep } from "@/lib/code-session-store/end-state";
 import { agentTokensForTurn } from "@/lib/code-session-store/select-jobs";
@@ -1398,7 +1398,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
    */
   modalRowId(arcExchangeId: string | null): string | null {
     const snap = this._codeSessionStore.getSnapshot();
-    const turnDialog = snap.pendingApproval !== null || snap.pendingQuestion !== null;
+    const turnDialog = snap.pendingApproval !== null || questionHoldsTurn(snap.pendingQuestion);
     if (!turnDialog && arcExchangeId === null && snap.pendingAsk === null) return null;
     const slots = this.layout(snap).slots;
     if (turnDialog) {

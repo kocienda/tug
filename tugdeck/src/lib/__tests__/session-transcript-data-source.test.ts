@@ -174,6 +174,7 @@ function snapshotWith(args: {
     pendingApproval: null,
     pendingAsk: null,
     pendingQuestion: null,
+    waitingQuestions: [],
     queuedSends: args.queuedSends ?? [],
     transcript: args.transcript ?? [],
     rewindPreviews: new Map(),

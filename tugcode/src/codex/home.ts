@@ -93,10 +93,19 @@ export function codexPlaces(root?: string): CodexPlaces {
  * required, not belt and braces: under Codex's defaults a command it runs
  * inherits the variable. The hook's door is kept from commands too, since
  * only the hook has business there.
+ *
+ * The feature gives the agent `request_user_input`, the tool that asks the
+ * user and waits, outside Codex's plan mode. Codex calls it under
+ * development and would say so in every session, which tells the user nothing
+ * they can act on.
  */
 export function codexConfigToml(trust: HookTrust | null = null): string {
   const lines = [
     `model_provider = "${CODEX_PROVIDER}"`,
+    "suppress_unstable_features_warning = true",
+    "",
+    "[features]",
+    "default_mode_request_user_input = true",
     "",
     `[model_providers.${CODEX_PROVIDER}]`,
     'name = "OpenAI account"',

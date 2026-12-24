@@ -13,7 +13,7 @@
 import type { InboundMessage } from "@/protocol";
 import type { ReplayWindow } from "@tugproto/inbound";
 import type { CodeSessionEvent } from "./events";
-import type { CodeSessionPhase, LiveMessageUsage, TurnEntry, TurnOrigin } from "./types";
+import type { CodeSessionPhase, LiveMessageUsage, QuestionCallPatch, TurnEntry, TurnOrigin } from "./types";
 import type { StageBoundaryFacts } from "./stages";
 
 /** Logical channel a streaming write targets ([D07]). Combined with
@@ -276,6 +276,19 @@ export interface TruncateTranscriptEffect {
 }
 
 /**
+ * Give a question's call in a committed turn what it was answered or closed
+ * with. A question its turn did not wait on may be answered after that turn
+ * was committed, and its block shows the answer where it was asked. Only a
+ * question's call is ever amended; the store applies it to its `_transcript`
+ * and to an older batch being staged, and it is a no-op when neither holds it.
+ */
+export interface AmendQuestionCallEffect {
+  kind: "amend-question-call";
+  toolUseId: string;
+  patch: QuestionCallPatch;
+}
+
+/**
  * Append a compaction `system_note` divider to the LAST committed turn ([P04]).
  * Emitted by `handleCompactBoundary` on the replay path when the boundary
  * arrives with no open turn (the `/compact` scaffolding records are skipped, so
@@ -420,6 +433,7 @@ export type Effect =
   | RecordTelemetryEffect
   | RecordContextBreakdownEffect
   | TruncateTranscriptEffect
+  | AmendQuestionCallEffect
   | ReopenTurnEffect
   | AppendCompactNoteEffect
   | AppendStageNoteEffect

@@ -78,6 +78,7 @@ import {
   TRANSCRIPT_TURN_CAP,
   upsertInkTurn,
   appendTurnInterleavingInk,
+  withQuestionCallAmended,
   absorbArcNotes,
   systemNoteKey,
   mintAskId,
@@ -1675,6 +1676,20 @@ export class SessionEngine {
           // churn). The mirror drops the removed turns' parse entries.
           this._transcript = truncateTranscriptAtAnchor(this._transcript, effect.promptUuid);
           break;
+        case "amend-question-call": {
+          const amend = (turns: ReadonlyArray<TurnEntry>): TurnEntry[] | null => {
+            const next = turns.map((t) => withQuestionCallAmended(t, effect.toolUseId, effect.patch));
+            return next.some((t, i) => t !== turns[i]) ? next : null;
+          };
+          const transcript = amend(this._transcript);
+          const staged = amend(this._prependStaging);
+          if (transcript === null && staged === null) {
+            devLog.warn("code-session-store", `result for unknown tool_use_id: ${effect.toolUseId}`);
+          }
+          this._transcript = transcript ?? this._transcript;
+          this._prependStaging = staged ?? this._prependStaging;
+          break;
+        }
         case "reopen-turn":
           // A follow-on continues the turn the card just committed ([B03]):
           // the reducer holds that turn in flight again under its own key, so

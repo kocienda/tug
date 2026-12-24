@@ -390,6 +390,52 @@ export function composeSalvagedAnswerMessage(
 // Component
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether the session's open question is the one this call asked, and so is
+ * the block's to put to the user. Both engines name the call in the question
+ * they forward; one that did not would be drawn by no block at all.
+ *
+ * Pure; exported for tests.
+ */
+export function isQuestionLive(
+  status: ToolBlockProps["status"],
+  pending: ControlRequestForward | null,
+  toolUseId: string,
+): pending is ControlRequestForward {
+  return status === "streaming" && pending !== null && pending.tool_use_id === toolUseId;
+}
+
+/**
+ * Whether the question was closed with nobody answering it: a stop, or an
+ * engine that settled its own request. The result says so.
+ *
+ * Pure; exported for tests.
+ */
+export function wasClosedUnanswered(structuredResult: unknown): boolean {
+  return (
+    structuredResult !== null &&
+    typeof structuredResult === "object" &&
+    (structuredResult as { interrupted?: unknown }).interrupted === true
+  );
+}
+
+/**
+ * Whether the block draws nothing yet: the call is there, and its question has
+ * not been put to the user or waits behind another. A call whose turn is over
+ * without a result is drawn, as a question nobody answered, unless it is one
+ * that outlives its turn and still waits.
+ *
+ * Pure; exported for tests.
+ */
+export function isYetToAsk(
+  status: ToolBlockProps["status"],
+  phase: ToolBlockProps["phase"],
+  hasSubmitted: boolean,
+  isWaiting: boolean,
+): boolean {
+  return status === "streaming" && (isWaiting || phase !== "interrupted") && !hasSubmitted;
+}
+
 /** Stable no-op `subscribe` for `useSyncExternalStore` when no session is
  *  threaded (the standalone gallery mount). Never notifies; the paired
  *  snapshot returns `null`. */
@@ -402,7 +448,7 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
   structuredResult,
   textOutput,
   status,
-  phase,
+  phase: callPhase,
   caution,
   session,
 }) => {
@@ -421,14 +467,24 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
       [session],
     ),
   );
+  const isWaiting = useSyncExternalStore(
+    session?.subscribe ?? noopSubscribe,
+    React.useCallback(
+      () => session?.getSnapshot().waitingQuestions.some((q) => q.tool_use_id === toolUseId) ?? false,
+      [session, toolUseId],
+    ),
+  );
+  const closedUnanswered = wasClosedUnanswered(structuredResult);
   // The user's just-submitted resolution, captured the instant they answer
   // so the durable summary paints immediately — covering the window between
   // `pendingQuestion` clearing and the tool_result landing (status still
   // `streaming`), with no empty-answer flash and no chrome remount.
-  const [submitted, setSubmitted] = React.useState<{
+  const [submission, setSubmitted] = React.useState<{
     answers?: Record<string, string>;
     response?: string;
   } | null>(null);
+  // An answer sent as the question closed never reached the agent.
+  const submitted = closedUnanswered ? null : submission;
 
   const questions = React.useMemo(() => parseInputQuestions(input), [input]);
   const wireAnswers = React.useMemo(
@@ -494,13 +550,11 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
   // asking surface in place: the same `BlockChrome` hosts the live wizard
   // and then morphs to the durable Q&A artifact once answered ([L26] — one
   // mounted chrome across the lifecycle).
-  const isLive =
-    status === "streaming" &&
-    session !== undefined &&
-    pendingQuestion !== null &&
-    pendingQuestion.tool_use_id === toolUseId;
-
-  if (isLive && session !== undefined) {
+  const isLive = session !== undefined && isQuestionLive(status, pendingQuestion, toolUseId);
+  // The turn that asked may be over with the question still open, and a call
+  // with no result in such a turn reads as interrupted.
+  const phase = isLive ? "awaiting" : callPhase;
+  if (isLive) {
     // Asking state: the live wizard fills the chrome body. Force-expanded so
     // a blocking question can't be folded away ([P07]); the lifecycle dot
     // already reads `awaiting` via the dispatch's `awaitingToolUseId` join.
@@ -522,10 +576,7 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
     );
   }
 
-  // Pre-question streaming window — the tool_use exists but the forward
-  // hasn't arrived and the user hasn't answered yet. Render nothing until
-  // the question is live; the chrome mounts at `isLive` and persists.
-  if (status === "streaming" && submitted === null) return null;
+  if (isYetToAsk(status, phase, submitted !== null, isWaiting)) return null;
   // The headline count surfaces user-confirmed answers — either the
   // wire-side `answers` (a successful tool round-trip) or the
   // locally-collected `salvagedAnswers` (the recovery path).

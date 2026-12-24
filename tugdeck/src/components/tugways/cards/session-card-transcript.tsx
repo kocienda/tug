@@ -265,6 +265,7 @@ import { PendingContextStore } from "@/lib/pending-context-store";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import type { CodeSessionStore, Message } from "@/lib/code-session-store";
+import { isQuestionCall } from "@/lib/code-session-store/types";
 import { logSessionLifecycle } from "@/lib/session-lifecycle-log";
 import { openPathInOS } from "@/lib/os-open";
 import {
@@ -1916,7 +1917,9 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
       childrenByParent,
       session,
       awaiting,
-      turnInterrupted,
+      // A question with no answer in a turn that is over was never answered,
+      // however the turn ended. Its block knows when it is still open.
+      turnInterrupted || (committed && isQuestionCall(message.toolName)),
     );
     // EVERY tool block is collapsible — the header's whole-block chevron
     // is the single fold and the header owns Copy in both states, so a

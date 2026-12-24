@@ -97,6 +97,17 @@ describe("the Codex home", () => {
     expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN", "TUG_CODEX_HOOK_DOOR"]\n');
   });
 
+  test("gives the agent the tool that asks the user, without Codex's warning about it", () => {
+    for (const trust of [null, { key: "/a/hooks.json:pre_tool_use:0:0", hash: "sha256:00" }]) {
+      const config = Bun.TOML.parse(codexConfigToml(trust)) as Record<string, any>;
+      expect(config.features).toEqual({ default_mode_request_user_input: true });
+      // A key of the file itself: under a table Codex would not read it.
+      expect(config.suppress_unstable_features_warning).toBe(true);
+      expect(config.model_provider).toBe("openai_chatgpt_plan");
+      expect(config.agents).toEqual({ enabled: false });
+    }
+  });
+
   test("takes the sub-agent tools away, and lets tugtool run by its name and its bundle's path", () => {
     expect(codexConfigToml()).toContain("[agents]\nenabled = false\n");
     const { home } = ensureCodexHome(codexPlaces(root), "/usr/local/bin/tugtool", "/My Apps/Tug.app/Contents/MacOS/tugtool");

@@ -346,7 +346,7 @@ check = [
   { run = "just test-ts-deck", reads = [
     ".bun-version", ".claude-plugin/", ".claude/", ".gitattributes", ".github/", ".gitignore",
     ".shellcheckrc", ".tugtool/", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
-    "THIRD_PARTY_NOTICES.md", "capabilities/", "docs/", "products/", "release-notes/", "resources/",
+    "THIRD_PARTY_NOTICES.md", "capabilities/", "capabilities-codex/", "docs/", "products/", "release-notes/", "resources/",
     "scripts/", "tugapp/", "tugcode/", "tugdeck/", "tuglaws/", "tugplug/", "tugproto/", "tugrust/",
     "tests/app-test/_harness/", "tests/build-info/", "tests/codex-judge-eval/", "tests/keeper-eval/", "tests/model-eval/",
     "tests/operator-eval/", "tests/subject-door/", "tests/tugembed/", "tests/update/",

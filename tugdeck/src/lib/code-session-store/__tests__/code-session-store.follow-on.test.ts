@@ -227,6 +227,38 @@ describe("follow_on_started in the reducer", () => {
     expect(recorded?.kind === "record-telemetry" ? recorded.msgId : null).toBe("m2");
   });
 
+  // Codex reports a question answered after its turn ended in just this way,
+  // and the exchange read 37.9K tokens with the next turn at −37.4K.
+  it("holds the context the exchange ended with, not its segments' windows added together", () => {
+    const cost = (cached: number, usd: number): CodeSessionEvent => ({
+      type: "cost_update",
+      total_cost_usd: usd,
+      duration_ms: 0,
+      duration_api_ms: 0,
+      modelUsage: {},
+      num_turns: 1,
+      usage: { input_tokens: 95, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: cached },
+    });
+    const withCost = (msgId: string, text: string, update: CodeSessionEvent): CodeSessionEvent[] => {
+      const events = textTurn(msgId, text);
+      return [...events.slice(0, -1), update, ...events.slice(-1)];
+    };
+    const send: CodeSessionEvent = { type: "send", text: "go", atoms: [], content: [{ type: "text", text: "go" }], turnKey: "k1" };
+    const first = applyAll(createInitialState("s", "t", "new"), [send, ...withCost("m1", "one", cost(37_599, 0.25))]);
+    const second = applyAll(first.state, [followOn("sub-4"), ...withCost("m2", "two", cost(37_691, 0.75))]);
+    expect(committed(second.effects)[0].cost).toEqual({
+      inputTokens: 95,
+      outputTokens: 10,
+      cacheCreationInputTokens: 0,
+      cacheReadInputTokens: 37_691,
+      totalCostUsd: 0.75,
+    });
+
+    // A follow-on stopped before it measured anything leaves the window where it was.
+    const unmeasured = applyAll(first.state, [followOn("sub-5"), ...withCost("m3", "three", { ...cost(0, 0.25), usage: {} } as CodeSessionEvent)]);
+    expect(committed(unmeasured.effects)[0].cost.cacheReadInputTokens).toBe(37_599);
+  });
+
   it("reopens nothing after a rewind or a replay rewrote the transcript", () => {
     const send: CodeSessionEvent = { type: "send", text: "go", atoms: [], content: [{ type: "text", text: "go" }], turnKey: "k1" };
     const first = applyAll(createInitialState("s", "t", "new"), [send, ...textTurn("m1", "one")]);

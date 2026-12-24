@@ -31,6 +31,7 @@ import { TUG_ATOM_CHAR } from "@/lib/tug-atom-img";
 import {
   QUESTION_DIALOG_PRESERVATION_KEY_PREFIX,
   applyQuestionSelection,
+  answerFocusOrder,
   buildQuestionAnswers,
   composeRowAnswerLabel,
   countAnswered,
@@ -139,14 +140,39 @@ describe("parseQuestions", () => {
     expect(out).toEqual([]);
   });
 
-  it("drops a question with no usable options (it cannot round-trip)", () => {
+  it("drops a question whose options were offered and cannot be shown", () => {
     const out = parseQuestions(
       questionForward([
-        { question: "No options here", options: [] },
         { question: "Bad options", options: [{ description: "no label" }, null] },
       ]),
     );
     expect(out).toEqual([]);
+  });
+
+  it("keeps a question that offers no options, answered only by typing", () => {
+    const out = parseQuestions(
+      questionForward([
+        { question: "What name?", options: [] },
+        { question: "Which date?" },
+      ]),
+    );
+    expect(out).toEqual([
+      { question: "What name?", multiSelect: false, options: [] },
+      { question: "Which date?", multiSelect: false, options: [] },
+    ]);
+    const selections = initialQuestionSelections(out);
+    expect(selections).toEqual([[], []]);
+    expect(questionAnswered(selections[0], "")).toBe(false);
+    expect(buildQuestionAnswers(out, selections, ["Halcyon", "Monday"])).toEqual({
+      "What name?": "Halcyon",
+      "Which date?": "Monday",
+    });
+  });
+
+  it("gives the keyboard to the text field only when there are no options", () => {
+    const withOptions = answerFocusOrder(parsed("A?", false, ["x"]));
+    expect(answerFocusOrder(parsed("B?", false, []))).not.toBe(withOptions);
+    expect(answerFocusOrder(undefined)).toBe(withOptions);
   });
 
   it("drops a single malformed option but keeps the rest of the question", () => {

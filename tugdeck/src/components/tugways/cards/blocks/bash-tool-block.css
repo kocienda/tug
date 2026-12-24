@@ -183,6 +183,7 @@
   font-weight: 600;
 }
 
+/* @tug-renders-on: --tugx-block-strip-bg */
 .bash-job-progress-facts {
   color: var(--tugx-block-text-color-muted);
   font-size: var(--tug-font-size-xs);

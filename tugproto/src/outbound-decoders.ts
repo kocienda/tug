@@ -410,6 +410,7 @@ const controlRequestForward = obj({
   tool_use_id: opt(str),
   changes: opt(arr(obj({ tool_name: str, tool_use_id: str, input: anyObject }))),
   is_question: bool,
+  holds_turn: opt(bool),
 });
 
 const costUpdate = obj({

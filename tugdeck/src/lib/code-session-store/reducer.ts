@@ -140,7 +140,7 @@ import type {
   UserMessage,
   WakeTrigger,
 } from "./types";
-import { isInkOrigin } from "./types";
+import { isInkOrigin, isQuestionCall, questionHoldsTurn, type QuestionCallPatch } from "./types";
 import { arcNoteSentence, matchesArcNote } from "../arc-note-command";
 import { compactionNoteText, isCompactionSubmission } from "./compaction";
 import { stageNoteText, type StageBoundaryFacts } from "./stages";
@@ -194,6 +194,7 @@ import { mintLeadingCommandAtom } from "../command-atom";
 import { writtenPaths } from "../annotator/written-paths";
 import { decodePermissionDenials, mergeDenials } from "./denials";
 import { devLog } from "../dev-log-port";
+import { turnWindowTokens } from "./end-state";
 import { cycleTurnIds, reconcileTurn, rememberTurnIds, type ReconcileEdge } from "./turn-reconcile";
 import {
   deriveTurnTelemetry,
@@ -391,9 +392,12 @@ function* toolUseMessages(
  * the reducer only calls this after a state-changing tool event, so
  * the empty case never triggers a spurious return.
  */
-function allToolsTerminal(entry: ScratchEntry | undefined): boolean {
+function allToolsTerminal(
+  entry: ScratchEntry | undefined,
+  workedPast: ReadonlySet<string | undefined> = new Set(),
+): boolean {
   for (const m of toolUseMessages(entry)) {
-    if (m.status !== "done" && m.status !== "error") return false;
+    if (m.status !== "done" && m.status !== "error" && !workedPast.has(m.toolUseId)) return false;
   }
   return true;
 }
@@ -799,7 +803,18 @@ export interface CodeSessionState {
    */
   scratch: Map<string, ScratchEntry>;
   pendingApproval: ControlRequestForward | null;
+  /**
+   * The question the card is showing: the first asked of those still open,
+   * and of those the first the turn waits on.
+   */
   pendingQuestion: ControlRequestForward | null;
+  /**
+   * The questions asked while that one is open, in the order they were asked.
+   * Each is shown as the one before it is answered or closed. Empty whenever
+   * `pendingQuestion` is null. One the turn does not wait on may belong to a
+   * turn already committed.
+   */
+  waitingQuestions: ReadonlyArray<ControlRequestForward>;
   prevPhase: CodeSessionPhase | null;
   /**
    * The in-flight turn marker — replaces the [D07]-superseded
@@ -2189,6 +2204,7 @@ export function createInitialState(
     scratch: new Map(),
     pendingApproval: null,
     pendingQuestion: null,
+    waitingQuestions: [],
     prevPhase: null,
     pendingTurn: null,
     serverTurn: null,
@@ -2785,7 +2801,7 @@ function handleInterrupt(
         wakeTrigger: inflightIsAssistantOrigin ? null : state.wakeTrigger,
         pendingCaseAEchoes: state.pendingCaseAEchoes + 1,
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         queuedSends: withdrawn.queuedSends,
         // CASE A is locally terminal — phase goes straight to idle and
@@ -2895,7 +2911,7 @@ function handleInterrupt(
       ...state,
       phase: restoredPhase,
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       queuedSends: withdrawn.queuedSends,
       interruptInFlight: true,
@@ -3239,6 +3255,24 @@ function isContentBearingPhase(phase: CodeSessionPhase): boolean {
 }
 
 /**
+ * Whether the card takes a frame of this tool's call now. A question may be
+ * asked, answered or closed while another dialog holds the card, and its block
+ * has to be there for the question to be drawn in.
+ */
+function takesCallOf(phase: CodeSessionPhase, toolName: string | undefined): boolean {
+  return isContentBearingPhase(phase) || (phase === "awaiting_approval" && isQuestionCall(toolName));
+}
+
+/** The name of a call the turn in flight has made, or none. */
+function calledTool(state: CodeSessionState, toolUseId: string): string | undefined {
+  const turnKey = state.pendingTurn?.turnKey;
+  const entry = turnKey === undefined ? undefined : state.scratch.get(turnKey);
+  const at = entry?.toolCallIndex.get(toolUseId);
+  const message = at === undefined ? undefined : entry?.messages[at];
+  return message?.kind === "tool_use" ? message.toolName : undefined;
+}
+
+/**
  * `content_block_start` mint — idempotent per [D07]. The reducer
  * looks up `${msg_id}:${block_index}` in the active turn's
  * `blockIndex`; if already present, no-op (the live path minted, and
@@ -3311,7 +3345,7 @@ function handleContentBlockStart(
     }
   }
 
-  if (!isContentBearingPhase(state.phase)) {
+  if (!takesCallOf(state.phase, event.kind === "tool_use" ? event.tool_name : undefined)) {
     return { state, effects: [] };
   }
   const turnKey = state.pendingTurn?.turnKey;
@@ -3717,7 +3751,7 @@ function handleToolUse(
     return { state: { ...state, jobs, toolUseStartedAt }, effects: [] };
   }
 
-  if (!isContentBearingPhase(state.phase)) {
+  if (!takesCallOf(state.phase, event.tool_name)) {
     return { state, effects: [] };
   }
   const turnKey = state.pendingTurn?.turnKey;
@@ -3814,10 +3848,10 @@ function handleToolUse(
   // Phase transition is live-only: a `tool_use` flips `streaming` /
   // `submitting` / `awaiting_first_token` to `tool_work`; replay and
   // wake keep their bracket phase (the bracket pair owns phase
-  // entry/exit).
+  // entry/exit), and an open dialog keeps its hold until it is answered.
   const isReplaying = state.phase === "replaying";
   const isWaking = state.phase === "waking";
-  const isBracketed = isReplaying || isWaking;
+  const keepsPhase = isReplaying || isWaking || state.phase === "awaiting_approval";
 
   // Telemetry: skip for replay (synthesized from JSONL, no wall-clock
   // arrival). Wake is live (real wall-clock event arrival from claude),
@@ -3843,7 +3877,7 @@ function handleToolUse(
   return {
     state: {
       ...state,
-      phase: isBracketed ? state.phase : "tool_work",
+      phase: keepsPhase ? state.phase : "tool_work",
       activeMsgId: event.msg_id ?? state.activeMsgId,
       scratch: withScratchEntry(state.scratch, turnKey, nextEntry),
       toolUseStartedAt,
@@ -3854,7 +3888,7 @@ function handleToolUse(
     // Beside the fold, as at the other three call sites.
     effects: isReplaying
       ? []
-      : [streamStallEffect(isBracketed ? state.phase : "tool_work")],
+      : [streamStallEffect(keepsPhase ? state.phase : "tool_work")],
   };
 }
 
@@ -3889,13 +3923,29 @@ function handleToolResult(
     return { state: { ...state, jobs, toolUseStartedAt }, effects: [] };
   }
 
+  // A question whose call has its result is over, whether or not the user
+  // answered it here, so its dialog comes down and the next one is shown.
+  const settled = openQuestions(state).find((q) => q.tool_use_id === event.tool_use_id);
+  if (settled !== undefined) state = withoutQuestion(state, settled.request_id);
+  const called = calledTool(state, event.tool_use_id);
+  if (called === undefined) {
+    // A question may be answered after the turn that asked it was committed.
+    const amended = amendQuestionCall(state, event.tool_use_id, {
+      status: event.is_error === true ? "error" : "done",
+      result: event.output ?? null,
+    });
+    if (amended !== null) return amended;
+  }
+
   // tool_result is accepted in `tool_work`, `replaying`, and `waking` —
   // pairing with a prior `tool_use` that minted the Message during
-  // this same bracketed turn.
+  // this same bracketed turn. A question's is taken whatever the turn is
+  // doing: under an open dialog, or in work that went on past it.
   if (
     state.phase !== "tool_work" &&
     state.phase !== "replaying" &&
-    state.phase !== "waking"
+    state.phase !== "waking" &&
+    !isQuestionCall(called)
   ) {
     return { state, effects: [] };
   }
@@ -3992,12 +4042,11 @@ function handleToolResult(
   const nextScratch = withScratchEntry(state.scratch, turnKey, nextEntry);
   // Phase transition: tool_result drives `tool_work → streaming` once
   // every tool_use Message in the turn is terminal. Replay and wake
-  // keep their bracket phase.
-  const nextPhase: CodeSessionPhase = isReplaying || isWaking
-    ? state.phase
-    : allToolsTerminal(nextEntry)
+  // keep their bracket phase, and an open dialog its hold.
+  const nextPhase: CodeSessionPhase =
+    state.phase === "tool_work" && allToolsTerminal(nextEntry, callsWorkedPast(state))
       ? "streaming"
-      : "tool_work";
+      : state.phase;
 
   const streamFold = isReplaying ? {} : foldStreamEvent(state, now);
 
@@ -4223,6 +4272,12 @@ function handleToolUseStructured(
       ? { state, effects: [] }
       : { state: { ...state, jobs }, effects: [] };
   }
+  if (calledTool(state, event.tool_use_id) === undefined) {
+    const amended = amendQuestionCall(state, event.tool_use_id, {
+      structuredResult: event.structured_result ?? null,
+    });
+    if (amended !== null) return amended;
+  }
 
   // Accept in the same phases that admit the paired `tool_use` and
   // `tool_result` events. `replaying` is critical: the JSONL replay
@@ -4237,7 +4292,8 @@ function handleToolUseStructured(
     state.phase !== "tool_work" &&
     state.phase !== "streaming" &&
     state.phase !== "replaying" &&
-    state.phase !== "waking"
+    state.phase !== "waking" &&
+    !(state.phase === "awaiting_approval" && takesCallOf(state.phase, calledTool(state, event.tool_use_id)))
   ) {
     return { state, effects: [] };
   }
@@ -4554,8 +4610,11 @@ function buildTurnEntry(
  * the whole exchange again: the reopened turn's key, attribution and
  * `/rewind` anchor, the messages the scratch already carries in full, and the
  * two segments' telemetry taken together — the span from the first submit to
- * this end, the active and paused time and the cost summed, the first
- * segment's time to first token. `own` is returned as it is for any other
+ * this end, the active and paused time and the money summed, the first
+ * segment's time to first token. The tokens are not summed: a `TurnCost`'s
+ * are its last request's, which holds the whole context, so the exchange ends
+ * on the follow-on's, or on the first segment's when the follow-on measured
+ * none. `own` is returned as it is for any other
  * turn. The ledger's per-turn telemetry row is still written from `own`,
  * because a reload replays the two segments as the turns claude recorded.
  */
@@ -4564,6 +4623,7 @@ function foldContinuation(pending: PendingTurn | null, own: TurnEntry): TurnEntr
   if (prior === undefined) return own;
   const firstSubmitAt = prior.endedAt - prior.wallClockMs;
   const compactionPostTotal = own.compactionPostTotal ?? prior.compactionPostTotal;
+  const measured = turnWindowTokens(own.cost) !== 0 ? own.cost : prior.cost;
   return {
     ...own,
     turnKey: prior.turnKey,
@@ -4578,10 +4638,7 @@ function foldContinuation(pending: PendingTurn | null, own: TurnEntry): TurnEntr
     reconnectCount: prior.reconnectCount + own.reconnectCount,
     maxStreamGapMs: Math.max(prior.maxStreamGapMs, own.maxStreamGapMs),
     cost: {
-      inputTokens: prior.cost.inputTokens + own.cost.inputTokens,
-      outputTokens: prior.cost.outputTokens + own.cost.outputTokens,
-      cacheCreationInputTokens: prior.cost.cacheCreationInputTokens + own.cost.cacheCreationInputTokens,
-      cacheReadInputTokens: prior.cost.cacheReadInputTokens + own.cost.cacheReadInputTokens,
+      ...measured,
       totalCostUsd: prior.cost.totalCostUsd + own.cost.totalCostUsd,
     },
     ...(compactionPostTotal !== undefined ? { compactionPostTotal } : {}),
@@ -4646,7 +4703,7 @@ function flushQueuedHeadResult(
       ),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: {
         turnKey: next.turnKey,
@@ -4923,7 +4980,7 @@ function handleTurnComplete(
         scratch,
         toolUseStartedAt: new Map(),
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         pendingTurn: null,
         committedMsgIds,
@@ -5002,7 +5059,7 @@ function handleTurnComplete(
         scratch,
         toolUseStartedAt: new Map(),
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         pendingTurn: null,
         wakeTrigger: null,
@@ -5084,7 +5141,7 @@ function handleTurnComplete(
       scratch,
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: null,
       pendingDraftRestore: exhaustedRestore ?? state.pendingDraftRestore,
@@ -5287,7 +5344,7 @@ function handleTurnCancelled(
       scratch,
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: null,
       // A cancel closes a wake bracket the same way `turn_complete` does:
@@ -5425,10 +5482,114 @@ function extractForward(
   return rest as ControlRequestForward;
 }
 
+/** The questions still open, in the order they were asked. */
+function openQuestions(state: CodeSessionState): ReadonlyArray<ControlRequestForward> {
+  return state.pendingQuestion === null ? [] : [state.pendingQuestion, ...state.waitingQuestions];
+}
+
+/** Those the turn waits on go first: the work stands still behind them. */
+function showingFirst(
+  open: ReadonlyArray<ControlRequestForward>,
+): Pick<CodeSessionState, "pendingQuestion" | "waitingQuestions"> {
+  const [first = null, ...rest] = [
+    ...open.filter(questionHoldsTurn),
+    ...open.filter((q) => !questionHoldsTurn(q)),
+  ];
+  return { pendingQuestion: first, waitingQuestions: rest };
+}
+
+/** The questions a turn's end leaves open: those it was not waiting on. */
+function questionsPastTheTurn(
+  state: CodeSessionState,
+): Pick<CodeSessionState, "pendingQuestion" | "waitingQuestions"> {
+  return showingFirst(openQuestions(state).filter((q) => !questionHoldsTurn(q)));
+}
+
+/** The calls of open questions the turn works on past, which no phase waits for. */
+function callsWorkedPast(state: CodeSessionState): Set<string | undefined> {
+  return new Set(openQuestions(state).filter((q) => !questionHoldsTurn(q)).map((q) => q.tool_use_id));
+}
+
+/**
+ * Give a question's call in a committed turn its result, or `null` when no
+ * call the card may have committed is meant. The transcript is the store's, so
+ * an effect amends it; the copy a follow-on would reopen is amended here.
+ */
+function amendQuestionCall(
+  state: CodeSessionState,
+  toolUseId: string,
+  patch: QuestionCallPatch,
+): { state: CodeSessionState; effects: Effect[] } | null {
+  if (state.phase === "errored") return null;
+  const last = state.lastLiveCommit === null ? null : withQuestionCallAmended(state.lastLiveCommit, toolUseId, patch);
+  return {
+    state: last === state.lastLiveCommit ? state : { ...state, lastLiveCommit: last },
+    effects: [{ kind: "amend-question-call", toolUseId, patch }],
+  };
+}
+
+/** `turn` with the question it asked under `toolUseId` amended, or `turn` itself. */
+export function withQuestionCallAmended(turn: TurnEntry, toolUseId: string, patch: QuestionCallPatch): TurnEntry {
+  const at = turn.messages.findIndex(
+    (m) => m.kind === "tool_use" && m.toolUseId === toolUseId && isQuestionCall(m.toolName),
+  );
+  if (at === -1) return turn;
+  const messages = turn.messages.slice();
+  messages[at] = { ...(messages[at] as ToolUseMessage), ...patch };
+  return { ...turn, messages };
+}
+
+/** The open questions with one more asked. One told again keeps its place. */
+function withQuestion(
+  state: CodeSessionState,
+  forward: ControlRequestForward,
+): Pick<CodeSessionState, "pendingQuestion" | "waitingQuestions"> {
+  const open = openQuestions(state);
+  const told = open.some((q) => q.request_id === forward.request_id);
+  return showingFirst(
+    told ? open.map((q) => (q.request_id === forward.request_id ? forward : q)) : [...open, forward],
+  );
+}
+
+/**
+ * The state with one question over, showing the next. The hold on the card
+ * ends with the last dialog the turn waits on: restoring the phase under one
+ * would paint the session as working while it waits on the user.
+ */
+function withoutQuestion(state: CodeSessionState, requestId: string): CodeSessionState {
+  const questions = showingFirst(openQuestions(state).filter((q) => q.request_id !== requestId));
+  if (
+    state.phase !== "awaiting_approval" ||
+    state.pendingApproval !== null ||
+    questionHoldsTurn(questions.pendingQuestion)
+  ) {
+    return { ...state, ...questions };
+  }
+  return {
+    ...state,
+    ...questions,
+    phase: state.prevPhase ?? "streaming",
+    prevPhase: null,
+    ...closeAwaitingApprovalInterval(state),
+  };
+}
+
 function handleControlRequestForward(
   state: CodeSessionState,
   event: ControlRequestForwardEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
+  // A question the turn does not wait on holds nothing, so the card's phase is
+  // its own: the work goes on, and one from a turn that is over is offered to
+  // an idle card. Its call is not work in progress either.
+  if (event.is_question && event.holds_turn === false) {
+    if (state.phase === "errored") return { state, effects: [] };
+    const asked = { ...state, ...withQuestion(state, extractForward(event)) };
+    const turnKey = state.pendingTurn?.turnKey;
+    const entry = turnKey === undefined ? undefined : state.scratch.get(turnKey);
+    const idleTools = state.phase === "tool_work" && allToolsTerminal(entry, callsWorkedPast(asked));
+    return { state: idleTools ? { ...asked, phase: "streaming" } : asked, effects: [] };
+  }
+
   // Meaningful in two windows:
   //   1. **Live turn** — the normal path. claude has called a tool
   //      requiring permission, the SDK forwards `can_use_tool`, and
@@ -5467,9 +5628,9 @@ function handleControlRequestForward(
     // answer and the session latched `awaiting_approval` forever. Stash it
     // into its own slot instead, so answering the first dialog reveals it;
     // the phase and `prevPhase` are already right, and the awaiting clock is
-    // already running. A slot already occupied by an earlier forward of the
-    // same kind keeps the earlier one — swapping mid-decision would orphan
-    // the caller the user is looking at.
+    // already running. An approval already up keeps its slot — swapping
+    // mid-decision would orphan the caller the user is looking at. A question
+    // takes its place behind the ones asked before it.
     return {
       state: {
         ...state,
@@ -5477,10 +5638,7 @@ function handleControlRequestForward(
           event.is_question || state.pendingApproval !== null
             ? state.pendingApproval
             : forward,
-        pendingQuestion:
-          event.is_question && state.pendingQuestion === null
-            ? forward
-            : state.pendingQuestion,
+        ...(event.is_question ? withQuestion(state, forward) : {}),
       },
       effects: [],
     };
@@ -5494,8 +5652,7 @@ function handleControlRequestForward(
     return {
       state: {
         ...state,
-        pendingApproval: event.is_question ? state.pendingApproval : forward,
-        pendingQuestion: event.is_question ? forward : state.pendingQuestion,
+        ...(event.is_question ? withQuestion(state, forward) : { pendingApproval: forward }),
       },
       effects: [],
     };
@@ -5504,8 +5661,7 @@ function handleControlRequestForward(
     ...state,
     phase: "awaiting_approval",
     prevPhase: state.phase,
-    pendingApproval: event.is_question ? state.pendingApproval : forward,
-    pendingQuestion: event.is_question ? forward : state.pendingQuestion,
+    ...(event.is_question ? withQuestion(state, forward) : { pendingApproval: forward }),
     // Stamp the entry-side timestamp for the awaiting-approval clock.
     // If a prior dialog's `awaitingApprovalSince` is still set (e.g.
     // back-to-back forwards without a respond in between — shouldn't
@@ -5612,7 +5768,7 @@ function handleRespondApproval(
   // working while a dialog still waits — the stuck state's own recipe. The
   // awaiting interval stays open for the same reason: the user is still
   // waiting, just on the other dialog.
-  const stillAwaiting = state.pendingQuestion !== null;
+  const stillAwaiting = questionHoldsTurn(state.pendingQuestion);
   const next: CodeSessionState = stillAwaiting
     ? { ...state, pendingApproval: null }
     : {
@@ -5647,32 +5803,26 @@ function handleRespondQuestion(
   state: CodeSessionState,
   event: RespondQuestionActionEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
-  if (state.pendingQuestion === null) {
+  // An answer goes to the question it was given for. One that is over, as when
+  // it was closed under the user's hand, takes none.
+  if (!openQuestions(state).some((q) => q.request_id === event.request_id)) {
     return { state, effects: [] };
   }
 
-  // Mirror of `handleRespondApproval`: restore only when no approval dialog
-  // remains beside this question, else the phase would lie under it.
-  const stillAwaiting = state.pendingApproval !== null;
-  const next: CodeSessionState = stillAwaiting
-    ? { ...state, pendingQuestion: null }
-    : {
-        ...state,
-        phase: state.prevPhase ?? "streaming",
-        prevPhase: null,
-        pendingQuestion: null,
-        ...closeAwaitingApprovalInterval(state),
-      };
-  // Two mutually-exclusive outcomes share one frame: answer the questions
-  // (`answers`) or decline and reply in prose (`response`, the `Chat about
-  // this` path). A decline supersedes — emit `response` when present.
+  const next = withoutQuestion(state, event.request_id);
+  // Mutually-exclusive outcomes share one frame: answer the questions
+  // (`answers`), decline and reply in prose (`response`, the `Chat about
+  // this` path), or put away a question no turn waits on (`dismissed`). A
+  // decline supersedes — emit `response` when present.
   return {
     state: next,
     effects: [
       {
         kind: "send-frame",
         msg:
-          event.response !== undefined
+          event.dismissed === true
+            ? { type: "question_answer", request_id: event.request_id, dismissed: true }
+            : event.response !== undefined
             ? {
                 type: "question_answer",
                 request_id: event.request_id,
@@ -6973,7 +7123,7 @@ export function endTurnAsReconciled(
       scratch: withoutPendingTurnScratch(state),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: null,
       wakeTrigger: null,
@@ -7024,7 +7174,7 @@ function endTurnAsTransportLost(
         scratch: withoutPendingTurnScratch(state),
         toolUseStartedAt: new Map(),
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         pendingTurn: null,
         // `queuedSends` is deliberately absent from this reset. Every
@@ -7367,6 +7517,7 @@ function handleReplayStarted(
           toolUseStartedAt: new Map(),
           pendingApproval: null,
           pendingQuestion: null,
+          waitingQuestions: [],
           prevPhase: null,
         },
         effects: [{ kind: "cancel_timer", name: "catch_up" }],
@@ -7462,7 +7613,9 @@ function handleReplayStarted(
       scratch: new Map(),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
+      // The engine offers a question still open again once the bracket closes.
       pendingQuestion: null,
+      waitingQuestions: [],
       prevPhase: null,
       // Clear lastReplayResult — the new window is the new outcome.
       lastReplayResult: null,
@@ -7554,7 +7707,7 @@ function handleReplayComplete(
         scratch: new Map(),
         toolUseStartedAt: new Map(),
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         pendingTurn: null,
         replayPrependActive: false,
@@ -7657,7 +7810,7 @@ function handleReplayComplete(
   // streaming indicator.
   if (state.pendingTurn !== null) {
     const hasPendingDialog =
-      state.pendingApproval !== null || state.pendingQuestion !== null;
+      state.pendingApproval !== null || questionHoldsTurn(state.pendingQuestion);
     if (hasPendingDialog) {
       // `prevPhase` is what `handleRespondApproval` / `handleRespondQuestion`
       // restore to once the user resolves the dialog. The live flow's
@@ -7699,7 +7852,7 @@ function handleReplayComplete(
         // message). scratch preserved as-is. pendingTurn preserved
         // as-is.
         pendingApproval: null,
-        pendingQuestion: null,
+        ...questionsPastTheTurn(state),
         prevPhase: null,
         lastReplayResult,
         replayWindow,
@@ -7763,7 +7916,7 @@ function handleReplayComplete(
       scratch: new Map(),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: null,
       ...replayBookkeeping,
@@ -8154,7 +8307,7 @@ function handleFollowOnStarted(
       }),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: {
         turnKey,
@@ -8399,7 +8552,7 @@ function handleTurnOpeningNotice(
       }),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: {
         turnKey: event.turnKey,
@@ -8652,7 +8805,7 @@ function handleWakeStarted(
       ),
       toolUseStartedAt: new Map(),
       pendingApproval: null,
-      pendingQuestion: null,
+      ...questionsPastTheTurn(state),
       prevPhase: null,
       pendingTurn: {
         turnKey: event.turnKey,
@@ -9474,6 +9627,7 @@ function abandonBracket(
       toolUseStartedAt: new Map(),
       pendingApproval: null,
       pendingQuestion: null,
+      waitingQuestions: [],
       prevPhase: null,
       pendingTurn: null,
       replayPrependActive: false,

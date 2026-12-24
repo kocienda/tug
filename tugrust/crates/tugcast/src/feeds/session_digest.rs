@@ -1688,6 +1688,11 @@ pub fn digest_line_for_code_frame(
                 .get("is_question")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            // The work goes on past a question the turn does not hold for, so
+            // there is no wait to narrate.
+            if payload.get("holds_turn").and_then(|v| v.as_bool()) == Some(false) {
+                return None;
+            }
             // A second forward while one is already in flight keeps the FIRST
             // wait's superseded line: the second's would be the first wait's
             // own text, and putting that back at the end would leave the beat
@@ -2922,6 +2927,15 @@ mod tests {
         assert_eq!(digested.line.kind, DigestKind::Wait);
         // A wait that waits for the throttle is a strip that says nothing.
         assert_eq!(digested.emission, Emission::Now);
+    }
+
+    #[test]
+    fn a_question_the_turn_works_on_past_is_no_wait() {
+        let mut digester = SessionDigester::new();
+        let input = json!({"questions": [{"question": "Which colour?", "header": "Colour"}]});
+        let mut asked = forward("AskUserQuestion", input, Some("toolu_1"), true);
+        asked["holds_turn"] = json!(false);
+        assert!(digester.on_code_frame("s1", &asked, 0).is_none());
     }
 
     #[test]

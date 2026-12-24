@@ -528,6 +528,12 @@ export interface ControlRequestForward {
    */
   changes?: ApprovalChange[];
   is_question: boolean;
+  /**
+   * Whether the turn waits for the answer. Absent means it does. `false` is
+   * said of a question the agent works on past: it holds nothing, and stays
+   * open after its turn ends until it is answered or closed.
+   */
+  holds_turn?: boolean;
   ipc_version: number;
 }
 

@@ -754,6 +754,8 @@ export interface PendingAsk {
 export interface ControlRequestForward {
   request_id: string;
   is_question: boolean;
+  /** `false` for a question the turn works on past. Read {@link questionHoldsTurn}. */
+  holds_turn?: boolean;
   tool_name?: string;
   /**
    * The `tool_use_id` of the tool call this dialog is blocked on. The
@@ -778,6 +780,22 @@ export interface ControlRequestForward {
    */
   changes?: ReadonlyArray<unknown>;
   [key: string]: unknown;
+}
+
+/**
+ * Whether a question is open that the turn waits on. One it does not wait on
+ * leaves the card to its work and its composer, and outlives the turn.
+ */
+export function questionHoldsTurn(question: ControlRequestForward | null): boolean {
+  return question !== null && question.holds_turn !== false;
+}
+
+/** What a question's call is given when it is answered or closed. */
+export type QuestionCallPatch = Partial<Pick<ToolUseMessage, "status" | "result" | "structuredResult">>;
+
+/** Whether a tool call is the one a question to the user is drawn as. */
+export function isQuestionCall(toolName: string | undefined): boolean {
+  return toolName?.toLowerCase() === "askuserquestion";
 }
 
 /**
@@ -1167,6 +1185,8 @@ export interface CodeSessionSnapshot {
   canInterrupt: boolean;
   pendingApproval: ControlRequestForward | null;
   pendingQuestion: ControlRequestForward | null;
+  /** The open questions behind that one, each shown as the one before it goes. */
+  waitingQuestions: ReadonlyArray<ControlRequestForward>;
   /**
    * A question raised from outside the turn stream — a command-line tool asking
    * for consent before it does something disruptive, delivered over `/api/ask`.

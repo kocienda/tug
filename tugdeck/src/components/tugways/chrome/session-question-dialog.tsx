@@ -114,7 +114,9 @@
  * Code then emits the standard tool-rejected result ("The user doesn't
  * want to proceed…"). One gesture, one wire signal, one model reading
  * — no ambiguous empty-answers branch the assistant could misread as
- * "user chose defaults."
+ * "user chose defaults." A question its turn does not wait on
+ * (`holds_turn: false`) is not card-modal, and canceling it puts it away
+ * without stopping anything.
  *
  * Laws:
  *  - [L02] external state (is this request still pending?) enters
@@ -208,6 +210,7 @@ import type {
   CodeSessionStore,
   ControlRequestForward,
 } from "@/lib/code-session-store";
+import { questionHoldsTurn } from "@/lib/code-session-store/types";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -273,6 +276,13 @@ export interface QuestionWizardProps {
   onDecline: (response: string) => void;
   /** The unified Stop / Escape gesture. */
   onCancel: () => void;
+  /**
+   * Whether the wizard is card-modal, trapping the keyboard while it is open
+   * (the default). `false` for a question nothing waits on: it takes no focus
+   * when it opens, its controls join the card's own Tab walk, and the prompt
+   * stays usable beside it. Fixed for the life of a question.
+   */
+  holdsCard?: boolean;
   /** Forwarded class name for cascade-scoped customization. */
   className?: string;
 }
@@ -298,7 +308,7 @@ export interface ParsedQuestion {
   question: string;
   /** `true` → checkbox group (0+ answers); `false` → radio group (1 answer). */
   multiSelect: boolean;
-  /** The selectable options. A question with none is dropped by {@link parseQuestions}. */
+  /** The selectable options. A question with none is answered by its text field alone. */
   options: ParsedQuestionOption[];
 }
 
@@ -318,8 +328,9 @@ function asRecord(value: unknown): Record<string, unknown> | null {
  * `claude-wire.ts`, `AskUserQuestionInput`). `ControlRequestForward` types `input` as
  * `unknown` and is "intentionally loose", so this reads defensively:
  * a non-object input, a missing/!array `questions`, a question with
- * no text, or a question with no usable options each drop out rather
- * than throw. An all-dropped payload returns `[]` — the dialog then
+ * no text, or a question whose options are all unusable each drop out
+ * rather than throw. A question that offers no options at all is kept, and
+ * takes a typed answer. An all-dropped payload returns `[]` — the dialog then
  * renders its degenerate "couldn't be displayed" form so Claude can
  * still be unblocked.
  *
@@ -351,8 +362,9 @@ export function parseQuestions(
           : undefined;
       options.push({ label, description });
     }
-    // A question with no answerable option can't round-trip — drop it.
-    if (options.length === 0) continue;
+    // Options were offered and none can be shown, so the user would be asked
+    // to choose blind — drop it.
+    if (options.length === 0 && rawOptions.length > 0) continue;
     out.push({ question, multiSelect, options });
   }
   return out;
@@ -906,6 +918,13 @@ const QUESTION_SEND_REPLY_ORDER = 6;
 const QUESTION_DECLINE_TEXT_ORDER = 8;
 const QUESTION_CHAT_ABOUT_ORDER = 9;
 
+/** Where the keyboard lands on a question: its options, or its text field when it offers none. */
+export function answerFocusOrder(question: ParsedQuestion | undefined): number {
+  return question !== undefined && question.options.length === 0
+    ? QUESTION_FREETEXT_ORDER
+    : QUESTION_OPTIONS_ORDER;
+}
+
 interface QuestionOptionsProps {
   question: ParsedQuestion;
   selection: ReadonlyArray<string>;
@@ -1062,10 +1081,13 @@ export function snapToLayoutUnit(px: number): number {
   return Math.round(px / LAYOUT_UNIT_PX) * LAYOUT_UNIT_PX;
 }
 
-/** Placeholder for the free-text answer field — shared by the live
- *  field and its inert sizer so both reserve the same box. Lowercase and
- *  rendered a notch smaller than the typing font (see the `.css`). */
+/** Placeholder for the free-text answer field under a question's options.
+ *  Lowercase and rendered a notch smaller than the typing font (see the
+ *  `.css`). */
 const FREE_TEXT_PLACEHOLDER = "or type your own answer…";
+
+/** Its placeholder when the question offers no options. */
+const FREE_TEXT_ONLY_PLACEHOLDER = "type your answer…";
 
 /** Maximum visible rows before the free-text answer field scrolls. */
 const FREE_TEXT_MAX_ROWS = 8;
@@ -1079,6 +1101,8 @@ interface QuestionFreeTextProps {
   onChange: (substrate: TugTextSubstrate) => void;
   /** Shift/⌘-Return = advance the wizard ([K3]); plain Return = newline. */
   onSubmit: () => void;
+  /** The field is the whole of the answer: the question offers no options. */
+  alone: boolean;
   /** Focus group + order — the field is one stop in the dialog's trap. */
   focusGroup: string;
   focusOrder: number;
@@ -1104,6 +1128,7 @@ const QuestionFreeText: React.FC<QuestionFreeTextProps> = ({
   atoms,
   onChange,
   onSubmit,
+  alone,
   focusGroup,
   focusOrder,
 }) => {
@@ -1116,7 +1141,7 @@ const QuestionFreeText: React.FC<QuestionFreeTextProps> = ({
         className="session-question-dialog-freetext-field"
         value={value}
         atoms={atoms}
-        placeholder={FREE_TEXT_PLACEHOLDER}
+        placeholder={alone ? FREE_TEXT_ONLY_PLACEHOLDER : FREE_TEXT_PLACEHOLDER}
         // A notch under the editor default, so the field reads as a quiet
         // input surface. Handed to the substrate (not set as CSS on the host)
         // because only the substrate's own token reaches `.cm-content`.
@@ -1144,7 +1169,7 @@ const QuestionFreeText: React.FC<QuestionFreeTextProps> = ({
         suppressCardEngineHooks
         focusGroup={focusGroup}
         focusOrder={focusOrder}
-        aria-label="Type your own answer"
+        aria-label={alone ? "Type your answer" : "Type your own answer"}
       />
     </div>
   );
@@ -1202,6 +1227,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   onSubmit,
   onDecline,
   onCancel,
+  holdsCard = true,
   className,
 }) => {
   // Held in refs so the callbacks below do not re-create on every host render
@@ -1433,7 +1459,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         to: newIndex,
         focusKey:
           newIndex < total
-            ? `${focusGroup}:${QUESTION_OPTIONS_ORDER}`
+            ? `${focusGroup}:${answerFocusOrder(questions[newIndex])}`
             : `${focusGroup}:${
                 wouldAllBeAnswered(questionIndex)
                   ? QUESTION_SUBMIT_ORDER
@@ -1442,7 +1468,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       };
       setFlashTick((tick) => tick + 1);
     },
-    [currentIndex, questions.length, focusGroup, wouldAllBeAnswered],
+    [currentIndex, questions, focusGroup, wouldAllBeAnswered],
   );
 
   // Space / click on an option — change the selection, NEVER advance (uniform
@@ -1560,11 +1586,11 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     (target: number) => {
       if (target === currentIndex) return;
       if (target < questions.length) {
-        pendingFocusKeyRef.current = `${focusGroup}:${QUESTION_OPTIONS_ORDER}`;
+        pendingFocusKeyRef.current = `${focusGroup}:${answerFocusOrder(questions[target])}`;
       }
       setCurrentIndex(target);
     },
-    [questions.length, focusGroup, currentIndex],
+    [questions, focusGroup, currentIndex],
   );
 
   /** `Back` from the current row: don't mark the row we're leaving
@@ -1632,7 +1658,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     const atReview = currentIndex >= questions.length;
     pendingFocusKeyRef.current =
       questions.length > 0 && !atReview
-        ? `${focusGroup}:${QUESTION_OPTIONS_ORDER}`
+        ? `${focusGroup}:${answerFocusOrder(questions[currentIndex])}`
         : `${focusGroup}:${QUESTION_SUBMIT_ORDER}`;
     setDeclineMode(false);
   }, [focusGroup, currentIndex, questions]);
@@ -1694,10 +1720,15 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // the top mode, the ladder calls `handleCancel` directly (the same action
   // `useInlineDialogScope`'s CANCEL_DIALOG handler runs) instead of relying on
   // Stage-1's CANCEL_DIALOG fallthrough. ⌘. stays chain-routed via the scope.
+  //
+  // A question nothing waits on is the exception: it holds no card, so it
+  // pushes no trap and its controls register in the card's resting mode.
+  const isModal = isPending && holdsCard;
   const { FocusModeScope, scopeId } = useFocusTrap({
-    active: isPending,
+    active: isModal,
     onEscapeDismiss: handleEscape,
   });
+  const ControlScope = holdsCard ? FocusModeScope : React.Fragment;
 
   // Spatial arrow order ([P22] / [P23]). The dialog's controls stack in up to
   // three rows — the header actions (Cancel ↔ Submit), the wizard nav (Back ↔
@@ -1756,7 +1787,9 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     // The options group joins the grid whenever a live question is shown (not at
     // the review step). Same treatment regardless of arity.
     const optionsRow: string[] = [];
-    if (hasQ && !atReview) optionsRow.push(key(QUESTION_OPTIONS_ORDER));
+    if (hasQ && !atReview && questions[currentIndex].options.length > 0) {
+      optionsRow.push(key(QUESTION_OPTIONS_ORDER));
+    }
     // The free-text field ([K1]) is its own grid row directly under the
     // options, reachable by a bare Down arrow, whenever a live question
     // is shown.
@@ -1777,7 +1810,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     freeTexts,
     declineMode,
   ]);
-  useSpatialOrder(scopeId, isPending ? spatialOrder : null);
+  useSpatialOrder(scopeId, isModal ? spatialOrder : null);
 
   const manager = useFocusManager();
 
@@ -1798,10 +1831,10 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   const seedFocusKey = declineMode
     ? `${focusGroup}:${QUESTION_DECLINE_TEXT_ORDER}`
     : questions.length > 0 && !seedAtReview
-      ? `${focusGroup}:${QUESTION_OPTIONS_ORDER}`
+      ? `${focusGroup}:${answerFocusOrder(questions[currentIndex])}`
       : `${focusGroup}:${QUESTION_SUBMIT_ORDER}`;
   const { attachRoot } = useInlineDialogScope({
-    active: isPending,
+    active: isModal,
     defaultFocusKey: seedFocusKey,
     onCancel: handleEscape,
   });
@@ -2319,9 +2352,10 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // class (the scrim's bright-island marker, [P19]) and the cancel-action
   // responder root (`attachRoot`); it is NOT focusable, so clicking inert chrome
   // establishes no focus state ([P18]). `FocusModeScope` (from `useFocusTrap`)
-  // wraps it so the controls join the pushed mode.
+  // wraps it so the controls join the pushed mode; a question that holds no
+  // card has no mode to join.
   return (
-    <FocusModeScope>
+    <ControlScope>
       <div
         ref={setDialogRoot}
         className="session-question-dialog"
@@ -2416,21 +2450,23 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
                     index={currentIndex}
                     question={questions[currentIndex]}
                   />
-                  <div className="session-question-dialog-panel-options">
-                    <QuestionOptions
-                      key={`${currentIndex}:${questions[currentIndex].question}`}
-                      question={questions[currentIndex]}
-                      selection={selections[currentIndex] ?? []}
-                      onSelect={(optionLabel) =>
-                        handleOptionSelect(currentIndex, optionLabel)
-                      }
-                      onActivate={(optionLabel) =>
-                        handleOptionActivate(currentIndex, optionLabel)
-                      }
-                      focusGroup={focusGroup}
-                      focusOrder={QUESTION_OPTIONS_ORDER}
-                    />
-                  </div>
+                  {questions[currentIndex].options.length > 0 ? (
+                    <div className="session-question-dialog-panel-options">
+                      <QuestionOptions
+                        key={`${currentIndex}:${questions[currentIndex].question}`}
+                        question={questions[currentIndex]}
+                        selection={selections[currentIndex] ?? []}
+                        onSelect={(optionLabel) =>
+                          handleOptionSelect(currentIndex, optionLabel)
+                        }
+                        onActivate={(optionLabel) =>
+                          handleOptionActivate(currentIndex, optionLabel)
+                        }
+                        focusGroup={focusGroup}
+                        focusOrder={QUESTION_OPTIONS_ORDER}
+                      />
+                    </div>
+                  ) : null}
                   <QuestionFreeText
                     // Keyed by question: the field seeds its document once at
                     // mount, so stepping to another question must remount it
@@ -2442,6 +2478,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
                       handleFreeTextChange(currentIndex, substrate)
                     }
                     onSubmit={() => handleFreeTextSubmit(currentIndex)}
+                    alone={questions[currentIndex].options.length === 0}
                     focusGroup={focusGroup}
                     focusOrder={QUESTION_FREETEXT_ORDER}
                   />
@@ -2459,9 +2496,11 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
                 aria-hidden="true"
               >
                 <PanelHeading index={index} question={question} />
-                <div className="session-question-dialog-panel-options">
-                  <QuestionOptionsSizer question={question} index={index} />
-                </div>
+                {question.options.length > 0 ? (
+                  <div className="session-question-dialog-panel-options">
+                    <QuestionOptionsSizer question={question} index={index} />
+                  </div>
+                ) : null}
                 <QuestionFreeTextSizer />
               </div>
             ))}
@@ -2498,7 +2537,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       </div>
     </div>
       </div>
-    </FocusModeScope>
+    </ControlScope>
   );
 };
 
@@ -2565,11 +2604,16 @@ function useSessionQuestionHost(
     [session, requestId, stillPending],
   );
 
+  // A question the turn waits on is got out of by stopping the turn. One it
+  // does not wait on is only put away: the work beside it is not the user's
+  // to lose over a question they would rather not answer.
+  const holdsCard = questionHoldsTurn(request);
   const onCancel = React.useCallback(() => {
-    session.popInteractive();
-  }, [session]);
+    if (holdsCard) session.popInteractive();
+    else if (stillPending()) session.respondQuestion(requestId, { dismissed: true });
+  }, [session, requestId, holdsCard, stillPending]);
 
-  return { requestId, questions, isPending, onSubmit, onDecline, onCancel };
+  return { requestId, questions, isPending, holdsCard, onSubmit, onDecline, onCancel };
 }
 
 /** A {@link QuestionWizard} bound to a conversational turn's question. */

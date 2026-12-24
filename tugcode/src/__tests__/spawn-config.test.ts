@@ -20,6 +20,18 @@ const shipped = (engine: "claude" | "codex") => {
 };
 
 describe("the prompt files each engine is given", () => {
+  test("tell Codex how to ask, by the name its skills use and the one `exec` knows it by", () => {
+    const codex = shipped("codex");
+    const asking = codex.get("asking-questions.md")!;
+    const capture = readFileSync(resolve(import.meta.dir, "../../../scripts/codex-capture.ts"), "utf8");
+    const nested = /NESTED_QUESTION_TOOL = "(\w+)"/.exec(capture)![1]!;
+    const { abilities } = readEngine(resolve(import.meta.dir, "../../../tugplug/engines/codex"));
+    expect(abilities["ask-user"]).toEqual(["request_user_input"]);
+    expect(asking).toContain("`request_user_input`");
+    expect(asking).toContain(`tools.${nested}(`);
+    expect(shipped("claude").has("asking-questions.md")).toBe(false);
+  });
+
   test("are every prompt file its folder ships, so none is left unread", () => {
     expect([...shipped("claude").keys()].sort()).toEqual([...PLUGIN_PROMPT_FILES].sort());
     expect([...shipped("codex").keys()].sort()).toEqual([...CODEX_PROMPT_FILES].sort());

@@ -911,6 +911,7 @@ export class CodeSessionStore extends Subscribable {
       pendingApproval: this.state.pendingApproval,
       pendingAsk: this._pendingAsk,
       pendingQuestion: this.state.pendingQuestion,
+      waitingQuestions: this.state.waitingQuestions,
       // The reducer rebuilds `queuedSends` only on enqueue / flush /
       // clear; passing the reference through unchanged preserves
       // `Object.is` stability across quiescent snapshot rebuilds so
@@ -2224,24 +2225,24 @@ export class CodeSessionStore extends Subscribable {
    * `question_answer` frame and restores the phase that was active
    * before the `control_request_forward` arrived.
    *
-   * Two mutually-exclusive outcomes: answer the questions
-   * (`{ answers }`) or decline and reply in prose (`{ response }`, the
-   * `Chat about this` path — resolves the tool with a freeform reply,
-   * distinct from `interrupt`).
+   * Mutually-exclusive outcomes: answer the questions (`{ answers }`),
+   * decline and reply in prose (`{ response }`, the `Chat about this` path —
+   * resolves the tool with a freeform reply, distinct from `interrupt`), or
+   * put the question away unanswered (`{ dismissed }`), which is for one no
+   * turn waits on: a turn that waits is stopped instead.
    */
   respondQuestion(
     requestId: string,
     payload:
       | { answers: Record<string, string> }
-      | { response: string },
+      | { response: string }
+      | { dismissed: true },
   ): void {
     if (this._disposed) return;
     this.dispatch({
       type: "respond_question",
       request_id: requestId,
-      ...("response" in payload
-        ? { response: payload.response }
-        : { answers: payload.answers }),
+      ...payload,
     });
   }
 

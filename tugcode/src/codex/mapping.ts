@@ -49,6 +49,9 @@ const NON_TOOL_ITEMS: ReadonlySet<string> = new Set([
   "contextCompaction",
 ]);
 
+/** The tool a question is drawn as: Claude Code's, which the deck's dialog reads. */
+export const QUESTION_TOOL = "AskUserQuestion";
+
 /** `Reconnecting... 2/5`: Codex's own count of a retry. */
 const RETRY_COUNT = /(\d+)\s*\/\s*(\d+)\s*$/;
 
@@ -97,17 +100,19 @@ export interface CodexQuestion {
 
 /**
  * The questions an agent message puts to the user, or none. Codex asks by
- * saying so in a message and leaving the turn open for the answer.
+ * saying so in a message and leaving the turn open for the answer. One with
+ * no options is answered in the user's own words; one whose options cannot be
+ * read is left as the message's prose, since the user would choose blind.
  */
 export function questionsOf(item: AgentMessageItem): CodexQuestion[] {
   const raw = Array.isArray(item.questions) ? item.questions : [];
   const out: CodexQuestion[] = [];
   for (const q of raw) {
     const title = typeof q?.title === "string" ? q.title : "";
-    const options = Array.isArray(q?.options)
-      ? q.options.filter((o) => typeof o === "string" && o.length > 0)
-      : [];
-    if (title.length > 0 && options.length > 0) out.push({ title, options });
+    const offered = Array.isArray(q?.options) ? q.options : [];
+    const options = offered.filter((o) => typeof o === "string" && o.trim().length > 0);
+    if (title.length === 0 || (offered.length > 0 && options.length === 0)) continue;
+    out.push({ title, options });
   }
   return out;
 }
@@ -655,6 +660,54 @@ export class CodexMapper {
         },
       ];
     });
+  }
+
+  /**
+   * A question put to the user, drawn as the tool use Claude Code's own
+   * questions are. Codex makes no item of one it asks by request, and says one
+   * it asks by message as prose, which this replaces.
+   */
+  questionAsked(toolUseId: string, input: object): OutboundMessage[] {
+    const msgId = this.turnId;
+    if (msgId === null) return [];
+    return [
+      {
+        type: "content_block_start",
+        msg_id: msgId,
+        block_index: this.nextBlockIndex++,
+        kind: "tool_use",
+        tool_use_id: toolUseId,
+        tool_name: QUESTION_TOOL,
+        ipc_version: IPC_VERSION,
+      },
+      this.toolUseFrame(msgId, toolUseId, QUESTION_TOOL, input),
+    ];
+  }
+
+  /**
+   * What the user answered, as that tool use's result. The structured half
+   * comes first, so the journal has it when it writes the result's record.
+   */
+  questionAnswered(toolUseId: string, structured: Record<string, unknown>, output: string): OutboundMessage[] {
+    return [
+      {
+        type: "tool_use_structured",
+        tool_use_id: toolUseId,
+        tool_name: QUESTION_TOOL,
+        structured_result: structured,
+        ipc_version: IPC_VERSION,
+      },
+      { type: "tool_result", tool_use_id: toolUseId, output, is_error: false, ipc_version: IPC_VERSION },
+    ];
+  }
+
+  /** A question closed with no answer, as that tool use's result. */
+  questionClosed(toolUseId: string, input: Record<string, unknown>): OutboundMessage[] {
+    return this.questionAnswered(
+      toolUseId,
+      { ...input, answers: {}, interrupted: true },
+      "The question was closed without an answer.",
+    );
   }
 
   private itemCompleted(params: ItemNotification): OutboundMessage[] {

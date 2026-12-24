@@ -13,7 +13,7 @@
     "find-files": ["find"],
     "search-text": ["grep"],
     "use-web": ["web_search"],
-    "ask-user": ["send_user_message_async"],
+    "ask-user": ["request_user_input"],
     "start-subagent": ["spawn_agent"],
     "enter-plan-mode": ["/plan"]
   }

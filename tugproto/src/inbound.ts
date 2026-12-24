@@ -95,6 +95,10 @@ export interface ToolApproval {
  *  - Decline (`Chat about this`): `response` carries a freeform reply and
  *    `answers` is omitted. tugcode resolves the tool with the reply (distinct
  *    from an interrupt). See `tugcode/control.ts` `formatQuestionAnswer`.
+ *
+ * `dismissed` in place of either closes the question with no answer. It is
+ * sent only for one that does not hold its turn; the way out of one that does
+ * is an interrupt.
  */
 export interface QuestionAnswer {
   type: "question_answer";
@@ -102,6 +106,8 @@ export interface QuestionAnswer {
   answers?: Record<string, string>;
   /** Decline path: a freeform reply that resolves the tool instead of answering. */
   response?: string;
+  /** The user put the question away: nothing is sent to the agent. */
+  dismissed?: true;
 }
 
 /**

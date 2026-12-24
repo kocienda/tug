@@ -208,6 +208,9 @@ const seen = {
 };
 const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 
+/** What `answer` returns to leave a request open. */
+const HELD = Symbol("held");
+
 class Server {
   private child: ChildProcessWithoutNullStreams;
   private nextId = 1;
@@ -215,8 +218,11 @@ class Server {
   private buffer = "";
   notifications: Json[] = [];
   private watchers: Array<(msg: Json) => void> = [];
-  /** How to answer a request the server makes of the client. */
+  /** How to answer a request the server makes of the client; `HELD` leaves it open. */
   answer: (method: string, params: Json) => Json | undefined = () => undefined;
+  /** Requests left open, oldest first, each answered by `answerHeld`. */
+  readonly held: Array<{ id: number | string; method: string; params: Json }> = [];
+  private holdWatchers: Array<() => void> = [];
   exited = false;
 
   constructor(
@@ -267,6 +273,11 @@ class Server {
     if (msg.method && msg.id !== undefined) {
       bump(seen.serverRequests, msg.method);
       const result = this.answer(msg.method, msg.params);
+      if (result === HELD) {
+        this.held.push({ id: msg.id, method: msg.method, params: msg.params });
+        for (const wake of this.holdWatchers.splice(0)) wake();
+        return;
+      }
       this.write(result === undefined
         ? { id: msg.id, error: { code: -32601, message: "the capture does not answer this request" } }
         : { id: msg.id, result });
@@ -298,6 +309,18 @@ class Server {
       this.pending.set(id, { resolve, reject });
       this.write({ id, method, params });
     }), `${method} to answer`);
+  }
+
+  /** The oldest request left open, already asked or yet to come. */
+  async heldRequest(what: string) {
+    if (this.held.length === 0) {
+      await withTimeout(new Promise<void>((resolve) => this.holdWatchers.push(resolve)), what);
+    }
+    return this.held[0]!;
+  }
+
+  answerHeld(result: Json) {
+    this.write({ id: this.held.shift()!.id, result });
   }
 
   notify(method: string, params?: Json) {
@@ -580,6 +603,181 @@ probe("user-input", async () => {
     text: turn.text,
     itemTypes: turn.itemTypes,
   };
+});
+
+/** A home whose `config.toml` gives the agent `request_user_input` in Default
+ * mode, and keeps Codex from warning that the flag is under development. */
+const QUESTION_CONFIG = [
+  "suppress_unstable_features_warning = true",
+  "",
+  "[features]",
+  "default_mode_request_user_input = true",
+  "",
+].join("\n");
+
+/** The native tool's name on the `tools` object of `exec`. Codex lists it
+ * neither among the model's own tools nor in what it says of `exec`, so an
+ * agent not told the name denies having it, or asks by the async tool. */
+const NESTED_QUESTION_TOOL = "message_user__request_user_input";
+
+const ASK_NATIVELY =
+  `Ask me which colour I prefer, with the options red and blue, by calling tools.${NESTED_QUESTION_TOOL} inside your exec tool, or request_user_input directly if you have it as a tool of its own. Do not use any asynchronous question tool. Wait for my answer, then tell me in one short sentence which colour I answered.`;
+
+/** A server that leaves every `item/tool/requestUserInput` open for the probe. */
+async function questionServer(name: string, home: string) {
+  const s = new Server(name, token!, home);
+  s.answer = (method, params) => (method === "item/tool/requestUserInput" ? HELD : answerRequests(method, params));
+  await s.initialize();
+  return s;
+}
+
+function questionHome(name: string, config: string | null) {
+  const home = join(scratch, `codex-home-${name}`);
+  mkdirSync(home);
+  if (config !== null) writeFileSync(join(home, "config.toml"), config);
+  return home;
+}
+
+const questionThread = (s: Server): Promise<Json> =>
+  s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+
+/** Wait for the turn's native question, or fail with what the turn did instead. */
+async function nativeQuestion(s: Server, mark: number): Promise<Json> {
+  const asked = await Promise.race([
+    s.heldRequest("the native question"),
+    s.waitFor((m) => m.method === "turn/completed", "the native question", mark).then(() => null),
+  ]);
+  if (asked === null) {
+    const said = s.notifications.slice(mark)
+      .filter((m) => m.method === "item/completed" && m.params.item.type === "agentMessage")
+      .map((m) => m.params.item.text).join("\n");
+    throw new Error(`the turn ended with no native question: ${said}`);
+  }
+  return asked.params;
+}
+
+/** Ask natively on a thread, leave the question open for `openMs`, and answer
+ * it with words that are none of its choices. */
+async function askedAndTyped(s: Server, id: string, openMs: number) {
+  let params: Json = null;
+  let endedWhileOpen = false;
+  const turn = await s.turn(id, ASK_NATIVELY, {}, async (_turnId, mark) => {
+    params = await nativeQuestion(s, mark);
+    await Bun.sleep(openMs);
+    endedWhileOpen = s.notifications.slice(mark).some((m) => m.method === "turn/completed");
+    s.answerHeld({ answers: Object.fromEntries(params.questions.map((q: Json) => [q.id, { answers: ["teal"] }])) });
+  });
+  expect(!endedWhileOpen, "the turn ended with its question unanswered");
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  expect(/teal/i.test(turn.text), `the typed answer did not reach the agent: ${turn.text}`);
+  return {
+    request: params,
+    heldOpenMs: openMs,
+    // Whether an item of the question's own was announced to draw it on.
+    itemAnnounced: turn.notifications.some((m) => m.params?.item?.id === params.itemId),
+    text: turn.text,
+    itemTypes: turn.itemTypes,
+  };
+}
+
+/** What Codex warned of, for a flag it calls under development. */
+const warningsOf = (s: Server) =>
+  s.notifications.filter((m) => /warning/i.test(m.method)).map((m) => ({ method: m.method, params: m.params }));
+
+probe("native-question", async () => {
+  const s = await questionServer("Q-native", questionHome("question", QUESTION_CONFIG));
+  const thread = await questionThread(s);
+  // Past the 30 s at which `exec` hands an unfinished script back to the model.
+  const asked = await askedAndTyped(s, thread.thread.id, 35_000);
+  const listed = await s.turn(
+    thread.thread.id,
+    "Run this JavaScript in your exec tool and reply with exactly what it printed: text(ALL_TOOLS.map((t) => t.name).filter((n) => /request_user_input/.test(n)).join(' '))",
+  );
+  await s.stop();
+  expect(listed.text.includes(NESTED_QUESTION_TOOL), `the native tool goes by another name: ${listed.text}`);
+  const warnings = warningsOf(s);
+  expect(!/default_mode_request_user_input/.test(JSON.stringify(warnings)), `Codex warned of the flag: ${JSON.stringify(warnings)}`);
+  return { model: thread.model, ...asked, nestedNames: listed.text, warnings };
+});
+
+probe("native-question-resumed", async () => {
+  // A thread begun before its home set the flag, then resumed under it.
+  const home = questionHome("question-resumed", null);
+  const before = await questionServer("Q-before", home);
+  const thread = await questionThread(before);
+  const id = thread.thread.id;
+  const first = await before.turn(id, "Reply with exactly one word: ready");
+  await before.stop();
+  expect(first.status === "completed", `the first turn ended ${first.status}: ${JSON.stringify(first.error)}`);
+  writeFileSync(join(home, "config.toml"), QUESTION_CONFIG);
+  const after = await questionServer("Q-after", home);
+  await after.request("thread/resume", { threadId: id });
+  const asked = await askedAndTyped(after, id, 0);
+  await after.stop();
+  return { model: thread.model, ...asked };
+});
+
+probe("native-question-interrupted", async () => {
+  // A stop with the question open: Codex settles the request itself.
+  const s = await questionServer("Q-stopped", questionHome("question-stopped", QUESTION_CONFIG));
+  const thread = await questionThread(s);
+  const id = thread.thread.id;
+  let requestId: number | string | null = null;
+  let interrupt: Json = null;
+  const turn = await s.turn(id, ASK_NATIVELY, {}, async (turnId, mark) => {
+    await nativeQuestion(s, mark);
+    requestId = s.held[0]!.id;
+    interrupt = await attempt(s, "turn/interrupt", { threadId: id, turnId });
+  });
+  expect(turn.status === "interrupted", `the turn ended ${turn.status}, not interrupted`);
+  // Codex 0.166.0 says so after the turn's end and later ones before it.
+  const settled = (m: Json) => m.method === "serverRequest/resolved" && m.params?.requestId === requestId;
+  const resolved = await s.waitFor(settled, "the open question to be settled");
+  await s.stop();
+  return {
+    model: thread.model,
+    status: turn.status,
+    interrupt,
+    resolved: resolved.params,
+    settledBeforeTurnEnd: s.notifications.indexOf(resolved) < s.notifications.findIndex((m) => m.method === "turn/completed"),
+    methods: [...new Set(turn.notifications.map((m) => m.method))],
+  };
+});
+
+probe("async-question-no-choices", async () => {
+  // The question that has no choices to offer: `options` is `null`, and the
+  // answer is steered into the turn that asked.
+  const s = await questionServer("Q-async", questionHome("question-async", null));
+  const thread = await questionThread(s);
+  const id = thread.thread.id;
+  let asked: Json = null;
+  let steer: Json = null;
+  const turn = await s.turn(
+    id,
+    "Use your asynchronous user-input tool to ask me one open question, with no options at all: what should the boat be named? Then run the shell command `sleep 15` and, when I have answered, tell me the name I gave. If you have no such tool, reply with exactly: no such tool",
+    {},
+    async (turnId, mark) => {
+      const first = await s.waitFor(
+        (m) => (m.method === "item/completed" && m.params?.item?.questions?.length) || m.method === "turn/completed",
+        "a question",
+        mark,
+      );
+      if (first.method === "turn/completed") return;
+      const item = first.params.item;
+      asked = { delivery: item.delivery, phase: item.phase, questions: item.questions, text: item.text };
+      steer = await attempt(s, "turn/steer", {
+        threadId: id,
+        expectedTurnId: turnId,
+        input: [{ type: "text", text: "Halcyon", text_elements: [] }],
+      });
+    },
+  );
+  await s.stop();
+  expect(asked, `no question reached the client: ${turn.text}`);
+  expect(asked.questions[0].options === null, `the question came with choices: ${JSON.stringify(asked.questions)}`);
+  expect(steer.ok, `the answer was not taken: ${steer.error}`);
+  expect(/halcyon/i.test(turn.text), `the answer did not reach the agent: ${turn.text}`);
+  return { model: thread.model, asked, steer, text: turn.text, itemTypes: turn.itemTypes };
 });
 
 probe("inject-items", async () => {

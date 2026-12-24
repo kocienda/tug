@@ -323,6 +323,8 @@ describe("a turn a Tug command opened", () => {
     transport.push("item/completed", question);
     await settle();
     expect(dialogs(frames)).toEqual([]);
+    // No dialog stands in for its words, so they are said as any others are.
+    expect(frames.filter((f) => f.type === "assistant_text").map((f) => (f as Json).text)).toEqual(["Which?"]);
     const [steer] = transport.requests("turn/steer");
     expect(steer.params.input[0].text).toContain("tugplug:arc-implement");
     expect(steer.params.input[0].text).toContain("may not ask");

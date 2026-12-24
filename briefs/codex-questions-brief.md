@@ -47,13 +47,19 @@ The live findings are from Codex 0.179.0, on 2026-12-24, in a scratch home on th
 
 **[F08] A resumed thread gets the native tool.** A thread begun without the flag had it after a resume under a home whose `config.toml` sets it. **(verified)**
 
-**[F09] A stop settles an open native question.** Codex sends `serverRequest/resolved` and then ends the turn as interrupted. **(verified)** Tug's handler for that notice clears approvals and not questions. **(verified in code)**
+**[F09] A stop settles an open native question.** Codex sends `serverRequest/resolved` and ends the turn as interrupted, in that order on 0.179.0 and in the other on 0.166.0, so neither order is to be relied on. **(verified)** Tug's handler for that notice clears approvals and not questions. **(verified in code)**
 
 **[F10] The async tool returns at once and the agent works on.** Its answer arrives as a user message: by `turn/steer` while the turn runs, or as the next turn. Both were seen to work. A question with no choices has `options: null`. **(verified)**
 
 **[F11] Which async tool a model has depends on the model.** Codex's model list names `request_user_input_async` for the 6.2 and 6.3 models, `send_user_message_async` for the 6 and 6.1 ones, and neither for `gpt-5.6-luna`. The list is not the whole truth: `gpt-6-sol`, listed with the second, used the first. **(verified)** Codex's own base instructions point the agent at the async tools. **(verified)**
 
 **[F12] A tool defined by Tug also works, and cannot be added on resume.** `dynamicTools` is a field of `thread/start` and not of `thread/resume`. **(verified)**
+
+**[F18] On 0.179.0 the agent is not told it has the native tool.** The flag adds it to neither the model's own tools nor the description of `exec`. It is a method of the `tools` object inside `exec`, named `message_user__request_user_input`, and is found otherwise only by searching `ALL_TOOLS`. Asked for `request_user_input` with leave to say it has none, `gpt-6.3-astra`, `gpt-6-sol` and `gpt-5.6-luna` all said so; asked more softly, astra used the async tool in one run of three. Told where the tool is, all six runs over four models used it. On 0.166.0, whose default is `gpt-6.1-sol`, it was not in `ALL_TOOLS`, and the agent called it directly. **(verified)**
+
+**[F19] The native tool takes one to three questions of two or three choices each.** Its own description requires the choices, so a question with none comes by the async route. **(verified from the description)**
+
+**[F20] The turn still waits past the 30 s at which `exec` hands an unfinished script back.** Three questions held open for 70 s were answered on the turn that asked. **(verified)**
 
 ### Gaps around the dialog
 
@@ -77,17 +83,17 @@ The live findings are from Codex 0.179.0, on 2026-12-24, in a scratch home on th
 
 **[B03] The async tools are fully supported beside it.** Codex's own instructions suggest them ([F11]), so an agent will sometimes use one whatever Tug says. They are also what is left if Codex withdraws the flag.
 
-**[B04] An async question does not hold the card.** The frame says whether the turn is waiting. When it is not, the card keeps its working state, tool results land, and the question stays open and answerable after the turn ends. The answer is steered into a running turn or opens the next one, as the engine does now.
+**[B04] An async question does not hold the card.** The frame says whether the turn is waiting. When it is not, the card keeps its working state, tool results land, and the question stays open and answerable after the turn ends. The answer is steered into a running turn or opens the next one, as the engine does now, and the block that asked shows it even after its turn is committed. Not holding the card means the composer stays usable: the dialog takes no focus when it opens and traps none. Canceling it puts the question away unanswered and stops nothing. A question still open is offered again to a card that reloads or reconnects.
 
 **[B05] Tug never answers for the user.** `isBlocking: false` on a native request is not read as leave to go on without an answer ([F07]). The question stays open until it is answered or the turn ends.
 
-**[B06] A question may have no choices, and several may be open.** One with no choices shows a text field alone. Questions asked while one is open wait their turn in the order asked, and each answer goes to the question it was given for. A stop, or Codex settling the request, closes the questions it ended.
+**[B06] A question may have no choices, and several may be open.** One with no choices shows a text field alone. Questions asked while one is open wait their turn in the order asked, except that one the turn waits on goes ahead of those it does not, since the work stands still behind it. Each answer goes to the question it was given for. A stop, or Codex settling the request, closes the questions it ended. Closing is a result with no answers, so the block stays on the card and in the journal as an unanswered question. A question whose choices were given but cannot be read is still dropped, since it would ask the user to choose blind.
 
-**[B07] The plain copy of a question is not shown.** An async question's message text repeats the title and choices, so the block replaces it, live and in the journal. A reload then shows the question once, with its answer.
+**[B07] The plain copy of a question is not shown.** An async question's message text repeats the title and choices, so the block replaces it, live and in the journal. A reload then shows the question once, with its answer. A question a stage may not ask opens no block, so its text stays, as before.
 
 **[B08] The capture holds Codex to this.** Probes are added for the native tool in Default mode, on a resumed thread and across a stop, and for an async question with no choices. A Codex release that changes any of them fails the capture instead of a user's session.
 
-**[B09] The instructions name one tool and say how to use it.** `ask-user` maps to `request_user_input` for Codex, which corrects every skill at once. A prompt file of Codex's own says when to ask, how to shape a question, and never to write the choices out as chat. It says that a stage which may not ask uses the arc's own way to stop for a decision.
+**[B09] The instructions name one tool and say how to use it.** `ask-user` maps to `request_user_input` for Codex, which corrects every skill at once. A prompt file of Codex's own says when to ask, how to shape a question, and never to write the choices out as chat. It says that a stage which may not ask uses the arc's own way to stop for a decision. It also says where the tool is, by the name [F18] gives and as a tool of its own, because without that the agent denies having it or asks by the async tool.
 
 **[B10] Stage limits and Claude Code's path are left alone.** The refusal in [F17] stays as it is for both routes. Claude Code's engine is not edited, and its question tests pass unchanged. A message the user types on an arc's card is not a stage, so the agent may ask there.
 
@@ -97,8 +103,8 @@ The live findings are from Codex 0.179.0, on 2026-12-24, in a scratch home on th
 
 ## Open Questions {#open-questions}
 
-- **What Codex below 0.179.0 does with the flag.** Tug accepts 0.166.0 and later, and only 0.179.0 was tried. Running the new probes on 0.166.0 settles it. If the flag is missing there, those versions use the async tools where the model has them. If an unknown flag stops Codex from starting, Tug sets it only from the first version that takes it. Neither raises the floor.
-- **How a thread begun before this work learns the new instructions.** Codex keeps the instructions a thread started with, and Tug sends them again only to a thread with no turns. Such a thread has the native tool and sees its description, and rereads a skill's text when it is run. Whether that is enough is to be seen in the live check.
+- **What Codex below 0.179.0 does with the flag.** Settled: 0.166.0, the floor, takes the flag and the warning's suppression, and there the native question works in Default mode, on a resumed thread and across a stop, as does the async question with no choices. So Tug sets both for every version it accepts, and the floor stays. Versions between the two were not tried.
+- **How a thread begun before this work learns the new instructions.** Settled: it does not learn them, and need not. Codex keeps the instructions a thread started with, and Tug sends them again only to a thread with no turns. Such a thread has the native tool and, on 0.179.0, is not told so ([F18]), so it may well ask by the async route, which [B03] supports. It rereads a skill's text when it is run. In the live check on 0.179.0, a thread started without the new instructions asked by the async route both times it was tried, was drawn the same dialog, and told the user the answer they gave. Until it was answered it waited by sleeping a minute at a time, and once, left alone for two minutes, asked again by the native route.
 
 ---
 

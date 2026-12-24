@@ -260,6 +260,7 @@ import { SessionArcShade } from "./session-arc-shade";
 import { SessionArcShadeContent } from "./session-arc-shade-content";
 import { deriveColdRestoreActive } from "@/lib/session-card-restore-gate";
 import { REPLAY_SOFT_BUDGET_MS } from "@/lib/code-session-store";
+import { questionHoldsTurn } from "@/lib/code-session-store/types";
 import { PromptHistoryStore } from "@/lib/prompt-history-store";
 import type { EditorSettingsStore } from "@/lib/editor-settings-store";
 import type { TranscriptSettingsStore } from "@/lib/transcript-settings-store";
@@ -2495,7 +2496,7 @@ export function SessionCardBody({
       const s = codeSessionStore.getSnapshot();
       return (
         Boolean(s.pendingApproval) ||
-        Boolean(s.pendingQuestion) ||
+        questionHoldsTurn(s.pendingQuestion) ||
         Boolean(s.pendingAsk)
       );
     },

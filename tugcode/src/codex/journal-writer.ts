@@ -66,6 +66,8 @@ export class CodexJournal {
    * as it now stands.
    */
   private readonly toolUsesWritten = new Map<string, string>();
+  /** The structured half of a result that is still to come, by its tool use. */
+  private readonly structured = new Map<string, unknown>();
   private usage: Record<string, unknown> | null = null;
   /** A submission is on file and its turn has not been closed. */
   private turnOpen = false;
@@ -207,9 +209,15 @@ export class CodexJournal {
         );
         return;
       }
-      case "tool_result":
+      case "tool_use_structured":
+        this.structured.set(msg.tool_use_id, msg.structured_result);
+        return;
+      case "tool_result": {
+        const toolUseResult = this.structured.get(msg.tool_use_id);
+        this.structured.delete(msg.tool_use_id);
         this.write("user", {
           ...(msg.blocked === true ? { blocked: true } : {}),
+          ...(toolUseResult !== undefined ? { toolUseResult } : {}),
           message: {
             role: "user",
             content: [
@@ -218,6 +226,7 @@ export class CodexJournal {
           },
         });
         return;
+      }
       case "compact_boundary":
         this.write("system", {
           subtype: "compact_boundary",

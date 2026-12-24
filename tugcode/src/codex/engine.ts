@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 
 import { CODEX_ENGINE_FEATURES, IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
-import type { CommandLifecycle, OutboundMessage, SessionCapabilities } from "@tugproto/outbound";
+import type { CommandLifecycle, ControlRequestForward, OutboundMessage, SessionCapabilities } from "@tugproto/outbound";
 
 import type { SessionEngine, UserMessageOutcome } from "../engine.ts";
 import {
@@ -103,6 +103,7 @@ import {
   capabilityModels,
   defaultModel,
   commandText,
+  QUESTION_TOOL,
   questionsOf,
   type ToolUse,
   withoutKey,
@@ -189,9 +190,6 @@ type Watchdog = "turn-start" | "result" | "interrupt";
 /** The words that ask for a compaction, alone or followed by more. */
 const COMPACT_COMMAND = /^\/compact(?:\s|$)/;
 
-/** The tool name the question dialog reads its input under. */
-const QUESTION_TOOL = "AskUserQuestion";
-
 /**
  * The session-scoped allow the permission dialog offers beside "Allow once".
  * It names no rule: Codex decides what the session's allowance covers, and
@@ -234,6 +232,9 @@ interface PendingQuestion {
   /** The turn left open for the answer, which `turn/steer` must name. */
   turnId: string | null;
   titles: string[];
+  /** The tool use the question is drawn as, and the questions it holds. */
+  toolUseId: string;
+  questions: ForwardedQuestion[];
   /** Set when Codex asked by a request, which is answered in its own shape. */
   blocking: { serverId: number | string; ids: string[] } | null;
 }
@@ -423,7 +424,8 @@ export class CodexEngine implements SessionEngine {
   /** How many calls the judge has blocked in this turn since one was last allowed. */
   private blocksInARow = 0;
   private readonly approvals = new Map<string, PendingApproval>();
-  private question: PendingQuestion | null = null;
+  /** The questions not yet answered, in the order they were asked. */
+  private questions: PendingQuestion[] = [];
   private readonly after: After;
   private readonly deadlines: CodexDeadlines;
   /** What cancels each armed watchdog. */
@@ -723,6 +725,7 @@ export class CodexEngine implements SessionEngine {
     this.client = null;
     const stopping = this.interruptPending || this.watchdogs.has("interrupt");
     this.disarmAll();
+    this.closeQuestions(() => true);
     if (this.turn !== null && !this.turn.done) {
       const cancelled = this.mapper.cancelTurn(`codex-turn-${this.threadId ?? this.opts.sessionId}`);
       this.live(stopping ? cancelled : ({ ...cancelled, is_recovery: true } as OutboundMessage));
@@ -733,7 +736,6 @@ export class CodexEngine implements SessionEngine {
     this.turnRequested = false;
     this.interruptPending = false;
     this.dropUndecided();
-    this.question = null;
     this.handoverDone = null;
     this.modelOverride = null;
     this.windowTold = null;
@@ -1000,13 +1002,16 @@ export class CodexEngine implements SessionEngine {
       // A turn Codex began by itself, such as its own compaction.
       this.turn = { content: [], submissionId: undefined, frames: [], done: false };
     }
-    for (const frame of this.mapper.notification(method, params)) this.live(frame);
+    // A message that opens the question dialog is drawn as that and not as prose.
+    const asked = method === "item/completed" && this.askQuestions(notificationParams(method, params));
+    // While the turn is still open, since a turn that is over takes no result.
+    if (method === "turn/completed") this.closeQuestionsOf(notificationParams(method, params).turn);
+    if (!asked) for (const frame of this.mapper.notification(method, params)) this.live(frame);
     this.tellWindow();
     if (method === "turn/started") this.disarm("turn-start");
     if (method === "thread/status/changed") this.threadStatus(notificationParams(method, params));
     if (method === "turn/started" && this.interruptPending) this.sendInterrupt();
     if (method === "turn/started") this.steerHeld();
-    if (method === "item/completed") this.askQuestions(notificationParams(method, params));
     if (method === "item/completed") this.record.finished(notificationParams(method, params).item);
     if (method === "serverRequest/resolved") {
       // Codex settled a request without the user, as a stop does.
@@ -1015,13 +1020,13 @@ export class CodexEngine implements SessionEngine {
       for (const [requestId, pending] of this.approvals) {
         if (pending.serverId === settled) this.approvals.delete(requestId);
       }
+      if (settled !== undefined) this.closeQuestions((q) => q.blocking?.serverId === settled);
     }
     if (method === "turn/completed") {
       this.turnRequested = false;
       this.interruptPending = false;
       this.disarmAll();
-      // A turn that ended took its unanswered approvals with it. A question
-      // is kept: its answer, if it still comes, opens the next turn.
+      // A turn that ended took its unanswered approvals with it.
       this.dropUndecided();
       this.holdTo(null);
       this.runNextHeld();
@@ -1306,22 +1311,25 @@ export class CodexEngine implements SessionEngine {
         return { answers: Object.fromEntries(questions.map((q) => [q.id, { answers }])) };
       }
       const requestId = `codex-question-${id}`;
-      this.question = {
+      this.openQuestion({
         requestId,
         turnId: this.mapper.activeTurnId,
         titles: questions.map((q) => q.title),
-        blocking: { serverId: id, ids: questions.map((q) => q.id) },
-      };
-      this.forwardQuestion(
-        requestId,
-        typeof params.itemId === "string" ? params.itemId : undefined,
-        questions.map((q) => ({
+        // The journal outlives the process whose request ids these are, so
+        // one is a tool use's id only beside its turn's. It serves too when
+        // one call asks more than once, since each question has its own block.
+        toolUseId:
+          typeof params.itemId === "string" && !this.drew(params.itemId)
+            ? params.itemId
+            : `${this.mapper.activeTurnId ?? "codex"}:${requestId}`,
+        questions: questions.map((q) => ({
           question: q.title,
           ...(q.header !== undefined ? { header: q.header } : {}),
           multiSelect: false,
           options: q.options,
         })),
-      );
+        blocking: { serverId: id, ids: questions.map((q) => q.id) },
+      });
       return DEFERRED;
     }
     return undefined;
@@ -1368,44 +1376,86 @@ export class CodexEngine implements SessionEngine {
     });
   }
 
-  private forwardQuestion(requestId: string, itemId: string | undefined, questions: ForwardedQuestion[]): void {
-    this.live({
-      type: "control_request_forward",
-      request_id: requestId,
-      tool_name: QUESTION_TOOL,
-      input: { questions },
-      ...(itemId !== undefined ? { tool_use_id: itemId } : {}),
-      is_question: true,
-      ipc_version: IPC_VERSION,
-    });
+  /**
+   * Put a question to the user: the tool use the card draws it in, then the
+   * question itself under the same id, which is what opens the dialog there.
+   */
+  private openQuestion(question: PendingQuestion): void {
+    const input = { questions: question.questions };
+    this.questions.push(question);
+    for (const frame of this.mapper.questionAsked(question.toolUseId, input)) this.live(frame);
+    this.live(forwardOf(question));
   }
 
-  /** An agent message that asks something opens the question dialog. */
-  private askQuestions(params: ItemNotification): void {
+  /**
+   * Tell a card that has just read the history back of the questions still
+   * open from turns that are over. The turn in flight tells of its own.
+   */
+  private offerOpenQuestions(): void {
+    const turn = this.turn;
+    const told = turn === null || turn.done ? [] : turn.frames;
+    for (const question of this.questions) {
+      const carried = told.some((f) => f.type === "control_request_forward" && f.request_id === question.requestId);
+      if (!carried) this.emit(forwardOf(question));
+    }
+  }
+
+  /**
+   * Close the questions `ended` picks, which nobody will answer now. The card
+   * is given a result for each, which takes the dialog down and leaves the
+   * question standing as unanswered.
+   */
+  private closeQuestions(ended: (question: PendingQuestion) => boolean): void {
+    const closed = this.questions.filter(ended);
+    if (closed.length === 0) return;
+    this.questions = this.questions.filter((q) => !closed.includes(q));
+    for (const question of closed) {
+      this.forget(question.requestId);
+      if (question.turnId === null) continue;
+      for (const frame of this.mapper.questionClosed(question.toolUseId, { questions: question.questions })) {
+        this.live(frame);
+      }
+    }
+  }
+
+  /**
+   * Close the questions the turn in flight takes with it as it ends. A stop
+   * takes all it asked. Any other end takes those Codex was waiting on; one
+   * asked by message is kept, and its answer opens the next turn.
+   */
+  private closeQuestionsOf(turn: { status?: unknown } | undefined): void {
+    const ending = this.mapper.activeTurnId;
+    const stopped = turn?.status === "interrupted";
+    this.closeQuestions((q) => q.turnId === ending && (stopped || q.blocking !== null));
+  }
+
+  /**
+   * An agent message that asks something opens the question dialog. `false`
+   * when it opened none, so its words are the model's prose like any other's.
+   */
+  private askQuestions(params: ItemNotification): boolean {
     const item = params.item;
-    if (item === undefined || !isAgentMessage(item) || typeof item.id !== "string") return;
+    if (item === undefined || !isAgentMessage(item) || typeof item.id !== "string") return false;
     const questions = questionsOf(item);
-    if (questions.length === 0) return;
+    if (questions.length === 0) return false;
     if (this.limits?.mustNot.includes("ask-user")) {
       this.answerNobody(noAskText(this.limits.skill));
-      return;
+      return false;
     }
     const requestId = `codex-question-${item.id}`;
-    this.question = {
+    this.openQuestion({
       requestId,
       turnId: this.mapper.activeTurnId,
       titles: questions.map((q) => q.title),
-      blocking: null,
-    };
-    this.forwardQuestion(
-      requestId,
-      item.id,
-      questions.map((q) => ({
+      toolUseId: item.id,
+      questions: questions.map((q) => ({
         question: q.title,
         multiSelect: false,
         options: q.options.map((label) => ({ label })),
       })),
-    );
+      blocking: null,
+    });
+    return true;
   }
 
   /**
@@ -1435,11 +1485,22 @@ export class CodexEngine implements SessionEngine {
   }
 
   handleQuestionAnswer(msg: QuestionAnswer): void {
-    const pending = this.question;
+    const pending = this.questions.find((q) => q.requestId === msg.request_id);
     const client = this.client;
-    if (pending === null || pending.requestId !== msg.request_id || client === null) return;
-    this.question = null;
+    if (pending === undefined || client === null) return;
+    if (msg.dismissed === true) {
+      // One Codex waits on is got out of by a stop, and never by silence.
+      if (pending.blocking === null) this.closeQuestions((q) => q === pending);
+      return;
+    }
+    this.questions = this.questions.filter((q) => q !== pending);
     this.forget(msg.request_id);
+    const text = answerText(pending.titles, msg);
+    if (pending.turnId !== null) {
+      const said = msg.answers === undefined ? { response: msg.response ?? "" } : { answers: msg.answers };
+      const result = { questions: pending.questions, ...said };
+      for (const frame of this.mapper.questionAnswered(pending.toolUseId, result, text)) this.live(frame);
+    }
 
     if (pending.blocking !== null) {
       const answers: Record<string, { answers: string[] }> = {};
@@ -1452,24 +1513,40 @@ export class CodexEngine implements SessionEngine {
       return;
     }
 
-    const text = answerText(pending.titles, msg);
     // The answers alone: the questions are the model's words.
     const chosen = msg.answers === undefined ? text : Object.values(msg.answers).join("\n");
     const input: UserInput[] = [{ type: "text", text, text_elements: [] }];
     const turnId = this.mapper.activeTurnId;
     if (this.threadId === null) return;
     if (turnId === null) {
-      // The turn that asked is over, so the answer opens the next one.
-      const answer = { type: "user_message", content: [{ type: "text", text }] } as UserMessage;
-      if (chosen !== text) this.answered.set(answer, chosen);
-      this.submitUserMessage(answer);
+      this.sendAnswerAsMessage(text, chosen);
       return;
     }
-    client.request("turn/steer", { threadId: this.threadId, expectedTurnId: turnId, input }).catch((err) => {
-      if (this.dead || this.client !== client) return;
-      this.emit(errorFrame("codex_protocol_error", `Codex refused the answer: ${describe(err)}`, true));
-    });
-    this.record.said(chosen);
+    client.request("turn/steer", { threadId: this.threadId, expectedTurnId: turnId, input }).then(
+      () => this.record.said(chosen),
+      (err) => {
+        if (this.dead || this.client !== client) return;
+        // The turn ended as the answer was on its way, or takes no message.
+        console.error(`[codex] an answer was not taken into the turn: ${describe(err)}`);
+        this.sendAnswerAsMessage(text, chosen);
+      },
+    );
+  }
+
+  /**
+   * Send an answer as a message of its own, for when no turn is running to
+   * take it: it opens the next one. The card did not send that message, so it
+   * is told of the turn first, or it would draw none of it.
+   */
+  private sendAnswerAsMessage(text: string, chosen: string): void {
+    const submissionId = randomUUID();
+    const content = [{ type: "text" as const, text }];
+    const answer: UserMessage = { type: "user_message", content, submission_id: submissionId };
+    if (chosen !== text) this.answered.set(answer, chosen);
+    if (!this.turnInFlight()) {
+      this.emit({ type: "follow_on_started", submissionId, content: [...content], ipc_version: IPC_VERSION });
+    }
+    this.submitUserMessage(answer);
   }
 
   handlePermissionMode(msg: PermissionModeMessage): void {
@@ -1547,6 +1624,11 @@ export class CodexEngine implements SessionEngine {
     if (frame.type === "turn_complete" || frame.type === "turn_cancelled") turn.done = true;
   }
 
+  /** Whether the turn in flight has a tool use of this id already. */
+  private drew(toolUseId: string): boolean {
+    return this.turn?.frames.some((f) => f.type === "tool_use" && f.tool_use_id === toolUseId) === true;
+  }
+
   /** Drop an answered dialog from what a connecting card is shown. */
   private forget(requestId: string): void {
     const turn = this.turn;
@@ -1578,6 +1660,7 @@ export class CodexEngine implements SessionEngine {
     this.disarmAll();
     this.discardHeld();
     this.dropUndecided();
+    this.closeQuestions(() => true);
     this.closeDoor();
     this.emit(errorFrame("codex_protocol_error", "Codex exited while the session was open.", false));
   }
@@ -1645,7 +1728,7 @@ export class CodexEngine implements SessionEngine {
     this.interruptPending = false;
     this.dropUndecided();
     this.holdTo(null);
-    this.question = null;
+    this.closeQuestions(() => true);
     if (this.turn !== null && !this.turn.done) {
       this.live(this.mapper.cancelTurn(`codex-turn-${this.opts.sessionId}`));
     }
@@ -2036,15 +2119,17 @@ export class CodexEngine implements SessionEngine {
     this.emit({ type: "replay_started", inflight_only: true, ipc_version: IPC_VERSION });
     this.emitTurnSnapshot();
     this.emit({ type: "replay_complete", count: 0, ipc_version: IPC_VERSION });
+    this.offerOpenQuestions();
   }
 
-  runReplay(
+  async runReplay(
     window?: ReplayWindow,
     lineage?: ReplayLineageEntry[],
     relocation?: ReplayRelocationOrigin,
     askId?: string,
   ): Promise<void> {
-    return this.replay.runReplay(window, lineage, relocation, askId);
+    await this.replay.runReplay(window, lineage, relocation, askId);
+    this.offerOpenQuestions();
   }
 
   cancelReplay(): void {
@@ -2134,6 +2219,20 @@ function approvalDecision(pending: PendingApproval, msg: ToolApproval): CommandE
   }
   if (pending.kind === "patch") return "decline";
   return offeredDecision(pending.offered, "decline") !== undefined ? "decline" : "cancel";
+}
+
+/** The frame that opens a question's dialog, and says whether the turn waits on it. */
+function forwardOf(question: PendingQuestion): ControlRequestForward {
+  return {
+    type: "control_request_forward",
+    request_id: question.requestId,
+    tool_name: QUESTION_TOOL,
+    input: { questions: question.questions },
+    tool_use_id: question.toolUseId,
+    is_question: true,
+    ...(question.blocking === null ? { holds_turn: false } : {}),
+    ipc_version: IPC_VERSION,
+  };
 }
 
 /** The user's answer as the words Codex is sent: the choice, or their own reply. */
