@@ -140,8 +140,22 @@ interface SocketLike {
   close(): void;
 }
 
+/**
+ * The page's one socket to tugcast.
+ *
+ * **At most one socket is current, and only the current one is heard.** Every
+ * `connect()` retires whatever socket came before it, and each handler returns
+ * at once unless its own socket is still `this.ws`. Heartbeats go to `this.ws`
+ * alone, so a second live socket would fall silent, tugcast would close it at
+ * its 180 s limit, and that close, if it were heard, would stop the healthy
+ * socket's heartbeat and open a third: a reconnect every three minutes, for as
+ * long as the page lived.
+ */
 export class WireSocket {
+  /** The current socket, from its `connect()` until its close is heard or it is retired. */
   private ws: SocketLike | null = null;
+  /** Whether the current socket's handshake completed, so its end is owed a `closed`. */
+  private live = false;
   private handshakePending = false;
   private lastFrameAt = 0;
   private heartbeatTimer: unknown = null;
@@ -189,9 +203,9 @@ export class WireSocket {
   }
 
   /**
-   * Connect to the WebSocket server
+   * Connect to the WebSocket server, in place of any socket there was.
    *
-   * Sets up event handlers and starts heartbeat.
+   * Sets up event handlers; the heartbeat starts when the handshake completes.
    */
   connect(): void {
     // `close()` latches this to true and nothing else ever lowers it.
@@ -200,12 +214,14 @@ export class WireSocket {
     // transport with no banner and no retry. The intent belongs to one
     // close, not to the instance, so it is cleared on every connect.
     this.intentionalClose = false;
+    this.retireSocket();
     const Ctor = (globalThis as unknown as { WebSocket: new (url: string) => SocketLike }).WebSocket;
     const ws = new Ctor(this.url);
     this.ws = ws;
     ws.binaryType = "arraybuffer";
 
     ws.onopen = this.event(() => {
+      if (this.ws !== ws) return;
       devLog.info("connection", "WebSocket transport open, sending handshake");
       // Send protocol handshake as a text frame
       this.handshakePending = true;
@@ -214,9 +230,10 @@ export class WireSocket {
     });
 
     ws.onmessage = this.event((event: MessageEvent) => {
+      if (this.ws !== ws) return;
       // During handshake: expect a text frame response from the server
       if (this.handshakePending) {
-        this.completeHandshake(event.data);
+        this.completeHandshake(ws, event.data);
         return;
       }
 
@@ -233,8 +250,11 @@ export class WireSocket {
     });
 
     ws.onclose = this.event((event: CloseEvent) => {
+      if (this.ws !== ws) return;
       this.recordCloseCause(event);
       this.stopHeartbeat();
+      this.ws = null;
+      this.live = false;
       this.lastCloseReason = event.reason || null;
       this.out.wireState({ state: "closed", closeCode: event.code, closeReason: event.reason || null });
 
@@ -252,16 +272,42 @@ export class WireSocket {
     });
 
     ws.onerror = this.event(() => {
+      if (this.ws !== ws) return;
       devLog.error("connection", "WebSocket error");
       // The close event always follows an error, so reconnection is handled there
     });
   }
 
-  private completeHandshake(data: unknown): void {
+  /**
+   * Let go of the current socket, if there is one, so another can take its
+   * place: nothing it does from here on is heard. A socket the page was told
+   * is open is reported closed here, once, because its own close no longer
+   * will be, and the host drops that socket's partial frame on the report.
+   */
+  private retireSocket(): void {
+    this.stopHeartbeat();
+    if (this.retryTimer !== null) {
+      this.timers.clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.clearCountdownTimer();
+    this.handshakePending = false;
+    this.watchdogForcedClose = false;
+
     const ws = this.ws;
+    if (ws === null) return;
+    const wasLive = this.live;
+    this.ws = null;
+    this.live = false;
+    devLog.info("connection", "retiring a socket another one replaces", { live: wasLive });
+    ws.close();
+    if (wasLive) this.out.wireState({ state: "closed", closeCode: 1000, closeReason: null });
+  }
+
+  private completeHandshake(ws: SocketLike, data: unknown): void {
     if (typeof data !== "string") {
       devLog.error("connection", "handshake failed: expected text frame, got binary");
-      ws?.close();
+      ws.close();
       return;
     }
     let response: IngestHandshake;
@@ -269,23 +315,24 @@ export class WireSocket {
       response = JSON.parse(data) as IngestHandshake;
     } catch {
       devLog.error("connection", "handshake failed: invalid JSON");
-      ws?.close();
+      ws.close();
       return;
     }
     if (response.protocol !== PROTOCOL_NAME) {
       devLog.error("connection", "handshake failed: unknown protocol", { protocol: response.protocol });
-      ws?.close();
+      ws.close();
       return;
     }
     if (response.version !== PROTOCOL_VERSION) {
       devLog.error("connection", "handshake failed: version mismatch", { version: response.version });
-      ws?.close();
+      ws.close();
       return;
     }
     devLog.info("connection", `handshake complete (v${response.version})`);
     this.handshakePending = false;
     // Now transition to connected
     this.state = ConnectionState.CONNECTED;
+    this.live = true;
     this.retryDelay = INITIAL_RETRY_DELAY_MS;
     this.clearCountdownTimer();
     // Seed the watchdog clock with the moment the wire became
@@ -478,7 +525,9 @@ export class WireSocket {
   /**
    * Cancel any pending reconnection timer and attempt to connect immediately.
    * Called after silent re-authentication when tugcast restarts, so the
-   * WebSocket reconnects without waiting for the backoff timer.
+   * WebSocket reconnects without waiting for the backoff timer. An attempt
+   * already under way is replaced, not waited on: it may carry the cookie of
+   * the tugcast that is gone.
    */
   forceReconnect(): void {
     // Only act if we're disconnected/reconnecting — don't disrupt a live connection.
@@ -508,7 +557,8 @@ export class WireSocket {
   }
 
   /**
-   * Close the WebSocket connection
+   * Close the WebSocket connection. The socket stays current until its close
+   * arrives, so the page hears `closed`; no reconnect follows it.
    */
   close(): void {
     this.intentionalClose = true;
@@ -521,10 +571,7 @@ export class WireSocket {
     }
     this.clearCountdownTimer();
 
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
+    this.ws?.close();
   }
 
   /**

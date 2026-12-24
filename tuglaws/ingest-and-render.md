@@ -16,6 +16,8 @@ The Worker (`tugdeck/src/lib/workers/ingest-worker.ts`) runs one `IngestHost` (`
 
 The same `IngestHost` class runs on the calling thread in unit tests (`InProcessIngestChannel`, which structured-clones every message), so the code under test is the code that ships. Only the flush policy differs, and the next section says how.
 
+**One live socket per page.** A `WireSocket` has one current socket. Every connect retires the one before it, and a retired socket is closed and never heard again, whatever it does late. A reconnect the host forces therefore replaces an attempt already under way, which may carry the cookie of a tugcast that is gone. Two sockets on one `WireSocket` do not merely waste one: the heartbeat goes to the newer alone, tugcast closes the silent one at its 180 s limit, and hearing that close stops the healthy one's heartbeat and opens a third, so the page reconnects every three minutes until it is reloaded. `wire-socket.test.ts` holds the rule.
+
 ## The patch protocol {#protocol}
 
 The protocol between whatever reduces the wire and the page that draws it is `tugproto/src/ingest.ts`. Page-to-sender messages are `IngestControl`s; sender-to-page messages are `IngestPatch`es, posted as one `IngestBatch` whose entries apply in order in one task. **The protocol never names its sender**, so a later sender can emit the same patches unchanged. Payloads that are deck types are type parameters, because tugproto cannot import the deck. The deck narrows them in one place: `tugdeck/src/lib/ingest/session-patch.ts`.

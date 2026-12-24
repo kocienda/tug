@@ -852,11 +852,10 @@ wasm-check: wasm
 # `debug` profile.
 #
 # The quit-prior step is the FIRST thing the recipe does, before
-# cargo/wasm/xcodebuild/sign. sign-bundle.sh rewrites the bundle's
-# binaries in place; if the previous instance is still running, the
-# kernel notices the signature change under its live mmap'd code and
-# SIGKILLs tugcast — the WebView then flashes a disconnect banner
-# during what should be a smooth handoff. Quitting first avoids that.
+# cargo/wasm/xcodebuild/sign, so the build replaces a bundle nothing is
+# running from. It quits again just before the launch, because the app can
+# be started from the Dock while the build runs: `open` would then only
+# bring that one, running the old code, to the front.
 # Build a Debug bundle and (re)launch the cwd-derived debug instance.
 [group('app')]
 app-debug: _dev-preflight build wasm
@@ -927,6 +926,8 @@ app-debug: _dev-preflight build wasm
     fi
     echo "==> Launching $INSTANCE_ID ($APP_DIR)"
     bash tugrust/scripts/report-phase.sh app-debug 2 "launch"
+    # Again: one started from the Dock during the build runs the old code.
+    bash tugrust/scripts/quit-tug-bundle.sh "$BUNDLE_ID" "$INSTANCE_ID"
     # Scrub the launching instance's env before `open` propagates it: one
     # shared list, in launch-scrubbed.sh, so the launches cannot drift.
     bash tugrust/scripts/launch-scrubbed.sh open "$APP_DIR"
@@ -980,6 +981,8 @@ app-release: wasm
     tugrust/target/debug/tugbank --instance "$INSTANCE_ID" write dev.tugapp.app source-tree-path "$(pwd)" >/dev/null
     echo "==> Launching $INSTANCE_ID ($APP_DIR)"
     bash tugrust/scripts/report-phase.sh app-release 3 "launch"
+    # Again: one started from the Dock during the build runs the old code.
+    bash tugrust/scripts/quit-tug-bundle.sh "$BUNDLE_ID" "$INSTANCE_ID"
     # Scrub the launching instance's env before `open` propagates it: one
     # shared list, in launch-scrubbed.sh, so the launches cannot drift.
     bash tugrust/scripts/launch-scrubbed.sh open "$APP_DIR"
