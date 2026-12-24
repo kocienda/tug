@@ -278,6 +278,12 @@ export class ActiveTurn {
    */
   pendingCompactSummary = false;
   /**
+   * Whether the main loop is compacting its context now, read off claude's
+   * `system/status` events. The mid-turn snapshot re-emits it, so a card that
+   * connects during a compaction says so too.
+   */
+  compacting = false;
+  /**
    * The quota the turn's latest `rate_limit_event` reported. A turn refused
    * at the limit reports it just before the synthetic error message, which
    * carries no quota of its own; the mapper tags that message with this.

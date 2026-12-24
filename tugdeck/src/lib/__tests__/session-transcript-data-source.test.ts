@@ -190,6 +190,7 @@ function snapshotWith(args: {
     apiRetry: null,
     refusalFallback: null,
     outputTruncated: false,
+    compacting: false,
     unknownEvent: null,
     permissionModeRefused: null,
     compactionSeed: null,

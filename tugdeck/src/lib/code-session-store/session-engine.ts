@@ -798,6 +798,10 @@ export class SessionEngine {
           ...(frame.post_tokens !== undefined ? { postTokens: frame.post_tokens } : {}),
           ...(frame.timestamp !== undefined ? { timestamp: frame.timestamp } : {}),
         };
+      case "compaction_status":
+        // A compaction started or ended. Display-only: no phase change, no
+        // transcript ink — the boundary is the ink.
+        return { type: "compaction_status", active: frame.active };
       case "compact_summary":
         // The compaction summary text, emitted right after
         // `compact_boundary` on both the live and replay paths. The reducer

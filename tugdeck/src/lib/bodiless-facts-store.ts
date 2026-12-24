@@ -74,6 +74,7 @@ const WORKING_KEYS: ReadonlySet<string> = new Set([
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "replaying",
   "waking",
   "interrupting",

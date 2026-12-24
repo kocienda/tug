@@ -107,6 +107,25 @@ export function resolveSpawnEngine(_cardId: string): string {
 }
 
 /**
+ * The engine an existing session resumes on, as far as the deck can tell: the
+ * one its ledger row names, else the one its card was last spawned on, else
+ * `null`. A session reopened in a new card has only its row to say so. tugcast
+ * decides the engine from its own ledger; this picks which engine's effort and
+ * mode ride the spawn.
+ */
+function resolveResumeEngine(
+  cardId: string,
+  tugSessionId: string,
+  projectDir: string,
+): string | null {
+  const row = getSessionLedgerStore()
+    ?.peek(projectDir)
+    ?.rows.find(({ session_id }) => session_id === tugSessionId);
+  if (row !== undefined) return row.engine ?? CLAUDE_ENGINE;
+  return readCardEngine(cardId);
+}
+
+/**
  * Resolve the reasoning effort a freshly-spawned session should start at,
  * read synchronously from the tugbank cache at spawn time exactly as the
  * card's mount-restore reads its seed: the card's own remembered level, else
@@ -222,21 +241,24 @@ export function sendSpawnSession(
   lineId?: string,
   relocateFrom?: string,
   switchTo?: { engine: string; from: string },
+  continuesEngine?: string,
 ): void {
   // Named on a new session only: a resume runs on its segment's own engine,
-  // which only the segment can say. Its seeds are read from the keys of the
-  // engine the card was last spawned on, which is the segment's whenever the
-  // card is resuming its own session; a card with none remembered seeds from
+  // which tugcast reads off the segment's row. Its seeds are read from that
+  // engine's keys, as far as the deck knows it; with none known it seeds from
   // Claude's, and the card's hooks align the rest once it is up. A switch
-  // knows the engine it is moving to, new or resumed.
+  // knows the engine it is moving to, new or resumed. `continuesEngine` is
+  // the engine of a session spawned `new` under an id it already had, which
+  // keeps its engine rather than taking the default.
   const engine =
     switchTo !== undefined
       ? switchTo.engine
       : sessionMode === "new"
-        ? resolveSpawnEngine(cardId)
+        ? (continuesEngine ?? resolveSpawnEngine(cardId))
         : undefined;
-  if (engine !== undefined) writeCardEngine(cardId, engine);
-  const seedEngine = engine ?? readCardEngine(cardId) ?? CLAUDE_ENGINE;
+  const knownEngine = engine ?? resolveResumeEngine(cardId, tugSessionId, projectDir);
+  if (knownEngine !== null) writeCardEngine(cardId, knownEngine);
+  const seedEngine = knownEngine ?? CLAUDE_ENGINE;
   const permissionMode = resolveSpawnPermissionMode(cardId, seedEngine);
   const effort = resolveSpawnEffort(cardId, seedEngine);
   const frame = encodeSpawnSession(

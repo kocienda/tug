@@ -52,6 +52,24 @@ describe("sessionZ1CContent — active phases", () => {
   });
 });
 
+describe("sessionZ1CContent — a running compaction", () => {
+  test("is said in words over every live phase", () => {
+    for (const phase of ["submitting", "awaiting_first_token", "streaming", "tool_work", "waking"] as const) {
+      expect(sessionZ1CContent(phase, false, true)).toEqual({
+        label: "Compacting context…",
+        visible: true,
+      });
+    }
+  });
+
+  test("says nothing over a stop, a dialog or a settled card", () => {
+    expect(sessionZ1CContent("tool_work", true, true)).toBeNull();
+    for (const phase of ["awaiting_approval", "idle", "replaying", "errored"] as const) {
+      expect(sessionZ1CContent(phase, false, true)).toBeNull();
+    }
+  });
+});
+
 describe("sessionZ1CContent — non-indicator phases (slot collapses)", () => {
   test("awaiting_approval → null (the pending dialog is the affordance)", () => {
     expect(sessionZ1CContent("awaiting_approval", false)).toBeNull();

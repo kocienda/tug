@@ -392,6 +392,11 @@ describe("replay, lineage and rewind", () => {
     expect(failPath("compact_boundary", { ...full, pre_tokens: "140000" })).toBe("$.pre_tokens");
   });
 
+  test("compaction_status says whether one is running", () => {
+    expect(failPath("compaction_status", { type: "compaction_status", active: true })).toBeNull();
+    expect(failPath("compaction_status", { type: "compaction_status" })).toBe("$.active");
+  });
+
   test("compact_summary", () => {
     expect(failPath("compact_summary", { type: "compact_summary", summary: "recap" })).toBeNull();
     expect(failPath("compact_summary", { type: "compact_summary" })).toBe("$.summary");

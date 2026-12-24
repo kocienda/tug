@@ -310,6 +310,7 @@ const STATUS_ROW_FIELDS = [
   "transportState",
   "interruptInFlight",
   "stopStalled",
+  "compacting",
   "pendingAsk",
   "goal",
   "replayWindow",
@@ -1457,6 +1458,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
     // The stop went out and nothing answered it. The cell says so rather
     // than falling back to whatever the turn phase still claims.
     stopStalled: snap.stopStalled,
+    // The turn is waiting on a compaction, which streams nothing.
+    compacting: snap.compacting,
     // A committed turn can leave agents running behind it; without this
     // the cell would read "Idle" over live work.
     runningJobCount: countRunningJobs(jobsLedger),

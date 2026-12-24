@@ -1567,6 +1567,61 @@ async fn a_closed_session_resumes_on_the_engine_its_row_records() {
     assert_eq!(entry.lock().await.engine, tugcore::engine::Engine::Codex);
 }
 
+#[tokio::test]
+async fn a_session_reopened_before_its_first_turn_keeps_its_engine() {
+    // A Codex session closed with no turns comes back as a `new` spawn under
+    // the id it had, and the deck names the app's default engine on it. The
+    // row is what says which engine the session is on.
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    ledger
+        .record_spawn(
+            tugcore::engine::Engine::Codex,
+            "sess-codex",
+            test_project_dir(),
+            test_project_dir(),
+            "card-1",
+            crate::session_ledger::now_millis(),
+            "sess-codex",
+            None,
+        )
+        .expect("record_spawn");
+
+    let payload = |id: &str, engine: &str| {
+        let mut payload: serde_json::Value =
+            serde_json::from_slice(&spawn_payload_on_line("card-1", id, id)).unwrap();
+        payload["session_mode"] = "new".into();
+        payload["engine"] = engine.into();
+        serde_json::to_vec(&payload).unwrap()
+    };
+    let engine_of = async |id: &str| {
+        let entry = sup
+            .ledger
+            .lock()
+            .await
+            .get(&TugSessionId::new(id))
+            .expect("the spawn built an entry")
+            .clone();
+        entry.lock().await.engine
+    };
+
+    let _ = sup
+        .handle_control("spawn_session", &payload("sess-codex", "claude"), 10)
+        .await;
+    assert_eq!(
+        engine_of("sess-codex").await,
+        tugcore::engine::Engine::Codex
+    );
+
+    // A session nothing has recorded runs on the engine the frame names.
+    let _ = sup
+        .handle_control("spawn_session", &payload("sess-fresh", "codex"), 10)
+        .await;
+    assert_eq!(
+        engine_of("sess-fresh").await,
+        tugcore::engine::Engine::Codex
+    );
+}
+
 // ---- an engine switch while a turn is in flight ----
 
 /// A spawn that moves `card_id` off `from` onto a fresh Codex segment of the

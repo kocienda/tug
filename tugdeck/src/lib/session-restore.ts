@@ -126,6 +126,7 @@ import {
   resumeSpawnLine,
   sendSpawnSession,
 } from "./session-lifecycle";
+import { readCardEngine } from "./engine-settings";
 import { logSessionLifecycle } from "./session-lifecycle-log";
 import { forgetPendingReload, type ReloadReason } from "./reload-reasons";
 import type { ReconnectKind } from "./server-identity";
@@ -1389,6 +1390,10 @@ export function fireFreshSpawn(
     reason,
     tag,
     lineId,
+    undefined,
+    undefined,
+    // And its own engine. A card just added has none, and takes the default.
+    readCardEngine(cardId) ?? undefined,
   );
   // The expectation is cleared by the binding that answers it, and that
   // subscription is this module's to stand wherever one is registered: a

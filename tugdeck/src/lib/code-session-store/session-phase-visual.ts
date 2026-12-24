@@ -110,6 +110,11 @@ export interface SessionPhaseInput {
    * correctly reads as "makes no claim". Every live surface passes it.
    */
   readonly stopStalled?: boolean;
+  /**
+   * Whether the session is compacting its context. Optional for the same
+   * reason as `stopStalled`; every live surface passes it.
+   */
+  readonly compacting?: boolean;
   readonly runningJobCount?: number;
   /**
    * Whether a question from outside the turn stream (`/api/ask`) is on
@@ -153,11 +158,21 @@ export type SessionPhaseKey =
   | "restoring"
   | "interrupting"
   | "stop_stalled"
+  | "compacting"
   | "ready"
   | "done"
   | "background"
   | "wheel"
   | CodeSessionPhase;
+
+/** The phases of a live turn a running compaction is said over. */
+const COMPACTING_OVER: ReadonlySet<CodeSessionPhase> = new Set<CodeSessionPhase>([
+  "submitting",
+  "awaiting_first_token",
+  "streaming",
+  "tool_work",
+  "waking",
+]);
 
 /**
  * Flatten the session's state into a single stable string. Transport
@@ -185,6 +200,10 @@ export type SessionPhaseKey =
  * arbitration. It stays above the phase for the same reason
  * `interrupting` does: an unanswered stop is the most recent thing the
  * user asked for and has not got.
+ *
+ * `compacting` stands over a live turn's phase and nothing else: the turn
+ * waits on the compaction, so the phase it froze at describes nothing that is
+ * happening. A dialog outranks it, as it does the phase.
  *
  * The lifecycle matrix's `stalled` overlay — a live turn gone quiet, or
  * claude reporting a connection retry — is deliberately **not** a key
@@ -224,6 +243,7 @@ export function sessionSessionPhaseKey(input: SessionPhaseInput): SessionPhaseKe
   if (input.interruptInFlight) return "interrupting";
   if (input.stopStalled === true) return "stop_stalled";
   if (input.pendingAsk === true) return "awaiting_approval";
+  if (input.compacting === true && COMPACTING_OVER.has(input.phase)) return "compacting";
   if (input.phase === "idle" && input.joinReady === true) return "ready";
   if (input.phase === "idle" && (input.runningJobCount ?? 0) > 0) {
     return "background";
@@ -263,6 +283,7 @@ export const SESSION_PHASE_LABELS: Record<SessionPhaseKey, string> = {
   restoring: "Reconnecting",
   interrupting: "Interrupting",
   stop_stalled: "Unanswered",
+  compacting: "Compacting",
   idle: "Idle",
   ready: "Ready",
   done: "Done",
@@ -366,6 +387,7 @@ export function sessionSessionPhaseVisual(phaseKey: string): TugProgressIndicato
     case "replaying":
     case "waking":
     case "wheel":
+    case "compacting":
       return { tone: "action", state: "running" };
     case "idle":
     default:

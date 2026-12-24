@@ -16,11 +16,16 @@
  * render**: open a turn, inject a synthetic `compact_boundary` through the
  * store's real `decode → dispatch` path, and assert the divider.
  *
+ * Before the boundary, a `compaction_status` frame says the compaction has
+ * started. The card must say so for as long as it runs, in the transcript and
+ * in the STATE cell, since nothing streams until the boundary lands.
+ *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/lib/compaction-progress-store.ts
  * @covers tugdeck/src/lib/compaction-request.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-card-z1c.tsx
  * @covers tugdeck/src/components/tugways/cards/session-boundary.tsx
  * @covers tugdeck/src/components/tugways/cards/session-compaction-entry.tsx
  * @covers tugcode/
@@ -77,6 +82,27 @@ describe.skipIf(!SHOULD_RUN)(
           // response flows in stub mode — the active turn stays in flight.
           await app.driveSession("A", { op: "send", text: "do a long thing", atoms: [] });
 
+          // The compaction starts: the card says so while it runs.
+          const compactingSaid = `(() => {
+            const row = document.querySelector('[data-slot="session-z1c"]');
+            const bar = document.querySelector('[data-slot="session-card-status-bar"]');
+            return {
+              row: row !== null && row.getBoundingClientRect().height > 0 ? row.textContent : "",
+              state: bar?.textContent ?? "",
+            };
+          })()`;
+          await app.driveSession("A", {
+            op: "ingestFrame",
+            feedId: CODE_OUTPUT_FEED,
+            decoded: { type: "compaction_status", tug_session_id: TUG_SESSION_ID, active: true },
+          });
+          await app.body("A").waitForCondition<boolean>(
+            `(${compactingSaid}).row.includes("Compacting context…")`,
+            { timeoutMs: 6000 },
+          );
+          const during = await app.body("A").evalJS<{ row: string; state: string }>(compactingSaid);
+          expect(during.state).toContain("Compacting");
+
           // Inject a synthetic compact_boundary through the store's real
           // decode → dispatch path.
           await app.driveSession("A", {
@@ -92,6 +118,11 @@ describe.skipIf(!SHOULD_RUN)(
 
           await app.body("A").waitForCondition<boolean>(
             `document.querySelector(${JSON.stringify(DIVIDER)}) !== null`,
+            { timeoutMs: 6000 },
+          );
+          // The boundary ends it, whether or not the end was said.
+          await app.body("A").waitForCondition<boolean>(
+            `!(${compactingSaid}).row.includes("Compacting")`,
             { timeoutMs: 6000 },
           );
           const label = await app.body("A").evalJS<string>(

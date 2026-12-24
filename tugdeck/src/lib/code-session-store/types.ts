@@ -1375,6 +1375,11 @@ export interface CodeSessionSnapshot {
    */
   outputTruncated: boolean;
   /**
+   * True while the session is compacting its context, whoever asked for it:
+   * an automatic compaction in the middle of a turn, or a `/compact`.
+   */
+  compacting: boolean;
+  /**
    * The most recent forward-incompatible `unknown_event`, or `null` when
    * none has arrived. Drives the lowest-precedence soft warn banner;
    * dismissed by `at`, so a fresh unknown type re-raises.

@@ -61,6 +61,11 @@ export interface EventMappingContext {
    */
   pendingCompactSummary?: boolean;
   /**
+   * Whether a compaction is running ({@link ActiveTurn.compacting}), so only
+   * a change is reported.
+   */
+  compacting?: boolean;
+  /**
    * The quota the turn's latest `rate_limit_event` reported
    * ({@link ActiveTurn.rateLimitInfo}). A synthetic `rate_limit` error message
    * carries none of its own, so its `api_error` tag takes this one.
@@ -843,9 +848,21 @@ export function routeTopLevelEvent(
         );
         if (frame !== null) messages.push(frame);
       } else if (subtype === "status") {
-        // Agent activity heartbeat (NEW at 2.1.197) — `system/status`,
-        // one per outbound API request (`status:"requesting"` observed).
-        // Deliberately NOT forwarded: it is a foreground per-request
+        // `status:"compacting"` opens a compaction, automatic or typed, and
+        // `status:null` closes it, carrying `compact_result`. Nothing else
+        // is said while one runs, so both ends are forwarded. The status may
+        // repeat as a compaction progresses; only a change is reported. A
+        // subagent's own compaction is not the session's.
+        const mainLoop =
+          typeof event.parent_tool_use_id !== "string" || event.parent_tool_use_id === "";
+        const next =
+          event.status === "compacting" ? true : event.status === null ? false : undefined;
+        if (mainLoop && next !== undefined && next !== (ctx.compacting === true)) {
+          messages.push({ type: "compaction_status", active: next, ipc_version: IPC_VERSION });
+        }
+        // The agent activity heartbeat (NEW at 2.1.197), one
+        // `status:"requesting"` per outbound API request, is
+        // deliberately NOT forwarded: it is a foreground per-request
         // pulse whose "the loop is alive" meaning is already conveyed by
         // the deck's `activeTurn`-driven live-activity readout, and
         // piping a high-frequency heartbeat into the catalog-pinned wire

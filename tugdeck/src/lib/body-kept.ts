@@ -46,6 +46,7 @@ export const KEPT_PHASE_KEYS: ReadonlySet<string> = new Set([
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "waking",
   "interrupting",
   "awaiting_approval",

@@ -545,6 +545,12 @@ const compactBoundary = obj({
   post_tokens: opt(num),
 });
 
+const compactionStatus = obj({
+  type: lit("compaction_status"),
+  ...envelope,
+  active: bool,
+});
+
 const compactSummary = obj({
   type: lit("compact_summary"),
   ...envelope,
@@ -945,6 +951,7 @@ export const OUTBOUND_DECODERS = {
   error: errorFrame,
   resume_failed: resumeFailed,
   compact_boundary: compactBoundary,
+  compaction_status: compactionStatus,
   compact_summary: compactSummary,
   session_segment: sessionSegment,
   replay_stage: replayStage,

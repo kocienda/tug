@@ -1079,7 +1079,11 @@ export function SessionIdentityRow({
   // Scoped to THIS card, not the whole runs map: a map snapshot changes
   // identity on every write to any card, so one `/compact` re-rendered every
   // session row in the app. A row with no card subscribes to nothing at all.
-  const compacting = useIsCompactingCard(cardId);
+  // The phase carries a compaction no card opened a run for: an automatic one
+  // in the middle of a turn.
+  const phase = useSessionPhase(sessionId);
+  const compactionRun = useIsCompactingCard(cardId);
+  const compacting = compactionRun || phase === "compacting";
 
   // Whether a turn is running, which both ladders switch on. Read before the
   // description because the description's top rung is a live-turn rung now
@@ -1212,7 +1216,7 @@ export function SessionIdentityRow({
   // An unread turn end closes the rest sentence `Done.` — read off the dot's
   // own `done` key, so the two cannot disagree: a session whose work is still
   // running in the background wears neither.
-  const turnEndUnseen = useSessionPhase(sessionId) === "done";
+  const turnEndUnseen = phase === "done";
   const restFacts = {
     turnCount: facts?.turn_count ?? 0,
     fileSize: facts?.file_size ?? null,

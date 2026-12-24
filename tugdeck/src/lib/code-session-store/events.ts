@@ -755,6 +755,13 @@ export type OutputTruncatedEvent = Pick<Wire.OutputTruncated, "type">;
 export type GoalFeedbackEvent = Pick<Wire.GoalFeedback, "type" | "condition" | "reason">;
 
 /**
+ * `compaction_status` — a compaction started (`active`) or ended. Folded into
+ * `compacting`, with no phase change, so the card can say what a silent turn
+ * is doing.
+ */
+export type CompactionStatusEvent = Pick<Wire.CompactionStatus, "type" | "active">;
+
+/**
  * `compact_boundary` — claude compacted its context (auto-compaction at
  * capacity, or a native `/compact` dispatched as a stream-json user message).
  * Display-only for the divider: the reducer appends a `system_note`
@@ -1790,6 +1797,7 @@ export type CodeSessionEvent =
   | OutputTruncatedEvent
   | GoalFeedbackEvent
   | CompactBoundaryEvent
+  | CompactionStatusEvent
   | CompactSummaryEvent
   | SessionStageEvent
   | SessionRelocationEvent

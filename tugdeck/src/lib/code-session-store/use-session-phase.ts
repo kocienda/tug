@@ -101,7 +101,7 @@ import type { CodeSessionSnapshot } from "@/lib/code-session-store/types";
 const NOOP_SUBSCRIBE = (): (() => void) => () => {};
 
 /**
- * The five snapshot fields the phase reading is made of — named as a type so the
+ * The snapshot fields the phase reading is made of — named as a type so the
  * fold below states its whole appetite, and a caller cannot mistake it for
  * something that reads the transcript.
  */
@@ -111,6 +111,7 @@ export type SessionPhaseSource = Pick<
   | "transportState"
   | "interruptInFlight"
   | "stopStalled"
+  | "compacting"
   | "streamStalled"
   | "apiRetry"
   | "jobs"
@@ -334,6 +335,7 @@ export function sessionPhaseFromSnapshot(
     // A stop the session never answered reads from a list too: that row is
     // how a card the user isn't looking at says their stop went nowhere.
     stopStalled: snap.stopStalled,
+    compacting: snap.compacting,
     runningJobCount: countRunningJobs(snap.jobs),
     // A session waiting on an answer reads Awaiting from a list too — that row
     // is how a card the user isn't looking at says it needs them.

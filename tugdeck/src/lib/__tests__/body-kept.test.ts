@@ -12,6 +12,7 @@ const KEPT = [
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "waking",
   "interrupting",
   "awaiting_approval",

@@ -54,6 +54,8 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import type { CodeSessionStore } from "@/lib/code-session-store";
+import { phaseCanInterrupt } from "@/lib/code-session-store/lifecycle-state";
+import { COMPACTING_BEAT_TEXT } from "@/lib/compaction-progress-store";
 import type { CodeSessionPhase } from "@/lib/code-session-store/types";
 
 // ---------------------------------------------------------------------------
@@ -69,6 +71,8 @@ import type { CodeSessionPhase } from "@/lib/code-session-store/types";
  */
 export interface SessionZ1CContent {
   label: string;
+  /** Draw the label beside the bars. Absent, the bars stand alone. */
+  visible?: true;
 }
 
 /**
@@ -80,12 +84,19 @@ export interface SessionZ1CContent {
  * instant. `awaiting_approval` also returns `null` — the pending
  * permission / question dialog is the affordance, the indicator
  * would be redundant.
+ *
+ * A running compaction is the one wait said in words: it holds the turn for
+ * minutes with nothing streaming, and the bars alone read as a hang.
  */
 export function sessionZ1CContent(
   phase: CodeSessionPhase,
   interruptInFlight: boolean,
+  compacting = false,
 ): SessionZ1CContent | null {
   if (interruptInFlight) return null;
+  if (compacting && phaseCanInterrupt(phase) && phase !== "awaiting_approval") {
+    return { label: COMPACTING_BEAT_TEXT, visible: true };
+  }
   switch (phase) {
     case "submitting":
       return { label: "Submitting…" };
@@ -121,6 +132,7 @@ export interface SessionZ1CProps {
 interface SessionZ1CSelection {
   phase: CodeSessionPhase;
   interruptInFlight: boolean;
+  compacting: boolean;
 }
 
 export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
@@ -134,13 +146,15 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
     if (
       prev !== null &&
       prev.phase === snap.phase &&
-      prev.interruptInFlight === snap.interruptInFlight
+      prev.interruptInFlight === snap.interruptInFlight &&
+      prev.compacting === snap.compacting
     ) {
       return prev;
     }
     const next: SessionZ1CSelection = {
       phase: snap.phase,
       interruptInFlight: snap.interruptInFlight,
+      compacting: snap.compacting,
     };
     lastSelectionRef.current = next;
     return next;
@@ -151,7 +165,11 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
     getSelection,
   );
 
-  const content = sessionZ1CContent(selection.phase, selection.interruptInFlight);
+  const content = sessionZ1CContent(
+    selection.phase,
+    selection.interruptInFlight,
+    selection.compacting,
+  );
   if (content === null) return null;
 
   return (
@@ -160,6 +178,7 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
       variant="wave"
       state="running"
       tone="inherit"
+      label={content.visible === true ? content.label : undefined}
       aria-label={content.label}
       aria-live="polite"
     />

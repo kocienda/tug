@@ -884,10 +884,53 @@ fn build_listed_union(
             });
         }
     }
-    listed.retain(|entry| !is_empty_session(&entry.row));
-    let mut listed = fold_lines(listed);
+    let mut listed = fold_lines(drop_empty_segments(listed));
     listed.sort_by(|a, b| b.row.last_used_at.cmp(&a.row.last_used_at));
     listed
+}
+
+/// Drop the segments that hold nothing ([`is_empty_session`]), but for one:
+/// the segment a line moved onto when it changed engines and has not taken a
+/// turn on yet. The line is on that engine, so dropping it would offer the
+/// segment the line left, and the session would reopen on the engine it had
+/// been moved off. It is kept only while it is the line's most recently used,
+/// and it lists the prompt of the segment it carries on from.
+fn drop_empty_segments(listed: Vec<ListedSession>) -> Vec<ListedSession> {
+    // The newest segment with content on each line: when it was used, its
+    // engine and its prompt.
+    let mut held: HashMap<String, (i64, String, Option<String>)> = HashMap::new();
+    for ListedSession { row, .. } in &listed {
+        if row.line_id.is_empty() || is_empty_session(row) {
+            continue;
+        }
+        if held
+            .get(&row.line_id)
+            .is_none_or(|(used, _, _)| row.last_used_at > *used)
+        {
+            held.insert(
+                row.line_id.clone(),
+                (
+                    row.last_used_at,
+                    row.engine.clone(),
+                    row.last_user_prompt.clone(),
+                ),
+            );
+        }
+    }
+    listed
+        .into_iter()
+        .filter_map(|mut entry| {
+            if !is_empty_session(&entry.row) {
+                return Some(entry);
+            }
+            let (used, engine, prompt) = held.get(&entry.row.line_id)?;
+            if entry.row.last_used_at <= *used || entry.row.engine == *engine {
+                return None;
+            }
+            entry.row.last_user_prompt = prompt.clone();
+            Some(entry)
+        })
+        .collect()
 }
 
 /// Collapse each line of work into one row.
@@ -7839,6 +7882,60 @@ mod tests {
             None
         );
         assert_eq!(parse_effort_selector(br#"{"type":"effort_change"}"#), None);
+    }
+
+    #[test]
+    fn a_line_lists_on_the_engine_it_moved_to_before_its_first_turn_there() {
+        use crate::session_ledger::SessionState::Closed;
+        let segment = |id: &str, engine: &str, used: i64, turns: i64| {
+            let mut entry = listed(id, "line-1", Some("calm-heron"), None, Closed, used, turns);
+            entry.row.engine = engine.to_string();
+            if turns == 0 {
+                entry.row.last_user_prompt = None;
+            }
+            entry
+        };
+        let offered = |segments: Vec<ListedSession>| {
+            let mut folded = fold_lines(drop_empty_segments(segments));
+            assert!(folded.len() <= 1, "one line, at most one row");
+            folded.pop().map(|entry| entry.row)
+        };
+
+        // Moved from Claude to Codex, closed before a turn on Codex.
+        let row = offered(vec![
+            segment("talked", "claude", 100, 4),
+            segment("moved", "codex", 200, 0),
+        ])
+        .expect("the line lists");
+        assert_eq!(row.session_id, "moved");
+        assert_eq!(row.engine, "codex");
+        assert_eq!(row.turn_count, 4);
+        assert_eq!(row.last_user_prompt.as_deref(), Some("hi"));
+
+        // The empty segment a line started on never outranks its content.
+        let row = offered(vec![
+            segment("stub", "claude", 100, 0),
+            segment("talked", "codex", 200, 4),
+        ])
+        .expect("the line lists");
+        assert_eq!(row.session_id, "talked");
+
+        // An empty segment on the same engine is dropped, as it always was.
+        let row = offered(vec![
+            segment("talked", "claude", 100, 4),
+            segment("empty", "claude", 200, 0),
+        ])
+        .expect("the line lists");
+        assert_eq!(row.session_id, "talked");
+
+        // A line that holds nothing anywhere does not list.
+        assert!(
+            offered(vec![
+                segment("stub", "claude", 100, 0),
+                segment("moved", "codex", 200, 0),
+            ])
+            .is_none()
+        );
     }
 
     #[test]

@@ -46,6 +46,7 @@ function snapshot(over: Partial<SessionPhaseSource> = {}): SessionPhaseSource {
     transportState: "online",
     interruptInFlight: false,
     stopStalled: false,
+    compacting: false,
     streamStalled: false,
     apiRetry: null,
     jobs: [],

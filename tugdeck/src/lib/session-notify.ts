@@ -80,6 +80,7 @@ const LIVE_TURN: ReadonlySet<string> = new Set([
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "waking",
   "awaiting_approval",
   "wheel",

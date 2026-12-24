@@ -1006,6 +1006,19 @@ export interface CompactBoundary {
 }
 
 /**
+ * A compaction started or ended. Emitted live only, on each change: a
+ * compaction streams nothing for as long as it runs, and `compact_boundary`
+ * arrives only once it is over, so this is what lets a card say the session is
+ * compacting while it is. `active: false` follows whether it succeeded or
+ * failed. A turn's mid-turn snapshot carries `active: true` while one runs.
+ */
+export interface CompactionStatus {
+  type: "compaction_status";
+  active: boolean;
+  ipc_version: number;
+}
+
+/**
  * The compaction summary text. Emitted right after `compact_boundary` on both
  * paths: live from the ordering-armed capture of the post-boundary synthetic
  * user event, and on replay from the JSONL's `isCompactSummary` user record.
@@ -2071,6 +2084,7 @@ export type OutboundMessage =
   | StreamingUsage
   | ActivityDelta
   | CompactBoundary
+  | CompactionStatus
   | CompactSummary
   | ContextBreakdown
   | ApiRetry
@@ -2141,6 +2155,7 @@ export const OUTBOUND_TAGS = [
   "streaming_usage",
   "activity_delta",
   "compact_boundary",
+  "compaction_status",
   "compact_summary",
   "context_breakdown",
   "api_retry",

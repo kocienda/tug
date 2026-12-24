@@ -508,6 +508,8 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     "api_retry",
     "model_refusal_fallback",
     "output_truncated",
+    // A live compaction's start and end; a replay carries only its boundary.
+    "compaction_status",
     "unknown_event",
     "goal_feedback",
     "interrupt_noop",

@@ -48,6 +48,7 @@ const UNCAPTURED = [
   "api_retry",
   "assistant_opener",
   "compact_summary",
+  "compaction_status",
   "directory_result",
   "error",
   "follow_on_started",

@@ -43,6 +43,7 @@ import type {
   ModelRefusalFallbackEvent,
   OutputTruncatedEvent,
   CompactBoundaryEvent,
+  CompactionStatusEvent,
   CompactSummaryEvent,
   SessionStageEvent,
   SessionRelocationEvent,
@@ -1049,6 +1050,13 @@ export interface CodeSessionState {
    * (`resetPerTurnTelemetry`), so each truncated turn re-notifies.
    */
   outputTruncated: boolean;
+  /**
+   * True while a compaction runs. Set and cleared by
+   * `handleCompactionStatus`; also cleared by the boundary it ends in, at the
+   * turn's end, and when a replay opens, whose mid-turn snapshot says it again
+   * if it still holds.
+   */
+  compacting: boolean;
   /**
    * The most recent forward-incompatible `unknown_event` tugcode
    * forwarded, or `null`. Set by `handleUnknownEvent`; not cleared at the
@@ -2223,6 +2231,7 @@ export function createInitialState(
     apiRetry: null,
     refusalFallback: null,
     outputTruncated: false,
+    compacting: false,
     unknownEvent: null,
     permissionModeRefused: null,
     compactionSeed: null,
@@ -4428,6 +4437,7 @@ function resetPerTurnTelemetry(): Pick<
   | "apiRetry"
   | "refusalFallback"
   | "outputTruncated"
+  | "compacting"
 > {
   return {
     awaitingApprovalSince: null,
@@ -4461,6 +4471,7 @@ function resetPerTurnTelemetry(): Pick<
     // Per-turn one-shot: cleared at the boundary so the next truncated turn
     // re-notifies via a fresh false → true.
     outputTruncated: false,
+    compacting: false,
   };
 }
 
@@ -6363,6 +6374,22 @@ function honestCompactionTotal(
     return postTokens;
   }
   return undefined;
+}
+
+/**
+ * `compaction_status` reducer handler — display-only. A compaction is silent
+ * for minutes by nature, so the stream-silence deadline stands down while one
+ * runs and starts again when it ends.
+ */
+function handleCompactionStatus(
+  state: CodeSessionState,
+  event: CompactionStatusEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  if (state.compacting === event.active) return { state, effects: [] };
+  return {
+    state: { ...state, compacting: event.active, streamStalled: false },
+    effects: event.active ? [] : [streamStallEffect(state.phase)],
+  };
 }
 
 function handleCompactBoundary(
@@ -9519,7 +9546,7 @@ function handleTickInterruptSilence(
 function handleTickStreamStall(
   state: CodeSessionState,
 ): { state: CodeSessionState; effects: Effect[] } {
-  if (!isStallWatchedPhase(state.phase) || state.streamStalled) {
+  if (!isStallWatchedPhase(state.phase) || state.streamStalled || state.compacting) {
     return { state, effects: [] };
   }
   return { state: { ...state, streamStalled: true }, effects: [] };
@@ -10639,7 +10666,13 @@ function reduceEvent(
     case "output_truncated":
       return handleOutputTruncated(state, event);
     case "compact_boundary":
-      return handleCompactBoundary(state, event);
+      // The compaction is over once its boundary is here, said or not.
+      return handleCompactBoundary(
+        state.compacting ? { ...state, compacting: false } : state,
+        event,
+      );
+    case "compaction_status":
+      return handleCompactionStatus(state, event);
     case "compact_summary":
       return handleCompactSummary(state, event);
     case "session_stage":
@@ -10686,7 +10719,10 @@ function reduceEvent(
     case "replay_started":
       // A catch-up's bracket opening cancels the catch-up's horizon: its own
       // deadlines govern from here, and the catch-up ends with it.
-      return handleReplayStarted(state, event);
+      return handleReplayStarted(
+        state.compacting ? { ...state, compacting: false } : state,
+        event,
+      );
     case "replay_complete": {
       // A catch-up's bracket closing ends the catch-up, in
       // {@link endCatchUpWithItsBracket} with every other way out of a bracket.

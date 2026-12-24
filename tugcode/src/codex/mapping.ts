@@ -453,6 +453,9 @@ export class CodexMapper {
     const msgId = this.turnOf(params);
     const item = params.item;
     if (msgId === null || !identified(item)) return [];
+    if (item.type === "contextCompaction") {
+      return [{ type: "compaction_status", active: true, ipc_version: IPC_VERSION }];
+    }
     if (NON_TOOL_ITEMS.has(item.type)) return [];
     const out: OutboundMessage[] = [];
     this.settleStandIn(msgId, item, this.openTool(msgId, item, out), out);
@@ -739,7 +742,10 @@ export class CodexMapper {
     if (item.type === "contextCompaction") {
       const trigger = this.manualCompact ? "manual" : "auto";
       this.manualCompact = false;
-      return [{ type: "compact_boundary", trigger, ipc_version: IPC_VERSION }];
+      return [
+        { type: "compaction_status", active: false, ipc_version: IPC_VERSION },
+        { type: "compact_boundary", trigger, ipc_version: IPC_VERSION },
+      ];
     }
 
     if (NON_TOOL_ITEMS.has(item.type)) return [];

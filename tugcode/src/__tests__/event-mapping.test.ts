@@ -62,6 +62,33 @@ describe("routeTopLevelEvent", () => {
     expect((result.messages[0] as any).type).toBe("system_metadata");
   });
 
+  test("system/status reports a compaction's start and end, once each", () => {
+    const status = (value: string | null, extra: object = {}) => ({
+      type: "system",
+      subtype: "status",
+      status: value,
+      ...extra,
+    });
+    const started = routeTopLevelEvent(status("compacting"), baseCtx);
+    expect(started.messages).toMatchObject([{ type: "compaction_status", active: true }]);
+
+    const running = { ...baseCtx, compacting: true };
+    expect(routeTopLevelEvent(status("compacting"), running).messages).toEqual([]);
+    for (const compact_result of ["success", "failed"]) {
+      const ended = routeTopLevelEvent(status(null, { compact_result }), running);
+      expect(ended.messages).toMatchObject([{ type: "compaction_status", active: false }]);
+    }
+  });
+
+  test("system/status says nothing of a request, or of a subagent's compaction", () => {
+    const base = { type: "system", subtype: "status" };
+    expect(routeTopLevelEvent({ ...base, status: "requesting" }, baseCtx).messages).toEqual([]);
+    expect(routeTopLevelEvent({ ...base, status: null }, baseCtx).messages).toEqual([]);
+    expect(
+      routeTopLevelEvent({ ...base, status: "compacting", parent_tool_use_id: "toolu_1" }, baseCtx).messages,
+    ).toEqual([]);
+  });
+
   test("system/compact_boundary emits marker", () => {
     const event = { type: "system", subtype: "compact_boundary" };
     const result = routeTopLevelEvent(event, baseCtx);

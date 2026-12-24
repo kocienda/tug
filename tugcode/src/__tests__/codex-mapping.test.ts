@@ -45,6 +45,9 @@ describe("a recorded compaction", () => {
     const frames = framesOf("compact");
     const boundary = frames.findIndex((f) => f.type === "compact_boundary");
     expect(boundary).toBeGreaterThan(-1);
+    // It says it has started before it has anything to show for it.
+    expect(ofType(frames, "compaction_status").map((f) => f.active)).toEqual([true, false]);
+    expect(frames.findIndex((f) => f.type === "compaction_status")).toBeLessThan(boundary);
     const cost = frames.slice(boundary).find((f) => f.type === "cost_update");
     expect(cost).toMatchObject({
       usage: {

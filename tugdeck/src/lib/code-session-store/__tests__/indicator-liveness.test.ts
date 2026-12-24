@@ -50,6 +50,7 @@ const SESSION_PHASE_KEYS: readonly SessionPhaseKey[] = [
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "awaiting_approval",
   "replaying",
   "waking",
@@ -83,6 +84,7 @@ const EXECUTING_SESSION_PHASES: ReadonlySet<string> = new Set([
   "awaiting_first_token",
   "streaming",
   "tool_work",
+  "compacting",
   "replaying",
   "waking",
 ]);

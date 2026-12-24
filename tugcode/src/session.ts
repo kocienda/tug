@@ -3201,6 +3201,7 @@ export class SessionManager implements SessionEngine {
       seq: turn.seq,
       rev: lane.rev,
       pendingCompactSummary: turn.pendingCompactSummary,
+      compacting: turn.compacting,
       rateLimitInfo: turn.rateLimitInfo ?? undefined,
     };
 
@@ -3230,6 +3231,7 @@ export class SessionManager implements SessionEngine {
       turn.pendingCompactSummary = routeResult.pendingCompactSummary;
     }
     for (const msg of routeResult.messages) {
+      if (msg.type === "compaction_status") turn.compacting = msg.active;
       if (msg.type === "rate_limit_event") turn.rateLimitInfo = msg.rate_limit_info;
       const usageLimit = usageLimitOf(msg);
       if (usageLimit !== undefined) turn.usageLimit = usageLimit;
@@ -3766,6 +3768,12 @@ export class SessionManager implements SessionEngine {
     if (usageForSnapshot !== null) {
       const usageFrame = streamingUsageFrame(msgId, usageForSnapshot);
       if (usageFrame !== null) writeLine(usageFrame);
+    }
+
+    // A compaction still running streams nothing until it ends, so a card
+    // that connects during one is told here.
+    if (turn.compacting) {
+      writeLine({ type: "compaction_status", active: true, ipc_version: IPC_VERSION });
     }
 
     // 4. Re-emit any pending `can_use_tool` control_request_forward.

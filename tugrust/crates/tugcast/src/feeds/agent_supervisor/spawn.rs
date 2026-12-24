@@ -423,11 +423,11 @@ impl AgentSupervisor {
             );
             return Err(ControlError::MissingLineId);
         }
-        // A resumed segment whose engine this build does not know is a session
-        // a newer build recorded. It stays listed; it is never run, and never
-        // run on Claude by default. Refused here, before anything is acquired.
-        if session_mode == SessionMode::Resume
-            && let Some(ledger) = self.session_ledger.as_ref()
+        // A segment whose row names an engine this build does not know is a
+        // session a newer build recorded. It stays listed; it is never run, and
+        // never run on Claude by default, whichever mode asks for it. Refused
+        // here, before anything is acquired.
+        if let Some(ledger) = self.session_ledger.as_ref()
             && let Ok(Some(row)) = ledger.get(tug_session_id.as_str())
             && let Err(unknown) = tugcore::engine::Engine::parse(&row.engine)
         {
@@ -792,23 +792,21 @@ impl AgentSupervisor {
                 // at, stamped on the same fresh/Idle path and for the same
                 // reason: a live `effort_change` frame is the later word.
                 entry.effort = effort;
-                // The engine a fresh segment is to run on. A resume runs on
-                // the engine its row records, read here because an entry built
-                // for this spawn starts on the default: a closed segment
-                // resumed in the run that closed it (an engine switch back,
-                // the picker) has no rebound entry to carry it.
-                if session_mode == SessionMode::New
-                    && let Some(engine) = engine
-                {
+                // The engine the segment runs on. A segment with a row runs on
+                // the engine the row records, whatever the frame says: a card
+                // closed before its first turn comes back as a `new` spawn
+                // under the id it had, and the engine that frame names is the
+                // app's default, not the session's. The row is read here
+                // because an entry built for this spawn starts on the default.
+                // Only a segment with no row takes the engine the frame names.
+                let recorded = self
+                    .session_ledger
+                    .as_ref()
+                    .and_then(|ledger| ledger.get(tug_session_id.as_str()).ok().flatten())
+                    .and_then(|row| row.known_engine());
+                let named = engine.filter(|_| session_mode == SessionMode::New);
+                if let Some(engine) = recorded.or(named) {
                     entry.engine = engine;
-                } else if session_mode == SessionMode::Resume
-                    && let Some(recorded) = self
-                        .session_ledger
-                        .as_ref()
-                        .and_then(|ledger| ledger.get(tug_session_id.as_str()).ok().flatten())
-                        .and_then(|row| row.known_engine())
-                {
-                    entry.engine = recorded;
                 }
                 // The directory change's origin, stamped on the same path: the
                 // bridge reads it on every spawn while the fork is unwritten.

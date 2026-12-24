@@ -964,6 +964,7 @@ export class CodeSessionStore extends Subscribable {
       // True when the latest turn's output was truncated at the token ceiling
       // (`max_tokens`). Set per-turn, cleared at the boundary ([L02]).
       outputTruncated: this.state.outputTruncated,
+      compacting: this.state.compacting,
       // Most recent forward-incompatible `unknown_event` (or null). The
       // reducer assigns a fresh object only on an `unknown_event` frame,
       // so the reference is `Object.is`-stable across quiescent rebuilds

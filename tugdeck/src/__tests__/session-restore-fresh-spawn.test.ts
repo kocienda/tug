@@ -32,6 +32,9 @@ import {
 import { publishListCardBindingsOk } from "@/lib/session-ledger-events";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import type { CardBinding } from "@/protocol";
+import { setTugbankClient } from "@/lib/tugbank-singleton";
+import type { TugbankClient } from "@/lib/tugbank-client";
+import { CARD_ENGINE_DOMAIN } from "@/lib/engine-settings";
 
 // The restore pass only reaches the transport for `send` (the
 // `spawn_session` frame), `onFrame` (the SESSION_STATE subscriber),
@@ -186,7 +189,7 @@ describe("session-restore — has_jsonl resume gating", () => {
   // Capture the `spawn_session` frame's `session_mode` for a binding by
   // decoding the JSON payload the restore pass sends (controlFrame encodes
   // `{ action, ...params }` as JSON bytes).
-  function spawnModeFor(binding: CardBinding): string | undefined {
+  function spawnFrameFor(binding: CardBinding): { session_mode?: string; engine?: string } | undefined {
     const sent: string[] = [];
     const capturing = {
       send: (_feedId: number, payload: Uint8Array) => {
@@ -207,9 +210,30 @@ describe("session-restore — has_jsonl resume gating", () => {
     );
     publishListCardBindingsOk({ bindings: [binding] });
     return sent
-      .map((s) => JSON.parse(s) as { action?: string; session_mode?: string })
-      .find((f) => f.action === "spawn_session")?.session_mode;
+      .map((s) => JSON.parse(s) as { action?: string; session_mode?: string; engine?: string })
+      .find((f) => f.action === "spawn_session");
   }
+
+  function spawnModeFor(binding: CardBinding): string | undefined {
+    return spawnFrameFor(binding)?.session_mode;
+  }
+
+  it("a zero-turn card comes back on the engine it was on, not the default", () => {
+    const cardId = "session-codex-card";
+    setTugbankClient({
+      get: (domain: string, key: string) =>
+        domain === CARD_ENGINE_DOMAIN && key === cardId ? { kind: "string", value: "codex" } : undefined,
+      setLocalValue: () => {},
+      onDomainChanged: () => () => {},
+    } as unknown as TugbankClient);
+    try {
+      const frame = spawnFrameFor(zeroTurnBinding(cardId, "/work/codex"));
+      expect(frame?.session_mode).toBe("new");
+      expect(frame?.engine).toBe("codex");
+    } finally {
+      setTugbankClient(null);
+    }
+  });
 
   it("a zero-turn binding WITH has_jsonl resumes (does not fresh-spawn)", () => {
     // The pretty-earth-2 regression: claude wrote a full transcript but the
