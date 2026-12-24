@@ -62,6 +62,7 @@ import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugSeal } from "@/components/tugways/tug-seal";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { dataAttributesForPayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -222,17 +223,19 @@ function RowContent({
       return (
         <span className="cycles-card-mark-atoms">
           {row.arc !== undefined ? (
-            <TugArcAtom
-              className={ANNOTATION_CLASS}
-              name={row.arc}
-              data-tug-annotation="arc"
-              {...dataAttributesForPayload({
-                kind: "arc",
-                name: row.arc,
-                root: row.root,
-                ...(row.commit !== undefined ? { joinSha: row.commit } : {}),
-              })}
-            />
+            <TugTooltip content={row.arc} truncated=".tug-session-identity-arc-name">
+              <TugArcAtom
+                className={ANNOTATION_CLASS}
+                name={row.arc}
+                data-tug-annotation="arc"
+                {...dataAttributesForPayload({
+                  kind: "arc",
+                  name: row.arc,
+                  root: row.root,
+                  ...(row.commit !== undefined ? { joinSha: row.commit } : {}),
+                })}
+              />
+            </TugTooltip>
           ) : null}
           {row.session !== undefined ? <CycleSessionChip session={row.session} /> : null}
           {row.commit !== undefined ? <CommitAtom root={row.root} sha={row.commit} /> : null}

@@ -39,6 +39,7 @@ import type { TugRowState, TugTone } from "./tug-vocabulary";
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { TugLabel } from "./tug-label";
+import { TugTooltip } from "./tug-tooltip";
 
 import { cn } from "@/lib/utils";
 import { useMeasure } from "./use-measure";
@@ -469,6 +470,8 @@ export const TugPopupListItem = React.forwardRef<
 export interface TugPopupListItemTextProps {
   /** Line 1 — the item's description; ellipsized at the row width. */
   primary: React.ReactNode;
+  /** The whole of line 1, shown on hover while the row cuts it short. */
+  tooltip?: React.ReactNode;
   /** Line 2 — muted secondary line (addresses, kind, elapsed); optional. */
   description?: React.ReactNode;
 }
@@ -479,14 +482,22 @@ export interface TugPopupListItemTextProps {
  */
 export function TugPopupListItemText({
   primary,
+  tooltip,
   description,
 }: TugPopupListItemTextProps): React.ReactElement {
+  const line = <span className="tug-popup-list-item-primary">{primary}</span>;
   return (
     <div
       className="tug-popup-list-item-text"
       data-slot="tug-popup-list-item-text"
     >
-      <span className="tug-popup-list-item-primary">{primary}</span>
+      {tooltip !== undefined ? (
+        <TugTooltip content={tooltip} truncated>
+          {line}
+        </TugTooltip>
+      ) : (
+        line
+      )}
       {description !== undefined ? (
         <span className="tug-popup-list-item-description">{description}</span>
       ) : null}

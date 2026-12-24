@@ -39,6 +39,7 @@ import "./cycle-name-atom.css";
 
 import React, { useCallback, useRef } from "react";
 
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useAnnotationMenu } from "@/components/tugways/use-annotation-menu";
 import { useTextSurfaceContextMenu } from "@/components/tugways/use-text-surface-context-menu";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
@@ -176,9 +177,11 @@ export function CycleNameAtom({
               <Icon size="1em" strokeWidth={2} aria-hidden="true" />
             </span>
           ) : null}
-          <span className={cn("cycle-atom-name", className)} data-slot={dataSlot}>
-            {name}
-          </span>
+          <TugTooltip content={name} truncated>
+            <span className={cn("cycle-atom-name", className)} data-slot={dataSlot}>
+              {name}
+            </span>
+          </TugTooltip>
           <span className="cycle-atom-count" data-slot="cycle-atom-count">
             {count.landed}
             {count.stubs !== null ? (

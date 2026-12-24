@@ -132,12 +132,18 @@
   right: 0;
   display: flex;
   align-items: center;
-  overflow: hidden;
   font-size: var(--tugx-cycle-map-shelf-head-size, var(--tug-font-size-xs));
-  line-height: 1;
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* The heading's one line, in a box of its own: a flex container's bare text
+   takes no ellipsis. */
+.cycle-map-shelf-words {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--tugx-block-text-color-muted);
 }
 
 /* Folded: one plane per band of the layout, one under another. An exit mark

@@ -190,7 +190,9 @@ export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true,
 function CycleArcNameRun({ arc }: { arc: string }): React.ReactElement {
   return (
     <span className="cycle-arc-name-run">
-      <TugArcSigil name={arc} data-slot="cycle-arc-name" aria-label={`Arc ${arc}`} />
+      <TugTooltip content={arc} truncated=".tug-session-identity-arc-name">
+        <TugArcSigil name={arc} data-slot="cycle-arc-name" aria-label={`Arc ${arc}`} />
+      </TugTooltip>
     </span>
   );
 }
@@ -261,9 +263,11 @@ export function CycleArcMark({ entry }: { entry: CycleReadEntry }): React.ReactE
   }
   if (mark.kind === "words") {
     return (
-      <span className="cycle-arc-mark cycle-arc-words" data-kind="words">
-        {mark.text}
-      </span>
+      <TugTooltip content={mark.text} truncated>
+        <span className="cycle-arc-mark cycle-arc-words" data-kind="words">
+          {mark.text}
+        </span>
+      </TugTooltip>
     );
   }
   return (

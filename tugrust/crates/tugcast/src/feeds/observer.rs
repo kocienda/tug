@@ -771,12 +771,18 @@ fn wake(
     window.rewind_pending = false;
     let dropped = window.dropped.clone();
 
+    // The ledger files a session's posts and facts under its row's id, which
+    // on Codex is not the Tug id the wire carries.
+    let row_id = config
+        .ledger
+        .as_ref()
+        .map_or_else(|| session_id.to_string(), |l| l.row_id_of(session_id));
     let priors = config
         .ledger
         .as_ref()
         .map(|ledger| {
             ledger
-                .list_overview_posts_for_session(session_id, (config.last_k_posts)())
+                .list_overview_posts_for_session(&row_id, (config.last_k_posts)())
                 .unwrap_or_else(|err| {
                     warn!(error = %err, "overview observer: prior-post read failed");
                     Vec::new()
@@ -800,7 +806,7 @@ fn wake(
         .map(|ledger| {
             let since = priors.last().map(|post| post.at_ms);
             ledger
-                .list_facts_for_session_since(session_id, None, since, FACTS_FETCH_LIMIT)
+                .list_facts_for_session_since(&row_id, None, since, FACTS_FETCH_LIMIT)
                 .unwrap_or_else(|err| {
                     warn!(error = %err, "overview observer: facts read failed");
                     Vec::new()
@@ -838,7 +844,7 @@ fn wake(
     });
     let input = compose_observer_input(
         reason,
-        session_id,
+        &row_id,
         &taken,
         &priors,
         &facts,
@@ -978,6 +984,12 @@ fn settle(
         );
     }
 
+    // The post is about the ledger's row, stored and broadcast under the one
+    // id, so a live post and the same post read back name one session.
+    let row_id = config
+        .ledger
+        .as_ref()
+        .map_or_else(|| session_id.clone(), |l| l.row_id_of(&session_id));
     // The narrated session's project dir, from the ledger's session row —
     // the root the refs were spelled under, so the deck can resolve them.
     // A session the ledger does not know leaves it `None`, and those refs
@@ -985,14 +997,14 @@ fn settle(
     let project_dir = config
         .ledger
         .as_ref()
-        .and_then(|ledger| ledger.get(&session_id).ok().flatten())
+        .and_then(|ledger| ledger.get(&row_id).ok().flatten())
         .map(|row| row.project_dir);
 
     let mut record = OverviewPost {
         id: None,
         at_ms: now_ms(),
         author: OverviewAuthor::Observer,
-        session_id: Some(session_id.clone()),
+        session_id: Some(row_id),
         wake_reason: Some(reason.as_str().to_string()),
         body,
         refs: validated.kept,
@@ -1839,6 +1851,40 @@ mod tests {
         assert_eq!(stored.len(), 1);
         assert_eq!(stored[0].body, "Vendored the light faces.");
 
+        h.cancel.cancel();
+    }
+
+    /// A Codex session's frames carry a Tug id with no ledger row; its row is
+    /// under the thread id Codex minted. The post names that row and carries
+    /// its project, or its chip and its refs are dead.
+    #[tokio::test]
+    async fn a_post_about_an_engine_minted_session_names_its_row() {
+        let mut h = start(FakeSpawner::always(Ok(envelope("Ported the feeds."))), 90).await;
+        h.ledger
+            .record_spawn(
+                tugcore::engine::Engine::parse("codex").unwrap(),
+                "thread-1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
+            .expect("spawn");
+        h.ledger.note_session_alias("tug-1", "thread-1").unwrap();
+
+        h.code_tx.send(assistant_text("tug-1", "Porting.")).unwrap();
+        h.code_tx.send(turn_complete("tug-1")).unwrap();
+
+        let post = next_post(&mut h.overview_rx).await;
+        assert_eq!(post.session_id.as_deref(), Some("thread-1"));
+        assert_eq!(post.project_dir.as_deref(), Some("/proj"));
+        let stored = h
+            .ledger
+            .list_overview_posts_for_session("thread-1", 5)
+            .unwrap();
+        assert_eq!(stored.len(), 1);
         h.cancel.cancel();
     }
 

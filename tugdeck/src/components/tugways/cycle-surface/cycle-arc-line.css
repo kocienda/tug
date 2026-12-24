@@ -232,10 +232,11 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* How the arc stands, at the line's trailing edge. A word keeps its width; a
-   track's reading gives way inside the lifecycle line, which cuts it and
-   holds the whole sentence as its tooltip. Beside the short name the track
-   takes its own width until the name is down to its five ems. */
+/* How the arc stands, at the line's trailing edge. A word keeps its width
+   while the name has its five ems; a track's reading gives way inside the
+   lifecycle line, which cuts it and holds the whole sentence as its tooltip.
+   Beside the short name the track takes its own width until the name is down
+   to its five ems. */
 .cycle-arc-mark {
   flex: 0 0 auto;
   display: inline-flex;
@@ -257,6 +258,12 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-arc-words {
+  /* A waiting arc's note can be a sentence: it is cut once the name is down
+     to its five ems, and its tooltip says it whole. */
+  flex: 0 1 auto;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;

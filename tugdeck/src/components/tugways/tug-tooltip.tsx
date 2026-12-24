@@ -255,9 +255,13 @@ export interface TugTooltipProps
    * tooltip opened by FOCUS never sees a pointer at all, so a keyboard user got
    * the bubble whether or not anything was clipped. The open edge is the one
    * moment both paths pass through, and it is when the answer is wanted.
+   *
+   * A trigger whose cut happens in a part inside it (an atom that elides the
+   * name it holds) gives a selector instead: the bubble opens when any part
+   * matching it is clipped.
    * @default false
    */
-  truncated?: boolean;
+  truncated?: boolean | string;
   /**
    * Optional predicate invoked at each open-transition with the current
    * trigger element. Returning `true` suppresses the open; returning `false`
@@ -308,6 +312,11 @@ export interface TugTooltipProps
  */
 function isClipped(el: Element): boolean {
   return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+}
+
+/** Whether a `truncated` tooltip's trigger is cut: itself, or a part its selector names. */
+function isCut(trigger: Element, truncated: true | string): boolean {
+  return truncated === true ? isClipped(trigger) : [...trigger.querySelectorAll(truncated)].some(isClipped);
 }
 
 /**
@@ -440,7 +449,7 @@ export function TugTooltip({
       if (anyMenuOpen()) {
         return;
       }
-      if (truncated && triggerElRef.current !== null && !isClipped(triggerElRef.current)) {
+      if (truncated && triggerElRef.current !== null && !isCut(triggerElRef.current, truncated)) {
         return;
       }
       if (suppressOpen && triggerElRef.current && suppressOpen(triggerElRef.current)) {

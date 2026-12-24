@@ -1190,7 +1190,9 @@ function CycleMapShelfPlane({
       style={{ minWidth: geometry.width, height: geometry.height }}
     >
       <div className="cycle-map-shelf-head" style={{ left: head.left, top: head.top, height: head.height }}>
-        {shelf.heading}
+        <TugTooltip content={shelf.heading} truncated>
+          <span className="cycle-map-shelf-words">{shelf.heading}</span>
+        </TugTooltip>
       </div>
       <div
         className="cycle-map-block"

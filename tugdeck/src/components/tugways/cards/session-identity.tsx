@@ -127,6 +127,9 @@ import { cn } from "@/lib/utils";
 /** Density tiers this component renders. Row and masthead compose these two. */
 export type SessionIdentityTier = "chip" | "line";
 
+/** The runs of an identity that give way in a narrow row, which `tooltip="truncated"` measures. */
+const CUT_RUNS = ".session-identity-project, .session-identity-name, .tug-session-identity-arc-name";
+
 const PHASE_VISUAL: (key: string) => TugProgressIndicatorPhaseVisual =
   sessionSessionPhaseVisual;
 
@@ -223,9 +226,12 @@ export interface SessionIdentityViewProps
    * non-interactive. The menu can, so where there is a menu the hover is
    * silence. The chip tier keeps it: a citation in a commit line or a Overview
    * post has no row under it to say any of this.
+   *
+   * `"truncated"` shows it only while a run is cut short, for a mount whose
+   * row says the rest but may be too narrow for the name.
    * @default true
    */
-  tooltip?: boolean;
+  tooltip?: boolean | "truncated";
   /**
    * The arc this session is on, when the caller already holds it.
    *
@@ -571,16 +577,20 @@ export const SessionIdentityView = React.forwardRef<
     </span>
   );
 
+  const cutOnly = tooltip === "truncated" ? CUT_RUNS : false;
   const tipped = !tooltip ? (
     body
   ) : isMissing ? (
     // The tooltip carries the sentence, not the tag — repeating a name the
     // reader can already see says nothing about why it did not resolve.
-    <TugTooltip content="Not on this machine">{body}</TugTooltip>
+    <TugTooltip content="Not on this machine" truncated={cutOnly}>
+      {body}
+    </TugTooltip>
   ) : (
     <TugTooltip
       variant="entity"
       align="start"
+      truncated={cutOnly}
       content={identityTooltip(identity, isElsewhere ? elsewhereNote : undefined)}
     >
       {body}
