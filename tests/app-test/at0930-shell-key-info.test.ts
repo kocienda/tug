@@ -18,6 +18,8 @@
  *
  * @covers tugdeck/src/components/chrome/configure-tug.tsx
  * @covers tugdeck/src/components/chrome/configure-tug.css
+ * @covers tugdeck/src/components/chrome/setup-info.tsx
+ * @covers tugdeck/src/components/chrome/setup-info.css
  * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  */
 

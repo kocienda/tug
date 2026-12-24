@@ -85,7 +85,7 @@ And for issue #184 (https://github.com/kocienda/tug/issues/184). Its reporter ch
 | API key, none | Billed per token | Add |
 | API key, added | Ends in 4f2a · Not in use, or · Billed per token | Use, Remove |
 
-"Use ChatGPT Plan" and "Use API Key" both become Use. Remove and Log Out… keep their words. *Reversed after landing: Sign Out becomes Log Out…, with a confirm, so both engines match.*
+"Use ChatGPT Plan" and "Use API Key" both become Use. Remove and Log Out… keep their words. *Reversed after landing: Sign Out becomes Log Out…, with a confirm, so both engines match. The API-key row is gone: setup asks for an account alone.*
 
 **[B05] Each kind of control has one place.** A button is on the row's trailing edge. A field or a command takes the row's own second line, with its button beside it. So the project directory, the API key and the install commands all look alike, and the Codex rows use the wizard's own row composition instead of a second one ([F05]).
 
@@ -124,11 +124,11 @@ Lookout never asks GitHub for the version itself. On a Mac without Homebrew it o
 | It is not, and holds repositories | Where projects live | Holds 14 repositories |
 | Neither, including a folder with files in it or one not made yet | Unknown, so ask | What is this folder? |
 
-The question has two answers, "One project" and "Where my projects live", with neither preselected and Choose disabled until one is picked. The row settles to the path and the finding. The look is one level deep, reads directory entries rather than running git per child, and is bounded, so a huge or slow folder cannot hold up setup. The step keeps its label, "Choose a default project directory".
+The question has two answers, "One project" and "Where my projects live", with neither preselected and Choose disabled until one is picked. *Reversed after landing: "One project" is picked beforehand and Choose never waits, because setup should not force a choice.* The row settles to the path and the finding. The look is one level deep, reads directory entries rather than running git per child, and is bounded, so a huge or slow folder cannot hold up setup. The step keeps its label, "Choose a default project directory". *Reversed in part after landing: "One project" said too little, so the row says "New sessions open in this folder", or "New sessions ask which project to open" where the user answered, and an (i) beside every finding explains it.*
 
 The look passes over folders whose names start with a dot, which are tools' own checkouts such as `~/.oh-my-zsh`. When the folder is the home directory it also passes over the ones macOS guards, such as Documents, because a silent look must not raise a permission dialog. A look that stops at its bound says so, and still counts what it found.
 
-A folder the user has already answered for shows the question with that answer picked when setup is opened again, since that is the one place to change it. When the server cannot say anything about a folder, nothing is asked, because no answer could be kept, and the folder is chosen as one project. While Choose is disabled no button wears Return's ring.
+A folder the user has already answered for shows the question with that answer picked when setup is opened again, since that is the one place to change it. When the server cannot say anything about a folder, nothing is asked, because no answer could be kept, and the folder is chosen as one project.
 
 **[B12] The user's answer is stored with the path it was given for, and disk outranks it.** It is used only while [B11] finds nothing. A different directory chosen in Settings › General ([F13]) does not inherit it. A folder that is unknown and unanswered behaves as one project, which is today's behaviour, so existing users see no change they did not cause. Every surface below asks the same one answer; none works it out for itself.
 

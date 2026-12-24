@@ -607,17 +607,11 @@ export function codexAvailability(snapshot: OpenaiAuthSnapshot): CodexAvailabili
   if (snapshot.account === null) {
     return {
       available: false,
-      reason: hasAccountToChoose(snapshot)
-        ? "Choose an OpenAI account"
-        : "Log in to ChatGPT or add an API key",
+      // Signed in and not on the plan: Configure Tug's login row offers Use.
+      reason: snapshot.signedIn === true ? "Choose your ChatGPT account" : "Log in to ChatGPT",
     };
   }
   return { available: true };
-}
-
-/** Whether an account is here to be chosen, when none is in use. */
-function hasAccountToChoose(snapshot: OpenaiAuthSnapshot): boolean {
-  return snapshot.signedIn === true || snapshot.keyLastFour !== null;
 }
 
 /**
@@ -631,6 +625,6 @@ export function codexUnavailableShort(snapshot: OpenaiAuthSnapshot): string | nu
   if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
     return "Update needed";
   }
-  if (snapshot.account === null) return hasAccountToChoose(snapshot) ? "Choose account" : "Log in";
+  if (snapshot.account === null) return snapshot.signedIn === true ? "Choose account" : "Log in";
   return null;
 }

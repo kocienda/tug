@@ -48,12 +48,11 @@ import {
   chatgptLogoutConfirmMessage,
   chatgptSignInRowCopy,
   codexInstallRowCopy,
-  OPENAI_ENVIRONMENT_KEY_NOTE,
-  openaiKeyRowCopy,
   ghInstallRowCopy,
   ghLoginRowCopy,
   folderAnswer,
   folderFinding,
+  folderInfo,
 } from "../configure-tug-copy";
 import type { Folder } from "@/lib/folder-store";
 import { ghVersionWanted, type GhSetupSnapshot } from "@/lib/gh-setup-store";
@@ -77,8 +76,8 @@ describe("what a folder turned out to be", () => {
   });
 
   test("one project reads the same whoever said so", () => {
-    expect(folderFinding(folder({ kind: "project", source: "disk" }))).toBe("One project");
-    expect(folderFinding(folder({ kind: "project", source: "user" }))).toBe("One project");
+    expect(folderFinding(folder({ kind: "project", source: "disk" }))).toBe("New sessions open in this folder");
+    expect(folderFinding(folder({ kind: "project", source: "user" }))).toBe("New sessions open in this folder");
   });
 
   test("where projects live counts what the look found, or repeats the answer", () => {
@@ -86,7 +85,19 @@ describe("what a folder turned out to be", () => {
     expect(folderFinding(folder(found, 14))).toBe("Holds 14 repositories");
     expect(folderFinding(folder(found, 1))).toBe("Holds 1 repository");
     expect(folderFinding(folder({ ...found, partial: true }, 200))).toBe("Holds at least 200 repositories");
-    expect(folderFinding(folder({ kind: "projects", source: "user" }))).toBe("Where projects live");
+    expect(folderFinding(folder({ kind: "projects", source: "user" }))).toBe("New sessions ask which project to open");
+  });
+
+  test("the explanation is there whenever a finding is, and says who decided", () => {
+    expect(folderInfo(undefined)).toBeUndefined();
+    expect(folderInfo(folder({}))).toBeUndefined();
+    for (const kind of ["project", "projects"] as const) {
+      const [found, other] = folderInfo(folder({ kind, source: "disk" }, 2)) ?? [];
+      const [told] = folderInfo(folder({ kind, source: "user" })) ?? [];
+      expect(found).toContain("git repositor");
+      expect(told).toStartWith("You told Tug");
+      expect(other).toContain("choose");
+    }
   });
 });
 
@@ -98,13 +109,10 @@ describe("the answer that stands for a folder", () => {
     expect(folderAnswer("/a", { path: "/a", kind: "project" }, kept)).toBe("project");
   });
 
-  test("none for a path whose look has not landed, or that another path was answered for", () => {
-    expect(folderAnswer("/b", null, undefined)).toBeNull();
-    expect(folderAnswer("/b", { path: "/a", kind: "projects" }, undefined)).toBeNull();
-  });
-
-  test("none from the disk", () => {
-    expect(folderAnswer("/a", null, { ...kept, source: "disk" })).toBeNull();
+  test("one project until the user says otherwise, whatever was said of another path", () => {
+    expect(folderAnswer("/b", null, undefined)).toBe("project");
+    expect(folderAnswer("/b", null, { ...kept, path: "/b", kind: null, source: null })).toBe("project");
+    expect(folderAnswer("/b", { path: "/a", kind: "projects" }, undefined)).toBe("project");
   });
 });
 
@@ -999,16 +1007,14 @@ describe("the optional Codex rows ([B14])", () => {
     expect(codexInstallRowCopy({ ...known, installed: null }).cta).toEqual({ label: "Recheck", action: "recheck" });
   });
 
-  test("until codex is installed, the account rows are dimmed and offer nothing", () => {
+  test("until codex is installed, the login row is dimmed and offers nothing", () => {
     for (const versionProbed of [true, false]) {
       const none = { ...known, installed: null, versionProbed, environmentKey: true };
       expect(chatgptSignInRowCopy(none)).toEqual({ status: "pending", label: "Log in to ChatGPT" });
-      expect(openaiKeyRowCopy(none)).toEqual({ status: "pending", label: "Use an OpenAI API key" });
     }
-    // An account already here can still be signed out of, or removed.
+    // An account already here can still be signed out of.
     const held = { ...known, installed: null, signedIn: true, reason: null, keyLastFour: "wxyz", account: "plan" as const };
     expect(chatgptSignInRowCopy(held).secondaryCta?.action).toBe("sign-out");
-    expect(openaiKeyRowCopy(held).secondaryCta?.action).toBe("remove-key");
   });
 
   test("installed and current: settled, no button", () => {
@@ -1047,9 +1053,8 @@ describe("the optional Codex rows ([B14])", () => {
   test("the Log Out confirm names the account and what it does to Codex sessions", () => {
     const onPlan = { ...known, signedIn: true, reason: null, email: "a@example.com", account: "plan" as const };
     expect(chatgptLogoutConfirmMessage(onPlan)).toBe(
-      "You're logged in as a@example.com. Your Codex sessions can't take another turn until you log in again or add an API key.",
+      "You're logged in as a@example.com. Your Codex sessions can't take another turn until you log in again.",
     );
-    expect(chatgptLogoutConfirmMessage({ ...onPlan, keyLastFour: "wxyz" })).toContain("or choose your API key.");
     expect(chatgptLogoutConfirmMessage({ ...onPlan, account: "key", keyLastFour: "wxyz" })).toContain("so they carry on.");
   });
 
@@ -1103,70 +1108,27 @@ describe("the optional Codex rows ([B14])", () => {
     );
   });
 
-  test("no key: a field to add one, and what it costs", () => {
-    const row = openaiKeyRowCopy(known);
-    expect(row).toEqual({
-      status: "active",
-      label: "Use an OpenAI API key",
-      detail: "Billed per token",
-      note: undefined,
-      keyField: "ready",
-    });
-    expect(openaiKeyRowCopy({ ...known, authProbed: false }).keyField).toBeUndefined();
-    expect(openaiKeyRowCopy({ ...known, addingKey: true })).toMatchObject({ status: "busy", keyField: "waiting" });
-  });
-
-  test("exactly one account is in use: its row wears the check, and the other offers itself", () => {
-    const both = { ...known, signedIn: true, reason: null, email: "a@example.com", keyLastFour: "wxyz" };
-    const onPlan = { ...both, account: "plan" as const };
-    expect(chatgptSignInRowCopy(onPlan).cta).toBeUndefined();
-    expect(openaiKeyRowCopy(onPlan)).toMatchObject({
-      status: "done",
-      detail: "Ends in wxyz · Not in use",
-      cta: { label: "Use", action: "use-key" },
-      secondaryCta: { label: "Remove", action: "remove-key" },
-    });
-    const onKey = { ...both, account: "key" as const };
-    expect(openaiKeyRowCopy(onKey)).toMatchObject({ status: "done", detail: "Ends in wxyz · Billed per token" });
-    expect(openaiKeyRowCopy(onKey).cta).toBeUndefined();
+  test("a key stored earlier in use: the login row offers the plan, and says why a move failed", () => {
+    const onKey = {
+      ...known,
+      signedIn: true,
+      reason: null,
+      email: "a@example.com",
+      keyLastFour: "wxyz",
+      account: "key" as const,
+    };
     expect(chatgptSignInRowCopy(onKey)).toMatchObject({
+      status: "done",
       detail: "a@example.com · Not in use",
       cta: { label: "Use", action: "use-plan" },
       secondaryCta: { label: "Log Out…", action: "sign-out" },
     });
-  });
-
-  test("a plan that ended leaves the key offered and not used", () => {
-    expect(openaiKeyRowCopy({ ...known, keyLastFour: "wxyz" })).toMatchObject({
-      status: "active",
-      detail: "Ends in wxyz · Not in use",
-      cta: { label: "Use", action: "use-key" },
-    });
-  });
-
-  test("a refusal is said, and the field or the buttons stay", () => {
-    const refused = { request: "add_key" as const, message: "OpenAI didn’t accept that key." };
-    expect(openaiKeyRowCopy({ ...known, accountError: refused })).toMatchObject({
+    const message = "Tug isn’t connected, so nothing was changed.";
+    expect(chatgptSignInRowCopy({ ...onKey, accountError: { request: "choose", message } })).toMatchObject({
       status: "error",
-      detail: refused.message,
-      keyField: "ready",
+      detail: message,
+      cta: { action: "use-plan" },
     });
-    const unmoved = { request: "choose" as const, message: "Tug isn’t connected, so nothing was changed." };
-    expect(openaiKeyRowCopy({ ...known, keyLastFour: "wxyz", accountError: unmoved })).toMatchObject({
-      status: "error",
-      detail: unmoved.message,
-      cta: { action: "use-key" },
-      secondaryCta: { action: "remove-key" },
-    });
-  });
-
-  test("a key that could not be checked, and a key in the environment, are both said", () => {
-    expect(openaiKeyRowCopy({ ...known, account: "key", keyLastFour: "wxyz", keyUnchecked: true }).detail).toBe(
-      "Ends in wxyz · Billed per token · Not checked with OpenAI",
-    );
-    for (const facts of [known, { ...known, keyLastFour: "wxyz" }]) {
-      expect(openaiKeyRowCopy({ ...facts, environmentKey: true }).note).toBe(OPENAI_ENVIRONMENT_KEY_NOTE);
-    }
   });
 });
 

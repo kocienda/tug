@@ -8,15 +8,16 @@
  * beneath it. The field is prefilled with the stored directory, or `~/tug`.
  *
  * What the folder is comes from `folderStore`, looked at as the row comes on
- * screen, again once typing pauses, and again as the choice is made. A
- * repository, or a folder that holds some, is said in the row's detail. Any
- * other folder is asked about: "What is this folder?", with neither answer
- * chosen beforehand and Choose held until one is. An answer belongs to the
+ * screen, again once typing pauses, and again as the choice is made. For a
+ * repository, or a folder that holds some, the row's detail says what it means
+ * for a new session, with an (i) beside it that explains why. Any other folder
+ * is asked about: "What is this folder?", with "One project" picked until the
+ * user says otherwise. An answer belongs to the
  * path it was given for, so typing another path clears it. When tugcast cannot
  * say anything about the folder nothing is asked, since no answer could be
  * kept, and the folder is chosen as one project.
  *
- * Choosing makes the folder, stores the answer if one was given, and writes the
+ * Choosing makes the folder, stores the answer if it was asked, and writes the
  * default project directory. It is settled only once tugbank holds it.
  *
  * Laws: [L02] the stored path and the folder through `useSyncExternalStore`;
@@ -27,7 +28,7 @@
  * @module components/chrome/project-dir-row
  */
 
-import { useEffect, useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
 
 import { folderStore, useFolder, type FolderKind, type FolderReading } from "@/lib/folder-store";
 import { makeDirectory } from "@/lib/fs-mkdir";
@@ -45,7 +46,14 @@ import { TugPushButton } from "../tugways/tug-push-button";
 import { TugRadioGroup } from "../tugways/tug-radio-group";
 import type { TugStepRowState } from "../tugways/tug-step-row";
 import { useResponderForm } from "../tugways/use-responder-form";
-import { FOLDER_ANSWERS, FOLDER_QUESTION, folderAnswer, folderFinding } from "./configure-tug-copy";
+import {
+  FOLDER_ANSWERS,
+  FOLDER_QUESTION,
+  folderAnswer,
+  folderFinding,
+  folderInfo,
+} from "./configure-tug-copy";
+import { SetupInfo } from "./setup-info";
 
 /** How long typing rests before the folder it names is looked at (ms). */
 const TYPING_PAUSE_MS = 250;
@@ -55,7 +63,7 @@ export interface ProjectDirRow {
   key: "project-dir";
   status: TugStepRowState;
   label: string;
-  detail?: string;
+  detail?: ReactNode;
   /** The field with its button, and the question beneath them. */
   body?: (returnHome: boolean) => ReactElement;
 }
@@ -72,13 +80,26 @@ function parseProjectPath(entry: TaggedValue | undefined): string {
   return entry?.kind === "string" && typeof entry.value === "string" ? entry.value : "";
 }
 
+/** What the folder is, in the row's own words, and the (i) that explains it. */
+function FolderFinding({ words, folder }: { words: string; folder: FolderReading }): ReactElement {
+  const paragraphs = folderInfo(folder);
+  return (
+    <span className="configure-tug-finding">
+      <span>{words}</span>
+      {paragraphs !== undefined ? (
+        <SetupInfo label="How Tug uses this folder" paragraphs={paragraphs} />
+      ) : null}
+    </span>
+  );
+}
+
 /** The one question, put only to a folder that cannot answer it. */
 function FolderQuestion({
   answer,
   disabled,
   onAnswer,
 }: {
-  answer: FolderKind | null;
+  answer: FolderKind;
   disabled: boolean;
   onAnswer: (kind: FolderKind) => void;
 }): ReactElement {
@@ -92,7 +113,7 @@ function FolderQuestion({
         <TugRadioGroup
           size="sm"
           label={FOLDER_QUESTION}
-          value={answer ?? ""}
+          value={answer}
           senderId={sender}
           disabled={disabled}
           items={[...FOLDER_ANSWERS]}
@@ -183,13 +204,10 @@ export function useProjectDirRow({
     // Return in the field can come before the look typing asked for.
     const found = await folderStore.refresh(path);
     const unknown = found !== null && found.source !== "disk";
-    if (unknown && found.kind === null && answer === null) {
-      // The question is on screen now, and it is the user's to answer.
-      setBusy(false);
-      return;
-    }
     if (!(await makeDirectory(path))) return failed(`Couldn’t create ${path}.`);
-    if (unknown && answer !== null && (await folderStore.answer(path, answer)) === null) {
+    // Read again from what was just found, so an answer kept from an earlier
+    // visit is not lost to the default.
+    if (unknown && (await folderStore.answer(path, folderAnswer(path, given, found))) === null) {
       return failed(`Couldn’t save ${path}.`);
     }
     const kept = await putDefaultProjectPath(path);
@@ -213,7 +231,7 @@ export function useProjectDirRow({
         key: "project-dir",
         status: "done",
         label: "Default project directory",
-        detail: finding !== undefined ? `${path} · ${finding}` : path,
+        detail: <FolderFinding words={finding !== undefined ? `${path} · ${finding}` : path} folder={folder} />,
       },
     };
   }
@@ -238,7 +256,7 @@ export function useProjectDirRow({
           size="sm"
           emphasis={failure !== null ? "outlined" : "filled"}
           role={failure !== null ? "danger" : "action"}
-          disabled={busy || (asks && answer === null)}
+          disabled={busy}
           persistentDefaultRing={returnHome}
           neverDefaultButton={!returnHome}
           data-testid="project-dir-choose"
@@ -265,7 +283,10 @@ export function useProjectDirRow({
       status,
       label: "Choose a default project directory",
       // The question says what the row wants; a finding needs saying.
-      detail: busy ? "Creating the folder…" : (failure ?? (asks ? undefined : finding)),
+      detail: busy
+        ? "Creating the folder…"
+        : (failure ??
+          (asks || finding === undefined ? undefined : <FolderFinding words={finding} folder={folder} />)),
       body,
     },
   };

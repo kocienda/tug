@@ -23,6 +23,8 @@ const OPEN_ROW = `${SETUP} .configure-tug-step[data-step-key="open"]`;
 export const FOLDER_FIELD = `${ROW} input`;
 export const CHOOSE = '[data-testid="project-dir-choose"]';
 export const START = '[data-testid="open-cta"]';
+export const FOLDER_INFO_BUTTON = `${ROW} [data-testid="configure-tug-info-button"]`;
+export const FOLDER_INFO = '[data-testid="configure-tug-info"]';
 export const answerButton = (kind: "project" | "projects"): string =>
   `${ROW} [data-slot="tug-radio-item"][data-radio-value="${kind}"]`;
 

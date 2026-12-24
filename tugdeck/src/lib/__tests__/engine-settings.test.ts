@@ -118,14 +118,19 @@ describe("codexAvailability", () => {
   test("no account", () => {
     expect(codexAvailability({ ...base, signedIn: false, account: null })).toEqual({
       available: false,
-      reason: "Log in to ChatGPT or add an API key",
+      reason: "Log in to ChatGPT",
     });
   });
 
-  test("an account is here and none is chosen", () => {
-    const choose = { available: false, reason: "Choose an OpenAI account" };
-    expect(codexAvailability({ ...base, signedIn: false, account: null, keyLastFour: "wxyz" })).toEqual(choose);
-    expect(codexAvailability({ ...base, account: null })).toEqual(choose);
+  test("logged in and not in use is there to choose; a key that is not in use is not", () => {
+    expect(codexAvailability({ ...base, account: null })).toEqual({
+      available: false,
+      reason: "Choose your ChatGPT account",
+    });
+    expect(codexAvailability({ ...base, signedIn: false, account: null, keyLastFour: "wxyz" })).toEqual({
+      available: false,
+      reason: "Log in to ChatGPT",
+    });
   });
 
   test("ready on a key, signed in or not", () => {

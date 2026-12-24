@@ -36,11 +36,12 @@
  *      would be nothing behind it.
  *   2. Logged in to Claude — browser OAuth shell-out.
  *   3. The optional OpenAI Codex rows (`codex-setup-rows.tsx`): an install row
- *      showing the one command that suits this Mac, a login row whose button
- *      reads "Continue with ChatGPT" ([B14], [B23]), and an API-key row. This
- *      is the one place Codex is set up; Settings has a button that opens it.
+ *      showing the one command that suits this Mac, and a login row whose
+ *      button reads "Continue with ChatGPT" ([B14], [B23]). This is the one
+ *      place Codex is set up; Settings has a button that opens it.
  *   4. Choose a default project directory — a path chooser prefilled with
- *      `~/tug`, which says what the folder is and asks when looking can't tell
+ *      `~/tug`, which says what the folder means for a new session, with an (i)
+ *      that explains it, and asks when looking can't tell
  *      (`project-dir-row.tsx`). Confirming creates the directory and writes it
  *      to tugbank as the app-wide default project directory.
  *   5. Start a session — opens the first Session card in that folder when it
@@ -115,7 +116,7 @@
  * store call, it does not mirror state).
  */
 
-import { Info, Rocket } from "lucide-react";
+import { Rocket } from "lucide-react";
 import {
   type ReactElement,
   type ReactNode,
@@ -179,8 +180,6 @@ import {
   GITHUB_FOLD_LABEL,
 } from "./configure-tug-copy";
 import { TugPushButton } from "../tugways/tug-push-button";
-import { TugIconButton } from "../tugways/tug-icon-button";
-import { TugPopover, TugPopoverContent, TugPopoverTrigger } from "../tugways/tug-popover";
 import { type TugStepRowState } from "../tugways/tug-step-row";
 import { TugWizard, TugWizardStepCheck, type TugWizardStep } from "../tugways/tug-wizard";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
@@ -191,6 +190,7 @@ import {
 import { useCodexSetupRows } from "./codex-setup-rows";
 import { useGhSetupRows } from "./gh-setup-rows";
 import { useProjectDirRow } from "./project-dir-row";
+import { SetupInfo } from "./setup-info";
 import "./configure-tug.css";
 
 // TEMP dev affordance (dev builds only): flip to a state to force the wizard
@@ -233,47 +233,6 @@ function ClaudeHeldBytes(): ReactElement {
     return authStore.subscribe(paint);
   }, [el]);
   return <span ref={setEl} data-testid="configure-tug-held" />;
-}
-
-/**
- * An (i) beside a row's line that opens a short explanation — the why behind
- * a what the row states in a few words. The popover is raised above the
- * wizard's own modal tier (it portals beside the dialog, not inside it) and
- * leaves focus on the button, so the dialog's focus jail never fights it.
- */
-function InfoButton({
-  label,
-  paragraphs,
-}: {
-  label: string;
-  paragraphs: readonly string[];
-}): ReactElement {
-  return (
-    <TugPopover>
-      <TugPopoverTrigger asChild>
-        <TugIconButton
-          icon={<Info size={18} />}
-          aria-label={label}
-          size="sm"
-          emphasis="ghost"
-          data-testid="configure-tug-info-button"
-        />
-      </TugPopoverTrigger>
-      <TugPopoverContent
-        side="bottom"
-        align="start"
-        sideOffset={8}
-        showArrow
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
-        <div className="configure-tug-info" data-testid="configure-tug-info">
-          {paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </div>
-      </TugPopoverContent>
-    </TugPopover>
-  );
 }
 
 /** A quiet button on a row's trailing edge, before its answer or its check. */
@@ -1032,7 +991,7 @@ export function ConfigureTug(): ReactElement {
               >
                 {shellCopy.line}
               </span>
-              <InfoButton
+              <SetupInfo
                 label="Why Tug doesn’t use your shell’s login"
                 paragraphs={shellCopy.info}
               />

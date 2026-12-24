@@ -542,31 +542,58 @@ export const FOLDER_ANSWERS: readonly { value: FolderKind; label: string }[] = [
 
 /**
  * The answer that stands for `path`: the one just given for it, or else the one
- * the user gave on an earlier visit, which `reading` carries. `reading` is that
- * path's own, `undefined` until its look lands, since another folder's answer
- * says nothing about this one.
+ * the user gave on an earlier visit, which `reading` carries, or else one
+ * project. So the question always has an answer picked, and a user with nothing
+ * to say about an empty folder just presses Choose; one project is the pick
+ * because a session can start there at once. `reading` is that path's own,
+ * `undefined` until its look lands, since another folder's answer says nothing
+ * about this one.
  */
 export function folderAnswer(
   path: string,
   given: { path: string; kind: FolderKind } | null,
   reading: FolderReading,
-): FolderKind | null {
+): FolderKind {
   if (given?.path === path) return given.kind;
-  return reading?.source === "user" ? reading.kind : null;
+  return (reading?.source === "user" ? reading.kind : null) ?? "project";
 }
 
 /**
- * What a folder turned out to be, in a few words, or `undefined` while nothing
- * is known. A look that stopped at its bound counts what it found and says
- * there may be more.
+ * What a folder turned out to be, as what it means for a new session or how
+ * many repositories it holds, or `undefined` while nothing is known. A look
+ * that stopped at its bound counts what it found and says there may be more.
+ * {@link folderInfo} explains it.
  */
 export function folderFinding(folder: FolderReading): string | undefined {
   if (folder == null || folder.kind === null) return undefined;
-  if (folder.kind === "project") return "One project";
-  if (folder.source === "user") return "Where projects live";
+  if (folder.kind === "project") return "New sessions open in this folder";
+  if (folder.source === "user") return "New sessions ask which project to open";
   const count = folder.repositories.length;
   const noun = count === 1 ? "repository" : "repositories";
   return `Holds ${folder.partial ? "at least " : ""}${count} ${noun}`;
+}
+
+/**
+ * The paragraphs behind the (i) beside {@link folderFinding}: why Tug takes the
+ * folder as it does, what a new session does there, and how to have the other.
+ */
+export function folderInfo(folder: FolderReading): readonly string[] | undefined {
+  if (folder == null || folder.kind === null) return undefined;
+  const told = folder.source === "user";
+  if (folder.kind === "project") {
+    return [
+      told
+        ? "You told Tug this folder is one project, so each new session starts in it."
+        : "This folder is a git repository, or is inside one. Tug treats it as one project, so each new session starts in it.",
+      "If you keep several projects side by side, choose the folder that holds them. Tug then asks which one to open when you start a session.",
+    ];
+  }
+  return [
+    told
+      ? "You told Tug this folder is where your projects live, so it asks which one to open when you start a session."
+      : "This folder holds git repositories. Tug treats it as the place your projects live, so it asks which one to open when you start a session.",
+    "If you work in just one of them, choose that project’s own folder. Each new session then starts in it.",
+  ];
 }
 
 /**
@@ -961,9 +988,7 @@ export type CodexRowAction =
   | "sign-in"
   | "cancel-sign-in"
   | "sign-out"
-  | "use-plan"
-  | "use-key"
-  | "remove-key";
+  | "use-plan";
 
 /** One optional Codex row's copy: the row's state, words, and buttons. */
 export interface CodexRowCopy {
@@ -972,17 +997,8 @@ export interface CodexRowCopy {
   detail?: string;
   /** A command to run in a terminal, shown on the row's second line with Copy and Recheck. */
   command?: string;
-  /** A second line under {@link detail}, true whatever the row's state. */
-  note?: string;
   cta?: { label: string; action: CodexRowAction };
   secondaryCta?: { label: string; action: CodexRowAction };
-  /** The row offers the field a key is pasted into: ready, or waiting on one. */
-  keyField?: "ready" | "waiting";
-}
-
-/** The two account rows before there is a `codex` to use an account with: a label, dimmed. */
-function awaitingCodex(label: string): CodexRowCopy {
-  return { status: "pending", label };
 }
 
 /**
@@ -1026,9 +1042,11 @@ export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy 
  * The ChatGPT login row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
  * wherever it offers a login, because OpenAI requires those words; every other
  * word is Claude's row's. Logged in, the row names the account and its plan
- * and offers Log Out…, and Use when sessions are not running on it. While it
- * waits on the browser it offers Cancel, and says so when the wait is on a
- * login that was already open.
+ * and offers Log Out…, and Use when sessions are not running on it, as when an
+ * API key stored earlier is in use; a Use that failed says why. With no `codex`
+ * to use an account with, the row is a label, dimmed. While it waits on the
+ * browser it offers Cancel, and says so when the wait is on a login that was
+ * already open.
  */
 export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   const label = "Log in to ChatGPT";
@@ -1043,7 +1061,7 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
       secondaryCta: { label: "Cancel", action: "cancel-sign-in" },
     };
   }
-  if (snapshot.installed === null && snapshot.signedIn !== true) return awaitingCodex(label);
+  if (snapshot.installed === null && snapshot.signedIn !== true) return { status: "pending", label };
   if (!snapshot.authProbed) {
     return { status: "busy", label, detail: "Checking your login…" };
   }
@@ -1051,10 +1069,12 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
     const plan = chatgptPlanName(snapshot.planType);
     const who = snapshot.email ?? "Unknown account";
     const inUse = snapshot.account === "plan";
+    const refused = inUse ? undefined : snapshot.accountError?.message;
     return {
-      status: "done",
+      status: refused !== undefined ? "error" : "done",
       label: "Logged in to ChatGPT",
-      detail: [who, plan, inUse ? undefined : "Not in use"].filter((part) => part !== undefined).join(" · "),
+      detail:
+        refused ?? [who, plan, inUse ? undefined : "Not in use"].filter((part) => part !== undefined).join(" · "),
       cta: inUse ? undefined : { label: "Use", action: "use-plan" },
       secondaryCta: { label: "Log Out…", action: "sign-out" },
     };
@@ -1097,8 +1117,7 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
 /**
  * The Log Out confirm's message for ChatGPT, as {@link logoutConfirmMessage} is
  * Claude's: the account being given up, then what it does to Codex sessions.
- * Logging out never moves sessions onto a stored key, so with one here the
- * message says it is there to choose.
+ * Logging out never moves sessions onto a stored key.
  */
 export function chatgptLogoutConfirmMessage(snapshot: OpenaiAuthSnapshot): string {
   const who = snapshot.email
@@ -1107,55 +1126,7 @@ export function chatgptLogoutConfirmMessage(snapshot: OpenaiAuthSnapshot): strin
   if (snapshot.account === "key") {
     return `${who} Your Codex sessions run on your API key, so they carry on.`;
   }
-  const next = snapshot.keyLastFour !== null ? "choose your API key" : "add an API key";
-  return `${who} Your Codex sessions can't take another turn until you log in again or ${next}.`;
-}
-
-/** The line for an `OPENAI_API_KEY` that is set where Tug runs. */
-export const OPENAI_ENVIRONMENT_KEY_NOTE = "Your shell’s OPENAI_API_KEY isn’t used.";
-
-/**
- * The API-key row, beside the ChatGPT one: a field to paste a key into, then
- * the key's last four characters with the choice of account and Remove. A key
- * is billed by the token, so the row says so before one is added and while
- * one is in use, and a stored key is used only once the user chooses it.
- */
-export function openaiKeyRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
-  const label = "Use an OpenAI API key";
-  const note = snapshot.environmentKey ? OPENAI_ENVIRONMENT_KEY_NOTE : undefined;
-  if (snapshot.installed === null && snapshot.keyLastFour === null) return awaitingCodex(label);
-  if (!snapshot.authProbed) {
-    return { status: "busy", label, detail: "Checking for a key…" };
-  }
-  if (snapshot.addingKey) {
-    return { status: "busy", label, detail: "Checking the key…", note, keyField: "waiting" };
-  }
-  const error = snapshot.accountError;
-  if (snapshot.keyLastFour === null) {
-    return error !== null
-      ? { status: "error", label, detail: error.message, note, keyField: "ready" }
-      : {
-          status: "active",
-          label,
-          detail: "Billed per token",
-          note,
-          keyField: "ready",
-        };
-  }
-  const inUse = snapshot.account === "key";
-  const ending = `Ends in ${snapshot.keyLastFour}`;
-  const standing = inUse ? "Billed per token" : "Not in use";
-  return {
-    status: error !== null ? "error" : snapshot.account === null ? "active" : "done",
-    label: "OpenAI API key added",
-    detail:
-      error !== null
-        ? error.message
-        : `${ending} · ${standing}${snapshot.keyUnchecked ? " · Not checked with OpenAI" : ""}`,
-    note,
-    cta: inUse ? undefined : { label: "Use", action: "use-key" },
-    secondaryCta: { label: "Remove", action: "remove-key" },
-  };
+  return `${who} Your Codex sessions can't take another turn until you log in again.`;
 }
 
 // ---------------------------------------------------------------------------

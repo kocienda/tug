@@ -1,0 +1,20 @@
+/*
+ * setup-info — the explanation inside a Configure Tug row's (i) popover.
+ */
+
+/* @tug-pairings: none — the popover sets the surface and the text colour */
+
+.setup-info {
+  max-width: 320px;
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.setup-info p {
+  margin: 0;
+}
+
+.setup-info p + p {
+  margin-top: var(--tug-space-sm);
+}

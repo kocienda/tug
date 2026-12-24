@@ -121,7 +121,7 @@ const STATES: { name: string; action: string; payload: Record<string, unknown>; 
     ready: says("codex-signin", "plan doesn’t include Codex"),
   },
   {
-    name: "two accounts",
+    name: "chatgpt logged in and a stored key in use",
     action: "openai_auth_result",
     payload: {
       signedIn: true,
@@ -132,7 +132,7 @@ const STATES: { name: string; action: string; payload: Record<string, unknown>; 
       keyLastFour: "4f2a",
       environmentKey: true,
     },
-    ready: says("codex-key", "Ends in 4f2a"),
+    ready: says("codex-signin", "Not in use"),
   },
   {
     name: "console profile",
@@ -221,7 +221,7 @@ describe.skipIf(!SHOULD_RUN)("AT1011: Configure Tug's rows have room", () => {
         await overlay.waitForCondition<boolean>(
           `(function () {
             var rows = document.querySelectorAll(${JSON.stringify(CONFIGURE_ROWS)});
-            return document.querySelector(${JSON.stringify(row("codex-key"))}) !== null
+            return document.querySelector(${JSON.stringify(row("codex-signin"))}) !== null
               && document.querySelector('[data-testid="project-dir-question"]') !== null
               && Array.prototype.every.call(rows, function (r) { return r.getAttribute("data-state") !== "busy"; });
           })()`,

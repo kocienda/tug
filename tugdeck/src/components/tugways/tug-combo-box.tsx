@@ -222,6 +222,26 @@ export interface TugComboBoxProps extends TugComboFieldProps {
 
 const DEBOUNCE_MS = 120;
 
+/** What the async source last answered, and the query it answered. */
+export interface ComboAnswer {
+  query: string;
+  items: readonly TugComboBoxItem[];
+}
+
+const NO_ANSWER: ComboAnswer = { query: "", items: [] };
+
+/**
+ * The async rows to offer for `value`. An answer to an earlier query stands in
+ * until the next one lands, so the list does not blink on each keystroke, but
+ * only with the rows that complete what is typed now: Enter accepts the
+ * highlighted row, and must never replace the text with a match for other text.
+ */
+export function answerFor(answer: ComboAnswer, value: string): readonly TugComboBoxItem[] {
+  if (answer.query === value) return answer.items;
+  const typed = value.toLowerCase();
+  return answer.items.filter((item) => item.value.toLowerCase().startsWith(typed));
+}
+
 /**
  * A text field that is also a menu. See the module doc for the full
  * interaction model.
@@ -257,7 +277,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
     },
     forwardedRef,
   ) {
-    const [asyncList, setAsyncList] = useState<readonly TugComboBoxItem[]>([]);
+    const [asyncAnswer, setAsyncAnswer] = useState<ComboAnswer>(NO_ANSWER);
     const [open, setOpen] = useState(false);
     // What the field reports, dispatched to the parent responder ([L11]).
     const { dispatch } = useControlDispatch();
@@ -313,10 +333,11 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
       [seed, value, menuShowAll],
     );
     const items = useMemo<readonly TugComboBoxItem[]>(() => {
+      const asyncList = answerFor(asyncAnswer, value);
       if (asyncList.length === 0) return seedItems;
       const seen = new Set(seedItems.map((i) => i.value));
       return [...seedItems, ...asyncList.filter((i) => !seen.has(i.value))];
-    }, [seedItems, asyncList]);
+    }, [seedItems, asyncAnswer, value]);
     const itemsRef = useRef(items);
     itemsRef.current = items;
     // Signature of the current item SET (its values). The highlight resets only
@@ -463,7 +484,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
     // gate's release rather than committing under the beats.
     useEffect(() => {
       if (asyncItems === undefined) {
-        setAsyncList([]);
+        setAsyncAnswer(NO_ANSWER);
         return;
       }
       const handle = setTimeout(() => {
@@ -471,7 +492,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
         void asyncItems(value).then((next) => {
           afterGesture(() => {
             if (seq !== reqSeqRef.current) return;
-            setAsyncList(next);
+            setAsyncAnswer({ query: value, items: next });
           });
         });
       }, DEBOUNCE_MS);
@@ -481,7 +502,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
     // Async results landed — re-evaluate open now that the merged set changed.
     useEffect(() => {
       syncOpen();
-    }, [asyncList, syncOpen]);
+    }, [asyncAnswer, syncOpen]);
 
     // Anchor the list as it mounts, and keep it anchored while it's open (the
     // sheet/page can scroll).

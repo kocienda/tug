@@ -97,7 +97,7 @@ export function noticeContent(notice: PickerNotice): NoticeContent {
           return {
             title: "Codex has no account to run on",
             message:
-              "Log in to ChatGPT or use an API key in Configure Tug, then resume or start a session below.",
+              "Log in to ChatGPT in Configure Tug, then resume or start a session below.",
             tone: "caution",
             icon: React.createElement(LogOut),
           };

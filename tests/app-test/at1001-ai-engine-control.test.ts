@@ -14,7 +14,7 @@
  *   1. **A fresh card is on Claude Code, and Codex says why it cannot be
  *      chosen.** The harness gives each launch a credential file of its own
  *      and an empty one is no sign-in, so whatever `codex` is on this machine,
- *      Codex is disabled with "Log in to ChatGPT or add an API key", "Install Codex" or the
+ *      Codex is disabled with "Log in to ChatGPT", "Install Codex" or the
  *      version it is older than.
  *   2. **Settings has the Default Engine row**, beside the AI Model editor.
  *   3. **Both are the segmented badge, two lines a segment.** On the card
@@ -98,7 +98,7 @@ describe.skipIf(!SHOULD_RUN)("AT1001: the AI Engine control and the Default Engi
         );
         const reason = await body.evalJS<string | null>(CODEX_REASON);
         expect(
-          reason === "Log in to ChatGPT or add an API key" ||
+          reason === "Log in to ChatGPT" ||
             reason === "Install Codex" ||
             (reason !== null && /^Codex \S+ is older than \S+$/.test(reason)),
         ).toBe(true);

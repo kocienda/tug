@@ -15,8 +15,8 @@
  *      ([B23]).
  *   3. With no `codex` found, the install row shows the one command tugcast
  *      chose, with Copy and Recheck beside it — never an Install button,
- *      because Tug does not install Codex ([B14]) — and the two account rows
- *      are dimmed and offer nothing. Copy says when it has copied. tugcast
+ *      because Tug does not install Codex ([B14]) — and the login row is
+ *      dimmed and offers nothing. Copy says when it has copied. tugcast
  *      looks for `codex` past `PATH`, so a harness `PATH` cannot hide one this
  *      machine has; the `codex_version_result` a machine without one gets is
  *      given in the overlay page in the real probe's place.
@@ -58,7 +58,6 @@ const INSTALL_CTA = `${INSTALL_ROW} [data-testid="codex-install-cta"]`;
 const INSTALL_COMMAND = `${INSTALL_ROW} [data-testid="codex-install-command"]`;
 const INSTALL_COPY = `${INSTALL_ROW} [data-slot="setup-command-copy"]`;
 const INSTALL_RECHECK = `${INSTALL_ROW} [data-testid="codex-install-recheck"]`;
-const KEY_ROW = `${SETUP} .configure-tug-step[data-step-key="codex-key"]`;
 const ALERT = '[data-slot="tug-alert"]';
 const ALERT_CANCEL = `${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`;
 
@@ -124,7 +123,7 @@ async function openWizard(app: App, suffix: string) {
   await overlayReady(app);
   await app.evalJS<null>(`(window.__tug.dispatchControlAction("configure-tug", {}), null)`);
   await overlay.waitForCondition<boolean>(present(SIGNIN_ROW), { timeoutMs: 8000 });
-  // The account rows are dimmed without a codex, so this machine has one; the
+  // The login row is dimmed without a codex, so this machine has one; the
   // sign-in row then settles when the real `openai_auth_result` lands.
   await codexIs(overlay, "0.179.0", null);
   await overlay.waitForCondition<boolean>(
@@ -164,8 +163,8 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
         );
         note(`at1002 row order: ${order.join(", ")}`);
         const account = order.indexOf("signin");
-        expect(order.slice(account, account + 5), "the engines, then where to work").toEqual([
-          "signin", "codex-install", "codex-signin", "codex-key", "project-dir",
+        expect(order.slice(account, account + 4), "the engines, then where to work").toEqual([
+          "signin", "codex-install", "codex-signin", "project-dir",
         ]);
 
         await overlay.nativeClickAtElement(SIGNIN_SECONDARY);
@@ -189,7 +188,7 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
   );
 
   test(
-    "no sign-in offers Continue with ChatGPT; no codex shows the one command and dims the accounts",
+    "no sign-in offers Continue with ChatGPT; no codex shows the one command and dims the login",
     async () => {
       const app = await launchTugApp({ testName: `${SID}-signed-out` });
       try {
@@ -218,20 +217,17 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex rows", () => {
           `Array.from(document.querySelectorAll(${JSON.stringify(INSTALL_COMMAND)})).map(function (n) { return n.textContent; })`,
         );
         const recheck = await overlay.evalJS<string>(text(INSTALL_RECHECK));
-        const accounts = await overlay.evalJS<{ state: string; buttons: number }[]>(
-          `[${JSON.stringify(SIGNIN_ROW)}, ${JSON.stringify(KEY_ROW)}].map(function (selector) {
-            var row = document.querySelector(selector);
+        const login = await overlay.evalJS<{ state: string; buttons: number }>(
+          `(function () {
+            var row = document.querySelector(${JSON.stringify(SIGNIN_ROW)});
             return { state: row.getAttribute("data-state"), buttons: row.querySelectorAll("button, input").length };
-          })`,
+          })()`,
         );
-        note(`at1002 install row: ${JSON.stringify({ commands, recheck, accounts })}`);
+        note(`at1002 install row: ${JSON.stringify({ commands, recheck, login })}`);
         expect(commands, "one command, never a choice of several").toEqual([INSTALLER]);
         expect(recheck.trim(), "Tug offers a recheck").toBe("Recheck");
         expect(await overlay.evalJS<boolean>(present(INSTALL_CTA)), "never an install").toBe(false);
-        expect(accounts).toEqual([
-          { state: "pending", buttons: 0 },
-          { state: "pending", buttons: 0 },
-        ]);
+        expect(login).toEqual({ state: "pending", buttons: 0 });
 
         await overlay.nativeClickAtElement(INSTALL_COPY);
         await overlay.waitForCondition<boolean>(

@@ -3,7 +3,7 @@
  * step list, the settled check and the footer rhythm are `TugWizard`'s
  * (`tug-wizard.css`, `tug-modal-panel.css`); the step rows themselves are
  * `TugStepRow` (`tug-step-row.css`). This file styles only what Configure adds:
- * the rows' own room, the step note and the info popover.
+ * the rows' own room, the step note and the folder's finding.
  */
 
 /* A row is as tall as what it holds plus 10px above and below, and no row sets
@@ -48,17 +48,9 @@
   opacity: 0.8;
 }
 
-.configure-tug-info {
-  max-width: 320px;
-  padding: var(--tug-space-sm) var(--tug-space-md);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.configure-tug-info p {
-  margin: 0;
-}
-
-.configure-tug-info p + p {
-  margin-top: var(--tug-space-sm);
+/* What the project directory is, with its (i) beside the words. */
+.configure-tug-finding {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
 }
