@@ -3,7 +3,7 @@
 //!
 //! The items are:
 //!
-//! - every unsettled entry of an open cycle, an unbriefed one included, in
+//! - every unsettled entry of an open cycle, a stub included, in
 //!   wait order; a shelved cycle's entries are marked and come after
 //!   everything else;
 //! - every recorded brief whose outcome is open that no entry holds;
@@ -34,9 +34,9 @@ use crate::waits::{OutsideReader, Wait, WaitName};
 pub enum ItemKind {
     /// An entry of a cycle, holding a brief.
     Entry,
-    /// An entry of a cycle with no brief yet, holding work another brief
-    /// promised.
-    Unbriefed,
+    /// A stub: an entry of a cycle with no brief yet, holding work another
+    /// brief promised.
+    Stub,
     /// A recorded brief whose outcome is open, that no entry holds.
     Brief,
     /// A brief file no record holds.
@@ -51,7 +51,7 @@ impl ItemKind {
     pub fn as_str(self) -> &'static str {
         match self {
             ItemKind::Entry => "entry",
-            ItemKind::Unbriefed => "unbriefed",
+            ItemKind::Stub => "stub",
             ItemKind::Brief => "brief",
             ItemKind::Unrecorded => "unrecorded",
             ItemKind::Arc => "arc",
@@ -77,7 +77,7 @@ pub struct OpenItem {
     pub cycle_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub n: Option<u32>,
-    /// The brief record it is, or holds; for an unbriefed entry, the brief
+    /// The brief record it is, or holds; for a stub, the brief
     /// that promised it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
@@ -189,7 +189,7 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on
                     .push(format!("waits on {}, not landed", wait_words(paths, w)));
             }
-            if let Some(p) = &e.promise {
+            if let Some(p) = &e.stub {
                 item.blocked_on.push(format!(
                     "promised by {}: no brief is written for it yet",
                     p.brief
@@ -227,10 +227,7 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on.push(format!("note: {note}"));
                 note_doubts(paths, repo, record, e, note, &item.label(), &mut doubts);
             }
-            if let Some(b) = by_id
-                .get(e.brief_id.as_str())
-                .filter(|_| e.promise.is_none())
-            {
+            if let Some(b) = by_id.get(e.brief_id.as_str()).filter(|_| e.stub.is_none()) {
                 exit_doubt(repo, b, Some((&item.label(), e)), &mut doubts);
             }
             if record.shelved.is_some() {
@@ -325,15 +322,15 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
 }
 
 fn entry_item(record: &CycleRecord, e: &CycleEntry, state: EntryState) -> OpenItem {
-    let (kind, what) = match &e.promise {
-        Some(p) => (ItemKind::Unbriefed, p.text.clone()),
+    let (kind, what) = match &e.stub {
+        Some(p) => (ItemKind::Stub, p.text.clone()),
         None => (ItemKind::Entry, e.brief.clone()),
     };
     let mut item = OpenItem::new(kind, what, state.as_str());
     item.cycle = Some(record.id.clone());
     item.cycle_name = Some(record.name.clone());
     item.n = Some(e.n);
-    item.brief_id = match &e.promise {
+    item.brief_id = match &e.stub {
         Some(p) => Some(p.brief_id.clone()),
         None => Some(e.brief_id.clone()).filter(|id| !id.is_empty()),
     };

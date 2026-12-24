@@ -70,7 +70,7 @@ const CYCLE = {
   emblem: "map",
   landed: 0,
   total: 1,
-  unbriefed: 0,
+  stubs: 0,
   landedText: "0 of 1 landed",
 };
 
@@ -251,7 +251,7 @@ function ShadeHeadToday(): React.ReactElement {
         id={CYCLE.id}
         name={CYCLE.name}
         projectDir={CYCLE.projectDir}
-        atom={{ emblem: CYCLE.emblem, tint: null, landed: CYCLE.landed, total: CYCLE.total, unbriefed: CYCLE.unbriefed }}
+        atom={{ emblem: CYCLE.emblem, tint: null, landed: CYCLE.landed, total: CYCLE.total, stubs: CYCLE.stubs }}
       />
       <span className="sp-se-colon">:</span>
       <span className="sp-se-shade-title">{ARC.title}</span>

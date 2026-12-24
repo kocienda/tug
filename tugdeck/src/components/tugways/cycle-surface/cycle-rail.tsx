@@ -5,7 +5,7 @@
  *
  * The header is the cycle's emblem alone in a ring, on the edge the map and
  * the lines below it stand on, then two lines: an eyebrow naming the project
- * and the count (how much has landed, with what is still to brief beside
+ * and the count (how much has landed, with how many stubs beside
  * it), and under it the cycle's name at body size, which wraps once before it
  * is cut. A `…` button for the cycle's options follows, and the chevron ends
  * it at the far edge. The disc is the one place on the card the cycle's
@@ -505,7 +505,7 @@ export function CycleRailHeading({
   slot = "cycle-surface",
   after,
 }: {
-  read: Pick<CycleRead, "id" | "name" | "projectDir" | "landed" | "total" | "unbriefed" | "landedText">;
+  read: Pick<CycleRead, "id" | "name" | "projectDir" | "landed" | "total" | "stubs" | "landedText">;
   /** The project the name is read in. */
   project: string;
   slot?: string;
@@ -534,7 +534,7 @@ export function CycleRailHeading({
         </span>
         <span className="cycle-rail-count" data-slot={`${slot}-landed`} aria-label={read.landedText} title={read.landedText}>
           {count.landed}
-          {count.unbriefed !== null ? <span className="cycle-rail-unbriefed"> {count.unbriefed}</span> : null}
+          {count.stubs !== null ? <span className="cycle-rail-stubs"> {count.stubs}</span> : null}
         </span>
       </span>
       {after !== undefined ? (

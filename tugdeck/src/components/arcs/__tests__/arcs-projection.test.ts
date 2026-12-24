@@ -223,7 +223,7 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
         landedText: "1 of 4 landed",
         landed: 1,
         total: 4,
-        unbriefed: 0,
+        stubs: 0,
         // An arc is running on it, so Drop All has nothing to drop yet.
         drops: null,
       },
@@ -242,16 +242,16 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     expect(projection.empty).toBe(false);
   });
 
-  test("a shelved cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+  test("a shelved cycle's row counts the scoped work, and its stubs beside it", () => {
     const promised = {
       ...GOLDEN_CYCLE,
       shelved: "2026-11-30T09:00:00Z",
       entries: [
         ...GOLDEN_CYCLE.entries,
-        { ...GOLDEN_CYCLE.entries[3]!, n: 9, state: "unbriefed" as const, promise: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } },
+        { ...GOLDEN_CYCLE.entries[3]!, n: 9, state: "stub" as const, stub: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } },
       ],
     };
-    expect(projectArcsCard(withCycles([promised]), NOBODY).shelved[0]!.landedText).toBe("1 of 4 landed, 1 to brief");
+    expect(projectArcsCard(withCycles([promised]), NOBODY).shelved[0]!.landedText).toBe("1 of 4 landed, 1 stub");
   });
 });
 
@@ -291,15 +291,15 @@ describe("projectArcsCard — closed cycles", () => {
     );
   });
 
-  test("a closed cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+  test("a closed cycle's row counts the scoped work, and its stubs beside it", () => {
     const base = closedCycle("0000c001", "Share Turns", 1, "2026-11-20T10:00:00Z");
     const promised: CycleWire = {
       ...base,
-      entries: [...base.entries, { ...base.entries[3]!, n: 9, state: "unbriefed" }],
-      unbriefed: 1,
+      entries: [...base.entries, { ...base.entries[3]!, n: 9, state: "stub" }],
+      stubs: 1,
     };
     const projection = projectArcsCard(withClosed([promised]), NOBODY);
-    expect(projection.completed[0]!.landedText).toBe(`1 of ${GOLDEN_CYCLE.entries.length} landed, 1 to brief`);
+    expect(projection.completed[0]!.landedText).toBe(`1 of ${GOLDEN_CYCLE.entries.length} landed, 1 stub`);
   });
 
   test("both folds are newest closed first", () => {

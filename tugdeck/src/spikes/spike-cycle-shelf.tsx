@@ -34,12 +34,12 @@ import type { SpikeDef } from "./spike-registry";
 
 /** The user's shelved cycles, and one longer than any yet. */
 const SHELVED: readonly FitCycle[] = [
-  { id: "s0000001", project: "buckaroo", name: "Tested investment cases", emblem: "shield", tint: 2, landed: 21, total: 22, unbriefed: 1 },
-  { id: "s0000002", project: "buckaroo", name: "Research bench", emblem: "telescope", tint: 6, landed: 13, total: 20, unbriefed: 5 },
-  { id: "s0000003", project: "liven", name: "Turning flat members", emblem: "hand", tint: 3, landed: 0, total: 2, unbriefed: 0 },
-  { id: "s0000004", project: "liven", name: "Forms on a face", emblem: "mask", tint: null, landed: 1, total: 2, unbriefed: 0 },
-  { id: "s0000005", project: "liven", name: "Hand in depth", emblem: "footprints", tint: 7, landed: 0, total: 1, unbriefed: 0 },
-  { id: "s0000006", project: "liven", name: "Emoji cast", emblem: "popper", tint: 1, landed: 0, total: 16, unbriefed: 0 },
+  { id: "s0000001", project: "buckaroo", name: "Tested investment cases", emblem: "shield", tint: 2, landed: 21, total: 22, stubs: 1 },
+  { id: "s0000002", project: "buckaroo", name: "Research bench", emblem: "telescope", tint: 6, landed: 13, total: 20, stubs: 5 },
+  { id: "s0000003", project: "liven", name: "Turning flat members", emblem: "hand", tint: 3, landed: 0, total: 2, stubs: 0 },
+  { id: "s0000004", project: "liven", name: "Forms on a face", emblem: "mask", tint: null, landed: 1, total: 2, stubs: 0 },
+  { id: "s0000005", project: "liven", name: "Hand in depth", emblem: "footprints", tint: 7, landed: 0, total: 1, stubs: 0 },
+  { id: "s0000006", project: "liven", name: "Emoji cast", emblem: "popper", tint: 1, landed: 0, total: 16, stubs: 0 },
   {
     id: "s0000007",
     project: "example-site",
@@ -48,13 +48,13 @@ const SHELVED: readonly FitCycle[] = [
     tint: 5,
     landed: 104,
     total: 120,
-    unbriefed: 14,
+    stubs: 14,
   },
 ];
 
 /** What Drop All would drop: every entry that has not landed, briefed or not. */
 function notStarted(c: FitCycle): number {
-  return c.total - c.landed + c.unbriefed;
+  return c.total - c.landed + c.stubs;
 }
 
 /** The shelf's live state: what is still on it, and which row is confirming a drop. */

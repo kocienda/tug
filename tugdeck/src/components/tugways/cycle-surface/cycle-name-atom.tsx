@@ -23,7 +23,7 @@
  *
  * **The atom.** Given `atom`, the name is drawn as a cycle's atom in running
  * text: the cycle's emblem, its name, and how many entries have landed out of
- * all of them, as `1/6`, with unbriefed work after it as `+14`. It wears the
+ * all of them, as `1/6`, with its stubs after it as `+14`. It wears the
  * session atom's skin (the 1px outline in the text colour at 30%, the 999px
  * radius, `--tugx-atom-height` and `--tugx-atom-font-size`), and the contract
  * moves to the pill so the whole of it is the place the atom is picked up. A
@@ -57,20 +57,20 @@ export interface CycleAtomFacts {
   tint?: number | null;
   /** How many entries have landed. */
   landed: number;
-  /** How many entries there are, unbriefed ones left out. */
+  /** How many entries there are, stubs left out. */
   total: number;
-  /** How many entries are unbriefed, drawn as `+n` when any are. */
-  unbriefed: number;
+  /** How many entries are stubs, drawn as `+n` when any are. */
+  stubs: number;
 }
 
 /** The atom's count: `1/6`, and `+14` when entries wait for a brief. */
-export function cycleAtomCount(facts: Pick<CycleAtomFacts, "landed" | "total" | "unbriefed">): {
+export function cycleAtomCount(facts: Pick<CycleAtomFacts, "landed" | "total" | "stubs">): {
   landed: string;
-  unbriefed: string | null;
+  stubs: string | null;
 } {
   return {
     landed: `${facts.landed}/${facts.total}`,
-    unbriefed: facts.unbriefed > 0 ? `+${facts.unbriefed}` : null,
+    stubs: facts.stubs > 0 ? `+${facts.stubs}` : null,
   };
 }
 
@@ -181,9 +181,9 @@ export function CycleNameAtom({
           </span>
           <span className="cycle-atom-count" data-slot="cycle-atom-count">
             {count.landed}
-            {count.unbriefed !== null ? (
-              <span className="cycle-atom-unbriefed" data-slot="cycle-atom-unbriefed">
-                {count.unbriefed}
+            {count.stubs !== null ? (
+              <span className="cycle-atom-stubs" data-slot="cycle-atom-stubs">
+                {count.stubs}
               </span>
             ) : null}
           </span>

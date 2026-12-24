@@ -36,7 +36,7 @@ export const CYCLE_DROP_ACTION: ControlAction = "cycle_drop";
 /** The control action that drops all that is left on a cycle. */
 export const CYCLE_DROP_ALL_ACTION: ControlAction = "cycle_drop_all";
 
-/** The control action that stops the session writing an unbriefed entry's brief. */
+/** The control action that stops the session writing a stub's brief. */
 export const CYCLE_STOP_BRIEF_ACTION: ControlAction = "cycle_stop_brief";
 
 /** The control action that shelves a cycle: sets it aside whole. */

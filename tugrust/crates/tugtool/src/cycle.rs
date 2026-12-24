@@ -977,8 +977,8 @@ struct ListRow {
     updated: String,
     landed: usize,
     total: usize,
-    /// How many entries are unbriefed, counted beside `total`.
-    unbriefed: usize,
+    /// How many entries are stubs, counted beside `total`.
+    stubs: usize,
     /// Whether every entry is settled and no sketch pending, moved to
     /// Completed or not.
     finished: bool,
@@ -999,8 +999,8 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
         .map(|record| {
             let view = views.view(record);
             ListRow {
-                total: view.entries.len() - view.unbriefed,
-                unbriefed: view.unbriefed,
+                total: view.entries.len() - view.stubs,
+                stubs: view.stubs,
                 landed: view.landed,
                 finished: view.finished,
                 closed: view.closed,
@@ -1028,7 +1028,7 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
             row.id,
             row.landed,
             row.total,
-            to_brief(row.unbriefed),
+            stub_count(row.stubs),
             row.name
         );
     }
@@ -1152,23 +1152,24 @@ fn state_word(state: EntryState) -> &'static str {
         EntryState::Joined => "joined",
         EntryState::Running => "running",
         EntryState::Dropped => "dropped",
-        EntryState::Unbriefed => "unbriefed",
+        EntryState::Stub => "stub",
         EntryState::Waiting => "waiting",
         EntryState::Ready => "ready",
     }
 }
 
-/// `, <n> to brief` when entries are unbriefed, and nothing otherwise.
-fn to_brief(unbriefed: usize) -> String {
-    match unbriefed {
+/// `, 1 stub` or `, <n> stubs`, and nothing with none.
+fn stub_count(stubs: usize) -> String {
+    match stubs {
         0 => String::new(),
-        n => format!(", {n} to brief"),
+        1 => ", 1 stub".to_string(),
+        n => format!(", {n} stubs"),
     }
 }
 
 /// The plain-text form of `cycle show`.
 ///
-/// The head counts scoped work, `landed/total`, and the unbriefed entries
+/// The head counts scoped work, `landed/total`, and the stubs
 /// beside it rather than in it.
 fn render(view: &CycleView) -> String {
     let mut out = format!(
@@ -1176,8 +1177,8 @@ fn render(view: &CycleView) -> String {
         view.id,
         view.name,
         view.landed,
-        view.entries.len() - view.unbriefed,
-        to_brief(view.unbriefed),
+        view.entries.len() - view.stubs,
+        stub_count(view.stubs),
         if view.closed {
             "  closed"
         } else if view.finished {
@@ -1203,9 +1204,9 @@ fn render(view: &CycleView) -> String {
         ));
     }
     for e in &view.entries {
-        // An unbriefed entry has no brief: it names the brief that promised
+        // A stub has no brief: it names the brief that promised
         // it, and what was promised.
-        let brief = match &e.entry.promise {
+        let brief = match &e.entry.stub {
             Some(p) => format!("promised by {}: {}", p.brief, p.text),
             None => e.entry.brief.clone(),
         };

@@ -157,7 +157,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     s.ok(&["cycle", "add-entry", &run, "--brief", &probe, "--from", "A"]);
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
     s.ok(&["cycle", "attach", &run, "1", "alpha"]);
-    s.ok(&["brief", "promise", &alpha, "the export"]);
+    s.ok(&["brief", "stub", &alpha, "the export"]);
 
     // A recorded brief no entry holds, and an arc no entry carries.
     let gamma_id = s.ok(&["brief", "record", &gamma]);
@@ -210,7 +210,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
             row("entry", &alpha, "running"),
             row("entry", &beta, "waiting"),
             row("entry", &probe, "waiting"),
-            row("unbriefed", "the export", "unbriefed"),
+            row("stub", "the export", "stub"),
             row("brief", &gamma, "open"),
             row("unrecorded", "briefs/loose.md", "unrecorded"),
             row("arc", "solo", "running"),
@@ -277,7 +277,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     );
     assert!(text.contains("unrecorded  briefs/loose.md"), "{text}");
     assert!(
-        text.contains(&format!("{run}/4  unbriefed   the export\n")),
+        text.contains(&format!("{run}/4  stub        the export\n")),
         "{text}"
     );
     assert!(

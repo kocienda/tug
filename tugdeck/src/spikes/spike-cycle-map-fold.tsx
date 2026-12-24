@@ -46,7 +46,7 @@
  * The subject is the Research bench cycle (`a65e30f4`, in the `buckaroo`
  * checkout) as `tugtool cycle show` read it on 2026-12-15, with entry 2
  * drawn running so the pulsing dot is seen at each width, and two entries
- * on the shelf to brief.
+ * on the shelf of stubs.
  */
 
 import "./spike.css";
@@ -75,7 +75,7 @@ const tile = (
   from: string = "A",
 ): CycleMapTile => ({ n, state, waits, from: [from], label });
 
-/** Research bench, as `tugtool cycle show a65e30f4` read on 2026-12-15, with 2 running and two entries to brief. */
+/** Research bench, as `tugtool cycle show a65e30f4` read on 2026-12-15, with 2 running and two stubs. */
 const TILES: readonly CycleMapTile[] = [
   tile(1, "joined", [], "Measure history"),
   tile(2, "running", [1], "Bench measure"),
@@ -97,8 +97,8 @@ const TILES: readonly CycleMapTile[] = [
   tile(18, "waiting", [8, 14], "Ideas connections"),
   tile(23, "joined", [], "Macro series", "B"),
   tile(24, "waiting", [13, 23], "Exposure links", "B"),
-  tile(25, "unbriefed", [], "Sector rotation"),
-  tile(26, "unbriefed", [], "Earnings calendar"),
+  tile(25, "stub", [], "Sector rotation"),
+  tile(26, "stub", [], "Earnings calendar"),
 ];
 
 const SKETCHES: readonly CycleMapSketch[] = [
@@ -106,7 +106,7 @@ const SKETCHES: readonly CycleMapSketch[] = [
   { letter: "B", want: "Macro series", hue: 2, follows: "A" },
 ];
 
-const SHELVES = [{ key: "none", heading: "To brief · 2", members: [25, 26] }];
+const SHELVES = [{ key: "none", heading: "2 stubs", members: [25, 26] }];
 
 const BY_N = new Map(TILES.map((t) => [t.n, t]));
 const HUE_OF = new Map(SKETCHES.map((s) => [s.letter, s.hue]));
@@ -117,7 +117,7 @@ const LINES: readonly { n: number; status: string }[] = [
   { n: 11, status: "Ready" },
   { n: 17, status: "Dropped" },
   { n: 24, status: "Waits on 13, 23" },
-  { n: 25, status: "Needs a brief" },
+  { n: 25, status: "Stub" },
 ];
 
 const noop = (): void => {};

@@ -1267,22 +1267,22 @@ export function isDocumentArcEntry(
 /**
  * The state of a cycle entry, derived from the arc log on the server.
  * `dropped` is an entry whose arc was discarded or that was given up by
- * hand: settled, and never landed. `unbriefed` is an entry a brief promised
+ * hand: settled, and never landed. `stub` is an entry a brief promised
  * and no brief has been written for; it waits on that brief.
  */
 export type CycleEntryState =
   | "joined"
   | "running"
   | "dropped"
-  | "unbriefed"
+  | "stub"
   | "ready"
   | "waiting";
 
 /**
- * What a brief promised for an unbriefed entry: the work, and the brief
+ * What a brief promised for a stub: the work, and the brief
  * that promised it, read on the server because the deck has no filesystem.
  */
-export interface CyclePromiseWire {
+export interface CycleStubWire {
   /** The promised work, in the promising brief's words. */
   text: string;
   /** The promising brief's path, relative to the project. */
@@ -1354,8 +1354,8 @@ export interface CycleEntryWire {
   from?: string[];
   /** Free text, for a gate that is not an entry. */
   note?: string;
-  /** What a brief promised, present exactly on an unbriefed entry. */
-  promise?: CyclePromiseWire;
+  /** What a brief promised, present exactly on a stub. */
+  stub?: CycleStubWire;
   /** The group a person gave the entry, a short label. */
   group?: string;
   added: string;
@@ -1553,10 +1553,10 @@ export interface CycleWire {
   landed: number;
   /** How many listed entries have joined: the run's progress. */
   run_landed?: number;
-  /** How many listed entries there are that were neither dropped nor unbriefed. */
+  /** How many listed entries there are that were neither dropped nor stubs. */
   run_total?: number;
-  /** How many entries are unbriefed, counted beside the scoped work. */
-  unbriefed?: number;
+  /** How many entries are stubs, counted beside the scoped work. */
+  stubs?: number;
   /**
    * The cycle is finished and waits for the user's move to Completed: every
    * entry settled, something landed, and not yet moved. Only ever on an open
@@ -1581,7 +1581,7 @@ const CYCLE_ENTRY_STATES: ReadonlySet<string> = new Set([
   "joined",
   "running",
   "dropped",
-  "unbriefed",
+  "stub",
   "ready",
   "waiting",
 ]);
@@ -1623,12 +1623,12 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
     value.waits.every((w) => typeof w === "number") &&
     isOptionalStringArray(value.from) &&
     isOptionalString(value.note) &&
-    (value.promise === undefined ||
-      (isRecord(value.promise) &&
-        typeof value.promise.text === "string" &&
-        typeof value.promise.brief === "string" &&
-        isOptionalString(value.promise.brief_path) &&
-        isOptionalString(value.promise.brief_title))) &&
+    (value.stub === undefined ||
+      (isRecord(value.stub) &&
+        typeof value.stub.text === "string" &&
+        typeof value.stub.brief === "string" &&
+        isOptionalString(value.stub.brief_path) &&
+        isOptionalString(value.stub.brief_title))) &&
     isOptionalString(value.group) &&
     typeof value.added === "string" &&
     typeof value.state === "string" &&
@@ -1792,7 +1792,7 @@ export function isCycleWire(value: unknown): value is CycleWire {
     typeof value.landed === "number" &&
     (value.run_landed === undefined || typeof value.run_landed === "number") &&
     (value.run_total === undefined || typeof value.run_total === "number") &&
-    (value.unbriefed === undefined || typeof value.unbriefed === "number") &&
+    (value.stubs === undefined || typeof value.stubs === "number") &&
     isOptionalString(value.shelved) &&
     (value.acts === undefined ||
       (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&

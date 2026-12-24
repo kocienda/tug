@@ -1442,13 +1442,13 @@ pub struct CycleWire {
     #[serde(default)]
     pub run_landed: u32,
     /// How many listed entries there are that were neither dropped nor
-    /// unbriefed: the scoped work, which a promise nobody has briefed does
+    /// stubs: the scoped work, which a stub does
     /// not count toward.
     #[serde(default)]
     pub run_total: u32,
-    /// How many entries are unbriefed, counted beside the scoped work.
+    /// How many entries are stubs, counted beside the scoped work.
     #[serde(default)]
-    pub unbriefed: u32,
+    pub stubs: u32,
     /// Whether the cycle is finished and waiting for the user's move to
     /// Completed: every entry settled, something landed, and not yet moved.
     /// Carried only on an open cycle, so a surface can draw the band that
@@ -1632,17 +1632,17 @@ pub struct CycleEntryWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// What a brief promised for this entry, while no brief is written for
-    /// it; present exactly on an unbriefed entry.
+    /// it; present exactly on a stub.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub promise: Option<CyclePromiseWire>,
+    pub stub: Option<CycleStubWire>,
     /// The group a person gave the entry, a short label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
     pub added: String,
-    /// `joined` | `running` | `dropped` | `unbriefed` | `ready` | `waiting`,
+    /// `joined` | `running` | `dropped` | `stub` | `ready` | `waiting`,
     /// derived from the arc log in the same pass that composes the arc rows
     /// beside it. `dropped` is an entry whose arc was discarded or that was
-    /// given up by hand; `unbriefed` is an entry a brief promised and no
+    /// given up by hand; `stub` is an entry a brief promised and no
     /// brief has been written for.
     pub state: String,
     /// The commit the linked arc joined as, in the arc log's short
@@ -1679,10 +1679,10 @@ fn listed_by_default() -> bool {
     true
 }
 
-/// The promise an unbriefed entry carries: what the work is, and the brief
+/// What a stub holds: what the work is, and the brief
 /// that promised it, read on the server because the deck has no filesystem.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct CyclePromiseWire {
+pub struct CycleStubWire {
     /// The promised work, in the promising brief's words.
     pub text: String,
     /// The promising brief's path, relative to the project.

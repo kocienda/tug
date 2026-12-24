@@ -111,12 +111,17 @@ pub struct CycleEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adopted_from: Option<String>,
     /// The work a brief promised and no brief of its own carries yet. An
-    /// entry holding a promise is unbriefed: it has no brief, holds its cycle
-    /// open, never reads ready, and becomes an ordinary entry when a brief is
-    /// recorded for it. A record written under the earlier name `owed` is
-    /// read as this field and written back under its own.
-    #[serde(default, alias = "owed", skip_serializing_if = "Option::is_none")]
-    pub promise: Option<Promise>,
+    /// entry holding one is a stub: it has no brief, holds its cycle open,
+    /// never reads ready, and becomes an ordinary entry when a brief is
+    /// recorded for it. A record written under an earlier name is read as
+    /// this field and written back under its own.
+    #[serde(
+        default,
+        alias = "promise",
+        alias = "owed",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stub: Option<Stub>,
     /// A short label that sorts the entry among its neighbours, such as the
     /// stage of a roadmap it belongs to. Stored because nobody can derive it;
     /// bounded by [`group_label`]. A filled entry keeps it as history.
@@ -132,10 +137,10 @@ pub struct CycleEntry {
     pub extra: Extra,
 }
 
-/// What an unbriefed entry holds in place of a brief: the brief that
-/// promised it, and the work in a few words.
+/// What a stub holds in place of a brief: the brief that promised it, and
+/// the work in a few words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Promise {
+pub struct Stub {
     /// The promising brief's path: a display cache, as an entry's is.
     pub brief: String,
     /// The promising brief's record id.
@@ -145,7 +150,7 @@ pub struct Promise {
     #[serde(alias = "piece")]
     pub text: String,
     /// The session writing this entry's brief, once `/brief <cycle>/<n>`
-    /// took it up ([`take_promise`]). It goes with the promise when the
+    /// took it up ([`take_stub`]). It goes with the stub when the
     /// brief is recorded, and a reader shows it only while that session is
     /// live, so a session closed mid-brief leaves the entry to be taken
     /// again.
@@ -153,7 +158,7 @@ pub struct Promise {
     pub taken: Option<Taken>,
 }
 
-/// Who took up an unbriefed entry, and when.
+/// Who took up a stub, and when.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Taken {
     /// The session writing the brief: its full uuid.
@@ -185,7 +190,7 @@ impl Default for CycleEntry {
             dropped: None,
             listed_as: None,
             adopted_from: None,
-            promise: None,
+            stub: None,
             group: None,
             waits_on: Vec::new(),
             extra: Extra::new(),
@@ -840,7 +845,7 @@ pub(crate) fn add_entry_held(
         dropped: None,
         listed_as: None,
         adopted_from: None,
-        promise: None,
+        stub: None,
         group: None,
         waits_on: Vec::new(),
     });
@@ -1716,8 +1721,8 @@ pub struct PlaceBrief<'a> {
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
     pub note: Option<&'a str>,
-    /// The unbriefed entry, by number, this brief is written for: the entry
-    /// takes the brief and becomes an ordinary one ([`promise`]).
+    /// The stub, by entry number, this brief is written for: the entry
+    /// takes the brief and becomes an ordinary one ([`add_stubs`]).
     pub entry: Option<u32>,
     pub by: &'a By,
 }
@@ -2175,16 +2180,16 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
                 "cycle {cycle_id} has no entry {n}"
             )));
         };
-        let Some(promise) = e
-            .promise
+        let Some(stub) = e
+            .stub
             .clone()
             .filter(|_| e.dropped.is_none() && e.arc.is_none())
         else {
             return Err(ArcError::Refused(format!(
-                "entry {n} of cycle {cycle_id} is not unbriefed"
+                "entry {n} of cycle {cycle_id} is not a stub"
             )));
         };
-        if promise.brief_id == brief.id {
+        if stub.brief_id == brief.id {
             return Err(ArcError::Refused(format!(
                 "brief {} promised entry {n}; the entry's brief is a brief of its own",
                 brief.path
@@ -2192,8 +2197,8 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         }
         e.brief = brief.path.clone();
         e.brief_id = brief.id.clone();
-        e.label = e.label.take().or(Some(promise.text));
-        e.promise = None;
+        e.label = e.label.take().or(Some(stub.text));
+        e.stub = None;
         // A sketch this placement named comes into the entry, or it would
         // stay pending and hold the cycle open with nothing to come from it.
         if let Some(letter) = &letter {
@@ -2322,19 +2327,19 @@ pub fn group_label(group: &str) -> Result<String, ArcError> {
 }
 
 /// Record the work brief `brief` (a path or a record id) promised and no
-/// brief of its own carries yet, each as an unbriefed entry on the cycle
+/// brief of its own carries yet, each as a stub on the cycle
 /// that holds the brief: `cycle` when given, else the most recently changed
 /// one with an entry or a sketch holding it. `group`, when given, is set on
 /// every entry the call names ([`group_label`]).
 ///
-/// An unbriefed entry comes from the letters the brief came from, has no
+/// A stub comes from the letters the brief came from, has no
 /// brief, waits on nothing, and is listed work. Work the brief already
 /// promised on the cycle, and not dropped, is that entry again, so saying it
 /// twice writes nothing beyond a group it did not have. Refused for empty
 /// text, a brief with no record, and a brief no cycle holds. Nothing reads a
 /// brief's Exit to guess what it promised, or how to group it: this is the
 /// user's or a session's statement.
-pub fn promise(
+pub fn add_stubs(
     paths: &Paths,
     repo: &Path,
     brief: &str,
@@ -2401,7 +2406,7 @@ pub fn promise(
     for text in texts {
         let already = cycle.entries.iter_mut().find(|e| {
             e.dropped.is_none()
-                && e.promise
+                && e.stub
                     .as_ref()
                     .is_some_and(|p| p.brief_id == record.id && p.text == text)
         });
@@ -2419,7 +2424,7 @@ pub fn promise(
             n,
             from: from.clone(),
             added: now_iso8601(),
-            promise: Some(Promise {
+            stub: Some(Stub {
                 brief: record.path.clone(),
                 brief_id: record.id.clone(),
                 text,
@@ -2479,7 +2484,7 @@ pub fn set_group(
     Ok(moved)
 }
 
-/// What [`take_promise`] did: the entry it marked and the work it holds.
+/// What [`take_stub`] did: the entry it marked and the work it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TakenUp {
     /// The cycle's id.
@@ -2504,15 +2509,15 @@ pub struct TakenUp {
     pub from_session: Option<String>,
 }
 
-/// Mark unbriefed entry `n` of cycle `cycle` as taken up by `session`, the
+/// Mark stub `n` of cycle `cycle` as taken up by `session`, the
 /// one writing its brief, so a surface can say it is being briefed rather
 /// than offer to brief it again. Taking it up again, from this session or
 /// another, moves the mark: the latest session to take it up is the one
 /// writing it. Refused when the cycle has no entry `n`, when the entry is
-/// not unbriefed (it has a brief, an arc, or was dropped), and for an empty
-/// session. The mark goes with the promise when `brief record --entry`
+/// not a stub (it has a brief, an arc, or was dropped), and for an empty
+/// session. The mark goes with the stub when `brief record --entry`
 /// fills the entry.
-pub fn take_promise(
+pub fn take_stub(
     paths: &Paths,
     repo: &Path,
     cycle: &str,
@@ -2540,15 +2545,15 @@ pub fn take_promise(
     }
     if entry.arc.is_some() {
         return Err(ArcError::Refused(format!(
-            "entry {n} of cycle {cycle_id} has an arc, so it is not unbriefed"
+            "entry {n} of cycle {cycle_id} has an arc, so it is not a stub"
         )));
     }
-    let Some(promise) = entry.promise.as_mut() else {
+    let Some(stub) = entry.stub.as_mut() else {
         return Err(ArcError::Refused(format!(
-            "entry {n} of cycle {cycle_id} has a brief, so it is not unbriefed"
+            "entry {n} of cycle {cycle_id} has a brief, so it is not a stub"
         )));
     };
-    let from_session = promise
+    let from_session = stub
         .taken
         .as_ref()
         .map(|t| t.session.clone())
@@ -2557,16 +2562,16 @@ pub fn take_promise(
         cycle: cycle_id.clone(),
         name: record.name.clone(),
         n,
-        text: promise.text.clone(),
-        promised_by: promise.brief.clone(),
-        promised_by_id: promise.brief_id.clone(),
+        text: stub.text.clone(),
+        promised_by: stub.brief.clone(),
+        promised_by_id: stub.brief_id.clone(),
         group: entry.group.clone(),
         session: session.to_string(),
         from_session,
     };
-    let unchanged = promise.taken.as_ref().is_some_and(|t| t.session == session);
+    let unchanged = stub.taken.as_ref().is_some_and(|t| t.session == session);
     if !unchanged {
-        promise.taken = Some(Taken {
+        stub.taken = Some(Taken {
             session: session.to_string(),
             at: now_iso8601(),
         });
@@ -2575,9 +2580,9 @@ pub fn take_promise(
     Ok(up)
 }
 
-/// The session that took up unbriefed entry `n` of cycle `cycle`, live or
+/// The session that took up stub `n` of cycle `cycle`, live or
 /// not, or none when nobody has it. Refused when the cycle has no entry `n`.
-pub fn promise_taken_by(
+pub fn stub_taken_by(
     paths: &Paths,
     repo: &Path,
     cycle: &str,
@@ -2591,18 +2596,18 @@ pub fn promise_taken_by(
         )));
     };
     Ok(entry
-        .promise
+        .stub
         .as_ref()
         .and_then(|p| p.taken.as_ref())
         .map(|t| t.session.clone()))
 }
 
-/// Take `session`'s mark off unbriefed entry `n` of cycle `cycle`, the other
-/// half of [`take_promise`]: the entry is offered to be briefed or dropped
+/// Take `session`'s mark off stub `n` of cycle `cycle`, the other
+/// half of [`take_stub`]: the entry is offered to be briefed or dropped
 /// again. True when the mark was there. Nothing is written when it was not:
 /// another session may have taken the entry up since, or its brief may have
 /// been recorded. Refused when the cycle has no entry `n`.
-pub fn release_promise(
+pub fn release_stub(
     paths: &Paths,
     repo: &Path,
     cycle: &str,
@@ -2617,14 +2622,14 @@ pub fn release_promise(
             "cycle {cycle_id} has no entry {n}"
         )));
     };
-    let Some(promise) = entry
-        .promise
+    let Some(stub) = entry
+        .stub
         .as_mut()
         .filter(|p| p.taken.as_ref().is_some_and(|t| t.session == session))
     else {
         return Ok(false);
     };
-    promise.taken = None;
+    stub.taken = None;
     save(&mut record)?;
     Ok(true)
 }
@@ -3268,7 +3273,7 @@ fn completion(record: &CycleRecord, closed: bool, changed: bool) -> Completion {
 }
 
 /// Why a cycle whose entries read `states` is not finished, as a refusal
-/// ends: what is still running, waiting, unbriefed or pending.
+/// ends: what is still running, waiting, a stub or pending.
 fn unfinished(record: &CycleRecord, states: &[(u32, EntryState)]) -> String {
     let running = running_arcs(record, states);
     if !running.is_empty() {
@@ -3277,7 +3282,10 @@ fn unfinished(record: &CycleRecord, states: &[(u32, EntryState)]) -> String {
     let open: Vec<String> = states
         .iter()
         .filter(|(_, state)| !state.is_settled())
-        .map(|(n, state)| format!("entry {n} is {}", state.as_str()))
+        .map(|(n, state)| match state {
+            EntryState::Stub => format!("entry {n} is a stub"),
+            _ => format!("entry {n} is {}", state.as_str()),
+        })
         .collect();
     let pending = pending_sketches(record);
     let mut why = open;
@@ -3371,13 +3379,13 @@ pub struct ChainBreak {
 /// The links `record` breaks by itself: an entry with no brief, an entry
 /// that names no sketch, an entry whose brief has no record, a letter that
 /// names no sketch on the cycle, and a sketch after the first that follows
-/// nothing and was never confirmed as a want of its own. An unbriefed entry
+/// nothing and was never confirmed as a want of its own. A stub
 /// has no brief by design and is not a break.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
-        // An unbriefed entry has no brief yet, by design.
-        if e.promise.is_none() {
+        // A stub has no brief yet, by design.
+        if e.stub.is_none() {
             if e.brief.trim().is_empty() {
                 problems.push(format!("entry {} has no brief", e.n));
             } else if e.brief_id.is_empty() {
@@ -3589,10 +3597,10 @@ pub enum EntryState {
     /// The linked arc's generation was discarded, or the entry was dropped
     /// by hand and no arc carries it.
     Dropped,
-    /// None of those, and the entry holds a promise in place of a brief: work
+    /// None of those, and the entry is a stub, with no brief yet: work
     /// a brief promised that no brief of its own carries yet. Never ready and
     /// never settled; any waits it names apply once it has a brief.
-    Unbriefed,
+    Stub,
     /// None of those, the entry has a brief, and some wait is not met.
     Waiting,
     /// None of those, the entry has a brief, and every wait is met.
@@ -3606,7 +3614,7 @@ impl EntryState {
             EntryState::Joined => "joined",
             EntryState::Running => "running",
             EntryState::Dropped => "dropped",
-            EntryState::Unbriefed => "unbriefed",
+            EntryState::Stub => "stub",
             EntryState::Waiting => "waiting",
             EntryState::Ready => "ready",
         }
@@ -3819,8 +3827,8 @@ fn link_reading<'a, L: ArcLogLines + ?Sized>(
 /// joined is joined, one whose arc is open is running, one whose arc was
 /// discarded or that was dropped by hand is dropped, and any other is
 /// waiting while some entry it waits on is not joined and ready once all
-/// are. A dropped entry satisfies no wait. An entry holding a promise is
-/// unbriefed until a brief is recorded for it, so it never reads ready. It
+/// are. A dropped entry satisfies no wait. An entry with no brief yet
+/// is a stub until one is recorded for it, so it never reads ready. It
 /// reads nothing outside the cycle, so an entry waiting on a record reads
 /// waiting: [`entry_states_with`] reads those.
 pub fn entry_states<L: ArcLogLines + ?Sized>(
@@ -3885,8 +3893,8 @@ pub fn entry_states_with<L: ArcLogLines + ?Sized>(
                     Some(SpikeState::Dropped) => EntryState::Dropped,
                     _ => EntryState::Waiting,
                 },
-                // An unbriefed entry has no brief to run, whatever it waits on.
-                LinkStatus::NotStarted if e.promise.is_some() => EntryState::Unbriefed,
+                // A stub has no brief to run, whatever it waits on.
+                LinkStatus::NotStarted if e.stub.is_some() => EntryState::Stub,
                 LinkStatus::NotStarted
                     if e.waits.iter().all(|w| joined.contains(w))
                         && e.waits_on.iter().all(|w| outside.met.contains(w)) =>
@@ -3914,7 +3922,7 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 
 /// Whether a cycle whose entries read `states` is finished: it has at least
 /// one entry, every entry is settled ([`EntryState::is_settled`]), and no
-/// sketch is pending ([`pending_sketches`]). An unbriefed entry is never
+/// sketch is pending ([`pending_sketches`]). A stub is never
 /// settled until it is dropped or its arc lands, so it holds the cycle open
 /// as a pending sketch does.
 ///
@@ -4068,11 +4076,11 @@ pub struct CycleView {
     /// entry nobody listed does not count toward.
     pub run_landed: usize,
     /// How many listed entries there are that were not dropped and are not
-    /// unbriefed: the scoped work the run is measured against.
+    /// stubs: the scoped work the run is measured against.
     pub run_total: usize,
-    /// How many entries are unbriefed: work promised and not yet scoped,
+    /// How many entries are stubs: work promised and not yet scoped,
     /// counted beside the run rather than in it.
-    pub unbriefed: usize,
+    pub stubs: usize,
     /// Whether the cycle's work is finished ([`cycle_finished`]): every entry
     /// settled and no sketch pending, whether or not it has been moved.
     pub finished: bool,
@@ -4192,12 +4200,12 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
         run_total: entries
             .iter()
             .filter(|e| {
-                e.entry.listed && !matches!(e.state, EntryState::Dropped | EntryState::Unbriefed)
+                e.entry.listed && !matches!(e.state, EntryState::Dropped | EntryState::Stub)
             })
             .count(),
-        unbriefed: entries
+        stubs: entries
             .iter()
-            .filter(|e| e.state == EntryState::Unbriefed)
+            .filter(|e| e.state == EntryState::Stub)
             .count(),
         finished,
         closed,
@@ -7568,12 +7576,12 @@ mod tests {
     }
 
     #[test]
-    fn taking_up_an_unbriefed_entry_marks_its_session_and_refuses_anything_else() {
+    fn taking_up_a_stub_marks_its_session_and_refuses_anything_else() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
         add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
         let pieces = vec!["piece two".to_string()];
-        promise(
+        add_stubs(
             &paths,
             &repo,
             "briefs/frames.md",
@@ -7583,7 +7591,7 @@ mod tests {
         )
         .unwrap();
 
-        let up = take_promise(&paths, &repo, &id, 2, "s-one").unwrap();
+        let up = take_stub(&paths, &repo, &id, 2, "s-one").unwrap();
         assert_eq!(
             (up.n, up.text.as_str(), up.group.as_deref()),
             (2, "piece two", Some("Later"))
@@ -7594,7 +7602,7 @@ mod tests {
                 .unwrap()
                 .entry(n)
                 .unwrap()
-                .promise
+                .stub
                 .clone()
                 .unwrap()
                 .taken
@@ -7604,35 +7612,35 @@ mod tests {
         // Again from the same session: nothing moves. From another: the mark
         // moves to it, and says whose it was.
         assert_eq!(
-            take_promise(&paths, &repo, &id, 2, "s-one")
+            take_stub(&paths, &repo, &id, 2, "s-one")
                 .unwrap()
                 .from_session,
             None
         );
-        let moved = take_promise(&paths, &repo, &id, 2, "s-two").unwrap();
+        let moved = take_stub(&paths, &repo, &id, 2, "s-two").unwrap();
         assert_eq!(moved.from_session.as_deref(), Some("s-one"));
         assert_eq!(taken(2).unwrap().session, "s-two");
 
         // Released only by the session that has it, and then nobody's.
-        let held = |n| promise_taken_by(&paths, &repo, &id, n);
+        let held = |n| stub_taken_by(&paths, &repo, &id, n);
         assert_eq!(held(2).unwrap().as_deref(), Some("s-two"));
-        assert!(!release_promise(&paths, &repo, &id, 2, "s-one").unwrap());
+        assert!(!release_stub(&paths, &repo, &id, 2, "s-one").unwrap());
         assert_eq!(held(2).unwrap().as_deref(), Some("s-two"));
-        assert!(release_promise(&paths, &repo, &id, 2, "s-two").unwrap());
+        assert!(release_stub(&paths, &repo, &id, 2, "s-two").unwrap());
         assert_eq!(held(2).unwrap(), None);
-        assert!(!release_promise(&paths, &repo, &id, 2, "s-two").unwrap());
+        assert!(!release_stub(&paths, &repo, &id, 2, "s-two").unwrap());
         assert_eq!(held(1).unwrap(), None, "an entry with a brief is nobody's");
         assert!(held(9).is_err());
-        assert!(release_promise(&paths, &repo, &id, 9, "s-two").is_err());
+        assert!(release_stub(&paths, &repo, &id, 9, "s-two").is_err());
 
         // An entry with a brief, one that is missing, and an empty session are refused.
-        assert!(take_promise(&paths, &repo, &id, 1, "s-one").is_err());
-        assert!(take_promise(&paths, &repo, &id, 9, "s-one").is_err());
-        assert!(take_promise(&paths, &repo, &id, 2, "  ").is_err());
+        assert!(take_stub(&paths, &repo, &id, 1, "s-one").is_err());
+        assert!(take_stub(&paths, &repo, &id, 9, "s-one").is_err());
+        assert!(take_stub(&paths, &repo, &id, 2, "  ").is_err());
     }
 
     #[test]
-    fn an_unbriefed_entry_holds_its_cycle_open_until_a_brief_fills_it_or_it_drops() {
+    fn a_stub_holds_its_cycle_open_until_a_brief_fills_it_or_it_drops() {
         use crate::brief::{Outcome as Settled, standings};
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
@@ -7661,11 +7669,11 @@ mod tests {
         assert_eq!(read().3, Settled::Done);
 
         let pieces = vec!["piece five".to_string(), " piece six ".to_string()];
-        let placed = promise(&paths, &repo, "briefs/frames.md", &pieces, None, None).unwrap();
+        let placed = add_stubs(&paths, &repo, "briefs/frames.md", &pieces, None, None).unwrap();
         let ns: Vec<_> = placed.iter().map(|p| (p.n, p.outcome)).collect();
         assert_eq!(ns, [(Some(2), Outcome::Added), (Some(3), Outcome::Added)]);
         let (record, states, closed, standing) = read();
-        let promised = record.entry(3).unwrap().promise.clone().unwrap();
+        let promised = record.entry(3).unwrap().stub.clone().unwrap();
         assert_eq!(promised.text, "piece six");
         assert_eq!(promised.brief_id, promising.id);
         assert!(
@@ -7673,8 +7681,8 @@ mod tests {
             "no brief of its own"
         );
         assert_eq!(record.entry(3).unwrap().from, ["A"]);
-        assert_eq!(states[1].1, EntryState::Unbriefed, "never ready");
-        assert!(!closed, "an unbriefed entry holds the cycle open");
+        assert_eq!(states[1].1, EntryState::Stub, "never ready");
+        assert!(!closed, "a stub holds the cycle open");
         assert_eq!(standing, Settled::Open, "the brief promised work");
         assert!(
             chain_breaks(&record).is_empty(),
@@ -7683,11 +7691,11 @@ mod tests {
         );
 
         // Said again, the piece is the same entry.
-        let again = promise(&paths, &repo, &promising.id, &pieces[..1], None, None).unwrap();
+        let again = add_stubs(&paths, &repo, &promising.id, &pieces[..1], None, None).unwrap();
         assert_eq!((again[0].n, again[0].outcome), (Some(2), Outcome::Already));
         assert_eq!(load(&paths, &repo, &id).unwrap().entries.len(), 3);
-        assert!(promise(&paths, &repo, "briefs/frames.md", &[" ".into()], None, None).is_err());
-        assert!(promise(&paths, &repo, "briefs/nowhere.md", &pieces, None, None).is_err());
+        assert!(add_stubs(&paths, &repo, "briefs/frames.md", &[" ".into()], None, None).is_err());
+        assert!(add_stubs(&paths, &repo, "briefs/nowhere.md", &pieces, None, None).is_err());
 
         // A brief written for piece five fills its entry.
         fs::create_dir_all(repo.join("briefs")).unwrap();
@@ -7713,14 +7721,11 @@ mod tests {
         };
         let filled = fill("briefs/five.md", 2).unwrap();
         assert_eq!((filled.n, filled.outcome), (Some(2), Outcome::Filled));
-        assert!(
-            fill("briefs/five.md", 1).is_err(),
-            "entry 1 is not unbriefed"
-        );
+        assert!(fill("briefs/five.md", 1).is_err(), "entry 1 is not a stub");
         let (record, states, closed, _) = read();
         let five = record.entry(2).unwrap();
         assert_eq!(five.brief, "briefs/five.md");
-        assert!(five.promise.is_none());
+        assert!(five.stub.is_none());
         assert_eq!(five.label.as_deref(), Some("piece five"));
         assert_eq!(states[1].1, EntryState::Ready, "an ordinary entry now");
         assert!(!closed);
@@ -7730,16 +7735,16 @@ mod tests {
         drop_item(&paths, &repo, &id, "3").unwrap();
         drop_item(&paths, &repo, &id, "2").unwrap();
         let (_, _, closed, standing) = read();
-        assert!(closed, "nothing unbriefed and nothing pending");
+        assert!(closed, "no stubs and nothing pending");
         assert_eq!(standing, Settled::Done);
     }
 
     #[test]
-    fn a_brief_filling_an_unbriefed_entry_brings_the_sketch_it_names_into_the_entry() {
+    fn a_brief_filling_a_stub_brings_the_sketch_it_names_into_the_entry() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
         add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
-        promise(
+        add_stubs(
             &paths,
             &repo,
             "briefs/frames.md",
@@ -7786,31 +7791,69 @@ mod tests {
     }
 
     #[test]
-    fn a_record_written_with_owed_is_read_as_a_promise_and_written_back_under_its_own_name() {
-        let old = r#"{"n": 4, "brief": "", "added": "2026-12-01T00:00:00Z",
-            "from": ["A"],
-            "owed": {"brief": "briefs/road.md", "brief_id": "0123abcd", "piece": "rename stage one"}}"#;
-        let e: CycleEntry = serde_json::from_str(old).unwrap();
-        let p = e.promise.clone().unwrap();
-        assert_eq!(
-            (p.brief.as_str(), p.brief_id.as_str(), p.text.as_str()),
-            ("briefs/road.md", "0123abcd", "rename stage one")
-        );
-        assert!(e.extra.is_empty(), "nothing is kept aside: {:?}", e.extra);
-        let written = serde_json::to_value(&e).unwrap();
-        assert_eq!(written["promise"]["text"], "rename stage one");
-        assert!(written.get("owed").is_none());
-        assert!(written["promise"].get("piece").is_none());
-        assert!(written.get("group").is_none(), "no group, none written");
+    fn a_stub_recorded_under_either_earlier_name_is_kept_whole_and_written_back_as_a_stub() {
+        for (field, text) in [("owed", "piece"), ("promise", "text")] {
+            let (_t, repo, paths) = scratch();
+            let id = sketched(&paths, &repo, "Road");
+            add_entry(&paths, &repo, &id, entry("briefs/road.md", &[])).unwrap();
+            add_stubs(
+                &paths,
+                &repo,
+                "briefs/road.md",
+                &["rename stage one".into()],
+                None,
+                Some("rename stages"),
+            )
+            .unwrap();
+            take_stub(&paths, &repo, &id, 2, "s-one").unwrap();
+
+            // Put the file as the earlier binary left it.
+            let file = cycle_root(&paths, &repo).join(&id).join(CYCLE_JSON);
+            let read = || -> serde_json::Value {
+                serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap()
+            };
+            let mut old = read();
+            let e = old["entries"][1].as_object_mut().unwrap();
+            e.insert("waits".into(), serde_json::json!([1]));
+            let mut held = e.remove("stub").unwrap();
+            let words = held.as_object_mut().unwrap().remove("text").unwrap();
+            held[text] = words;
+            e.insert(field.into(), held);
+            fs::write(&file, old.to_string()).unwrap();
+
+            let _held = hold_cycle(&paths, &repo, &id).unwrap();
+            let mut record = load(&paths, &repo, &id).unwrap();
+            let before = record.entry(2).unwrap().clone();
+            assert!(before.extra.is_empty(), "{field}: {:?}", before.extra);
+            save(&mut record).unwrap();
+            let after = load(&paths, &repo, &id).unwrap().entry(2).unwrap().clone();
+            assert_eq!(before, after, "{field}: a write changes nothing");
+
+            let stub = after.stub.unwrap();
+            assert_eq!(
+                (after.n, stub.brief.as_str(), stub.text.as_str()),
+                (2, "briefs/road.md", "rename stage one"),
+                "{field}"
+            );
+            assert_eq!(stub.brief_id, record.entry(1).unwrap().brief_id);
+            assert_eq!(stub.taken.unwrap().session, "s-one", "{field}");
+            assert_eq!(after.group.as_deref(), Some("rename stages"), "{field}");
+            assert_eq!(after.waits, [1], "{field}");
+
+            let written = &read()["entries"][1];
+            assert_eq!(written["stub"]["text"], "rename stage one");
+            assert!(written.get(field).is_none(), "{field} is not written back");
+            assert!(written["stub"].get("piece").is_none());
+        }
     }
 
     #[test]
-    fn an_unbriefed_entry_with_waits_reads_unbriefed_and_is_counted_beside_the_run() {
+    fn a_stub_with_waits_reads_stub_and_is_counted_beside_the_run() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Road");
         add_entry(&paths, &repo, &id, entry("briefs/road.md", &[])).unwrap();
         add_entry(&paths, &repo, &id, entry("briefs/two.md", &[])).unwrap();
-        promise(
+        add_stubs(
             &paths,
             &repo,
             "briefs/road.md",
@@ -7819,7 +7862,7 @@ mod tests {
             Some("  rename stages "),
         )
         .unwrap();
-        // An unbriefed entry that names a wait is still unbriefed.
+        // A stub that names a wait is still a stub.
         {
             let _held = hold_cycle(&paths, &repo, &id).unwrap();
             let mut record = load(&paths, &repo, &id).unwrap();
@@ -7850,21 +7893,18 @@ mod tests {
             [
                 EntryState::Joined,
                 EntryState::Ready,
-                EntryState::Unbriefed,
-                EntryState::Unbriefed
+                EntryState::Stub,
+                EntryState::Stub
             ]
         );
-        assert_eq!(EntryState::Unbriefed.as_str(), "unbriefed");
-        assert!(!EntryState::Unbriefed.is_settled());
+        assert_eq!(EntryState::Stub.as_str(), "stub");
+        assert!(!EntryState::Stub.is_settled());
         assert_eq!(
-            (view.landed, view.run_landed, view.run_total, view.unbriefed),
+            (view.landed, view.run_landed, view.run_total, view.stubs),
             (1, 1, 2, 2),
-            "scoped work is two entries, with two more to brief"
+            "scoped work is two entries, with two stubs beside them"
         );
-        assert!(
-            !view.closed,
-            "an unbriefed entry still holds the cycle open"
-        );
+        assert!(!view.closed, "a stub still holds the cycle open");
     }
 
     #[test]
@@ -7872,7 +7912,7 @@ mod tests {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Road");
         add_entry(&paths, &repo, &id, entry("briefs/road.md", &[])).unwrap();
-        promise(
+        add_stubs(
             &paths,
             &repo,
             "briefs/road.md",
@@ -7906,8 +7946,8 @@ mod tests {
             [1]
         );
 
-        // Restating the promise with a group sets it on the entry it names.
-        let again = promise(
+        // Restating the stub with a group sets it on the entry it names.
+        let again = add_stubs(
             &paths,
             &repo,
             "briefs/road.md",
@@ -7927,7 +7967,7 @@ mod tests {
                 "{bad:?}"
             );
             assert!(
-                promise(
+                add_stubs(
                     &paths,
                     &repo,
                     "briefs/road.md",

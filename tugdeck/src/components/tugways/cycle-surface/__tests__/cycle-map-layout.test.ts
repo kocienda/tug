@@ -876,7 +876,7 @@ describe("cycle-map-layout — the fold", () => {
     }
   });
 
-  /** Research bench (`a65e30f4`) as recorded on 2026-12-15, less its unbriefed entries. */
+  /** Research bench (`a65e30f4`) as recorded on 2026-12-15, less its stubs. */
   const bench: CycleMapSource[] = [
     [1, []], [2, [1]], [3, [2]], [4, []], [5, [3, 4]], [6, [3, 4]], [7, [3, 4]], [8, [3, 4]], [9, []], [10, []],
     [11, []], [12, []], [13, []], [14, [13]], [15, [8, 10]], [16, [8, 9]], [17, [8, 11, 12]], [18, [8, 14]],
@@ -1091,7 +1091,7 @@ describe("cycle-map-layout — the fold", () => {
   /**
    * Native drawing layer (`d26e2d9d`) as recorded when the map's fold was
    * measured: seven sketches, six of which follow another, and eleven briefed
-   * entries, its unbriefed ones left out.
+   * entries, its stubs left out.
    */
   const NATIVE: CycleMapSource[] = (
     [

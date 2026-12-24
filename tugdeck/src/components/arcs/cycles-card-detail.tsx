@@ -173,7 +173,7 @@ function EntryBody({
     <div className="cycles-card-mark" data-slot="cycles-card-mark" data-state={entry.state}>
       <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
         {cycleEntryStanding(entry)}
-        {entry.promise?.takenBy !== undefined ? <CycleSessionChip session={entry.promise.takenBy} /> : null}
+        {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
       </div>
       <CycleArcVerbs entry={entry} read={read} />
       {refusal !== null ? (
@@ -215,7 +215,7 @@ function RowContent({
           id={read.id}
           name={read.name}
           projectDir={read.projectDir}
-          atom={{ emblem: read.emblem, tint: read.tint, landed: read.landed, total: read.total, unbriefed: read.unbriefed }}
+          atom={{ emblem: read.emblem, tint: read.tint, landed: read.landed, total: read.total, stubs: read.stubs }}
         />
       );
     case "Arc":

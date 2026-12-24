@@ -133,7 +133,7 @@ describe("here and elsewhere", () => {
   });
 
   test("only an entry that has not started may be dropped", () => {
-    const states = ["joined", "running", "dropped", "ready", "waiting", "unbriefed"] as const;
+    const states = ["joined", "running", "dropped", "ready", "waiting", "stub"] as const;
     const small = cycle(states.map((state, i) => entry(i + 1, state, state === "waiting" ? { waits: [2] } : {})));
     const may = readCycle(small, away()).entries.map((e) => [e.state, cycleMayDrop(e)]);
     expect(may).toEqual([
@@ -142,7 +142,7 @@ describe("here and elsewhere", () => {
       ["dropped", false],
       ["ready", true],
       ["waiting", true],
-      ["unbriefed", true],
+      ["stub", true],
     ]);
   });
 
@@ -173,12 +173,12 @@ describe("here and elsewhere", () => {
   test("a finished cycle reads as tugcast says it is, and its band counts what landed and what was dropped", () => {
     const done = readCycle(cycle([entry(1, "joined"), entry(2, "joined"), entry(3, "dropped")], { finished: true }), away());
     expect(done.finished).toBe(true);
-    expect(cycleFinishedWords(done)).toBe("Finished: 2 landed, 1 dropped. Nothing is running, waiting or left to brief.");
+    expect(cycleFinishedWords(done)).toBe("Finished: 2 landed, 1 dropped. Nothing is running or waiting, and no stubs are left.");
     // The same entries on a cycle the wire does not call finished, as a
     // closed one is not: no band is offered.
     expect(readCycle(cycle([entry(1, "joined"), entry(2, "dropped")]), away()).finished).toBe(false);
     expect(cycleFinishedWords(readCycle(cycle([entry(1, "joined")]), away()))).toBe(
-      "Finished: 1 landed, 0 dropped. Nothing is running, waiting or left to brief.",
+      "Finished: 1 landed, 0 dropped. Nothing is running or waiting, and no stubs are left.",
     );
   });
 
@@ -381,25 +381,25 @@ describe("entries and tiles", () => {
     expect(readCycle(titled, ctx()).entries[2]!.title).toBe("Harden the arc");
   });
 
-  test("an unbriefed entry is titled by its promise, says it needs a brief, and is counted beside the scoped work", () => {
-    const promise = { text: "the motion pass", brief: "briefs/direction.md", brief_title: "Direction" };
+  test("a stub is titled by the work it holds, says it is one, and is counted beside the scoped work", () => {
+    const stub = { text: "the motion pass", brief: "briefs/direction.md", brief_title: "Direction" };
     const small = cycle([
       entry(1, "joined"),
-      entry(2, "unbriefed", { brief: "", promise, waits: [1] }),
-      entry(3, "unbriefed", { brief: "", promise: { ...promise, text: "the CSS pass" }, group: "CSS" }),
+      entry(2, "stub", { brief: "", stub, waits: [1] }),
+      entry(3, "stub", { brief: "", stub: { ...stub, text: "the CSS pass" }, group: "CSS" }),
     ]);
     const read = readCycle(small, away());
-    expect([read.landed, read.total, read.unbriefed, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed, 2 to brief"]);
+    expect([read.landed, read.total, read.stubs, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed, 2 stubs"]);
     expect(read.entries.map((e) => [e.title, e.sentence])).toEqual([
       ["1.md", "Joined"],
-      ["the motion pass", "Needs a brief"],
-      ["the CSS pass", "Needs a brief"],
+      ["the motion pass", "Stub"],
+      ["the CSS pass", "Stub"],
     ]);
-    expect(read.entries[1]!.promise).toEqual({ text: "the motion pass", brief: "briefs/direction.md", briefTitle: "Direction" });
+    expect(read.entries[1]!.stub).toEqual({ text: "the motion pass", brief: "briefs/direction.md", briefTitle: "Direction" });
     expect([read.entries[1]!.group, read.entries[2]!.group]).toEqual([undefined, "CSS"]);
-    expect(read.entries[0]!.promise).toBeUndefined();
-    expect(read.tiles.map((t) => t.state)).toEqual(["joined", "unbriefed", "unbriefed"]);
-    expect(read.tiles[1]!.label).toBe("the motion pass · Needs a brief");
+    expect(read.entries[0]!.stub).toBeUndefined();
+    expect(read.tiles.map((t) => t.state)).toEqual(["joined", "stub", "stub"]);
+    expect(read.tiles[1]!.label).toBe("the motion pass · Stub");
     expect(read.shelves).toEqual([
       { key: "shelf:", group: null, members: [2], anyOrder: true },
       { key: "shelf:CSS", group: "CSS", members: [3], anyOrder: true },
@@ -408,18 +408,18 @@ describe("entries and tiles", () => {
     expect(read.atRest).toBe(false);
   });
 
-  test("an unbriefed entry a live session took up says it is being briefed, and offers no Brief", () => {
-    const promise = { text: "the motion pass", brief: "briefs/direction.md" };
+  test("a stub a live session took up says it is being briefed, and offers no Brief", () => {
+    const stub = { text: "the motion pass", brief: "briefs/direction.md" };
     const read = readCycle(
       cycle([
         entry(1, "joined"),
-        entry(2, "unbriefed", { brief: "", promise: { ...promise, taken_by: "sess-b", taken_callsign: "brainy-croc" } }),
-        entry(3, "unbriefed", { brief: "", promise }),
+        entry(2, "stub", { brief: "", stub: { ...stub, taken_by: "sess-b", taken_callsign: "brainy-croc" } }),
+        entry(3, "stub", { brief: "", stub }),
       ]),
       away(),
     );
-    expect(read.entries.map((e) => e.sentence)).toEqual(["Joined", "Briefing…", "Needs a brief"]);
-    expect(read.entries[1]!.promise).toEqual({ ...promise, takenBy: "sess-b", takenCallsign: "brainy-croc" });
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Joined", "Briefing…", "Stub"]);
+    expect(read.entries[1]!.stub).toEqual({ ...stub, takenBy: "sess-b", takenCallsign: "brainy-croc" });
     expect(read.entries.map(cycleEntryBriefing)).toEqual([false, true, false]);
     // It is stopped before it can be dropped, alone or with the rest.
     expect(read.entries.map(cycleMayDrop)).toEqual([false, false, true]);

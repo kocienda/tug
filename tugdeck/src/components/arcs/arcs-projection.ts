@@ -257,16 +257,16 @@ export interface ShelvedCycle {
   project: string;
   /** The checkout the cycle belongs to: what an unshelve names. */
   dir: string;
-  /** How much has landed of the scoped work, and how many still need a brief: "1 of 4 landed, 14 to brief". */
+  /** How much has landed of the scoped work, and how many stubs beside it: "1 of 4 landed, 14 stubs". */
   landedText: string;
   /** The cycle's emblem id; absent while tugcast has not given it one. */
   emblem?: string;
   /** The emblem's tint, a series hue 1 to 8; absent for the ink. */
   tint?: number;
-  /** What has landed, of how much scoped work, and how much still needs a brief: the row's count. */
+  /** What has landed, of how much scoped work, and how many stubs beside it: the row's count. */
   landed: number;
   total: number;
-  unbriefed: number;
+  stubs: number;
   /** What Drop All would drop, for its confirm; null when nothing is left to drop. */
   drops: CycleDropAllItems | null;
 }
@@ -279,7 +279,7 @@ export interface ClosedCycle {
   project: string;
   /** The checkout the cycle belongs to. */
   dir: string;
-  /** How much landed of the scoped work, and how many still need a brief: "1 of 2 landed, 3 to brief". */
+  /** How much landed of the scoped work, and how many stubs beside it: "1 of 2 landed, 3 stubs". */
   landedText: string;
   /** When the cycle closed: the latest time any of its entries settled. */
   closedAt: string;

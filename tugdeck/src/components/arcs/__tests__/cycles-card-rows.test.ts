@@ -66,8 +66,8 @@ describe("cycleEntryRows", () => {
     });
   });
 
-  it("says who promised an unbriefed entry in place of a brief", () => {
-    const promised = entry(4, "unbriefed", { group: "Later", promise: { text: "the docs", brief: "briefs/e1.md" } });
+  it("says who promised a stub in place of a brief", () => {
+    const promised = entry(4, "stub", { group: "Later", stub: { text: "the docs", brief: "briefs/e1.md" } });
     expect(rowsOf(promised)).toEqual([
       { name: "Cycle" },
       { name: "Promised by", brief: { name: "briefs/e1.md" } },
@@ -117,7 +117,7 @@ describe("how an opened entry stands", () => {
   it("says why a begun arc has no steps, and nothing of one that has not begun", () => {
     expect(cycleEntryNoSteps(entry(1, "running", { arc: "one" }), 0, undefined)).toContain("Devising");
     expect(cycleEntryNoSteps(entry(1, "running", { arc: "one" }), 3, undefined)).toBeNull();
-    for (const state of ["ready", "waiting", "unbriefed", "dropped"] as const) {
+    for (const state of ["ready", "waiting", "stub", "dropped"] as const) {
       expect(cycleEntryNoSteps(entry(1, state), 0, undefined)).toBeNull();
     }
   });

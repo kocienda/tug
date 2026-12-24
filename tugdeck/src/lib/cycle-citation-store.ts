@@ -46,7 +46,7 @@ export type CitedCycleAnswer =
       projectDir: string;
       landed: number;
       entries: number;
-      unbriefed: number;
+      stubs: number;
       state: CycleRefState;
     }
   /** No checkout on this machine holds it. */
@@ -133,7 +133,7 @@ export class CycleCitationStore {
         projectDir: cycle.projectDir,
         landed: cycle.landed,
         entries: cycle.entries,
-        unbriefed: cycle.unbriefed,
+        stubs: cycle.stubs,
         state: cycle.state,
       });
       changed.push(cycle.id);

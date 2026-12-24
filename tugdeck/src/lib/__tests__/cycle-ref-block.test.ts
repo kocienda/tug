@@ -57,7 +57,7 @@ describe("buildCycleRefBlock", () => {
         projectDir: "/u/src/tug",
         landed: 3,
         entries: 3,
-        unbriefed: 14,
+        stubs: 14,
         state: "open",
       },
       {
@@ -80,7 +80,7 @@ describe("buildCycleRefBlock", () => {
         "- @cycle:7a1b2c3d — name \"Finished work\", project /u/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d",
         "- @cycle:1a2b3c4d — name \"Search\", project /u/src/eucit, 0 of 2 landed, open, verdict: elsewhere — read: tugtool cycle show 1a2b3c4d",
         "- @cycle:2a2b3c4d — name \"Later\", project /u/src/tug, 1 of 4 landed, shelved, verdict: here — read: tugtool cycle show 2a2b3c4d",
-        "- @cycle:bbf92d4d — name \"Library\", project /u/src/tug, 3 of 3 landed, 14 to brief, open, verdict: here — read: tugtool cycle show bbf92d4d",
+        "- @cycle:bbf92d4d — name \"Library\", project /u/src/tug, 3 of 3 landed, 14 stubs, open, verdict: here — read: tugtool cycle show bbf92d4d",
         "- @cycle:3a2b3c4d — name \"Just landed\", project /u/src/tug, 3 of 3 landed, finished, verdict: here — read: tugtool cycle show 3a2b3c4d",
         "- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine",
         "- @cycle:12ab34cd — name \"Pending\", verdict: unverified — check: tugtool cycle show 12ab34cd",
@@ -88,6 +88,15 @@ describe("buildCycleRefBlock", () => {
       ].join("\n"),
     );
   });
+});
+
+test("a line sent before stubs had their name still gives its checkout", () => {
+  const block = [
+    CYCLE_REFS_MARKER,
+    HEADING,
+    "- @cycle:bbf92d4d — name \"Library\", project /u/src/tug, 3 of 3 landed, 14 to brief, open, verdict: here — read: tugtool cycle show bbf92d4d",
+  ].join("\n");
+  expect(parseCycleRefBlock(block)[0]!.projectDir).toBe("/u/src/tug");
 });
 
 describe("parseCycleRefBlock", () => {
@@ -109,7 +118,7 @@ describe("parseCycleRefBlock", () => {
         projectDir: "/u/src/tug",
         landed: 3,
         entries: 3,
-        unbriefed: 14,
+        stubs: 14,
         state: "open",
       },
       { value: "00ff00ff", verdict: "absent" },

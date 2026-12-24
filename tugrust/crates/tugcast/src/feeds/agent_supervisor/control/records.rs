@@ -444,7 +444,7 @@ pub(super) fn resolve_sketches_body(
 /// when two hold it, the asking project's copy answers, else the first. Each
 /// found cycle is read against its own checkout's arc log, so its landed count
 /// and its state are the ones every surface shows. `entries` is the scoped
-/// work, and the unbriefed entries are counted beside it, as `cycle show`
+/// work, and the stubs are counted beside it, as `cycle show`
 /// heads them.
 pub(super) fn resolve_cycles_body(
     paths: &Paths,
@@ -485,8 +485,8 @@ pub(super) fn resolve_cycles_body(
             "name": view.name,
             "project_dir": view.project_dir,
             "landed": view.landed,
-            "entries": view.entries.len() - view.unbriefed,
-            "unbriefed": view.unbriefed,
+            "entries": view.entries.len() - view.stubs,
+            "stubs": view.stubs,
             "state": state,
         }));
     }
@@ -837,7 +837,7 @@ impl AgentSupervisor {
         ControlOutcome::Handled
     }
 
-    /// Stop the session writing an unbriefed entry's brief, then take its
+    /// Stop the session writing a stub's brief, then take its
     /// mark off the entry, so the entry is offered to be briefed or dropped
     /// again.
     ///
@@ -871,9 +871,8 @@ impl AgentSupervisor {
         // session may have rotated since it took the entry up.
         let found = tokio::task::spawn_blocking(move || {
             let paths = Paths::from_env();
-            let taken =
-                tugarc_core::cycle::promise_taken_by(&paths, Path::new(&project), &cycle, n)
-                    .map_err(|err| err.to_string())?;
+            let taken = tugarc_core::cycle::stub_taken_by(&paths, Path::new(&project), &cycle, n)
+                .map_err(|err| err.to_string())?;
             Ok::<_, String>(taken.map(|session| {
                 let live = ledger
                     .and_then(|l| l.live_segment_of(&session).ok().flatten())
@@ -904,7 +903,7 @@ impl AgentSupervisor {
         }
         let (project, cycle) = (request.project_dir.clone(), request.cycle.clone());
         let released = tokio::task::spawn_blocking(move || {
-            tugarc_core::cycle::release_promise(
+            tugarc_core::cycle::release_stub(
                 &Paths::from_env(),
                 Path::new(&project),
                 &cycle,
@@ -1100,7 +1099,7 @@ mod tests {
                 "project_dir": s.project(),
                 "landed": 0,
                 "entries": 0,
-                "unbriefed": 0,
+                "stubs": 0,
                 "state": "open",
             }]),
             "{body}"

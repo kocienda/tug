@@ -9,11 +9,11 @@
  * live dot, or a "!" in the caution tone while that session waits for the
  * user's answer; a joined arc's check, a ready arc's play mark. Waiting,
  * dropped and
- * unbriefed entries wear no badge; the circle's muted ink and its dashed or
+ * stubs wear no badge; the circle's muted ink and its dashed or
  * dotted edge say them. A chosen tile's circle is washed in its own hue.
  *
  * At the `titled` size a mark is a card: the same disc, and beside it the
- * entry's title, what a sketch wants, or the words of a promise. It says in
+ * entry's title, what a sketch wants, or the work a stub holds. It says in
  * place what a disc says on hover, so it raises no copy. Its marks share one
  * width, chosen so the fullest band fills the host (`fitCycleMap`).
  *
@@ -67,7 +67,7 @@
  *     wait on and one wire out to each thing that waits on them. The block
  *     takes the columns its band has left before it adds rows. Its tiles are
  *     the same tiles, with the same press, tooltip and dot.
- *   - **Shelves.** An entry with no brief yet is no part of the graph: it
+ *   - **Shelves.** A stub is no part of the graph: it
  *     cannot start, and the graph's first column means it can. A host that
  *     gives `shelves` has those entries drawn under the graph, each shelf the
  *     block's quiet frame under its heading, its marks in number order on a
@@ -218,7 +218,7 @@ import { TugCallsign } from "../tug-callsign";
 import { TugArcSigil } from "../tug-arc-sigil";
 
 /** How an entry stands: the cycle record's six words. */
-export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed";
+export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting" | "stub";
 
 /**
  * The dot a host's row wears for a map mark: `fresh` for a change to it
@@ -235,7 +235,7 @@ export interface CycleMapTile {
   waits: readonly number[];
   /** The letters of every sketch this entry came from. */
   from: readonly string[];
-  /** @selector .cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed"] */
+  /** @selector .cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "stub"] */
   state: CycleMapTileState;
   /**
    * The tile's tooltip and, after its number, its accessible name: the brief's
@@ -1450,7 +1450,7 @@ function MapExit({ past, tint, hue }: { past: number; tint?: number | undefined;
 /** What a titled tile says beside its disc. */
 function TileWords({ tile, across }: { tile: CycleMapTile; across: number }): React.ReactElement {
   return (
-    <MarkWords quiet={tile.state === "joined" || tile.state === "unbriefed"} across={across}>
+    <MarkWords quiet={tile.state === "joined" || tile.state === "stub"} across={across}>
       {tile.title ?? tile.label}
     </MarkWords>
   );
@@ -1632,7 +1632,7 @@ function CopyBadgeWatch({ tile, onChange }: { tile: CycleMapTile; onChange: () =
  * The badge on a tile's stadium: while running, its session's own
  * (`SessionBadge`), or a working session's pulsing dot when no session is
  * known; a check once joined; a play mark when ready.
- * Waiting, dropped and unbriefed wear none: the stadium says them.
+ * Waiting, dropped and stubs wear none: the stadium says them.
  */
 function TileBadge({ state, sessionId }: { state: CycleMapTileState; sessionId?: string | undefined }): React.ReactElement | null {
   const mark = BADGE_MARK;
@@ -1672,10 +1672,10 @@ export function CycleMapTileBadge({
 }
 
 /** The standings the callsign mutes; running, joined and ready stand plain. */
-const STANDING: Partial<Record<CycleMapTileState, "waiting" | "dropped" | "unbriefed">> = {
+const STANDING: Partial<Record<CycleMapTileState, "waiting" | "dropped" | "stub">> = {
   waiting: "waiting",
   dropped: "dropped",
-  unbriefed: "unbriefed",
+  stub: "stub",
 };
 
 /** Shows one tile's hover copy at a time; see {@link useTileCopy}. */

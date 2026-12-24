@@ -11,7 +11,7 @@
  * | Element                                          | Surface                                           | Role       | Context |
  * |--------------------------------------------------|---------------------------------------------------|------------|---------|
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -emblem, -band-words (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -unbriefed, -words (color); -emblem (border-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -stubs, -words (color); -emblem (border-color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -emblem[data-tint] -emblem-glyph (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border); -band (border-color) |
  * | --tug7-element-chart-fill-normal-good-rest       | --tug7-surface-global-primary-normal-content-rest | informational | -band-check (color) |
@@ -180,7 +180,7 @@
   flex: none;
 }
 
-/* The count: what landed of the scoped work, and beside it what needs a brief. */
+/* The count: what landed of the scoped work, and beside it the stubs. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-rail-count {
   flex: none;
@@ -190,7 +190,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-unbriefed {
+.cycle-rail-stubs {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-weight: var(--tug-font-weight-regular);
 }

@@ -7,7 +7,7 @@
  *   2. Its Discard asks first, and Cancel leaves the arc and the open mark.
  *   3. A `Needed by` link opens the entry it names, and a sketch's letter its
  *      sketch, and Escape still closes what a link opened.
- *   4. A promise says who promised it and offers Brief.
+ *   4. A stub says who promised it and offers Brief.
  *   5. A press on the brief's atom opens the brief in a card.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
@@ -73,7 +73,7 @@ beforeAll(() => {
   run(["cycle", "add-sketch", id, recorded.split(/\s+/)[1] ?? ""]);
   run(["cycle", "add-entry", id, "--brief", "briefs/one.md", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/two.md", "--wait", "1", "--from", "A"]);
-  run(["brief", "promise", "briefs/two.md", "the docs pass"]);
+  run(["brief", "stub", "briefs/two.md", "the docs pass"]);
   const arc = createArc(scratch.repo, ARC, "at1006 first", scratch.cli);
   recordStampedPlan(scratch.repo, ARC, arc.worktree, { ...scratch.cli, rows: 3 });
   run(["cycle", "place", ARC, "--brief", "briefs/one.md"]);
@@ -257,13 +257,13 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await app.nativeKey("Escape");
         await card.waitForCondition<boolean>(`document.querySelector('${DETAIL}') === null`, { timeoutMs: 5000 });
 
-        // A promise.
+        // A stub.
         await card.nativeClickAtElement(mark("e3"));
-        const promise = await opened(card, "e3");
-        expect(promise.title).toBe("the docs pass");
-        expect(promise.rows["Promised by"]).toBe("two.md");
-        expect(promise.rows.Brief).toBeUndefined();
-        expect(promise.verbs).toEqual(["Drop", "Brief"]);
+        const stub = await opened(card, "e3");
+        expect(stub.title).toBe("the docs pass");
+        expect(stub.rows["Promised by"]).toBe("two.md");
+        expect(stub.rows.Brief).toBeUndefined();
+        expect(stub.verbs).toEqual(["Drop", "Brief"]);
 
         await card.nativeClickAtElement(`[data-testid="cycles-card-tile"] [data-segment-value="discs"]`);
         await card.nativeClickAtElement(mark("e1"));

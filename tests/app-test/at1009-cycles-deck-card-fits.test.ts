@@ -3,7 +3,7 @@
  * narrowest it can be, and closing it asks first.
  *
  *   1. At its least width, 508 px, on both tiles, a cycle whose sketches each
- *      follow the one before folds into bands, with a shelf of promises under
+ *      follow the one before folds into bands, with a shelf of stubs under
  *      them. The card's scroller holds nothing wider than itself, and every
  *      mark, frame and shelf stands within it.
  *   2. The same holds with a mark open: the one furthest to the right, and the
@@ -76,7 +76,7 @@ beforeAll(() => {
     const wait = i === 0 ? [] : ["--wait", String(i)];
     run(["cycle", "add-entry", id, "--brief", `briefs/${letter}.md`, ...wait, "--from", letter]);
   });
-  run(["brief", "promise", "briefs/A.md", "the motion pass", "the docs pass", "the last pass", "the pass after it"]);
+  run(["brief", "stub", "briefs/A.md", "the motion pass", "the docs pass", "the last pass", "the pass after it"]);
 });
 
 afterAll(() => {

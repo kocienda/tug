@@ -404,9 +404,9 @@
   display: inline-flex;
 }
 
-/* Where an unbriefed entry came from: named rows, name and value, then the
+/* Where a stub came from: named rows, name and value, then the
    command that briefs it. */
-.cycle-arc-promise {
+.cycle-arc-stub {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));

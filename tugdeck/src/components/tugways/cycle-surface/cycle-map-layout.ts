@@ -38,7 +38,7 @@
  * entries it heads. Inside the layout a seal is a negative number, so it
  * never meets an entry's; no caller sees that number.
  *
- * An entry that has no brief yet stands outside the graph, on a shelf under
+ * A stub stands outside the graph, on a shelf under
  * it (`cycleMapShelves`): the graph's first column means "can start now",
  * which is false of such an entry. Each group of them is one shelf, the fan
  * block's frame with a heading, holding its marks in number order with no

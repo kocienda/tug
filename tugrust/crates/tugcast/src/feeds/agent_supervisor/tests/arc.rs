@@ -2304,11 +2304,9 @@ async fn an_abandoned_stop_still_logs_its_end() {
 
 // --- stopping a brief being written -----------------------------------
 
-/// A cycle whose entry 2 is unbriefed and taken up by `session`; its id.
+/// A cycle whose entry 2 is a stub taken up by `session`; its id.
 fn cycle_being_briefed(root: &std::path::Path, session: &str) -> String {
-    use tugarc_core::cycle::{
-        NewEntry, add_entry, add_sketch, create_cycle, promise, take_promise,
-    };
+    use tugarc_core::cycle::{NewEntry, add_entry, add_sketch, add_stubs, create_cycle, take_stub};
     let paths = Paths::from_env();
     let id = create_cycle(&paths, root, "Cycle", None).unwrap().id;
     let sketch = tugarc_core::sketch::record_free_sketch(
@@ -2328,7 +2326,7 @@ fn cycle_being_briefed(root: &std::path::Path, session: &str) -> String {
         ..NewEntry::default()
     };
     add_entry(&paths, root, &id, entry).unwrap();
-    promise(
+    add_stubs(
         &paths,
         root,
         "briefs/roadmap.md",
@@ -2337,7 +2335,7 @@ fn cycle_being_briefed(root: &std::path::Path, session: &str) -> String {
         None,
     )
     .unwrap();
-    take_promise(&paths, root, &id, 2, session).unwrap();
+    take_stub(&paths, root, &id, 2, session).unwrap();
     id
 }
 
@@ -2356,7 +2354,7 @@ async fn a_stopped_brief_interrupts_its_session_and_then_lets_the_entry_go() {
     let (sup, entry, mut input_rx, _register_rx) = stop_harness(&root, false).await;
     let mut control_rx = sup.control_tx.subscribe();
     let id = cycle_being_briefed(&root, "claude-1");
-    let taken = || tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    let taken = || tugarc_core::cycle::stub_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
     entry.lock().await.stage_turn_active(true);
 
     let payload = stop_brief_payload(&root, &id);
@@ -2412,7 +2410,7 @@ async fn a_brief_whose_session_will_not_stop_is_still_being_written() {
         answer["message"],
         "The session writing this brief did not stop."
     );
-    let taken = tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    let taken = tugarc_core::cycle::stub_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
     assert_eq!(taken.as_deref(), Some("claude-1"));
 }
 
@@ -2426,6 +2424,6 @@ async fn a_brief_stopped_between_turns_sends_its_session_nothing() {
     sup.handle_control("cycle_stop_brief", &stop_brief_payload(&root, &id), 10)
         .await;
     assert!(frame_types(&mut input_rx).is_empty());
-    let taken = tugarc_core::cycle::promise_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
+    let taken = tugarc_core::cycle::stub_taken_by(&Paths::from_env(), &root, &id, 2).unwrap();
     assert_eq!(taken, None);
 }

@@ -1,6 +1,6 @@
 /**
  * `CycleStartButton` — a ready entry's Start; `CycleBriefButtons` — an
- * unbriefed entry's Brief, or Stop while its brief is being written.
+ * stub's Brief, or Stop while its brief is being written.
  *
  * One press, and what it does is the host's (`onStart`): the Cycles & Arcs
  * card opens a new Session card on the cycle's project with the entry's arc

@@ -1,25 +1,24 @@
 /**
- * at0965-cycle-unbriefed-entry.test.ts — a cycle whose work is promised and
+ * at0965-cycle-stub.test.ts — a cycle whose work is all stubs, promised and
  * not yet briefed, on the Cycles & Arcs card and the Session card's shade.
  *
  * The fixture is a real cycle written through `tugtool`: a sketch, the
- * roadmap brief recorded from it as entry 1, three pieces the roadmap
- * promises (`brief promise`), two in the group `Rename stages` and one in
+ * roadmap brief recorded from it as entry 1, three stubs the roadmap
+ * promises (`brief stub`), two in the group `Rename stages` and one in
  * none, and entry 1 dropped, so nothing is running, ready or waiting and
- * every entry left needs a brief.
+ * every entry left is a stub.
  *
  * What only the rendered surfaces can say, and so what is asserted here:
  *
- *   1. The card's name line counts the scoped work and beside it what still
- *      needs a brief, `0/1 +3` in its tally, and with nothing in hand the
- *      cycle says so in one sentence, `Nothing is ready. 3 entries need a
- *      brief; pick any.`
+ *   1. The card's name line counts the scoped work and beside it the stubs,
+ *      `0/1 +3` in its tally, and with nothing in hand the cycle says so in
+ *      one sentence, `Nothing is ready. 3 stubs need a brief; pick any.`
  *   2. The card's map stands the three on two shelves under the graph,
- *      headed `Rename stages · 2 to brief · any order` and `To brief · 1`,
- *      each tile's callsign standing on a dotted edge.
- *   3. A press on an unbriefed tile opens its line, which says `Needs a
- *      brief` once, on a row of its own under the name, and adds no sentence
- *      saying it again: the `Promised by` and `Group` rows, the command
+ *      headed `Rename stages · 2 stubs · any order` and `1 stub`, each tile's
+ *      callsign standing on a dotted edge.
+ *   3. A press on a stub's tile opens its line, which says `Stub` once, on a
+ *      row of its own under the name, and adds no sentence saying it again:
+ *      the `Promised by` and `Group` rows, the command
  *      `/brief <cycle>/2`, and Brief in its verb row, which opens a new
  *      session, at the trailing edge, with Drop alone at the leading edge.
  *   4. On the shade the same tile, pressed, puts the entry on the line, and
@@ -109,8 +108,8 @@ beforeAll(() => {
   run(["cycle", "add-sketch", cycleId, sketch]);
   writeFileSync(join(projectDir(), BRIEF), "# The roadmap\n\nThree passes follow.\n");
   run(["brief", "record", BRIEF, "--sketch", sketch, "--cycle", cycleId]);
-  run(["brief", "promise", BRIEF, "the motion pass", "the CSS pass", "--group", "Rename stages"]);
-  run(["brief", "promise", BRIEF, "the docs pass"]);
+  run(["brief", "stub", BRIEF, "the motion pass", "the CSS pass", "--group", "Rename stages"]);
+  run(["brief", "stub", BRIEF, "the docs pass"]);
   run(["cycle", "drop", cycleId, "1"]);
   fixtureDir = seedScratchSession(projectDir(), SID);
 });
@@ -121,15 +120,15 @@ afterAll(() => {
   rmScratchSession(fixtureDir);
 });
 
-describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and opens to how to brief it", () => {
+describe.skipIf(!SHOULD_RUN)("AT0965: a stub stands on a shelf and opens to how to brief it", () => {
   test(
-    "the card counts what needs a brief, shelves the promises, and an opened promise names its brief and its command; the shade's foot offers Brief",
+    "the card counts the stubs and shelves them, and an opened stub names the brief it came from and its command; the shade's foot offers Brief",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
       seedShadePage(tugbankPath, "cycle");
       const app = await launchTugApp({
-        testName: "at0965-cycle-unbriefed-entry",
+        testName: "at0965-cycle-stub",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
       });
       try {
@@ -143,7 +142,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .cycle-map-tile[data-state="unbriefed"]`)}).length === 3`,
+          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .cycle-map-tile[data-state="stub"]`)}).length === 3`,
           { timeoutMs: 30000 },
         );
 
@@ -163,30 +162,30 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
                count: text(surface.querySelector('[data-slot="cycle-surface-landed"]')),
                rest: text(surface.querySelector('[data-slot="cycle-rail-rest"]')),
                heads: Array.from(map.querySelectorAll(".cycle-map-shelf-head")).map(text),
-               dotted: Array.from(map.querySelectorAll('.cycle-map-tile[data-state="unbriefed"] .tug-callsign')).map((t) => getComputedStyle(t).borderTopStyle),
+               dotted: Array.from(map.querySelectorAll('.cycle-map-tile[data-state="stub"] .tug-callsign')).map((t) => getComputedStyle(t).borderTopStyle),
                shelves: map.querySelectorAll('[data-slot="cycle-map-shelf"]').length,
              };
            })()`,
         );
         note(`card: ${JSON.stringify(glance)}`);
-        expect(glance.count, "the scoped work, and beside it what needs a brief").toBe("0/1 +3");
-        expect(glance.rest, "nothing in hand, said in one sentence").toBe("Nothing is ready. 3 entries need a brief; pick any.");
+        expect(glance.count, "the scoped work, and beside it the stubs").toBe("0/1 +3");
+        expect(glance.rest, "nothing in hand, said in one sentence").toBe("Nothing is ready. 3 stubs need a brief; pick any.");
         expect(glance.shelves, "one shelf per group, and one for none").toBe(2);
         expect(glance.heads, "each shelf headed by its group and count").toEqual([
-          "Rename stages · 2 to brief · any order",
-          "To brief · 1",
+          "Rename stages · 2 stubs · any order",
+          "1 stub",
         ]);
-        expect(glance.dotted, "every promise's callsign stands on a dotted edge").toEqual(["dotted", "dotted", "dotted"]);
+        expect(glance.dotted, "every stub's callsign stands on a dotted edge").toEqual(["dotted", "dotted", "dotted"]);
 
-        // ── 3. An opened promise ──────────────────────────────────────────
+        // ── 3. An opened stub ─────────────────────────────────────────────
         await card.click(`${CARD_MAP} .cycle-map-tile[data-key="e2"]`);
-        const PROMISE = `${SURFACE} [data-asset="e2"] [data-slot="cycle-arc-promise"]`;
-        await card.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PROMISE)}) !== null`, {
+        const STUB = `${SURFACE} [data-asset="e2"] [data-slot="cycle-arc-stub"]`;
+        await card.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(STUB)}) !== null`, {
           timeoutMs: 10000,
         });
         const opened = await card.evalJS<{
           stands: string;
-          needs: number;
+          says: number;
           stacked: boolean;
           rows: string[];
           command: string;
@@ -198,7 +197,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
              const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
              return {
                stands: text(line.querySelector('[data-slot="cycle-arc-stands"]')),
-               needs: (text(line).match(/needs a brief|no brief/gi) ?? []).length,
+               says: (text(line).match(/stub|needs a brief|no brief/gi) ?? []).length,
                stacked: line.querySelector('[data-slot="cycle-arc-head"]')?.hasAttribute("data-stacked") === true,
                rows: Array.from(line.querySelectorAll(".cycle-arc-named > dt")).map(text),
                command: text(line.querySelector('[data-slot="cycle-arc-brief-command"]')),
@@ -217,7 +216,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         );
         note(`opened: ${JSON.stringify(opened)}`);
         expect(opened.stands, "no sentence says it a second time").toBe("");
-        expect(opened.needs, "the line says it needs a brief once").toBe(1);
+        expect(opened.says, "the line says it is a stub once").toBe(1);
         expect(opened.stacked, "on a row of its own under the name").toBe(true);
         expect(opened.rows, "where it came from, as named rows").toEqual(["Promised by", "Group"]);
         expect(opened.command, "the command that briefs it").toBe(`/brief ${cycleId}/2`);

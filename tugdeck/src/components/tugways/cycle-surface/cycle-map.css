@@ -331,7 +331,7 @@
 /* A tile: the press, the size and the place the layout gives it, holding the
    entry's compact callsign. It paints nothing of its own: the callsign's
    stadium is the tile's edge and ground, its badge says how the entry
-   stands, and its standing mutes a waiting, dropped or unbriefed one. */
+   stands, and its standing mutes a waiting or dropped one, and a stub. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-tile {
   position: absolute;
@@ -508,7 +508,7 @@
   border-style: dashed;
 }
 
-.cycle-map-tile.cycle-map-tile-titled[data-state="unbriefed"] {
+.cycle-map-tile.cycle-map-tile-titled[data-state="stub"] {
   border-style: dotted;
 }
 

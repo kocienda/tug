@@ -36,7 +36,7 @@ The arc doctrine, the devise skeleton and the plan review rubric ship in the plu
 | `tugapp/` | Swift macOS app (Tug.app host) |
 | `tugplug/` | Source of the plugin the app ships: agentless skills (arc, its four stages, brief, cycle, draft, explain, viz), the arc doctrine and the prompt files, in Tug's own form, with what is one engine's alone under `engines/<engine>/`. `scripts/tugplug-render.ts` produces Claude Code's plugin and Codex's skill folder at build. An arc's documents live at `.tug/arcs/<name>/` and are never tracked. |
 | `tuglaws/` | Architecture laws + design decisions — the curated durable doc surface |
-| `briefs/` | Working papers — briefs, audits, sketches that became files. Its address is the Briefs Directory setting; the vocabulary (idea → sketch → brief → plan) is [tuglaws/work-grammar.md](tuglaws/work-grammar.md). |
+| `briefs/` | Working papers — briefs, audits, sketches that became files. Its address is the Briefs Directory setting; the vocabulary (idea → sketch → stub → brief → plan) is [tuglaws/work-grammar.md](tuglaws/work-grammar.md). |
 | `tests/` | App-test harness that drives the real Tug.app |
 | `release-notes/` | One `<version>.md` per release, embedded in the Sparkle appcast and rendered in the update wizard, the Release Notes help card and the GitHub release. Seeded by `version.sh`; see its `README.md`. |
 

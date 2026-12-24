@@ -8,7 +8,7 @@
  * | Element                                          | Surface                                           | Role          | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-fit-name, .sp-fit-count (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-fit-eyebrow, .sp-fit-unbriefed, .sp-fit-options, .sp-fit-width (color); .sp-fit-disc (border-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-fit-eyebrow, .sp-fit-stubs, .sp-fit-options, .sp-fit-width (color); .sp-fit-disc (border-color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-fit-card (border-color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .sp-fit-emblem[data-tint] (color) |
  */
@@ -185,7 +185,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-fit-unbriefed {
+.sp-fit-stubs {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-weight: var(--tug-font-weight-regular);
 }

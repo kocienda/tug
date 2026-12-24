@@ -36,18 +36,18 @@ export interface FitCycle {
   tint: number | null;
   landed: number;
   total: number;
-  unbriefed: number;
+  stubs: number;
 }
 
 /** The cycles the header is tried against. */
 export const FIT_CYCLES: readonly FitCycle[] = [
-  { id: "c0000001", project: "liven", name: "Material patterns", emblem: "bulb", tint: null, landed: 2, total: 3, unbriefed: 0 },
-  { id: "c0000002", project: "tug", name: "Small-screen fit", emblem: "rose", tint: null, landed: 0, total: 1, unbriefed: 0 },
-  { id: "c0000003", project: "tug", name: "Component library showcase", emblem: "sun", tint: null, landed: 8, total: 10, unbriefed: 1 },
-  { id: "c0000004", project: "buckaroo", name: "Tested investment cases", emblem: "shield", tint: 2, landed: 21, total: 22, unbriefed: 1 },
-  { id: "c0000005", project: "buckaroo", name: "Research bench", emblem: "telescope", tint: 6, landed: 13, total: 20, unbriefed: 5 },
-  { id: "c0000006", project: "liven", name: "Turning flat members", emblem: "hand", tint: 3, landed: 0, total: 2, unbriefed: 0 },
-  { id: "c0000007", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 3, total: 12, unbriefed: 4 },
+  { id: "c0000001", project: "liven", name: "Material patterns", emblem: "bulb", tint: null, landed: 2, total: 3, stubs: 0 },
+  { id: "c0000002", project: "tug", name: "Small-screen fit", emblem: "rose", tint: null, landed: 0, total: 1, stubs: 0 },
+  { id: "c0000003", project: "tug", name: "Component library showcase", emblem: "sun", tint: null, landed: 8, total: 10, stubs: 1 },
+  { id: "c0000004", project: "buckaroo", name: "Tested investment cases", emblem: "shield", tint: 2, landed: 21, total: 22, stubs: 1 },
+  { id: "c0000005", project: "buckaroo", name: "Research bench", emblem: "telescope", tint: 6, landed: 13, total: 20, stubs: 5 },
+  { id: "c0000006", project: "liven", name: "Turning flat members", emblem: "hand", tint: 3, landed: 0, total: 2, stubs: 0 },
+  { id: "c0000007", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 3, total: 12, stubs: 4 },
   {
     id: "c0000008",
     project: "example-site",
@@ -56,14 +56,14 @@ export const FIT_CYCLES: readonly FitCycle[] = [
     tint: 5,
     landed: 104,
     total: 120,
-    unbriefed: 14,
+    stubs: 14,
   },
 ];
 
 /** How much has landed, in words, as the tally's title and the shelf say it. */
 export function fitLandedText(c: FitCycle): string {
   const base = `${c.landed} of ${c.total} landed`;
-  return c.unbriefed > 0 ? `${base}, ${c.unbriefed} to brief` : base;
+  return c.stubs > 0 ? `${base}, ${c.stubs === 1 ? "1 stub" : `${c.stubs} stubs`}` : base;
 }
 
 /** The cycle as the production tally reads it. */
@@ -74,7 +74,7 @@ export function fitRead(c: FitCycle) {
     ...(c.tint !== null ? { tint: c.tint } : {}),
     landed: c.landed,
     total: c.total,
-    unbriefed: c.unbriefed,
+    stubs: c.stubs,
     landedText: fitLandedText(c),
   };
 }
@@ -104,7 +104,7 @@ export function FitCount({ c }: { c: FitCycle }): React.ReactElement {
   return (
     <span className="sp-fit-count">
       {c.landed}/{c.total}
-      {c.unbriefed > 0 ? <span className="sp-fit-unbriefed"> +{c.unbriefed}</span> : null}
+      {c.stubs > 0 ? <span className="sp-fit-stubs"> +{c.stubs}</span> : null}
     </span>
   );
 }

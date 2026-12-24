@@ -30,6 +30,7 @@ import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-su
 import type { ArcRecord } from "@/lib/arc-read-store";
 import { BRIEF_COMMAND, briefCommandArgs, briefCommandText, briefPromptArgs } from "@/lib/arc-statement";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
+import { stubCountWords } from "@/lib/cycle-stub-count";
 
 // ---------------------------------------------------------------------------
 // Which arcs are in hand
@@ -58,7 +59,7 @@ export const CYCLE_RUNNING_LINES: CycleRunningLines = "every";
  * On the card: every running arc in number order (or the first alone, by
  * `running`); with none running, the first ready entry; with none ready, the
  * first waiting entry. On the shade there is one line: the session's own arc
- * first, then the same order. An unbriefed entry is never in hand: it is not
+ * first, then the same order. A stub is never in hand: it is not
  * the next thing to run, and the lowest-numbered one is no more next than any
  * other. Empty when no briefed entry is left to land; see
  * {@link cycleNoArcWords}.
@@ -80,47 +81,44 @@ export function cycleArcsInHand(
 }
 
 /**
- * Whether the order among these unbriefed entries is open: none of them waits
+ * Whether the order among these stubs is open: none of them waits
  * on another of them that has not joined. Only then may a surface say they
  * can be briefed in any order.
  */
-export function cycleUnbriefedOrderOpen(entries: readonly Pick<CycleReadEntry, "n" | "openWaits">[]): boolean {
+export function cycleStubOrderOpen(entries: readonly Pick<CycleReadEntry, "n" | "openWaits">[]): boolean {
   const held = new Set(entries.map((e) => e.n));
   return entries.every((e) => e.openWaits.every((n) => !held.has(n)));
 }
 
 /**
  * The one quiet sentence a cycle shows in place of an arc line when no
- * briefed entry is left to land. With unbriefed entries, it says how many
+ * briefed entry is left to land. With stubs, it says how many
  * need a brief, and that any may be picked when their order is open; without
  * them, the cycle is kept open only by a sketch no arc has come from yet.
  */
 export function cycleNoArcWords(read: Pick<CycleRead, "total" | "entries">): string {
-  const unbriefed = read.entries.filter((e) => e.state === "unbriefed");
-  if (unbriefed.length > 0) {
-    const need = unbriefed.length === 1 ? "1 entry needs a brief" : `${unbriefed.length} entries need a brief`;
-    const any = unbriefed.length > 1 && cycleUnbriefedOrderOpen(unbriefed) ? "; pick any" : "";
+  const stubs = read.entries.filter((e) => e.state === "stub");
+  if (stubs.length > 0) {
+    const need = `${stubCountWords(stubs.length)} ${stubs.length === 1 ? "needs" : "need"} a brief`;
+    const any = stubs.length > 1 && cycleStubOrderOpen(stubs) ? "; pick any" : "";
     return `Nothing is ready. ${need}${any}.`;
   }
   return read.total === 0 ? "No arc yet" : "Nothing left to land. A sketch has no arc yet.";
 }
 
 // ---------------------------------------------------------------------------
-// The shelves of entries with no brief
+// The shelves of stubs
 // ---------------------------------------------------------------------------
 
-/** What a shelf of entries with no group is headed. */
-export const CYCLE_SHELF_UNGROUPED = "To brief";
-
 /**
- * A shelf's heading: its group's label (`To brief` for none), how many it
- * holds, and, when no entry on it waits on another and there is more than
- * one, that they can be briefed in any order: `Rename stages · 5 to brief ·
- * any order`. A shelf with no group says its count once.
+ * A shelf's heading: its group's label where it has one, how many stubs it
+ * holds, and, when none on it waits on another and there is more than one,
+ * that they can be briefed in any order: `Rename stages · 5 stubs · any
+ * order`.
  */
 export function cycleShelfHeading(shelf: Pick<CycleReadShelf, "group" | "members" | "anyOrder">): string {
-  const count = `${shelf.members.length} to brief`;
-  const parts = shelf.group === null ? [`${CYCLE_SHELF_UNGROUPED} · ${shelf.members.length}`] : [shelf.group, count];
+  const count = stubCountWords(shelf.members.length);
+  const parts = shelf.group === null ? [count] : [shelf.group, count];
   if (shelf.anyOrder && shelf.members.length > 1) parts.push("any order");
   return parts.join(" · ");
 }
@@ -134,18 +132,18 @@ export const cycleMapShelvesOf = (read: Pick<CycleRead, "shelves">): CycleMapShe
 // ---------------------------------------------------------------------------
 
 /**
- * A line's title: an unbriefed entry's promised work; else the entry's own
+ * A line's title: a stub's promised work; else the entry's own
  * name where it has one, else its brief's title.
  */
-export const cycleLineTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "promise">): string =>
-  entry.promise?.text ?? entry.label ?? entry.title;
+export const cycleLineTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "stub">): string =>
+  entry.stub?.text ?? entry.label ?? entry.title;
 
 /**
  * The line's title cut to its short name: what stands before its first
  * colon, which is where a brief's title sets its subtitle. A title with no
  * colon, or nothing before one, is its own short name.
  */
-export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "promise">): string => {
+export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "stub">): string => {
   const title = cycleLineTitle(entry);
   const colon = title.indexOf(":");
   const short = colon > 0 ? title.slice(0, colon).trim() : "";
@@ -160,8 +158,8 @@ export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title
  *   - `state`: a state said as a word, with its glyph where it has one:
  *     Running (no track yet), Ready, Joined, or Dropped.
  *   - `words`: a waiting arc: `after` and the numbers it still waits on, or,
- *     with no wait open, its note, else `Not ready`; an unbriefed entry,
- *     `Needs a brief`, or `Briefing…` while a live session writes it, on a
+ *     with no wait open, its note, else `Not ready`; a stub,
+ *     `Stub`, or `Briefing…` while a live session writes it, on a
  *     row of its own under the name ({@link cycleLineStacked}). A bare
  *     "Waiting" is drawn for no entry: it never said what was waited on.
  */
@@ -172,10 +170,10 @@ export type CycleLineMark =
 
 /** The mark an entry's line ends in. */
 export function cycleLineMark(
-  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> & Partial<Pick<CycleReadEntry, "promise">>,
+  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> & Partial<Pick<CycleReadEntry, "stub">>,
 ): CycleLineMark {
-  if (entry.state === "unbriefed") {
-    return { kind: "words", text: entry.promise?.takenBy !== undefined ? CYCLE_BRIEFING : "Needs a brief" };
+  if (entry.state === "stub") {
+    return { kind: "words", text: entry.stub?.takenBy !== undefined ? CYCLE_BRIEFING : "Stub" };
   }
   if (entry.state === "waiting") {
     if (entry.openWaits.length === 0) return { kind: "words", text: entry.note ?? "Not ready" };
@@ -188,11 +186,11 @@ export function cycleLineMark(
 
 /**
  * Whether a line's mark takes a row of its own under the name: a running
- * arc's track, and an unbriefed entry's `Needs a brief`, which is the one
+ * arc's track, and a stub's `Stub`, which is the one
  * place the line says it (its opened reading says nothing more).
  */
 export const cycleLineStacked = (entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note">): boolean =>
-  entry.state === "unbriefed" || cycleLineMark(entry).kind === "track";
+  entry.state === "stub" || cycleLineMark(entry).kind === "track";
 
 /** Whether a line is drawn muted: a dropped entry's is. */
 export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean => entry.state === "dropped";
@@ -203,11 +201,11 @@ export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean =>
 
 /**
  * The count on a cycle's name line: how many have landed of the scoped work,
- * as `3/4`, and beside it how many entries still need a brief, as
- * `3/3 · 14 to brief`. The second part is drawn only when there are any.
+ * as `3/4`, and beside it how many stubs it has, as
+ * `3/3 · 14 stubs`. The second part is drawn only when there are any.
  */
-export const cycleCountWords = (read: Pick<CycleRead, "landed" | "total" | "unbriefed">): string =>
-  read.unbriefed > 0 ? `${read.landed}/${read.total} · ${read.unbriefed} to brief` : `${read.landed}/${read.total}`;
+export const cycleCountWords = (read: Pick<CycleRead, "landed" | "total" | "stubs">): string =>
+  read.stubs > 0 ? `${read.landed}/${read.total} · ${stubCountWords(read.stubs)}` : `${read.landed}/${read.total}`;
 
 /**
  * The one caution line under a cycle's own line: the keeper's last run
@@ -523,8 +521,8 @@ export function cycleArcStandsWords(
     case "waiting":
       if (entry.openWaits.length > 0) return `Waits on ${entry.openWaits.join(", ")}.`;
       return entry.note !== undefined ? `Not ready: ${entry.note}.` : "Not ready.";
-    case "unbriefed":
-      // The line already says `Needs a brief`, and the rows and the verbs
+    case "stub":
+      // The line already says `Stub`, and the rows and the verbs
       // under it say how: a sentence here would say it a second time.
       return null;
     case "dropped":
@@ -563,30 +561,30 @@ export function cycleArcFootAtoms(
 }
 
 // ---------------------------------------------------------------------------
-// What an unbriefed entry opens to
+// What a stub opens to
 // ---------------------------------------------------------------------------
 
 /**
- * What an unbriefed entry's opening names in place of its brief, one named
+ * What a stub's opening names in place of its brief, one named
  * row each: `Promised by`, the brief that promised the work (a file to open
  * while it is on disk, a name when it is not); `Group`, when a person gave
  * one; and `after`, every entry it waits on, by number. Empty on any entry
- * that is not unbriefed.
+ * that is not a stub.
  */
-export type CycleArcPromiseRow =
+export type CycleArcStubRow =
   | { name: "Promised by"; brief: { path: string } | { name: string } }
   | { name: "Group"; text: string }
   | { name: "after"; text: string };
 
-export function cycleArcPromiseRows(
-  entry: Pick<CycleReadEntry, "state" | "promise" | "group" | "waits">,
-): CycleArcPromiseRow[] {
-  if (entry.state !== "unbriefed" || entry.promise === undefined) return [];
-  const { promise } = entry;
-  const rows: CycleArcPromiseRow[] = [
+export function cycleArcStubRows(
+  entry: Pick<CycleReadEntry, "state" | "stub" | "group" | "waits">,
+): CycleArcStubRow[] {
+  if (entry.state !== "stub" || entry.stub === undefined) return [];
+  const { stub } = entry;
+  const rows: CycleArcStubRow[] = [
     {
       name: "Promised by",
-      brief: promise.briefPath !== undefined ? { path: promise.briefPath } : { name: promise.brief },
+      brief: stub.briefPath !== undefined ? { path: stub.briefPath } : { name: stub.brief },
     },
   ];
   if (entry.group !== undefined && entry.group !== "") rows.push({ name: "Group", text: entry.group });
@@ -595,7 +593,7 @@ export function cycleArcPromiseRows(
 }
 
 /**
- * The command that briefs an unbriefed entry: its name, its bare address
+ * The command that briefs a stub: its name, its bare address
  * (`args`), the text the opened row prints (`text`, the form a person types),
  * and the sentence Brief leaves in a new session's prompt after the name
  * (`prompt`, which ends on the same address). All are composed here, so the
@@ -603,12 +601,12 @@ export function cycleArcPromiseRows(
  */
 export function cycleBriefCommand(
   read: Pick<CycleRead, "id"> & Partial<Pick<CycleRead, "name">>,
-  entry: Pick<CycleReadEntry, "n"> & Partial<Pick<CycleReadEntry, "promise">>,
+  entry: Pick<CycleReadEntry, "n"> & Partial<Pick<CycleReadEntry, "stub">>,
 ): { name: string; args: string; text: string; prompt: string } {
   const at = { cycle: read.id, n: entry.n };
   const prompt = briefPromptArgs({
     ...at,
-    ...(entry.promise !== undefined ? { text: entry.promise.text } : {}),
+    ...(entry.stub !== undefined ? { text: entry.stub.text } : {}),
     ...(read.name !== undefined ? { cycleName: read.name } : {}),
   });
   return { name: BRIEF_COMMAND, args: briefCommandArgs(at), text: briefCommandText(at), prompt };

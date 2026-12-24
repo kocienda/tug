@@ -75,8 +75,8 @@ export function cycleEntryRows(
     });
   }
   rows.push(
-    entry.promise !== undefined
-      ? { name: "Promised by", brief: fileOf(entry.promise.briefPath, entry.promise.brief) }
+    entry.stub !== undefined
+      ? { name: "Promised by", brief: fileOf(entry.stub.briefPath, entry.stub.brief) }
       : { name: "Brief", brief: fileOf(entry.briefPath, entry.brief) },
   );
   const sketches = entry.from.flatMap((letter) => read.sketches.find((s) => s.letter === letter) ?? []);

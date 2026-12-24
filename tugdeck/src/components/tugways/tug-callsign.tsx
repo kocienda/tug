@@ -25,7 +25,7 @@
  *   draws no dot: what the owner is doing stands as a `badge`, an opaque disc
  *   on the stadium's end. The stadium stands on a ground of its own
  *   (`--tugx-callsign-ground`), so a wire under it never shows through. A
- *   `standing` of waiting, dropped or unbriefed mutes its ink and its edge,
+ *   `standing` of waiting, dropped or stub mutes its ink and its edge,
  *   and `selected` washes it in its hue. A cycle map's tile is this form.
  *
  * The dot is the host's to pass, as `dot`: liveness is a subscription of its
@@ -59,7 +59,7 @@ export type TugCallsignForm = "capsule" | "atom" | "compact";
 export type TugCallsignSize = 20 | 22 | 26 | 28;
 
 /** How a compact callsign's owner stands, when it is not simply under way. */
-export type TugCallsignStanding = "waiting" | "dropped" | "unbriefed";
+export type TugCallsignStanding = "waiting" | "dropped" | "stub";
 
 export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span"> {
   /** What to draw: the emblem, and the lane while the session runs an arc. */
@@ -94,9 +94,9 @@ export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span">
    */
   label?: React.ReactNode;
   /**
-   * The compact form's standing: waiting, dropped or unbriefed mute its ink
+   * The compact form's standing: waiting, dropped or stub mute its ink
    * and its edge.
-   * @selector [data-standing="waiting"] | [data-standing="dropped"] | [data-standing="unbriefed"]
+   * @selector [data-standing="waiting"] | [data-standing="dropped"] | [data-standing="stub"]
    */
   standing?: TugCallsignStanding;
   /**

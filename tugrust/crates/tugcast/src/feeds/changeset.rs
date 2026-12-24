@@ -2210,25 +2210,25 @@ pub(crate) async fn cycle_entries(
     lists
 }
 
-/// Keep each unbriefed entry's taken-up session only while its line is
+/// Keep each stub's taken-up session only while its line is
 /// live, as its live segment and wearing its callsign; drop it otherwise, so
 /// a session closed mid-brief leaves the entry offered to be briefed again.
 /// With no ledger nothing can be judged live, and every mark goes.
 fn mark_briefing(ledger: Option<&crate::session_ledger::SessionLedger>, cycles: &mut [CycleWire]) {
-    for promise in cycles
+    for stub in cycles
         .iter_mut()
         .flat_map(|c| c.entries.iter_mut())
-        .filter_map(|e| e.promise.as_mut())
+        .filter_map(|e| e.stub.as_mut())
     {
-        let Some(session) = promise.taken_by.take() else {
+        let Some(session) = stub.taken_by.take() else {
             continue;
         };
         let Some(ledger) = ledger else { continue };
         let Some(live) = ledger.live_segment_of(&session).ok().flatten() else {
             continue;
         };
-        promise.taken_callsign = ledger.get(&live).ok().flatten().and_then(|row| row.tag);
-        promise.taken_by = Some(live);
+        stub.taken_callsign = ledger.get(&live).ok().flatten().and_then(|row| row.tag);
+        stub.taken_by = Some(live);
     }
 }
 
@@ -2432,8 +2432,8 @@ fn cycle_wire(
     use tugarc_core::keeper::ActSubject;
     use tugcast_core::types::{
         CycleActWire, CycleArcWire, CycleConfirmationWire, CycleCorrectionWire, CycleEntryWire,
-        CycleEvidenceWire, CyclePromiseWire, CycleProposalWire, CycleSketchVersionWire,
-        CycleSketchWire, CycleSourceWire, CycleStageWire, CycleStaleWire, CycleStatedByWire,
+        CycleEvidenceWire, CycleProposalWire, CycleSketchVersionWire, CycleSketchWire,
+        CycleSourceWire, CycleStageWire, CycleStaleWire, CycleStatedByWire, CycleStubWire,
         CycleSubjectWire,
     };
     let subject_wire = |subject: ActSubject| match subject {
@@ -2480,8 +2480,8 @@ fn cycle_wire(
             };
             // The promising brief is read the same way, so the deck can name
             // and open it.
-            let unbriefed = entry.state == EntryState::Unbriefed;
-            let promise = entry.entry.promise.map(|p| {
+            let is_stub = entry.state == EntryState::Stub;
+            let stub = entry.entry.stub.map(|p| {
                 let brief = brief_of(stores, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
                 let file = project.join(&brief);
                 let (brief_path, brief_title) = if file.is_file() {
@@ -2492,15 +2492,15 @@ fn cycle_wire(
                 } else {
                     (None, None)
                 };
-                CyclePromiseWire {
+                CycleStubWire {
                     text: p.text,
                     brief,
                     brief_path,
                     brief_title,
                     // The record's session, as it was written, on an entry
-                    // still unbriefed; the projection keeps it only while
+                    // still a stub; the projection keeps it only while
                     // its line is live ([`mark_briefing`]).
-                    taken_by: p.taken.filter(|_| unbriefed).map(|t| t.session),
+                    taken_by: p.taken.filter(|_| is_stub).map(|t| t.session),
                     taken_callsign: None,
                 }
             });
@@ -2525,7 +2525,7 @@ fn cycle_wire(
                 waits: entry.entry.waits,
                 from: entry.entry.from,
                 note: entry.entry.note,
-                promise,
+                stub,
                 group: entry.entry.group,
                 added: entry.entry.added,
                 state: entry.state.as_str().to_owned(),
@@ -2674,7 +2674,7 @@ fn cycle_wire(
         landed: view.landed as u32,
         run_landed: view.run_landed as u32,
         run_total: view.run_total as u32,
-        unbriefed: view.unbriefed as u32,
+        stubs: view.stubs as u32,
         acts,
         stale,
         corrections,
@@ -6583,11 +6583,11 @@ Some context.
         assert_eq!((cycle.run_landed, cycle.run_total), (1, 5));
     }
 
-    /// An unbriefed entry travels with its state, its group and its promise,
+    /// A stub travels with its state, its group and what it holds,
     /// whose promising brief is read on the server for its path and title;
     /// it is counted beside the run rather than in it.
     #[test]
-    fn an_unbriefed_entry_composes_its_promise_and_is_counted_beside_the_run() {
+    fn a_stub_composes_with_its_brief_and_is_counted_beside_the_run() {
         use tugarc_core::work_log::{By, Privacy};
         let data = tempfile::tempdir().unwrap();
         let paths = Paths::under(data.path());
@@ -6602,7 +6602,7 @@ Some context.
         tugarc_core::brief::record(&paths, &root, "briefs/a.md", &[], &by).unwrap();
         let none = HashMap::new();
         let before = cycle_entries_in(&paths, &root, &none, &none)[0].run_total;
-        tugarc_core::cycle::promise(
+        tugarc_core::cycle::add_stubs(
             &paths,
             &root,
             "briefs/a.md",
@@ -6617,31 +6617,31 @@ Some context.
         let entry = cycle
             .entries
             .iter()
-            .find(|e| e.state == "unbriefed")
-            .expect("the unbriefed entry");
+            .find(|e| e.state == "stub")
+            .expect("the stub");
         assert_eq!(entry.group.as_deref(), Some("later stages"));
-        let promise = entry.promise.as_ref().expect("its promise");
-        assert_eq!(promise.text, "the motion pass");
-        assert_eq!(promise.brief, "briefs/a.md");
-        assert_eq!(promise.brief_title.as_deref(), Some("The first brief"));
+        let stub = entry.stub.as_ref().expect("its stub");
+        assert_eq!(stub.text, "the motion pass");
+        assert_eq!(stub.brief, "briefs/a.md");
+        assert_eq!(stub.brief_title.as_deref(), Some("The first brief"));
         let path = root.join("briefs/a.md");
         assert_eq!(
-            promise.brief_path.as_deref(),
+            stub.brief_path.as_deref(),
             Some(path.to_string_lossy().as_ref())
         );
         assert!(entry.brief_path.is_none() && entry.name.is_none());
-        assert_eq!((cycle.run_total, cycle.unbriefed), (before, 1));
+        assert_eq!((cycle.run_total, cycle.stubs), (before, 1));
         // Every other entry carries neither.
         assert!(
             cycle
                 .entries
                 .iter()
-                .filter(|e| e.state != "unbriefed")
-                .all(|e| e.promise.is_none() && e.group.is_none())
+                .filter(|e| e.state != "stub")
+                .all(|e| e.stub.is_none() && e.group.is_none())
         );
     }
 
-    /// A taken-up unbriefed entry carries the session writing its brief
+    /// A taken-up stub carries the session writing its brief
     /// only while that session is live: closed, or with no ledger to ask,
     /// the entry is offered to be briefed again.
     #[test]
@@ -6658,7 +6658,7 @@ Some context.
             segments: Vec::new(),
         };
         tugarc_core::brief::record(&paths, &root, "briefs/a.md", &[], &by).unwrap();
-        let placed = tugarc_core::cycle::promise(
+        let placed = tugarc_core::cycle::add_stubs(
             &paths,
             &root,
             "briefs/a.md",
@@ -6668,7 +6668,7 @@ Some context.
         )
         .unwrap();
         let n = placed[0].n.expect("its number");
-        tugarc_core::cycle::take_promise(&paths, &root, &id, n, "sess-b").unwrap();
+        tugarc_core::cycle::take_stub(&paths, &root, &id, n, "sess-b").unwrap();
 
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
@@ -6693,7 +6693,7 @@ Some context.
                 .find(|e| e.n == n)
                 .cloned()
                 .unwrap();
-            entry.promise.expect("its promise").taken_by
+            entry.stub.expect("its stub").taken_by
         };
         assert_eq!(
             taken(Some(&ledger)).as_deref(),

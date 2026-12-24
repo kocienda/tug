@@ -225,7 +225,7 @@ export interface WirePayloadOptions {
     projectDir?: string;
     landed?: number;
     entries?: number;
-    unbriefed?: number;
+    stubs?: number;
     state?: CycleRefStateWord;
   };
   /**
@@ -459,7 +459,7 @@ export function buildWirePayload(
       ...(projectDir !== undefined ? { projectDir } : {}),
       ...(answer?.landed !== undefined ? { landed: answer.landed } : {}),
       ...(answer?.entries !== undefined ? { entries: answer.entries } : {}),
-      ...(answer?.unbriefed !== undefined ? { unbriefed: answer.unbriefed } : {}),
+      ...(answer?.stubs !== undefined ? { stubs: answer.stubs } : {}),
       ...(answer?.state !== undefined ? { state: answer.state } : {}),
     });
   }

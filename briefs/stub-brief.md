@@ -27,7 +27,7 @@ The user, looking at a shelf on the Standalone slim framework cycle headed `Afte
 | Count beside a cycle's name, `cycleCountWords` in `cycle-lines.ts` | `3/3 · 14 to brief` |
 | Count in words, `session-cycle-shade-model.ts` | `3 of 3 landed, 14 to brief` |
 | An entry's line, `cycle-lines.ts` | `Needs a brief` |
-| An opened entry, `cycleArcStandsWords` | `No brief yet. Brief it to make it ready.` |
+| An opened entry, `cycleArcStandsWords` | nothing: `ca31c0d27` removed `No brief yet. Brief it to make it ready.`, because the line above it already said the entry needed a brief |
 | A cycle with nothing in hand, `cycleNoArcWords` | `Nothing is ready. 14 entries need a brief; pick any.` |
 | A finished cycle's band, `cycleFinishedWords` in `cycle-read.ts` | `… Nothing is running, waiting or left to brief.` |
 | `tugtool cycle show` and `cycle list`, `to_brief` in `tugrust/crates/tugtool/src/cycle.rs` | `3/3 landed, 14 to brief` |
@@ -63,9 +63,10 @@ In the deck, `cycle-lines.ts` and `cycle-read.ts` are under `tugdeck/src/compone
 | `3/3 · 14 to brief` | `3/3 · 14 stubs` |
 | `3 of 3 landed, 14 to brief` | `3 of 3 landed, 14 stubs` |
 | `Needs a brief` | `Stub` |
-| `No brief yet. Brief it to make it ready.` | `This is a stub. Brief it to make it ready.` |
 | `Nothing is ready. 14 entries need a brief; pick any.` | `Nothing is ready. 14 stubs need a brief; pick any.` |
 | `Nothing is running, waiting or left to brief.` | `Nothing is running or waiting, and no stubs are left.` |
+
+An opened stub adds no sentence of its own. Its line says `Stub`, and the command and the Brief button under it say how to make it ready. The table first gave it `This is a stub. Brief it to make it ready.`, on the reading that the old sentence was still drawn; it had been removed so the line would not say one thing twice, and this rename keeps that.
 
 One is `1 stub`. Tooltips and accessibility labels follow the same words, and so do `tugtool cycle show`, `cycle list`, `work open` and the cycle reference line.
 

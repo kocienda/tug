@@ -2089,10 +2089,10 @@ export interface ResolvedCycle {
   projectDir: string;
   /** How many of its entries have joined. */
   landed: number;
-  /** How many entries it has, unbriefed ones left out. */
+  /** How many entries it has, stubs left out. */
   entries: number;
-  /** How many entries are unbriefed, counted beside `entries`. */
-  unbriefed: number;
+  /** How many entries are stubs, counted beside `entries`. */
+  stubs: number;
   state: CycleRefState;
 }
 
@@ -2369,7 +2369,7 @@ export function decodeResolveCyclesOk(payload: unknown): ResolveCyclesOk | null 
         projectDir: e.project_dir,
         landed: typeof e.landed === "number" ? e.landed : 0,
         entries: typeof e.entries === "number" ? e.entries : 0,
-        unbriefed: typeof e.unbriefed === "number" ? e.unbriefed : 0,
+        stubs: typeof e.stubs === "number" ? e.stubs : 0,
         state: e.state,
       });
     }

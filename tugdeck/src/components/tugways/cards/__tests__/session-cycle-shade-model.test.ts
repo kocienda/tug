@@ -215,15 +215,15 @@ describe("the cell's reading", () => {
     expect(cycleCellReading(null)).toBeNull();
   });
 
-  test("unbriefed entries are left out of the drawn fraction, and counted in the label", () => {
-    const promise = { text: "the CSS pass", brief: "briefs/direction.md" };
+  test("stubs are left out of the drawn fraction, and counted in the label", () => {
+    const stub = { text: "the CSS pass", brief: "briefs/direction.md" };
     const promised = cycle(
-      [entry(1, "joined"), entry(2, "unbriefed", { brief: "", promise }), entry(3, "unbriefed", { brief: "", promise })],
+      [entry(1, "joined"), entry(2, "stub", { brief: "", stub }), entry(3, "stub", { brief: "", stub })],
       { landed: 1 },
     );
     expect(cycleCellReading(promised)).toEqual({
       text: "1/1",
-      label: `cycle ${promised.name}, 1 of 1 landed, 2 to brief`,
+      label: `cycle ${promised.name}, 1 of 1 landed, 2 stubs`,
     });
   });
 });

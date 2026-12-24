@@ -43,7 +43,7 @@
    The pill is the session atom's: `--tugx-atom-height` tall, a 1px outline in
    the text colour at 30%, fully round, 9px in from each end, the parts 5px
    apart. The emblem keeps the session atom's 14px; the name is the label and
-   gives way first; the count is tabular and muted, the unbriefed `+n` a step
+   gives way first; the count is tabular and muted, the stubs `+n` a step
    after it.
 
    Laws: [L16] pairings declared; [L19] component authoring guide; reads the

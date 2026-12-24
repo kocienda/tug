@@ -10,7 +10,7 @@
  * the user's step.
  *
  * "No open work of any sort" means nothing running, nothing ready or
- * waiting, nothing queued, and nothing left to brief: every entry landed or
+ * waiting, nothing queued, and no stubs left: every entry landed or
  * was dropped. While any of that remains the cycle offers nothing, and the
  * second section draws why.
  *
@@ -45,16 +45,16 @@ import type { SpikeDef } from "./spike-registry";
 // The cycles
 // ---------------------------------------------------------------------------
 
-/** The cycle just finished: eight entries landed, one dropped, nothing to brief. */
-const DONE: FitCycle = { id: "d0000001", project: "tug", name: "Native drawing layer", emblem: "flag", tint: null, landed: 8, total: 9, unbriefed: 0 };
+/** The cycle just finished: eight entries landed, one dropped, no stubs. */
+const DONE: FitCycle = { id: "d0000001", project: "tug", name: "Native drawing layer", emblem: "flag", tint: null, landed: 8, total: 9, stubs: 0 };
 
 /** Another open cycle, still under way, under the finished one. */
-const UNDERWAY: FitCycle = { id: "d0000002", project: "tug", name: "Slim and slak in the lab", emblem: "telescope", tint: 6, landed: 3, total: 7, unbriefed: 2 };
+const UNDERWAY: FitCycle = { id: "d0000002", project: "tug", name: "Slim and slak in the lab", emblem: "telescope", tint: 6, landed: 3, total: 7, stubs: 2 };
 
 /** Cycles already filed under Completed. */
 const FILED: readonly FitCycle[] = [
-  { id: "d0000003", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 12, total: 12, unbriefed: 0 },
-  { id: "d0000004", project: "liven", name: "Material patterns", emblem: "bulb", tint: null, landed: 3, total: 3, unbriefed: 0 },
+  { id: "d0000003", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 12, total: 12, stubs: 0 },
+  { id: "d0000004", project: "liven", name: "Material patterns", emblem: "bulb", tint: null, landed: 3, total: 3, stubs: 0 },
 ];
 
 const tile = (n: number, state: CycleMapTile["state"], waits: number[], label: string, from = "A"): CycleMapTile => ({
@@ -185,7 +185,7 @@ function DoneAsBand({ card }: { card: Card }): React.ReactElement {
         <span className="sp-done-band-words">
           <CheckCircle2 size={14} aria-hidden="true" className="sp-done-check" />
           <span>
-            Finished: {DONE_WORDS}. Nothing is running, waiting or left to brief.
+            Finished: {DONE_WORDS}. Nothing is running or waiting, and no stubs are left.
           </span>
         </span>
         <MoveButton card={card} />
@@ -289,15 +289,15 @@ function CompletionCard({ placement }: { placement: (typeof PLACEMENTS)[number] 
 
 const NOT_YET: readonly { c: FitCycle; why: string }[] = [
   {
-    c: { ...DONE, id: "n1", landed: 8, total: 9, unbriefed: 1 },
-    why: "Every scoped entry is settled, but one piece is still to brief.",
+    c: { ...DONE, id: "n1", landed: 8, total: 9, stubs: 1 },
+    why: "Every scoped entry is settled, but one stub is left.",
   },
   {
-    c: { ...DONE, id: "n2", landed: 7, total: 9, unbriefed: 0 },
+    c: { ...DONE, id: "n2", landed: 7, total: 9, stubs: 0 },
     why: "An arc is running.",
   },
   {
-    c: { ...DONE, id: "n3", landed: 7, total: 9, unbriefed: 0 },
+    c: { ...DONE, id: "n3", landed: 7, total: 9, stubs: 0 },
     why: "An entry is ready, or waits on one that is.",
   },
 ];
@@ -342,11 +342,11 @@ const GAP_TILES: readonly CycleMapTile[] = [
   tile(16, "joined", [], "Reference window", "E"),
   tile(19, "running", [1], "Slim and slak in the lab", "G"),
   tile(17, "ready", [13, 19], "Oracle report", "F"),
-  ...GAP_SHELF_MEMBERS.map((n) => tile(n, "unbriefed", [], `Piece ${n}`, "C")),
+  ...GAP_SHELF_MEMBERS.map((n) => tile(n, "stub", [], `Piece ${n}`, "C")),
 ];
 
 const GAP_SHELVES: readonly CycleMapShelf[] = [
-  { key: "gate", heading: "After the slak foundation gate · 10 to brief · any order", members: GAP_SHELF_MEMBERS },
+  { key: "gate", heading: "After the slak foundation gate · 10 stubs · any order", members: GAP_SHELF_MEMBERS },
 ];
 
 const SLIDER_PX = createNumberFormatter({ decimals: 0, grouping: false, suffix: "px" });
@@ -423,7 +423,7 @@ function SpikeCycleCompletion(): React.ReactElement {
       <section className="sp-section">
         <h2 className="sp-section-title">Not offered while any work is open</h2>
         <span className="sp-emblem-label">
-          Anything still to do keeps the button away: an entry left to brief, an arc running, or an entry ready or
+          Anything still to do keeps the button away: a stub, an arc running, or an entry ready or
           waiting.
         </span>
         <NotYet />

@@ -194,7 +194,7 @@ const WORDS: Record<CycleMapTile["state"], string> = {
   waiting: "Waiting",
   ready: "Ready",
   dropped: "Dropped",
-  unbriefed: "Needs a brief",
+  stub: "Stub",
 };
 
 // ---------------------------------------------------------------------------

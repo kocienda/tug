@@ -830,7 +830,7 @@ pub enum SketchCommands {
 pub enum WorkCommands {
     /// Every open item of this checkout, in the order the waits give, each
     /// with what it is blocked on: entries on open cycles (a shelved cycle's
-    /// marked, and last), unbriefed entries, open briefs no entry holds,
+    /// marked, and last), stubs, open briefs no entry holds,
     /// unrecorded briefs, running arcs and open spikes; and under the list,
     /// what the reading doubts. Read-only.
     Open,
@@ -1140,7 +1140,7 @@ pub enum CycleCommands {
     /// stays with the open cycles until it is moved. Run this only when the
     /// user asks for the cycle to be moved: it is the user's gesture, never
     /// a session's tidy-up. Refused, naming why, while anything on the cycle
-    /// is still running, waiting, unbriefed or pending. Work added afterwards
+    /// is still running, waiting, a stub or pending. Work added afterwards
     /// opens the cycle again, and once that work lands it waits to be moved
     /// again.
     Complete {
@@ -1626,7 +1626,7 @@ pub enum BriefCommands {
         /// for a cycle's first sketch and for a sketch already proposed.
         #[arg(long, value_name = "REASON")]
         propose: Option<String>,
-        /// The unbriefed entry, by number, this brief is written for: the
+        /// The stub, by entry number, this brief is written for: the
         /// entry takes the brief and becomes an ordinary one. Name the cycle
         /// with `--cycle`, or the brief that promised the work with
         /// `--from-brief`.
@@ -1669,15 +1669,15 @@ pub enum BriefCommands {
         unrecorded: bool,
     },
     /// Record work a brief promised and no brief of its own carries yet,
-    /// each piece as an unbriefed entry on the brief's cycle.
+    /// each piece as a stub on the brief's cycle.
     ///
-    /// An unbriefed entry has no brief: it holds its cycle open, never reads
+    /// A stub is an entry with no brief yet: it holds its cycle open, never reads
     /// ready, and is counted beside the cycle's scoped work rather than in
     /// it. `/brief <cycle>/<n>` takes one up, and `brief record <path>
     /// --entry <n>` fills it when its brief is written. Drop one with `cycle
-    /// drop`. Work already promised is that entry again. Nothing reads the
+    /// drop`. Work already recorded is that stub again. Nothing reads the
     /// brief to guess what it promised, or how to group it: name each piece.
-    Promise {
+    Stub {
         /// The brief that promised the work: its id or its path.
         brief: String,
         /// Each piece of work, in a few words, as separate arguments.
@@ -1691,13 +1691,13 @@ pub enum BriefCommands {
         #[arg(long)]
         group: Option<String>,
     },
-    /// Take up an unbriefed entry: mark it as being briefed by this session,
+    /// Take up a stub: mark it as being briefed by this session,
     /// and print the work it holds and the brief that promised it.
     ///
     /// `/brief <cycle>/<n>` runs this first. A surface showing the cycle says
     /// the entry is being briefed, and offers no second Brief, while the
     /// session that took it up is live. Taking it up from another session
-    /// moves the mark there. Refused for an entry that is not unbriefed; the
+    /// moves the mark there. Refused for an entry that is not a stub; the
     /// mark goes when `brief record --entry` fills the entry.
     Take {
         /// The entry's address: `<cycle>/<n>`.

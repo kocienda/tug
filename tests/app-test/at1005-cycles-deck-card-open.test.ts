@@ -14,7 +14,7 @@
  *   3. The open mark's disc closes it, and so does Escape, and the map is then
  *      exactly as it was.
  *
- * A promise on its shelf opens the same way, Enter on a mark opens it, and with
+ * A stub on its shelf opens the same way, Enter on a mark opens it, and with
  * motion off a mark is open at once, with no size between.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
@@ -81,7 +81,7 @@ beforeAll(() => {
   run(["cycle", "add-entry", id, "--brief", "briefs/one.md", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/two.md", "--wait", "1", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/three.md", "--from", "A"]);
-  run(["brief", "promise", "briefs/three.md", "the motion pass", "the docs pass"]);
+  run(["brief", "stub", "briefs/three.md", "the motion pass", "the docs pass"]);
 });
 
 afterAll(() => {
@@ -312,11 +312,11 @@ describe.skipIf(!SHOULD_RUN)("AT1005: a mark on the full-size Cycles & Arcs card
           await card.nativeClickAtElement(mark("sA"));
           sameMap(await shut(card), rest, `${tile}: closed by its disc`);
 
-          // A promise opens on its shelf, and Escape closes it.
+          // A stub opens on its shelf, and Escape closes it.
           await card.nativeClickAtElement(mark("e4"));
-          const promise = await openAt(card, "e4");
-          fits(promise, `${tile}, a promise`);
-          expect(near(promise.marks.e5!.left - right(promise.frame!), rest.marks.e5!.left - right(rest.marks.e4!)), `${tile}: its neighbour on the shelf moves over`).toBe(true);
+          const stub = await openAt(card, "e4");
+          fits(stub, `${tile}, a stub`);
+          expect(near(stub.marks.e5!.left - right(stub.frame!), rest.marks.e5!.left - right(rest.marks.e4!)), `${tile}: its neighbour on the shelf moves over`).toBe(true);
           await app.nativeKey("Escape");
           sameMap(await shut(card), rest, `${tile}: closed by Escape`);
         }

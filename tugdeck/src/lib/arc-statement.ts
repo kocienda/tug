@@ -293,11 +293,11 @@ export function arcCommandText(arc: Pick<StatedArc, "name" | "brief">): string {
   return `/${ARC_COMMAND} ${arcCommandArgs(arc)}`;
 }
 
-/** The slash command that briefs an unbriefed entry, without its slash. */
+/** The slash command that briefs a stub, without its slash. */
 export const BRIEF_COMMAND = "brief";
 
 /**
- * What follows the command's name when it briefs an unbriefed entry: the
+ * What follows the command's name when it briefs a stub: the
  * entry's cycle and its number, as `7a1b2c3d/4`. The Brief button and the
  * command an opened row prints both compose it here, so they cannot differ.
  */
@@ -305,7 +305,7 @@ export function briefCommandArgs(entry: { cycle: string; n: number }): string {
   return `${entry.cycle}/${entry.n}`;
 }
 
-/** The command that briefs an unbriefed entry, as it is typed: `/brief 7a1b2c3d/4`. */
+/** The command that briefs a stub, as it is typed: `/brief 7a1b2c3d/4`. */
 export function briefCommandText(entry: { cycle: string; n: number }): string {
   return `/${BRIEF_COMMAND} ${briefCommandArgs(entry)}`;
 }
@@ -365,7 +365,7 @@ const ENTRY_READINGS: Readonly<Record<CycleEntryWire["state"], ArcRowReading>> =
   joined: { state: "joined", word: "Landed", command: false },
   dropped: { state: "dropped", word: "Dropped", command: false },
   // Drawn as waiting, with no command: no brief is written for it to open.
-  unbriefed: { state: "waiting", word: "Waiting", command: false },
+  stub: { state: "waiting", word: "Waiting", command: false },
 };
 
 const NOT_QUEUED: ArcRowReading = { state: "none", word: "Not queued", command: true };

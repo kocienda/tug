@@ -16,12 +16,12 @@
  * `-brief.md` end stays in view; and last the verbs: Drop, on an arc that has
  * not started, alone at the leading edge, and one cluster at the trailing
  * edge with the next step (the host's Stop or Resume, Start on a ready arc,
- * or Brief on an unbriefed entry) last, every other verb before it as an
+ * or Brief on a stub) last, every other verb before it as an
  * icon that opens into its word under the pointer. An arc
  * with no steps yet says where it stands in one sentence instead.
  *
- * An unbriefed entry has no arc and no brief, so it opens to its sentence,
- * then named rows saying where it came from (`Promised by`, `Group`,
+ * A stub has no arc and no brief, so it opens to
+ * named rows saying where it came from (`Promised by`, `Group`,
  * `after`), then the command that briefs it, as text that can be copied.
  * Its verbs are Brief, which opens a new session, at the leading edge, and
  * Drop at the trailing edge.
@@ -96,7 +96,7 @@ import {
 import { CycleBriefButtons, CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
-  cycleArcPromiseRows,
+  cycleArcStubRows,
   cycleArcStandsWords,
   cycleLineStacked,
   cycleBriefCommand,
@@ -524,7 +524,7 @@ export interface CycleArcOpenProps {
  * alone at the leading edge, then Show in Card, on the sidebar card alone,
  * then the host's verbs as icons that open into
  * their words under the pointer, and the next step (Start on a ready arc,
- * Brief on an unbriefed entry, which opens a new session, or Stop while a
+ * Brief on a stub, which opens a new session, or Stop while a
  * session writes that brief, which has no Drop until it is stopped, or the host's Stop
  * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
@@ -542,7 +542,7 @@ export function CycleArcVerbs({
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && onStart !== undefined;
   const drop = cycleMayDrop(entry) && onDrop !== undefined;
-  const brief = entry.state === "unbriefed";
+  const brief = entry.state === "stub";
   if (!start && !hosted && !drop && !brief && onShowInCard === undefined) return null;
   return (
     <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs">
@@ -596,7 +596,7 @@ export function CycleArcOpen({
   const shade = host === "shade";
   const atoms = cycleArcFootAtoms(entry);
   const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
-  const promised = cycleArcPromiseRows(entry);
+  const promised = cycleArcStubRows(entry);
   return (
     <div className="cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {shows.steps ? (
@@ -653,7 +653,7 @@ export function CycleArcOpen({
         <div className="cycle-arc-foot" data-slot="cycle-arc-foot">
           {!shows.links ? null : (
             promised.length > 0 ? (
-              <CycleArcPromise entry={entry} read={read} rows={promised} />
+              <CycleArcStub entry={entry} read={read} rows={promised} />
             ) : (
             // The arc and its session are named above, so the brief stands
             // alone, bare: a size smaller, and cut in the middle so its
@@ -712,22 +712,22 @@ function CycleArcFileAtom({ file }: { file: { path: string } | { name: string } 
 }
 
 /**
- * What an unbriefed entry names in place of its brief: where it came from,
+ * What a stub names in place of its brief: where it came from,
  * as named rows, and the command that briefs it, as text that can be copied,
  * so the next step is written down even where no button stands.
  */
-function CycleArcPromise({
+function CycleArcStub({
   entry,
   read,
   rows,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
-  rows: ReturnType<typeof cycleArcPromiseRows>;
+  rows: ReturnType<typeof cycleArcStubRows>;
 }): React.ReactElement {
   const command = cycleBriefCommand(read, entry);
   return (
-    <div className="cycle-arc-promise" data-slot="cycle-arc-promise">
+    <div className="cycle-arc-stub" data-slot="cycle-arc-stub">
       <dl className="cycle-arc-named">
         {rows.map((row) => (
           <React.Fragment key={row.name}>

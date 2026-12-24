@@ -168,7 +168,7 @@ const readRail = `(() => {
   };
 })()`;
 
-const FINISHED = "Finished: 1 landed, 0 dropped. Nothing is running, waiting or left to brief.";
+const FINISHED = "Finished: 1 landed, 0 dropped. Nothing is running or waiting, and no stubs are left.";
 
 describe.skipIf(!SHOULD_RUN)("AT0901: a finished cycle waits for the user to move it", () => {
   test(

@@ -894,7 +894,7 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
     projectDir: cycle.dir,
     landed: cycle.landed,
     total: cycle.total,
-    unbriefed: cycle.unbriefed,
+    stubs: cycle.stubs,
     landedText: cycle.landedText,
     ...(cycle.emblem !== undefined ? { emblem: cycle.emblem } : {}),
     ...(cycle.tint !== undefined ? { tint: cycle.tint } : {}),
