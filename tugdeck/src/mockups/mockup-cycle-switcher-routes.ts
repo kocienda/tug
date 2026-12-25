@@ -1,9 +1,9 @@
 /**
- * spike-cycle-switcher-routes.ts: what the Cycle Switcher spike's two layouts
+ * mockup-cycle-switcher-routes.ts: what the Cycle Switcher mockup's two layouts
  * share: how far a panel stands from its rows, and how a wire is tidied or
  * taken around a panel.
  *
- * @module spikes/spike-cycle-switcher-routes
+ * @module mockups/mockup-cycle-switcher-routes
  */
 
 import type { CycleMapPoint } from "@/components/tugways/cycle-surface/cycle-map-layout";

@@ -1,6 +1,6 @@
 /**
- * spike-cycle-switcher-branches.ts: the other way to use a wide card, added to
- * the Cycle Switcher spike once spreading columns was seen to tangle its wires.
+ * mockup-cycle-switcher-branches.ts: the other way to use a wide card, added to
+ * the Cycle Switcher mockup once spreading columns was seen to tangle its wires.
  *
  * The mark most others hang from is set aside, and what is left falls into
  * branches that share no wire. Each branch is laid out by the shipping map and
@@ -11,7 +11,7 @@
  *
  * A band it cannot make shorter is drawn exactly as it ships.
  *
- * @module spikes/spike-cycle-switcher-branches
+ * @module mockups/mockup-cycle-switcher-branches
  */
 
 import {
@@ -25,8 +25,8 @@ import {
   type CycleMapPoint,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 
-import { LANE, PANEL_ABOVE, PANEL_BELOW, roundPanel, tidy } from "./spike-cycle-switcher-routes";
-import type { SpreadBand, SpreadBox, SpreadStroke, WirePass } from "./spike-cycle-switcher-layout";
+import { LANE, PANEL_ABOVE, PANEL_BELOW, roundPanel, tidy } from "./mockup-cycle-switcher-routes";
+import type { SpreadBand, SpreadBox, SpreadStroke, WirePass } from "./mockup-cycle-switcher-layout";
 
 const M = measuresOf("compact");
 const GAP = M.colW - M.tileW;

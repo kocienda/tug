@@ -1,5 +1,5 @@
 /**
- * spike-cycle-switcher.tsx: does the sidebar's cycle map read well with an
+ * mockup-cycle-switcher.tsx: does the sidebar's cycle map read well with an
  * arc opened in place across the whole card, and with its tall columns spread
  * into the width the card has?
  *
@@ -14,7 +14,7 @@
  *
  * Each width draws two maps of one real cycle. **Today** is the shipping
  * `CycleMap`, with a pressed arc opening under the map as the sidebar's does.
- * **Proposed** is drawn from `spike-cycle-switcher-layout.ts`, with the real
+ * **Proposed** is drawn from `mockup-cycle-switcher-layout.ts`, with the real
  * tile face, seal and wire pen. Press a tile in either: one choice drives
  * every map on the card, and Shift opens a second beside the first.
  *
@@ -29,8 +29,8 @@
  * slide.
  */
 
-import "./spike.css";
-import "./spike-cycle-switcher.css";
+import "./mockup.css";
+import "./mockup-cycle-switcher.css";
 
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CornerDownRight, FileText, GitBranch } from "lucide-react";
@@ -59,8 +59,8 @@ import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics";
 
-import { spreadMap, type SpreadBand, type SpreadRule, type WirePass } from "./spike-cycle-switcher-layout";
-import type { SpikeDef } from "./spike-registry";
+import { spreadMap, type SpreadBand, type SpreadRule, type WirePass } from "./mockup-cycle-switcher-layout";
+import type { MockupDef } from "./mockup-registry";
 
 // ---------------------------------------------------------------------------
 // The cycles
@@ -213,12 +213,12 @@ function stepsOf(t: CycleMapTile): { title: string; status: string }[] {
 function Opened({ tile: t }: { tile: CycleMapTile }): React.ReactElement {
   const slug = t.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean).slice(0, 3).join("-");
   return (
-    <div className="sp-cs-opened-body">
-      <div className="sp-cs-opened-head">
-        <span className="sp-cs-opened-title">
+    <div className="mk-cs-opened-body">
+      <div className="mk-cs-opened-head">
+        <span className="mk-cs-opened-title">
           {t.n} · {t.label}
         </span>
-        <span className="sp-cs-opened-status">{WORDS[t.state]}</span>
+        <span className="mk-cs-opened-status">{WORDS[t.state]}</span>
       </div>
       {t.state === "running" || t.state === "joined" ? (
         <TugPopupListFrame variant="item" layout="flush">
@@ -231,14 +231,14 @@ function Opened({ tile: t }: { tile: CycleMapTile }): React.ReactElement {
           {t.state === "waiting" ? `Waits on ${t.waits.join(", ")}.` : "Nothing has started yet."}
         </TugLabel>
       )}
-      <div className="sp-cs-opened-rows">
+      <div className="mk-cs-opened-rows">
         <GitBranch size={12} aria-hidden />
         <span>{slug}</span>
         <FileText size={12} aria-hidden />
         <span>{slug}-brief.md</span>
       </div>
       {t.state === "joined" || t.state === "dropped" ? null : (
-        <div className="sp-cs-opened-verbs">
+        <div className="mk-cs-opened-verbs">
           <TugPushButton size="xs" emphasis="outlined" disabled={t.state === "waiting"}>
             {t.state === "running" ? "Stop" : "Start"}
           </TugPushButton>
@@ -312,7 +312,7 @@ function Proposed({ subject, width, open, pass, rule, onPress }: ProposedProps):
     [subject, byN],
   );
   return (
-    <div ref={rootRef} className="cycle-map sp-cs-map" data-size="compact">
+    <div ref={rootRef} className="cycle-map mk-cs-map" data-size="compact">
       {bands.map((band, i) => (
         <Band key={i} band={band} byN={byN} hueOf={hueOf} tints={tints} open={open} onPress={onPress} />
       ))}
@@ -348,11 +348,11 @@ function Band({
     [engine, band],
   );
   return (
-    <div className="cycle-map-plane sp-cs-plane" style={{ height: band.height }}>
+    <div className="cycle-map-plane mk-cs-plane" style={{ height: band.height }}>
       {band.blocks.map((b) => (
         <div key={b.key} className="cycle-map-block" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} />
       ))}
-      <svg className="cycle-map-wires sp-cs-wires" width="100%" height={band.height} aria-hidden>
+      <svg className="cycle-map-wires mk-cs-wires" width="100%" height={band.height} aria-hidden>
         {band.strokes.map((s, i) => {
           const wire = drawn?.[i];
           if (wire === undefined || wire === null) return null;
@@ -379,14 +379,14 @@ function Band({
       {band.panels.map((p) => (
         <span
           key={`stem-${p.n}`}
-          className="sp-cs-stem"
+          className="mk-cs-stem"
           style={{ left: p.stemX - 1, top: p.stemTop, height: p.top - p.stemTop }}
         />
       ))}
       {band.panels.map((p) => (
         <div
           key={p.n}
-          className="sp-cs-panel"
+          className="mk-cs-panel"
           data-opened={p.n}
           style={{ left: p.left, top: p.top, width: p.width }}
         >
@@ -399,13 +399,13 @@ function Band({
           const letter = band.letters.get(box.n)!;
           if (band.carried.includes(letter)) {
             return (
-              <span key={box.n} className="sp-cs-port" style={place}>
+              <span key={box.n} className="mk-cs-port" style={place}>
                 {letter}
               </span>
             );
           }
           return (
-            <span key={box.n} className="sp-cs-seal" style={place}>
+            <span key={box.n} className="mk-cs-seal" style={place}>
               <TugSeal variant="tile" hue={hueOf.get(letter)} className="cycle-map-seal-face">
                 {letter}
               </TugSeal>
@@ -414,7 +414,7 @@ function Band({
         }
         if (isCycleMapPort(box.n)) {
           return (
-            <span key={box.n} className="sp-cs-port" style={place}>
+            <span key={box.n} className="mk-cs-port" style={place}>
               <CornerDownRight size={9} aria-hidden />
               {cycleMapPortEntry(box.n)}
             </span>
@@ -425,7 +425,7 @@ function Band({
         return (
           <TugPressable
             key={box.n}
-            className="sp-cs-tile"
+            className="mk-cs-tile"
             style={place}
             aria-expanded={isOpen}
             aria-label={`${t.n}, ${t.label}`}
@@ -440,23 +440,23 @@ function Band({
 }
 
 // ---------------------------------------------------------------------------
-// The spike
+// The mockup
 // ---------------------------------------------------------------------------
 
 function Frame({ title, width, children }: { title: string; width: number; children: React.ReactNode }): React.ReactElement {
   return (
-    <figure className="sp-cs-frame" style={{ width }}>
+    <figure className="mk-cs-frame" style={{ width }}>
       <figcaption>
         <TugLabel size="xs" volume="calm">
           {title}
         </TugLabel>
       </figcaption>
-      <div className="sp-cs-host">{children}</div>
+      <div className="mk-cs-host">{children}</div>
     </figure>
   );
 }
 
-function SpikeCycleSwitcher(): React.ReactElement {
+function MockupCycleSwitcher(): React.ReactElement {
   const [subjectId, setSubjectId] = useState(SUBJECTS[0]!.id);
   const [pass, setPass] = useState<WirePass>("behind");
   const [rule, setRule] = useState<SpreadRule>("branches");
@@ -484,9 +484,9 @@ function SpikeCycleSwitcher(): React.ReactElement {
 
   return (
     <ResponderScope>
-      <div className="sp-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <section className="sp-section">
-          <div className="sp-cs-controls">
+      <div className="mk-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
+        <section className="mk-section">
+          <div className="mk-cs-controls">
             <TugSegmentedControl
               size="sm"
               items={SUBJECTS.map((s) => ({ value: s.id, label: s.name }))}
@@ -501,9 +501,9 @@ function SpikeCycleSwitcher(): React.ReactElement {
           </TugLabel>
         </section>
         {WIDTHS.map(({ px, title }) => (
-          <section key={px} className="sp-section">
-            <h2 className="sp-section-title">{title}</h2>
-            <div className="sp-cs-row">
+          <section key={px} className="mk-section">
+            <h2 className="mk-section-title">{title}</h2>
+            <div className="mk-cs-row">
               <Frame title="Proposed" width={px}>
                 <Proposed subject={subject} width={px} open={open} pass={pass} rule={rule} onPress={press} />
               </Frame>
@@ -520,7 +520,7 @@ function SpikeCycleSwitcher(): React.ReactElement {
                   onClear={() => {}}
                 />
                 {open.map((n) => (
-                  <div key={n} className="sp-cs-under">
+                  <div key={n} className="mk-cs-under">
                     <Opened tile={byN.get(n)!} />
                   </div>
                 ))}
@@ -533,11 +533,11 @@ function SpikeCycleSwitcher(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "cycle-switcher",
   title: "Cycle Switcher",
   blurb: "Does the sidebar's map read well with arcs opened in place and tall columns spread out?",
   icon: "Workflow",
   size: { min: { width: 520, height: 400 }, preferred: { width: 1440, height: 1000 } },
-  component: () => <SpikeCycleSwitcher />,
+  component: () => <MockupCycleSwitcher />,
 };

@@ -1,34 +1,34 @@
 /* ============================================================================
-   Progress Reports Spike
+   Progress Reports Mockup
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                         | Surface                                          | Role          | Context |
  * |-------------------------------------------------|--------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest | content       | .sp-pr-name, .sp-pr-count, .sp-pr-stream, .sp-pr-column (color) |
- * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest | informational | .sp-pr-time, .sp-pr-now, .sp-pr-level-name, .sp-pr-level-now (color) |
- * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .sp-pr-failed (color) |
- * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .sp-pr-when, .sp-pr-writes, .sp-pr-reading (color) |
- * | --tug7-element-global-text-normal-caution-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .sp-pr-proposed (color) |
- * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-default-rest | content       | .sp-pr-rules (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest | content       | .mk-pr-name, .mk-pr-count, .mk-pr-stream, .mk-pr-column (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest | informational | .mk-pr-time, .mk-pr-now, .mk-pr-level-name, .mk-pr-level-now (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .mk-pr-failed (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mk-pr-when, .mk-pr-writes, .mk-pr-reading (color) |
+ * | --tug7-element-global-text-normal-caution-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .mk-pr-proposed (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-default-rest | content       | .mk-pr-rules (color) |
  */
 
-.sp-pr-controls {
+.mk-pr-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.sp-pr-slider {
+.mk-pr-slider {
   flex: 1 1 240px;
   max-inline-size: 360px;
 }
 
 /* ---- A specimen: today beside the one figure ---------------------------- */
 
-.sp-pr-specimen {
+.mk-pr-specimen {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -37,7 +37,7 @@
   border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
 }
 
-.sp-pr-caption {
+.mk-pr-caption {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -45,45 +45,45 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-pr-when {
+.mk-pr-when {
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-pr-pair {
+.mk-pr-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
 @container (min-width: 720px) {
-  .sp-pr-pair {
+  .mk-pr-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.sp-pr-side {
+.mk-pr-side {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.sp-pr-today,
-.sp-pr-plate {
+.mk-pr-today,
+.mk-pr-plate {
   border-radius: var(--tug-radius-md);
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
   color: var(--tug7-element-global-text-normal-default-rest);
   overflow: hidden;
 }
 
-.sp-pr-plate {
+.mk-pr-plate {
   padding: 10px 12px;
 }
 
 /* What Codex's own output looks like beneath the panel while a call runs. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-stream {
+.mk-pr-stream {
   margin: 0;
   padding: 6px 12px;
   font-family: var(--tug-font-family-mono);
@@ -94,7 +94,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-pr-writes {
+.mk-pr-writes {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
@@ -102,25 +102,25 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-pr-writes code {
+.mk-pr-writes code {
   font-family: var(--tug-font-family-mono);
   overflow-wrap: anywhere;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-pr-proposed {
+.mk-pr-proposed {
   color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
 /* ---- The figure --------------------------------------------------------- */
 
-.sp-pr-figure {
+.mk-pr-figure {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
 
-.sp-pr-head {
+.mk-pr-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -129,7 +129,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-name {
+.mk-pr-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -139,21 +139,21 @@
 
 /* Words in the text face; the digits hold their columns as they climb. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-count {
+.mk-pr-count {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-failed {
+.mk-pr-failed {
   white-space: nowrap;
   font-weight: var(--tug-font-weight-semibold);
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-time {
+.mk-pr-time {
   margin-inline-start: auto;
   white-space: nowrap;
   font-size: var(--tug-font-size-xs);
@@ -162,7 +162,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-now {
+.mk-pr-now {
   min-height: 1.4em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -174,7 +174,7 @@
 
 /* ---- The track: one height for every shape ------------------------------ */
 
-.sp-pr-track {
+.mk-pr-track {
   position: relative;
   display: flex;
   inline-size: 100%;
@@ -184,27 +184,27 @@
   overflow: hidden;
 }
 
-.sp-pr-track[data-kind="band"],
-.sp-pr-track[data-kind="amount"],
-.sp-pr-track[data-kind="wait"],
-.sp-pr-track[data-kind="open"],
-.sp-pr-stage,
-.sp-pr-cell {
+.mk-pr-track[data-kind="band"],
+.mk-pr-track[data-kind="amount"],
+.mk-pr-track[data-kind="wait"],
+.mk-pr-track[data-kind="open"],
+.mk-pr-stage,
+.mk-pr-cell {
   background-color: var(--tug7-surface-slider-primary-normal-track-rest);
 }
 
-.sp-pr-track[data-kind="cells"],
-.sp-pr-track[data-kind="stages"] {
+.mk-pr-track[data-kind="cells"],
+.mk-pr-track[data-kind="stages"] {
   gap: 2px;
 }
 
-.sp-pr-cell {
+.mk-pr-cell {
   flex: 1 1 0;
   min-width: 2px;
   border-radius: var(--tug-radius-2xs);
 }
 
-.sp-pr-stage {
+.mk-pr-stage {
   position: relative;
   flex-basis: 0;
   min-width: 6px;
@@ -213,61 +213,61 @@
 }
 
 /* Blue is work in hand. */
-.sp-pr-fill {
+.mk-pr-fill {
   flex: none;
   height: 100%;
   background-color: var(--tug7-surface-control-primary-filled-action-rest);
 }
 
-.sp-pr-stage .sp-pr-fill {
+.mk-pr-stage .mk-pr-fill {
   display: block;
 }
 
-.sp-pr-cell[data-status="running"] {
+.mk-pr-cell[data-status="running"] {
   background-color: var(--tug7-surface-control-primary-filled-action-rest);
 }
 
 /* Green and red are verdicts. */
-.sp-pr-cell[data-status="pass"],
-.sp-pr-fill[data-status="pass"],
-.sp-pr-stage[data-status="pass"] .sp-pr-fill,
-.sp-pr-track[data-outcome="passed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill {
+.mk-pr-cell[data-status="pass"],
+.mk-pr-fill[data-status="pass"],
+.mk-pr-stage[data-status="pass"] .mk-pr-fill,
+.mk-pr-track[data-outcome="passed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill {
   background-color: var(--tug7-element-global-text-normal-success-rest);
 }
 
-.sp-pr-cell[data-status="fail"],
-.sp-pr-fill[data-status="fail"],
-.sp-pr-stage[data-status="fail"] .sp-pr-fill,
-.sp-pr-track[data-outcome="failed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill {
+.mk-pr-cell[data-status="fail"],
+.mk-pr-fill[data-status="fail"],
+.mk-pr-stage[data-status="fail"] .mk-pr-fill,
+.mk-pr-track[data-outcome="failed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill {
   background-color: var(--tug7-surface-control-primary-filled-danger-rest);
 }
 
 /* A run that was stopped keeps how far it came, in the quiet tone. */
-.sp-pr-track[data-outcome="stopped"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill,
-.sp-pr-track[data-outcome="stopped"] .sp-pr-stage[data-status="pending"] .sp-pr-fill {
+.mk-pr-track[data-outcome="stopped"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill,
+.mk-pr-track[data-outcome="stopped"] .mk-pr-stage[data-status="pending"] .mk-pr-fill {
   background-color: var(--tug7-surface-control-primary-filled-caution-rest);
 }
 
 /* One failure in a thousand is still a mark. */
-.sp-pr-fill-red {
+.mk-pr-fill-red {
   min-width: 3px;
 }
 
 /* A wait's tries, cut into the bar in the ground's own colour. */
-.sp-pr-try {
+.mk-pr-try {
   position: absolute;
   inset-block: 0;
   inline-size: 1px;
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
 }
 
-.sp-pr-open {
+.mk-pr-open {
   inline-size: 100%;
 }
 
 /* ---- Levels ------------------------------------------------------------- */
 
-.sp-pr-levels {
+.mk-pr-levels {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) 12ch;
   align-items: center;
@@ -275,8 +275,8 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-level-name,
-.sp-pr-level-now {
+.mk-pr-level-name,
+.mk-pr-level-now {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -286,7 +286,7 @@
 
 /* ---- One line ----------------------------------------------------------- */
 
-.sp-pr-line {
+.mk-pr-line {
   display: grid;
   grid-template-columns: 10px minmax(0, 11ch) minmax(40px, 1fr) minmax(0, max-content);
   align-items: center;
@@ -295,26 +295,26 @@
   font-size: var(--tug-font-size-xs);
 }
 
-.sp-pr-sidebar {
+.mk-pr-sidebar {
   inline-size: 380px;
   max-inline-size: 100%;
   box-sizing: border-box;
 }
 
 /* Every line's track is the same length in a list, so the eye can compare them. */
-.sp-pr-sidebar .sp-pr-line {
+.mk-pr-sidebar .mk-pr-line {
   grid-template-columns: 10px 12ch minmax(40px, 1fr) 17ch;
 }
 
 /* ---- The dial ----------------------------------------------------------- */
 
-.sp-pr-dial {
+.mk-pr-dial {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.sp-pr-dial-words {
+.mk-pr-dial-words {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -325,7 +325,7 @@
 /* ---- Settling: two short transcripts, held at their ends ---------------- */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-pr-rules {
+.mk-pr-rules {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -337,7 +337,7 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-pr-settle-head {
+.mk-pr-settle-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -345,7 +345,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-pr-reading {
+.mk-pr-reading {
   font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -353,7 +353,7 @@
 
 /* The transcript follows its end, as the Session card does: what leaves the
    foot drops everything above it. */
-.sp-pr-window {
+.mk-pr-window {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -364,7 +364,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.sp-pr-column {
+.mk-pr-column {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -375,21 +375,21 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-pr-column p {
+.mk-pr-column p {
   margin: 0;
 }
 
-.sp-pr-kept {
+.mk-pr-kept {
   padding: 10px 12px;
 }
 
-.sp-pr-stream-live {
+.mk-pr-stream-live {
   max-height: 12lh;
   overflow: hidden;
 }
 
 /* The same box running and ended, however many lines have come. */
-.sp-pr-stream-open {
+.mk-pr-stream-open {
   block-size: 12lh;
   overflow-y: auto;
 }

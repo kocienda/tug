@@ -1,5 +1,5 @@
 /**
- * spike-cycle-map-fold.tsx — how narrow can the sidebar's tile be at the
+ * mockup-cycle-map-fold.tsx — how narrow can the sidebar's tile be at the
  * sidebar's own height?
  *
  * The sidebar (the Cycles & Arcs card) and an arc's line, on the card and on
@@ -8,7 +8,7 @@
  * compact port, exit mark and corner dot. That height, the seals and every
  * other mark stay as they are. Only the tile narrows.
  *
- * An earlier form of this spike drew the full size, whose tile is 46 × 42.
+ * An earlier form of this mockup drew the full size, whose tile is 46 × 42.
  * It read as narrow because it is nearly square, not because it is narrower:
  * the compact tile is 44 px wide, two pixels less. So a narrower tile at
  * 28 px tall is narrower than anything the map has drawn, and the room it
@@ -49,8 +49,8 @@
  * on the shelf of stubs.
  */
 
-import "./spike.css";
-import "./spike-cycle-map-fold.css";
+import "./mockup.css";
+import "./mockup-cycle-map-fold.css";
 
 import React from "react";
 
@@ -61,7 +61,7 @@ import {
   type CycleMapMeasures,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 
-import type { SpikeDef } from "./spike-registry";
+import type { MockupDef } from "./mockup-registry";
 
 // ---------------------------------------------------------------------------
 // The cycle
@@ -150,7 +150,7 @@ const VARIANTS: readonly Variant[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// The spike
+// The mockup
 // ---------------------------------------------------------------------------
 
 /** The sidebar's width in the report: four columns of the shipped tile. */
@@ -158,14 +158,14 @@ const SIDEBAR = 400;
 
 function Lines({ measures }: { measures: CycleMapMeasures }): React.ReactElement {
   return (
-    <div className="sp-fold-lines">
+    <div className="mk-fold-lines">
       {LINES.map(({ n, status }) => {
         const t = BY_N.get(n)!;
         return (
-          <div key={n} className="sp-fold-line">
+          <div key={n} className="mk-fold-line">
             <CycleMapTileFace tile={t} hues={t.from.map((letter) => HUE_OF.get(letter))} size="compact" measures={measures} />
-            <span className="sp-fold-line-title">{t.label}</span>
-            <span className="sp-fold-line-status">{status}</span>
+            <span className="mk-fold-line-title">{t.label}</span>
+            <span className="mk-fold-line-status">{status}</span>
           </div>
         );
       })}
@@ -175,12 +175,12 @@ function Lines({ measures }: { measures: CycleMapMeasures }): React.ReactElement
 
 function Frame({ variant }: { variant: Variant }): React.ReactElement {
   return (
-    <figure className="sp-fold-frame" style={{ width: SIDEBAR }}>
-      <figcaption className="sp-fold-caption">
-        <span className="sp-fold-caption-title">{variant.title}</span>
-        <span className="sp-fold-caption-note">{variant.note}</span>
+    <figure className="mk-fold-frame" style={{ width: SIDEBAR }}>
+      <figcaption className="mk-fold-caption">
+        <span className="mk-fold-caption-title">{variant.title}</span>
+        <span className="mk-fold-caption-note">{variant.note}</span>
       </figcaption>
-      <div className="sp-fold-host" data-before={variant.before || undefined}>
+      <div className="mk-fold-host" data-before={variant.before || undefined}>
         <CycleMap
           tiles={TILES}
           sketches={SKETCHES}
@@ -193,19 +193,19 @@ function Frame({ variant }: { variant: Variant }): React.ReactElement {
           onClear={noop}
         />
       </div>
-      <div className="sp-fold-host" data-before={variant.before || undefined}>
+      <div className="mk-fold-host" data-before={variant.before || undefined}>
         <Lines measures={variant.measures} />
       </div>
     </figure>
   );
 }
 
-function SpikeCycleMapFold(): React.ReactElement {
+function MockupCycleMapFold(): React.ReactElement {
   return (
-    <div className="sp-content">
-      <section className="sp-section">
-        <h2 className="sp-section-title">The sidebar's map and arc lines, at its 28 px height</h2>
-        <div className="sp-fold-row">
+    <div className="mk-content">
+      <section className="mk-section">
+        <h2 className="mk-section-title">The sidebar's map and arc lines, at its 28 px height</h2>
+        <div className="mk-fold-row">
           {VARIANTS.map((variant) => (
             <Frame key={variant.title} variant={variant} />
           ))}
@@ -215,11 +215,11 @@ function SpikeCycleMapFold(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "cycle-map-fold",
   title: "Cycle Map Fold",
   blurb: "How narrow can the sidebar's tile be at the sidebar's own height?",
   icon: "Workflow",
   size: { min: { width: 520, height: 400 }, preferred: { width: 1400, height: 1000 } },
-  component: () => <SpikeCycleMapFold />,
+  component: () => <MockupCycleMapFold />,
 };

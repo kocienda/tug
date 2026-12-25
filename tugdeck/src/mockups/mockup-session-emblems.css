@@ -1,21 +1,21 @@
 /* ============================================================================
-   Session Emblems Spike — where a session's dot and mark go
+   Session Emblems Mockup — where a session's dot and mark go
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                          | Surface                                          | Role          | Context                                   |
  * |--------------------------------------------------|--------------------------------------------------|---------------|-------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .sp-se-prose, .sp-se-sentence, .sp-se-table td (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-se-label, .sp-se-note, .sp-se-table th (color) |
- * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | decorative    | .sp-se-frame, .sp-se-table td (border-color) |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-se-shade-title, .sp-se-step (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-se-track, .sp-se-colon, .sp-se-shade-arc (color); .sp-se-step-ring, .sp-se-track-bar (border-color) |
- * | --tug7-element-global-fill-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-se-track-fill (background-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .mk-se-prose, .mk-se-sentence, .mk-se-table td (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .mk-se-label, .mk-se-note, .mk-se-table th (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | decorative    | .mk-se-frame, .mk-se-table td (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .mk-se-shade-title, .mk-se-step (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-se-track, .mk-se-colon, .mk-se-shade-arc (color); .mk-se-step-ring, .mk-se-track-bar (border-color) |
+ * | --tug7-element-global-fill-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-se-track-fill (background-color) |
  */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-prose {
+.mk-se-prose {
   margin: 0;
   max-inline-size: 720px;
   font-size: 13px;
@@ -25,14 +25,14 @@
 
 /* ---- The table ------------------------------------------------------------ */
 
-.sp-se-table {
+.mk-se-table {
   border-collapse: collapse;
   font-size: 12px;
   max-inline-size: 860px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-table th {
+.mk-se-table th {
   text-align: start;
   font-weight: var(--tug-font-weight-semibold);
   padding: 4px 10px 4px 0;
@@ -40,7 +40,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-table td {
+.mk-se-table td {
   padding: 5px 10px 5px 0;
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
   color: var(--tug7-element-global-text-normal-default-rest);
@@ -48,21 +48,21 @@
 }
 
 /* A row the rule changes is set in the heavier weight. */
-.sp-se-table tr[data-change] td:last-child {
+.mk-se-table tr[data-change] td:last-child {
   font-weight: var(--tug-font-weight-semibold);
 }
 
 /* ---- Pairs and choices ----------------------------------------------------- */
 
-.sp-se-pair,
-.sp-se-choices {
+.mk-se-pair,
+.mk-se-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 16px 28px;
   align-items: flex-start;
 }
 
-.sp-se-cell {
+.mk-se-cell {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -70,14 +70,14 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-label {
+.mk-se-label {
   font-size: 11px;
   font-weight: var(--tug-font-weight-semibold);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-note {
+.mk-se-note {
   max-inline-size: 420px;
   font-size: 12px;
   line-height: 1.45;
@@ -86,7 +86,7 @@
 
 /* A surface stands in a frame of its own width, on the content ground. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-frame {
+.mk-se-frame {
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
@@ -94,19 +94,19 @@
   background-color: var(--tug7-surface-global-primary-normal-content-rest);
 }
 
-.sp-se-frame[data-width="rail"] {
+.mk-se-frame[data-width="rail"] {
   inline-size: 320px;
 }
 
-.sp-se-frame[data-width="wide"] {
+.mk-se-frame[data-width="wide"] {
   inline-size: 420px;
 }
 
-.sp-se-frame[data-width="shade"] {
+.mk-se-frame[data-width="shade"] {
   inline-size: 420px;
 }
 
-.sp-se-run {
+.mk-se-run {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -114,7 +114,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-se-sentence {
+.mk-se-sentence {
   margin: 0;
   font-size: 13px;
   line-height: 1.9;
@@ -124,14 +124,14 @@
 /* The Workspaces row's standing line keeps the 20px the arc's mark gave it
    (`--tugx-callsign-height` in `arc-callsign.css`), so dropping the mark does
    not close the line up under the title. */
-.sp-se-standing {
+.mk-se-standing {
   min-block-size: 20px;
 }
 
 /* ---- The track stand-in ---------------------------------------------------- */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-track {
+.mk-se-track {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -141,7 +141,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-track-bar {
+.mk-se-track-bar {
   position: relative;
   inline-size: 36px;
   block-size: 8px;
@@ -151,7 +151,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-track-fill {
+.mk-se-track-fill {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
@@ -160,32 +160,32 @@
 
 /* ---- The shade ------------------------------------------------------------- */
 
-.sp-se-shade {
+.mk-se-shade {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.sp-se-shade-head {
+.mk-se-shade-head {
   display: flex;
   align-items: center;
   gap: 10px;
   min-inline-size: 0;
 }
 
-.sp-se-shade-head[data-look="today"] {
+.mk-se-shade-head[data-look="today"] {
   gap: 4px;
   font-size: 15px;
   font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-colon {
+.mk-se-colon {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-shade-title {
+.mk-se-shade-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -194,20 +194,20 @@
 
 /* The arc in hand, after the cycle's name: the quieter half of the pair. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-shade-arc {
+.mk-se-shade-arc {
   font-weight: var(--tug-font-weight-regular);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-se-line {
+.mk-se-line {
   inline-size: 100%;
 }
 
-.sp-se-line .cycle-arc-number {
+.mk-se-line .cycle-arc-number {
   flex: none;
 }
 
-.sp-se-steps {
+.mk-se-steps {
   margin: 0;
   padding: 0 0 0 4px;
   list-style: none;
@@ -217,7 +217,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-step {
+.mk-se-step {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -225,7 +225,7 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-se-step-mark {
+.mk-se-step-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -233,7 +233,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-se-step-ring {
+.mk-se-step-ring {
   inline-size: 10px;
   block-size: 10px;
   border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
@@ -244,37 +244,37 @@
 
 /* The number stands in the emblem's disc, at the disc's own size and edge,
    set as a numeral. */
-.sp-se-lane-disc {
+.mk-se-lane-disc {
   font-size: 14px;
   font-weight: var(--tug-font-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-.sp-se-line-stack {
+.mk-se-line-stack {
   gap: 3px;
 }
 
 /* The name runs keep their word space, as they do on the product's line. */
-.sp-se-shade .session-identity-run {
+.mk-se-shade .session-identity-run {
   gap: 4px;
 }
 
 /* Under A the steps hang from the same column as the cycle's name and the
    arc's line: the disc's 28px and its 10px gap. */
-.sp-se-shade[data-lead="tile"] .sp-se-steps {
+.mk-se-shade[data-lead="tile"] .mk-se-steps {
   padding-inline-start: 38px;
 }
 
 /* ---- Settled --------------------------------------------------------------- */
 
-.sp-se-settled > summary {
+.mk-se-settled > summary {
   cursor: default;
 }
 
 /* ---- 0 · The circles ------------------------------------------------------ */
 
-.sp-se-disc-grid {
+.mk-se-disc-grid {
   display: grid;
   grid-template-columns: max-content max-content max-content;
   gap: 14px 24px;
@@ -283,7 +283,7 @@
 
 /* A strip on the map's well, the ground a tile's badge is cut from. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.sp-se-discs {
+.mk-se-discs {
   --tugx-callsign-ground: var(--tug7-surface-card-primary-normal-well-rest);
   display: flex;
   gap: 21px;
@@ -293,74 +293,74 @@
 }
 
 /* One mark's 28px seat, as the map's layout gives it. */
-.sp-se-disc {
+.mk-se-disc {
   display: flex;
   inline-size: 28px;
   block-size: 28px;
   flex: none;
-  --tugx-seal-font-size: var(--sp-se-disc-type);
+  --tugx-seal-font-size: var(--mk-se-disc-type);
 }
 
-.sp-se-disc > .tug-callsign {
+.mk-se-disc > .tug-callsign {
   flex: 1 1 auto;
 }
 
-.sp-se-disc .tug-seal.cycle-map-seal-face {
+.mk-se-disc .tug-seal.cycle-map-seal-face {
   flex: 1 1 auto;
 }
 
-.sp-se-disc-cell .cycle-map-port-chip {
-  font-size: var(--sp-se-disc-type);
+.mk-se-disc-cell .cycle-map-port-chip {
+  font-size: var(--mk-se-disc-type);
 }
 
-.sp-se-disc-cell {
-  --tugx-callsign-number-size: var(--sp-se-disc-type);
+.mk-se-disc-cell {
+  --tugx-callsign-number-size: var(--mk-se-disc-type);
 }
 
-.sp-se-disc-cell[data-font="condensed"] {
+.mk-se-disc-cell[data-font="condensed"] {
   --tugx-callsign-number-family: var(--tug-font-family-condensed);
   --tugx-seal-font-family: var(--tug-font-family-condensed);
 }
 
-.sp-se-disc-cell[data-font="condensed"] .cycle-map-port-chip {
+.mk-se-disc-cell[data-font="condensed"] .cycle-map-port-chip {
   font-family: var(--tug-font-family-condensed);
 }
 
-.sp-se-disc-cell[data-badge="rim"] {
+.mk-se-disc-cell[data-badge="rim"] {
   --tugx-callsign-badge-up: 4px;
   --tugx-callsign-badge-right: 4px;
 }
 
-.sp-se-disc-cell[data-badge="rim"] .cycle-map-port-chip .cycle-map-port-arrow {
+.mk-se-disc-cell[data-badge="rim"] .cycle-map-port-chip .cycle-map-port-arrow {
   inset-block-start: -4px;
   inset-inline-start: -4px;
 }
 
 /* The live cell: Plex Condensed Bold at the sliders' size, the badge (and
    the port's arrow, mirrored) at the sliders' offsets. */
-.sp-se-disc-live {
+.mk-se-disc-live {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-block-end: 18px;
 }
 
-.sp-se-disc-sliders {
+.mk-se-disc-sliders {
   display: grid;
   grid-template-columns: repeat(3, 200px);
   gap: 18px;
 }
 
-.sp-se-disc-live > .sp-se-disc-cell {
+.mk-se-disc-live > .mk-se-disc-cell {
   align-self: flex-start;
 }
 
-.sp-se-disc-cell[data-badge="live"] {
-  --tugx-callsign-badge-up: var(--sp-se-badge-up);
-  --tugx-callsign-badge-right: var(--sp-se-badge-right);
+.mk-se-disc-cell[data-badge="live"] {
+  --tugx-callsign-badge-up: var(--mk-se-badge-up);
+  --tugx-callsign-badge-right: var(--mk-se-badge-right);
 }
 
-.sp-se-disc-cell[data-badge="live"] .cycle-map-port-chip .cycle-map-port-arrow {
-  inset-block-start: calc(-1 * var(--sp-se-badge-up));
-  inset-inline-start: calc(-1 * var(--sp-se-badge-right));
+.mk-se-disc-cell[data-badge="live"] .cycle-map-port-chip .cycle-map-port-arrow {
+  inset-block-start: calc(-1 * var(--mk-se-badge-up));
+  inset-inline-start: calc(-1 * var(--mk-se-badge-right));
 }

@@ -1,0 +1,400 @@
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .mk-wk-title, .mk-wk-question, .mk-wk-item-text (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-wk-note, .mk-wk-chip (color); a chosen mark or chip (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .mk-wk-number, .mk-wk-mark-words (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .mk-wk-shape (border-color); a waiting mark's number (color) |
+ * | --tug7-element-tone-fill-normal-success-rest     | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .mk-wk-fill (background) |
+ * | --tug7-element-tone-border-normal-success-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-wk-option[data-answer] (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-wk-host, .mk-wk-kind, .mk-wk-opened, .mk-wk-option, .mk-wk-shelf-frame, .mk-wk-project (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .mk-wk-mark[data-tile="titled"] (border-color) |
+ */
+
+/* mockup-work-kinds.css — the two proposed marks, the frame the map stands in,
+   and what a mark opens to. The arc's disc, the seal and the wires are the
+   product's own. */
+
+/* ---- Words ---------------------------------------------------------------- */
+
+.mk-wk-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-title {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-note {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-question {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+/* ---- The kinds ------------------------------------------------------------- */
+
+.mk-wk-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-kind {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* ---- The marks ------------------------------------------------------------- */
+
+/* The map's one disc size, so a wire meets a diamond at its point and a
+   square at its side. */
+.mk-wk-face,
+.mk-wk-seal {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-shape {
+  position: absolute;
+  inset: 1px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+/* A 20 px square on its corner is 28 px from point to point. */
+.mk-wk-face[data-kind="spike"] .mk-wk-shape {
+  inset: 4px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+.mk-wk-face[data-state="waiting"] .mk-wk-shape {
+  border-width: 1px;
+}
+
+.mk-wk-face[data-state="dropped"] .mk-wk-shape {
+  border-style: dashed;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-fill {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  background: var(--tug7-element-tone-fill-normal-success-rest);
+  opacity: 0.35;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-number {
+  position: relative;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-face[data-state="waiting"] .mk-wk-number,
+.mk-wk-face[data-state="dropped"] .mk-wk-number {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 999px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+/* ---- The map --------------------------------------------------------------- */
+
+.mk-wk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.mk-wk-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mk-wk-mark {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-mark[data-tile="titled"] {
+  gap: 9px;
+  padding: 0 8px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.mk-wk-mark[data-tile="titled"][data-state="waiting"],
+.mk-wk-mark[data-tile="titled"][data-state="dropped"] {
+  border-style: dashed;
+}
+
+.mk-wk-mark[data-tile="titled"][data-state="stub"] {
+  border-style: dotted;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-mark[data-tile="titled"][data-chosen] {
+  border-color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-mark[data-tile="discs"][data-chosen] {
+  outline: 1px solid var(--tug7-element-global-text-normal-muted-rest);
+  outline-offset: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.mk-wk-mark-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.25;
+  text-align: start;
+}
+
+/* The marks hung under an arc, in the room its row was given. */
+.mk-wk-hung {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  block-size: 18px;
+  padding-inline: 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-chip[data-chosen] {
+  border-color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-wk-chip-shape {
+  inline-size: 9px;
+  block-size: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+}
+
+.mk-wk-chip-shape[data-kind="spike"] {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* A finished one is filled in, so an open question shows as an outline. */
+.mk-wk-chip[data-state="joined"] .mk-wk-chip-shape {
+  background: currentcolor;
+}
+
+.mk-wk-shelf {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-inline-start: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-shelf-frame {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 10px;
+}
+
+/* ---- What a mark opens to --------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-opened {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-inline-size: 640px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-wk-opened-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mk-wk-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.mk-wk-verbs {
+  display: flex;
+  gap: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-option[data-answer] {
+  border-color: var(--tug7-element-tone-border-normal-success-rest);
+}
+
+/* An answer not taken stays readable: why it lost is half the record. */
+.mk-wk-option[data-passed] {
+  border-style: dashed;
+}
+
+.mk-wk-suggestion,
+.mk-wk-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 24px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-item-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-item:not([data-state="open"]) .mk-wk-item-text {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-wk-item[data-state="dropped"] .mk-wk-item-text {
+  text-decoration: line-through;
+}
+
+.mk-wk-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- The project ------------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-wk-project {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  inline-size: 360px;
+  max-inline-size: 100%;
+  padding: 14px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.mk-wk-project-section,
+.mk-wk-project-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The label sets its words in 6 px; here they share the rows' edge. */
+.mk-wk-project-label {
+  margin-inline: -6px;
+}
+
+.mk-wk-project-press {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+}

@@ -29,7 +29,7 @@ import AppKit
     func newHelloWorldCard(_ sender: Any)
     func newJot(_ sender: Any)
     func newSessionCard(_ sender: Any)
-    func newSpikesCard(_ sender: Any)
+    func newMockupsCard(_ sender: Any)
     func newTextCard(_ sender: Any)
     func newWorkspaceFromMenu(_ sender: Any?)
     func nextCard(_ sender: Any?)
@@ -150,6 +150,9 @@ struct MenuBarBuilder {
     let makerMode: Bool
     /// True adds the debug-only card creators to the Maker menu.
     let debugProfile: Bool
+    /// True adds New Mockups Card to the File menu: a release build that
+    /// knows its Tug checkout, where the Maker menu is hidden.
+    let mockupsInFileMenu: Bool
     /// Maker ▸ Reload's explicit target.
     weak var reloadTarget: AnyObject?
 
@@ -269,6 +272,12 @@ struct MenuBarBuilder {
         // New Cycles & Arcs Card: the full-size card, on every open cycle.
         // It has no chord.
         fileMenu.addItem(NSMenuItem(title: "New Cycles & Arcs Card", action: #selector(MenuBarActions.newCyclesCard(_:)), keyEquivalent: "").identified("file.newCyclesCard"))
+
+        // New Mockups Card: the index of design mockups, for whoever works on
+        // Tug in a release build. A debug build has it in the Maker menu.
+        if mockupsInFileMenu {
+            fileMenu.addItem(NSMenuItem(title: "New Mockups Card", action: #selector(MenuBarActions.newMockupsCard(_:)), keyEquivalent: "").identified("file.newMockupsCard"))
+        }
 
         // New Jot (⌘J): capture a thought into the Jots rail, revealing it if
         // hidden. Built with no key equivalent so `applyCommandChords` writes
@@ -863,9 +872,9 @@ struct MenuBarBuilder {
             // of Find Next, and a debug-only creator yields it.
             mMenu.addItem(NSMenuItem(title: "New Component Gallery Card", action: #selector(MenuBarActions.newComponentGalleryCard(_:)), keyEquivalent: "").identified("maker.galleryCard"))
             mMenu.addItem(NSMenuItem(title: "New Hello World Card", action: #selector(MenuBarActions.newHelloWorldCard(_:)), keyEquivalent: "n", modifierMask: [.command, .option, .shift]).identified("maker.helloCard"))
-            // The Spikes index. No key equivalent: ⌥⌘G and ⌥⌘⇧N are taken,
+            // The Mockups index. No key equivalent: ⌥⌘G and ⌥⌘⇧N are taken,
             // and a chord for the design sandbox is not worth a tier.
-            mMenu.addItem(NSMenuItem(title: "New Spikes Card", action: #selector(MenuBarActions.newSpikesCard(_:)), keyEquivalent: "").identified("maker.spikesCard"))
+            mMenu.addItem(NSMenuItem(title: "New Mockups Card", action: #selector(MenuBarActions.newMockupsCard(_:)), keyEquivalent: "").identified("maker.mockupsCard"))
             // New Card in Active Pane (⌘T): the tab-creation chord.
             // Validated against deck state (needs a pane to add to).
             mMenu.addItem(NSMenuItem(title: "New Card in Active Pane", action: #selector(MenuBarActions.addCardToActivePane(_:)), keyEquivalent: "t").identified("maker.newCardInPane"))

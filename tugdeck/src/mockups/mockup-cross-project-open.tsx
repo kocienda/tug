@@ -1,5 +1,5 @@
 /**
- * spike-cross-project-open.tsx — when a command in one project's transcript
+ * mockup-cross-project-open.tsx — when a command in one project's transcript
  * opens a new Session card, how does the user know which project it opened
  * on, and what happens when that was a guess?
  *
@@ -9,7 +9,7 @@
  * always takes the project of the card the right-click landed in. The arc then
  * fails, and nothing on the new card said it was on the wrong project.
  *
- * The spike draws the two behaviours side by side, switched by one control:
+ * The mockup draws the two behaviours side by side, switched by one control:
  *
  * - **Today**: the menu says Open in New Session, the card opens on the
  *   origin card's project with no word about it, and `/arc` refuses.
@@ -25,8 +25,8 @@
  * Everything is mock state: nothing spawns, nothing runs.
  */
 
-import "./spike.css";
-import "./spike-cross-project-open.css";
+import "./mockup.css";
+import "./mockup-cross-project-open.css";
 
 import React, { useId, useState } from "react";
 import { Folder } from "lucide-react";
@@ -41,7 +41,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 
-import type { SpikeDef } from "./spike-registry";
+import type { MockupDef } from "./mockup-registry";
 
 // ---- The world ----
 
@@ -190,7 +190,7 @@ function send(mode: Mode, s: Scenario, project: ProjectId): Outcome {
   return { kind: "redirect", to: s.needs, words: `${path} belongs to ${PROJECTS[s.needs].name}, not ${where}.` };
 }
 
-// ---- The spike ----
+// ---- The mockup ----
 
 interface NewCard extends Placement {
   /** Bumped on every spawn, so the card flashes where it lands. */
@@ -198,7 +198,7 @@ interface NewCard extends Placement {
   outcome: Outcome | null;
 }
 
-function SpikeCrossProjectOpen(): React.ReactElement {
+function MockupCrossProjectOpen(): React.ReactElement {
   const [scenarioId, setScenarioId] = useState<ScenarioId>("cross");
   const [mode, setMode] = useState<Mode>("today");
   const [card, setCard] = useState<NewCard | null>(null);
@@ -256,10 +256,10 @@ function SpikeCrossProjectOpen(): React.ReactElement {
 
   return (
     <ResponderScope>
-      <div className="sp-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <section className="sp-section">
-          <h2 className="sp-section-title">Try it</h2>
-          <div className="sp-xp-controls">
+      <div className="mk-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
+        <section className="mk-section">
+          <h2 className="mk-section-title">Try it</h2>
+          <div className="mk-xp-controls">
             <TugSegmentedControl
               size="sm"
               items={SCENARIO_ITEMS}
@@ -276,17 +276,17 @@ function SpikeCrossProjectOpen(): React.ReactElement {
           </TugLabel>
         </section>
 
-        <section className="sp-section">
-          <h2 className="sp-section-title">A session in Meerkat</h2>
-          <div className="sp-xp-card" data-slot="cross-project-open-origin">
+        <section className="mk-section">
+          <h2 className="mk-section-title">A session in Meerkat</h2>
+          <div className="mk-xp-card" data-slot="cross-project-open-origin">
             <CardHead project={ORIGIN} showProject />
-            <div className="sp-xp-transcript">
-              <div className="sp-xp-turn" data-role="user">{s.user}</div>
-              <div className="sp-xp-turn" data-role="assistant">
+            <div className="mk-xp-transcript">
+              <div className="mk-xp-turn" data-role="user">{s.user}</div>
+              <div className="mk-xp-turn" data-role="assistant">
                 <div>{s.reply}</div>
                 <TugContextMenu items={menuItems(mode, s)} senderId={menuSender}>
-                  <div className="sp-xp-command-row">
-                    <code className="sp-xp-command">
+                  <div className="mk-xp-command-row">
+                    <code className="mk-xp-command">
                       /{s.name} {s.args}
                     </code>
                   </div>
@@ -299,23 +299,23 @@ function SpikeCrossProjectOpen(): React.ReactElement {
           </div>
         </section>
 
-        <section className="sp-section">
-          <h2 className="sp-section-title">The card it opens</h2>
+        <section className="mk-section">
+          <h2 className="mk-section-title">The card it opens</h2>
           {card === null ? (
             <TugLabel size="2xs" volume="calm">
               Nothing opened yet.
             </TugLabel>
           ) : (
-            <div className="sp-xp-card" data-slot="cross-project-open-new" key={card.generation}>
+            <div className="mk-xp-card" data-slot="cross-project-open-new" key={card.generation}>
               <CardHead project={card.project} showProject={mode === "proposed"} />
-              <div className="sp-xp-transcript" data-empty="true">
+              <div className="mk-xp-transcript" data-empty="true">
                 {card.outcome === null ? "A fresh session, waiting for its first prompt." : null}
                 {card.outcome !== null && (
                   <OutcomeAlert outcome={card.outcome} onRedirect={(to) => spawn({ project: to, how: "fact" })} />
                 )}
               </div>
               {card.outcome === null && (
-                <div className="sp-xp-composer">
+                <div className="mk-xp-composer">
                   {mode === "proposed" ? (
                     <ProjectChip scenario={s} placement={card} senderId={chipSender} />
                   ) : (
@@ -323,8 +323,8 @@ function SpikeCrossProjectOpen(): React.ReactElement {
                       The project is named only in the masthead&apos;s telemetry popover.
                     </TugLabel>
                   )}
-                  <div className="sp-xp-composer-row">
-                    <code className="sp-xp-command">
+                  <div className="mk-xp-composer-row">
+                    <code className="mk-xp-command">
                       /{s.name} {s.args}
                     </code>
                     <TugPushButton
@@ -364,9 +364,9 @@ function menuItems(mode: Mode, s: Scenario): TugContextMenuEntry<string>[] {
 /** A mock card's title bar. */
 function CardHead({ project, showProject }: { project: ProjectId; showProject: boolean }): React.ReactElement {
   return (
-    <div className="sp-xp-head">
-      <span className="sp-xp-head-title">Session</span>
-      {showProject && <span className="sp-xp-head-project">{PROJECTS[project].name}</span>}
+    <div className="mk-xp-head">
+      <span className="mk-xp-head-title">Session</span>
+      {showProject && <span className="mk-xp-head-project">{PROJECTS[project].name}</span>}
     </div>
   );
 }
@@ -388,11 +388,11 @@ function ProjectChip({
     label: `${PROJECTS[id].name} — ${PROJECTS[id].dir}`,
   }));
   return (
-    <div className="sp-xp-chip" data-caution={caution || undefined}>
+    <div className="mk-xp-chip" data-caution={caution || undefined}>
       <TugPopupButton
         size="xs"
         label={
-          <span className="sp-xp-chip-label">
+          <span className="mk-xp-chip-label">
             <Folder size={12} aria-hidden="true" />
             {PROJECTS[placement.project].name}
           </span>
@@ -405,7 +405,7 @@ function ProjectChip({
           Guess
         </TugBadge>
       )}
-      <span className="sp-xp-chip-reason">{reason}</span>
+      <span className="mk-xp-chip-reason">{reason}</span>
     </div>
   );
 }
@@ -441,11 +441,11 @@ function OutcomeAlert({
   }
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "cross-project-open",
   title: "Cross-Project Open",
   blurb: "When a command opens a new session, how does the user see which project it landed on, and fix a wrong guess?",
   icon: "FolderTree",
   size: { min: { width: 560, height: 480 }, preferred: { width: 760, height: 820 } },
-  component: () => <SpikeCrossProjectOpen />,
+  component: () => <MockupCrossProjectOpen />,
 };

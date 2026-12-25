@@ -1,5 +1,5 @@
 /**
- * spike-cycle-shelf.tsx — how should the Cycles & Arcs card list the cycles
+ * mockup-cycle-shelf.tsx — how should the Cycles & Arcs card list the cycles
  * set aside, and let each be brought back or dropped?
  *
  * Today's Shelved section gives each cycle two lines: its bare name with the
@@ -16,9 +16,9 @@
  * back.
  */
 
-import "./spike.css";
-import "./spike-cycle-header-fit.css";
-import "./spike-cycle-shelf.css";
+import "./mockup.css";
+import "./mockup-cycle-header-fit.css";
+import "./mockup-cycle-shelf.css";
 
 import React, { useState } from "react";
 import { ArchiveRestore, ChevronDown, Trash2 } from "lucide-react";
@@ -29,8 +29,8 @@ import "@/components/tugways/cycle-surface/cycle-surface.css";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 
-import { FitDisc, FitStack, type FitCycle } from "./spike-cycle-header-fit";
-import type { SpikeDef } from "./spike-registry";
+import { FitDisc, FitStack, type FitCycle } from "./mockup-cycle-header-fit";
+import type { MockupDef } from "./mockup-registry";
 
 /** The user's shelved cycles, and one longer than any yet. */
 const SHELVED: readonly FitCycle[] = [
@@ -112,11 +112,11 @@ function ShelfConfirm({ c, shelf }: { c: FitCycle; shelf: Shelf }): React.ReactE
   if (shelf.confirming !== c.id) return null;
   const n = notStarted(c);
   return (
-    <div className="sp-shelf-confirm" role="group" aria-label={`Drop ${c.name}`}>
-      <span className="sp-shelf-confirm-words">
+    <div className="mk-shelf-confirm" role="group" aria-label={`Drop ${c.name}`}>
+      <span className="mk-shelf-confirm-words">
         Drop the {n} {n === 1 ? "entry" : "entries"} not landed, and close the cycle? Nothing undrops.
       </span>
-      <span className="sp-shelf-confirm-verbs">
+      <span className="mk-shelf-confirm-verbs">
         <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={shelf.cancel}>
           Cancel
         </TugPushButton>
@@ -147,8 +147,8 @@ function RowsAsHeaders({ shelf }: { shelf: Shelf }): React.ReactElement {
   return (
     <>
       {shelf.rows.map((c) => (
-        <div key={c.id} className="sp-shelf-row" data-style="headers">
-          <div className="sp-shelf-line">
+        <div key={c.id} className="mk-shelf-row" data-style="headers">
+          <div className="mk-shelf-line">
             <ShelfHead c={c} />
             <ShelfMenu c={c} shelf={shelf} />
           </div>
@@ -164,11 +164,11 @@ function RowsWithVerbs({ shelf }: { shelf: Shelf }): React.ReactElement {
   return (
     <>
       {shelf.rows.map((c) => (
-        <div key={c.id} className="sp-shelf-row" data-style="verbs">
-          <div className="sp-shelf-line">
+        <div key={c.id} className="mk-shelf-row" data-style="verbs">
+          <div className="mk-shelf-line">
             <ShelfHead c={c} />
           </div>
-          <div className="sp-shelf-verbs">
+          <div className="mk-shelf-verbs">
             <TugPushButton size="2xs" subtype="icon-text" emphasis="ghost" icon={<ArchiveRestore />} onClick={() => shelf.unshelve(c)}>
               Unshelve
             </TugPushButton>
@@ -189,13 +189,13 @@ function RowsByProject({ shelf }: { shelf: Shelf }): React.ReactElement {
   return (
     <>
       {projects.map((p) => (
-        <div key={p} className="sp-shelf-group">
-          <span className="sp-fit-eyebrow sp-shelf-group-head">{p}</span>
+        <div key={p} className="mk-shelf-group">
+          <span className="mk-fit-eyebrow mk-shelf-group-head">{p}</span>
           {shelf.rows
             .filter((c) => c.project === p)
             .map((c) => (
-              <div key={c.id} className="sp-shelf-row" data-style="grouped">
-                <div className="sp-shelf-line">
+              <div key={c.id} className="mk-shelf-row" data-style="grouped">
+                <div className="mk-shelf-line">
                   <ShelfHead c={c} project={false} />
                   <ShelfMenu c={c} shelf={shelf} />
                 </div>
@@ -213,10 +213,10 @@ function RowsQuiet({ shelf }: { shelf: Shelf }): React.ReactElement {
   return (
     <>
       {shelf.rows.map((c) => (
-        <div key={c.id} className="sp-shelf-row" data-style="quiet">
-          <div className="sp-shelf-line">
+        <div key={c.id} className="mk-shelf-row" data-style="quiet">
+          <div className="mk-shelf-line">
             <ShelfHead c={c} />
-            <span className="sp-shelf-quiet-verbs">
+            <span className="mk-shelf-quiet-verbs">
               <TugIconButton size="2xs" icon={<ArchiveRestore />} aria-label={`Unshelve ${c.name}`} tooltip="Unshelve" onClick={() => shelf.unshelve(c)} />
               <TugIconButton size="2xs" role="danger" icon={<Trash2 />} aria-label={`Drop ${c.name}`} tooltip="Drop All…" onClick={() => shelf.askDrop(c)} />
             </span>
@@ -262,20 +262,20 @@ function ShelfCard({ style }: { style: (typeof SHELF_STYLES)[number] }): React.R
   const shelf = useShelf();
   const { Rows } = style;
   return (
-    <div className="sp-emblem-block">
-      <span className="sp-cs-join-label">{style.label}</span>
-      <span className="sp-emblem-label">{style.note}</span>
-      <div className="sp-shelf-card" data-style={style.key}>
-        <div className="sp-shelf-head">
+    <div className="mk-emblem-block">
+      <span className="mk-cs-join-label">{style.label}</span>
+      <span className="mk-emblem-label">{style.note}</span>
+      <div className="mk-shelf-card" data-style={style.key}>
+        <div className="mk-shelf-head">
           <ChevronDown size={14} aria-hidden="true" />
-          <span className="sp-fit-eyebrow">Shelved</span>
-          <span className="sp-shelf-head-count">{shelf.rows.length}</span>
+          <span className="mk-fit-eyebrow">Shelved</span>
+          <span className="mk-shelf-head-count">{shelf.rows.length}</span>
         </div>
         <Rows shelf={shelf} />
-        {shelf.rows.length === 0 ? <span className="sp-emblem-label">Nothing is shelved.</span> : null}
+        {shelf.rows.length === 0 ? <span className="mk-emblem-label">Nothing is shelved.</span> : null}
       </div>
-      <div className="sp-shelf-foot">
-        {shelf.said !== null ? <span className="sp-emblem-label">{shelf.said}</span> : <span />}
+      <div className="mk-shelf-foot">
+        {shelf.said !== null ? <span className="mk-emblem-label">{shelf.said}</span> : <span />}
         <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={shelf.reset}>
           Reset
         </TugPushButton>
@@ -284,12 +284,12 @@ function ShelfCard({ style }: { style: (typeof SHELF_STYLES)[number] }): React.R
   );
 }
 
-function SpikeCycleShelf(): React.ReactElement {
+function MockupCycleShelf(): React.ReactElement {
   return (
-    <div className="sp-content">
-      <section className="sp-section">
-        <h2 className="sp-section-title">The Shelved section, named as the open cycles are, with Drop</h2>
-        <span className="sp-emblem-label">
+    <div className="mk-content">
+      <section className="mk-section">
+        <h2 className="mk-section-title">The Shelved section, named as the open cycles are, with Drop</h2>
+        <span className="mk-emblem-label">
           Each option draws the user&rsquo;s six shelved cycles and one longer than any yet, at 360 px, named as the
           chosen header names a cycle: the emblem in its disc, the project and count as an eyebrow, and the name
           under it at body size, wrapping once. Every row can be unshelved or dropped; Drop All… asks first.
@@ -302,7 +302,7 @@ function SpikeCycleShelf(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "cycle-shelf",
   title: "Cycle Shelf",
   blurb: "How should the Cycles & Arcs card list shelved cycles, and let each be unshelved or dropped?",
@@ -311,5 +311,5 @@ export const spike: SpikeDef = {
     min: { width: 420, height: 350 },
     preferred: { width: 520, height: 720 },
   },
-  component: () => <SpikeCycleShelf />,
+  component: () => <MockupCycleShelf />,
 };

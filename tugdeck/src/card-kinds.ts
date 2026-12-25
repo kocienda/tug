@@ -33,15 +33,15 @@ import { registerDiffCard } from "./components/tugways/cards/diff-card";
 import { registerCommitCard } from "./components/tugways/cards/commit-card";
 import { registerHelpCard } from "./components/tugways/cards/help-card";
 
-/** The maker kinds' registrations, loaded only where maker tooling is. */
+/** The maker kinds' registrations, as {@link loadMakerTooling} loaded them. */
 export interface MakerTooling {
   registerGalleryCards: () => void;
-  registerSpikeCards: () => void;
+  registerMockupCards: () => void;
   registerFixtureCards: () => void;
 }
 
 /**
- * Whether this page carries maker tooling: the gallery, spike and fixture
+ * Whether this page carries maker tooling: the gallery, mockup and fixture
  * cards.
  *
  * Three answers say yes. A Vite dev build; the app-test harness, which runs
@@ -59,27 +59,36 @@ export async function isMakerTooling(
   return (await hostSettings)?.makerMode === true;
 }
 
+/** A maker kind this page does not carry. */
+const registerNone = (): void => {};
+
 /**
- * Load the maker kinds' registrations, or nothing in a release page.
+ * Load the maker kinds' registrations: all three where maker tooling is, the
+ * mockups alone in a release build whose host knows its Tug checkout (its
+ * File menu has New Mockups Card), and nothing in any other release page.
  *
  * Every one of them is a dynamic import, so a release build's reachable
  * chunks carry none of their ~40k lines. A boot awaits the result before
  * anything reads the registry: the deck's loader drops a pane whose only
  * card is unregistered at load, so a registration that resolved later would
- * lose every restored gallery or spike pane.
+ * lose every restored gallery or mockup pane.
  */
 export async function loadMakerTooling(
   hostSettings: Promise<HostSettings | null>,
 ): Promise<MakerTooling | null> {
-  if (!(await isMakerTooling(hostSettings))) return null;
-  const [gallery, spikes, fixtures] = await Promise.all([
+  if (!(await isMakerTooling(hostSettings))) {
+    if (((await hostSettings)?.sourceTree ?? null) === null) return null;
+    const { registerMockupCards } = await import("./mockups/mockup-registry");
+    return { registerGalleryCards: registerNone, registerMockupCards, registerFixtureCards: registerNone };
+  }
+  const [gallery, mockups, fixtures] = await Promise.all([
     import("./components/tugways/cards/gallery-registrations"),
-    import("./spikes/spike-registry"),
+    import("./mockups/mockup-registry"),
     import("./fixtures/fixture-registrations"),
   ]);
   return {
     registerGalleryCards: gallery.registerGalleryCards,
-    registerSpikeCards: spikes.registerSpikeCards,
+    registerMockupCards: mockups.registerMockupCards,
     registerFixtureCards: fixtures.registerFixtureCards,
   };
 }
@@ -112,6 +121,6 @@ export function registerCardKinds(options: { maker: MakerTooling | null }): void
   registerHelpCard();
   registerCyclesCard();
   options.maker?.registerGalleryCards();
-  options.maker?.registerSpikeCards();
+  options.maker?.registerMockupCards();
   options.maker?.registerFixtureCards();
 }

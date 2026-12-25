@@ -7,16 +7,18 @@ import XCTest
 // reordered, or an action renamed on one side shows up here as one row.
 //
 // The builder is driven with every gate open — maker mode and the debug
-// profile on, the updater active — so the table holds every item the bar
-// can carry; the gates themselves are checked separately below.
+// profile on, the updater active — so the table holds every item a debug
+// build's bar can carry; the gates themselves are checked separately below,
+// with the one item only a release build has.
 final class MenuBarBuilderTests: XCTestCase {
-    private func build(makerMode: Bool = true, debugProfile: Bool = true, updaterActive: Bool = true) -> MenuHandles {
+    private func build(makerMode: Bool = true, debugProfile: Bool = true, mockupsInFileMenu: Bool = false, updaterActive: Bool = true) -> MenuHandles {
         MenuBarBuilder(
             appName: "Tug",
             checkForUpdatesTitle: "Check for Updates…",
             updaterActive: updaterActive,
             makerMode: makerMode,
             debugProfile: debugProfile,
+            mockupsInFileMenu: mockupsInFileMenu,
             reloadTarget: nil
         ).build()
     }
@@ -91,13 +93,25 @@ final class MenuBarBuilderTests: XCTestCase {
         let released = build(makerMode: false, debugProfile: false, updaterActive: false)
         check("no maker mode hides the Maker menu", makerMenu(released)?.isHidden == true)
         check("an inactive updater hides Check for Updates…", item(released.mainMenu, "app.checkForUpdates")?.isHidden == true)
-        for id in ["maker.galleryCard", "maker.helloCard", "maker.spikesCard", "maker.newCardInPane"] {
+        for id in ["maker.galleryCard", "maker.helloCard", "maker.mockupsCard", "maker.newCardInPane"] {
             check("a release profile builds no \(id)", item(released.mainMenu, id) == nil)
         }
         check("a release profile keeps the rest of the Maker menu", item(released.mainMenu, "maker.sourceTree") != nil)
         let openRows = rows(open.mainMenu, path: "").count
         let releasedRows = rows(released.mainMenu, path: "").count
         check("only the four creators and their separator leave", openRows - releasedRows == 5, "saw \(openRows - releasedRows)")
+    }
+
+    /// A release build that knows its Tug checkout has New Mockups Card in
+    /// the File menu, under New Cycles & Arcs Card; no other build does.
+    func testAReleaseBuildWithACheckoutHasMockupsInTheFileMenu() {
+        let plain = rows(build(makerMode: false, debugProfile: false).mainMenu, path: "")
+        let checkout = rows(build(makerMode: false, debugProfile: false, mockupsInFileMenu: true).mainMenu, path: "")
+        let row = "File | New Mockups Card | - | newMockupsCard: | file.newMockupsCard"
+        check("without a checkout there is no item", !plain.contains(row))
+        check("with one, it is the only row added", checkout.filter { $0 != row } == plain && checkout.count == plain.count + 1)
+        let at = checkout.firstIndex(of: row) ?? 0
+        check("it follows New Cycles & Arcs Card", at > 0 && checkout[at - 1].hasSuffix("| file.newCyclesCard"))
     }
 
     static let table: [String] = [
@@ -267,7 +281,7 @@ final class MenuBarBuilderTests: XCTestCase {
         "Maker | ---",
         "Maker | New Component Gallery Card | - | newComponentGalleryCard: | maker.galleryCard",
         "Maker | New Hello World Card | ⌥⇧⌘n | newHelloWorldCard: | maker.helloCard",
-        "Maker | New Spikes Card | - | newSpikesCard: | maker.spikesCard",
+        "Maker | New Mockups Card | - | newMockupsCard: | maker.mockupsCard",
         "Maker | New Card in Active Pane | ⌘t | addCardToActivePane: | maker.newCardInPane",
         "Maker | ---",
         "Maker | Source Tree... | - | sourceTree: | maker.sourceTree",

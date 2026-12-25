@@ -11,7 +11,7 @@
  * and a strip with nothing remembered falls back to the last units that
  * landed, one per job.
  *
- * The spike's own, with `spike-progress-reports-today.tsx`.
+ * The mockup's own, with `mockup-progress-reports-today.tsx`.
  */
 
 import type { ReportPanelModel } from "@/lib/report-panel-model";

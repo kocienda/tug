@@ -1,5 +1,5 @@
 /**
- * spike-session-emblems.tsx — where a session's marks go, and where they are
+ * mockup-session-emblems.tsx — where a session's marks go, and where they are
  * said twice.
  *
  * Five pieces name a session at work on an arc:
@@ -24,14 +24,14 @@
  *
  * The page proposes one rule, shows it on each surface that breaks it, and
  * leaves one real choice: how the shade's arc line leads. Everything earlier
- * this spike explored (the hundred, the capsule, the tile maps, the ships) is
+ * this mockup explored (the hundred, the capsule, the tile maps, the ships) is
  * settled or shipped, and is in the git history.
  *
- * @module spikes/spike-session-emblems
+ * @module mockups/mockup-session-emblems
  */
 
-import "./spike.css";
-import "./spike-session-emblems.css";
+import "./mockup.css";
+import "./mockup-session-emblems.css";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import "@/components/tugways/cycle-surface/cycle-arc-line.css";
 import "@/components/tugways/cards/session-identity.css";
@@ -56,8 +56,8 @@ import { createNumberFormatter } from "@/lib/tug-format";
 import { laneCallsign, type Callsign } from "@/lib/callsign";
 import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
 
-import type { SpikeDef } from "./spike-registry";
-import { HeaderFitSection } from "./spike-cycle-header-fit";
+import type { MockupDef } from "./mockup-registry";
+import { HeaderFitSection } from "./mockup-cycle-header-fit";
 
 // ---------------------------------------------------------------------------
 // The subject: one session, running arc 1 of the "Video previews" cycle
@@ -129,9 +129,9 @@ function ArcName({ twice }: { twice: boolean }): React.ReactElement {
 /** The arc's track, reduced to its words: a stand-in for `ArcLifecycleMark`. */
 function Track(): React.ReactElement {
   return (
-    <span className="sp-se-track">
-      <span className="sp-se-track-bar" aria-hidden="true">
-        <span className="sp-se-track-fill" style={{ inlineSize: `${(ARC.at / ARC.of) * 100}%` }} />
+    <span className="mk-se-track">
+      <span className="mk-se-track-bar" aria-hidden="true">
+        <span className="mk-se-track-fill" style={{ inlineSize: `${(ARC.at / ARC.of) * 100}%` }} />
       </span>
       <span>{`${ARC.stage} ${ARC.at} / ${ARC.of}`}</span>
     </span>
@@ -189,14 +189,14 @@ function Capsule({ size }: { size: 22 | 26 }): React.ReactElement {
 /** The Session card's masthead row. */
 function Masthead({ twice }: { twice: boolean }): React.ReactElement {
   return (
-    <div className="sp-se-frame" data-width="wide">
+    <div className="mk-se-frame" data-width="wide">
       <TugSessionRow
         presentation="masthead"
         indicator={<Capsule size={26} />}
         indicatorFit="content"
         subAlign="title"
         name={
-          <span className="sp-se-run">
+          <span className="mk-se-run">
             <IdentityLine dot={false} twice={twice} />
             <Track />
           </span>
@@ -211,7 +211,7 @@ function Masthead({ twice }: { twice: boolean }): React.ReactElement {
 /** A Workspaces card row. */
 function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
   return (
-    <div className="sp-se-frame" data-width="rail">
+    <div className="mk-se-frame" data-width="rail">
       <TugSessionRow
         indicator={<Capsule size={22} />}
         indicatorFit="content"
@@ -219,7 +219,7 @@ function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
         activityLine={false}
         name={<IdentityLine dot={false} twice={false} arc={false} />}
         standing={
-          <span className="sp-se-run sp-se-standing">
+          <span className="mk-se-run mk-se-standing">
             <ArcName twice={twice} />
             <Track />
           </span>
@@ -233,7 +233,7 @@ function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
 /** The session atom where prose cites it. */
 function AtomSentence({ twice }: { twice: boolean }): React.ReactElement {
   return (
-    <p className="sp-se-sentence">
+    <p className="mk-se-sentence">
       Ask <SessionAtom twice={twice} /> to rebase once the index lands.
     </p>
   );
@@ -246,15 +246,15 @@ type ShadeLead = "today" | "tile" | "capsule";
 /** The shade's head today: the cycle atom, a colon, the arc's short title. */
 function ShadeHeadToday(): React.ReactElement {
   return (
-    <div className="sp-se-shade-head" data-look="today">
+    <div className="mk-se-shade-head" data-look="today">
       <CycleNameAtom
         id={CYCLE.id}
         name={CYCLE.name}
         projectDir={CYCLE.projectDir}
         atom={{ emblem: CYCLE.emblem, tint: null, landed: CYCLE.landed, total: CYCLE.total, stubs: CYCLE.stubs }}
       />
-      <span className="sp-se-colon">:</span>
-      <span className="sp-se-shade-title">{ARC.title}</span>
+      <span className="mk-se-colon">:</span>
+      <span className="mk-se-shade-title">{ARC.title}</span>
     </div>
   );
 }
@@ -266,7 +266,7 @@ function ShadeHeadToday(): React.ReactElement {
  */
 function ShadeHeadDisc(): React.ReactElement {
   return (
-    <div className="sp-se-shade-head" data-look="disc">
+    <div className="mk-se-shade-head" data-look="disc">
       <CycleRailEmblem read={CYCLE} />
       <span className="cycle-rail-stack">
         <span className="cycle-rail-eyebrow">
@@ -278,7 +278,7 @@ function ShadeHeadDisc(): React.ReactElement {
         </span>
         <span className="cycle-rail-name">
           {CYCLE.name}
-          <span className="sp-se-shade-arc">{`: ${ARC.title}`}</span>
+          <span className="mk-se-shade-arc">{`: ${ARC.title}`}</span>
         </span>
       </span>
     </div>
@@ -305,11 +305,11 @@ function ShadeLine({ lead }: { lead: ShadeLead }): React.ReactElement {
     // in, on the same vertical, with the same 10px gap, so the line's text
     // starts where the cycle's name does.
     return (
-      <div className="sp-se-shade-head sp-se-line" data-look="disc" data-state="running">
-        <span className="cycle-rail-emblem sp-se-lane-disc" aria-label={`Arc ${ARC.n}`}>
+      <div className="mk-se-shade-head mk-se-line" data-look="disc" data-state="running">
+        <span className="cycle-rail-emblem mk-se-lane-disc" aria-label={`Arc ${ARC.n}`}>
           <span className="cycle-rail-emblem-glyph">{ARC.n}</span>
         </span>
-        <span className="cycle-rail-stack sp-se-line-stack">
+        <span className="cycle-rail-stack mk-se-line-stack">
           <IdentityLine dot twice={false} />
           <Track />
         </span>
@@ -317,7 +317,7 @@ function ShadeLine({ lead }: { lead: ShadeLead }): React.ReactElement {
     );
   }
   return (
-    <div className="cycle-arc sp-se-line" data-host="shade" data-state="running">
+    <div className="cycle-arc mk-se-line" data-host="shade" data-state="running">
       <div className="cycle-arc-line">
         <span className="cycle-arc-number">
           {lead === "capsule" ? <Capsule size={22} /> : <Tile badge={lead === "today"} />}
@@ -336,10 +336,10 @@ function ShadeLine({ lead }: { lead: ShadeLead }): React.ReactElement {
 /** The first steps of the open arc, as the shade lists them. */
 function ShadeSteps(): React.ReactElement {
   return (
-    <ol className="sp-se-steps">
+    <ol className="mk-se-steps">
       {STEPS.map((step, i) => (
-        <li key={step} className="sp-se-step" data-current={i === 0 || undefined}>
-          <span className="sp-se-step-mark">{i === 0 ? <Dot size={12} /> : <span className="sp-se-step-ring" />}</span>
+        <li key={step} className="mk-se-step" data-current={i === 0 || undefined}>
+          <span className="mk-se-step-mark">{i === 0 ? <Dot size={12} /> : <span className="mk-se-step-ring" />}</span>
           <span>{`${i + 1}. ${step}`}</span>
         </li>
       ))}
@@ -349,7 +349,7 @@ function ShadeSteps(): React.ReactElement {
 
 function Shade({ lead }: { lead: ShadeLead }): React.ReactElement {
   return (
-    <div className="sp-se-frame sp-se-shade" data-width="shade" data-lead={lead}>
+    <div className="mk-se-frame mk-se-shade" data-width="shade" data-lead={lead}>
       {lead === "today" ? <ShadeHeadToday /> : <ShadeHeadDisc />}
       <ShadeLine lead={lead} />
       <ShadeSteps />
@@ -372,15 +372,15 @@ function Pair({
   change: string;
 }): React.ReactElement {
   return (
-    <div className="sp-se-pair">
-      <div className="sp-se-cell">
-        <span className="sp-se-label">Today</span>
+    <div className="mk-se-pair">
+      <div className="mk-se-cell">
+        <span className="mk-se-label">Today</span>
         {today}
       </div>
-      <div className="sp-se-cell">
-        <span className="sp-se-label">Proposed</span>
+      <div className="mk-se-cell">
+        <span className="mk-se-label">Proposed</span>
         {proposed}
-        <span className="sp-se-note">{change}</span>
+        <span className="mk-se-note">{change}</span>
       </div>
     </div>
   );
@@ -401,14 +401,14 @@ const WHERE: readonly { surface: string; lead: string; after: string; change: st
 
 function RuleSection(): React.ReactElement {
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">The rule: one dot and one mark for each session, on every surface</h2>
-      <p className="sp-se-prose">
+    <section className="mk-section">
+      <h2 className="mk-section-title">The rule: one dot and one mark for each session, on every surface</h2>
+      <p className="mk-se-prose">
         The <b>mark</b> is the emblem and the lane number together. Where a surface names a session, the mark leads it, with
         the dot, and <code>^video-preview</code> follows bare. Inside a cycle&rsquo;s own surface the header&rsquo;s disc says
         the emblem once, so a line needs only its number.
       </p>
-      <table className="sp-se-table">
+      <table className="mk-se-table">
         <thead>
           <tr>
             <th>Surface</th>
@@ -434,8 +434,8 @@ function RuleSection(): React.ReactElement {
 
 function SessionSurfacesSection(): React.ReactElement {
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">1 · Masthead, Workspaces row, session atom: the mark once</h2>
+    <section className="mk-section">
+      <h2 className="mk-section-title">1 · Masthead, Workspaces row, session atom: the mark once</h2>
       <Pair
         today={<Masthead twice />}
         proposed={<Masthead twice={false} />}
@@ -457,26 +457,26 @@ function SessionSurfacesSection(): React.ReactElement {
 
 function ShadeSection(): React.ReactElement {
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">2 · The Cycle:Arc shade: one dot, one mark, the card&rsquo;s header</h2>
-      <div className="sp-se-cell">
-        <span className="sp-se-label">Today: two dots side by side, the lane said three times, the atom pill</span>
+    <section className="mk-section">
+      <h2 className="mk-section-title">2 · The Cycle:Arc shade: one dot, one mark, the card&rsquo;s header</h2>
+      <div className="mk-se-cell">
+        <span className="mk-se-label">Today: two dots side by side, the lane said three times, the atom pill</span>
         <Shade lead="today" />
       </div>
-      <div className="sp-se-choices">
-        <div className="sp-se-cell">
-          <span className="sp-se-label">A · The lane disc leads (chosen)</span>
+      <div className="mk-se-choices">
+        <div className="mk-se-cell">
+          <span className="mk-se-label">A · The lane disc leads (chosen)</span>
           <Shade lead="tile" />
-          <span className="sp-se-note">
+          <span className="mk-se-note">
             The lane number stands in the same 28px disc as the cycle&rsquo;s emblem, on the same vertical, so the arc&rsquo;s
             text and the steps hang from the column the cycle&rsquo;s name starts. The session&rsquo;s dot is the one dot, and
             the line repeats nothing the disc above says.
           </span>
         </div>
-        <div className="sp-se-cell">
-          <span className="sp-se-label">B · The capsule leads</span>
+        <div className="mk-se-cell">
+          <span className="mk-se-label">B · The capsule leads</span>
           <Shade lead="capsule" />
-          <span className="sp-se-note">
+          <span className="mk-se-note">
             The line leads with the capsule the masthead and the Workspaces row wear. The same mark everywhere, but the
             emblem is said twice on the shade (disc and capsule), and the masthead right above says the same capsule.
           </span>
@@ -510,16 +510,16 @@ const DISC_MARKS: readonly (
 /** One strip of the map's marks, drawn with the product's own parts. */
 function DiscStrip(): React.ReactElement {
   return (
-    <div className="sp-se-discs">
+    <div className="mk-se-discs">
       {DISC_MARKS.map((mark) =>
         mark.kind === "seal" ? (
-          <span key={`s${mark.letter}`} className="sp-se-disc">
+          <span key={`s${mark.letter}`} className="mk-se-disc">
             <TugSeal variant="tile" hue={mark.hue} className="cycle-map-seal-face">
               {mark.letter}
             </TugSeal>
           </span>
         ) : mark.kind === "port" ? (
-          <span key={`p${mark.n}`} className="sp-se-disc">
+          <span key={`p${mark.n}`} className="mk-se-disc">
             <span className="cycle-map-port-chip">
               <span className="cycle-map-port-arrow" aria-hidden="true">
                 <CornerDownRight aria-hidden />
@@ -528,7 +528,7 @@ function DiscStrip(): React.ReactElement {
             </span>
           </span>
         ) : (
-          <span key={`t${mark.n}`} className="sp-se-disc">
+          <span key={`t${mark.n}`} className="mk-se-disc">
             <TugCallsign
               form="compact"
               size={28}
@@ -572,27 +572,27 @@ function DiscSection(): React.ReactElement {
     setValueNumber: { [typeId]: setType, [rightId]: setRight, [upId]: setUp },
   });
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">0 · The 28px circles: the number&rsquo;s face and size, and where the badge sits</h2>
+    <section className="mk-section">
+      <h2 className="mk-section-title">0 · The 28px circles: the number&rsquo;s face and size, and where the badge sits</h2>
       <ResponderScope>
-        <div className="sp-se-disc-live" ref={responderRef as (el: HTMLDivElement | null) => void}>
-          <span className="sp-se-label">
+        <div className="mk-se-disc-live" ref={responderRef as (el: HTMLDivElement | null) => void}>
+          <span className="mk-se-label">
             Plex Sans Condensed Bold, badge off the corner: {type}px, {right}px right, {up}px up
           </span>
-          <div className="sp-se-disc-sliders">
+          <div className="mk-se-disc-sliders">
             <TugSlider value={type} senderId={typeId} min={10} max={16} step={0.5} label="Number and letter size" layout="stacked" size="sm" formatter={SLIDER_PX} />
             <TugSlider value={right} senderId={rightId} min={-2} max={14} step={1} label="Badge right of the circle" layout="stacked" size="sm" formatter={SLIDER_PX} />
             <TugSlider value={up} senderId={upId} min={-2} max={14} step={1} label="Badge above the circle" layout="stacked" size="sm" formatter={SLIDER_PX} />
           </div>
           <div
-            className="sp-se-disc-cell"
+            className="mk-se-disc-cell"
             data-font="condensed"
             data-badge="live"
             style={
               {
-                "--sp-se-disc-type": `${type}px`,
-                "--sp-se-badge-right": `${right}px`,
-                "--sp-se-badge-up": `${up}px`,
+                "--mk-se-disc-type": `${type}px`,
+                "--mk-se-badge-right": `${right}px`,
+                "--mk-se-badge-up": `${up}px`,
               } as React.CSSProperties
             }
           >
@@ -600,28 +600,28 @@ function DiscSection(): React.ReactElement {
           </div>
         </div>
       </ResponderScope>
-      <p className="sp-se-prose">
+      <p className="mk-se-prose">
         Each strip is a map&rsquo;s marks as the product draws them: two sketch seals, tiles running, ready,
         joined and waiting, one and two digits, and a port. Rows change the type of every letter and number;
         columns move the badge (and the port&rsquo;s arrow, mirrored).
       </p>
-      <div className="sp-se-disc-grid">
+      <div className="mk-se-disc-grid">
         <span />
         {DISC_BADGES.map((b) => (
-          <span key={b.badge} className="sp-se-label">
+          <span key={b.badge} className="mk-se-label">
             {b.label}
           </span>
         ))}
         {DISC_FONTS.map((f) => (
           <React.Fragment key={`${f.font}${f.size}`}>
-            <span className="sp-se-label">{f.label}</span>
+            <span className="mk-se-label">{f.label}</span>
             {DISC_BADGES.map((b) => (
               <div
                 key={b.badge}
-                className="sp-se-disc-cell"
+                className="mk-se-disc-cell"
                 data-font={f.font}
                 data-badge={b.badge}
-                style={{ "--sp-se-disc-type": `${f.size}px` } as React.CSSProperties}
+                style={{ "--mk-se-disc-type": `${f.size}px` } as React.CSSProperties}
               >
                 <DiscStrip />
               </div>
@@ -635,16 +635,16 @@ function DiscSection(): React.ReactElement {
 
 function SettledSection(): React.ReactElement {
   return (
-    <details className="sp-se-settled">
-      <summary className="sp-section-title">Settled: the cycle header fit (E, shipped)</summary>
+    <details className="mk-se-settled">
+      <summary className="mk-section-title">Settled: the cycle header fit (E, shipped)</summary>
       <HeaderFitSection />
     </details>
   );
 }
 
-function SpikeSessionEmblems(): React.ReactElement {
+function MockupSessionEmblems(): React.ReactElement {
   return (
-    <div className="sp-content">
+    <div className="mk-content">
       <DiscSection />
       <RuleSection />
       <SessionSurfacesSection />
@@ -654,7 +654,7 @@ function SpikeSessionEmblems(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "session-emblems",
   title: "Session Emblems",
   blurb: "Where a session's dot and mark go, and where they are said twice.",
@@ -663,5 +663,5 @@ export const spike: SpikeDef = {
     min: { width: 420, height: 350 },
     preferred: { width: 900, height: 760 },
   },
-  component: () => <SpikeSessionEmblems />,
+  component: () => <MockupSessionEmblems />,
 };

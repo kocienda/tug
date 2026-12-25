@@ -1,5 +1,5 @@
 /**
- * spike-cycle-completion.tsx — when a cycle has no open work left, should it
+ * mockup-cycle-completion.tsx — when a cycle has no open work left, should it
  * stay where it is until the user moves it to Completed?
  *
  * Today a cycle closes on its own once every entry has landed or been
@@ -21,9 +21,9 @@
  * The map, the cycle disc and the `…` menu are the product's own.
  */
 
-import "./spike.css";
-import "./spike-cycle-header-fit.css";
-import "./spike-cycle-completion.css";
+import "./mockup.css";
+import "./mockup-cycle-header-fit.css";
+import "./mockup-cycle-completion.css";
 
 import React, { useState } from "react";
 import { ArchiveRestore, CheckCircle2, ChevronDown, ChevronRight, FolderCheck } from "lucide-react";
@@ -38,8 +38,8 @@ import { TugSlider } from "@/components/tugways/tug-slider";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { createNumberFormatter } from "@/lib/tug-format";
 
-import { FitStack, fitRead, type FitCycle } from "./spike-cycle-header-fit";
-import type { SpikeDef } from "./spike-registry";
+import { FitStack, fitRead, type FitCycle } from "./mockup-cycle-header-fit";
+import type { MockupDef } from "./mockup-registry";
 
 // ---------------------------------------------------------------------------
 // The cycles
@@ -152,12 +152,12 @@ function MoveButton({ card, size = "xs" }: { card: Card; size?: "2xs" | "xs" }):
 /** An open cycle's header: the chevron, the disc, the eyebrow and the name, then what the header ends on. */
 function Header({ c, open, end, eyebrow }: { c: FitCycle; open: boolean; end?: React.ReactNode; eyebrow?: React.ReactNode }): React.ReactElement {
   return (
-    <div className="sp-done-head">
-      <span className="sp-done-chevron" aria-hidden="true">
+    <div className="mk-done-head">
+      <span className="mk-done-chevron" aria-hidden="true">
         {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
       </span>
       <CycleRailEmblem read={fitRead(c)} />
-      <span className="sp-done-stack">
+      <span className="mk-done-stack">
         <FitStack c={c} count size="md" />
         {eyebrow}
       </span>
@@ -169,7 +169,7 @@ function Header({ c, open, end, eyebrow }: { c: FitCycle; open: boolean; end?: R
 /** The finished cycle's map, on the map's well. */
 function DoneMap(): React.ReactElement {
   return (
-    <div className="sp-done-well">
+    <div className="mk-done-well">
       <CycleMap tiles={TILES} sketches={SKETCHES} size="compact" wrap chosen={NO_PICKS} onPress={noop} onClear={noop} />
     </div>
   );
@@ -178,12 +178,12 @@ function DoneMap(): React.ReactElement {
 /** A: under the map, a band says the cycle is finished and holds the button. */
 function DoneAsBand({ card }: { card: Card }): React.ReactElement {
   return (
-    <div className="sp-done-cycle">
+    <div className="mk-done-cycle">
       <Header c={DONE} open end={<DoneMenu card={card} />} />
       <DoneMap />
-      <div className="sp-done-band">
-        <span className="sp-done-band-words">
-          <CheckCircle2 size={14} aria-hidden="true" className="sp-done-check" />
+      <div className="mk-done-band">
+        <span className="mk-done-band-words">
+          <CheckCircle2 size={14} aria-hidden="true" className="mk-done-check" />
           <span>
             Finished: {DONE_WORDS}. Nothing is running or waiting, and no stubs are left.
           </span>
@@ -197,13 +197,13 @@ function DoneAsBand({ card }: { card: Card }): React.ReactElement {
 /** B: the header says Finished, and the button stands at its end beside the `…`. */
 function DoneInHeader({ card }: { card: Card }): React.ReactElement {
   return (
-    <div className="sp-done-cycle">
+    <div className="mk-done-cycle">
       <Header
         c={DONE}
         open
-        eyebrow={<span className="sp-done-finished">Finished</span>}
+        eyebrow={<span className="mk-done-finished">Finished</span>}
         end={
-          <span className="sp-done-head-end">
+          <span className="mk-done-head-end">
             <MoveButton card={card} size="2xs" />
             <DoneMenu card={card} />
           </span>
@@ -235,16 +235,16 @@ const PLACEMENTS: readonly { key: Placement; label: string; note: string; Done: 
 function CompletedFold({ card }: { card: Card }): React.ReactElement {
   const rows = card.filed ? [DONE, ...FILED] : FILED;
   return (
-    <div className="sp-done-fold">
-      <div className="sp-done-fold-head">
+    <div className="mk-done-fold">
+      <div className="mk-done-fold-head">
         <ChevronDown size={14} aria-hidden="true" />
-        <span className="sp-fit-eyebrow">Completed</span>
-        <span className="sp-done-fold-count">{rows.length}</span>
+        <span className="mk-fit-eyebrow">Completed</span>
+        <span className="mk-done-fold-count">{rows.length}</span>
       </div>
       {rows.map((c) => (
-        <div key={c.id} className="sp-done-fold-row" data-new={c.id === DONE.id || undefined}>
+        <div key={c.id} className="mk-done-fold-row" data-new={c.id === DONE.id || undefined}>
           <CycleRailEmblem read={fitRead(c)} />
-          <span className="sp-done-stack">
+          <span className="mk-done-stack">
             <FitStack c={c} count size="md" />
           </span>
           <CycleRailOptions
@@ -263,18 +263,18 @@ function CompletionCard({ placement }: { placement: (typeof PLACEMENTS)[number] 
   const card = useCard();
   const { Done } = placement;
   return (
-    <div className="sp-emblem-block">
-      <span className="sp-cs-join-label">{placement.label}</span>
-      <span className="sp-emblem-label">{placement.note}</span>
-      <div className="sp-done-card">
+    <div className="mk-emblem-block">
+      <span className="mk-cs-join-label">{placement.label}</span>
+      <span className="mk-emblem-label">{placement.note}</span>
+      <div className="mk-done-card">
         {card.filed ? null : <Done card={card} />}
-        <div className="sp-done-cycle">
+        <div className="mk-done-cycle">
           <Header c={UNDERWAY} open={false} end={<CycleRailOptions name={UNDERWAY.name} items={[{ id: "map", label: "Hide Map" }]} onSelect={noop} />} />
         </div>
         <CompletedFold card={card} />
       </div>
-      <div className="sp-done-foot">
-        {card.said !== null ? <span className="sp-emblem-label">{card.said}</span> : <span />}
+      <div className="mk-done-foot">
+        {card.said !== null ? <span className="mk-emblem-label">{card.said}</span> : <span />}
         <TugPushButton size="2xs" subtype="icon-text" emphasis="ghost" icon={<ArchiveRestore />} onClick={card.reset}>
           Reset
         </TugPushButton>
@@ -304,11 +304,11 @@ const NOT_YET: readonly { c: FitCycle; why: string }[] = [
 
 function NotYet(): React.ReactElement {
   return (
-    <div className="sp-done-card">
+    <div className="mk-done-card">
       {NOT_YET.map(({ c, why }) => (
-        <div key={c.id} className="sp-done-cycle">
+        <div key={c.id} className="mk-done-cycle">
           <Header c={c} open={false} end={<CycleRailOptions name={c.name} items={[{ id: "map", label: "Hide Map" }]} onSelect={noop} />} />
-          <span className="sp-done-why">{why} No Move To Completed.</span>
+          <span className="mk-done-why">{why} No Move To Completed.</span>
         </div>
       ))}
     </div>
@@ -366,22 +366,22 @@ function GapSection(): React.ReactElement {
   const held = cycleMapCols(width, measures);
   const heldNow = cycleMapCols(width, "compact");
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">Room between the map&rsquo;s columns</h2>
-      <span className="sp-emblem-label">
+    <section className="mk-section">
+      <h2 className="mk-section-title">Room between the map&rsquo;s columns</h2>
+      <span className="mk-emblem-label">
         The compact map draws a {COMPACT_GAP}px gap between columns. Widen it and the map holds fewer columns at the
         same width, folding sooner. The well below is the card&rsquo;s map at the width you set.
       </span>
       <ResponderScope>
-        <div className="sp-done-gap" ref={responderRef as (el: HTMLDivElement | null) => void}>
-          <div className="sp-done-gap-sliders">
+        <div className="mk-done-gap" ref={responderRef as (el: HTMLDivElement | null) => void}>
+          <div className="mk-done-gap-sliders">
             <TugSlider value={gap} senderId={gapId} min={14} max={56} step={1} label="Gap between columns" layout="stacked" size="sm" formatter={SLIDER_PX} />
             <TugSlider value={width} senderId={widthId} min={280} max={560} step={10} label="Map width" layout="stacked" size="sm" formatter={SLIDER_PX} />
           </div>
-          <span className="sp-emblem-label">
+          <span className="mk-emblem-label">
             Gap {gap}px, column {CYCLE_DISC + gap}px: {held} columns at {width}px ({heldNow} at today&rsquo;s {COMPACT_GAP}px)
           </span>
-          <div className="sp-done-well sp-done-gap-well" style={{ "--sp-done-gap-w": `${width}px` } as React.CSSProperties}>
+          <div className="mk-done-well mk-done-gap-well" style={{ "--mk-done-gap-w": `${width}px` } as React.CSSProperties}>
             <CycleMap
               tiles={GAP_TILES}
               sketches={GAP_SKETCHES}
@@ -402,16 +402,16 @@ function GapSection(): React.ReactElement {
 }
 
 // ---------------------------------------------------------------------------
-// The spike
+// The mockup
 // ---------------------------------------------------------------------------
 
-function SpikeCycleCompletion(): React.ReactElement {
+function MockupCycleCompletion(): React.ReactElement {
   return (
-    <div className="sp-content">
+    <div className="mk-content">
       <GapSection />
-      <section className="sp-section">
-        <h2 className="sp-section-title">A finished cycle stays put until it is moved</h2>
-        <span className="sp-emblem-label">
+      <section className="mk-section">
+        <h2 className="mk-section-title">A finished cycle stays put until it is moved</h2>
+        <span className="mk-emblem-label">
           Today a cycle whose entries have all landed or been dropped is filed under Completed at once. Here it stays
           among the open cycles, says it is finished, and offers Move To Completed. Each option is live: move the
           cycle, then bring it back with Move Back in its row&rsquo;s ….
@@ -420,9 +420,9 @@ function SpikeCycleCompletion(): React.ReactElement {
           <CompletionCard key={p.key} placement={p} />
         ))}
       </section>
-      <section className="sp-section">
-        <h2 className="sp-section-title">Not offered while any work is open</h2>
-        <span className="sp-emblem-label">
+      <section className="mk-section">
+        <h2 className="mk-section-title">Not offered while any work is open</h2>
+        <span className="mk-emblem-label">
           Anything still to do keeps the button away: a stub, an arc running, or an entry ready or
           waiting.
         </span>
@@ -432,7 +432,7 @@ function SpikeCycleCompletion(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "cycle-completion",
   title: "Cycle Completion",
   blurb: "Should a finished cycle stay where it is until the user moves it to Completed?",
@@ -441,5 +441,5 @@ export const spike: SpikeDef = {
     min: { width: 420, height: 350 },
     preferred: { width: 520, height: 760 },
   },
-  component: () => <SpikeCycleCompletion />,
+  component: () => <MockupCycleCompletion />,
 };

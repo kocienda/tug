@@ -1,20 +1,20 @@
 /* ============================================================================
-   Cross-Project Open Spike
+   Cross-Project Open Mockup
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                          | Surface                                           | Role          | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-xp-turn, .sp-xp-head-title, .sp-xp-chip-label (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-xp-head-project, .sp-xp-chip-reason, .sp-xp-transcript[data-empty] (color) |
- * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .sp-xp-chip[data-caution] .sp-xp-chip-reason (color) |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | .sp-xp-command (color) |
- * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-xp-card, .sp-xp-head, .sp-xp-composer (border-color) |
- * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-xp-card[data-slot="cross-project-open-new"] (flash outline) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .mk-xp-turn, .mk-xp-head-title, .mk-xp-chip-label (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-xp-head-project, .mk-xp-chip-reason, .mk-xp-transcript[data-empty] (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-xp-chip[data-caution] .mk-xp-chip-reason (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | .mk-xp-command (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-xp-card, .mk-xp-head, .mk-xp-composer (border-color) |
+ * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-xp-card[data-slot="cross-project-open-new"] (flash outline) |
  */
 
-.sp-xp-controls {
+.mk-xp-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -23,7 +23,7 @@
 
 /* A mock Session card. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-card {
+.mk-xp-card {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
@@ -33,11 +33,11 @@
 }
 
 /* A new card is rung where it lands, as Open in New Session rings it. */
-.sp-xp-card[data-slot="cross-project-open-new"] {
-  animation: sp-xp-ring 900ms ease-out;
+.mk-xp-card[data-slot="cross-project-open-new"] {
+  animation: mk-xp-ring 900ms ease-out;
 }
 
-@keyframes sp-xp-ring {
+@keyframes mk-xp-ring {
   0% {
     outline: 2px solid var(--tug7-element-global-border-normal-accent-rest);
     outline-offset: 0;
@@ -49,7 +49,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-head {
+.mk-xp-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -58,19 +58,19 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-head-title {
+.mk-xp-head-title {
   font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-head-project {
+.mk-xp-head-project {
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-xp-transcript {
+.mk-xp-transcript {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -79,13 +79,13 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-transcript[data-empty="true"] {
+.mk-xp-transcript[data-empty="true"] {
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-turn {
+.mk-xp-turn {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -93,17 +93,17 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-xp-turn[data-role="user"] {
+.mk-xp-turn[data-role="user"] {
   font-weight: var(--tug-font-weight-semibold);
 }
 
-.sp-xp-command-row {
+.mk-xp-command-row {
   display: flex;
 }
 
 /* An inline-code command, the object the right-click lands on. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.sp-xp-command {
+.mk-xp-command {
   padding: 2px 6px;
   border-radius: 4px;
   font-family: var(--tug-font-family-mono);
@@ -115,7 +115,7 @@
 
 /* The composer, holding the opening command unsent. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-composer {
+.mk-xp-composer {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -123,7 +123,7 @@
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }
 
-.sp-xp-composer-row {
+.mk-xp-composer-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -131,7 +131,7 @@
 }
 
 /* The project chip: where the card is, and why. */
-.sp-xp-chip {
+.mk-xp-chip {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -139,7 +139,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-chip-label {
+.mk-xp-chip-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -147,12 +147,12 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-chip-reason {
+.mk-xp-chip-reason {
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-xp-chip[data-caution] .sp-xp-chip-reason {
+.mk-xp-chip[data-caution] .mk-xp-chip-reason {
   color: var(--tug7-element-global-text-normal-caution-rest);
 }

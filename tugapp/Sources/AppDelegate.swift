@@ -215,6 +215,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             updaterActive: updateController.isActive,
             makerMode: makerModeEnabled,
             debugProfile: BuildInfo.profile == "debug",
+            mockupsInFileMenu: BuildInfo.profile != "debug" && sourceTreePath != nil,
             reloadTarget: self
         ).build(),
         delegate: self
@@ -1670,8 +1671,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sendControl("show-card", params: ["component": "hello"])
     }
 
-    @objc func newSpikesCard(_ sender: Any) {
-        sendControl("show-card", params: ["component": "spike-home"])
+    @objc func newMockupsCard(_ sender: Any) {
+        sendControl("show-card", params: ["component": "mockup-home"])
     }
 
     @objc func newSessionCard(_ sender: Any) {
@@ -2517,7 +2518,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // New Session and New Jot each put a card on the deck. Host-owned:
         // `newSessionCard` has no registry entry at all, and New Jot's entry
         // publishes only a chord, so neither is answered by the tier above.
-        case "file.newSessionCard", "file.newJot":
+        case "file.newSessionCard", "file.newJot", "file.newMockupsCard":
             return !menuState.appModalOpen
         // The update door's title AND enablement, set here during the
         // validation sweep for the same reason Undo / Redo are: the live

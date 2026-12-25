@@ -1,5 +1,5 @@
 /**
- * spike-configure-tug.tsx — Configure Tug as two screens: can first launch ask
+ * mockup-configure-tug.tsx — Configure Tug as two screens: can first launch ask
  * one thing at a time, and can the later visit be a place to look things up
  * instead of the same checklist again?
  *
@@ -22,8 +22,8 @@
  * The machine is pretend. Every button works and nothing it does is real.
  */
 
-import "./spike.css";
-import "./spike-configure-tug.css";
+import "./mockup.css";
+import "./mockup-configure-tug.css";
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Circle, CircleCheck, CircleMinus, Rocket } from "lucide-react";
@@ -41,7 +41,7 @@ import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control"
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useHostFacts } from "@/lib/host-facts-store";
 
-import type { SpikeDef } from "./spike-registry";
+import type { MockupDef } from "./mockup-registry";
 
 // ---- The pretend machine ----
 
@@ -237,7 +237,7 @@ function FolderFields({ folder, onSubmit }: { folder: Folder; onSubmit: () => vo
           aria-label={folder.use === "project" ? "Project folder" : "Folder of projects"}
         />
       </Host>
-      <p className="sp-cfg-note">{folderNote(folder.kind, folder.use)}</p>
+      <p className="mk-cfg-note">{folderNote(folder.kind, folder.use)}</p>
     </>
   );
 }
@@ -264,7 +264,7 @@ function KeyFields({
         aria-label="OpenAI API key"
         onChange={(event) => setEmpty(event.target.value.trim() === "")}
       />
-      <div className="sp-cfg-verbs">
+      <div className="mk-cfg-verbs">
         <Verb label={backLabel} run={onBack} />
         <Verb label="Add Key" run={onAdd} main disabled={empty} />
       </div>
@@ -327,16 +327,16 @@ function CodexBody({ hold }: { hold: Hold }): React.ReactElement {
   const [keying, setKeying] = useState(false);
   if (m.chatgpt === "busy") {
     return (
-      <div className="sp-cfg-verbs">
+      <div className="mk-cfg-verbs">
         <Verb label="Cancel" run={() => set({ chatgpt: "out" })} />
       </div>
     );
   }
   if (keying) return <KeyFields backLabel="Back" onAdd={() => set({ key: "added" })} onBack={() => setKeying(false)} />;
   return (
-    <div className="sp-cfg-verbs">
+    <div className="mk-cfg-verbs">
       <Verb label="Skip" run={() => set({ codexSkipped: true })} />
-      <span className="sp-cfg-push" />
+      <span className="mk-cfg-push" />
       <Verb label="Use an API Key" run={() => setKeying(true)} />
       <Verb label={CHATGPT_SIGN_IN_LABEL} main run={() => work({ chatgpt: "busy" }, { chatgpt: "in" })} />
     </div>
@@ -361,13 +361,13 @@ function firstLaunchSteps(hold: Hold, folder: Folder, onStart: () => void): Step
         : "Tug uses git to show and save changes. It comes from Apple, about 3 GB.",
     busy: m.git === "busy",
     body: (
-      <div className="sp-cfg-verbs">
+      <div className="mk-cfg-verbs">
         {m.git === "busy" ? (
           <Verb label="Recheck" run={() => set({ git: "done" })} />
         ) : (
           <>
             <Verb label="Skip" run={() => set({ git: "skipped" })} />
-            <span className="sp-cfg-push" />
+            <span className="mk-cfg-push" />
             <Verb label="Install" main run={() => work({ git: "busy" }, { git: "done" })} />
           </>
         )}
@@ -385,7 +385,7 @@ function firstLaunchSteps(hold: Hold, folder: Folder, onStart: () => void): Step
           why: m.claude === "busy" ? "84 MB of 210 MB" : "It does the work in a session. About 210 MB.",
           busy: m.claude === "busy",
           body: (
-            <div className="sp-cfg-verbs">
+            <div className="mk-cfg-verbs">
               {m.claude === "busy" ? (
                 <Verb label="Cancel" run={() => set({ claude: "missing" })} />
               ) : (
@@ -402,7 +402,7 @@ function firstLaunchSteps(hold: Hold, folder: Folder, onStart: () => void): Step
           why: m.login === "busy" ? "Finish in your browser." : "Uses your Claude plan. Opens your browser.",
           busy: m.login === "busy",
           body: (
-            <div className="sp-cfg-verbs">
+            <div className="mk-cfg-verbs">
               {m.login === "busy" ? (
                 <Verb label="Cancel" run={() => set({ login: "out" })} />
               ) : (
@@ -437,7 +437,7 @@ function firstLaunchSteps(hold: Hold, folder: Folder, onStart: () => void): Step
     body: (
       <>
         <FolderFields folder={folder} onSubmit={onStart} />
-        <div className="sp-cfg-verbs">
+        <div className="mk-cfg-verbs">
           <Verb label="Start" main run={onStart} />
         </div>
       </>
@@ -457,10 +457,10 @@ function StepLine({ step }: { step: Step }): React.ReactElement {
         ? (["skipped", CircleMinus] as const)
         : (["done", CircleCheck] as const);
   return (
-    <li className="sp-cfg-line" data-step={step.key} data-state={state}>
-      <Icon className="sp-cfg-line-icon" size={18} aria-hidden="true" />
-      <span className="sp-cfg-line-name">{step.name}</span>
-      {settled !== undefined ? <span className="sp-cfg-line-detail">{settled.detail}</span> : null}
+    <li className="mk-cfg-line" data-step={step.key} data-state={state}>
+      <Icon className="mk-cfg-line-icon" size={18} aria-hidden="true" />
+      <span className="mk-cfg-line-name">{step.name}</span>
+      {settled !== undefined ? <span className="mk-cfg-line-detail">{settled.detail}</span> : null}
     </li>
   );
 }
@@ -478,13 +478,13 @@ function OpenStep({ step, arrives }: { step: Step; arrives: boolean }): React.Re
         { opacity: 0, transform: "translateY(-6px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
-      { key: "sp-cfg-open", duration: "--tug-motion-duration-moderate", easing: "ease-out" },
+      { key: "mk-cfg-open", duration: "--tug-motion-duration-moderate", easing: "ease-out" },
     );
   }, []);
   return (
-    <li ref={ref} className="sp-cfg-open" data-step={step.key} aria-current="step">
-      <h3 className="sp-cfg-open-title">{step.title}</h3>
-      {step.why !== undefined ? <p className="sp-cfg-note">{step.why}</p> : null}
+    <li ref={ref} className="mk-cfg-open" data-step={step.key} aria-current="step">
+      <h3 className="mk-cfg-open-title">{step.title}</h3>
+      {step.why !== undefined ? <p className="mk-cfg-note">{step.why}</p> : null}
       {step.busy === true ? (
         <TugProgressIndicator variant="bar" state="running" size={6} aria-label="Working" />
       ) : null}
@@ -509,7 +509,7 @@ function FirstLaunch({
   const first = useRef(open?.title);
   return (
     <>
-      <ol className="sp-cfg-path">
+      <ol className="mk-cfg-path">
         {steps.map((step) =>
           step === open ? (
             // Keyed by title, so each turn of a step arrives as a new one.
@@ -520,7 +520,7 @@ function FirstLaunch({
         )}
       </ol>
       {last ? (
-        <p className="sp-cfg-foot-note">
+        <p className="mk-cfg-foot-note">
           {hold.machine.codex === "done" ? "Add GitHub" : "Add OpenAI Codex or GitHub"} later in Tug ▸ Configure Tug.
         </p>
       ) : null}
@@ -544,13 +544,13 @@ function Fact({
   below?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="sp-cfg-fact">
-      <div className="sp-cfg-fact-line">
-        <span className="sp-cfg-fact-name">{name}</span>
-        <span className="sp-cfg-fact-detail">{detail}</span>
-        {children !== undefined ? <span className="sp-cfg-fact-verbs">{children}</span> : null}
+    <div className="mk-cfg-fact">
+      <div className="mk-cfg-fact-line">
+        <span className="mk-cfg-fact-name">{name}</span>
+        <span className="mk-cfg-fact-detail">{detail}</span>
+        {children !== undefined ? <span className="mk-cfg-fact-verbs">{children}</span> : null}
       </div>
-      {below !== undefined ? <div className="sp-cfg-fact-below">{below}</div> : null}
+      {below !== undefined ? <div className="mk-cfg-fact-below">{below}</div> : null}
     </div>
   );
 }
@@ -558,19 +558,19 @@ function Fact({
 function Group({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   const id = useId();
   return (
-    <section className="sp-cfg-group" aria-labelledby={id}>
-      <h3 id={id} className="sp-cfg-group-title">
+    <section className="mk-cfg-group" aria-labelledby={id}>
+      <h3 id={id} className="mk-cfg-group-title">
         {title}
       </h3>
-      <div className="sp-cfg-group-body">{children}</div>
+      <div className="mk-cfg-group-body">{children}</div>
     </section>
   );
 }
 
 function Command({ command, onRecheck }: { command: string; onRecheck: () => void }): React.ReactElement {
   return (
-    <div className="sp-cfg-command">
-      <SetupCommand command={command} onRecheck={onRecheck} testId="spike-configure-tug" />
+    <div className="mk-cfg-command">
+      <SetupCommand command={command} onRecheck={onRecheck} testId="mockup-configure-tug" />
     </div>
   );
 }
@@ -591,7 +591,7 @@ function Later({ hold, folder }: { hold: Hold; folder: Folder }): React.ReactEle
   };
   const plan = m.chatgpt === "in";
   return (
-    <div className="sp-cfg-groups">
+    <div className="mk-cfg-groups">
       <Group title="Claude Code">
         <Fact
           name="Version"
@@ -673,7 +673,7 @@ function Later({ hold, folder }: { hold: Hold; folder: Folder }): React.ReactEle
             changing ? (
               <>
                 <FolderFields folder={folder} onSubmit={() => setChanging(false)} />
-                <div className="sp-cfg-verbs">
+                <div className="mk-cfg-verbs">
                   <Verb label="Cancel" run={cancelChange} />
                   <Verb label="Save" main run={() => setChanging(false)} />
                 </div>
@@ -718,7 +718,7 @@ function Panel({ hold, screen, kind }: { hold: Hold; screen: ScreenId; kind: Fol
   const [started, setStarted] = useState(false);
   if (started) {
     return (
-      <p className="sp-cfg-started" role="status">
+      <p className="mk-cfg-started" role="status">
         {folder.use === "project"
           ? `The wizard closes and a session opens in ${folder.path}.`
           : `The wizard closes and the project picker opens on ${folder.path}.`}
@@ -726,17 +726,17 @@ function Panel({ hold, screen, kind }: { hold: Hold; screen: ScreenId; kind: Fol
     );
   }
   return (
-    <div className="sp-cfg-panel" data-screen={screen} role="group" aria-label="Configure Tug">
-      <header className="sp-cfg-head">
-        <Rocket className="sp-cfg-head-icon" aria-hidden="true" />
-        <span className="sp-cfg-title">Configure Tug</span>
+    <div className="mk-cfg-panel" data-screen={screen} role="group" aria-label="Configure Tug">
+      <header className="mk-cfg-head">
+        <Rocket className="mk-cfg-head-icon" aria-hidden="true" />
+        <span className="mk-cfg-title">Configure Tug</span>
       </header>
       {screen === "first" ? (
         <FirstLaunch hold={hold} folder={folder} onStart={() => setStarted(true)} />
       ) : (
         <>
           <Later hold={hold} folder={folder} />
-          <footer className="sp-cfg-foot">
+          <footer className="mk-cfg-foot">
             <TugPushButton size="sm" emphasis="primary" role="action" neverDefaultButton>
               Done
             </TugPushButton>
@@ -749,7 +749,7 @@ function Panel({ hold, screen, kind }: { hold: Hold; screen: ScreenId; kind: Fol
 
 // ---- The card ----
 
-function SpikeConfigureTug(): React.ReactElement {
+function MockupConfigureTug(): React.ReactElement {
   const [screen, setScreen] = useState<ScreenId>("first");
   const [scenario, setScenario] = useState<ScenarioId>("ready");
   const [kind, setKind] = useState<FolderKind>("empty");
@@ -782,9 +782,9 @@ function SpikeConfigureTug(): React.ReactElement {
 
   return (
     <ResponderScope>
-      <div className="sp-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <section className="sp-section">
-          <div className="sp-cfg-controls">
+      <div className="mk-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
+        <section className="mk-section">
+          <div className="mk-cfg-controls">
             <TugSegmentedControl size="sm" items={SCREEN_ITEMS} value={screen} senderId={screenSender} />
             <TugSegmentedControl size="sm" items={SCENARIO_ITEMS} value={scenario} senderId={scenarioSender} />
             <TugSegmentedControl size="sm" items={FOLDER_ITEMS} value={kind} senderId={folderSender} />
@@ -802,7 +802,7 @@ function SpikeConfigureTug(): React.ReactElement {
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "configure-tug",
   title: "Configure Tug",
   blurb: "First launch asks one thing at a time, with every choice already answered. A later visit is grouped by service.",
@@ -811,5 +811,5 @@ export const spike: SpikeDef = {
     min: { width: 480, height: 420 },
     preferred: { width: 680, height: 860 },
   },
-  component: () => <SpikeConfigureTug />,
+  component: () => <MockupConfigureTug />,
 };

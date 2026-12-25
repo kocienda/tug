@@ -1,28 +1,28 @@
 /* ============================================================================
-   Spikes Index Card
+   Mockups Index Card
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .spike-home-empty (color)            |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .mockup-home-empty (color)            |
  */
 
-.spike-home {
+.mockup-home {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
-.spike-home-list {
+.mockup-home-list {
   flex: 1;
   min-height: 0;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.spike-home-empty {
+.mockup-home-empty {
   margin: 0;
   padding: 20px;
   font-size: 13px;

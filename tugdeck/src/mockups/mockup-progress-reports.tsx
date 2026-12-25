@@ -1,5 +1,5 @@
 /**
- * spike-progress-reports.tsx — can every kind of progress a command reports
+ * mockup-progress-reports.tsx — can every kind of progress a command reports
  * be drawn as one figure?
  *
  * Today a report is drawn one of several ways, by which verb posted it: a
@@ -33,8 +33,8 @@
  * the rules in `RULES`.
  */
 
-import "./spike.css";
-import "./spike-progress-reports.css";
+import "./mockup.css";
+import "./mockup-progress-reports.css";
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
@@ -58,8 +58,8 @@ import type { Report, Run, RunUnit } from "@/lib/report-store";
 import { formatBytes } from "@/lib/transfer-rate";
 import { createNumberFormatter } from "@/lib/tug-format";
 
-import { formatReportLine, ReportPanels, ReportStrips } from "./spike-progress-reports-today";
-import type { SpikeDef } from "./spike-registry";
+import { formatReportLine, ReportPanels, ReportStrips } from "./mockup-progress-reports-today";
+import type { MockupDef } from "./mockup-registry";
 
 // ---------------------------------------------------------------------------
 // The one model
@@ -165,7 +165,7 @@ function TodayPanel({ run, outcome }: { run: Omit<Run, "runId">; outcome: Outcom
   const running = outcome === "running";
   const entry: Report = {
     toolUseId: null,
-    runs: [{ ...run, runId: `sp-${run.label ?? ""}`, finished: outcome === "passed" || outcome === "failed" }],
+    runs: [{ ...run, runId: `mk-${run.label ?? ""}`, finished: outcome === "passed" || outcome === "failed" }],
   };
   return (
     <ReportPanels
@@ -438,7 +438,7 @@ const SPECIMENS: readonly Specimen[] = [
         <>
           <TodayPanel outcome={outcome} run={{ label: "paired-default", unit: "movie", done: p >= 1 ? 28 : movie, total: 28, units: unitsOf(MOVIES, cells) }} />
           {outcome === "running" && (
-            <pre className="sp-pr-stream">{[at - 2, at - 1, at].filter((i) => i >= 0).map(line).join("\n")}</pre>
+            <pre className="mk-pr-stream">{[at - 2, at - 1, at].filter((i) => i >= 0).map(line).join("\n")}</pre>
           )}
         </>
       );
@@ -507,33 +507,33 @@ const SPECIMENS: readonly Specimen[] = [
 function FigureTrack({ track, outcome, label }: { track: Track; outcome: Outcome; label: string }): React.ReactElement {
   const pct = (v: number): string => `${Math.min(1, Math.max(0, v)) * 100}%`;
   if (track.kind === "open" && outcome === "running") {
-    return <TugProgressIndicator variant="bar" state="running" tone="action" size={8} aria-label={label} className="sp-pr-open" />;
+    return <TugProgressIndicator variant="bar" state="running" tone="action" size={8} aria-label={label} className="mk-pr-open" />;
   }
   return (
-    <div className="sp-pr-track" data-kind={track.kind} data-outcome={outcome} role="img" aria-label={label}>
-      {track.kind === "cells" && track.cells.map((status, i) => <span key={i} className="sp-pr-cell" data-status={status} />)}
+    <div className="mk-pr-track" data-kind={track.kind} data-outcome={outcome} role="img" aria-label={label}>
+      {track.kind === "cells" && track.cells.map((status, i) => <span key={i} className="mk-pr-cell" data-status={status} />)}
       {track.kind === "stages" &&
         track.stages.map((s) => (
-          <span key={s.name} className="sp-pr-stage" data-status={s.status} title={`${s.name} · ~${s.secs}s`} style={{ flexGrow: s.secs }}>
-            <span className="sp-pr-fill" style={{ width: pct(s.fill) }} />
+          <span key={s.name} className="mk-pr-stage" data-status={s.status} title={`${s.name} · ~${s.secs}s`} style={{ flexGrow: s.secs }}>
+            <span className="mk-pr-fill" style={{ width: pct(s.fill) }} />
           </span>
         ))}
       {track.kind === "band" && (
         <>
-          <span className="sp-pr-fill" data-status="pass" style={{ width: pct(track.pass) }} />
-          {track.fail > 0 && <span className="sp-pr-fill sp-pr-fill-red" data-status="fail" style={{ width: pct(track.fail) }} />}
+          <span className="mk-pr-fill" data-status="pass" style={{ width: pct(track.pass) }} />
+          {track.fail > 0 && <span className="mk-pr-fill mk-pr-fill-red" data-status="fail" style={{ width: pct(track.fail) }} />}
         </>
       )}
-      {track.kind === "amount" && <span className="sp-pr-fill" style={{ width: pct(track.fill) }} />}
+      {track.kind === "amount" && <span className="mk-pr-fill" style={{ width: pct(track.fill) }} />}
       {track.kind === "wait" && (
         <>
-          <span className="sp-pr-fill" style={{ width: pct(track.fill) }} />
+          <span className="mk-pr-fill" style={{ width: pct(track.fill) }} />
           {Array.from({ length: track.tries }, (_, i) => (
-            <span key={i} className="sp-pr-try" style={{ left: pct((i * 15) / WAIT_SECS) }} />
+            <span key={i} className="mk-pr-try" style={{ left: pct((i * 15) / WAIT_SECS) }} />
           ))}
         </>
       )}
-      {track.kind === "open" && <span className="sp-pr-fill" style={{ width: "100%" }} />}
+      {track.kind === "open" && <span className="mk-pr-fill" style={{ width: "100%" }} />}
     </div>
   );
 }
@@ -543,7 +543,7 @@ function FigureDot({ outcome, size }: { outcome: Outcome; size: number }): React
 }
 
 function Failed({ figure }: { figure: Figure }): React.ReactElement | null {
-  return figure.failed > 0 ? <span className="sp-pr-failed">{n(figure.failed)} failed</span> : null;
+  return figure.failed > 0 ? <span className="mk-pr-failed">{n(figure.failed)} failed</span> : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -555,29 +555,29 @@ type Treatment = "track" | "line" | "dial";
 /** The full figure: words over a full-width track, what is in hand under it. */
 function TrackFigure({ figure }: { figure: Figure }): React.ReactElement {
   return (
-    <div className="sp-pr-figure">
-      <div className="sp-pr-head">
+    <div className="mk-pr-figure">
+      <div className="mk-pr-head">
         <FigureDot outcome={figure.outcome} size={10} />
-        <span className="sp-pr-name">{figure.name}</span>
-        <span className="sp-pr-count">{figure.count}</span>
+        <span className="mk-pr-name">{figure.name}</span>
+        <span className="mk-pr-count">{figure.count}</span>
         <Failed figure={figure} />
-        <span className="sp-pr-time">{figure.time}</span>
+        <span className="mk-pr-time">{figure.time}</span>
       </div>
       {figure.levels === undefined ? (
         <FigureTrack track={figure.track} outcome={figure.outcome} label={figure.count} />
       ) : (
-        <div className="sp-pr-levels">
+        <div className="mk-pr-levels">
           {figure.levels.map((l) => (
             <React.Fragment key={l.name}>
-              <span className="sp-pr-level-name">{l.name}</span>
+              <span className="mk-pr-level-name">{l.name}</span>
               <FigureTrack track={l.track} outcome={figure.outcome} label={l.count} />
-              <span className="sp-pr-level-now">{l.now}</span>
+              <span className="mk-pr-level-now">{l.now}</span>
             </React.Fragment>
           ))}
         </div>
       )}
       {/* Always here, so the figure that ends is as tall as the one that ran. */}
-      <div className="sp-pr-now">{figure.now}</div>
+      <div className="mk-pr-now">{figure.now}</div>
     </div>
   );
 }
@@ -585,11 +585,11 @@ function TrackFigure({ figure }: { figure: Figure }): React.ReactElement {
 /** The figure on one line: for a list, a nested run, or a folded block. */
 function LineFigure({ figure }: { figure: Figure }): React.ReactElement {
   return (
-    <div className="sp-pr-line">
+    <div className="mk-pr-line">
       <FigureDot outcome={figure.outcome} size={10} />
-      <span className="sp-pr-name">{figure.name}</span>
+      <span className="mk-pr-name">{figure.name}</span>
       <FigureTrack track={figure.track} outcome={figure.outcome} label={figure.count} />
-      <span className="sp-pr-count">{figure.count}</span>
+      <span className="mk-pr-count">{figure.count}</span>
     </div>
   );
 }
@@ -598,7 +598,7 @@ function LineFigure({ figure }: { figure: Figure }): React.ReactElement {
 function DialFigure({ figure }: { figure: Figure }): React.ReactElement {
   const { tone, state } = DOT[figure.outcome];
   return (
-    <div className="sp-pr-dial">
+    <div className="mk-pr-dial">
       <TugProgressIndicator
         variant="ring"
         size={34}
@@ -607,14 +607,14 @@ function DialFigure({ figure }: { figure: Figure }): React.ReactElement {
         {...(figure.fraction !== null ? { value: figure.fraction } : {})}
         aria-label={figure.count}
       />
-      <div className="sp-pr-dial-words">
-        <div className="sp-pr-head">
-          <span className="sp-pr-name">{figure.name}</span>
-          <span className="sp-pr-count">{figure.count}</span>
+      <div className="mk-pr-dial-words">
+        <div className="mk-pr-head">
+          <span className="mk-pr-name">{figure.name}</span>
+          <span className="mk-pr-count">{figure.count}</span>
           <Failed figure={figure} />
-          <span className="sp-pr-time">{figure.time}</span>
+          <span className="mk-pr-time">{figure.time}</span>
         </div>
-        <div className="sp-pr-now">{figure.now}</div>
+        <div className="mk-pr-now">{figure.now}</div>
       </div>
     </div>
   );
@@ -690,7 +690,7 @@ function TodayCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
   const band = live ? (
     <>
       {report?.specimen.today(report.p, "running")}
-      <pre className="sp-pr-stream sp-pr-stream-live">{call.lines.slice(0, 12).join("\n")}</pre>
+      <pre className="mk-pr-stream mk-pr-stream-live">{call.lines.slice(0, 12).join("\n")}</pre>
     </>
   ) : strip ? (
     <ReportStrips
@@ -698,7 +698,7 @@ function TodayCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
         toolUseId: null,
         runs: [
           {
-            runId: "sp-settled",
+            runId: "mk-settled",
             label: "app-test",
             unit: "file",
             done: FILES.length,
@@ -739,7 +739,7 @@ function RuledCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
       phase={live ? "in_flight" : "success"}
       progress={
         report !== null ? (
-          <div className="sp-pr-kept">
+          <div className="mk-pr-kept">
             <TrackFigure figure={report.specimen.figure(report.p, report.outcome)} />
           </div>
         ) : undefined
@@ -757,7 +757,7 @@ function RuledCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
         />
       }
     >
-      {open ? <pre className="sp-pr-stream sp-pr-stream-open">{call.lines.slice(0, count).join("\n")}</pre> : null}
+      {open ? <pre className="mk-pr-stream mk-pr-stream-open">{call.lines.slice(0, count).join("\n")}</pre> : null}
     </BlockChrome>
   );
 }
@@ -790,15 +790,15 @@ function MiniTranscript({ beat, ruled }: { beat: number; ruled: boolean }): Reac
 
   const CallBlock = ruled ? RuledCall : TodayCall;
   return (
-    <div className="sp-pr-side" data-slot="settling-side" data-ruled={ruled ? "true" : "false"}>
-      <div className="sp-pr-settle-head">
+    <div className="mk-pr-side" data-slot="settling-side" data-ruled={ruled ? "true" : "false"}>
+      <div className="mk-pr-settle-head">
         <TugLabel size="2xs" volume="eyebrow">{ruled ? "With the rules" : "Today"}</TugLabel>
-        <span ref={reading} className="sp-pr-reading" data-slot="settling-reading">Gave back nothing</span>
+        <span ref={reading} className="mk-pr-reading" data-slot="settling-reading">Gave back nothing</span>
       </div>
-      <div className="sp-pr-window">
+      <div className="mk-pr-window">
         <div
           ref={column}
-          className="sp-pr-column"
+          className="mk-pr-column"
           onClickCapture={() => {
             pressedAt.current = performance.now();
           }}
@@ -838,16 +838,16 @@ function Settling(): React.ReactElement {
   };
 
   return (
-    <section className="sp-section" data-slot="settling-section">
-      <h2 className="sp-section-title">Settling: when a call ends</h2>
-      <ol className="sp-pr-rules">
+    <section className="mk-section" data-slot="settling-section">
+      <h2 className="mk-section-title">Settling: when a call ends</h2>
+      <ol className="mk-pr-rules">
         {RULES.map((r) => (
           <li key={r.rule}>
             <strong>{r.rule}</strong> {r.so}
           </li>
         ))}
       </ol>
-      <div className="sp-pr-controls">
+      <div className="mk-pr-controls">
         <TugPushButton
           size="sm"
           emphasis="filled"
@@ -866,10 +866,10 @@ function Settling(): React.ReactElement {
         <TugPushButton size="sm" emphasis="outlined" disabled={playing || beat === 0} onClick={restart}>
           Start Over
         </TugPushButton>
-        <span className="sp-pr-when" data-slot="settling-beat" data-beat={beat}>{BEATS[beat]}</span>
+        <span className="mk-pr-when" data-slot="settling-beat" data-beat={beat}>{BEATS[beat]}</span>
       </div>
-      <div className="sp-pr-specimen">
-        <div className="sp-pr-pair">
+      <div className="mk-pr-specimen">
+        <div className="mk-pr-pair">
           <MiniTranscript key={`today-${take}`} beat={beat} ruled={false} />
           <MiniTranscript key={`ruled-${take}`} beat={beat} ruled />
         </div>
@@ -895,7 +895,7 @@ const OUTCOME_ITEMS = [
 ];
 const PERCENT = createNumberFormatter({ decimals: 0, grouping: false, suffix: "%" });
 
-export function SpikeProgressReports({
+export function MockupProgressReports({
   initialOutcome = "running",
   initialTreatment = "track",
 }: {
@@ -920,13 +920,13 @@ export function SpikeProgressReports({
 
   return (
     <ResponderScope>
-      <div className="sp-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <section className="sp-section">
-          <h2 className="sp-section-title">Try it</h2>
-          <div className="sp-pr-controls">
+      <div className="mk-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
+        <section className="mk-section">
+          <h2 className="mk-section-title">Try it</h2>
+          <div className="mk-pr-controls">
             <TugSegmentedControl size="sm" items={TREATMENT_ITEMS} value={treatment} senderId={treatmentId} />
             <TugSegmentedControl size="sm" items={OUTCOME_ITEMS} value={outcome} senderId={outcomeId} />
-            <div className="sp-pr-slider">
+            <div className="mk-pr-slider">
               <TugSlider
                 value={percent}
                 senderId={percentId}
@@ -944,37 +944,37 @@ export function SpikeProgressReports({
 
         <Settling />
 
-        <section className="sp-section">
-          <h2 className="sp-section-title">Every shape, today and as one figure</h2>
+        <section className="mk-section">
+          <h2 className="mk-section-title">Every shape, today and as one figure</h2>
           {SPECIMENS.map((s) => (
-            <article key={s.id} className="sp-pr-specimen" data-slot="progress-specimen" data-shape={s.id}>
-              <header className="sp-pr-caption">
+            <article key={s.id} className="mk-pr-specimen" data-slot="progress-specimen" data-shape={s.id}>
+              <header className="mk-pr-caption">
                 <TugLabel size="sm" volume="strong">{s.shape}</TugLabel>
-                <span className="sp-pr-when">{s.when}</span>
+                <span className="mk-pr-when">{s.when}</span>
               </header>
-              <div className="sp-pr-pair">
-                <div className="sp-pr-side">
+              <div className="mk-pr-pair">
+                <div className="mk-pr-side">
                   <TugLabel size="2xs" volume="eyebrow">Today</TugLabel>
-                  <div className="sp-pr-today">{s.today(p, outcome)}</div>
+                  <div className="mk-pr-today">{s.today(p, outcome)}</div>
                 </div>
-                <div className="sp-pr-side">
+                <div className="mk-pr-side">
                   <TugLabel size="2xs" volume="eyebrow">One figure</TugLabel>
-                  <div className="sp-pr-plate">
+                  <div className="mk-pr-plate">
                     <Treated figure={s.figure(p, outcome)} />
                   </div>
                 </div>
               </div>
-              <div className="sp-pr-writes">
+              <div className="mk-pr-writes">
                 <code>{s.writes}</code>
-                {s.proposed === true && <span className="sp-pr-proposed">No verb for this yet</span>}
+                {s.proposed === true && <span className="mk-pr-proposed">No verb for this yet</span>}
               </div>
             </article>
           ))}
         </section>
 
-        <section className="sp-section">
-          <h2 className="sp-section-title">The same runs in a sidebar</h2>
-          <div className="sp-pr-plate sp-pr-sidebar" data-slot="progress-sidebar">
+        <section className="mk-section">
+          <h2 className="mk-section-title">The same runs in a sidebar</h2>
+          <div className="mk-pr-plate mk-pr-sidebar" data-slot="progress-sidebar">
             {SPECIMENS.map((s) => (
               <LineFigure key={s.id} figure={s.figure(p, outcome)} />
             ))}
@@ -985,11 +985,11 @@ export function SpikeProgressReports({
   );
 }
 
-export const spike: SpikeDef = {
+export const mockup: MockupDef = {
   name: "progress-reports",
   title: "Progress Reports",
   blurb: "Can every kind of progress be drawn as one figure, one that holds still when its call ends?",
   icon: "ChartNoAxesGantt",
   size: { min: { width: 420, height: 400 }, preferred: { width: 980, height: 820 } },
-  component: () => <SpikeProgressReports />,
+  component: () => <MockupProgressReports />,
 };

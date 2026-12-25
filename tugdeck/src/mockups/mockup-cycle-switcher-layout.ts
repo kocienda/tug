@@ -1,5 +1,5 @@
 /**
- * spike-cycle-switcher-layout.ts: the two rules the Cycle Switcher spike asks
+ * mockup-cycle-switcher-layout.ts: the two rules the Cycle Switcher mockup asks
  * about, as arithmetic over the shipping map's own layout.
  *
  * **Spread.** A band is cut as it is today and laid out at its narrowest.
@@ -20,9 +20,9 @@
  * eye to choose between: `behind`, straight down and under the panel, or
  * `around`, through a gutter at the panel's left.
  *
- * It is a spike's: nothing ships from here.
+ * It is a mockup's: nothing ships from here.
  *
- * @module spikes/spike-cycle-switcher-layout
+ * @module mockups/mockup-cycle-switcher-layout
  */
 
 import {
@@ -38,8 +38,8 @@ import {
   type CycleMapSource,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 
-import { layBranches } from "./spike-cycle-switcher-branches";
-import { LANE, PANEL_ABOVE, PANEL_BELOW, roundPanel, tidy } from "./spike-cycle-switcher-routes";
+import { layBranches } from "./mockup-cycle-switcher-branches";
+import { LANE, PANEL_ABOVE, PANEL_BELOW, roundPanel, tidy } from "./mockup-cycle-switcher-routes";
 
 const M = measuresOf("compact");
 const GAP = M.colW - M.tileW;

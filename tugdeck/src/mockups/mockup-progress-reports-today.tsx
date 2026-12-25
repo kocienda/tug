@@ -1,14 +1,14 @@
 /**
- * spike-progress-reports-today.tsx — the report panel and the strip it became
+ * mockup-progress-reports-today.tsx — the report panel and the strip it became
  * when its call ended, as the product drew them before the progress figure.
  *
- * `spike-progress-reports.tsx` stands each of its shapes beside this drawing,
+ * `mockup-progress-reports.tsx` stands each of its shapes beside this drawing,
  * so it is kept here as it was. Nothing in the product imports it, and it
- * goes when the spike does, with what only it still reads of
+ * goes when the mockup does, with what only it still reads of
  * `report-panel-model.ts`: `track`, `band` and `projectionText`.
  */
 
-import "./spike-progress-reports-today.css";
+import "./mockup-progress-reports-today.css";
 
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -44,7 +44,7 @@ import {
   setChildrenOpen,
   settledLanes,
   subscribeChildrenOpen,
-} from "./spike-progress-reports-lanes";
+} from "./mockup-progress-reports-lanes";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import {
   useComponentStatePreservation,
