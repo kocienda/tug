@@ -253,11 +253,21 @@ The attributable path for both is *compute, then write the result as an edit pro
 
 | Spelling | Role |
 |----------|------|
-| `tugtool file edit [--preview] [FILE.edit]` | The entry point, and the whole of file editing: an edit program from the named file or stdin, or a unified diff via `--patch` (`-` for stdin), both honoring `--preview`. This is the spelling the gate's steer and `CLAUDE.md` use. |
+| `tugtool file edit [--preview] [FILE.edit]` | The entry point, and the whole of file editing: an edit program from the named file or stdin, or a unified diff via `--patch` (`-` for stdin), both honoring `--preview`. This is the spelling the gate's steer and `tugplug/file-editing.md` use. |
 | `tugedit [--preview] [FILE.edit]` | A thin second `[[bin]]` target in the `tugtool` crate that runs the program shape of the same verb. Ships in the app bundle beside `tugtool` and is symlinked into `~/.local/bin` like the rest — and carries the same gotcha: the symlink points at `main`'s build, so an arc-worktree session that changed the interpreter must call it by absolute path. |
 | `tugedit-core` | The language crate under `tugrust/crates/`: lexer, parser, resolver, applier, diff rendering. No I/O policy — it takes a `FileSource` trait so tests drive it against in-memory content and the CLI drives it against the tree. |
 
 `.edit` is the language's file extension, and "an edit program" is its name in prose. `tugedit` is the tool. There is exactly one editing verb: the flag-mode single substitution the verb once carried (`--path`/`--replace`/`--with`) is retired, because a one-op program covers it with the same count guard and a better refusal, and two grammars for one act was the review/rev-class ambiguity this naming exists to avoid. (The tool was originally named `tugrev` and the program "a rev"; the name read too easily as *review* and was retired whole.)
+
+---
+
+## In this checkout
+
+The contract the model is given ships in `tugplug/file-editing.md` and is written for any project. What is true of this checkout alone:
+
+- The grammar that decides whether a shell command can be attributed is `tugchanges-core::shell_ops` (`tugrust/crates/tugchanges-core/src/shell_ops.rs`), and the gate that denies the shapes it proves unreadable is `tugtool hook pre-tool-use`. The edit-program language is specified in this document.
+- The probe shape this repository reaches for is an app-test behind a patch: `tugtool file probe --patch p.diff -- just app-test at0287-….test.ts`.
+- **`file probe` advances the mtime, and the corollary is yours to keep.** A source reading older than the artifact built from it is the one staleness direction cargo cannot see, so a build inside a hand-rolled revert leaves stale artifacts behind a clean-looking tree. If you put bytes back by hand, `touch` the files, or the next `cargo build` prints `Finished` having compiled nothing.
 
 ---
 
@@ -266,7 +276,7 @@ The attributable path for both is *compute, then write the result as an edit pro
 A verb the model doesn't reach for attributes nothing. Three levers, all cheap, all part of shipping this:
 
 1. **The gate steers the heredoc interpreters.** Today `pre-tool-use.sh` never denies a `python3` heredoc, because the grammar cannot judge one and most are read-only analysis. That stays true for a bare `python3 script.py`. But a heredoc-fed or `-c`-fed interpreter (`python3 -`, `python3 -c`, `perl -e`, `ruby -e`, `bun -e`, `node -e`, `awk` with a program text) whose command text **or stripped body** names a path under the checkout with a write-shaped call (`open(…, "w")`, `write_text`, `.write(`, `Bun.write`, `writeFileSync`, awk `>` redirection) is denied with a one-line steer — *"write this as an edit program — `tugtool file edit <<'EDIT' … EDIT`"* — and a two-op example in the denial message, because the model copies the shape it is shown. The same steer covers the two `/tmp` round trips the corpus shows (`awk … > /tmp/x && mv /tmp/x file`, `head -n … > /tmp/x && mv`), which the grammar *can* read but which would otherwise mint only a `mv` row for the destination. This is the `Suggestion::Program` variant beside `Lifecycle` and `Edit`, and it reads the body under decision R1 below: a scan that can only deny, never attribute. The gate still fails open, and a heredoc that names no repo path still passes: this is a steer, not a wall.
-2. **`CLAUDE.md` shows the shape.** The editing section leads with an edit-program example — the multi-pair, multi-file one, since that is the case where python wins today.
+2. **`tugplug/file-editing.md` shows the shape.** It leads with an edit-program example — the multi-pair, multi-file one, since that is the case where python wins today.
 3. **The heredoc reader is fast to be right.** Resolve-phase errors report *every* stale address in one run with the op's source line and the actual count, so the round trip to a correct program is one step, not a python retry.
 
 Whether the levers worked is measurable two ways: the size of the UNATTRIBUTED bucket over sessions, which the Changes card already shows, and the mining query above re-run against new transcripts — the interpreter-body count (1,322 over the corpus so far) should stop growing, and the `sed`/`perl` counts should fall as edit programs replace them. The first number is the feature's acceptance test; the second is a quality signal.
@@ -284,9 +294,9 @@ Settled before the arc; a step that wants to reopen one updates this page first.
 | R3 | **`expect 1` is the default for `sub` as well as `replace`.** A rename campaign spells `all` on every line. The cost is a word; the benefit is that a regex the model believed specific is caught at resolve time. |
 | R4 | **In a `files` block the count guard holds per file.** A listed file with zero hits fails the program. The model lists what `grep -l` returned, not what it guessed. |
 | R5 | **The gate steer ships with the interpreter.** It is the delivery mechanism, not polish: the corpus shows the verb the model was steered to (`file probe`, 321 uses) stuck, and the one it was merely told about did not close the leak. Landing the language without the steer is not landing the feature. |
-| R6 | **`Edit`/`Write` remain the first choice for a single-file edit.** They attribute with certainty. The edit program is for the Bash residue — multi-pair, multi-file, line-range, append — where the model would otherwise reach for an interpreter. `CLAUDE.md` says both. |
+| R6 | **`Edit`/`Write` remain the first choice for a single-file edit.** They attribute with certainty. The edit program is for the Bash residue — multi-pair, multi-file, line-range, append — where the model would otherwise reach for an interpreter. `tugplug/file-editing.md` says both. |
 | R7 | **`patch` is the recommended block-replaces-block form, and two-body `replace` stays undeprecated.** The prefix column makes each line's indentation visible instead of reconstructed, which is the property the flattened-body refusals were losing. 266 corpus programs use two bodies; nothing about them changes. |
-| R8 | **One name, one verb.** The tool is `tugedit`, the subcommand `tugtool file edit`, and the language the edit program; `tugrev`, `file rev`, and the flag-mode substitution are retired whole, with no aliases, because a CLI the model drives from `CLAUDE.md` needs no compatibility spelling. |
+| R8 | **One name, one verb.** The tool is `tugedit`, the subcommand `tugtool file edit`, and the language the edit program; `tugrev`, `file rev`, and the flag-mode substitution are retired whole, with no aliases, because a CLI the model drives from its prompt needs no compatibility spelling. |
 
 ---
 

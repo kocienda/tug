@@ -50,7 +50,8 @@ async function readAll(paths: readonly string[]): Promise<string> {
 }
 
 async function gatherSamples(): Promise<Sample[]> {
-  const projectClaudeMd = await readFile(path.join(REPO_ROOT, "CLAUDE.md"));
+  // Both halves, since `CLAUDE.md` alone is an import and a few lines.
+  const projectInstructions = await readAll(["AGENTS.md", "CLAUDE.md"].map((n) => path.join(REPO_ROOT, n)));
 
   // As Claude Code reads them, not as Tug defines them.
   const plugin = renderPlugin();
@@ -78,13 +79,13 @@ async function gatherSamples(): Promise<Sample[]> {
   const longCodeMsg = await readFile(
     path.join(REPO_ROOT, "tugcode/src/types.ts"),
   );
-  const naturalLanguageMsg = projectClaudeMd.slice(0, 4000);
+  const naturalLanguageMsg = projectInstructions.slice(0, 4000);
 
   return [
     {
-      label: "Project CLAUDE.md (system-prompt-shaped proxy)",
+      label: "Project instructions (system-prompt-shaped proxy)",
       category: "system_prompt_proxy",
-      text: projectClaudeMd,
+      text: projectInstructions,
     },
     {
       label: "tugplug skill manifests (arc-devise, arc-implement, arc)",
@@ -112,7 +113,7 @@ async function gatherSamples(): Promise<Sample[]> {
       text: longCodeMsg,
     },
     {
-      label: "Long natural-language excerpt (CLAUDE.md head)",
+      label: "Long natural-language excerpt (AGENTS.md head)",
       category: "messages_natural",
       text: naturalLanguageMsg,
     },

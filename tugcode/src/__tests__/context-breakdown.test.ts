@@ -323,6 +323,28 @@ describe("computeStaticCategories", () => {
     expect(result.memory_files).toBeLessThan(5_000);
   });
 
+  test("memory_files counts what CLAUDE.md imports, and AGENTS.md alone only when there is no CLAUDE.md", () => {
+    const rules = "a rule every engine follows ".repeat(200);
+    const count = (files: Record<string, string>) => {
+      const cwd = scratch();
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
+      return computeStaticCategories({
+        claudeHome: ClaudeHome.resolve(null, scratch()),
+        cwd,
+        pluginDir: scratch(),
+        toolCount: 0,
+        cache: new Map(),
+      }).memory_files;
+    };
+    const alone = count({ "AGENTS.md": rules });
+    expect(alone).toBeGreaterThan(500);
+    expect(count({ "AGENTS.md": rules, "CLAUDE.md": "@AGENTS.md\n" })).toBeGreaterThan(alone);
+    // Beside a CLAUDE.md that does not import it, Claude Code never reads it.
+    expect(count({ "AGENTS.md": rules, "CLAUDE.md": "Short. See `@AGENTS.md`.\n" })).toBeLessThan(50);
+    // A file that imports itself back is counted once.
+    expect(count({ "AGENTS.md": `${rules}\n@CLAUDE.md\n`, "CLAUDE.md": "@AGENTS.md\n" })).toBeLessThan(alone + 50);
+  });
+
   test("absent agent/skill/plugin/memory paths contribute 0", () => {
     const result = computeStaticCategories({
       claudeHome: ClaudeHome.resolve(null, scratch()),

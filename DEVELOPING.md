@@ -1,6 +1,6 @@
 # Developing Tug
 
-This document takes you from a fresh checkout to a Tug build you made yourself. It covers the tools to install, the two ways to build the app, and how to run the tests. It does not describe the architecture; for that, start at [`tuglaws/tuglaws.md`](tuglaws/tuglaws.md) and [`CLAUDE.md`](CLAUDE.md).
+This document takes you from a fresh checkout to a Tug build you made yourself. It covers the tools to install, the two ways to build the app, and how to run the tests. It does not describe the architecture; for that, start at [`tuglaws/tuglaws.md`](tuglaws/tuglaws.md) and [`AGENTS.md`](AGENTS.md).
 
 Tug is made of several pieces that build with different toolchains and come together in one app bundle:
 
@@ -226,6 +226,12 @@ The build says which slim it is using. It takes the clone's files as they are, c
 
 Only `just app-debug` reads the variable. Every other recipe builds the pinned version, so a change to slim reaches them, and everyone else, once slim has a release and Tug pins it.
 
+### Raising the version of slim
+
+Slim, and slak beside it, are developed and tested in slim's own repository, by that repository's rules. Here, `tugapp/Sources/BodyStages.swift` imports the `Slim` product, and Xcode fetches the version the project pins.
+
+To raise it, change `exactVersion`'s `version` under `XCRemoteSwiftPackageReference "slim"` in `tugapp/Tug.xcodeproj/project.pbxproj`, build with `just app-debug`, which moves the pin in `Package.resolved`, and run `just notices`. All three files are one commit. Then run the tests that cover `BodyStages.swift`, because a new slim can change how the ground looks.
+
 ### Build identities: several Tugs at once
 
 Tug is built to run in several copies at the same time: the released app you use, the debug build you are changing, and a build from each git worktree you have open. What keeps them apart is a build identity, computed from two things: the build flavor (`debug` or `release`) and the git branch the build was made on.
@@ -321,6 +327,8 @@ just ci     # lint followed by the fast lane's tests; the same gate the CI workf
 just ci-full  # ci plus the integration suites; nightly and before a release
 ```
 
+`just ci` is the fast lane and the push-time gate: lint, the Rust workspace minus the suites that spawn git or a real tugcast (`just test-rust`), the TypeScript suites, Swift and the standalone suite. `just ci-full` adds those integration suites (`just test-rust-slow`, and `just test-ts-slow` over `tugdeck/full-lane/`) and the cross-engine check (`just test-gallery-engines`, every standalone gallery page in WebKit, Chromium and Firefox, installing Playwright's browsers when they are absent), and is what runs nightly and before a release. Every step records to the test ledger, the lint checks included.
+
 `just fmt` formats the Rust code. The frontend and bridge are checked with `bun run check` and `bun run lint` in their own directories, which `just lint` already runs for you.
 
 ## 7. Ship a notarized build
@@ -368,7 +376,7 @@ The cached tmux build under `.tmux-build/` and the `dmgbuild` environment under 
 
 ## Where to go next
 
-- [`CLAUDE.md`](CLAUDE.md) is the project's working agreement: the build and test discipline, the git policy, and the things that have gone wrong before.
+- [`AGENTS.md`](AGENTS.md) is the project's working agreement: the build and test discipline, the git policy, and the things that have gone wrong before.
 - [`tuglaws/tuglaws.md`](tuglaws/tuglaws.md) and [`tuglaws/design-decisions.md`](tuglaws/design-decisions.md) hold the architecture laws and the decisions behind them. Read the relevant law before changing the frontend.
 - [`tuglaws/INDEX.md`](tuglaws/INDEX.md) lists every design document.
 - [`release-notes/README.md`](release-notes/README.md) describes how releases are versioned and noted.
