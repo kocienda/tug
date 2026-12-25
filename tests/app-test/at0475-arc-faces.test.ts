@@ -223,11 +223,9 @@ describe.skipIf(!SHOULD_RUN)("AT0475: the arc's faces", () => {
           `(document.querySelector(${JSON.stringify(ARC_NOTE)})?.textContent ?? "").trim()`,
         );
         note("at0475 placard note", stopNote);
-        // The note leads with the stop and then says why, in the arc receipt's
-        // own words — which is more than the retired fact's `arc stopped ·
-        // review` said, and in the one place there is room to say it.
-        expect(stopNote.startsWith("Stopped · ")).toBe(true);
-        expect(stopNote).toContain("the plan did not lint");
+        // The note is the stop's own reason, as the state's word: the strip
+        // beside it says that it stopped, and where.
+        expect(stopNote).toBe("The plan did not lint");
 
         // And the footer says nothing the block above it already said. It
         // carried the git stage once, which read as a gerund spelling of the

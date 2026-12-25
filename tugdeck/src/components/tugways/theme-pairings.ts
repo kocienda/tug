@@ -3024,6 +3024,10 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-tone-icon-normal-active-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
   { element: "--tug7-element-tone-icon-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
   { element: "--tug7-element-tone-icon-normal-success-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  // A stopped arc's glyph (`TugStateMark`): the outline and the tone say which
+  // kind of stop it is, ahead of the words beside it.
+  { element: "--tug7-element-tone-icon-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
+  { element: "--tug7-element-tone-icon-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
   // A checked entry (Share Turns) lays the selected wash under its whole body,
   // so its text and its timestamp are read on that wash.
   { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-control-primary-normal-selected-rest", role: "content" },

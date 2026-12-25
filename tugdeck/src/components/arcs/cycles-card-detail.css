@@ -50,6 +50,12 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
+/* A stopped arc's band says how it stands, and the record still says it is
+   running. */
+.cycles-card-mark:has(.arc-cycle-verbs [data-stop]) > [data-slot="cycles-card-mark-standing"] {
+  display: none;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .cycles-card-mark-refused {
   color: var(--tug7-element-global-text-normal-caution-rest);

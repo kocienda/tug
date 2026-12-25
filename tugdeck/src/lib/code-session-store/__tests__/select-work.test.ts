@@ -106,6 +106,15 @@ describe("arcCellPose", () => {
     }
   });
 
+  test("a fault holds the dots in danger, and a stop the user made holds them still", () => {
+    expect(arcCellPose(arc("implementing", { stage: "implement", stopped: "stalled" }), true)).toBe(
+      "aborted",
+    );
+    expect(
+      arcCellPose(arc("implementing", { stage: "implement", stopped: "stopped by user" }), true),
+    ).toBe("stopped");
+  });
+
   // [B01]: under the wheel the idle edge is the arc's busiest moment — the
   // door's turn end, every step boundary, every rotation gap — so the
   // session's idleness never demotes a live wheel record. A recorded stop,

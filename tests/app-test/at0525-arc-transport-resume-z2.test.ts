@@ -176,7 +176,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
         await shellUntil(
           app,
           `${cli} arc run ${ARC_NAME} && ${cli} arc stop ${ARC_NAME}`,
-          "you stopped it",
+          "You stopped it",
         );
 
         // ── The Z2 cell raises the arc shade ──────────────────────────────

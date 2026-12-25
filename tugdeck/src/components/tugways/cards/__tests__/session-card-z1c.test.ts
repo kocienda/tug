@@ -56,8 +56,8 @@ describe("sessionZ1CContent — a running compaction", () => {
   test("is said in words over every live phase", () => {
     for (const phase of ["submitting", "awaiting_first_token", "streaming", "tool_work", "waking"] as const) {
       expect(sessionZ1CContent(phase, false, true)).toEqual({
-        label: "Compacting context…",
-        visible: true,
+        label: "Compacting context",
+        compacting: true,
       });
     }
   });

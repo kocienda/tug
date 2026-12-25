@@ -14,6 +14,7 @@ import {
   arcCellState,
   arcCellWord,
   arcCellTip,
+  arcModelStop,
   arcReading,
   arcSessionPurpose,
   arcTrackModel,
@@ -323,7 +324,7 @@ describe("arcReading", () => {
   // A stop outranks the phase entirely: the word is `Stopped`, the reason is
   // the log's own word left as written, and where it stopped is the red cell
   // on the strip rather than anything on the line.
-  test("a stop reads Stopped and the reason word off the record", () => {
+  test("a stop reads the reason word off the record, and where and why beside it", () => {
     const stopped = arcTrackModel({
       documents: PLAN,
       arc: {
@@ -335,9 +336,12 @@ describe("arcReading", () => {
       steps: steps(2, 3, 6),
       stage: "working",
     });
-    expect(arcReading(stopped)).toEqual({ word: "Stopped · stalled", fraction: null });
-    // The sentence rides on the model for the hover to say, and is never the
-    // line's own words.
+    expect(arcReading(stopped)).toEqual({ word: "Stalled", fraction: null });
+    expect(arcModelStop(stopped)).toEqual({
+      kind: "failed",
+      word: "Stalled",
+      why: "in implement, it went quiet past its idle horizon",
+    });
     expect(stopped.stoppedWhy).toBe("it went quiet past its idle horizon");
     expect(stopped.live).toBe(false);
   });
@@ -349,7 +353,8 @@ describe("arcReading", () => {
       steps: steps(0, null, 4),
       stage: "working",
     });
-    expect(arcReading(stopped).word).toBe("Stopped · lint");
+    expect(arcReading(stopped).word).toBe("Lint");
+    expect(arcModelStop(stopped)?.why).toBe("in review");
     expect(stopped.stoppedWhy).toBeNull();
   });
 });
@@ -667,8 +672,38 @@ describe("the Z2 cell's word", () => {
       steps: steps(2, 3, 6),
       stage: "working",
     });
-    expect(arcReading(stopped).word).toBe("Stopped · stalled");
+    expect(arcReading(stopped).word).toBe("Stalled");
     expect(arcCellWord(stopped)).toBe("Stopped");
+  });
+
+  // A stop the user made is no fault: no register calls it one, and the cell
+  // and tick it stopped in are lit in ink rather than in danger.
+  test("an arc the user stopped reads as theirs in every register", () => {
+    const yours = arcTrackModel({
+      documents: PLAN,
+      arc: {
+        stage: "implement",
+        stopped: "stopped by user",
+        stopped_stage: "implement",
+        stopped_why: "you stopped it",
+      },
+      steps: steps(2, 3, 6),
+      stage: "working",
+    });
+    expect(arcModelStop(yours)).toEqual({
+      kind: "yours",
+      word: "You stopped it",
+      why: "in implement",
+    });
+    expect(arcCellState(yours, "implement")).toBe("paused");
+    expect(tickState(yours, 3)).toBe("paused");
+    expect(arcCellTip(yours, "implement", "paused")).toEndWith("— you stopped it");
+    const taken = arcTrackModel({
+      documents: PLAN,
+      arc: { stage: "review", stopped: "card taken", stopped_stage: "review" },
+    });
+    expect(arcReading(taken).word).toBe("You took the card back");
+    expect(arcCellState(taken, "review")).toBe("paused");
   });
 
   // An ask is a question waiting, not a fault: every register says `Asked`,
@@ -688,7 +723,7 @@ describe("the Z2 cell's word", () => {
     });
     expect(arcReading(asked)).toEqual({ word: ARC_ASKED_WORD, fraction: null });
     expect(arcCellWord(asked)).toBe("Asked");
-    expect(arcPhaseWord(asked)).toBe("Asked in audit");
+    expect(arcPhaseWord(asked)).toBe("Asked · in audit");
     expect(arcSessionPurpose(asked)).toBe("Asked — waiting on your answer");
     expect(arcCellState(asked, "audit")).toBe("asked");
     expect(arcCellTip(asked, "audit", "asked")).toContain("asked: a decision waits on your answer");
@@ -743,7 +778,7 @@ describe("the mark's word", () => {
     ).toBe("Awaiting audit");
   });
 
-  // The glyph is the stop's octagon by then, so the phase is nowhere else in
+  // The glyph is the stop's own by then, so the phase is nowhere else in
   // the reading — unlike the line, whose track lights the cell it stopped in.
   test("a stop names the phase the glyph stopped showing", () => {
     const stopped = arcTrackModel({
@@ -752,7 +787,7 @@ describe("the mark's word", () => {
       steps: steps(0, null, 4),
       stage: "working",
     });
-    expect(arcPhaseWord(stopped)).toBe("Stopped in review · stalled");
+    expect(arcPhaseWord(stopped)).toBe("Stalled · in review");
   });
 });
 
@@ -825,8 +860,8 @@ describe("a seated session's purpose", () => {
   // says so in the same words the line does.
   test("a stop outranks the purpose, in the line's own words", () => {
     const stopped = model({ phase: "devise", stopped: "stalled" });
-    expect(arcSessionPurpose(stopped)).toBe("Stopped · stalled");
-    expect(arcSessionPurpose(stopped)).toBe(arcReading(stopped).word);
+    expect(arcSessionPurpose(stopped)).toBe("Stalled · in devise");
+    expect(arcSessionPurpose(stopped).startsWith(arcReading(stopped).word)).toBe(true);
   });
 
   // The floor is a floor: no model reaches the description line empty.

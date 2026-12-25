@@ -11,12 +11,16 @@
  *   5. A press on the brief's atom opens the brief in a card.
  *   6. A step, the cycle's name and the arc's, cut short, each say themselves
  *      whole on hover, as a shelf's heading does.
+ *   7. An arc stopped by the user says so in a band over the verbs, and the
+ *      band holds the entry's one Resume.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.css
  * @covers tugdeck/src/components/arcs/cycles-card-rows.ts
  * @covers tugdeck/src/components/arcs/arc-step-list.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-stop-mark.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
@@ -24,13 +28,16 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { copyFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
 import {
+  appendArcLogLine,
+  arcLogPath,
   createArc,
   makeArcScratchRepo,
   recordStampedPlan,
@@ -301,6 +308,32 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await card.nativeClickAtElement(`[data-testid="cycles-card-tile"] [data-segment-value="discs"]`);
         await card.nativeClickAtElement(mark("e1"));
         await opened(card, "e1");
+
+        // The user stops the arc: a band says so and ends in the way back.
+        const log = arcLogPath(scratch?.dataRoot ?? "");
+        appendArcLogLine(log, ARC, "arc-start", "briefs/one.md");
+        appendArcLogLine(log, ARC, "arc-stage", "implement claude-at1006 opus");
+        appendArcLogLine(log, ARC, "arc-stop", "implement stopped by user");
+        const BAND = `${DETAIL} [data-slot="tug-state-mark"][data-layout="band"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${BAND}') !== null`, { timeoutMs: 15_000 });
+        const band = await card.evalJS<{ stop: string; text: string; standing: number; resumes: string[] }>(`(() => {
+          const el = document.querySelector('${BAND}');
+          return {
+            stop: el.dataset.stop,
+            text: el.textContent,
+            standing: document.querySelector('${DETAIL} [data-slot="cycles-card-mark-standing"]').getClientRects().length,
+            resumes: Array.from(document.querySelectorAll('${DETAIL} [data-verb="resume"]')).map((v) => el.contains(v) ? "band" : "row"),
+          };
+        })()`);
+        note("at1006 stopped", JSON.stringify(band));
+        const kept = join(tmpdir(), "at1006-stopped.png");
+        copyFileSync((await card.screenshot()).path, kept);
+        note(`screenshot: ${kept}`);
+        expect(band.stop).toBe("yours");
+        expect(band.text).toContain("You stopped it");
+        expect(band.text).toContain("in implement");
+        expect(band.standing, "nothing over the band still says it is running").toBe(0);
+        expect(band.resumes).toEqual(["band"]);
 
         // The brief's atom opens the brief.
         await card.nativeClickAtElement(`${DETAIL} [data-row="Brief"] [data-slot="tug-atom-ref"]`);

@@ -526,7 +526,7 @@ describe.skipIf(!SHOULD_RUN)("AT0588: a stop that ends the work", () => {
           watchFor(
             "receiptAt",
             `Array.from(document.querySelectorAll(${JSON.stringify(SHELL_ROWS)}))
-               .some((el) => (el.textContent || "").indexOf("you stopped it") !== -1)`,
+               .some((el) => (el.textContent || "").indexOf("You stopped it") !== -1)`,
           ),
         );
         await kindBody(app, "dashes").evalJS<boolean>(

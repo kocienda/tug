@@ -43,6 +43,7 @@
 import "./session-wheel-turn.css";
 
 import React from "react";
+import { ArcStopMark } from "@/components/arcs/arc-stop-mark";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugLabel } from "@/components/tugways/tug-label";
 
@@ -179,6 +180,14 @@ export function WheelTurnValue({
   switch (value.kind) {
     case "text":
       return <span {...FINDABLE}>{value.text}</span>;
+    case "stop":
+      return (
+        <ArcStopMark
+          stop={value.stop}
+          label={<span {...FINDABLE}>{value.stop.word}</span>}
+          description={<span {...FINDABLE}>{value.stop.why}</span>}
+        />
+      );
     case "steps":
       return <WheelTurnSteps inHand={value.inHand} through={value.through} />;
     case "path": {

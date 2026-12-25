@@ -38,6 +38,7 @@ import { spike as cycleCompletionSpike } from "./spike-cycle-completion";
 import { spike as crossProjectOpenSpike } from "./spike-cross-project-open";
 import { spike as cycleSwitcherSpike } from "./spike-cycle-switcher";
 import { spike as configureTugSpike } from "./spike-configure-tug";
+import { spike as progressReportsSpike } from "./spike-progress-reports";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -103,6 +104,7 @@ export const SPIKES: readonly SpikeDef[] = byTitle([
   crossProjectOpenSpike,
   cycleSwitcherSpike,
   configureTugSpike,
+  progressReportsSpike,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

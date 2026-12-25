@@ -132,6 +132,7 @@ import { GalleryTugEdgePill } from "./gallery-tug-edge-pill";
 import { GalleryTugPath } from "./gallery-tug-path";
 import { GalleryTugPopupList } from "./gallery-tug-popup-list";
 import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
+import { GalleryTugStateMark } from "./gallery-tug-state-mark";
 import { GalleryTugSectionLabel } from "./gallery-tug-section-label";
 import { GalleryTugSheetScaffold } from "./gallery-tug-sheet-scaffold";
 import { GalleryTugSheetActions } from "./gallery-tug-sheet-actions";
@@ -875,6 +876,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-slot-layout", title: "TugSlotLayout", icon: "LayoutPanelLeft", category: CATEGORIES.layout, render: () => <GalleryTugSlotLayout /> },
     { componentId: "gallery-tug-sparkline", title: "TugSparkline", icon: "ChartSpline", category: CATEGORIES.feedback, render: () => <GalleryTugSparkline /> },
     { componentId: "gallery-tug-sprite-icon", title: "TugSpriteIcon", icon: "Image", category: CATEGORIES.layout, render: () => <GalleryTugSpriteIcon /> },
+    { componentId: "gallery-tug-state-mark", title: "TugStateMark", icon: "CirclePause", category: CATEGORIES.feedback, render: () => <GalleryTugStateMark /> },
     { componentId: "gallery-tug-status-mark", title: "TugStatusMark", icon: "FileDiff", category: CATEGORIES.feedback, render: () => <GalleryTugStatusMark /> },
     { componentId: "gallery-tug-step-fraction", title: "TugStepFraction", icon: "Percent", category: CATEGORIES.feedback, render: () => <GalleryTugStepFraction /> },
     { componentId: "gallery-tug-step-row", title: "TugStepRow", icon: "ListChecks", category: CATEGORIES.feedback, render: () => <GalleryTugStepRow /> },

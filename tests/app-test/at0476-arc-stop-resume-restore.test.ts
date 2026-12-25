@@ -109,7 +109,7 @@ describe.skipIf(!SHOULD_RUN)("AT0476: a resumed arc reads the same after a reloa
         await shellUntil(
           app,
           `${cli} arc run ${ARC_NAME} && ${cli} arc stop ${ARC_NAME}`,
-          "you stopped it",
+          "You stopped it",
         );
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(RESUME_BUTTON)}) !== null`,

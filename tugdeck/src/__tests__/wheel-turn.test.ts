@@ -101,7 +101,7 @@ describe("parseWheelTurn", () => {
       [
         "/tugplug:arc-implement demo implement Step 4 and end the turn; Steps 4-9 remain on this arc",
         "what changed in those files since this document was written:\nabc1234 one\ndef5678 two",
-        "this arc was stopped in implement — stopped by you; the user answered: keep it linear; it is resuming",
+        "this arc was stopped in implement — stopped by user; the user answered: keep it linear; it is resuming",
         "the arc's worktree has uncommitted changes — they are this arc's own, from the step it was stopped in: src/a.rs",
       ].join("\n\n"),
     );
@@ -109,7 +109,7 @@ describe("parseWheelTurn", () => {
       { sha: "abc1234", subject: "one" },
       { sha: "def5678", subject: "two" },
     ]);
-    expect(turn?.stop).toEqual({ stage: "implement", reason: "stopped by you", answer: "keep it linear" });
+    expect(turn?.stop).toEqual({ stage: "implement", reason: "stopped by user", answer: "keep it linear" });
     expect(turn?.dirty).toBe("src/a.rs");
   });
 
@@ -157,12 +157,12 @@ describe("parseWheelTurn", () => {
         WHERE,
         "citations: src/a.rs, src/b.ts, README.md",
         "what changed in those files since this document was written:\nabc1234 one",
-        "this arc was stopped in implement — stopped by you; it is resuming",
+        "this arc was stopped in implement — stopped by user; it is resuming",
         "the arc's worktree has uncommitted changes — they are this arc's own, from the step it was stopped in: src/a.rs",
       ].join("\n\n"),
     )!;
     expect(wheelTurnFacts(turn).map((fact) => fact.label)).toEqual([
-      "Stopped",
+      "Resuming",
       "Uncommitted",
       "Steps",
       "Worktree",
@@ -174,7 +174,8 @@ describe("parseWheelTurn", () => {
       "Finish",
       "Step 4 still open",
       "demo",
-      "in implement — stopped by you",
+      "You stopped it",
+      "in implement",
       "a.rs",
       "/repo/.tug/worktrees/demo",
       "src/a.rs",

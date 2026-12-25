@@ -13,7 +13,6 @@ import {
   ARC_ASK_KEEP_STOPPED,
   ARC_FINISH_SLOT,
   ARC_RESUME_OFFER_TITLE,
-  arcReceiptNote,
   arcQuietNote,
   ARC_NOTE_SLOT,
   arcReceiptFindParts,
@@ -27,6 +26,7 @@ import {
 import { arcStopOffer, shouldOfferResume } from "@/lib/arc-stop-offer";
 import { resolveCommandAttribution } from "@/components/tugways/cards/session-command-block-registry";
 import { arcNoteParts } from "@/lib/arc-note-command";
+import { arcModelStop } from "@/lib/arc-track-model";
 import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 
 const COMPLETE = [
@@ -302,10 +302,28 @@ describe("an ask is a question with its answers", () => {
     const asked = parseArcReceipt(ASKED)!;
     expect(arcReceiptPhase(asked, false)).toBe("awaiting");
     expect(arcReceiptPhase(asked, true)).toBe("idle");
-    expect(arcReceiptNote(asked)).toBe("Asked · implement");
-    expect(arcReceiptNote(parseArcReceipt(STOPPED)!)).toBe(
-      "Stopped · the review ended without stamping the plan",
-    );
+    expect(arcModelStop(trackModelFor(asked))).toEqual({
+      kind: "asked",
+      word: "Asked",
+      why: "waiting on your answer",
+    });
+    expect(arcModelStop(trackModelFor(parseArcReceipt(STOPPED)!))).toEqual({
+      kind: "failed",
+      word: "Stopped",
+      why: "in review, the review ended without stamping the plan",
+    });
+  });
+
+  it("reads a stop the user made as theirs, and never as an error", () => {
+    const yours = parseArcReceipt(
+      STOPPED.replace("the review ended without stamping the plan", "you stopped it"),
+    )!;
+    expect(arcReceiptPhase(yours, false)).toBe("idle");
+    expect(arcModelStop(trackModelFor(yours))).toEqual({
+      kind: "yours",
+      word: "You stopped it",
+      why: "in review",
+    });
   });
 
   it("projects the word its header paints and the question its title paints", () => {

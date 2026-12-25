@@ -38,7 +38,12 @@ import "./arc-lifecycle-mark.css";
 import React from "react";
 
 import { useOffscreenMotionHold } from "@/lib/motion-guard";
-import { arcAsked, arcCellWord, arcWordCountsSteps } from "@/lib/arc-track-model";
+import {
+  arcAsked,
+  arcCellWord,
+  arcModelStop,
+  arcWordCountsSteps,
+} from "@/lib/arc-track-model";
 
 import { ArcPhaseMark, arcPhaseWord } from "./arc-phase-mark";
 import { TugStepFraction } from "../tugways/tug-step-fraction";
@@ -143,6 +148,7 @@ export function ArcLifecycleMark({
         data-phase={model.phase}
         data-stopped={model.stopped !== null ? "true" : undefined}
         data-asked={arcAsked(model) ? "true" : undefined}
+        data-stop={arcModelStop(model)?.kind}
         data-worded={showWord ? "true" : undefined}
         aria-label={sentence}
       >

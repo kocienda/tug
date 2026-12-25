@@ -14,6 +14,12 @@
 import type { ArcRunState, ArcChangesetEntry, ArcStep } from "@/lib/changeset-types";
 import { PLANNED_KIND_SENTENCE } from "@/lib/arc-meta-facts";
 import { ARC_ASK_STOP_WORD } from "@/lib/arc-ask-question";
+import {
+  ARC_ASKED_WORD,
+  arcStopKind,
+  arcStopReading,
+  type ArcStopReading,
+} from "@/lib/arc-stop-reading";
 
 /** The phases, in lifecycle order. */
 export type ArcPhase = "brief" | "devise" | "review" | "implement" | "audit" | "join";
@@ -48,17 +54,17 @@ export const DIRECT_PHASES: readonly ArcPhase[] = [
   "join",
 ];
 
-export type ArcCellState = "pending" | "active" | "done" | "stopped" | "asked";
-
 /**
- * The word every register says for an arc stopped on its question.
- *
- * An ask is a stop in the record and a question in every face: nothing is
- * wrong, the arc is waiting on an answer. So the cell, the line, the compact
- * mark's tooltip and the notice say `Asked` in the attention tone, never the
- * red `Stopped` a fault earns.
+ * A cell's state. `paused` is a stop of the user's own, `stopped` a fault,
+ * `asked` a question: three states of a stopped arc, never one in three tones.
  */
-export const ARC_ASKED_WORD = "Asked";
+export type ArcCellState = "pending" | "active" | "done" | "paused" | "stopped" | "asked";
+
+// An ask is a stop in the record and a question in every face: nothing is
+// wrong, the arc is waiting on an answer. So the cell, the line, the compact
+// mark's tooltip and the notice say `Asked` in the attention tone, never the
+// red a fault earns.
+export { ARC_ASKED_WORD };
 
 /** Whether the arc is stopped on its question rather than on a fault. Pure. */
 export function arcAsked(model: Pick<ArcTrackModel, "stopped">): boolean {
@@ -332,16 +338,15 @@ function arcPhase(stage: string): ArcPhase {
  * Title Case the cells and the Z2 instrument are already set in, never the
  * enum key the line used to print. Two phases read differently at rest
  * ([B04]); see {@link ArcTrackModel.live}. A stop outranks all of it: the
- * line reads `Stopped · <word>`, with the reason word off the record
- * unchanged ([B05]) and its sentence waiting in {@link
- * ArcTrackModel.stoppedWhy}.
+ * word is {@link arcModelStop}'s, the state in a word or two (`You stopped
+ * it`, `Stalled`), and the line says the reading's `why` beside it.
  *
  * The fraction rides **after** the verb, where it reads as the verb's object
  * ([B02]), and only while a step is actually in hand — so a walked ledger
  * under audit reads `Auditing` rather than `Auditing 6/6`.
  */
 export interface ArcReading {
-  /** The clause: `Executing`, `Awaiting review`, `Stopped · stalled`. */
+  /** The clause: `Executing`, `Awaiting review`, `You stopped it`. */
   word: string;
   /** `3/6` while a step is in hand, `null` otherwise. */
   fraction: string | null;
@@ -439,12 +444,16 @@ export function arcWordCountsSteps(model: ArcTrackModel): boolean {
   return model.phase === "implement";
 }
 
+/** What the arc's stop says, or `null` while it is not stopped. Pure. */
+export function arcModelStop(model: ArcTrackModel): ArcStopReading | null {
+  if (model.stopped === null) return null;
+  return arcStopReading({ stopped: model.stopped, stage: model.phase, why: model.stoppedWhy });
+}
+
 /** {@link ArcReading} for a model. Pure. */
 export function arcReading(model: ArcTrackModel): ArcReading {
-  if (arcAsked(model)) return { word: ARC_ASKED_WORD, fraction: null };
-  if (model.stopped !== null) {
-    return { word: `Stopped · ${model.stopped}`, fraction: null };
-  }
+  const stop = arcModelStop(model);
+  if (stop !== null) return { word: stop.word, fraction: null };
   const reading = ARC_PHASE_READINGS[model.phase];
   const current = model.steps?.current ?? null;
   return {
@@ -542,15 +551,16 @@ const ARC_STAGE_PURPOSES: Record<ArcPhase, string> = {
  * {@link ARC_STAGE_PURPOSES} for a model, with the two facts a table cannot
  * hold. Pure.
  *
- * A stop outranks the purpose exactly as it does in {@link arcReading}, and in
- * the same words, because a stopped session is not doing the thing its stage
- * is named for. And a plain arc walks a task list rather than a plan — the one
+ * A stop outranks the purpose exactly as it does in {@link arcReading}, and
+ * opens with the same word, because a stopped session is not doing the thing
+ * its stage is named for. And a plain arc walks a task list rather than a plan — the one
  * phase where the two kinds do different work under one phase word, so it is
  * the one place the sentence reads the kind.
  */
 export function arcSessionPurpose(model: ArcTrackModel): string {
   if (arcAsked(model)) return `${ARC_ASKED_WORD} — waiting on your answer`;
-  if (model.stopped !== null) return `Stopped · ${model.stopped}`;
+  const stop = arcModelStop(model);
+  if (stop !== null) return `${stop.word} · in ${model.phase}`;
   if (model.phase === "implement" && !model.planned) return "Walking the task list";
   return ARC_STAGE_PURPOSES[model.phase];
 }
@@ -576,10 +586,12 @@ export function arcCellState(model: ArcTrackModel, phase: ArcPhase): ArcCellStat
   return at < now ? "done" : "pending";
 }
 
-/** The state the cell or tick the arc is in wears: lit, asked, or stopped. */
+const ARC_STOP_CELL_STATES = { yours: "paused", failed: "stopped", asked: "asked" } as const;
+
+/** The state the cell or tick the arc is in wears: lit, or its kind of stop. */
 function arcStopState(model: ArcTrackModel): ArcCellState {
-  if (arcAsked(model)) return "asked";
-  return model.stopped !== null ? "stopped" : "active";
+  if (model.stopped === null) return "active";
+  return ARC_STOP_CELL_STATES[arcStopKind(model.stopped)];
 }
 
 export function tickState(model: ArcTrackModel, n: number): ArcTickState {
@@ -658,6 +670,8 @@ export function arcCellTip(model: ArcTrackModel, phase: ArcPhase, state: ArcCell
   let reading: string;
   if (state === "asked") {
     reading = `${arcCellActive(model, phase, true)} — asked: a decision waits on your answer`;
+  } else if (state === "paused") {
+    reading = `${arcCellActive(model, phase, true)} — ${model.stoppedWhy ?? "you stopped it"}`;
   } else if (state === "stopped") {
     const why = model.stoppedWhy ?? model.stopped ?? "";
     reading = `${arcCellActive(model, phase, true)} — stopped: ${why}`;

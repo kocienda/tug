@@ -336,6 +336,28 @@ function TransportVerb({
   );
 }
 
+/**
+ * The next step alone, for a stopped arc's band: the state and the one thing
+ * to do about it stand together, and the row under it draws the rest.
+ */
+export function ArcResumeVerb({
+  verb,
+  arc,
+  voice,
+  size,
+}: {
+  verb: ArcTransportVerbEntry;
+  arc: string;
+  voice: string | null;
+  size: ArcVerbSize;
+}): React.ReactElement {
+  return (
+    <VerbSize value={size}>
+      <TransportVerb verb={verb} arc={arc} voice={voice} />
+    </VerbSize>
+  );
+}
+
 export function ArcVerbRow({
   arc,
   verbs,

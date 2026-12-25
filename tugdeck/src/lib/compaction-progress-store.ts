@@ -97,9 +97,12 @@ const NO_RUNS: CompactionRuns = new Map();
 /**
  * What every beat surface says for the length of a `/compact` run — the
  * card's `session-masthead` and the Cards card **Sessions** row read the same
- * string, so a compacting session says one thing wherever it is shown.
+ * words, so a compacting session says one thing wherever it is shown.
  */
-export const COMPACTING_BEAT_TEXT = "Compacting context…";
+export const COMPACTING_WORDS = { label: "Compacting", description: "context" } as const;
+
+/** The same words as one run, for a surface that holds a string. */
+export const COMPACTING_BEAT_TEXT = `${COMPACTING_WORDS.label} ${COMPACTING_WORDS.description}`;
 
 /** Whether `runs` holds a still-in-flight run for `cardId`. */
 export function isCompactingCard(

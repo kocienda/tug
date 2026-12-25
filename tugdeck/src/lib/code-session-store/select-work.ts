@@ -14,6 +14,7 @@ import { goalIsActive } from "./select-goal";
 import type { JobCounts, JobItem } from "./select-jobs";
 import { isTerminalJobStatus, jobsCellPose } from "./select-jobs";
 import { ARC_ASK_STOP_WORD } from "@/lib/arc-ask-question";
+import { arcStopKind } from "@/lib/arc-stop-reading";
 
 /**
  * How long a finished item keeps contributing to its cell's reading
@@ -115,7 +116,10 @@ export function arcCellPose(
 ): "stopped" | "running" | "paused" | "completed" | "aborted" {
   const { stage, wheel } = arc;
   if (wheel?.stopped === ARC_ASK_STOP_WORD && wheel.done !== true) return "paused";
-  if (wheel?.stopped !== undefined) return "aborted";
+  if (wheel?.stopped !== undefined) {
+    // A stop the user made is still, not at fault.
+    return arcStopKind(wheel.stopped) === "yours" ? "stopped" : "aborted";
+  }
   if (stage !== null && ARC_SETTLED_STAGES.has(stage)) return "completed";
   if (wheel !== null && wheel.done !== true) return "running";
   const arcStage = wheel?.stage ?? null;

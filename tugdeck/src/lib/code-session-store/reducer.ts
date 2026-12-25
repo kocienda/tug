@@ -1058,6 +1058,8 @@ export interface CodeSessionState {
    * if it still holds.
    */
   compacting: boolean;
+  /** `Date.now()` when {@link compacting} was last set; read only while it is. */
+  compactingSince: number | null;
   /**
    * The most recent forward-incompatible `unknown_event` tugcode
    * forwarded, or `null`. Set by `handleUnknownEvent`; not cleared at the
@@ -2250,6 +2252,7 @@ export function createInitialState(
     refusalFallback: null,
     outputTruncated: false,
     compacting: false,
+    compactingSince: null,
     unknownEvent: null,
     permissionModeRefused: null,
     compactionSeed: null,
@@ -6407,7 +6410,12 @@ function handleCompactionStatus(
 ): { state: CodeSessionState; effects: Effect[] } {
   if (state.compacting === event.active) return { state, effects: [] };
   return {
-    state: { ...state, compacting: event.active, streamStalled: false },
+    state: {
+      ...state,
+      compacting: event.active,
+      compactingSince: event.active ? Date.now() : null,
+      streamStalled: false,
+    },
     effects: event.active ? [] : [streamStallEffect(state.phase)],
   };
 }

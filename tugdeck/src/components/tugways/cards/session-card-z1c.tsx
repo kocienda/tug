@@ -29,7 +29,9 @@
  * {@link TugProgressIndicator} `variant="wave"` (no inline label) —
  * identical to the pre-Step-5.8 in-row indicator. The phase
  * label rides on `aria-label` for screen readers; the visible
- * surface stays the same three bars regardless of phase. Per
+ * surface stays the same three bars regardless of phase, but for a running
+ * compaction, which is a {@link CompactingMark} band: it holds the turn for
+ * minutes, so it says so, says for how long, and offers the stop. Per
  * [D19], `awaiting_approval` and `interruptInFlight === true` both
  * resolve to `null` — Z1C renders nothing and the slot collapses.
  *
@@ -49,13 +51,16 @@
 
 import "./session-card-z1c.css";
 
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useContext, useRef } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
+import { CompactingMark } from "@/components/tugways/chrome/compacting-mark";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { CardIdContext } from "@/lib/card-id-context";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { phaseCanInterrupt } from "@/lib/code-session-store/lifecycle-state";
-import { COMPACTING_BEAT_TEXT } from "@/lib/compaction-progress-store";
+import { COMPACTING_BEAT_TEXT, useIsCompactingCard } from "@/lib/compaction-progress-store";
 import type { CodeSessionPhase } from "@/lib/code-session-store/types";
 
 // ---------------------------------------------------------------------------
@@ -71,8 +76,8 @@ import type { CodeSessionPhase } from "@/lib/code-session-store/types";
  */
 export interface SessionZ1CContent {
   label: string;
-  /** Draw the label beside the bars. Absent, the bars stand alone. */
-  visible?: true;
+  /** A compaction, drawn as a state in words. Absent, the bars stand alone. */
+  compacting?: true;
 }
 
 /**
@@ -95,7 +100,7 @@ export function sessionZ1CContent(
 ): SessionZ1CContent | null {
   if (interruptInFlight) return null;
   if (compacting && phaseCanInterrupt(phase) && phase !== "awaiting_approval") {
-    return { label: COMPACTING_BEAT_TEXT, visible: true };
+    return { label: COMPACTING_BEAT_TEXT, compacting: true };
   }
   switch (phase) {
     case "submitting":
@@ -133,6 +138,7 @@ interface SessionZ1CSelection {
   phase: CodeSessionPhase;
   interruptInFlight: boolean;
   compacting: boolean;
+  compactingSince: number | null;
 }
 
 export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
@@ -147,7 +153,8 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
       prev !== null &&
       prev.phase === snap.phase &&
       prev.interruptInFlight === snap.interruptInFlight &&
-      prev.compacting === snap.compacting
+      prev.compacting === snap.compacting &&
+      prev.compactingSince === snap.compactingSince
     ) {
       return prev;
     }
@@ -155,6 +162,7 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
       phase: snap.phase,
       interruptInFlight: snap.interruptInFlight,
       compacting: snap.compacting,
+      compactingSince: snap.compactingSince,
     };
     lastSelectionRef.current = next;
     return next;
@@ -170,7 +178,34 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
     selection.interruptInFlight,
     selection.compacting,
   );
+  // A `/compact` run has a cover of its own with a Cancel on it, so its band
+  // offers nothing; one that came in the middle of a turn has only this.
+  const covered = useIsCompactingCard(useContext(CardIdContext) ?? undefined);
   if (content === null) return null;
+
+  if (content.compacting === true) {
+    return (
+      <CompactingMark
+        data-slot="session-z1c"
+        layout="band"
+        role="status"
+        since={selection.compactingSince}
+        trailing={
+          covered ? undefined : (
+            <TugPushButton
+              size="2xs"
+              subtype="text"
+              emphasis="ghost"
+              aria-label="Stop the turn"
+              onClick={() => codeSessionStore.interrupt()}
+            >
+              Stop
+            </TugPushButton>
+          )
+        }
+      />
+    );
+  }
 
   return (
     <TugProgressIndicator
@@ -178,7 +213,6 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
       variant="wave"
       state="running"
       tone="inherit"
-      label={content.visible === true ? content.label : undefined}
       aria-label={content.label}
       aria-live="polite"
     />

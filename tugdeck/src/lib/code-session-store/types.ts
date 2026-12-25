@@ -1379,6 +1379,8 @@ export interface CodeSessionSnapshot {
    * an automatic compaction in the middle of a turn, or a `/compact`.
    */
   compacting: boolean;
+  /** When that compaction started, in epoch ms, or `null` while none runs. */
+  compactingSince: number | null;
   /**
    * The most recent forward-incompatible `unknown_event`, or `null` when
    * none has arrived. Drives the lowest-precedence soft warn banner;

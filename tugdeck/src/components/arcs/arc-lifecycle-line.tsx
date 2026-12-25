@@ -9,11 +9,13 @@
  *
  * **The line is one clause: what the arc is doing** ([B00]). The reading is
  * {@link arcReading}, derived once and nowhere else — a verb in progress
- * (`Executing`, `Awaiting review`), or `Stopped · <why>` — with the fraction
+ * (`Executing`, `Awaiting review`), or a stop's own word — with the fraction
  * *after* the verb, where it reads as the verb's object ([B02]). The kind is
- * the strip's own cell set and the stop is its red cell, so neither is a word
- * after the note. What stands between the arc and its base — fit, overlap,
- * conflicts — is not on the line: Tug resolves those at join itself.
+ * the strip's own cell set, so it is not a word after the note. A stop is a
+ * state rather than a verb: {@link ArcStopMark} draws it in the reading's
+ * place, its glyph in the stop's tone and its words in ink. What stands
+ * between the arc and its base — fit, overlap, conflicts — is not on the line:
+ * Tug resolves those at join itself.
  *
  * **The step's TITLE is not a run on this line.** It rode the reading during
  * implement, where it was a sentence in a slot sized for a word: on every host
@@ -52,7 +54,14 @@ import "./arc-lifecycle-line.css";
 
 import React from "react";
 import { ArcPhaseMark } from "./arc-phase-mark";
-import { arcAsked, arcReading, TugArcTrack, type ArcTrackModel } from "../tugways/tug-arc-track";
+import { ArcStopMark } from "./arc-stop-mark";
+import {
+  arcAsked,
+  arcModelStop,
+  arcReading,
+  TugArcTrack,
+  type ArcTrackModel,
+} from "../tugways/tug-arc-track";
 import { TugStepFraction } from "../tugways/tug-step-fraction";
 import { TugTooltip } from "../tugways/tug-tooltip";
 
@@ -109,6 +118,8 @@ export function ArcLifecycleLine({
   const steps = model.steps;
   const reading = arcReading(model);
   const word = note ?? reading.word;
+  // A host's own note or mark says something the stop does not, so it stands.
+  const stop = note === undefined && mark === undefined ? arcModelStop(model) : null;
   return (
     <span
       className="arc-lifecycle-line"
@@ -118,38 +129,56 @@ export function ArcLifecycleLine({
       data-align={align === "start" ? "start" : undefined}
     >
       <TugArcTrack model={model} />
-      <span className="arc-lifecycle-reading" data-slot="arc-lifecycle-reading">
-        {/* One pixel proud of the 9px cap band the track occupies, so the glyph
-          reads as the strip's neighbour rather than as a taller mark set
-          beside it — or the host's own mark in its place, on the same band. */}
-        {mark !== undefined ? (
-          <span className="arc-lifecycle-mark-slot">{mark}</span>
-        ) : (
-          <ArcPhaseMark model={model} size={11} />
-        )}
-        {/* A tooltip is never a second copy of the word under the cursor. The
-          reading elides first when the line runs out of room, so the bubble is
-          for the words the ellipsis took away — `truncated` measures the
-          span at the open edge and stays shut when the whole word fits. */}
-        <TugTooltip content={word} truncated>
-          <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
-            {word}
-          </span>
-        </TugTooltip>
-        {/* After the verb, where the count reads as its object ([B02]) — and
-          only while a step is in hand, which is what keeps a walked ledger
-          under audit reading `Auditing` rather than `Auditing 6/6`. */}
-        {reading.fraction !== null && steps !== null && steps.current !== null ? (
-          <TugTooltip
-            content={
-              `Step ${steps.current} of ${steps.total}` +
-              (stepTitle !== null && stepTitle.length > 0 ? ` — ${stepTitle}` : "")
+      {stop !== null ? (
+        <span
+          className="arc-lifecycle-reading"
+          data-slot="arc-lifecycle-reading"
+          data-stop={stop.kind}
+        >
+          <ArcStopMark
+            stop={stop}
+            icon={<ArcPhaseMark model={model} size={16} />}
+            label={
+              <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
+                {stop.word}
+              </span>
             }
-          >
-            <TugStepFraction current={steps.current} total={steps.total} />
+          />
+        </span>
+      ) : (
+        <span className="arc-lifecycle-reading" data-slot="arc-lifecycle-reading">
+          {/* One pixel proud of the 9px cap band the track occupies, so the glyph
+            reads as the strip's neighbour rather than as a taller mark set
+            beside it — or the host's own mark in its place, on the same band. */}
+          {mark !== undefined ? (
+            <span className="arc-lifecycle-mark-slot">{mark}</span>
+          ) : (
+            <ArcPhaseMark model={model} size={11} />
+          )}
+          {/* A tooltip is never a second copy of the word under the cursor. The
+            reading elides first when the line runs out of room, so the bubble is
+            for the words the ellipsis took away — `truncated` measures the
+            span at the open edge and stays shut when the whole word fits. */}
+          <TugTooltip content={word} truncated>
+            <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
+              {word}
+            </span>
           </TugTooltip>
-        ) : null}
-      </span>
+          {/* After the verb, where the count reads as its object ([B02]) — and
+            only while a step is in hand, which is what keeps a walked ledger
+            under audit reading `Auditing` rather than `Auditing 6/6`. */}
+          {reading.fraction !== null && steps !== null && steps.current !== null ? (
+            <TugTooltip
+              content={
+                `Step ${steps.current} of ${steps.total}` +
+                (stepTitle !== null && stepTitle.length > 0 ? ` — ${stepTitle}` : "")
+              }
+            >
+              <TugStepFraction current={steps.current} total={steps.total} />
+            </TugTooltip>
+          ) : null}
+        </span>
+      )}
     </span>
   );
 }

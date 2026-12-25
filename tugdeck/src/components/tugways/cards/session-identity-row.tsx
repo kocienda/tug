@@ -169,6 +169,7 @@ import {
 } from "@/components/tugways/tug-arc-track";
 import { arcGlanceFraction } from "@/lib/arc-meta-facts";
 import { BeatText } from "@/components/tugways/cards/beat-text";
+import { CompactingMark } from "@/components/tugways/chrome/compacting-mark";
 import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugCallsign, type TugCallsignSize } from "@/components/tugways/tug-callsign";
@@ -1291,6 +1292,8 @@ export function SessionIdentityRow({
     onRename !== undefined && hostCardId !== undefined ? hostCardId : null;
   const renaming = useSessionRenameMode(renameCardId);
   const ActivityRun = markdown ? ActivityMarkdownText : ActivityText;
+  // Read off the entry rather than the choice, so it obeys the dwell too.
+  const compactingRun = entry.key === COMPACTING_ENTRY.key;
   // The post, whole, flattened the way the description is: a post is written
   // to one paragraph, and a newline inside a clamped box is a break the
   // reader cannot see.
@@ -1330,6 +1333,8 @@ export function SessionIdentityRow({
       >
         <ProseRun text={postText} highlight={highlight} />
       </span>
+    ) : compactingRun ? (
+      <CompactingMark layout="run" className={activityClassName} />
     ) : (
       <ActivityRun
         entry={entry}

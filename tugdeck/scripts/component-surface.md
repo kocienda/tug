@@ -38,10 +38,10 @@ stageProps?: React.ComponentProps<"span"> // 1 caller
 ### TugButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value' | 'aria-disabled'>`
 
 ```ts
-subtype?: TugButtonSubtype // 93 callers
-emphasis?: TugButtonEmphasis // 223 callers
+subtype?: TugButtonSubtype // 92 callers
+emphasis?: TugButtonEmphasis // 222 callers
 role?: TugButtonRole | (string & {}) // 144 callers
-size?: TugButtonSize // 231 callers
+size?: TugButtonSize // 230 callers
 labelSize?: TugButtonSize // 2 callers
 iconSize?: TugButtonSize // 1 caller
 fillFollowsFocus?: boolean // 1 caller
@@ -62,7 +62,7 @@ activityIcon?: React.ReactNode // 5 callers
 activityLabel?: React.ReactNode // 2 callers
 tip?: string | null // 2 callers
 trailing?: React.ReactNode // 2 callers
-"aria-label"?: string // 84 callers
+"aria-label"?: string // 85 callers
 confirmation?: TugButtonConfirmation // 4 callers
 isConfirming?: boolean // 4 callers
 widthStabilize?: TugButtonWidthStabilize // 7 callers
@@ -365,7 +365,7 @@ onSelect: (id: string) => void
 ### TugArcAtomProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-name: string // 9 callers
+name: string // 8 callers
 nameContent?: React.ReactNode // 2 callers
 "data-slot"?: string // 2 callers
 title?: string // 1 caller
@@ -413,7 +413,7 @@ atom?: boolean // 1 caller
 ### TugArcTrackProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-model: ArcTrackModel // 2 callers
+model: ArcTrackModel // 1 caller
 fit?: boolean // 0 callers
 ```
 
@@ -1226,9 +1226,9 @@ trailingClassName?: string // 3 callers
 
 ```ts
 children: React.ReactNode // 0 callers
-size?: TugLabelSize // 111 callers
+size?: TugLabelSize // 109 callers
 role?: TugLabelRole // 2 callers
-volume?: TugLabelVolume // 100 callers
+volume?: TugLabelVolume // 98 callers
 mono?: boolean // 6 callers
 align?: TugLabelAlign // 8 callers
 maxLines?: number // 9 callers
@@ -1847,9 +1847,9 @@ onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 34 callers
 ### TugProgressIndicatorProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "role" | "children">`
 
 ```ts
-variant?: TugProgressIndicatorVariant // 52 callers
-tone?: TugProgressIndicatorTone // 24 callers
-state?: TugProgressIndicatorState // 42 callers
+variant?: TugProgressIndicatorVariant // 51 callers
+tone?: TugProgressIndicatorTone // 23 callers
+state?: TugProgressIndicatorState // 41 callers
 shape?: TugProgressIndicatorShape // 1 caller
 disabled?: boolean // 0 callers
 value?: number // 5 callers
@@ -1860,7 +1860,7 @@ size?: number // 54 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
-label?: string // 5 callers
+label?: string // 3 callers
 labelVolume?: TugLabelVolume // 1 caller
 labelSize?: TugSize // 1 caller
 labelWeight?: TugFontWeight // 1 caller
@@ -2499,6 +2499,24 @@ as?: "div" | "p" // 22 callers
 children?: React.ReactNode // 0 callers
 ```
 
+## tug-state-mark
+
+- tier: primitive
+- component: `TugStateMark`
+- ref: `HTMLSpanElement`
+- data-slot: `tug-state-mark`
+
+### TugStateMarkProps extends `React.ComponentPropsWithoutRef<"span">`
+
+```ts
+icon: React.ReactNode // 2 callers
+label: React.ReactNode // 2 callers
+description?: React.ReactNode // 2 callers
+tone?: TugStateMarkTone // 2 callers
+layout?: TugStateMarkLayout // 2 callers
+trailing?: React.ReactNode // 2 callers
+```
+
 ## tug-status-mark
 
 - tier: primitive
@@ -2751,7 +2769,7 @@ extensions?: Extension | readonly Extension[] // 5 callers
 ### TugTooltipProps extends `Omit<React.ComponentPropsWithoutRef<typeof Tooltip.Root>, "open" | "defaultOpen" | "onOpenChange" | "delayDuration" | "children">`
 
 ```ts
-content: React.ReactNode // 94 callers
+content: React.ReactNode // 95 callers
 shortcut?: string // 9 callers
 action?: string // 17 callers
 variant?: "label" | "entity" // 15 callers
@@ -2760,7 +2778,7 @@ align?: "start" | "center" | "end" // 18 callers
 sideOffset?: number // 0 callers
 showArrow?: boolean // 1 caller
 delayDuration?: number // 2 callers
-truncated?: boolean | string // 13 callers
+truncated?: boolean | string // 14 callers
 suppressOpen?: (trigger: Element) => boolean // 4 callers
 open?: boolean // 0 callers
 pinned?: boolean // 1 caller
