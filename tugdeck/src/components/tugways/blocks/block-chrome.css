@@ -1,6 +1,7 @@
 /* @tug-pairings:
    - --tugx-block-chrome-bg / --tugx-block-text-color           (shared chrome frame; from tugx-block.css)
    - --tugx-block-strip-bg / --tugx-block-strip-color           (shared header / footer strip)
+   - --tugx-block-well-bg / --tugx-block-text-color-muted       (words in place of output, on the body's well)
    - --tugx-block-tone-caution-bg / --tugx-block-tone-caution-color (shared caution chip)
    - --tugx-block-tone-remove-bg / --tugx-block-tone-remove-color   (shared error band)
    The chrome frames tool-call content as a flush, borderless row — a
@@ -235,6 +236,25 @@ body {
   display: block;
   /* Body-kind component owns its own padding / margin. The chrome
    * just hosts the region. */
+}
+
+/* The output box: the body of a block opened while its call runs. It is a
+ * dozen lines high however much it holds, and stays so when the result's
+ * output takes the stream's place, so a call's end moves nothing below it. */
+.tool-block-chrome-body[data-output-box] {
+  block-size: 12lh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-size: var(--tugx-toolnotice-text-size);
+  line-height: var(--tugx-toolnotice-line);
+}
+
+/* In place of output: none yet, or none at all. */
+.tool-block-chrome-no-output {
+  margin: 0;
+  padding: var(--tugx-toolnotice-padding);
+  background-color: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color-muted);
 }
 
 /* The failure explanation now rides the collapse-independent notice band

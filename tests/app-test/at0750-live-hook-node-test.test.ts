@@ -1,6 +1,6 @@
 /**
  * at0750-live-hook-node-test.test.ts — a bare `node --test` in a Session card
- * gets the report panel, through the app's own hook and the app's own
+ * gets a progress figure, through the app's own hook and the app's own
  * `tugtool`.
  *
  * The rewrite that wraps a known runner in `tugtool test run` lives in the
@@ -39,7 +39,7 @@
  * @covers tugrust/crates/tugtool/src/commands/hook.rs
  * @covers tugrust/crates/tugtool/src/runners.rs
  * @covers tugrust/crates/tugtool/src/test_run.rs
- * @covers tugdeck/src/components/tugways/cards/blocks/report-panel.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  */
 
@@ -69,8 +69,7 @@ const CALL_OPEN_MS = 5_000;
 const BODY_READY_MS = 30_000;
 
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
-const STRIP = `${BLOCK} [data-slot="bash-report-strip"]`;
-const PANEL = `${BLOCK} [data-slot="report-panel"]`;
+const FIGURE = `${BLOCK} [data-slot="report-figure"]`;
 
 const oneCard = {
   cards: [{ id: CARD, componentId: "session", title: "Hook", closable: true }],
@@ -143,7 +142,7 @@ function spawn(cmd: string[], opts: { cwd: string; env: Record<string, string>; 
   };
 }
 
-describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its panel", () => {
+describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its figure", () => {
   test(
     "the app's hook wraps the runner, and the block settles as the run",
     async () => {
@@ -231,30 +230,16 @@ describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its
         expect(ran.code, ran.err).toBe(0);
 
         // The call returns: the block is the run it was.
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(STRIP)})`, {
-          timeoutMs: CALL_OPEN_MS + 10_000,
-        });
-        const strip = await card.evalJS<string | null>(
-          `(document.querySelector(${JSON.stringify(STRIP)}) || {}).textContent ?? null`,
+        await card.waitForCondition<boolean>(
+          `(document.querySelector(${JSON.stringify(FIGURE)}) || { getAttribute: () => null }).getAttribute("data-state") === "passed"`,
+          { timeoutMs: CALL_OPEN_MS + 10_000 },
         );
-        expect(strip, "the strip says how the run ended").toContain("PASS");
         expect(
           await card.evalJS<string | null>(
-            `(document.querySelector(${JSON.stringify(`${STRIP} [data-slot="report-panel-fraction"]`)}) || {}).textContent ?? null`,
+            `(document.querySelector(${JSON.stringify(`${FIGURE} .tug-progress-figure-count`)}) || {}).textContent ?? null`,
           ),
           "two tests, counted",
-        ).toBe("2/2tests");
-
-        await card.click(`${BLOCK} [data-slot="tool-call-header-disclosure"]`);
-        await card.waitForCondition<boolean>(
-          `!!document.querySelector(${JSON.stringify(`${PANEL}[data-state="finished"]`)})`,
-          { timeoutMs: 10_000 },
-        );
-        expect(
-          await card.evalJS<string | null>(
-            `(document.querySelector(${JSON.stringify(`${PANEL} [data-slot="report-panel-verdict"]`)}) || {}).textContent ?? null`,
-          ),
-        ).toContain("2");
+        ).toBe("2 tests");
       } finally {
         await app.close();
       }

@@ -22,7 +22,7 @@
  * command, and the terminal `task_updated`. Asserted: the JOBS cell reads
  * a running job and its popover lists the row with the call's description;
  * after the move the block's header says `in background`, its dot is in
- * flight, and its live panel takes the later reports; at the job's end the
+ * flight, and its figure takes the later reports; at the job's end the
  * row reads completed, the header says so, and the block settles on the
  * run's last report rather than the one it held when the call returned.
  *
@@ -48,8 +48,8 @@ const USE_ID = `${SID}-tc1`;
 const TASK_ID = "bbr5s08js";
 const DESCRIPTION = "Run the checks across the move";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
-const PANEL = `${BLOCK} [data-slot="report-panel"]`;
-const STRIP = `${BLOCK} [data-slot="bash-report-strip"]`;
+const RUN = `${BLOCK} [data-slot="report-figure"]`;
+const LANDED = `${RUN} .tug-progress-figure-cell[data-status="pass"]`;
 const SUMMARY = `${BLOCK} [data-slot="tool-call-header-summary"]`;
 const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 const JOB_ROW = '[data-slot="session-jobs-popover-row"]';
@@ -138,10 +138,10 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
           seq: 1,
         });
         await checksReport(app, 1);
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(PANEL)})`, {
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(RUN)})`, {
           timeoutMs: 10_000,
         });
-        expect(await count(card, `${PANEL} .report-panel-cell[data-status="pass"]`), "one check landed").toBe(1);
+        expect(await count(card, LANDED), "one check landed").toBe(1);
         expect(await count(card, JOB_ROW), "no job before the move").toBe(0);
 
         // ── The move: task_started first, then the result's sentence ─────
@@ -157,13 +157,12 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         await frame(app, { type: "turn_complete", msg_id: `${SID}-m1`, result: "success", seq: 2 });
 
         // The block says what it is now: a call in the background, still in
-        // flight, its panel still the running one.
+        // flight, its figure still the running one.
         await card.waitForCondition<boolean>(
           `(document.querySelector(${JSON.stringify(SUMMARY)}) || { textContent: "" }).textContent.includes("in background")`,
           { timeoutMs: 10_000 },
         );
-        expect(await count(card, `${PANEL}[data-state="running"]`), "the running panel stays up across the move").toBe(1);
-        expect(await count(card, STRIP), "no settled strip while the job runs").toBe(0);
+        expect(await attr(card, RUN, "data-state"), "the figure still runs across the move").toBe("running");
 
         // JOBS lists the moved call as a running job.
         await card.evalJS<boolean>(
@@ -177,15 +176,15 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         expect(await text(card, JOB_ROW)).toContain(DESCRIPTION);
 
         // The command keeps reporting after the call returned, and the
-        // block's panel takes every report.
+        // block's figure takes every report.
         await checksReport(app, 2);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${PANEL} .report-panel-cell[data-status="pass"]`)}).length === 2`,
+          `document.querySelectorAll(${JSON.stringify(LANDED)}).length === 2`,
           { timeoutMs: 10_000 },
         );
         await checksReport(app, 3);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${PANEL} .report-panel-cell[data-status="pass"]`)}).length === 3`,
+          `document.querySelectorAll(${JSON.stringify(LANDED)}).length === 3`,
           { timeoutMs: 10_000 },
         );
 
@@ -207,11 +206,11 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         );
         // The run settled on the job's last report — all three checks — not
         // on the one the call held when it was moved.
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(STRIP)})`, {
-          timeoutMs: 10_000,
-        });
-        expect(await count(card, `${STRIP} .report-panel-cell[data-status="pass"]`), "the strip carries the whole run").toBe(3);
-        expect(await count(card, `${PANEL}[data-state="running"]`), "nothing still runs").toBe(0);
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(RUN)}).getAttribute("data-state") !== "running"`,
+          { timeoutMs: 10_000 },
+        );
+        expect(await count(card, LANDED), "the figure carries the whole run").toBe(3);
       } finally {
         await app.close();
       }

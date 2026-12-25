@@ -77,25 +77,24 @@ export { parseGitCommit, unquoteGitPath, type CommitData, type CommitFile };
 // CommitBlock
 // ---------------------------------------------------------------------------
 
-export interface CommitHeaderTargetProps {
+export interface CommitReceiptLineProps {
   commit: CommitData;
 }
 
 /**
- * The commit's header-line content — the summary message (ellipsizing to
- * one line) with the branch `TugBadge` and the click-to-copy hash
- * `TugBadge` pinned to the right. The wrapper hands this to
- * `BlockChrome` as the header `identity`, so it sits on the tool-call
- * header row beside the "Git Commit" name, exactly where a Bash block's
- * command sits.
+ * What the commit made, in one line — the summary message (ellipsizing) with
+ * the branch `TugBadge` and the click-to-copy hash `TugBadge` pinned to the
+ * right. The wrapper hands this to `BlockChrome` as its `figures`, so it is
+ * added at the block's foot when the call ends, folded or open, and the header
+ * keeps the command it ran as.
  */
-export function CommitHeaderTarget({
+export function CommitReceiptLine({
   commit,
-}: CommitHeaderTargetProps): React.ReactElement {
+}: CommitReceiptLineProps): React.ReactElement {
   const { summary, branch, hash } = commit;
   return (
-    <span className="tugx-commit-header">
-      <span className="tugx-commit-header-summary">{summary}</span>
+    <div className="tugx-commit-line" data-slot="commit-receipt-line">
+      <span className="tugx-commit-line-summary">{summary}</span>
       <span className="tugx-commit-chips">
         <TugBadge
           emphasis="ghost"
@@ -117,7 +116,7 @@ export function CommitHeaderTarget({
           {hash}
         </TugBadge>
       </span>
-    </span>
+    </div>
   );
 }
 
@@ -126,9 +125,9 @@ export interface CommitBlockProps {
 }
 
 /**
- * The commit receipt body — rendered inside a `BlockChrome` whose
- * header carries the lifecycle dot + "Git Commit" name and the
- * {@link CommitHeaderTarget} (summary + branch / hash badges). The body
+ * The commit receipt body — rendered inside a `BlockChrome` whose header
+ * carries the lifecycle dot, the "Git Commit" name and the command, and whose
+ * foot is the {@link CommitReceiptLine} (summary + branch / hash badges). The body
  * holds the three stat `TugBadge`s, the message in the `/commit` receipt's
  * `.tugx-commit-message` well, and the file disclosure. The root wears the
  * receipt face, so the message reads as prose there too.

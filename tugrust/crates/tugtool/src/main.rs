@@ -365,6 +365,33 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
 
+        // One counter of a loop inside loops moves. Telemetry: silent, always 0.
+        Some(Commands::Report(cli::ReportCommands::Level {
+            label,
+            level,
+            n,
+            total,
+            name,
+            failed,
+            title,
+            finished,
+            needles,
+        })) => {
+            let level = match (level, n, total) {
+                (Some(level), Some(n), Some(total)) => Some(report::LevelMove {
+                    name: level,
+                    n,
+                    total,
+                    item: name,
+                    failed,
+                    title,
+                }),
+                _ => None,
+            };
+            report::run_level(label, level, finished, needles);
+            ExitCode::SUCCESS
+        }
+
         // One item of a run moves. Telemetry: silent, always 0.
         Some(Commands::Report(cli::ReportCommands::Unit(call))) => {
             report_unit::run_unit(call.into_call());
@@ -402,6 +429,8 @@ fn main() -> ExitCode {
                 // Each count is a call of its own, so it has no run to name:
                 // tugcast keys it by its label.
                 run_id: None,
+                limit_ms: None,
+                level: None,
             });
             ExitCode::SUCCESS
         }

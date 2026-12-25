@@ -11,10 +11,10 @@
  * and a strip with nothing remembered falls back to the last units that
  * landed, one per job.
  *
- * @module lib/report-lanes
+ * The spike's own, with `spike-progress-reports-today.tsx`.
  */
 
-import type { ReportPanelModel } from "./report-panel-model";
+import type { ReportPanelModel } from "@/lib/report-panel-model";
 
 /** How many runs' rows are kept; the oldest go first. */
 const KEPT = 256;
@@ -51,10 +51,21 @@ export function settledLanes(m: ReportPanelModel, key: string | undefined): stri
   return landed.slice(-jobs).map((u) => u.name);
 }
 
-/** Forget every remembered run. For tests. */
-export function _resetLanes(): void {
-  lanes.clear();
-  childrenOpen.clear();
+/**
+ * The in-flight rows as slots: a row whose unit still runs keeps it, a newly
+ * started unit takes the first row whose unit has landed, else a new row at
+ * the end. A row is never emptied and never removed.
+ */
+export function laneSlots(prev: readonly string[], running: readonly string[]): string[] {
+  const live = new Set(running);
+  const slots = [...prev];
+  for (const name of running) {
+    if (slots.includes(name)) continue;
+    const free = slots.findIndex((s) => !live.has(s));
+    if (free >= 0) slots[free] = name;
+    else slots.push(name);
+  }
+  return slots;
 }
 
 // ---------------------------------------------------------------------------

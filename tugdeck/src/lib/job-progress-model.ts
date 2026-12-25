@@ -1,29 +1,33 @@
 /**
- * What a background job's progress line says, as the job's block draws it.
+ * A background job's download as a run of its call.
  *
  * tugcast follows a running background Bash job's output and sends the
  * newest progress line it finds there — tqdm's, curl's — parsed into a
- * {@link JobProgressReading}. This module turns one reading into the
- * things the block's band shows: how full the bar is, and the words set
- * around it (`vae.safetensors`, `40%`, `408 MB of 1.0 GB`, `200 MB/s`, `a few
- * seconds left`). Pure, so what is said is tested without a block.
+ * {@link JobProgressReading}. {@link jobRun} makes the run a command would
+ * have reported had it counted for itself, so a download is drawn, kept and
+ * given back on a reload as every other run is. A recorded call carries the
+ * reading itself, so this is the one place that words it.
  *
- * Bytes read the way every other transfer on the deck reads them, through
- * `transfer-rate`'s formatters. A count of anything else reads as the
- * tool counted it, with its unit.
+ * Bytes are counted as `byte`s and anything else in the tool's own unit. A
+ * line that says only how full its bar is counts in `percent`.
  */
 
 import type { JobProgressReading } from "@tugproto/outbound-decoders";
 
-import { formatBytes, formatRemaining } from "./transfer-rate";
+import { formatSecs, unitWord } from "./report-panel-model";
+import type { Run } from "./report-store";
+import { createNumberFormatter } from "./tug-format";
+import { formatRate } from "./transfer-rate";
 
 export type { JobProgressReading };
+
+const NUMBER = createNumberFormatter({ decimals: 1, grouping: true });
 
 function finite(v: number | undefined): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-/** Narrow an untyped reading off the progress patch; `null` if it is not one. */
+/** Narrow an untyped reading off the wire; `null` if it is not one. */
 export function narrowJobProgressReading(raw: unknown): JobProgressReading | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
@@ -31,32 +35,25 @@ export function narrowJobProgressReading(raw: unknown): JobProgressReading | nul
   return raw as JobProgressReading;
 }
 
-/**
- * How full the bar is, 0…1, or `null` when the line gives no total to
- * measure against: tqdm counting with no total has no percent, and its bar is
- * the indeterminate one rather than a made-up zero.
- */
-export function jobProgressFraction(reading: JobProgressReading): number | null {
-  if (finite(reading.percent)) return clamp01(reading.percent / 100);
-  if (finite(reading.done) && finite(reading.total) && reading.total > 0) {
-    return clamp01(reading.done / reading.total);
+/** What is counted, as a run names it: tqdm's `it` is an item, its `files` a file. */
+function unitOf(reading: JobProgressReading): string {
+  const said = reading.unit?.trim() ?? "";
+  if (said === "B") return "byte";
+  if (said === "" || said === "it") return "item";
+  return said.replace(/([^s])s$/, "$1");
+}
+
+type Counted = Pick<Run, "done" | "total" | "unit">;
+
+function countedBy(reading: JobProgressReading): Counted {
+  const total = finite(reading.total) && reading.total > 0 ? reading.total : undefined;
+  if (finite(reading.done) && (total !== undefined || !finite(reading.percent))) {
+    return { done: reading.done, unit: unitOf(reading), ...(total !== undefined ? { total } : {}) };
   }
-  return null;
-}
-
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
-}
-
-function isBytes(reading: JobProgressReading): boolean {
-  return reading.unit === "B";
-}
-
-/** A count in the reading's unit: bytes as bytes, anything else as counted. */
-function amount(value: number, reading: JobProgressReading): string {
-  if (isBytes(reading)) return formatBytes(value);
-  const shown = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return reading.unit === undefined ? shown : `${shown} ${reading.unit}`;
+  if (!finite(reading.percent)) return {};
+  // Floored, so a transfer still running never reads 100%.
+  const percent = Math.floor(Math.min(100, Math.max(0, reading.percent)) + 1e-9);
+  return { done: percent, total: 100, unit: "percent" };
 }
 
 /**
@@ -71,36 +68,31 @@ function secondsLeft(reading: JobProgressReading): number | undefined {
   return undefined;
 }
 
-/** The words the band sets around its bar. A term the reading lacks is `""`. */
-export interface JobProgressParts {
-  /** Over the bar, leading: the file's name, or how much of how much when unnamed. */
-  title: string;
-  /** Over the bar, trailing: how full it is, as a percent. */
-  percent: string;
-  /** Under the bar, leading: how much of how much, when the title is a name. */
-  amount: string;
-  /** Under the bar: how fast. */
-  rate: string;
-  /** Under the bar, trailing: the time left. */
-  left: string;
+/** `200 MB/s · ~3s left`: the line a watched size is reported with. */
+function lineOf(reading: JobProgressReading): string {
+  const parts: string[] = [];
+  if (finite(reading.rate) && reading.rate > 0) {
+    const unit = unitOf(reading);
+    parts.push(
+      unit === "byte" ? formatRate(reading.rate) : `${NUMBER.format(reading.rate)} ${unitWord(unit, reading.rate)}/s`,
+    );
+  }
+  const left = secondsLeft(reading);
+  if (left !== undefined) parts.push(`~${formatSecs(left)} left`);
+  return parts.join(" · ");
 }
 
-/** What one reading says, term by term, for the band to place. */
-export function jobProgressParts(reading: JobProgressReading): JobProgressParts {
-  const fraction = jobProgressFraction(reading);
-  const counted = !finite(reading.done)
-    ? ""
-    : finite(reading.total)
-      ? `${amount(reading.done, reading)} of ${amount(reading.total, reading)}`
-      : amount(reading.done, reading);
-  const name = reading.name ?? "";
-  const left = secondsLeft(reading);
+/** The run a job's newest reading makes, first and last read at these times. */
+export function jobRun(reading: JobProgressReading, firstAtMs: number, atMs: number): Run {
   return {
-    title: name !== "" ? name : counted,
-    // Floored, so a transfer still running never reads 100%.
-    percent: fraction === null ? "" : `${Math.floor(fraction * 100 + 1e-9)}%`,
-    amount: name !== "" ? counted : "",
-    rate: finite(reading.rate) && reading.rate > 0 ? `${amount(reading.rate, reading)}/s` : "",
-    left: left === undefined ? "" : formatRemaining(left),
+    runId: "job",
+    job: true,
+    label: reading.name !== undefined && reading.name.length > 0 ? reading.name : "download",
+    text: lineOf(reading),
+    ...countedBy(reading),
+    // It was there before anything the command reported.
+    ord: -1,
+    firstAtMs,
+    reportAtMs: atMs,
   };
 }

@@ -1,5 +1,5 @@
 /**
- * at0966-library-drawn-primitives.test.ts — seven primitives whose whole job
+ * at0966-library-drawn-primitives.test.ts — eight primitives whose whole job
  * is to draw, each mounted from its gallery page in the running app and held
  * to the one thing it draws.
  *
@@ -12,6 +12,7 @@
  * | TugKeyValueRow         | gallery-tug-key-value-row     | its key and value parts, per layout           |
  * | TugInlineMarkdown      | gallery-tug-inline-markdown   | code, strong and emphasis marks; unclosed stays literal |
  * | TugBlockDropCaret      | gallery-tug-rail-card-shell   | the caret placed in the gap is drawn there    |
+ * | TugProgressFigure      | gallery-tug-progress-figure   | each shape is one height in all four states, wide and narrow |
  *
  * Each card is seeded alone in one launch, and each check is read in one
  * evaluation of the card's own page.
@@ -23,6 +24,9 @@
  * @covers tugdeck/src/components/tugways/tug-key-value-row.tsx
  * @covers tugdeck/src/components/tugways/tug-inline-markdown.tsx
  * @covers tugdeck/src/components/tugways/tug-block-drop-caret.tsx
+ * @covers tugdeck/src/components/tugways/tug-progress-figure.tsx
+ * @covers tugdeck/src/components/tugways/tug-progress-figure.css
+ * @covers tugdeck/src/components/tugways/cards/gallery-tug-progress-figure.tsx
  */
 
 import { describe, expect, test } from "bun:test";
@@ -254,11 +258,57 @@ const DRAWN: Drawn[] = [
     })()`,
     expected: { count: 1, visible: "true", hidden: "true", drawn: true, top: 56 },
   },
+  {
+    name: "TugProgressFigure",
+    cardId: "progress",
+    componentId: "gallery-tug-progress-figure",
+    read: `(function () {
+      var root = ${ROOT("gallery-tug-progress-figure")};
+      function heights() {
+        var byShape = {};
+        root.querySelectorAll('[data-specimen] [data-slot="tug-progress-figure"]').forEach(function (figure) {
+          var shape = figure.getAttribute("data-layout") + " " + figure.closest("[data-specimen]").getAttribute("data-specimen");
+          (byShape[shape] = byShape[shape] || []).push(figure.getBoundingClientRect().height);
+        });
+        return Object.keys(byShape).sort().map(function (shape) {
+          var all = byShape[shape];
+          var same = all[0] > 0 && all.every(function (h) { return Math.abs(h - all[0]) < 0.01; });
+          return shape + ": " + all.length + (same ? " alike" : " differ " + all.join(" "));
+        });
+      }
+      var tracks = Array.from(root.querySelectorAll(".tug-progress-figure-track"));
+      var wide = heights();
+      root.style.width = "240px";
+      var narrow = heights();
+      var marks = Array.from(root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-stage"));
+      var lost = marks.filter(function (m) { return m.getBoundingClientRect().width < 0.5; }).length;
+      root.style.width = "";
+      return {
+        wide: wide,
+        lostWhenNarrow: lost,
+        narrowIsTheSame: JSON.stringify(narrow) === JSON.stringify(wide),
+        trackHeights: Array.from(new Set(tracks.map(function (t) { return t.getBoundingClientRect().height; }))),
+        // Nothing moves once its work has ended.
+        moving: Array.from(new Set(Array.from(root.querySelectorAll(".tug-progress-bar-indeterminate")).map(function (bar) {
+          return bar.closest('[data-slot="tug-progress-figure"]').getAttribute("data-state");
+        }))),
+      };
+    })()`,
+    expected: {
+      wide: ["line", "track"].flatMap((layout) =>
+        ["amount", "band", "items", "levels", "open", "stages", "wait"].map((shape) => `${layout} ${shape}: 4 alike`),
+      ),
+      lostWhenNarrow: 0,
+      narrowIsTheSame: true,
+      trackHeights: [8],
+      moving: ["running"],
+    },
+  },
 ];
 
 describe.skipIf(!SHOULD_RUN)("at0966 — the drawn primitives draw what they exist for", () => {
   test(
-    "each of the seven, mounted from its gallery page, draws its one thing",
+    "each of the eight, mounted from its gallery page, draws its one thing",
     async () => {
       const app = await launchTugApp({ testName: "at0966-library-drawn-primitives" });
       try {

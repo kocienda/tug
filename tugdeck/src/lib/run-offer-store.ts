@@ -32,6 +32,42 @@ export interface RunQuiet {
   readonly quietMs: number;
   /** When the question arrived, on this page's clock. */
   readonly askedAtMs: number;
+  /** What ended the silence with no press: the command printed, or it ended.
+   *  Absent while the question stands. */
+  readonly over?: RunQuietOver;
+}
+
+/** How a silence that was asked about came to an end by itself. */
+export interface RunQuietOver {
+  readonly by: "output" | "end";
+  /** How long the command was silent in all. */
+  readonly silentMs: number;
+}
+
+/**
+ * The quiet record once the command printed or ended by itself at `atMs`. Its
+ * row stays, saying so, because only a press takes a row away; a record whose
+ * silence is already over stays as it is.
+ */
+export function quietOver(
+  quiet: RunQuiet | null,
+  by: RunQuietOver["by"],
+  atMs: number,
+): RunQuiet | null {
+  if (quiet === null || quiet.over !== undefined) return quiet;
+  const silentMs = quiet.quietMs + Math.max(0, atMs - quiet.askedAtMs);
+  return { ...quiet, over: { by, silentMs } };
+}
+
+/** The quiet record of an exchange that has settled. Stopping the command is
+ *  a press, and it answers a question still standing. */
+export function quietSettled(
+  quiet: RunQuiet | null,
+  stopped: boolean,
+  atMs: number,
+): RunQuiet | null {
+  if (stopped && quiet?.over === undefined) return null;
+  return quietOver(quiet, "end", atMs);
 }
 
 /** One run of one offer. A new object for every change, so identity is the
@@ -58,8 +94,8 @@ export interface RunOfferRun {
   /** When the run last printed, on this page's clock; `null` for a run that
    *  has printed nothing yet, and for one this page did not watch run. */
   readonly lastOutputAtMs: number | null;
-  /** The question standing over a running run, or `null`. Cleared by the
-   *  run's next output, by the user's answer, and by the settle. */
+  /** The question asked about the run, or `null`. The user's answer clears
+   *  it; output and the run's own end leave it, marked over. */
   readonly quiet: RunQuiet | null;
 }
 
@@ -291,9 +327,9 @@ export class RunOfferStore extends Subscribable {
   }
 
   /** A piece of a running exchange's output arrived at `atMs`: the run's
-   *  output grows by it, and a question standing over the run is answered by
-   *  the command itself. A piece for any other exchange, or for a run that
-   *  has already settled, is dropped, since the settle carried the whole. */
+   *  output grows by it, and a question standing over the run is marked over.
+   *  A piece for any other exchange, or for a run that has already settled,
+   *  is dropped, since the settle carried the whole. */
   append(exchangeId: string, chunk: string, atMs: number = Date.now()): void {
     const run = this._running(exchangeId);
     if (run === undefined || chunk.length === 0) return;
@@ -301,7 +337,7 @@ export class RunOfferStore extends Subscribable {
       ...run,
       output: run.output + chunk,
       lastOutputAtMs: atMs,
-      quiet: null,
+      quiet: quietOver(run.quiet, "output", atMs),
     });
     this.notify();
   }
@@ -317,7 +353,7 @@ export class RunOfferStore extends Subscribable {
   /** The user chose to keep waiting: the question is answered. */
   answerQuiet(exchangeId: string): void {
     const run = this._running(exchangeId);
-    if (run === undefined || run.quiet === null) return;
+    if (run === undefined || run.quiet === null || run.quiet.over !== undefined) return;
     this._runs.set(run.key, { ...run, quiet: null });
     this.notify();
   }
@@ -339,7 +375,7 @@ export class RunOfferStore extends Subscribable {
       startedAtMs: facts.startedAtMs ?? run.startedAtMs,
       settledAtMs: facts.settledAtMs,
       stoppedBy: facts.stoppedBy ?? null,
-      quiet: null,
+      quiet: quietSettled(run.quiet, facts.stoppedBy === "kill", Date.now()),
     });
     this.notify();
     return true;

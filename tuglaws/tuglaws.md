@@ -204,6 +204,16 @@ When component A composes component B, A's CSS references only A-scoped tokens (
 
 A need a primitive answers is met by composing that primitive, never by a hand-made copy. When a primitive nearly fits, the primitive changes, with its new prop spelled from the vocabulary table; feature code seats a library root and does not restyle its inside or assign a library token that is not a sanctioned `@knob`. When nothing fits, the new shape is explored in a spike from primitives, and it enters the library only by graduation, which the user confirms: its tier, its name and vocabulary props, a named sibling whose usage model it matches, a gallery page, a test that mounts it, and no allowlist entry of its own. The conformance checker counts raw controls (U01), true reach (U02), token overrides (U03) and a library stylesheet's restyle of another primitive (U05) per file under a ratchet that only falls, refuses a feature name that wears the library's prefix (U04), and holds a new primitive born clean, gallery-shown (G01) and covered by an app-test (N01). The baseline is the ratchet's floor: it names the files permitted an entry under U01, U02, U03 and U05, and the count of primitives no app-test reaches, and both only fall. What the checker cannot read is reviewed. The long form, with each clause's check and a worked example, is [library-use.md](library-use.md). [L19, L20]
 
+### L44. Only the user's press makes a transcript block shorter. {#l44}
+
+A call, a job, a report or a turn that ends never takes away what a block was showing, and neither does output that resumes or a question that times out. So a running block draws only what it will keep. What stands for the work, a progress figure above all, is mounted once and stays through the end in one shape and at one height; ending changes its colour and its words where they stand ([L26]), and what the end adds, such as a failure, goes at the foot. What the block will not keep standing, raw output first of all, is behind a fold from the start, on every engine, and a fold the user opened stays open.
+
+A block's height animates only to answer a press. A gentler collapse is not a way to keep this law, because the motion is the fault, and neither is blank space held where the content used to be: the answer is to have nothing to collapse. A word in a header row that is as tall without it may come and go, since it moves nothing.
+
+This law was written from an incident: a running call showed its output and its report, and the call's end removed them behind a 180 ms tween, so the transcript moved under a reader who had done nothing. Measured on one turn of three calls, it gave back 709 px with no press.
+
+The test: *play the turn to its end without pressing anything, and is every block at least as tall at each moment as the moment before?* `tugdeck/src/__tests__/nothing-shown-is-taken-away.test.tsx` replays recorded turns of both engines and fails on a part, a figure or a line of output that a block stops showing; `tests/app-test/at1028-a-turn-never-shrinks.test.ts` reads the heights in the app. [L23, L26]
+
 ---
 
 ## Paths

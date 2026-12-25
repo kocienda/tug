@@ -26,26 +26,22 @@
  *
  *   - `status === "streaming"` → header still shows whatever input
  *     fragment has arrived (typically an empty `command` until
- *     enough of the input has streamed in); the body is `null` (the
- *     header dot is the in-flight signal). Once the running command
- *     reports its own progress (`tugtool report`, `tugtool test
- *     run`), the latest report rides the chrome's live band
- *     ({@link BashLiveBand}) — between header and body, so it reads
- *     while the block is collapsed. A report that names its unit
- *     (`file`, `test`, `phase`) is drawn there as a running
- *     {@link ReportPanel}; one that does not is the one line.
- *   - A run that named its unit settles when the call returns: a
- *     collapsed block shows the verdict strip ({@link ReportStrip}) on
- *     the live band — the running panel settled in place, its rows kept
- *     and the band's height crossed rather than cut — and the expanded
- *     body is the finished panel with the command's output folded at its
- *     foot. A settled run is a view
- *     the page keeps, not part of the record — a block restored without
- *     one renders its output as it always did.
+ *     enough of the input has streamed in); the body is what the
+ *     command has printed so far, behind the fold (`BlockChrome`'s
+ *     `holdsOutput`), and the header counts its lines.
+ *   - Once the running command reports its own progress (`tugtool
+ *     report`, `tugtool test run`), its runs are drawn as progress
+ *     figures ({@link ReportFigures}) in the chrome's progress slot,
+ *     between header and body, so they read while the block is
+ *     collapsed. The same figures stand when the call has returned:
+ *     ending changes their colour and words and takes nothing away.
+ *     The body is what the command printed, before and after. A settled
+ *     run is a view the page keeps, not part of the record — a block
+ *     restored without one renders its output as it always did.
  *   - A call that became a background job — a `run_in_background`
  *     launch, or a foreground call the harness moved to the background
  *     at its `timeout` instead of killing it — keeps the live reading
- *     after its result returns: the in-flight dot, the live band with
+ *     after its result returns: the in-flight dot, the figures with
  *     the run's latest report, and a header summary saying it is in the
  *     background. The block reads its job row from the session's JOBS
  *     ledger (`useJobForToolUse`), and settles when the row ends.
@@ -112,30 +108,22 @@ import { parseUnifiedDiffText } from "@/lib/diff/parse-unified-diff";
 import type { DiffHunk } from "@/lib/diff/types";
 import {
   CommitBlock,
-  CommitHeaderTarget,
+  CommitReceiptLine,
   parseGitCommit,
   type CommitData,
 } from "@/components/tugways/body-kinds/commit-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
-import {
-  BlockNoticeBand,
-  NOTICE_GLYPH_SIZE,
-  type BlockNotice,
-} from "../../blocks/block-notice";
+import type { BlockNotice } from "../../blocks/block-notice";
 import { TugIconButton } from "../../tug-icon-button";
-import { TugProgressIndicator } from "../../tug-progress-indicator";
-import { useHasJobProgress, useReport, useReportStore, useSettledRun } from "../../blocks/report-context";
-import { jobProgressFraction, jobProgressParts, type JobProgressParts } from "@/lib/job-progress-model";
+import { useReport, useSettledRun } from "../../blocks/report-context";
 import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
-import { formatReportLine, type Report } from "@/lib/report-store";
 import { useLiveTick } from "@/lib/live-tick";
 import { stripCallIdPrefix } from "@/lib/call-id-prefix";
-import { ReportPanels, ReportStrips, isPanelReport } from "./report-panel";
-import { BlockHeightCrossing } from "./block-height-crossing";
-import type { ToolResultSummary } from "../../blocks/tool-result-summary";
+import { ReportFigures } from "./report-figures";
+import { outputLineSummary, type ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
 // ---------------------------------------------------------------------------
@@ -318,119 +306,38 @@ export function tryParseBashDiff(
 }
 
 /**
- * A running report panel on the shared 1 Hz {@link useLiveTick}: the running
- * phase's time and the "to go" projection are elapsed readings, and a panel
- * that only re-rendered on a report left them frozen between reports. Mounted
- * only while a panel runs, so a settled block and the one-line band pay no tick.
+ * What the call's command has reported about itself, from its first report
+ * through the end and after it: one component, mounted once, whose figures
+ * change colour and words when the call returns. It subscribes to its own
+ * call's entry, so a report a second re-renders these figures and nothing
+ * else, and it reads the shared 1 Hz tick only while the command runs, for
+ * the times that move between reports. A background job's download is a run
+ * like the others, read from the job's output (`lib/job-progress-model`).
  */
-function LiveReportPanel({ run, toolUseId }: { run: Report; toolUseId: string }): React.ReactElement {
-  const now = useLiveTick();
+export const BashProgress: React.FC<{
+  toolUseId: string;
+  /** Whether the command still runs. */
+  live: boolean;
+  callFailed: boolean;
+  /** Whether the background job the call became is known to have completed. */
+  jobCompleted: boolean;
+}> = ({ toolUseId, live, callFailed, jobCompleted }) => {
+  const report = useReport(toolUseId);
+  const settled = useSettledRun(toolUseId);
+  // The engine's heartbeat makes an entry with no runs in it. The store
+  // settles a call's runs a moment before the block hears that it ended.
+  const entry = report !== null && report.runs.length > 0 ? report : settled;
+  const now = useLiveTick(live && entry !== null);
+  if (entry === null) return null;
   return (
-    <div data-slot="bash-report-panel" className="bash-report-panel">
-      <ReportPanels entry={run} state="running" nowMs={now} laneKey={toolUseId} />
-    </div>
-  );
-}
-
-/**
- * The running command's latest progress report, as one line on the notice
- * band's surface. It leads with a ring filled to `done / total` when the
- * report carries a total, and with the `progress` tone's spinner when it
- * does not; both paint in the header dot's running role. It subscribes to
- * its own call's entry, so a report a second re-renders this band and
- * nothing else; with no report yet it renders nothing, and the block looks
- * as it always has.
- */
-export const BashLiveBand: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
-  const progress = useReport(toolUseId);
-  if (progress !== null && isPanelReport(progress)) return <LiveReportPanel run={progress} toolUseId={toolUseId} />;
-  if (progress?.text === undefined) return <BashJobProgress toolUseId={toolUseId} />;
-  const ring =
-    progress.total !== undefined ? (
-      <TugProgressIndicator
-        variant="ring"
-        size={NOTICE_GLYPH_SIZE}
-        tone="action"
-        state="running"
-        value={progress.done}
-        max={progress.total}
-        aria-label="Progress"
-      />
-    ) : undefined;
-  return (
-    <div data-slot="bash-live-band" className="bash-live-band">
-      <BlockNoticeBand
-        tone="progress"
-        maxLines={1}
-        icon={ring}
-        text={formatReportLine(progress)}
-      />
-    </div>
-  );
-};
-
-/**
- * A running background job's download, as its output says it is going: a bar
- * filled to the reading's fraction, the file's name and the percent over it,
- * and how much of how much, the rate and the time left under it. tugcast
- * reads them from the job's output; nothing the command does has to change.
- *
- * It stands in only where the command reports nothing of its own: a command's
- * own report is what it says it is doing, and wins. With no reading yet it
- * renders nothing. The bar and the words are painted from the store onto
- * their elements, since a reading lands several times a second [L06]; only
- * whether there is one enters React [L02]. At the job's end the store drops
- * the reading, and the band goes with it.
- */
-export const BashJobProgress: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
-  const store = useReportStore();
-  const shown = useHasJobProgress(toolUseId);
-  const [bar, setBar] = React.useState<HTMLSpanElement | null>(null);
-  const [band, setBand] = React.useState<HTMLDivElement | null>(null);
-  React.useLayoutEffect(() => {
-    if (store === null || bar === null || band === null) return;
-    const paint = (): void => {
-      const reading = store.getJobProgress(toolUseId);
-      if (reading === null) return;
-      const fraction = jobProgressFraction(reading);
-      if (fraction === null) {
-        bar.style.removeProperty("--tugx-progress-indicator-value");
-        bar.removeAttribute("data-painted");
-        bar.removeAttribute("aria-valuenow");
-      } else {
-        bar.style.setProperty("--tugx-progress-indicator-value", String(fraction));
-        bar.setAttribute("data-painted", "");
-        bar.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
-      }
-      const parts = jobProgressParts(reading);
-      for (const el of band.querySelectorAll<HTMLElement>("[data-part]")) {
-        el.textContent = parts[el.dataset.part as keyof JobProgressParts];
-      }
-    };
-    paint();
-    return store.subscribe(toolUseId, paint);
-  }, [store, bar, band, toolUseId]);
-  if (!shown) return null;
-  return (
-    <div ref={setBand} data-slot="bash-job-progress" className="bash-job-progress">
-      <div className="bash-job-progress-row">
-        <span data-part="title" className="bash-job-progress-title" />
-        <span data-part="percent" className="bash-job-progress-percent" />
-      </div>
-      <TugProgressIndicator
-        ref={setBar}
-        variant="bar"
-        state="running"
-        size={6}
-        aria-label="Download progress"
-        className="bash-job-progress-bar"
-      />
-      <div className="bash-job-progress-row bash-job-progress-facts">
-        <span data-part="amount" />
-        <span data-part="rate" />
-        <span data-part="left" className="bash-job-progress-left" />
-      </div>
-    </div>
+    <ReportFigures
+      entry={entry}
+      state={live ? "running" : "finished"}
+      nowMs={now}
+      callFailed={!live && callFailed}
+      jobCompleted={jobCompleted}
+      foldKey={toolUseId}
+    />
   );
 };
 
@@ -511,23 +418,28 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // A chart's refs resolve through the transcript's context, as its prose does.
   const chartAnnotation = useAnnotationScope() ?? undefined;
 
-  // A run that named its unit, settled when this call returned. Its panel
-  // takes the body, its strip the collapsed band.
   const settledRun = useSettledRun(toolUseId);
   // The background job this call became, if any: a `run_in_background`
   // launch, or a foreground call the harness moved to the background at
   // its `timeout` instead of killing it. Either way the command is still
   // running after the call returned, so the block keeps the live reading
-  // a running call has — the in-flight dot, the live band with the run's
+  // a running call has — the in-flight dot, the figures with the run's
   // latest report — until the job's row ends, and only then settles. The
   // header says which it is, so a block whose result reads "moved to the
   // background" is not mistaken for a call that finished.
   const job = useJobForToolUse(session, toolUseId);
   const jobRunning = job?.status === "running";
   const live = status === "streaming" || jobRunning;
-  const settled = !preview && !live && settledRun !== null ? settledRun : null;
-  const callFailed = isError || status === "error";
-  const wallSecs = durationMs !== undefined ? durationMs / 1000 : undefined;
+  // A job's failure is its own: the call that launched it returned well.
+  const callFailed = isError || status === "error" || job?.status === "failed";
+  const progress = preview ? undefined : (
+    <BashProgress
+      toolUseId={toolUseId}
+      live={live}
+      callFailed={callFailed}
+      jobCompleted={job?.status === "completed"}
+    />
+  );
 
   // The command renders on the header's wrapping command row. While the
   // block is collapsed it clamps to `--tugx-toolheader-clamp-lines` via the
@@ -536,8 +448,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // the output, so nothing is ever lost.
   // `data-tugx-findable` opts the command text into transcript Find. It is
   // header text, so it stays searchable while the block is collapsed;
-  // `tool-header-projection` projects it in both states. (The commit-receipt
-  // variant replaces the command row entirely, and projects only its name.)
+  // `tool-header-projection` projects it in both states, a commit's included.
   // The paths inside the command line are annotated in place, so a file a
   // command names opens on a click like a file named anywhere else. The
   // ref scans the rendered `<code>`; the command text is its only input.
@@ -550,10 +461,11 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // On error, the failure rides the notice band so it's readable while
   // collapsed; the full output still renders in the body below (one expand
   // away), so the clamped band never hides detail.
-  // A settled run's verdict strip says how it ended, so the error band
-  // would only repeat its first line.
+  // A run that named its unit says what went wrong with it, so the error
+  // band would only repeat its first line.
+  const saidByRun = !live && settledRun !== null && settledRun.runs.some((r) => r.unit !== undefined && r.job !== true);
   const notice: BlockNotice | undefined =
-    settled === null && status === "error" && textOutput !== undefined && textOutput.length > 0
+    !saidByRun && status === "error" && textOutput !== undefined && textOutput.length > 0
       ? { tone: "error", text: textOutput }
       : undefined;
 
@@ -623,13 +535,12 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
     // suppressed because there is no result to show yet.
     body = null;
   } else if (commit !== null) {
-    // Git commit receipt — summary + branch/hash badges in the header
+    // Git commit receipt — summary + branch/hash badges at the block's foot
     // (see the chrome props below), stat badges + message disclosure here.
     body = <CommitBlock commit={commit} />;
   } else if (status === "streaming") {
-    // No body while streaming — the header's lifecycle dot is the
-    // in-flight signal ([D02]).
-    body = null;
+    // What it has printed so far, for a user who opens the running block.
+    body = <ToolLiveOutput toolUseId={toolUseId} />;
   } else if (
     terminalData.charts.length > 0 &&
     (bodyData.stdout?.length ?? 0) === 0 &&
@@ -656,22 +567,6 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
         className="bash-tool-block-terminal"
         componentStatePreservationKey={`${toolUseId}-body`}
       />
-    );
-  }
-  if (settled !== null && commit === null) {
-    body = (
-      <div data-slot="bash-report-panel" className="bash-report-panel">
-        <ReportPanels
-          entry={settled}
-          state="finished"
-          nowMs={0}
-          callFailed={callFailed}
-          {...(wallSecs !== undefined ? { wallSecs } : {})}
-          output={body}
-          foldKey={`${toolUseId}-run-folds`}
-          laneKey={toolUseId}
-        />
-      </div>
     );
   }
   // The charts the stdout carried, one `ChartBlock` each beneath the body,
@@ -701,7 +596,9 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
       </div>
     ) : null;
 
-  // Header one-line result: only `interrupted`. No exit-code badge — the
+  // Header one-line result: how many lines it printed, then `interrupted`. A
+  // background job's says so in place of a count, since what its result
+  // carried is the harness's own words. No exit-code badge — the
   // Anthropic Bash result carries `is_error`, not the real shell exit code,
   // so any number we'd show is a synthesized placeholder (always "1"). The
   // real code lives in the error output (e.g. "Exit code 2"), now surfaced in
@@ -709,17 +606,20 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // would directly contradict it. On failure the lifecycle dot carries the
   // danger color and the notice carries the detail; on success the result is
   // implicit (no "exit 0" noise).
-  const resultSummary: ToolResultSummary | undefined =
-    terminalData.interrupted === true
-      ? { kind: "text", text: "interrupted" }
+  const printed = job === undefined ? outputLineSummary(bodyData.stdout, bodyData.stderr) : undefined;
+  const resultSummary: ToolResultSummary[] = [
+    ...(printed !== undefined ? [printed] : []),
+    ...(terminalData.interrupted === true
+      ? [{ kind: "text", text: "interrupted" } as const]
       : job !== undefined
-        ? { kind: "text", text: jobRunning ? "in background" : `${job.status} in background` }
-        : undefined;
+        ? [{ kind: "text", text: jobRunning ? "in background" : `${job.status} in background` } as const]
+        : []),
+  ];
 
-  // Commit receipt reshapes the chrome: the "Git Commit" name + the
-  // summary/branch/hash header line (CommitHeaderTarget) replace the raw
-  // command row, and the body's stat badges carry the result, so the
-  // exit-summary and footer are suppressed. This is the `receipt` block
+  // A commit takes the "Git Commit" name and keeps the command it ran as, so
+  // its header is as tall as it was while the call ran; the summary, branch
+  // and hash (CommitReceiptLine) are added at the foot, folded or open. The
+  // body's stat badges carry the result, so the footer is suppressed. This is the `receipt` block
   // variant — it reads the tool defaults today (no receipt-specific emphasis
   // authored yet); the `[data-variant="receipt"]` scope is where any accent
   // treatment would land without touching this wrapper.
@@ -729,36 +629,20 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
         rootSlot="bash-tool-block"
         variant="receipt"
         toolName="Git Commit"
-        identity={<CommitHeaderTarget commit={commit} />}
+        command={command}
+        resultSummary={resultSummary}
         status={status}
         phase={phase}
         caution={caution}
         copyText={`${commit.hash} ${commit.summary}`}
+        holdsOutput
+        progress={progress}
+        figures={<CommitReceiptLine commit={commit} />}
       >
         {body}
       </BlockChrome>
     );
   }
-
-  // The band under the header: the running report while the call is live,
-  // the settled run's strip once it returns.
-  const band: React.ReactNode =
-    live && !preview ? (
-      <>
-        <BashLiveBand toolUseId={toolUseId} />
-        <ToolLiveOutput toolUseId={toolUseId} />
-      </>
-    ) : settled !== null ? (
-      <div data-slot="bash-report-strip" className="bash-report-strip">
-        <ReportStrips
-          entry={settled}
-          callFailed={callFailed}
-          {...(wallSecs !== undefined ? { wallSecs } : {})}
-          foldKey={`${toolUseId}-strip-folds`}
-          laneKey={toolUseId}
-        />
-      </div>
-    ) : null;
 
   return (
     <BlockChrome
@@ -770,16 +654,8 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
       phase={jobRunning ? "in_flight" : phase}
       caution={caution}
       notice={notice}
-      liveBand={
-        // One crossing box holds the band from live to settled, so the call's
-        // return crosses whatever height the band gives up rather than
-        // cutting it out from under a transcript that follows the bottom.
-        band !== null ? (
-          <BlockHeightCrossing crossKey={live && !preview ? "live" : "settled"} data-slot="bash-band-crossing">
-            {band}
-          </BlockHeightCrossing>
-        ) : undefined
-      }
+      holdsOutput={!preview}
+      progress={progress}
       headerActionsLeading={
         jobRunning && !preview && session !== undefined ? (
           <BashStopJob onStop={() => session.stopJob(job.jobId)} />

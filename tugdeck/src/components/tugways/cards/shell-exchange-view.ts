@@ -7,6 +7,7 @@
 
 import { applyCarriageReturns } from "@/lib/ansi/carriage-return";
 import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
+import { formatToolResultSummary, outputLineSummary } from "../blocks/tool-result-summary";
 import type { TerminalData } from "../body-kinds/terminal-block";
 
 // The share-text composer moved to `lib` ([P08]) so the store layer's
@@ -35,6 +36,9 @@ export interface ShellExchangeView {
   durationLabel: string | null;
   /** `true` for a settled non-zero exit or a kill — drives the danger tone. */
   failed: boolean;
+  /** `3 lines` / `no output`; `null` while in flight, and for a command that
+   *  was answered with a notice in the instant it started and never ran. */
+  printedLabel: string | null;
 }
 
 export function formatShellDuration(ms: number): string {
@@ -52,6 +56,7 @@ export function deriveShellExchangeView(
     : Math.max(0, (msg.settledAtMs ?? msg.startedAtMs) - msg.startedAtMs);
   // A killed exchange settles with a null exit code.
   const killed = !inFlight && msg.exitCode === null;
+  const printed = outputLineSummary(applyCarriageReturns(msg.output));
   return {
     command: msg.command,
     // Output only — the exit code and duration render in the Z1B end-state
@@ -66,5 +71,11 @@ export function deriveShellExchangeView(
     exitLabel: inFlight ? null : killed ? "killed" : `exit ${msg.exitCode}`,
     durationLabel: durationMs === undefined ? null : formatShellDuration(durationMs),
     failed: !inFlight && msg.exitCode !== 0,
+    printedLabel:
+      durationMs === undefined || durationMs === 0
+        ? null
+        : printed === undefined
+          ? "no output"
+          : formatToolResultSummary(printed),
   };
 }

@@ -1,85 +1,21 @@
 /**
- * ReportPanel — a test batch, a unit suite or a build, drawn as it runs and
- * as it ended.
+ * spike-progress-reports-today.tsx — the report panel and the strip it became
+ * when its call ended, as the product drew them before the progress figure.
  *
- * A run counts **units** — a file, a test, a phase — and reports them as it
- * goes (`tugtool report unit`, `tugtool test run`). The panel is one
- * shape for every run, in one column, top to bottom:
- *
- *   1. **Masthead** — the verdict word, PASS or FAIL, once the run is over;
- *      the label, the fraction with its unit word, the tally as words, and
- *      the run's facts: jobs and the projection
- *      while running, wall time once over. A test run's line before it has a
- *      count (a crate compiling) is a fact too.
- *   2. **Track** — a cell per unit in run order, coloured as it lands, in one
- *      row whose cells shrink as the count grows, up to {@link CELLS_UP_TO};
- *      a density band past that, or whenever the report carries only some of
- *      its units, with each red as a mark.
- *   3. **In flight** — a row per unit in flight, its name in full; a row is
- *      never emptied while the run goes, so the panel does not jump between
- *      units. A run counting phases shows every phase as a compact step row,
- *      its time on the right. A run counting tests has no row here: it lists
- *      only its reds, so the masthead's fraction and the band are its
- *      progress, and its total is the runner's own count, never an estimate.
- *      A run that **nests** — a verify whose surfaces are checks that are
- *      runs themselves — draws each run that ran under one of its units
- *      beneath these rows, indented under the parent band. While its unit
- *      runs a child is open: its own masthead, track, in-flight rows and
- *      reds. Once its unit lands it stays drawn where it stood, its masthead
- *      now the line of a finished run — the unit's name, the child's verdict
- *      word, label, fraction, tally and wall time — over its finished track,
- *      rows and reds. A "Finished runs" header over the children folds every
- *      landed child to that one line, and opens them again; nothing folds by
- *      itself. A finished panel and its strip keep the children the same
- *      way: a track a child completed is part of the record and never
- *      disappears, and the call's return moves none of them.
- *   4. **Reds** — the most recent failed or stalled unit open as a card, its
- *      first failure and what the record said of it before this run, and
- *      every earlier red folded under it, newest first, one tap away. While
- *      the run goes they land at the foot, under the folds, so a red
- *      arriving changes the card and the fold's count and moves nothing
- *      above them; once over they lead the body.
- *   5. **Folds**, collapsed: what passed (standing from the first report,
- *      for a run that lists its units — a test run counts its passes and has
- *      none to fold), the wall-time chart (one bar per unit, the recorded
- *      median a ghost tick, said in the chart's own tooltip), and the run's
- *      own output. Every fold is one line of its own text.
- *
- * {@link ReportStrip} is the finished run for a collapsed block, and it is
- * the running panel settled in place: the verdict word and wall time on the
- * masthead, the completed track, the in-flight rows as the run left them,
- * an "All results" fold where the Passed fold stood that opens those rows to
- * every unit (scrolling past twenty), and the reds at the foot where they
- * landed. So the call's return leaves the block as tall as it was, and what
- * height does go is crossed rather than cut ({@link BlockHeightCrossing}).
- * Running panel, strip and expanded result all open on the same masthead
- * and track.
- * The strip draws the children as the running panel left them, between
- * its rows and the "All results" header.
- *
- * Colour is never the only reading: every cell has a title, every row's dot
- * is labelled and stands beside a word, and the tally is words.
- *
- * Laws: [L06] appearance via CSS and data attributes — status is
- *       `data-status`, a bar's length an inline width; [L16] every color
- *       rule declares its surface; [L19] `.tsx`/`.css` pair, `data-slot`;
- *       [L20] composes the step row, meta run and accordion,
- *       and owns `--tugx-report-*`.
- *
- * @module components/tugways/cards/blocks/report-panel
+ * `spike-progress-reports.tsx` stands each of its shapes beside this drawing,
+ * so it is kept here as it was. Nothing in the product imports it, and it
+ * goes when the spike does, with what only it still reads of
+ * `report-panel-model.ts`: `track`, `band` and `projectionText`.
  */
 
-import "./report-panel.css";
+import "./spike-progress-reports-today.css";
 
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { TugLabel } from "../../tug-label";
+import { TugLabel } from "@/components/tugways/tug-label";
 
 import {
-  CELLS_UP_TO,
   failurePreview,
   formatSecs,
-  isRed,
-  laneSlots,
   projectionText,
   reportPanels,
   unitWord,
@@ -88,7 +24,7 @@ import {
   type ReportPanelState,
   type ChildPanel,
 } from "@/lib/report-panel-model";
-import type { Report, RunUnit, RunUnitStatus } from "@/lib/report-store";
+import type { Report, Run, RunUnit, RunUnitStatus } from "@/lib/report-store";
 
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
@@ -101,15 +37,20 @@ import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
 import { TugStepRow, type TugStepRowState } from "@/components/tugways/tug-step-row";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { useMotionHold } from "@/lib/motion-guard";
-import { childrenOpenFor, rememberLanes, setChildrenOpen, settledLanes, subscribeChildrenOpen } from "@/lib/report-lanes";
+import {
+  childrenOpenFor,
+  laneSlots,
+  rememberLanes,
+  setChildrenOpen,
+  settledLanes,
+  subscribeChildrenOpen,
+} from "./spike-progress-reports-lanes";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import {
   useComponentStatePreservation,
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
-import { BlockHeightCrossing } from "./block-height-crossing";
-
-export { CELLS_UP_TO };
+import { BlockHeightCrossing } from "@/components/tugways/cards/blocks/block-height-crossing";
 
 /**
  * The dot a unit wears, by status: the same pulsing dot in every row, which
@@ -1134,9 +1075,15 @@ export function ReportStrips({
   );
 }
 
-/** Whether a call is drawn as report panels rather than the one line: any of its runs names a unit. */
-export function isPanelReport(p: Report): boolean {
-  return p.runs.some((r) => r.unit !== undefined);
-}
 
-export { isRed };
+/** The one line a report with no unit read as: `label · done/total · N fail · text`. */
+export function formatReportLine(run: Omit<Run, "runId">): string {
+  const parts: string[] = [];
+  if (run.label !== undefined && run.label.length > 0) parts.push(run.label);
+  if (run.done !== undefined) {
+    parts.push(run.total !== undefined ? `${run.done}/${run.total}` : `${run.done}`);
+  }
+  if (run.failures !== undefined && run.failures > 0) parts.push(`${run.failures} fail`);
+  if (run.text !== undefined && run.text.length > 0) parts.push(run.text);
+  return parts.join(" · ");
+}

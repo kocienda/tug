@@ -36,7 +36,13 @@ import type { PendingContextStore } from "./pending-context-store";
 import { composeShellShareText } from "./shell-share";
 import { interactiveStagingSteer } from "./shell-interactive-staging";
 import { unendingProgram } from "./shell-line-classifier";
-import { RunOfferStore, type RunOfferRun, type RunQuiet } from "./run-offer-store";
+import {
+  RunOfferStore,
+  quietOver,
+  quietSettled,
+  type RunOfferRun,
+  type RunQuiet,
+} from "./run-offer-store";
 
 /** How a command reached {@link ShellSessionStore.exec}. */
 export type ShellExecOrigin =
@@ -103,7 +109,7 @@ export interface ShellLiveness {
   readonly startedAtMs: number;
   /** `null` until the command prints. */
   readonly lastOutputAtMs: number | null;
-  /** The question standing over the exchange, or `null`. */
+  /** The question asked about the exchange, or `null`. */
   readonly quiet: RunQuiet | null;
 }
 
@@ -116,8 +122,25 @@ export interface ShellLiveness {
  */
 export class ShellLivenessStore extends Subscribable {
   private _current: ShellLiveness | null = null;
+  /** The quiet records of settled exchanges, whose rows still say them. */
+  private readonly _settled = new Map<string, RunQuiet>();
 
   get = (): ShellLiveness | null => this._current;
+
+  /** The question asked about an exchange, running or settled. */
+  quietOf(exchangeId: string): RunQuiet | null {
+    if (this._current?.exchangeId === exchangeId) return this._current.quiet;
+    return this._settled.get(exchangeId) ?? null;
+  }
+
+  /** The running exchange settled: the reading goes, and what was asked about
+   *  it is kept for its row. Dropped for any other exchange. */
+  settle(exchangeId: string, stopped: boolean, atMs: number): void {
+    if (this._current?.exchangeId !== exchangeId) return;
+    const quiet = quietSettled(this._current.quiet, stopped, atMs);
+    if (quiet !== null) this._settled.set(exchangeId, quiet);
+    this.set(null);
+  }
 
   /** Set the whole reading; `null` when the exchange has settled. */
   set(next: ShellLiveness | null): void {
@@ -358,15 +381,18 @@ export class ShellSessionStore extends Subscribable {
         break;
       }
       case "exchange_output": {
-        // Output as it is produced. Any piece is a sign of life, and it
-        // answers a question standing over the exchange. Only an offer's
+        // Output as it is produced. Any piece is a sign of life, and it ends
+        // the silence a question over the exchange asked about. Only an offer's
         // result shows the output as it grows; a transcript row mounts its
         // body at the settle, which carries the whole output, so a piece for
         // one is not kept.
         if (typeof p.chunk === "string") {
           const at = Date.now();
           const outputId = String(p.exchange_id ?? "");
-          this.liveness.update(outputId, { lastOutputAtMs: at, quiet: null });
+          this.liveness.update(outputId, {
+            lastOutputAtMs: at,
+            quiet: quietOver(this.liveness.quietOf(outputId), "output", at),
+          });
           this.offers.append(outputId, p.chunk, at);
         }
         break;
@@ -374,8 +400,8 @@ export class ShellSessionStore extends Subscribable {
       case "exchange_quiet": {
         // The command printed nothing and used no CPU for its quiet horizon.
         // The feed has done nothing about it and will not: this is a question
-        // for the user, held until the command prints, the user answers, or
-        // the exchange settles.
+        // for the user, held until the user answers. Once the command prints
+        // or ends by itself, its row says that in place of the question.
         const quietId = String(p.exchange_id ?? "");
         const quiet: RunQuiet = {
           quietMs: numberOr(p.quiet_ms, 0),
@@ -387,7 +413,7 @@ export class ShellSessionStore extends Subscribable {
       }
       case "exchange_complete": {
         const exchangeId = String(p.exchange_id ?? "");
-        if (this.liveness.get()?.exchangeId === exchangeId) this.liveness.set(null);
+        this.liveness.settle(exchangeId, p.stopped_by === "kill", Date.now());
         const cwdAfter = typeof p.cwd_after === "string" ? p.cwd_after : null;
         // Clear the in-flight slot if this settles the running exchange.
         const inflight =
@@ -646,7 +672,7 @@ export class ShellSessionStore extends Subscribable {
    */
   keepWaiting(): void {
     const asking = this.liveness.get();
-    if (asking === null || asking.quiet === null) return;
+    if (asking === null || asking.quiet === null || asking.quiet.over !== undefined) return;
     const conn = getConnection();
     if (!conn) return;
     conn.send(

@@ -61,7 +61,7 @@ import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicato
 import { useLiveTick } from "@/lib/live-tick";
 import { formatTimeMinutesSeconds } from "@/lib/session-telemetry-format";
 import { useToolCallMeta, type ToolCallMeta } from "./collapse-context";
-import { useReport } from "./report-context";
+import { useHasLiveOutput, useReport, useReportStore } from "./report-context";
 import { engineLiveness, liveElapsedMs } from "@/lib/report-store";
 
 /**
@@ -176,6 +176,7 @@ import {
 
 import { DiffSummaryBadges } from "./diff-summary-badges";
 import {
+  formatCount,
   formatToolResultSummary,
   toolResultSummaryRole,
   type ToolResultSummary,
@@ -188,6 +189,42 @@ const DOT_SIZE = 14;
 /** Neutral verb-less label for aria strings when a block has no `toolName`. */
 const NEUTRAL_BLOCK_LABEL = "block";
 
+
+/**
+ * How many lines a running call has printed, in the place its result's count
+ * takes. The words are painted at most once a frame, since output lands many
+ * times a second [L06]; only whether there is any enters React [L02].
+ */
+function LiveLineCount({ toolUseId }: { toolUseId: string }): React.ReactElement | null {
+  const store = useReportStore();
+  const shown = useHasLiveOutput(toolUseId);
+  const [words, setWords] = React.useState<HTMLSpanElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (store === null || words === null) return;
+    let frame: number | null = null;
+    const paint = (): void => {
+      frame = null;
+      const output = store.getOutput(toolUseId);
+      if (output !== null) words.textContent = formatCount(output.lines, "line");
+    };
+    paint();
+    const unsubscribe = store.subscribe(toolUseId, () => {
+      if (frame === null) frame = requestAnimationFrame(paint);
+    });
+    return () => {
+      unsubscribe();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [store, words, toolUseId]);
+  if (!shown) return null;
+  return (
+    <span className="tool-call-header-summary tug-line-box" data-slot="tool-call-header-summary">
+      <TugBadge emphasis="ghost" role="inherit" size="sm">
+        <span ref={setWords} />
+      </TugBadge>
+    </span>
+  );
+}
 
 export interface BlockHeaderProps {
   /**
@@ -248,6 +285,11 @@ export interface BlockHeaderProps {
    * its own left rule, so any run composes without adjacency cases.
    */
   summary?: ToolResultSummary | readonly ToolResultSummary[];
+  /**
+   * The running call whose printed lines are counted here, where its result's
+   * count will stand. Nothing shows until it prints.
+   */
+  liveLinesOf?: string;
   /** Drift caution surfaced as an inline badge. */
   caution?: CautionFlag;
   /**
@@ -341,6 +383,7 @@ export const BlockHeader = React.forwardRef<
     accessory,
     target,
     summary,
+    liveLinesOf,
     caution,
     copyText,
     disclosure,
@@ -406,6 +449,7 @@ export const BlockHeader = React.forwardRef<
           {accessory}
         </span>
       ) : null}
+      {liveLinesOf !== undefined ? <LiveLineCount toolUseId={liveLinesOf} /> : null}
       {summaries.map((entry, i) => (
         <span
           // Summaries are a fixed, order-stable list per block kind (never

@@ -559,6 +559,8 @@ impl UnitRun {
             nests,
             finished: false,
             run_id: Some(self.plan.run_id.clone()).filter(|id| !id.is_empty()),
+            limit_ms: None,
+            level: None,
         }
     }
 

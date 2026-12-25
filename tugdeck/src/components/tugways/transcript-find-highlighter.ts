@@ -433,6 +433,31 @@ export function rangeFromNodes(
  */
 let sharedPair: { match: Highlight; active: Highlight } | null = null;
 
+/**
+ * What `read` says of a range that has a place to be read from.
+ *
+ * A mounted row that is off-screen is `content-visibility: auto` skipped, and
+ * a skipped subtree whose style has been touched — the painter's unclamp
+ * attribute is such a touch — measures as empty until it is next rendered. But
+ * it is rendered only once it is scrolled to, and the reveal scrolls only to a
+ * rect: so a range that measures empty is read with skipping off for the
+ * length of the one read. Synchronous and restored before any paint, so
+ * nothing is shown and no observer sees a size change.
+ */
+function measured<T>(range: Range, read: (range: Range) => T): T {
+  const rect = range.getBoundingClientRect();
+  const cell =
+    rect.width === 0 && rect.height === 0 && range.startContainer.isConnected
+      ? range.startContainer.parentElement?.closest<HTMLElement>("[data-tug-list-cell-index]")
+      : null;
+  if (cell === null || cell === undefined) return read(range);
+  const prior = cell.style.contentVisibility;
+  cell.style.contentVisibility = "visible";
+  const answer = read(range);
+  cell.style.contentVisibility = prior;
+  return answer;
+}
+
 function sharedHighlights(): { match: Highlight; active: Highlight } | null {
   if (typeof CSS === "undefined" || CSS.highlights === undefined) return null;
   if (sharedPair === null) {
@@ -739,26 +764,7 @@ export class TranscriptFindHighlighter {
    */
   activeRangeRect(): DOMRect | null {
     if (this.activeRange === null) return null;
-    let rect = this.activeRange.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) {
-      // A mounted row that is off-screen is `content-visibility: auto`
-      // skipped, and a skipped subtree whose style has been touched — the
-      // unclamp attribute above is such a touch — measures as empty until it
-      // is next rendered. But it is rendered only once it is scrolled to,
-      // and the reveal scrolls only to a rect: measure with skipping off for
-      // the length of this one read. Synchronous and restored before any
-      // paint, so nothing is shown and no observer sees a size change.
-      const cell =
-        this.activeRange.startContainer.parentElement?.closest<HTMLElement>(
-          "[data-tug-list-cell-index]",
-        ) ?? null;
-      if (cell !== null && this.activeRange.startContainer.isConnected) {
-        const prior = cell.style.contentVisibility;
-        cell.style.contentVisibility = "visible";
-        rect = this.activeRange.getBoundingClientRect();
-        cell.style.contentVisibility = prior;
-      }
-    }
+    const rect = measured(this.activeRange, (range) => range.getBoundingClientRect());
     if (rect.width === 0 && rect.height === 0) return null;
     // A rect is only an answer if its glyphs can be seen. Text clipped away
     // by an ancestor between the match and the scroller (a clamp, a folded
@@ -827,6 +833,16 @@ export class TranscriptFindHighlighter {
    */
   activeMatchRect(): DOMRect | null {
     return this.activeRangeRect() ?? this.activeEditorRect();
+  }
+
+  /**
+   * Hand the active match's range to `reveal`, laid out. Text that a box
+   * inside the row has scrolled away has no rect to reveal, by
+   * {@link activeRangeRect}'s rule, so the host scrolls the box with this
+   * before it asks for one.
+   */
+  withActiveRange(reveal: (range: Range) => void): void {
+    if (this.activeRange !== null) measured(this.activeRange, reveal);
   }
 
   /** The element the reveal reads the entry-scoped pin stack from. */

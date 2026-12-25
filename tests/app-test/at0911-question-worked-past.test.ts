@@ -18,6 +18,7 @@ import { describe, expect, test } from "bun:test";
 import { launchTugApp, type App } from "./_harness";
 import type { SessionDriveAction } from "./_harness/client";
 import { waitForBodyReady } from "./_harness/card-reach";
+import { restoreSettled } from "./overlay-fixture";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankWrite } from "./_harness/tugbank-helpers";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -217,8 +218,11 @@ describe.skipIf(!SHOULD_RUN)("AT0911: a question the agent works on past", () =>
       ]);
       await waitOpen(app);
       expect((await read(app)).held, "RELOADED: the question is open again and holds nothing").toBe(false);
+      // The gate over a resumed card takes any press made under it.
+      await restoreSettled(app, "A");
 
       await click(app, option("blue"));
+      expect((await read(app)).checked, "RELOADED: the press chose the option").toBe("blue");
       await click(
         app,
         `Array.from(document.querySelectorAll(${JSON.stringify(`${DIALOG} button`)})).find(function(b){ return b.textContent.trim() === "Submit" && !b.disabled; })`,

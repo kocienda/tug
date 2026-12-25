@@ -38,6 +38,7 @@ import {
   QUIET_KEEP_LABEL,
   QUIET_TERMINATE_LABEL,
   quietQuestion,
+  quietWords,
   setLivenessReading,
 } from "@/lib/run-liveness";
 import { runOfferStatus, type RunOfferRun } from "@/lib/run-offer-store";
@@ -378,7 +379,8 @@ export function syncRunOfferFrame(frame: HTMLElement, state: RunOfferFrameState)
  * reading of how long it has run and how long ago it last printed, kept
  * current by the clock of whoever adopted the frame. When the shell has
  * asked about it, a band between the output and the footer puts the
- * question, with a button to end the command and one to leave it running.
+ * question, with a button to end the command and one to leave it running,
+ * and stays to say how the silence ended.
  *
  * The output keeps its element across draws. It is capped in height by CSS
  * and scrolls inside itself, and it is brought to its tail after a write
@@ -444,33 +446,41 @@ function drawRunOfferResult(result: HTMLElement, run: RunOfferRun, canAdd: boole
 }
 
 /**
- * Put the quiet question above a result's footer, or take it away. The band
- * keeps its element for as long as the question reads the same, so a draw
- * that changes nothing else leaves its buttons where a press can find them.
+ * Put the quiet question above a result's footer. Only the user's answer takes
+ * it away: when the command prints or ends by itself, the band stays at its
+ * height, says so, and has no more buttons to press. It keeps its element
+ * across draws, so its buttons stay where a press can find them.
  */
 function drawQuietBand(result: HTMLElement, footer: HTMLElement, run: RunOfferRun): void {
   const existing = result.querySelector<HTMLElement>(`:scope > .${RUN_OFFER_QUIET_CLASS}`);
-  if (run.status !== "running" || run.quiet === null) {
+  if (run.quiet === null) {
     existing?.remove();
     return;
   }
-  const question = quietQuestion(run.quiet.quietMs);
-  if (existing !== null) {
-    const text = existing.querySelector<HTMLElement>(":scope > .tugx-md-run-quiet-text");
-    if (text !== null && text.textContent !== question) text.textContent = question;
-    return;
+  let band = existing;
+  if (band === null) {
+    band = document.createElement("div");
+    band.className = RUN_OFFER_QUIET_CLASS;
+    band.setAttribute("role", "group");
+    band.setAttribute("aria-label", "This command has gone quiet");
+    const text = document.createElement("span");
+    text.className = "tugx-md-run-quiet-text";
+    const words = document.createElement("span");
+    words.className = "tugx-md-run-quiet-words";
+    text.appendChild(words);
+    band.appendChild(text);
+    band.appendChild(buildQuietButton(RUN_OFFER_TERMINATE_CLASS, QUIET_TERMINATE_LABEL));
+    band.appendChild(buildQuietButton(RUN_OFFER_KEEP_CLASS, QUIET_KEEP_LABEL));
+    footer.before(band);
   }
-  const band = document.createElement("div");
-  band.className = RUN_OFFER_QUIET_CLASS;
-  band.setAttribute("role", "group");
-  band.setAttribute("aria-label", "This command has gone quiet");
-  const text = document.createElement("span");
-  text.className = "tugx-md-run-quiet-text";
-  text.textContent = question;
-  band.appendChild(text);
-  band.appendChild(buildQuietButton(RUN_OFFER_TERMINATE_CLASS, QUIET_TERMINATE_LABEL));
-  band.appendChild(buildQuietButton(RUN_OFFER_KEEP_CLASS, QUIET_KEEP_LABEL));
-  footer.before(band);
+  band.toggleAttribute("data-over", run.quiet.over !== undefined);
+  const text = band.querySelector<HTMLElement>(":scope > .tugx-md-run-quiet-text");
+  const said = text?.firstElementChild ?? null;
+  const words = quietWords(run.quiet);
+  if (text === null || said === null || said.textContent === words) return;
+  said.textContent = words;
+  // The question holds the row's size under whatever the row says next.
+  text.dataset.question = quietQuestion(run.quiet.quietMs);
 }
 
 function buildQuietButton(className: string, label: string): HTMLButtonElement {

@@ -706,8 +706,8 @@ const toolOutputDelta = obj({
  * `report`, like {@link TugNotice}, comes from tugcast and not tugcode.
  * `report_payload` in `tugrust/crates/tugcast/src/feeds/agent_supervisor/mod.rs`
  * writes it: `tool_use_id` is `null` when the report is attached to no running
- * call, and absent numbers are omitted. A report that names its `unit` is a
- * report panel's, carrying `jobs` and its unit rows; the rows are the
+ * call, and absent numbers are omitted. A report that names its `unit` says
+ * what it counts, and may carry `jobs` and its unit rows; the rows are the
  * reporter's to write and the deck's to narrow (`narrowRunUnits`), so they
  * pass here as an array of anything. A report that says `nests` is a parent
  * whose units are runs of their own, and the store nests a report under
@@ -736,6 +736,10 @@ export interface ReportFrame {
   nests?: boolean;
   /** The reporter says the run is over; sent only when true. */
   finished?: boolean;
+  /** How long a wait may take in all, in ms. */
+  limit_ms?: number;
+  /** The counters of a loop inside loops, outermost first; narrowed by the deck. */
+  levels?: unknown[];
   run_id?: string;
   run_ord?: number;
   under?: { run_id: string; slot: number };
@@ -763,6 +767,8 @@ const report = obj({
   units: opt(arr(raw)),
   nests: opt(bool),
   finished: opt(bool),
+  limit_ms: opt(num),
+  levels: opt(arr(raw)),
   run_id: opt(str),
   run_ord: opt(num),
   under: opt(obj({ run_id: str, slot: num })),

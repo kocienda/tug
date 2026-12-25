@@ -41,7 +41,6 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
 import { BlockNoticeBand } from "@/components/tugways/blocks/block-notice";
 import { BlockHeightCrossing } from "@/components/tugways/cards/blocks/block-height-crossing";
-import { ReportPanels, ReportStrips } from "@/components/tugways/cards/blocks/report-panel";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import {
   TugProgressIndicator,
@@ -55,10 +54,11 @@ import { TugSlider } from "@/components/tugways/tug-slider";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { formatSecs } from "@/lib/report-panel-model";
-import { formatReportLine, type Report, type Run, type RunUnit } from "@/lib/report-store";
+import type { Report, Run, RunUnit } from "@/lib/report-store";
 import { formatBytes } from "@/lib/transfer-rate";
 import { createNumberFormatter } from "@/lib/tug-format";
 
+import { formatReportLine, ReportPanels, ReportStrips } from "./spike-progress-reports-today";
 import type { SpikeDef } from "./spike-registry";
 
 // ---------------------------------------------------------------------------
@@ -178,13 +178,13 @@ function TodayPanel({ run, outcome }: { run: Omit<Run, "runId">; outcome: Outcom
 }
 
 /** A count that names no unit: the notice band's line, and nothing after. */
-function TodayLine({ run, outcome }: { run: Omit<Report, "toolUseId" | "runs">; outcome: Outcome }): React.ReactElement {
+function TodayLine({ run, outcome }: { run: Omit<Run, "runId">; outcome: Outcome }): React.ReactElement {
   if (outcome !== "running") return <TugStateLine>Nothing is kept once the call ends</TugStateLine>;
   return (
     <BlockNoticeBand
       tone="progress"
       maxLines={1}
-      text={formatReportLine({ ...run, toolUseId: null, runs: [] })}
+      text={formatReportLine(run)}
       icon={
         run.total !== undefined ? (
           <TugProgressIndicator
@@ -717,7 +717,7 @@ function TodayCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
       resultSummary={live ? undefined : { kind: "count", count: call.lines.length, noun: "line" }}
       status={live ? "streaming" : "ready"}
       phase={live ? "in_flight" : "success"}
-      liveBand={band !== null ? <BlockHeightCrossing crossKey={live ? "live" : "settled"}>{band}</BlockHeightCrossing> : undefined}
+      progress={band !== null ? <BlockHeightCrossing crossKey={live ? "live" : "settled"}>{band}</BlockHeightCrossing> : undefined}
     >
       {null}
     </BlockChrome>
@@ -737,7 +737,7 @@ function RuledCall({ call, beat }: { call: Call; beat: number }): React.ReactEle
       resultSummary={{ kind: "count", count, noun: "line" }}
       status={live ? "streaming" : "ready"}
       phase={live ? "in_flight" : "success"}
-      liveBand={
+      progress={
         report !== null ? (
           <div className="sp-pr-kept">
             <TrackFigure figure={report.specimen.figure(report.p, report.outcome)} />

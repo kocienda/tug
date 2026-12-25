@@ -26,6 +26,12 @@
 //! be merged row by row: its rows are the snapshot with the larger count,
 //! and its counts never step back.
 //!
+//! A run of nested counters (`tugtool report level`) carries no rows and no
+//! counts of its own: each report moves one counter, and the run's `levels`,
+//! counts and red rows are read from the counters as held
+//! ([`super::report_levels`]). Its verb mints no run id, so a loop run again
+//! under one label opens a new run once the last has said it finished.
+//!
 //! Every fold of a call stamps the run with the call's next `seq`, so the
 //! deck can drop a frame older than the one it holds.
 //!
@@ -33,6 +39,8 @@
 //! and folds every report attached to that call through it.
 
 use super::agent_supervisor::Report;
+use super::job_progress::HeldReading;
+use super::report_levels::Levels;
 
 /// One run's latest state, as the call's fold holds it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -56,6 +64,10 @@ pub struct RunState {
     /// the run's first report.
     pub under: Option<(String, u64)>,
     pub units: Option<serde_json::Value>,
+    /// How long a wait may take in all, in ms.
+    pub limit_ms: Option<u64>,
+    /// The counters of a loop inside loops; empty for any other run.
+    pub levels: Levels,
     /// tugcast's clock at the run's first report.
     pub first_at_ms: i64,
     /// tugcast's clock at the run's latest report.
@@ -65,6 +77,10 @@ pub struct RunState {
     /// one. 0 for a run no call folded.
     pub seq: u64,
 }
+
+/// The unit `tugtool report level` sends: what such a run counts is named by
+/// its counters.
+const LEVEL_UNIT: &str = "level";
 
 /// The key a report folds under: its run id, else its label.
 pub fn run_key(report: &Report) -> String {
@@ -116,6 +132,7 @@ impl RunState {
             ("total", self.total),
             ("failures", self.failures),
             ("jobs", self.jobs),
+            ("limit_ms", self.limit_ms),
         ] {
             if let Some(n) = value {
                 body.insert(key.into(), n.into());
@@ -126,6 +143,10 @@ impl RunState {
         }
         if let Some(units) = &self.units {
             body.insert("units".into(), units.clone());
+        }
+        if !self.levels.counters.is_empty() {
+            let levels = serde_json::to_value(&self.levels.counters).expect("plain json");
+            body.insert("levels".into(), levels);
         }
         if self.nests {
             body.insert("nests".into(), true.into());
@@ -148,14 +169,41 @@ impl RunState {
         self.unit = report.unit.clone();
         self.jobs = report.jobs;
         self.units = report.units.clone();
+        self.limit_ms = report.limit_ms;
         self.nests |= report.nests;
         self.finished |= report.finished;
         self.at_ms = at_ms;
+        if let Some(level) = &report.level {
+            self.levels.take(level);
+            self.read_levels();
+        }
+    }
+
+    /// Read the run's counts and red rows from its counters: how many of the
+    /// outermost have landed, and every failure under it.
+    fn read_levels(&mut self) {
+        let Some(outer) = self.levels.counters.first() else {
+            return;
+        };
+        let landed = if self.finished {
+            outer.n
+        } else {
+            outer.n.saturating_sub(1)
+        };
+        self.done = Some(landed);
+        self.total = Some(outer.total);
+        self.failures = Some(self.levels.failures);
+        self.units = Some(serde_json::Value::Array(self.levels.reds.clone()));
     }
 
     /// Merge a report into the run as held: rows move only forward, a
     /// landed row is final, and the counts never step back.
     fn merge(&mut self, report: &Report, at_ms: i64) {
+        if let Some(level) = &report.level
+            && !self.levels.take(level)
+        {
+            return;
+        }
         self.text = report.text.clone();
         if report.label.is_some() {
             self.label = report.label.clone();
@@ -166,9 +214,16 @@ impl RunState {
         if report.jobs.is_some() {
             self.jobs = report.jobs;
         }
+        if report.limit_ms.is_some() {
+            self.limit_ms = report.limit_ms;
+        }
         self.nests |= report.nests;
         self.finished |= report.finished;
         self.at_ms = at_ms;
+        if !self.levels.counters.is_empty() {
+            self.read_levels();
+            return;
+        }
         match listed_rows(report) {
             Some(incoming) => self.merge_listed(incoming, report.total),
             None => self.merge_partial(report),
@@ -254,10 +309,34 @@ pub struct CallRuns {
 }
 
 impl CallRuns {
+    /// The key `report` folds under in this call. A counter's is its label's
+    /// latest run, or once that has finished a new one, `label:<label>#2`.
+    fn key_for(&self, report: &Report) -> String {
+        let key = run_key(report);
+        if report.unit.as_deref() != Some(LEVEL_UNIT) {
+            return key;
+        }
+        let nth = |n: usize| match n {
+            1 => key.clone(),
+            n => format!("{key}#{n}"),
+        };
+        let held = |n: usize| self.runs.iter().find(|run| run.run_id == nth(n));
+        let mut n = 1;
+        while held(n + 1).is_some() {
+            n += 1;
+        }
+        let over = held(n).is_some_and(|run| run.finished);
+        nth(if over && report.level.is_some() {
+            n + 1
+        } else {
+            n
+        })
+    }
+
     /// Fold `report` into its run, opening the run at its first report, and
     /// answer the run as it now stands.
     pub fn fold(&mut self, report: &Report, at_ms: i64) -> &RunState {
-        let key = run_key(report);
+        let key = self.key_for(report);
         let at = match self.runs.iter().position(|run| run.run_id == key) {
             Some(at) => at,
             None => {
@@ -296,19 +375,31 @@ impl CallRuns {
         run
     }
 
-    /// The call's runs as they ended, for the ledger: the bodies of every
-    /// run that named a unit, in `ord` order, as one JSON array. `None` when
-    /// no run named one — a call that only ever said a line has no panel to
-    /// give back. Past [`SETTLED_RUNS_CAP_BYTES`] every row's `message` is
-    /// dropped, which keeps the cells, verdicts and titles; a call still past
-    /// it is not recorded, and says so.
-    pub fn settled_json(&self) -> Option<Vec<u8>> {
-        let mut bodies: Vec<serde_json::Value> = self
-            .runs
-            .iter()
-            .filter(|run| run.unit.is_some())
-            .map(|run| serde_json::Value::Object(run.body(true)))
+    /// The call's runs as they ended, for the ledger: every run's body, with
+    /// a unit or without one, in `ord` order, as one JSON array. `None` when
+    /// there is nothing to give back. Past [`SETTLED_RUNS_CAP_BYTES`] every
+    /// row's `message` is dropped, which keeps the cells, verdicts and titles;
+    /// a call still past it is not recorded, and says so.
+    ///
+    /// `download` is the last reading of what the call's job printed. A
+    /// command's own report is what it says it is doing, so a download first
+    /// read after one is left out, as the block leaves it out; one read
+    /// before them all was drawn, and comes first.
+    pub fn settled_json(&self, download: Option<&HeldReading>) -> Option<Vec<u8>> {
+        let mut bodies: Vec<serde_json::Value> = download
+            .filter(|held| {
+                self.runs
+                    .iter()
+                    .all(|run| held.first_at_ms < run.first_at_ms)
+            })
+            .map(HeldReading::body)
+            .into_iter()
             .collect();
+        bodies.extend(
+            self.runs
+                .iter()
+                .map(|run| serde_json::Value::Object(run.body(true))),
+        );
         if bodies.is_empty() {
             return None;
         }
@@ -406,6 +497,7 @@ fn max_of(a: Option<u64>, b: Option<u64>) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::report_levels::LevelReport;
     use super::*;
 
     fn report(run_id: Option<&str>, label: &str, units: serde_json::Value) -> Report {
@@ -771,10 +863,10 @@ mod tests {
     }
 
     #[test]
-    fn settled_json_holds_unit_runs_in_order_and_skips_one_liners() {
+    fn settled_json_holds_every_run_in_order_with_a_unit_or_without() {
         let mut call = CallRuns::default();
         assert_eq!(
-            call.settled_json(),
+            call.settled_json(None),
             None,
             "a call with no runs records nothing"
         );
@@ -784,32 +876,167 @@ mod tests {
             ..Report::default()
         };
         call.fold(&line, 1);
-        assert_eq!(
-            call.settled_json(),
-            None,
-            "a call that only said a line records nothing"
-        );
         call.fold(
             &listed(serde_json::json!([{"name": "a", "status": "pass", "index": 0}])),
             2,
         );
         call.fold(&report(Some("r2"), "phases", serde_json::json!([])), 3);
         let bodies: serde_json::Value =
-            serde_json::from_slice(&call.settled_json().unwrap()).unwrap();
+            serde_json::from_slice(&call.settled_json(None).unwrap()).unwrap();
         let ids: Vec<&str> = bodies
             .as_array()
             .unwrap()
             .iter()
             .map(|b| b["run_id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, ["r", "r2"]);
-        let first = &bodies[0];
+        assert_eq!(ids, ["label:rust", "r", "r2"]);
+        assert_eq!(bodies[0]["text"], "compiling");
+        assert!(bodies[0].get("unit").is_none());
+        let first = &bodies[1];
         assert_eq!(
             (first["run_ord"].as_u64(), first["seq"].as_u64()),
             (Some(1), Some(2))
         );
         assert_eq!(first["units"][0]["status"], "pass");
         assert!(first.get("type").is_none() && first.get("tool_use_id").is_none());
+    }
+
+    #[test]
+    fn a_download_read_before_any_report_is_recorded_first_and_a_later_one_is_not() {
+        let held = |first_at_ms: i64| HeldReading {
+            reading: tugcore::progress_line::read_progress(
+                b"\rw.bin:  40%|####      | 408M/1.02G [00:02<00:03, 200MB/s]",
+                true,
+            )
+            .expect("a tqdm line reads"),
+            first_at_ms,
+            at_ms: first_at_ms + 5,
+        };
+        let read = |call: &CallRuns, held: &HeldReading| -> serde_json::Value {
+            serde_json::from_slice(&call.settled_json(Some(held)).unwrap()).unwrap()
+        };
+        let mut call = CallRuns::default();
+        let alone = read(&call, &held(10));
+        assert_eq!(alone[0]["job_reading"]["percent"], 40.0);
+        assert_eq!(
+            (&alone[0]["first_at_ms"], &alone[0]["at_ms"]),
+            (&10.into(), &15.into())
+        );
+
+        call.fold(&report(None, "build", serde_json::json!([])), 20);
+        let both = read(&call, &held(10));
+        assert_eq!(both.as_array().unwrap().len(), 2);
+        assert!(both[0].get("job_reading").is_some());
+        let own = read(&call, &held(30));
+        assert_eq!(own.as_array().unwrap().len(), 1);
+        assert_eq!(own[0]["run_id"], "label:build");
+    }
+
+    #[test]
+    fn a_waits_limit_rides_its_body_and_outlives_a_report_without_it() {
+        let mut call = CallRuns::default();
+        let wait = |limit_ms: Option<u64>| Report {
+            label: Some("settle".into()),
+            unit: Some("probe".into()),
+            done: Some(1),
+            limit_ms,
+            ..Report::default()
+        };
+        call.fold(&wait(Some(20_000)), 1);
+        let run = call.fold(&wait(None), 2);
+        assert_eq!(run.body(true)["limit_ms"], 20_000);
+    }
+
+    fn level(name: &str, n: u64, total: u64, item: &str) -> Report {
+        Report {
+            label: Some("bench".into()),
+            text: item.into(),
+            unit: Some(LEVEL_UNIT.into()),
+            level: Some(LevelReport {
+                name: name.into(),
+                n,
+                total,
+                item: Some(item.into()),
+                ..LevelReport::default()
+            }),
+            ..Report::default()
+        }
+    }
+
+    fn levels_finished() -> Report {
+        Report {
+            label: Some("bench".into()),
+            text: "done".into(),
+            unit: Some(LEVEL_UNIT.into()),
+            finished: true,
+            ..Report::default()
+        }
+    }
+
+    #[test]
+    fn nested_counters_are_one_run_counted_by_the_outermost() {
+        let mut call = CallRuns::default();
+        call.fold(&level("movie", 1, 2, "h1"), 1);
+        call.fold(&level("run", 1, 3, "run 1"), 2);
+        let run = call.fold(&level("movie", 2, 2, "h2"), 3);
+        assert_eq!(
+            (run.done, run.total, run.failures),
+            (Some(1), Some(2), Some(0))
+        );
+        assert_eq!(
+            run.body(true)["levels"],
+            serde_json::json!([
+                {"name": "movie", "n": 2, "total": 2, "item": "h2", "pass": 0},
+                {"name": "run", "n": 0, "total": 3, "pass": 1},
+            ])
+        );
+        let run = call.fold(&levels_finished(), 4);
+        assert_eq!((run.done, run.finished), (Some(2), true));
+        assert_eq!(run.levels.counters.len(), 2);
+        assert_eq!(call.runs.len(), 1);
+    }
+
+    #[test]
+    fn a_failure_under_nested_counters_is_a_red_row_of_the_run() {
+        let mut call = CallRuns::default();
+        call.fold(&level("movie", 1, 2, "h1"), 1);
+        let mut failed = level("run", 2, 3, "run 2");
+        failed.level.as_mut().unwrap().failed = true;
+        let run = call.fold(&failed, 2);
+        assert_eq!(run.failures, Some(1));
+        assert_eq!(run.units.as_ref().unwrap()[0]["name"], "h1, run 2");
+    }
+
+    #[test]
+    fn a_late_counter_changes_nothing_its_run_says() {
+        let mut call = CallRuns::default();
+        let held = call.fold(&level("run", 3, 3, "run 3"), 1).clone();
+        let run = call.fold(&level("run", 2, 3, "run 2"), 2);
+        assert_eq!(run.text, "run 3");
+        assert_eq!((run.at_ms, &run.levels), (held.at_ms, &held.levels));
+    }
+
+    #[test]
+    fn counters_run_again_after_they_finished_are_a_run_beside_the_last() {
+        let mut call = CallRuns::default();
+        for _ in 0..3 {
+            call.fold(&level("run", 1, 2, "a"), 1);
+            call.fold(&level("run", 2, 2, "b"), 2);
+            call.fold(&levels_finished(), 3);
+        }
+        let ends: Vec<(&str, bool, Option<u64>)> = call
+            .runs
+            .iter()
+            .map(|r| (r.run_id.as_str(), r.finished, r.done))
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                ("label:bench", true, Some(2)),
+                ("label:bench#2", true, Some(2)),
+                ("label:bench#3", true, Some(2)),
+            ]
+        );
     }
 
     #[test]
@@ -827,7 +1054,7 @@ mod tests {
             1,
         );
         let kept: serde_json::Value =
-            serde_json::from_slice(&call.settled_json().unwrap()).unwrap();
+            serde_json::from_slice(&call.settled_json(None).unwrap()).unwrap();
         let row = &kept[0]["units"][0];
         assert!(row.get("message").is_none(), "the messages went");
         assert_eq!(
@@ -841,7 +1068,7 @@ mod tests {
             1,
         );
         assert_eq!(
-            huge.settled_json(),
+            huge.settled_json(None),
             None,
             "past the cap with no messages to drop"
         );

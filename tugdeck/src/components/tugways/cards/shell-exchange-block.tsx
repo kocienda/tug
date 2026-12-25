@@ -20,7 +20,9 @@
  * standard streaming signal) and there is no body: a live band under the
  * header reads how long the command has run and how long ago it last
  * printed, and carries the question asked of a command that has gone quiet
- * (`ShellLiveBand`). Once it settles the body mounts with the final output.
+ * (`ShellLiveBand`). Once it settles the band stays, saying how the command
+ * ran, and the body mounts under it with the final output, so the block is
+ * never shorter than it was while the command ran.
  * Add-to-context ([P08]) is the only path into Claude's context and appears
  * once settled.
  */
@@ -100,6 +102,10 @@ export function ShellExchangeBlock({
 }): React.ReactElement {
   const view = deriveShellExchangeView(message);
   const hasOutput = view.terminal.stdout.length > 0;
+  const ran =
+    view.durationLabel !== null && view.printedLabel !== null
+      ? { duration: view.durationLabel, printed: view.printedLabel }
+      : null;
 
   // The command sits in the header (parity with `BashToolBlock`) — mono, no
   // `$` sigil (the `Shell` row identity already frames it as a shell command).
@@ -183,11 +189,11 @@ export function ShellExchangeBlock({
       command={command}
       phase={phase}
       status={view.inFlight ? "streaming" : view.failed ? "error" : "ready"}
-      // What the command is doing while it runs, and the question asked of
-      // one that has gone quiet. A settled exchange has neither.
-      liveBand={
-        view.inFlight ? (
-          <ShellLiveBand exchangeId={message.exchangeId} startedAtMs={message.startedAtMs} />
+      // What the command is doing while it runs, the question asked of one
+      // that has gone quiet, and then how it ran.
+      progress={
+        view.inFlight || ran !== null ? (
+          <ShellLiveBand exchangeId={message.exchangeId} startedAtMs={message.startedAtMs} ran={ran} />
         ) : undefined
       }
       headerActions={headerActions}

@@ -47,6 +47,20 @@ export function toolResultSummaryRole(
   }
 }
 
+/**
+ * How many lines a call printed, as its header's summary; `undefined` when it
+ * printed nothing. A newline the text ends on closes its last line and begins
+ * no other, the same count the header keeps while the call runs.
+ */
+export function outputLineSummary(...texts: (string | undefined)[]): ToolResultSummary | undefined {
+  let count = 0;
+  for (const text of texts) {
+    if (text === undefined || text.length === 0) continue;
+    count += text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+  }
+  return count > 0 ? { kind: "count", count, noun: "line" } : undefined;
+}
+
 /** Clamp a count to a non-negative integer. */
 function clampCount(n: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;

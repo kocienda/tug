@@ -320,7 +320,7 @@ pub enum Commands {
     Folio(FolioCommands),
 
     /// Tell the block this command runs under how far it has got — the
-    /// report that draws the Bash block's report panel.
+    /// report that draws the Bash block's progress figure.
     ///
     /// Silent and always exits 0: a report that cannot be delivered changes
     /// nothing about the command reporting it, and with no calling session
@@ -375,7 +375,7 @@ pub enum ReportCommands {
         #[arg(long)]
         failures: Option<u64>,
         /// What the run counts — `file`, `test`, `phase`. A report that
-        /// names its unit is drawn as a report panel rather than one line.
+        /// names none is drawn as a count of plain items.
         #[arg(long)]
         unit: Option<String>,
         /// How many units run at once.
@@ -449,6 +449,52 @@ pub enum ReportCommands {
         #[arg(long = "needle")]
         needles: Vec<String>,
     },
+    /// One counter of a loop inside loops moves:
+    /// `level <label> <level> <n> <total> <name>`. Each loop posts its own
+    /// counter at the top of its body, and the block draws a track for each,
+    /// outermost first:
+    ///
+    ///     m=0; for movie in $movies; do m=$((m+1))
+    ///       tugtool report level bench movie $m 28 "$movie"
+    ///       for r in 1 2 3; do
+    ///         tugtool report level bench run $r 3
+    ///         ./measure "$movie" || tugtool report level bench run $r 3 --failed
+    ///       done
+    ///     done
+    ///     tugtool report level bench --finished
+    ///
+    /// The counters are ordered by which reported first. When one moves on,
+    /// those inside it start over, which draws as a new pass. Nothing is kept
+    /// between calls. Silent, and always exits 0.
+    #[command(verbatim_doc_comment)]
+    Level {
+        /// The run's short name (`bench`).
+        label: String,
+        /// What this counter counts, singular (`movie`).
+        #[arg(requires = "total", required_unless_present = "finished")]
+        level: Option<String>,
+        /// The one that begins now, counting from 1; 0 declares the counter
+        /// before its first.
+        n: Option<u64>,
+        /// How many there are.
+        total: Option<u64>,
+        /// What this one is called; `<level> <n>` when left off.
+        name: Option<String>,
+        /// This one failed: it and every counter around it are marked.
+        #[arg(long, requires = "level")]
+        failed: bool,
+        /// Why it failed, in a line.
+        #[arg(long, requires = "failed")]
+        title: Option<String>,
+        /// The whole run is over: the one each counter is on has landed. A
+        /// run that never says so is not drawn green.
+        #[arg(long)]
+        finished: bool,
+        /// Text the running command contains, for matching the report to it
+        /// when the session has several calls open.
+        #[arg(long = "needle")]
+        needles: Vec<String>,
+    },
     /// Wait on a condition nothing will announce: run `--until` through
     /// `sh -c` every `--every` seconds until it exits 0, posting each probe
     /// to the block — how long it has waited, and the probe's last line of
@@ -490,7 +536,7 @@ pub enum ReportCommands {
         needles: Vec<String>,
     },
     /// One item of a run moves: a loop over files, tests or targets draws
-    /// the block's report panel one line per item, and builds no JSON.
+    /// the block's progress figure one line per item, and builds no JSON.
     ///
     /// `plan` declares the items, so they draw as pending; `start` and
     /// `done` move one; `amend` adds to one that ran; `finish` closes the

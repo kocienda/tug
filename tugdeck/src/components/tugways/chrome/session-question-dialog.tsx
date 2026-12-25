@@ -270,6 +270,12 @@ export interface QuestionWizardProps {
    * `null` when it goes false.
    */
   isPending: boolean;
+  /**
+   * The question is over and nobody pressed anything here to end it. The
+   * wizard then stays drawn as it was, inert, because only the user's press
+   * makes the transcript shorter; its host says how the question ended.
+   */
+  closed?: boolean;
   /** The option round-trip, keyed by question text. */
   onSubmit: (answers: Record<string, string>) => void;
   /** `Chat about this` — the decline-and-reply path, with the reply verbatim. */
@@ -1228,6 +1234,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   onDecline,
   onCancel,
   holdsCard = true,
+  closed = false,
   className,
 }) => {
   // Held in refs so the callbacks below do not re-create on every host render
@@ -2116,7 +2123,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     );
   }, [askCancel, handleCancel]);
 
-  if (!isPending) return null;
+  if (!isPending && !closed) return null;
 
   const hasQuestions = questions.length > 0;
   const single = questions.length === 1 ? questions[0] : null;
@@ -2360,6 +2367,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         ref={setDialogRoot}
         className="session-question-dialog"
         data-slot="session-question-dialog"
+        inert={closed}
       >
     <div className={cn("session-question-dialog-frame", className)}>
       {/* No titled-card headline: the host BlockChrome header carries the
@@ -2559,6 +2567,7 @@ function useSessionQuestionHost(
     answers?: Record<string, string>;
     response?: string;
   }) => void,
+  onDismiss?: () => void,
 ): Omit<QuestionWizardProps, "className"> {
   const requestId = request.request_id;
   const onResolveRef = React.useRef(onResolve);
@@ -2608,7 +2617,10 @@ function useSessionQuestionHost(
   // does not wait on is only put away: the work beside it is not the user's
   // to lose over a question they would rather not answer.
   const holdsCard = questionHoldsTurn(request);
+  const onDismissRef = React.useRef(onDismiss);
+  onDismissRef.current = onDismiss;
   const onCancel = React.useCallback(() => {
+    onDismissRef.current?.();
     if (holdsCard) session.popInteractive();
     else if (stillPending()) session.respondQuestion(requestId, { dismissed: true });
   }, [session, requestId, holdsCard, stillPending]);
@@ -2631,6 +2643,10 @@ export interface SessionQuestionWizardProps {
     answers?: Record<string, string>;
     response?: string;
   }) => void;
+  /** Fired when the user cancels, just before the question is put away. */
+  onDismiss?: () => void;
+  /** See {@link QuestionWizardProps.closed}. */
+  closed?: boolean;
   className?: string;
 }
 
@@ -2645,10 +2661,12 @@ export const SessionQuestionWizard: React.FC<SessionQuestionWizardProps> = ({
   session,
   request,
   onResolve,
+  onDismiss,
+  closed,
   className,
 }) => {
-  const host = useSessionQuestionHost(session, request, onResolve);
-  return <QuestionWizard {...host} className={className} />;
+  const host = useSessionQuestionHost(session, request, onResolve, onDismiss);
+  return <QuestionWizard {...host} closed={closed} className={className} />;
 };
 
 /**

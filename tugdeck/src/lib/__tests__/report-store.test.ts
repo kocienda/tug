@@ -6,38 +6,17 @@ import {
   ReportStore,
   REPORT_CAP,
   engineLiveness,
-  formatReportLine,
   liveElapsedMs,
   narrowRunUnits,
 } from "../report-store";
 
 describe("ReportStore — a running command's reports", () => {
-  test("the line joins label, count, failures and text", () => {
-    expect(
-      formatReportLine({
-        toolUseId: "t",
-        runs: [],
-        label: "app-test",
-        done: 7,
-        total: 20,
-        failures: 1,
-        text: "at0603 PASS (14/14) 38s",
-      }),
-    ).toBe("app-test · 7/20 · 1 fail · at0603 PASS (14/14) 38s");
-    expect(
-      formatReportLine({ toolUseId: "t", runs: [], label: "rust", text: "compiling tugcast" }),
-    ).toBe("rust · compiling tugcast");
-    expect(
-      formatReportLine({ toolUseId: "t", runs: [], label: "rust", done: 3, failures: 0, text: "x" }),
-    ).toBe("rust · 3 · x");
-  });
-
   test("a report with no call lands in the card slot", () => {
     const store = new ReportStore();
     let heard = 0;
     store.subscribe(null, () => heard++);
     store.applyReport({ tool_use_id: null, label: "rust", text: "linking" }, 1000);
-    expect(store.get(null)?.text).toBe("linking");
+    expect(store.get(null)?.runs[0]?.text).toBe("linking");
     expect(store.get(null)?.reportAtMs).toBe(1000);
     expect(heard).toBe(1);
   });
@@ -58,8 +37,8 @@ describe("ReportStore — a running command's reports", () => {
     store.applyReport({ tool_use_id: "t", label: "rust", text: "a", done: 1, total: 9 }, 2000);
     store.applyReport({ tool_use_id: "t", label: "rust", text: "b" }, 3000);
     const p = store.get("t");
-    expect(p?.text).toBe("b");
-    expect(p?.done).toBeUndefined();
+    expect(p?.runs[0]?.text).toBe("b");
+    expect(p?.runs[0]?.done).toBeUndefined();
     expect(p?.engineElapsedMs).toBe(5000);
   });
 
@@ -71,7 +50,7 @@ describe("ReportStore — a running command's reports", () => {
 
     store.close("bg");
     store.applyReport({ tool_use_id: "bg", text: "still going" }, 1000, (id) => id === "bg");
-    expect(store.get("bg")?.text).toBe("still going");
+    expect(store.get("bg")?.runs[0]?.text).toBe("still going");
   });
 });
 
@@ -132,14 +111,24 @@ describe("ReportStore — the engine heartbeat", () => {
     expect(store.get("t")).toBeNull();
   });
 
-  test("clear forgets every running call and tells its subscribers", () => {
+  test("a dropped connection leaves a running call's report, and a later one goes on from it", () => {
     const store = new ReportStore();
-    store.applyHeartbeat("t", 1, 1000);
-    let heard = 0;
-    store.subscribe("t", () => heard++);
-    store.clear();
-    expect(store.get("t")).toBeNull();
-    expect(heard).toBe(1);
+    store.applyReport({ tool_use_id: "t", text: "3 of 9", done: 3, total: 9, run_id: "r", seq: 3 }, 1000);
+    const held = store.get("t");
+    store.transportClosed();
+    expect(store.get("t")).toBe(held);
+    store.applyReport({ tool_use_id: "t", text: "old", done: 2, total: 9, run_id: "r", seq: 2 }, 2000);
+    expect(store.get("t")).toBe(held);
+    store.applyReport({ tool_use_id: "t", text: "8 of 9", done: 8, total: 9, run_id: "r", seq: 8 }, 3000);
+    expect(store.get("t")?.runs[0]?.done).toBe(8);
+  });
+
+  test("a job goes on from the runs its launch settled with", () => {
+    const store = new ReportStore();
+    store.applyReport({ tool_use_id: "bg", text: "first", run_id: "a" }, 1000);
+    store.close("bg");
+    store.applyReport({ tool_use_id: "bg", text: "second", run_id: "b" }, 2000, () => true);
+    expect(store.get("bg")?.runs.map((r) => r.text)).toEqual(["first", "second"]);
   });
 
   test("the least recently updated call is evicted past the cap", () => {
@@ -147,6 +136,14 @@ describe("ReportStore — the engine heartbeat", () => {
     for (let i = 0; i <= REPORT_CAP; i++) store.applyHeartbeat(`t${i}`, 1, i);
     expect(store.get("t0")).toBeNull();
     expect(store.get(`t${REPORT_CAP}`)).not.toBeNull();
+  });
+
+  test("an evicted call that reported keeps its runs as they stood", () => {
+    const store = new ReportStore();
+    store.applyReport({ tool_use_id: "lost", text: "no result ever came" }, 0);
+    for (let i = 0; i < REPORT_CAP; i++) store.applyHeartbeat(`t${i}`, 1, i);
+    expect(store.get("lost")).toBeNull();
+    expect(store.getSettled("lost")?.runs[0]?.text).toBe("no result ever came");
   });
 });
 
@@ -164,8 +161,8 @@ describe("ReportStore — a run that names its unit", () => {
       1000,
     );
     const p = store.get("t")!;
-    expect(p.unit).toBe("file");
     const run = p.runs[0]!;
+    expect(run.unit).toBe("file");
     expect(run.jobs).toBe(4);
     expect(run.units?.map((u) => [u.name, u.status])).toEqual([
       ["at0310", "pass"],
@@ -204,26 +201,26 @@ describe("ReportStore — a run that names its unit", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "a landed", done: 1, total: 2, unit: "file", units: ROWS, run_id: "r", seq: 2 }, 1000);
     const held = store.get("t");
-    // A frame tugcast published earlier arrives late: its run and the line stay.
+    // A frame tugcast published earlier arrives late: its run stays.
     store.applyReport({ tool_use_id: "t", text: "starting", done: 0, total: 2, unit: "file", units: [], run_id: "r", seq: 1 }, 2000);
     store.applyReport({ tool_use_id: "t", text: "again", done: 0, total: 2, unit: "file", units: [], run_id: "r", seq: 2 }, 2500);
     expect(store.get("t")).toBe(held);
-    expect(store.get("t")?.text).toBe("a landed");
+    expect(store.get("t")?.runs[0]?.text).toBe("a landed");
     // A later one is applied.
     store.applyReport({ tool_use_id: "t", text: "b landed", done: 2, total: 2, unit: "file", units: ROWS, run_id: "r", seq: 3 }, 3000);
     expect(store.get("t")?.runs[0]?.seq).toBe(3);
-    expect(store.get("t")?.text).toBe("b landed");
+    expect(store.get("t")?.runs[0]?.text).toBe("b landed");
   });
 
   test("a frame with no sequence is applied", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "one", unit: "file", units: ROWS, run_id: "r", seq: 5 }, 1000);
     store.applyReport({ tool_use_id: "t", text: "two", unit: "file", units: ROWS, run_id: "r" }, 2000);
-    expect(store.get("t")?.text).toBe("two");
+    expect(store.get("t")?.runs[0]?.text).toBe("two");
     expect(store.get("t")?.runs[0]?.seq).toBeUndefined();
     // And a run that holds no sequence takes the next numbered frame.
     store.applyReport({ tool_use_id: "t", text: "three", unit: "file", units: ROWS, run_id: "r", seq: 1 }, 3000);
-    expect(store.get("t")?.text).toBe("three");
+    expect(store.get("t")?.runs[0]?.text).toBe("three");
   });
 
   test("a frame with no run id is keyed by its label", () => {
@@ -318,7 +315,7 @@ describe("ReportStore — a run that names its unit", () => {
     ).toEqual([{ name: "b", status: "stalled", index: 1 }]);
   });
 
-  test("closing settles a call any of whose runs named a unit, and a call with none does not", () => {
+  test("closing settles a call that reported, with a unit or without, and one that only ran does not", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "x", unit: "file", units: ROWS }, 1000);
     store.applyReport({ tool_use_id: "t", label: "tail", text: "a line" }, 1500);
@@ -327,10 +324,13 @@ describe("ReportStore — a run that names its unit", () => {
     store.subscribe("t", () => heard++);
     store.close("t");
     store.close("u");
+    store.applyHeartbeat("quiet", 40, 1000);
+    store.close("quiet");
     expect(store.get("t")).toBeNull();
     expect(store.getSettled("t")?.runs[0]?.units?.length).toBe(3);
     expect(store.getSettled("t")?.runs.length).toBe(2);
-    expect(store.getSettled("u")).toBeNull();
+    expect(store.getSettled("u")?.runs[0]?.text).toBe("y");
+    expect(store.getSettled("quiet")).toBeNull();
     expect(heard, "the block hears the close, and reads the settled run on it").toBe(1);
   });
 
@@ -338,8 +338,8 @@ describe("ReportStore — a run that names its unit", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "x", unit: "test", units: [] }, 1);
     store.close("t");
-    store.clear();
-    expect(store.getSettled("t")?.unit).toBe("test");
+    store.transportClosed();
+    expect(store.getSettled("t")?.runs[0]?.unit).toBe("test");
   });
 
   test("a restored call's runs are its settled entry, even though the call is closed", () => {
@@ -363,12 +363,13 @@ describe("ReportStore — a run that names its unit", () => {
     expect(settled.runs[1]?.firstAtMs).toBe(200);
     expect(settled.runs[1]?.reportAtMs).toBe(800);
     expect(settled.runs[0]?.units?.[0]?.status).toBe("pass");
-    expect(settled.text).toBe("748 pass");
+    expect(settled.runs[1]?.text).toBe("748 pass");
     expect(store.get("t")).toBeNull();
     expect(heard, "the block hears the restore").toBe(1);
-    // A call whose recorded runs named no unit restores nothing.
     store.restoreSettled("u", [{ run_id: "l", text: "a line" }], 5_000);
-    expect(store.getSettled("u")).toBeNull();
+    expect(store.getSettled("u")?.runs[0]?.text, "a run needs no unit to be restored").toBe("a line");
+    store.restoreSettled("none", [], 5_000);
+    expect(store.getSettled("none")).toBeNull();
   });
 
   test("a restore does not replace a settled entry the page already holds", () => {
@@ -378,7 +379,46 @@ describe("ReportStore — a run that names its unit", () => {
     const live = store.getSettled("t");
     store.restoreSettled("t", [{ run_id: "r", text: "recorded", unit: "file", units: [] }], 2000);
     expect(store.getSettled("t")).toBe(live);
-    expect(store.getSettled("t")?.text).toBe("live");
+    expect(store.getSettled("t")?.runs[0]?.text).toBe("live");
+  });
+});
+
+describe("ReportStore — nested counters", () => {
+  const body = {
+    run_id: "label:bench",
+    label: "bench",
+    text: "run 1",
+    unit: "level",
+    seq: 4,
+    levels: [
+      { name: "movie", n: 2, total: 3, item: "h2", pass: 0, failed: [1] },
+      { name: "run", n: 0, total: 3, pass: 1 },
+      { name: "half", n: 1 },
+    ],
+  };
+  const held = [
+    { name: "movie", n: 2, total: 3, item: "h2", pass: 0, failed: [1] },
+    { name: "run", n: 0, total: 3, pass: 1, failed: [] },
+  ];
+
+  test("a live frame and a recorded run read the same, less what is no counter", () => {
+    const live = new ReportStore();
+    live.applyReport({ ...body, tool_use_id: "t" }, 1);
+    expect(live.get("t")?.runs[0]?.levels).toEqual(held);
+    const replayed = new ReportStore();
+    replayed.restoreSettled("t", [body], 1);
+    expect(replayed.getSettled("t")?.runs[0]?.levels).toEqual(held);
+  });
+});
+
+describe("ReportStore — a record newer than the page", () => {
+  test("a call that went on while the page was cut off takes its recorded end", () => {
+    const store = new ReportStore();
+    store.applyReport({ tool_use_id: "t", text: "3", done: 3, total: 9, run_id: "r", seq: 3 }, 1000);
+    store.transportClosed();
+    store.close("t");
+    store.restoreSettled("t", [{ run_id: "r", text: "9", done: 9, total: 9, finished: true, seq: 9, at_ms: 900 }], 2000);
+    expect(store.getSettled("t")?.runs[0]).toMatchObject({ done: 9, finished: true });
   });
 });
 
@@ -390,8 +430,24 @@ describe("ReportStore — a running call's streamed output", () => {
     expect(store.getOutput("t")).toBeNull();
     store.applyOutput("t", "one\n");
     store.applyOutput("t", "two\n");
-    expect(store.getOutput("t")).toEqual({ text: "one\ntwo\n", total: 8 });
+    expect(store.getOutput("t")).toEqual({ text: "one\ntwo\n", total: 8, lines: 2 });
     expect(heard).toBe(2);
+  });
+
+  test("counts a line once, however its text is cut into pieces", () => {
+    const store = new ReportStore();
+    const counts = ["on", "e", "\n", "two\nth", "ree", "\n", "\n"].map((piece) => {
+      store.applyOutput("t", piece);
+      return store.getOutput("t")!.lines;
+    });
+    expect(counts).toEqual([1, 1, 1, 3, 3, 3, 4]);
+  });
+
+  test("goes on counting the lines it no longer holds", () => {
+    const store = new ReportStore();
+    store.applyOutput("t", "x\n".repeat(LIVE_OUTPUT_CAP));
+    store.applyOutput("t", "last\n");
+    expect(store.getOutput("t")!.lines).toBe(LIVE_OUTPUT_CAP + 1);
   });
 
   test("the call's result drops it, and output that arrives after is ignored", () => {
@@ -417,10 +473,23 @@ describe("ReportStore — a running call's streamed output", () => {
     expect(text.endsWith("atail")).toBe(true);
   });
 
-  test("a reset drops every call's output", () => {
+  test("a dropped connection keeps the output, and the turn's snapshot takes its place", () => {
     const store = new ReportStore();
     store.applyOutput("t", "one\n");
-    store.clear();
-    expect(store.getOutput("t")).toBeNull();
+    store.transportClosed();
+    expect(store.getOutput("t")?.text).toBe("one\n");
+    store.applyOutput("t", "one\ntwo\n");
+    expect(store.getOutput("t")).toEqual({ text: "one\ntwo\n", total: 8, lines: 2 });
+    store.applyOutput("t", "three\n");
+    expect(store.getOutput("t")).toEqual({ text: "one\ntwo\nthree\n", total: 14, lines: 3 });
+  });
+
+  test("a snapshot that holds less than was printed does not take the counts back", () => {
+    const store = new ReportStore();
+    store.applyOutput("t", "x\n".repeat(LIVE_OUTPUT_CAP));
+    store.transportClosed();
+    store.applyOutput("t", "x\nx\n");
+    expect(store.getOutput("t")!.lines).toBe(LIVE_OUTPUT_CAP);
+    expect(store.getOutput("t")!.total).toBe(2 * LIVE_OUTPUT_CAP);
   });
 });

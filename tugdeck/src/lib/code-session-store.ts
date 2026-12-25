@@ -720,7 +720,7 @@ export class CodeSessionStore extends Subscribable {
     this._lifecycleUnsubs.push(
       this.lifecycle.observeConnectionDidClose(() => {
         if (this._disposed) return;
-        this.reports.clear();
+        this.reports.transportClosed();
         this.dispatch({ type: "transport_close" });
       }),
     );
@@ -2527,7 +2527,7 @@ export class CodeSessionStore extends Subscribable {
         return;
       case "job-progress": {
         const reading = narrowJobProgressReading(op.reading);
-        if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading);
+        if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading, op.nowMs, op.runningJob);
         return;
       }
       case "output":
@@ -2535,9 +2535,6 @@ export class CodeSessionStore extends Subscribable {
         return;
       case "close":
         this.reports.close(op.toolUseId);
-        return;
-      case "clear":
-        this.reports.clear();
         return;
     }
   }

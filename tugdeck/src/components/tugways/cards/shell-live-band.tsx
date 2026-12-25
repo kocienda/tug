@@ -1,18 +1,22 @@
 /**
- * `ShellLiveBand` — what a running `$`-route command's block says while it
- * runs: how long it has run and how long ago it last printed, and, once the
- * shell has asked about it, the question with its two answers.
+ * `ShellLiveBand` — what a `$`-route command's block says about its run: how
+ * long it has run and how long ago it last printed, and, once the shell has
+ * asked about it, the question with its two answers.
  *
- * It is the `liveBand` of the exchange's `BlockChrome`, so it shows whether
- * the block is collapsed or open. The reading is a notice band in the
- * `progress` tone, the same line a running Bash block narrates itself on.
+ * It is the `progress` of the exchange's `BlockChrome`, so it shows whether
+ * the block is collapsed or open, and it stays when the command ends, at the
+ * height it ran at: the reading then says how long the command ran and how
+ * much it printed. The reading is a notice band, in the `progress` tone while
+ * the command runs.
  * The question is a second row under it: "No output for 2 minutes. This
  * command might be stuck." with **Terminate** and **Keep Waiting**. Neither
  * button is pressed for the user: an unanswered question leaves the command
- * running, and the next output takes the question down.
+ * running. Only a press takes the row away. When the command prints or ends by
+ * itself the row says that instead, and its buttons go.
  *
  * The shell session arrives by `RunOfferShellContext`, the door a runnable
- * offer's frame takes it through. Outside a provider nothing renders.
+ * offer's frame takes it through. Outside a provider, as on a shared page,
+ * nothing is running and only an ended command's reading is drawn.
  *
  * Laws:
  *  - [L02] whether a question stands enters React through
@@ -35,7 +39,9 @@ import {
   QUIET_KEEP_LABEL,
   QUIET_TERMINATE_LABEL,
   quietQuestion,
+  quietWords,
   setLivenessReading,
+  setRanReading,
 } from "@/lib/run-liveness";
 import type { RunQuiet } from "@/lib/run-offer-store";
 import type { ShellSessionStore } from "@/lib/shell-session-store";
@@ -47,31 +53,41 @@ export interface ShellLiveBandProps {
   exchangeId: string;
   /** When it started, for a reading taken before the store has one. */
   startedAtMs: number;
+  /** How it ran, once it has ended: `1.2s`, and `3 lines`. */
+  ran: { duration: string; printed: string } | null;
 }
 
 export const ShellLiveBand: React.FC<ShellLiveBandProps> = (props) => {
   const shell = React.useContext(RunOfferShellContext);
-  if (shell === null) return null;
+  if (shell === null && props.ran === null) return null;
   return <LiveBand shell={shell} {...props} />;
 };
 
-const LiveBand: React.FC<ShellLiveBandProps & { shell: ShellSessionStore }> = ({
+const noSubscription = (): (() => void) => () => {};
+
+const LiveBand: React.FC<ShellLiveBandProps & { shell: ShellSessionStore | null }> = ({
   shell,
   exchangeId,
   startedAtMs,
+  ran,
 }) => {
   const quiet = useSyncExternalStore(
-    shell.liveness.subscribe,
-    (): RunQuiet | null => {
-      const live = shell.liveness.get();
-      return live !== null && live.exchangeId === exchangeId ? live.quiet : null;
-    },
+    shell?.liveness.subscribe ?? noSubscription,
+    (): RunQuiet | null => shell?.liveness.quietOf(exchangeId) ?? null,
   );
+  const ended = ran !== null;
+  const duration = ran?.duration ?? "";
+  const printed = ran?.printed ?? "";
 
   const clockRef = React.useRef<HTMLSpanElement | null>(null);
   React.useLayoutEffect(() => {
     const reading = clockRef.current;
     if (reading === null) return;
+    if (ended) {
+      setRanReading(reading, duration, printed);
+      return;
+    }
+    if (shell === null) return;
     const point = (): void => {
       const live = shell.liveness.get();
       const mine = live !== null && live.exchangeId === exchangeId ? live : null;
@@ -90,12 +106,12 @@ const LiveBand: React.FC<ShellLiveBandProps & { shell: ShellSessionStore }> = ({
       release();
       clock.stop();
     };
-  }, [shell, exchangeId, startedAtMs]);
+  }, [shell, exchangeId, startedAtMs, ended, duration, printed]);
 
   return (
     <div data-slot="shell-live-band" className="shell-live-band">
       <BlockNoticeBand
-        tone="progress"
+        tone={ended ? "info" : "progress"}
         maxLines={1}
         text={<span ref={clockRef} className="shell-live-clock" />}
       />
@@ -103,26 +119,32 @@ const LiveBand: React.FC<ShellLiveBandProps & { shell: ShellSessionStore }> = ({
         <div
           data-slot="shell-quiet-band"
           className="shell-quiet-band"
+          data-over={quiet.over !== undefined ? "" : undefined}
           role="group"
           aria-label="This command has gone quiet"
         >
-          <span className="shell-quiet-text">{quietQuestion(quiet.quietMs)}</span>
-          <TugPushButton
-            data-slot="shell-quiet-terminate"
-            emphasis="outlined"
-            size="xs"
-            onClick={() => shell.kill()}
-          >
-            {QUIET_TERMINATE_LABEL}
-          </TugPushButton>
-          <TugPushButton
-            data-slot="shell-quiet-keep"
-            emphasis="outlined"
-            size="xs"
-            onClick={() => shell.keepWaiting()}
-          >
-            {QUIET_KEEP_LABEL}
-          </TugPushButton>
+          {/* The question holds the row's size under whatever it says next. */}
+          <span className="shell-quiet-text" data-question={quietQuestion(quiet.quietMs)}>
+            <span className="shell-quiet-words">{quietWords(quiet)}</span>
+          </span>
+          <span className="shell-quiet-actions">
+            <TugPushButton
+              data-slot="shell-quiet-terminate"
+              emphasis="outlined"
+              size="xs"
+              onClick={() => shell?.kill()}
+            >
+              {QUIET_TERMINATE_LABEL}
+            </TugPushButton>
+            <TugPushButton
+              data-slot="shell-quiet-keep"
+              emphasis="outlined"
+              size="xs"
+              onClick={() => shell?.keepWaiting()}
+            >
+              {QUIET_KEEP_LABEL}
+            </TugPushButton>
+          </span>
         </div>
       ) : null}
     </div>

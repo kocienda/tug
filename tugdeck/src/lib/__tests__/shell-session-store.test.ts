@@ -409,15 +409,18 @@ describe("ShellSessionStore — a runnable offer's exchange", () => {
     expect(sentOf("keep_waiting").length).toBe(0);
   });
 
-  test("the next output takes the question down and stamps the run", () => {
+  test("the next output marks the question over and stamps the run", () => {
     const { store, feed } = setup();
     store.exec("make check", { origin: "offer", offerKey: KEY });
     const id = sentExchangeId();
     expect(store.liveness.get()?.lastOutputAtMs).toBeNull();
     quiet(feed, id);
     output(feed, id, "In Progress\n");
-    expect(store.offers.get(KEY)?.quiet).toBeNull();
-    expect(store.liveness.get()?.quiet).toBeNull();
+    expect(store.offers.get(KEY)?.quiet?.over?.by).toBe("output");
+    expect(store.liveness.get()?.quiet?.over?.by).toBe("output");
+    // Nothing is asking any more, so there is nothing to answer.
+    store.keepWaiting();
+    expect(sentOf("keep_waiting").length).toBe(0);
     expect(typeof store.offers.get(KEY)?.lastOutputAtMs).toBe("number");
     expect(store.liveness.get()?.lastOutputAtMs).toBe(store.offers.get(KEY)!.lastOutputAtMs);
   });
@@ -442,7 +445,7 @@ describe("ShellSessionStore — a runnable offer's exchange", () => {
     expect(sentOf("keep_waiting").length).toBe(1);
   });
 
-  test("the settle takes the question and the liveness reading down", () => {
+  test("stopping the command takes the question and the liveness reading down", () => {
     const { store, feed } = setup();
     store.exec("make check", { origin: "offer", offerKey: KEY });
     const id = sentExchangeId();
@@ -450,6 +453,18 @@ describe("ShellSessionStore — a runnable offer's exchange", () => {
     settle(feed, id, { exit_code: null, stopped_by: "kill" });
     expect(store.offers.get(KEY)?.quiet).toBeNull();
     expect(store.liveness.get()).toBeNull();
+    expect(store.liveness.quietOf(id)).toBeNull();
+  });
+
+  test("a `$` command that ends by itself keeps what was asked about it", () => {
+    const { store, feed } = setup();
+    store.exec("sleep 500");
+    const id = sentExchangeId();
+    quiet(feed, id);
+    settle(feed, id);
+    expect(store.liveness.get()).toBeNull();
+    expect(store.liveness.quietOf(id)?.over?.by).toBe("end");
+    expect(store.liveness.quietOf("sh-stray")).toBeNull();
   });
 
   test("a `$` command's liveness is read the same way, with no offer", () => {

@@ -50,6 +50,8 @@ function subscribeTick(listener: () => void): () => void {
   };
 }
 
+const subscribeNothing = (): (() => void) => () => {};
+
 function getTick(): number {
   return tickValue;
 }
@@ -59,11 +61,14 @@ function getTick(): number {
  * live clock subscribe; the underlying interval starts on first
  * subscription and stops when nothing subscribes.
  *
+ * `active` false subscribes to nothing, for a surface that outlives what it
+ * was timing.
+ *
  * Exported for the Jobs popover's per-row elapsed readout — the leaf
  * `JobElapsedValue` component mounts only while the popover is open,
  * so an idle session with running jobs pays no tick until the user
  * actually looks.
  */
-export function useLiveTick(): number {
-  return useSyncExternalStore(subscribeTick, getTick, getTick);
+export function useLiveTick(active = true): number {
+  return useSyncExternalStore(active ? subscribeTick : subscribeNothing, getTick, getTick);
 }

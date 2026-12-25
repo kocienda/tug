@@ -2209,10 +2209,10 @@ impl SessionLedger {
             END;
 
             -- A Bash call's report runs as they ended: the JSON array of
-            -- run bodies the block's panels draw from, recorded when the
+            -- run bodies the block's figures draw from, recorded when the
             -- call's run closes and given back on replay after the line
             -- that carried its `tool_result`, so a reloaded card draws the
-            -- finished panel it drew live. Keyed by the globally unique
+            -- figures it drew live. Keyed by the globally unique
             -- `tool_use_id`, so a replay across a rotated line's segments
             -- finds every call's runs. Like `turn_telemetry`, it lives as
             -- long as its session and goes with it; nothing else evicts it.

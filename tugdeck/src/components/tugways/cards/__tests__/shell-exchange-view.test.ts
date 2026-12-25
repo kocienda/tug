@@ -75,6 +75,15 @@ describe("deriveShellExchangeView", () => {
     expect(v.failed).toBe(true);
   });
 
+  test("a settled command says how much it printed; one that never ran says nothing", () => {
+    const printed = (over: Partial<ShellExchangeMessage>) => deriveShellExchangeView(msg(over)).printedLabel;
+    expect(printed({ settledAtMs: null })).toBeNull();
+    expect(printed({ output: "a\nb\n", exitCode: 0, settledAtMs: 1012 })).toBe("2 lines");
+    expect(printed({ output: "", exitCode: 0, settledAtMs: 1012 })).toBe("no output");
+    // Answered with a notice in the instant it started.
+    expect(printed({ output: "Use a terminal.", exitCode: 1, settledAtMs: 1000 })).toBeNull();
+  });
+
   test("killed / timed-out: null exit code settles to `killed`, failed", () => {
     const v = deriveShellExchangeView(msg({ exitCode: null, settledAtMs: 5000, startedAtMs: 1000 }));
     expect(v.inFlight).toBe(false);

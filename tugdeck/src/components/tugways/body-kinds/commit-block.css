@@ -50,21 +50,23 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* ---- Header line: summary message + badge chips ---------------------- *
- * Lives in the tool-call header's detail column (`flex: 1 1 auto`), so
- * the summary takes the slack and ellipsizes to one line while the
- * branch / hash chips stay pinned at the right of that column, just left
- * of the chrome's copy + chevron. */
+/* ---- Receipt line: summary message + badge chips --------------------- *
+ * The block's foot, on the strip surface its header and notices ride. The
+ * summary takes the slack and ellipsizes to one line while the branch / hash
+ * chips stay pinned at the right. */
 
-.tugx-commit-header {
-  flex: 1 1 auto;
-  min-width: 0;
+.tugx-commit-line {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
+  padding: var(--tug-space-xs) var(--tugx-block-receipt-inset-inline);
+  border-top: 1px solid var(--tugx-block-strip-border);
+  background: var(--tugx-block-strip-bg);
+  font-family: var(--tugx-block-strip-font);
+  font-size: var(--tugx-block-strip-size);
 }
 
-.tugx-commit-header-summary {
+.tugx-commit-line-summary {
   flex: 1 1 auto;
   min-width: 0;
   font-weight: var(--tug-font-weight-medium);
@@ -79,10 +81,9 @@
   display: flex;
   align-items: center;
   gap: var(--tug-space-xs);
-  /* The chips sit in the header's muted detail column, but they're
-     `inherit`-role badges that take `currentColor`. Pin them to the
-     normal block text color so the branch / hash read at the same
-     weight as the summary badges (`2 lines`, `+N −M`), not drained. */
+  /* `inherit`-role badges take `currentColor`. Pin them to the normal block
+     text color so the branch / hash read at the same weight as the header's
+     summary badges (`2 lines`, `+N −M`), not drained. */
   color: var(--tugx-block-text-color);
 }
 

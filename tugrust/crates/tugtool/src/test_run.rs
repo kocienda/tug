@@ -352,6 +352,8 @@ fn report_of(
         nests: false,
         finished,
         run_id: None,
+        limit_ms: None,
+        level: None,
     }
 }
 

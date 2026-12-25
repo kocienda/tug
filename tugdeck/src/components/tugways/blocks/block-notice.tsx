@@ -14,8 +14,7 @@
  * (`error`/`warning`/`info`/`success`/`progress`), so any tool can surface a
  * warning, an info note, or a running command's live progress through the
  * same facility. `progress` leads with a spinner in the header's running-dot
- * role; a caller that knows `done / total` overrides it with a filled ring
- * (`BashLiveBand`). The text stays neutral and the band
+ * role, which a caller's own `icon` overrides. The text stays neutral and the band
  * rides the same quiet strip surface as the header/footer — only the icon
  * carries the tone color, matching the chrome's "the lifecycle dot carries
  * status, no heavy color band" philosophy. The text clamps at `maxLines`

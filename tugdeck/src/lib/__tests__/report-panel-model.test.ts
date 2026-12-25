@@ -6,7 +6,6 @@ import {
   FAILURE_PREVIEW_LINES,
   failurePreview,
   formatSecs,
-  laneSlots,
   nextActFor,
   projectionText,
   reportPanelModel,
@@ -344,6 +343,18 @@ describe("reportPanelModel", () => {
     expect(m.counts.unreported).toBe(0);
   });
 
+  test("a phase that never began is not landed by the call's end, so the run is not green", () => {
+    const build: Run = {
+      runId: "r",
+      label: "build-app",
+      done: 1,
+      total: 2,
+      unit: "phase",
+      units: [file("compile", 0, { status: "pass" }), file("sign", 1, {})],
+    };
+    expect(reportPanelModel(build, "finished", NOW).verdict).toBe("incomplete");
+  });
+
   test("the verdict sentence names the unit and what went wrong", () => {
     const finished: Run = {
       ...MID_RUN,
@@ -447,6 +458,7 @@ describe("reportPanelModel", () => {
   test("words and times read as a person would say them", () => {
     expect(unitWord("file", 1)).toBe("file");
     expect(unitWord("phase", 4)).toBe("phases");
+    expect(["pass", "try", "patch", "day"].map((u) => unitWord(u, 2))).toEqual(["passes", "tries", "patches", "days"]);
     expect(formatSecs(5)).toBe("5s");
     expect(formatSecs(250)).toBe("4m 10s");
     expect(formatSecs(16.5)).toBe("17s");
@@ -656,31 +668,6 @@ describe("reportPanels", () => {
   test("a run whose parent is not in the list is a panel of its own", () => {
     const orphan: Run = { ...MID_RUN, runId: "o", under: { runId: "gone", slot: 0 } };
     expect(reportPanels(entry([orphan]), "running", NOW).map((m) => m.runId)).toEqual(["o"]);
-  });
-});
-
-describe("laneSlots", () => {
-  test("a row is never emptied: a landed unit stays until another takes its row", () => {
-    let slots = laneSlots([], ["a"]);
-    expect(slots).toEqual(["a"]);
-    // Between units nothing runs, and the row still shows the last one.
-    slots = laneSlots(slots, []);
-    expect(slots).toEqual(["a"]);
-    slots = laneSlots(slots, ["b"]);
-    expect(slots).toEqual(["b"]);
-  });
-
-  test("a running unit keeps its row, and rows grow only to the most at once", () => {
-    let slots = laneSlots([], ["a", "b"]);
-    expect(slots).toEqual(["a", "b"]);
-    // `a` lands and `c` starts: `c` takes `a`'s row, `b` does not move.
-    slots = laneSlots(slots, ["b", "c"]);
-    expect(slots).toEqual(["c", "b"]);
-    // The tail of the run: one unit left, and both rows stand.
-    slots = laneSlots(slots, ["b"]);
-    expect(slots).toEqual(["c", "b"]);
-    slots = laneSlots(slots, ["b", "d", "e"]);
-    expect(slots).toEqual(["d", "b", "e"]);
   });
 });
 

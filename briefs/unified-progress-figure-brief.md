@@ -82,8 +82,11 @@ A count is written in words, "12 of 28 files", and never as monospace `N/M`. Blu
 
 ## Open Questions {#open-questions}
 
-- **Where does the "might be stuck" question go?** It is taken down by the next output, which is a shrink nobody pressed. It could hold its row and change to words saying output resumed, or stand outside the transcript. Seeing both on a real quiet command would settle it.
-- **What is the right rule for the answered question form and the queued message?** Both follow something the user did, but the form's reserved height can be released later, at the turn's end. Measuring each comes first; the form should finish shrinking on the press that answers it.
+Both are settled, from heights measured in Tug.app in a 620 px card.
+
+- **Where does the "might be stuck" question go?** It holds its row. When the command prints or ends by itself the row says so and its buttons go; only Terminate or Keep Waiting takes it away. The user's own command keeps its reading too, which then says how long it ran and how much it printed: the block used to lose 62 px when output resumed.
+- **What is the right rule for the answered question form and the queued message?** The form gives way to its record on the press that answers it, and no height is reserved: 303 px of blank space used to be held until the turn ended. A question that ends with no press keeps its form, unusable, with the record under it. The queued message already takes its seat in the frame it leaves the foot, so nothing about it changed.
+- **A commit's header**, found later: it lost 38 px when a command of several lines became a one-line receipt. The header keeps the command, and the receipt line is added at the block's foot.
 
 ---
 

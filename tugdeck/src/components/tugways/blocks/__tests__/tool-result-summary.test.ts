@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { formatCount, formatToolResultSummary } from "../tool-result-summary";
+import { formatCount, formatToolResultSummary, outputLineSummary } from "../tool-result-summary";
 
 describe("formatToolResultSummary", () => {
   test("count pluralizes and thousands-groups", () => {
@@ -30,6 +30,24 @@ describe("formatToolResultSummary", () => {
   test("text passes through", () => {
     expect(formatToolResultSummary({ kind: "text", text: "committed" })).toBe("committed");
     expect(formatToolResultSummary({ kind: "text", text: "2.3 KB" })).toBe("2.3 KB");
+  });
+});
+
+describe("outputLineSummary", () => {
+  const lines = (...texts: (string | undefined)[]) => {
+    const summary = outputLineSummary(...texts);
+    return summary?.kind === "count" ? summary.count : summary;
+  };
+
+  test("counts lines, and none begun by the newline the text ends on", () => {
+    expect(lines("one")).toBe(1);
+    expect(lines("one\ntwo\n")).toBe(2);
+    expect(lines("one\n\n")).toBe(2);
+  });
+
+  test("adds up the streams, and says nothing of a call that printed nothing", () => {
+    expect(lines("out\n", "err\nerr")).toBe(3);
+    expect(lines("", undefined)).toBeUndefined();
   });
 });
 

@@ -26,6 +26,7 @@ import {
   composeQuestionCountLabel,
   composeSalvagedAnswerMessage,
   composeValidationErrorBanner,
+  formOutlivesQuestion,
   parseAskUserQuestionInputValidationError,
   readAnswers,
   readDeclineResponse,
@@ -36,6 +37,24 @@ import {
   resolveToolBlock,
 } from "../../session-assistant-renderer-dispatch";
 import type { ParsedQuestion } from "@/components/tugways/chrome/session-question-dialog";
+
+describe("formOutlivesQuestion", () => {
+  const ended = { asked: true, pressed: false, status: "ready", phase: "success" } as const;
+
+  test("a question that ended by itself keeps its form", () => {
+    expect(formOutlivesQuestion(ended)).toBe(true);
+    expect(formOutlivesQuestion({ ...ended, status: "error", phase: "error" })).toBe(true);
+  });
+
+  test("a press gives the form up: an answer, a cancel, a stopped turn", () => {
+    expect(formOutlivesQuestion({ ...ended, pressed: true })).toBe(false);
+    expect(formOutlivesQuestion({ ...ended, phase: "interrupted" })).toBe(false);
+  });
+
+  test("a form never shown here, as after a reload, has nothing to keep", () => {
+    expect(formOutlivesQuestion({ ...ended, asked: false })).toBe(false);
+  });
+});
 
 function q(question: string, multiSelect: boolean, labels: string[]): ParsedQuestion {
   return {

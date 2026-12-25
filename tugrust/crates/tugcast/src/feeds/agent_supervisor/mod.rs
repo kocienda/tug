@@ -1450,6 +1450,8 @@ pub struct OpenRun {
     pub unit_reported: bool,
     /// Every run that has reported under this call, folded report by report.
     pub runs: super::report_fold::CallRuns,
+    /// What its job's output has said of a download.
+    pub download: super::job_progress::Download,
 }
 
 /// The gap row a closing foreground call earns, or `None`: it ran past
@@ -1488,6 +1490,7 @@ mod gap_tests {
             task_id: None,
             unit_reported,
             runs: Default::default(),
+            download: Default::default(),
         }
     }
 
@@ -1527,6 +1530,7 @@ pub const REPORT_MARKS_CAP: usize = 64;
 pub struct ReportMark {
     pub done: Option<u64>,
     pub units: Option<serde_json::Value>,
+    pub level: Option<super::report_levels::LevelReport>,
 }
 
 /// A progress report a running command posted about itself, as the
@@ -1563,6 +1567,10 @@ pub struct Report {
     /// The run the report belongs to, as its reporter minted it; a report
     /// with none is keyed by its label.
     pub run_id: Option<String>,
+    /// How long a wait may take in all, in ms.
+    pub limit_ms: Option<u64>,
+    /// One counter of a loop inside loops, and where it is now.
+    pub level: Option<super::report_levels::LevelReport>,
 }
 
 /// A live Bash `tool_use`'s `(tool_use_id, OpenRun)`, or `None` for any other
@@ -1595,6 +1603,7 @@ fn parse_bash_run(payload: &[u8], now_ms: i64) -> Option<(String, OpenRun)> {
             task_id: None,
             unit_reported: false,
             runs: Default::default(),
+            download: Default::default(),
         },
     ))
 }
@@ -4760,6 +4769,8 @@ impl AgentSupervisor {
             &run.command,
             &entry.project_dir,
         );
+        let download = run.download.clone();
+        download.read_from(files.clone());
         // The job is under its task id once its `task_started` re-keyed it,
         // and under its launch until then; a moved call's is under its task.
         let key = if entry.open_jobs.contains_key(&job.task_id) {
@@ -4775,13 +4786,9 @@ impl AgentSupervisor {
         let task_id = job.task_id.clone();
         let call = tool_use_id.clone();
         open.follow = crate::feeds::job_progress::follow(files, move |reading| {
-            let payload = job_progress_payload(
-                &card,
-                &call,
-                &task_id,
-                reading,
-                crate::session_ledger::now_millis(),
-            );
+            let at_ms = crate::session_ledger::now_millis();
+            download.note(reading, at_ms);
+            let payload = job_progress_payload(&card, &call, &task_id, reading, at_ms);
             code_output.publish_tagged(Frame::new(FeedId::CODE_OUTPUT, payload));
         });
         tracing::debug!(
@@ -4793,11 +4800,32 @@ impl AgentSupervisor {
         );
     }
 
+    /// Read a job's output once more as it ends, and publish what it said if
+    /// that is news, so the block holds the line the download finished on.
+    /// The frame that ended the job has gone out by now; the deck takes a
+    /// reading that follows it.
+    fn last_job_reading(
+        &self,
+        session_id: &TugSessionId,
+        tool_use_id: &str,
+        task_id: &str,
+        run: &OpenRun,
+    ) {
+        let at_ms = crate::session_ledger::now_millis();
+        let Some(reading) = run.download.last_look(at_ms) else {
+            return;
+        };
+        let payload =
+            job_progress_payload(session_id.as_str(), tool_use_id, task_id, &reading, at_ms);
+        self.code_output
+            .publish_tagged(Frame::new(FeedId::CODE_OUTPUT, payload));
+    }
+
     /// Record a call's runs as they ended, so a replay can give the block
-    /// back the finished panel it drew live. Nothing when there is no
-    /// ledger, no claude session id to key the row on, or no run that named
-    /// a unit. Telemetry, as the turn telemetry write is: a failure is noted
-    /// against the ledger's health and a `warn!`, and nothing else.
+    /// back the figures it drew live. Nothing when there is no ledger, no
+    /// claude session id to key the row on, or nothing the call reported.
+    /// Telemetry, as the turn telemetry write is: a failure is noted against
+    /// the ledger's health and a `warn!`, and nothing else.
     fn record_settled(&self, tool_use_id: &str, run: &OpenRun, engine_session_id: Option<String>) {
         let Some(ledger) = self.session_ledger.as_ref() else {
             return;
@@ -4805,7 +4833,7 @@ impl AgentSupervisor {
         let Some(engine_session_id) = engine_session_id else {
             return;
         };
-        let Some(runs) = run.runs.settled_json() else {
+        let Some(runs) = run.runs.settled_json(run.download.held().as_ref()) else {
             return;
         };
         let now_ms = crate::session_ledger::now_millis();
@@ -5205,10 +5233,12 @@ impl AgentSupervisor {
             let engine_session_id = entry.engine_session_id.clone();
             drop(entry);
             self.record_call_end(&run, &project_dir, session_id.as_str());
+            self.last_job_reading(session_id, &id, run.task_id.as_deref().unwrap_or(""), &run);
             self.record_settled(&id, &run, engine_session_id);
         } else if let Some((id, run)) = ended_background {
             let engine_session_id = entry.engine_session_id.clone();
             drop(entry);
+            self.last_job_reading(session_id, &id, run.task_id.as_deref().unwrap_or(""), &run);
             self.record_settled(&id, &run, engine_session_id);
         }
         quiet
@@ -5523,6 +5553,10 @@ impl AgentSupervisor {
                     // The usage limit the turn that ended was refused at, if
                     // it was, for the auto-resume scheduler.
                     let mut refused = None;
+                    // The foreground runs the turn's end cut off, with the
+                    // engine session their settled runs are recorded under.
+                    let mut cut_off = std::collections::BTreeMap::<String, OpenRun>::new();
+                    let mut cut_off_session = None;
                     if is_turn_end(&frame.payload) || is_wake_started(&frame.payload) {
                         let entry_arc = {
                             let ledger = self.ledger.lock().await;
@@ -5559,7 +5593,12 @@ impl AgentSupervisor {
                                     // A foreground call cannot outlive its
                                     // turn; only a background run's command
                                     // can.
-                                    entry.open_runs.retain(|_, run| run.background);
+                                    let (kept, ended) = std::mem::take(&mut entry.open_runs)
+                                        .into_iter()
+                                        .partition(|(_, run)| run.background);
+                                    entry.open_runs = kept;
+                                    cut_off = ended;
+                                    cut_off_session = entry.engine_session_id.clone();
                                     // Split the count by what opened the turn.
                                     // An unrecorded opener — a turn inherited
                                     // across a restart — counts as a prompt,
@@ -5596,6 +5635,11 @@ impl AgentSupervisor {
                                 }
                             })
                             .await;
+                            // Their results never came, and what they had
+                            // reported is still what their blocks show.
+                            for (call, run) in cut_off {
+                                self.record_settled(&call, &run, cut_off_session.clone());
+                            }
                             // A refused turn arms (or records) its resume at
                             // the reset ([B03]), anchored on the turn the
                             // deck draws the refusal in.
@@ -11283,11 +11327,11 @@ mod tests {
         assert_eq!(second["done"], 1);
     }
 
-    /// A foreground call whose runs named a unit leaves its runs in the
-    /// ledger when its `tool_result` closes it, keyed by the call; a call
-    /// that only ever reported a line leaves nothing.
+    /// A foreground call that reported leaves its runs in the ledger when
+    /// its `tool_result` closes it, keyed by the call, whether or not they
+    /// named a unit.
     #[tokio::test]
-    async fn a_closed_call_with_a_unit_report_records_its_settled_runs() {
+    async fn a_closed_call_that_reported_records_its_settled_runs() {
         let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sup.session_ledger = Some(Arc::clone(&ledger));
@@ -11324,13 +11368,13 @@ mod tests {
         let rows = ledger
             .settled_runs_for(&["toolu_U".to_string(), "toolu_L".to_string()])
             .unwrap();
-        assert_eq!(
-            rows.len(),
-            1,
-            "only the call with a unit report recorded: {rows:?}"
-        );
-        assert_eq!(rows[0].0, "toolu_U");
-        let runs: serde_json::Value = serde_json::from_slice(&rows[0].1).unwrap();
+        assert_eq!(rows.len(), 2, "both calls recorded: {rows:?}");
+        let runs_of = |id: &str| -> serde_json::Value {
+            let (_, runs) = rows.iter().find(|(call, _)| call == id).unwrap();
+            serde_json::from_slice(runs).unwrap()
+        };
+        assert!(runs_of("toolu_L")[0].get("unit").is_none());
+        let runs = runs_of("toolu_U");
         assert_eq!(runs[0]["run_id"], "r");
         assert_eq!(runs[0]["finished"], true);
         assert_eq!(runs[0]["units"][0]["status"], "pass");
@@ -11632,9 +11676,12 @@ mod tests {
     /// the job across its re-key and leaves with it.
     #[tokio::test]
     async fn a_background_jobs_progress_reaches_its_block() {
-        let (sup, _gaps, _dir) = supervisor_with_gaps();
+        let (mut sup, _gaps, _dir) = supervisor_with_gaps();
+        let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+        sup.session_ledger = Some(Arc::clone(&ledger));
         let id = TugSessionId::new("sess-progress");
         let entry = insert_ledger_entry(&sup, &id).await;
+        entry.lock().await.engine_session_id = Some("claude-s".into());
         let logs = tempfile::tempdir().unwrap();
         let log = logs.path().join("fetch.log");
         let output = logs.path().join("bjob1.output");
@@ -11692,10 +11739,31 @@ mod tests {
             entry.lock().await.open_jobs["bjob1"].follow.is_active(),
             "the follow moves with the job's re-key"
         );
+        // The line it finished on is written as the job ends, and is read
+        // whether or not the follow got to it.
+        std::fs::write(
+            &log,
+            "\rflito.safetensors: 100%|##########| 1.02G/1.02G [00:05<00:00, 200MB/s]",
+        )
+        .unwrap();
         sup.apply_job_edge(&id, &task_completed("bjob1")).await;
         assert!(
             entry.lock().await.open_jobs.is_empty(),
             "the follow left with its job"
+        );
+        let last = loop {
+            let frame = code_rx.recv().await.expect("the feed stays open");
+            let body: serde_json::Value = serde_json::from_slice(&frame.payload).unwrap();
+            if body["type"] == "job_progress" && body["reading"]["percent"] == 100.0 {
+                break body;
+            }
+        };
+        assert_eq!(last["tool_use_id"], "toolu_B");
+        let rows = ledger.settled_runs_for(&["toolu_B".to_string()]).unwrap();
+        let runs: serde_json::Value = serde_json::from_slice(&rows[0].1).unwrap();
+        assert_eq!(
+            runs[0]["job_reading"]["percent"], 100.0,
+            "a reload gives the download back as it ended: {runs}"
         );
     }
 

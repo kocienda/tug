@@ -666,6 +666,71 @@ fn gaps_lists_the_record_by_head_and_an_absent_record_is_empty() {
     assert_eq!(json["data"]["stalled"][0]["medianMs"], 1_000);
 }
 
+/// Each call posts its one counter as data and keeps nothing: a nested loop
+/// is as many reports as its counters moved, and one that says it is over.
+#[test]
+fn a_level_posts_its_one_counter_and_a_finish_posts_none() {
+    let (_dir, tmp) = scratch();
+    let (port, requests) = fake_tugcast(Answer::Ok);
+    register_fake_instance(&tmp, port);
+    let post = |args: &[&str]| -> serde_json::Value {
+        silent(
+            report(&tmp)
+                .env("TUG_SESSION_ID", "seg-0")
+                .args(["level", "bench"])
+                .args(args),
+        );
+        requests.recv_timeout(Duration::from_secs(5)).unwrap()
+    };
+
+    assert_eq!(
+        post(&["movie", "13", "28", "h1"]),
+        serde_json::json!({
+            "op": "report",
+            "tug_session_id": "seg-0",
+            "label": "bench",
+            "text": "h1",
+            "unit": "level",
+            "level": {"name": "movie", "n": 13, "total": 28, "item": "h1"},
+            "needles": [],
+        })
+    );
+    // One with no name of its own is named by its place, and one not begun
+    // is on nothing.
+    assert_eq!(post(&["run", "2", "3"])["level"]["item"], "run 2");
+    assert!(post(&["run", "0", "3"])["level"].get("item").is_none());
+
+    let failed = post(&[
+        "run",
+        "2",
+        "3",
+        "--failed",
+        "--title",
+        "a frame differs\nat 9",
+    ]);
+    assert_eq!(failed["level"]["failed"], true);
+    assert_eq!(failed["level"]["title"], "a frame differs…");
+
+    let finished = post(&["--finished"]);
+    assert_eq!(finished["finished"], true);
+    assert_eq!(finished["unit"], "level");
+    assert!(finished.get("level").is_none(), "{finished}");
+}
+
+/// A counter is a name, a place and a size together, or it is refused.
+#[test]
+fn a_level_with_part_of_a_counter_is_refused() {
+    let (_dir, tmp) = scratch();
+    for args in [
+        &["bench"][..],
+        &["bench", "movie"],
+        &["bench", "movie", "3"],
+    ] {
+        let out = report(&tmp).arg("level").args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+    }
+}
+
 /// A wait on a file that appears part-way through: every probe is posted to
 /// the block as a report with no total, the last one says the condition
 /// held, and the verb exits 0 as soon as it does.
@@ -719,6 +784,7 @@ fn a_wait_reports_each_probe_and_exits_when_its_condition_holds() {
         assert_eq!(body["unit"], "probe");
         assert_eq!(body["done"], (i + 1) as u64);
         assert!(body.get("total").is_none(), "a wait has no total: {body}");
+        assert_eq!(body["limit_ms"], 20_000, "it says how long it may take");
     }
     let first = bodies[0]["text"].as_str().unwrap();
     assert!(
