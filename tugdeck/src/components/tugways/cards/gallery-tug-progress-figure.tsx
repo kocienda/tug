@@ -196,6 +196,20 @@ export function GalleryTugProgressFigure() {
         </div>
       ))}
 
+      <div className="cg-section" data-testid="progress-figure-long-name">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A name longer than its line gives up its middle</TugLabel>
+        <div style={{ ...PLATE, inlineSize: 320 }}>
+          <TugProgressFigure
+            label="rust"
+            state="running"
+            count="3,410 of 5,583 tests"
+            time="1m 04s"
+            track={{ kind: "items", total: 5583, passed: 3410, failed: 0 }}
+            description="tugtool::folio_cli folio_render_writes_an_svg_and_a_png_of_both_specimens"
+          />
+        </div>
+      </div>
+
       <TugSeparator />
 
       <div className="cg-section">

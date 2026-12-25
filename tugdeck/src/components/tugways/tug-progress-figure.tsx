@@ -58,6 +58,7 @@ import {
 import { createNumberFormatter } from "@/lib/tug-format";
 import { cn } from "@/lib/utils";
 
+import { useMiddleTruncation } from "./internal/middle-truncation";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorState,
@@ -151,8 +152,10 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
             ) : (
               <FigureTrack track={track} state={state} />
             )}
-            <TugTooltip content={description ?? ""} truncated>
-              <div className="tug-progress-figure-description">{description}</div>
+            <TugTooltip content={description ?? ""} truncated={DESCRIPTION_CUT}>
+              <div className="tug-progress-figure-description">
+                <DescriptionRun text={description ?? ""} />
+              </div>
             </TugTooltip>
           </>
         )}
@@ -160,6 +163,30 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
     );
   },
 );
+
+/* ---------------------------------------------------------------------------
+ * The last line
+ * ---------------------------------------------------------------------------*/
+
+/** Half and half: a test's name says where it lives first and what it is last. */
+const DESCRIPTION_HEAD_FRACTION = 0.5;
+
+/** The parts whose overflow says the line is showing less than it holds. */
+const DESCRIPTION_CUT = ".tug-progress-figure-description-run, .tug-progress-figure-description-full";
+
+/** What is in hand, giving up its middle when it is longer than its line. */
+function DescriptionRun({ text }: { text: string }): React.ReactElement {
+  const runRef = React.useRef<HTMLSpanElement | null>(null);
+  const fullRef = React.useRef<HTMLSpanElement | null>(null);
+  const cutRef = React.useRef<HTMLSpanElement | null>(null);
+  useMiddleTruncation({ runRef, fullRef, cutRef }, DESCRIPTION_HEAD_FRACTION);
+  return (
+    <span ref={runRef} className="tug-progress-figure-description-run">
+      <span ref={fullRef} className="tug-progress-figure-description-full">{text}</span>
+      <span ref={cutRef} className="tug-progress-figure-description-cut" aria-hidden="true" />
+    </span>
+  );
+}
 
 /* ---------------------------------------------------------------------------
  * The track

@@ -26,6 +26,7 @@
  * @covers tugdeck/src/components/tugways/tug-block-drop-caret.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-figure.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-figure.css
+ * @covers tugdeck/src/components/tugways/internal/middle-truncation.ts
  * @covers tugdeck/src/components/tugways/cards/gallery-tug-progress-figure.tsx
  */
 
@@ -92,6 +93,8 @@ interface Drawn {
   componentId: string;
   /** A page expression whose value is the reading. */
   read: string;
+  /** A page expression to wait on first, for a primitive that settles after it mounts. */
+  settled?: string;
   expected: unknown;
 }
 
@@ -262,6 +265,7 @@ const DRAWN: Drawn[] = [
     name: "TugProgressFigure",
     cardId: "progress",
     componentId: "gallery-tug-progress-figure",
+    settled: `document.querySelector('[data-testid="progress-figure-long-name"] .tug-progress-figure-description-run[data-truncated]') !== null`,
     read: `(function () {
       var root = ${ROOT("gallery-tug-progress-figure")};
       function heights() {
@@ -283,6 +287,10 @@ const DRAWN: Drawn[] = [
       var marks = Array.from(root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-stage"));
       var lost = marks.filter(function (m) { return m.getBoundingClientRect().width < 0.5; }).length;
       root.style.width = "";
+      var long = root.querySelector('[data-testid="progress-figure-long-name"]');
+      var run = long.querySelector(".tug-progress-figure-description-run");
+      var cut = long.querySelector(".tug-progress-figure-description-cut").textContent.split("…");
+      var full = long.querySelector(".tug-progress-figure-description-full").textContent;
       var breathing = {};
       root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-fill").forEach(function (m) {
         if (getComputedStyle(m).animationName !== "tug-progress-figure-breath") return;
@@ -290,6 +298,12 @@ const DRAWN: Drawn[] = [
         breathing[figure.getAttribute("data-state") + " " + figure.getAttribute("data-kind")] = true;
       });
       return {
+        // A long name keeps both its ends, evenly, and fits its line.
+        longName: {
+          ends: cut.length === 2 && full.startsWith(cut[0]) && full.endsWith(cut[1]),
+          even: Math.abs(cut[0].length - cut[1].length) <= 1 && cut[1].length > 5,
+          fits: run.scrollWidth <= run.clientWidth,
+        },
         // Work in hand pulses, and nothing that has ended does.
         breathing: Object.keys(breathing).sort(),
         wide: wide,
@@ -303,6 +317,7 @@ const DRAWN: Drawn[] = [
       };
     })()`,
     expected: {
+      longName: { ends: true, even: true, fits: true },
       breathing: ["amount", "items", "levels", "stages", "wait"].map((kind) => `running ${kind}`),
       wide: ["line", "track"].flatMap((layout) =>
         ["amount", "band", "items", "levels", "open", "stages", "wait"].map((shape) => `${layout} ${shape}: 4 alike`),
@@ -325,6 +340,9 @@ describe.skipIf(!SHOULD_RUN)("at0966 — the drawn primitives draw what they exi
         const expected: Record<string, unknown> = {};
         for (const drawn of DRAWN) {
           const body = await seed(app, drawn.cardId, drawn.componentId);
+          if (drawn.settled !== undefined) {
+            await body.waitForCondition<boolean>(drawn.settled, { timeoutMs: 5_000 });
+          }
           readings[drawn.name] = await body.evalJS<unknown>(`(function () {
             ${DRAWS}
             return ${drawn.read};

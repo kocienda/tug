@@ -109,12 +109,37 @@ body {
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-figure-description {
   block-size: 1.4em;
-  overflow: hidden;
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   line-height: 1.4;
+}
+
+.tug-progress-figure-description-run {
+  position: relative;
+  display: block;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A line longer than its room gives up its middle: a test's name is told from
+   its neighbours by its end. The run holds the whole text and the cut one, and
+   `data-truncated` picks (`internal/middle-truncation.ts`). */
+.tug-progress-figure-description-cut {
+  display: none;
+}
+
+.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-cut {
+  display: inline;
+}
+
+/* Out of sight, still read aloud and still in a copy. */
+.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-full {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* ---- The track: one height for every shape ------------------------------- */
