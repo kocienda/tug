@@ -27,7 +27,6 @@
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.tsx
  * @covers tugdeck/src/components/tugways/chrome/compacting-mark.tsx
- * @covers tugdeck/src/components/tugways/chrome/compacting-mark.css
  * @covers tugdeck/src/components/tugways/tug-state-mark.tsx
  * @covers tugdeck/src/components/tugways/tug-state-mark.css
  * @covers tugdeck/src/components/tugways/cards/session-boundary.tsx
