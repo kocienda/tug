@@ -378,8 +378,11 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   useLayoutEffect(() => {
     setLanguageOverrideId(null);
   }, [snapshot.path]);
-  const effectiveLanguageId =
-    languageOverrideId ?? languageIdForPath(snapshot.path);
+  const detectedLanguageId = useMemo(
+    () => languageIdForPath(snapshot.path, snapshot.seedContent),
+    [snapshot.path, snapshot.seedContent],
+  );
+  const effectiveLanguageId = languageOverrideId ?? detectedLanguageId;
   const effectiveLanguageExt = extensionForLanguageId(effectiveLanguageId);
 
   // The rendered Markdown preview: null while the card shows its editor, else

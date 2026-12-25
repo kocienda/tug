@@ -56,6 +56,19 @@ test("highlightFragmentToHtml: emits slot-class spans and escapes HTML", async (
   expect(html).not.toContain("<b>"); // never raw markup
 });
 
+test("highlightFragmentToHtml: Objective-C colors its directives, types and comments", async () => {
+  const source = "/* The row. */\n@property(nonatomic, weak) BOOL composing;\nreturn nil;";
+  for (const lang of ["m", "mm", "objc", "objective-c++"]) {
+    const html = await highlightFragmentToHtml(source, lang);
+    for (const token of ["@property", "nonatomic", "weak", "return"]) {
+      expect({ lang, token, slots: slotsOf(html, token) }).toEqual({ lang, token, slots: ["keyword"] });
+    }
+    expect(slotsOf(html, "/* The row. */")).toEqual(["comment"]);
+    expect(slotsOf(html, "BOOL")).not.toBeNull();
+    expect(slotsOf(html, "nil")).not.toBeNull();
+  }
+});
+
 test("highlightFragmentToHtml: unknown language returns escaped, uncolored text", async () => {
   const html = await highlightFragmentToHtml("a < b && c", "not-a-language");
   expect(html).toBe("a &lt; b &amp;&amp; c");

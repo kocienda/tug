@@ -267,7 +267,7 @@ export type PathIconKind = "code" | "data" | "doc" | "image" | "file";
 const CODE_EXTENSIONS: ReadonlySet<string> = new Set([
   "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "py", "pyi", "rb",
   "rs", "go", "java", "kt", "kts", "swift", "c", "h", "cpp", "cxx", "cc",
-  "hpp", "hxx", "cs", "fs", "ml", "hs", "ex", "exs", "erl", "clj", "cljs",
+  "hpp", "hxx", "m", "mm", "cs", "fs", "ml", "hs", "ex", "exs", "erl", "clj", "cljs",
   "scala", "groovy", "lua", "php", "pl", "pm", "r", "jl", "zig", "v",
   "dart", "vue", "svelte", "astro", "sh", "bash", "zsh", "fish", "css", "scss",
   "sass", "less", "html", "htm", "xml", "sql", "graphql", "gql",

@@ -47,6 +47,8 @@ const BLOCK_COMMENT_LANGS: ReadonlySet<string> = new Set([
   "cc",
   "hpp",
   "hxx",
+  "m",
+  "mm",
   "cs",
   "swift",
   "kt",
