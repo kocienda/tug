@@ -1,0 +1,322 @@
+/* ============================================================================
+   Progress Reports Spike
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                          | Role          | Context |
+ * |-------------------------------------------------|--------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest | content       | .sp-pr-name, .sp-pr-count, .sp-pr-stream (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest | informational | .sp-pr-time, .sp-pr-now, .sp-pr-level-name, .sp-pr-level-now (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .sp-pr-failed (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .sp-pr-when, .sp-pr-writes (color) |
+ * | --tug7-element-global-text-normal-caution-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .sp-pr-proposed (color) |
+ */
+
+.sp-pr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-pr-slider {
+  flex: 1 1 240px;
+  max-inline-size: 360px;
+}
+
+/* ---- A specimen: today beside the one figure ---------------------------- */
+
+.sp-pr-specimen {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+}
+
+.sp-pr-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-pr-when {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-pr-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@container (min-width: 720px) {
+  .sp-pr-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sp-pr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sp-pr-today,
+.sp-pr-plate {
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow: hidden;
+}
+
+.sp-pr-plate {
+  padding: 10px 12px;
+}
+
+/* What Codex's own output looks like beneath the panel while a call runs. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-stream {
+  margin: 0;
+  padding: 6px 12px;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-pr-writes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-pr-writes code {
+  font-family: var(--tug-font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-pr-proposed {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* ---- The figure --------------------------------------------------------- */
+
+.sp-pr-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sp-pr-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* Words in the text face; the digits hold their columns as they climb. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-count {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-failed {
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-now {
+  min-height: 1.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The track: one height for every shape ------------------------------ */
+
+.sp-pr-track {
+  position: relative;
+  display: flex;
+  inline-size: 100%;
+  min-width: 0;
+  height: 8px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.sp-pr-track[data-kind="band"],
+.sp-pr-track[data-kind="amount"],
+.sp-pr-track[data-kind="wait"],
+.sp-pr-track[data-kind="open"],
+.sp-pr-stage,
+.sp-pr-cell {
+  background-color: var(--tug7-surface-slider-primary-normal-track-rest);
+}
+
+.sp-pr-track[data-kind="cells"],
+.sp-pr-track[data-kind="stages"] {
+  gap: 2px;
+}
+
+.sp-pr-cell {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: var(--tug-radius-2xs);
+}
+
+.sp-pr-stage {
+  position: relative;
+  flex-basis: 0;
+  min-width: 6px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+/* Blue is work in hand. */
+.sp-pr-fill {
+  flex: none;
+  height: 100%;
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+.sp-pr-stage .sp-pr-fill {
+  display: block;
+}
+
+.sp-pr-cell[data-status="running"] {
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+/* Green and red are verdicts. */
+.sp-pr-cell[data-status="pass"],
+.sp-pr-fill[data-status="pass"],
+.sp-pr-stage[data-status="pass"] .sp-pr-fill,
+.sp-pr-track[data-outcome="passed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill {
+  background-color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.sp-pr-cell[data-status="fail"],
+.sp-pr-fill[data-status="fail"],
+.sp-pr-stage[data-status="fail"] .sp-pr-fill,
+.sp-pr-track[data-outcome="failed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill {
+  background-color: var(--tug7-surface-control-primary-filled-danger-rest);
+}
+
+/* A run that was stopped keeps how far it came, in the quiet tone. */
+.sp-pr-track[data-outcome="stopped"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .sp-pr-fill,
+.sp-pr-track[data-outcome="stopped"] .sp-pr-stage[data-status="pending"] .sp-pr-fill {
+  background-color: var(--tug7-surface-control-primary-filled-caution-rest);
+}
+
+/* One failure in a thousand is still a mark. */
+.sp-pr-fill-red {
+  min-width: 3px;
+}
+
+/* A wait's tries, cut into the bar in the ground's own colour. */
+.sp-pr-try {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.sp-pr-open {
+  inline-size: 100%;
+}
+
+/* ---- Levels ------------------------------------------------------------- */
+
+.sp-pr-levels {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 12ch;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-pr-level-name,
+.sp-pr-level-now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- One line ----------------------------------------------------------- */
+
+.sp-pr-line {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 11ch) minmax(40px, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: var(--tug-font-size-xs);
+}
+
+.sp-pr-sidebar {
+  inline-size: 380px;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+/* Every line's track is the same length in a list, so the eye can compare them. */
+.sp-pr-sidebar .sp-pr-line {
+  grid-template-columns: 10px 12ch minmax(40px, 1fr) 17ch;
+}
+
+/* ---- The dial ----------------------------------------------------------- */
+
+.sp-pr-dial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sp-pr-dial-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
