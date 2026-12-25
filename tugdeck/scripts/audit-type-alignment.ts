@@ -151,7 +151,7 @@ const SCAN_ROOTS = [path.join(TUGDECK, "src"), path.join(TUGDECK, "styles")];
  * Matched as path segments rather than as substrings, so a component
  * legitimately named `…-fixtures.css` is not silently excused.
  */
-const EXCLUDED_DIRS = new Set(["spikes", "fixtures", "__tests__", "node_modules"]);
+const EXCLUDED_DIRS = new Set(["mockups", "fixtures", "__tests__", "node_modules"]);
 
 /** The file that owns the line-box stanza, and so is exempt from rule 2. */
 const LINE_BOX_FILE = "tug-line-box.css";

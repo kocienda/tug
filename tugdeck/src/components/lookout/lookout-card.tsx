@@ -4,7 +4,7 @@
  *
  * The card reads one snapshot, tugcast's last read of GitHub through the
  * user's own `gh`, from the page's {@link getLookoutStore}. It draws the
- * design the `lookout-look` spike settled:
+ * design the `lookout-look` mockup settled:
  *
  * - **the status header**: a dot and a word or two for how the card updates
  *   (the sentence behind them on hover), when it last read, and Refresh as an

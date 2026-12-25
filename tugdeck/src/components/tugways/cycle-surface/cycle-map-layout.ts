@@ -1389,7 +1389,7 @@ export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>
 
 /**
  * What a layout or a geometry is measured at: one of the map's sizes, or a
- * size's measures given whole, which is how a spike draws a proposed tile
+ * size's measures given whole, which is how a mockup draws a proposed tile
  * before it is one of the sizes.
  */
 export type CycleMapScale = CycleMapSize | CycleMapMeasures;

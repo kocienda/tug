@@ -16,6 +16,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { loadMakerTooling } from "@/card-kinds";
+
 const SRC = join(import.meta.dir, "..", "..");
 
 const BOOTS = {
@@ -63,8 +65,32 @@ describe("the card kinds every page registers", () => {
       "registerHelpCard",
       "registerCyclesCard",
       "registerGalleryCards",
-      "registerSpikeCards",
+      "registerMockupCards",
       "registerFixtureCards",
     ]);
+  });
+});
+
+describe("the maker kinds a release page loads", () => {
+  // What `isMakerTooling` reads of a page: no Vite, and no harness.
+  const release = async (sourceTree: string | null) => {
+    const had = Reflect.get(globalThis, "window");
+    Reflect.set(globalThis, "window", {});
+    try {
+      return await loadMakerTooling(Promise.resolve({ makerMode: false, sourceTree }));
+    } finally {
+      Reflect.set(globalThis, "window", had);
+    }
+  };
+
+  test("without a Tug checkout, none", async () => {
+    expect(await release(null)).toBeNull();
+  });
+
+  test("with one, the mockups and no others", async () => {
+    const loaded = await release("/Users/me/src/tug");
+    const { registerMockupCards } = await import("@/mockups/mockup-registry");
+    expect(loaded?.registerMockupCards).toBe(registerMockupCards);
+    expect(loaded?.registerGalleryCards).toBe(loaded?.registerFixtureCards);
   });
 });

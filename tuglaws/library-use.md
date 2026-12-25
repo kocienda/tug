@@ -32,11 +32,11 @@ Everything else that names a library class is true reach, and clause 2 governs i
 
 **Held by:** the same sort that feeds U02. Placement is not counted; it is the sanctioned way to seat a primitive. Rule **U04 feature-prefix** counts every feature name that wears the prefix, as `component-reach.ts`'s `featurePrefixNames` sorts them, and takes no allowlist.
 
-### 4. Nothing fits: spike
+### 4. Nothing fits: mockup
 
-**A new shape is explored in a spike, built from primitives, with no name and no API promised.** It lives under `tugdeck/src/spikes/`, never in the gallery and never in the library. The spike stays until the user confirms the design; nothing graduates on a session's own judgment, and a spike that has answered its question is graduated or deleted.
+**A new shape is explored in a mockup, built from primitives, with no name and no API promised.** It lives under `tugdeck/src/mockups/`, never in the gallery and never in the library. The mockup stays until the user confirms the design; nothing graduates on a session's own judgment, and a mockup that has answered its question is graduated or deleted.
 
-**Held by:** review, and the user. `card-taxonomy.test.ts` refuses a spike registered as a gallery card or a fixture, which keeps the three places apart; that the user confirmed the design is not a thing a checker can read.
+**Held by:** review, and the user. `card-taxonomy.test.ts` refuses a mockup registered as a gallery card or a fixture, which keeps the three places apart; that the user confirmed the design is not a thing a checker can read.
 
 ### 5. Graduation is the one way in
 
@@ -49,7 +49,7 @@ Everything else that names a library class is true reach, and clause 2 governs i
 - **a test that mounts it**;
 - **no allowlist entry of its own**, under any rule.
 
-The findings the spike produced go to the laws, and the spike is deleted.
+The findings the mockup produced go to the laws, and the mockup is deleted.
 
 **Held by:**
 
@@ -85,7 +85,7 @@ A library token a feature stylesheet assigns is one of two things.
 | 1. Search first | U01: raw controls, `createElement` of one, button and unreadable roles, and clickable non-interactive elements in feature `.ts` and `.tsx` | hand-made rows, state lines and observers |
 | 2. Gap in the primitive | U02: true reach; U03: library tokens that are not knobs, and knobs set through an alias; U05: a library stylesheet restyling another primitive | a new prop's spelling and its vocabulary row |
 | 3. Placement | the reach sort, against `PLACEMENT_PROPERTIES`; U04: feature names wearing `tug-` | — |
-| 4. Spike | `card-taxonomy.test.ts` keeps spikes out of the gallery | that the user confirmed the design |
+| 4. Mockup | `card-taxonomy.test.ts` keeps mockups out of the gallery | that the user confirmed the design |
 | 5. Graduation | born clean; G01; N01; T01–T04 | the sibling; that the covering test mounts it |
 
 **The counts start where the tree stood.** U01, U02, U03 and U05 entered the allowlist at what the tree held on the day each check was laid in or widened, each per file with its reason; a count may only fall, and one that falls is lowered in the same change. Those entries are debts of the old library, paid down by the arcs that adopt it. A new primitive carries none. U04 stands at zero and takes no allowlist: a new feature name wearing the prefix is refused, not recorded.

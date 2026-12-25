@@ -2,7 +2,7 @@
 
 The Changes shade, the Arcs card, and the `/arc-bind` picker are three surfaces that answer overlapping questions about the same objects. Each one arrived separately, so each one spelled the same three things its own way: a header over a bucket of rows, a run of small facts after a row's name, and an arc's name. This doc is what they agreed on, and it is a rule about **which component**, not about which numbers.
 
-Origin: a design spike, since deleted, whose findings this document carries. This is the written one.
+Origin: a mockup, since deleted, whose findings this document carries. This is the written one.
 
 ## The rule
 

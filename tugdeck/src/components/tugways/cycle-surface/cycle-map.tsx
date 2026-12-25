@@ -301,7 +301,7 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   size?: CycleMapSize;
   /**
-   * Measures given whole, in place of `size`'s: how a spike draws a proposed
+   * Measures given whole, in place of `size`'s: how a mockup draws a proposed
    * tile on the real map. The CSS is still `size`'s.
    */
   measures?: CycleMapMeasures;
@@ -1816,7 +1816,7 @@ interface TileLook {
   titled: boolean;
 }
 
-/** The compact callsign height a tile of `tileH` draws: the map's `CYCLE_DISC`, or 26 for a spike's 26 px tile. */
+/** The compact callsign height a tile of `tileH` draws: the map's `CYCLE_DISC`, or 26 for a mockup's 26 px tile. */
 const callsignHeight = (tileH: number): 26 | 28 => (tileH === 26 ? 26 : 28);
 
 /**
@@ -1914,7 +1914,7 @@ export function CycleMapTileFace({
   pressable?: boolean;
   /** The map size whose measures it is drawn at. */
   size?: CycleMapSize;
-  /** Measures given whole, in place of `size`'s: how a spike draws a proposed tile. The CSS is still `size`'s. */
+  /** Measures given whole, in place of `size`'s: how a mockup draws a proposed tile. The CSS is still `size`'s. */
   measures?: CycleMapMeasures;
   /**
    * The cycle's look, given to draw the hover's copy: pointing at the tile

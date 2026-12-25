@@ -61,8 +61,8 @@ describe("an emblem means its owner and nothing else", () => {
   const sources = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
-      // Spikes study the set, and tests read it; neither is the product.
-      if (statSync(path).isDirectory()) return name === "spikes" || name === "__tests__" ? [] : sources(path);
+      // Mockups study the set, and tests read it; neither is the product.
+      if (statSync(path).isDirectory()) return name === "mockups" || name === "__tests__" ? [] : sources(path);
       return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
     });
 

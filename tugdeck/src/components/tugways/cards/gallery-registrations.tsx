@@ -20,10 +20,10 @@
  *
  * ## What does not
  *
- * - A **design spike** — an exploratory surface, a layout idea, a settled
- *   reference that began as one. Those live in `tugdeck/src/spikes/`, which has
- *   its own registry, its own `sp-*` layout vocabulary, and its own door onto
- *   the deck. See `spikes/README.md`.
+ * - A **mockup** — an exploratory surface, a layout idea, a settled
+ *   reference that began as one. Those live in `tugdeck/src/mockups/`, which has
+ *   its own registry, its own `mk-*` layout vocabulary, and its own door onto
+ *   the deck. See `mockups/README.md`.
  * - An **app-test fixture** — a card whose only consumer is the test harness.
  *   Those live in `tugdeck/src/fixtures/`, are all `hidden`, and are reachable
  *   only through `seedDeckState`.

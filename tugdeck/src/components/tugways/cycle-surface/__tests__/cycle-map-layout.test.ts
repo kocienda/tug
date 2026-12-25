@@ -3,7 +3,7 @@
  * map, and how big the map is drawn.
  *
  * The layout was reviewed rendered on an eight-entry cycle, so that cycle is
- * pinned first, exactly as it was measured when the layout left the spike it
+ * pinned first, exactly as it was measured when the layout left the mockup it
  * was drawn in. The rest pin the guarantees every host relies on: implied
  * waits are not drawn, a wire never runs through a tile it does not join, a
  * sketch's seal stands beside the entries it heads, bad input never hangs,

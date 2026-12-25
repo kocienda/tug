@@ -13,7 +13,7 @@
  * Pure. Three readers share it: the Wheel row (`session-wheel-turn.tsx`),
  * which draws the clauses as a headline and a grid of labelled facts; the
  * transcript's search index, which projects the same row as Find units
- * ({@link wheelTurnFindUnits}); and the Wheel Turns spike. The row and the
+ * ({@link wheelTurnFindUnits}); and the Wheel Turns mockup. The row and the
  * index both go through {@link readWheelRow}, so they cannot disagree about
  * which rows are drawn this way.
  */

@@ -13,7 +13,7 @@ The plugin ships **agentless, main-loop-driven** skills. There are no sub-agents
 - **The shared working discipline is in the [arc doctrine](doctrine/arc-work-doctrine.md)**, not in the skills. Every arc skill reads it at `{{plugin-dir}}/doctrine/arc-work-doctrine.md` and states only its own flow.
 - **An arc's documents live at `<repo>/.tug/arcs/<name>/`** and are addressed by the arc's **name** on every verb. No skill chooses, declares or asks for a directory. They are gitignored. Once a worktree exists it is the **only** working root for code: every operation uses an absolute path into it, and nothing is written to the base checkout until the landing.
 - **`draft` never commits**, and only `brief` commits what it wrote: the briefs and nothing else.
-- A skill about this repository alone does not belong here. `spike-card` is about `tugdeck/src/spikes/`, so it lives at `.claude/skills/spike-card/` and never ships.
+- A skill about this repository alone does not belong here. `mockup-card` is about `tugdeck/src/mockups/`, so it lives at `.claude/skills/mockup-card/` and never ships.
 
 ## The source and the plugin made from it
 

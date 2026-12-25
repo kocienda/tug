@@ -51,7 +51,7 @@ import { registerDiffCard } from "@/components/tugways/cards/diff-card";
 import { registerCommitCard } from "@/components/tugways/cards/commit-card";
 import { registerHelpCard } from "@/components/tugways/cards/help-card";
 import { registerGalleryCards } from "@/components/tugways/cards/gallery-registrations";
-import { registerSpikeCards } from "@/spikes/spike-registry";
+import { registerMockupCards } from "@/mockups/mockup-registry";
 import { registerFixtureCards } from "@/fixtures/fixture-registrations";
 
 import type { CardState, DeckState } from "@/layout-tree";
@@ -92,7 +92,7 @@ beforeAll(() => {
   registerHelpCard();
   registerCyclesCard();
   registerGalleryCards();
-  registerSpikeCards();
+  registerMockupCards();
   registerFixtureCards();
 });
 
@@ -112,7 +112,7 @@ afterAll(() => {
  * them by, and for the same reason: the list is long and nobody adds a
  * gallery tab to give it an identity.
  */
-const MAKER_PREFIXES = ["gallery-", "spike-", "fixture-"] as const;
+const MAKER_PREFIXES = ["gallery-", "mockup-", "fixture-"] as const;
 
 const isMaker = (componentId: string): boolean =>
   MAKER_PREFIXES.some((prefix) => componentId.startsWith(prefix));

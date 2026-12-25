@@ -139,7 +139,7 @@
    in the same scope.
 
    Token shape decision ([Q01]): a small shared `--tugx-focus-*` set with
-   per-component overrides — the closest lift of the proven gallery spike.
+   per-component overrides — the closest lift of the proven gallery mockup.
    Behind-tint layering decision ([Q02]): components paint `--tugx-focus-tint`
    as a gradient overlay over their own background
    (`background: linear-gradient(var(--tugx-focus-tint), var(--tugx-focus-tint)), <own-bg>`)

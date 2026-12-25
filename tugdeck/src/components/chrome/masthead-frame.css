@@ -48,7 +48,7 @@
  * `--tug-line-height-tight` (1.2) computes to: the wrapping run's line box is
  * the floor, and the tier is rounded up from it to a whole even number so the
  * session chrome lands on 88 rather than on a fraction the frame would keep
- * re-rounding. It is the spike's measured number, and the app-test that
+ * re-rounding. It is the mockup's measured number, and the app-test that
  * measures the built tier is what holds it honest.
  *
  * It stood at 30 for one arc, when the description line took a LOOSE type

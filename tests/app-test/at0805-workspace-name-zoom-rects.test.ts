@@ -29,7 +29,7 @@
  *    three steps and no longer, and no more than three are up at once, with
  *    one more where a sample catches one going and the next coming. A box
  *    left lit behind the run is the "no longer" half. The run is the one the
- *    Zoom Rects spike settled on 2026-12-09.
+ *    Zoom Rects mockup settled on 2026-12-09.
  * 5. **The surface rides the run.** In, the panel and its scrim stay clear
  *    through the run's first half and come up while its last rectangles are
  *    still lit. Out and on a cancel, the panel is still there, fading, when
