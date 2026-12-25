@@ -73,7 +73,8 @@ function source(): string {
   put(root, "skills/sample/SKILL.md", define("may: read"));
   put(root, "doctrine/rules.md", "Look with {{tool:search}}/{{tool:read}}.\n");
   put(root, "guide.md", "Use `{{tool:read}}`.\n");
-  put(root, "CLAUDE.md", "Write `{{anything}}`.\n");
+  put(root, "AGENTS.md", "Write `{{anything}}`.\n");
+  put(root, "CLAUDE.md", "@AGENTS.md\n");
   put(root, "engines/claude/hooks/run.sh", "echo '{{not-prose}}'\n");
   chmodSync(join(root, "engines/claude/hooks/run.sh"), 0o755);
   put(root, "__tests__/a.test.ts", "");
@@ -216,14 +217,12 @@ describe("the whole plugin", () => {
     const files = renderPlugin(source());
     expect([...files.keys()].sort()).toEqual([
       ".claude-plugin/plugin.json",
-      "CLAUDE.md",
       "doctrine/rules.md",
       "guide.md",
       "hooks/run.sh",
       "skills/sample/SKILL.md",
     ]);
     expect(files.get("guide.md")?.bytes.toString()).toBe("Use `Read`.\n");
-    expect(files.get("CLAUDE.md")?.bytes.toString()).toBe("Write `{{anything}}`.\n");
     expect(files.get("hooks/run.sh")?.bytes.toString()).toBe("echo '{{not-prose}}'\n");
   });
 

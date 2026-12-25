@@ -143,6 +143,8 @@ The single source of truth for expansion (`palette-engine.ts`): a hue-angle look
 
 Components consume base and component tokens. The palette tier provides the raw hue/gray materials those recipes name.
 
+**A long repeating gradient of 1px lines takes its stop in sRGB.** On macOS 26, WebKit drops most of the lines when the stop is `oklch`. Keep the token as it is and mix only the stop, `color-mix(in srgb, var(--token) 100%, transparent)`, as the canvas grid in `tugdeck/src/globals.css` does.
+
 ---
 
 ## Theme Runtime Note

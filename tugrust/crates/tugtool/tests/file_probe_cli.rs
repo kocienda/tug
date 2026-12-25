@@ -392,6 +392,73 @@ fn a_mode_only_change_is_restored() {
     );
 }
 
+/// From a subdirectory git still reads its own patches from the repository's
+/// root. The probe read them from the current directory, so it protected files
+/// that do not exist and left the edit applied and the deleted file deleted.
+#[test]
+fn a_git_patch_probed_from_a_subdirectory_is_put_back() {
+    let (_dir, root) = init_repo();
+    let edited = root.join("src/x.ts");
+    let deleted = root.join("src/gone.ts");
+    std::fs::write(&deleted, "old\n").unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "a file to delete"]);
+    let patch = write_patch(
+        &root,
+        "\
+diff --git a/src/x.ts b/src/x.ts
+--- a/src/x.ts
++++ b/src/x.ts
+@@ -1 +1 @@
+-const a = 1;
++const a = 2;
+diff --git a/src/gone.ts b/src/gone.ts
+deleted file mode 100644
+--- a/src/gone.ts
++++ /dev/null
+@@ -1 +0,0 @@
+-old
+",
+    );
+
+    let out = probe(
+        &root.join("src"),
+        &["--patch", patch.to_str().unwrap(), "--", "cat", "x.ts"],
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.starts_with("const a = 2;\n"), "got {stdout}");
+    assert_eq!(std::fs::read_to_string(&edited).unwrap(), "const a = 1;\n");
+    assert_eq!(std::fs::read_to_string(&deleted).unwrap(), "old\n");
+    assert!(stdout.contains("\"restored\""), "got {stdout}");
+}
+
+/// A plain patch, with no `diff --git` line, is the other half: git reads its
+/// names from the current directory.
+#[test]
+fn a_plain_patch_probed_from_a_subdirectory_is_put_back() {
+    let (_dir, root) = init_repo();
+    let patch = write_patch(
+        &root,
+        "--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;\n",
+    );
+
+    let out = probe(
+        &root.join("src"),
+        &["--patch", patch.to_str().unwrap(), "--", "cat", "x.ts"],
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.starts_with("const a = 2;\n"), "got {stdout}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/x.ts")).unwrap(),
+        "const a = 1;\n"
+    );
+}
+
 #[test]
 fn an_extra_path_is_protected_even_when_the_command_writes_it() {
     let (_dir, root) = init_repo();

@@ -55,7 +55,11 @@ Tug ships as `Tug.app` to people whose projects have nothing to do with this che
 
 An arc's documents live at `.tug/arcs/<name>/` and are never tracked.
 
-**Slim, the renderer behind the cards, lives in its own repository**, https://github.com/kocienda/slim, and so does slak. Neither is developed or tested here. Raising the pinned version is one commit of three files, followed by the tests that cover `tugapp/Sources/BodyStages.swift`: [DEVELOPING.md](DEVELOPING.md#raising-the-version-of-slim).
+**Slim, the renderer behind the cards, lives in its own repository**, https://github.com/kocienda/slim, and so does slak. Neither is developed or tested here. When slim makes a release is the user's call: never propose one, or list one as a next step. Raising the pinned version is one commit of three files, followed by the tests that cover `tugapp/Sources/BodyStages.swift`: [DEVELOPING.md](DEVELOPING.md#raising-the-version-of-slim).
+
+## The product does not poll
+
+Code that needs to know something changed watches for the change. It never wakes on a timer to look, and a watch that cannot be armed logs an error rather than falling back to a timer. A timer already running nearby is no licence for another. Coalescing a burst of real events is not polling. If a thing truly cannot be watched, tell the user and let them decide, as they did for the one stated exception, [D240] in [tuglaws/design-decisions.md](tuglaws/design-decisions.md).
 
 ## Build policy
 
@@ -98,6 +102,10 @@ What each ledger holds, who writes it, how long it keeps it and how to read it: 
 ## Instance data dirs are user state: nothing deletes them
 
 `~/Library/Application Support/Tug/instances/<id>/` holds an instance's workspaces, session ledger, refs and drafts, and nothing can bring them back. `host sweep`, `instance prune` and the janitor reclaim only ephemeral `apptest-*` dirs; a dev or release dir is never an orphan, whatever its bundle-path marker says. The one explicit door is `tugtool host instance remove <id>`, which retires the dir by rename. Never add a `remove_dir_all`, `rm -rf` or `trashItem` over an instance dir to a script, a recipe or a startup path; a test that needs one gone names its own `apptest-*` id. The incident and the callsign repair are [D218] in [tuglaws/design-decisions.md](tuglaws/design-decisions.md).
+
+## Never drive the user's running Tug
+
+No `osascript`, System Events, or synthesized key or click on the Tug the user is working in. It moves their deck under them, and a synthesized key takes a different route through AppKit than a real press, so it proves nothing about a report. Reading it is fine. Reproduce in an app-test, or ask the user to make the gesture.
 
 ## Editing repo files from the shell
 

@@ -2,7 +2,7 @@
  * standalone.test.ts — the plugin works from a bundle alone.
  *
  * A user's machine has Tug.app and nothing of ours: no source checkout, no
- * tuglaws/, no CLAUDE.md, no .tugtool/, no ~/.claude, no jq, no ~/.local/bin
+ * tuglaws/, no AGENTS.md or CLAUDE.md, no .tugtool/, no ~/.claude, no jq, no ~/.local/bin
  * symlinks. This drives the real hook script and the real `tugtool arc` verbs
  * under exactly those conditions — a bundle-shaped directory holding the built
  * tugtool and this plugin, a scratch git project, an empty PATH, and a fresh
@@ -122,7 +122,7 @@ afterAll(() => {
 
 describe("the lab is what a user's machine is", () => {
   test("the project carries none of this repository's files", () => {
-    for (const ours of ["tuglaws", "CLAUDE.md", ".tugtool", ".claude", "justfile"]) {
+    for (const ours of ["tuglaws", "AGENTS.md", "CLAUDE.md", ".tugtool", ".claude", "justfile"]) {
       expect(existsSync(join(project, ours))).toBe(false);
     }
     expect(existsSync(join(home, ".claude"))).toBe(false);

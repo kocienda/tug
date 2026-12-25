@@ -345,7 +345,7 @@ check = [
   { run = "cd tugdeck && bunx vite build", reads = ["tugdeck/", "tugproto/"] },
   { run = "just test-ts-deck", reads = [
     ".bun-version", ".claude-plugin/", ".claude/", ".gitattributes", ".github/", ".gitignore",
-    ".shellcheckrc", ".tugtool/", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
+    ".shellcheckrc", ".tugtool/", "AGENTS.md", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
     "THIRD_PARTY_NOTICES.md", "capabilities/", "capabilities-codex/", "docs/", "products/", "release-notes/", "resources/",
     "scripts/", "tugapp/", "tugcode/", "tugdeck/", "tuglaws/", "tugplug/", "tugproto/", "tugrust/",
     "tests/app-test/_harness/", "tests/build-info/", "tests/codex-judge-eval/", "tests/keeper-eval/", "tests/model-eval/",
@@ -420,7 +420,7 @@ name  = "prose"
 # `version.sh` and embedded in the appcast. Nothing builds it, and the one
 # thing that could go wrong with it — saying something the release does not
 # do — is not a thing a command can check.
-paths = ["tuglaws/", "briefs/", "release-notes/", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
+paths = ["tuglaws/", "briefs/", "release-notes/", "AGENTS.md", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 check = []
 
 [[tugtool.arc.surface]]

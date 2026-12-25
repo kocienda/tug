@@ -29,7 +29,7 @@ An app-test launches `Tug.app`, costs a two-minute `just app-test-build` before 
 - **Core tier.** The core tier (`just app-test`, no arguments) runs once per arc, on the first step that changes a harness file's existing behaviour; adding a new export nobody imports yet is not that.
 - **Overtime.** A file still running at the per-file budget (`TUG_APPTEST_FILE_BUDGET_SECS`, 20 s unless set) is stopped and recorded as `OVERTIME`, a red that says where it was. A run whose files all stop far past their recorded medians is a wedged machine, not a result: relaunch rather than debug them. The ledger reads a `STALLED` row — the old `WEDGED` — as neither a red nor a duration.
 
-The how-to is [app-test-harness.md](app-test-harness.md) and the "Testing" section of the root `CLAUDE.md`.
+The how-to is [tests/app-test/README.md](../tests/app-test/README.md), the doctrine is [app-test-harness.md](app-test-harness.md), and the rules in one line each are the "Testing" section of the root [AGENTS.md](../AGENTS.md).
 
 ## Test discipline
 

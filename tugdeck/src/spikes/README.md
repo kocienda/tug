@@ -76,4 +76,8 @@ Two exits, both good:
 - **Graduate it.** Only once the user has confirmed the design. How a component enters the library has one home, [`tuglaws/library-use.md`](../../../tuglaws/library-use.md#5-graduation-is-the-one-way-in) ([L43]), and the spike file is deleted when it does. A settled spike kept as permanent furniture is just a gallery card in the wrong room.
 - **Delete it.** Remove the file and its two registry lines. A spike nobody is exploring any more is not documentation of anything.
 
+**A spike stays until the user has seen the real surfaces built from it and confirmed them.** The work that builds those surfaces joining is not that confirmation, so no plan retires a spike as its last step.
+
+**Retiring spikes removes their content, never the mechanism.** `spike-registry.tsx`, `spike-home.tsx`, `spike.css`, this file, the `/spike-card` skill and the menu item stay when the last spike goes.
+
 One after-effect worth knowing: deleting a spike that is open in somebody's saved layout means that pane is dropped on next launch, with a `[DeckManager] filterRegisteredCards: dropping card …` console warning. That is correct behavior — `filterDeckStateByRegistration` removes cards whose componentId no longer resolves and then removes panes left empty — but a pane vanishing is worth having been told about rather than discovering.

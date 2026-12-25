@@ -276,6 +276,8 @@ just app-sample debug-main            # a 3-second CPU sample of the host app, w
 
 `just logs-debug` tails the `tugcast` and app log files for this checkout's debug instance, and is usually the first place to look. The ledger databases under `~/Library/Application Support/Tug/` are live SQLite files; read them with `just db-inspect <name>`, which inspects a copy, and never with `sqlite3` directly.
 
+No build of Tug has a Web Inspector, so Safari's Develop menu cannot attach to the deck. The logs are the way in.
+
 ### Signing: ad-hoc by default, Developer ID if you have one
 
 These recipes sign the bundle with an Apple Developer ID Application certificate when your login keychain has one. When it does not, they sign ad-hoc and print a warning saying so. The ad-hoc bundle runs normally.
@@ -347,6 +349,8 @@ xcrun notarytool store-credentials tug-notary \
 ```
 
 Notarization submits the bundle to Apple and waits for the ticket, which typically takes five to fifteen minutes. The published releases and the nightly build are produced by the GitHub Actions workflows in `.github/workflows/`, which run this same script.
+
+After anything that rebuilds a bundled native binary, such as a new Xcode or a change to `tugrust/scripts/fetch-tmux.sh`, run `just lab-update-rehearsal tahoe` and `just lab-update-rehearsal sequoia` before calling a release good. A newer SDK can link a function that an older macOS lacks, and nothing on a newer host shows it.
 
 ## When something goes wrong
 

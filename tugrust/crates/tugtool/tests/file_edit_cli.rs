@@ -557,6 +557,28 @@ fn a_patch_creating_a_file_reports_it_as_created() {
     assert!(root.join("new.txt").exists());
 }
 
+/// A git patch applied from a subdirectory names its files from the
+/// repository's root, and the receipt has to find them there.
+#[test]
+fn a_git_patch_applied_from_a_subdirectory_is_receipted() {
+    let (_dir, root) = init_repo();
+    let sub = root.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    let patch = root.join("p.diff");
+    std::fs::write(
+        &patch,
+        "diff --git a/sub/new.txt b/sub/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/sub/new.txt\n@@ -0,0 +1 @@\n+fresh\n",
+    )
+    .unwrap();
+
+    let out = edit(&sub, &["--patch", patch.to_str().unwrap()], "");
+    assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+    let ops = receipt_ops(&out);
+    assert_eq!(ops.len(), 1);
+    assert_eq!(ops[0]["op"], "created");
+    assert!(sub.join("new.txt").exists());
+}
+
 #[test]
 fn a_patch_that_does_not_apply_changes_nothing_and_testifies_to_nothing() {
     let (_dir, root) = init_repo();

@@ -103,6 +103,15 @@ The general rule rides the implement skill (`tugplug/skills/arc-implement/SKILL.
 - **Core tier once per arc.** The CORE TIER ADVISED advisory fires on any touch under `_harness/`. Answer it on the first step that changes a harness file's existing behaviour; a step that only adds a matcher nobody imports yet does not re-run it.
 - **A file past its budget is stopped by the recipe.** Each file runs under a per-file budget, `TUG_APPTEST_FILE_BUDGET_SECS` (20 s unless set), enforced by `tests/app-test/scripts/run-capped.sh`; a file still running at it is stopped and recorded as `OVERTIME`, a red whose failure says where it was, and a green file that ran past the budget is `OVERTIME` too. The median of a file's recent recorded wall times (`tests/app-test/scripts/wedge-cap.ts`) is still read, for the report panel's time-left projection. The ledger skips a `STALLED` row (the old `WEDGED`) as neither a red nor a duration; the recipe writes one for each file that did not pass in a run it stopped because its GPU canary failed. When the GPU evidence makes the machine suspect, the run holds, tests it with a canary, repairs what it can and stops only if the canary still fails: [a suspected GPU stall](#a-suspected-gpu-stall-is-tested-and-only-a-failed-canary-stops-the-run). A run whose files all go `OVERTIME` far past their medians is a wedged machine, not a set of results: relaunch rather than debug the files. The 2026-10-05 core-tier run that took 91 minutes had three 5–7 s files at 17–19 min each, and this is what ends that shape.
 
+### What earns a file its place
+
+Every app-test that does not guard something Tug is for is a tax on every later change. So:
+
+- **Generic input-control behaviour is not Tug's subject.** Focus rings on buttons, list cursors, cut and paste in a textarea: no app-test for these.
+- **Two files doing the same work become one**, and a file whose premise the app no longer has is deleted, not repaired.
+- **A motion reading needs a card, not a conversation.** Never seed dozens of transcript turns so that a settle has something to carry.
+- **A run of many minutes is never a way to take a measurement.** If a reading can only be had that way, say so to the user instead of launching it.
+
 ### Three tiers: background, `@visible`, `@foreground`
 
 App-tests run in the **background**. The app launches as an accessory, keyboard events go to its process and mouse events through `NSApp.sendEvent` into its window, and you keep working while a run happens around you. The app believes itself active and its harness window is really key — `TugApplication` in `tugapp/Sources/main.swift`, under `AppDelegate.harnessPidMode`, answers `isActive` true and returns the window from `keyWindow` once `makeKey()` has made it so — and from there AppKit's own path runs: `-[NSApplication sendEvent:]` offers every ⌘ chord to the key window's views before the main menu, a nil-target Edit action resolves through `targetForAction`'s chain walk, and WebKit reports `document.hasFocus()` and paints the caret. Nothing is activated, so your keyboard and your frontmost app stay yours; `harness-smoke/smoke-native-key-window.test.ts` pins both every run, and `harness-smoke/smoke-native-session-tap.test.ts` posts a Shift to the session tap to prove the app never hears it. A test of a chord, a menu command, the pasteboard, responder promotion or focus runs here and asserts the effect in the page that should have received it. The one hop a background run does not simulate is WindowServer choosing the destination process — `postToPid` chooses it instead of frontmost — and a posted event enters `sendEvent` as the same `NSEvent` either way, which no in-process code can distinguish.
@@ -561,6 +570,10 @@ in the change that makes its kind a body. `bun scripts/card-dom-codemod.ts
 shell half and a body half. A call that reads the shell's page on purpose — to
 show the shell's document did not take what a body did — carries a
 `// card-dom: shell` comment on its line or the line above.
+
+**After a resume, wait for the restore gate before any native click or key.** While a resumed card's replay reveals, the gate in the overlay page claims the whole window, so a press meant for the card is swallowed and typed keys only beep. `await restoreSettled(app, cardId)` from [`overlay-fixture.ts`](overlay-fixture.ts) waits for the card's own restore and then for the gate; the gate alone can be read before it has risen.
+
+**Seed a sidebar card on the window's rail or in the active workspace.** Loading a layout keeps only the active workspace's sidebar cards (`migrateToWindowRail` in `tugdeck/src/lib/window-rail.ts`), so one seeded in a parked workspace is gone, and a wait on it runs to the budget.
 
 ## Adding a new test
 

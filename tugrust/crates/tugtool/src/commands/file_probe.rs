@@ -331,8 +331,14 @@ pub(super) fn read_patch(source: &str) -> Result<String, AppError> {
     std::fs::read_to_string(source).map_err(|e| AppError::Exit1("failed", format!("{source}: {e}")))
 }
 
-/// Every path the patch will touch, resolved against the current directory —
-/// which is where `git apply` resolves them too.
+/// Every path the patch will touch, resolved as `git apply` resolves them.
+///
+/// **Not simply against the current directory.** From a subdirectory git reads
+/// a `diff --git` patch's names from the repository's root and a plain
+/// `---`/`+++` patch's from the current directory, and `--numstat` always
+/// reports from the root. A probe that read them all from the current
+/// directory protected files that do not exist, and left the patched ones
+/// patched without a word.
 ///
 /// Two sources, unioned, because neither alone is complete and the cost of
 /// asymmetry is not symmetric: a path this misses is a file the probe will
@@ -347,8 +353,9 @@ pub(super) fn read_patch(source: &str) -> Result<String, AppError> {
 ///   its *destination* there, and the source is precisely the file that
 ///   disappears.
 pub(super) fn patch_targets(patch: &str) -> Vec<PathBuf> {
-    let mut out = git_numstat_targets(patch);
-    for path in declared_patch_paths(patch) {
+    let root = repo_root();
+    let mut out = git_numstat_targets(patch, &root);
+    for path in declared_patch_paths(patch, &root) {
         if !out.contains(&path) {
             out.push(path);
         }
@@ -356,10 +363,27 @@ pub(super) fn patch_targets(patch: &str) -> Vec<PathBuf> {
     out
 }
 
+/// The root of the repository the current directory is in, or the current
+/// directory itself outside one, where `git apply` works too.
+///
+/// Asked for as the way *up* (`--show-cdup`) rather than as an absolute path,
+/// so the root keeps the current directory's own spelling.
+fn repo_root() -> PathBuf {
+    let up = tugcore::git_command()
+        .args(["rev-parse", "--show-cdup"])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .unwrap_or_default();
+    absolute(Path::new(&up))
+}
+
 /// Ask `git apply` which paths the patch touches. Empty when git cannot read
 /// the patch at all — the header parse then stands alone, and `git_apply`'s own
 /// `--check` reports the real error a moment later.
-fn git_numstat_targets(patch: &str) -> Vec<PathBuf> {
+fn git_numstat_targets(patch: &str, root: &Path) -> Vec<PathBuf> {
     let Some(output) = git_apply_stdout(patch, &["--numstat", "-z"]) else {
         return Vec::new();
     };
@@ -373,7 +397,7 @@ fn git_numstat_targets(patch: &str) -> Vec<PathBuf> {
         if raw.is_empty() {
             continue;
         }
-        let resolved = normalize(&absolute(Path::new(raw)));
+        let resolved = normalize(&root.join(raw));
         if !out.contains(&resolved) {
             out.push(resolved);
         }
@@ -388,7 +412,15 @@ fn git_numstat_targets(patch: &str) -> Vec<PathBuf> {
 /// side. `rename from`/`copy from` are read for the same reason — they name a
 /// file that is about to stop existing, and a 100%-similarity rename carries no
 /// `---`/`+++` lines to find it by.
-fn declared_patch_paths(patch: &str) -> Vec<PathBuf> {
+///
+/// Names in a patch git wrote are from the repository's `root`; a plain patch's
+/// are from the current directory.
+fn declared_patch_paths(patch: &str, root: &Path) -> Vec<PathBuf> {
+    let base = if patch.lines().any(|line| line.starts_with("diff --git ")) {
+        root.to_path_buf()
+    } else {
+        absolute(Path::new(""))
+    };
     let mut out = Vec::new();
     let mut push = |raw: &str, strip_prefix: bool| {
         if raw.is_empty() || raw == "/dev/null" {
@@ -404,7 +436,7 @@ fn declared_patch_paths(patch: &str) -> Vec<PathBuf> {
         } else {
             raw
         };
-        let resolved = normalize(&absolute(Path::new(path)));
+        let resolved = normalize(&base.join(path));
         if !out.contains(&resolved) {
             out.push(resolved);
         }
@@ -528,7 +560,7 @@ mod tests {
 @@ -1 +0,0 @@
 -old
 ";
-        let targets = declared_patch_paths(patch);
+        let targets = declared_patch_paths(patch, Path::new("/repo"));
         let names: Vec<String> = targets
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
@@ -542,7 +574,7 @@ mod tests {
         // `git apply` defaults to `-p1` whatever the first component is called,
         // so the snapshot has to resolve the same way or it would protect a
         // path the patch never writes.
-        let targets = declared_patch_paths("--- src/x.ts\n+++ src/x.ts\n");
+        let targets = declared_patch_paths("--- src/x.ts\n+++ src/x.ts\n", Path::new("/repo"));
         assert_eq!(targets.len(), 1);
         assert!(targets[0].ends_with("x.ts"), "got {:?}", targets[0]);
     }
@@ -554,6 +586,7 @@ mod tests {
         // puts the original back — a silent, unreported tree mutation.
         let targets = declared_patch_paths(
             "diff --git a/B.txt b/C.txt\nsimilarity index 100%\nrename from B.txt\nrename to C.txt\n",
+            Path::new("/repo"),
         );
         let names: Vec<String> = targets
             .iter()
@@ -566,7 +599,11 @@ mod tests {
     fn a_copy_names_both_ends_too() {
         let targets = declared_patch_paths(
             "diff --git a/a.txt b/b.txt\nsimilarity index 100%\ncopy from a.txt\ncopy to b.txt\n",
+            Path::new("/repo"),
         );
-        assert_eq!(targets.len(), 2);
+        assert_eq!(
+            targets,
+            vec![PathBuf::from("/repo/a.txt"), PathBuf::from("/repo/b.txt")]
+        );
     }
 }

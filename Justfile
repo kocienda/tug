@@ -161,7 +161,7 @@ test: test-fast
 
 # Drive the shipped plugin the way a user's machine would: the real hook
 # script and the real `tugtool arc` verbs, from a scratch project with no
-# tuglaws/, no CLAUDE.md, no .tugtool/, an empty PATH, and a fresh HOME —
+# tuglaws/, no AGENTS.md, no .tugtool/, an empty PATH, and a fresh HOME —
 # only a bundle-shaped directory holding tugtool and the plugin.
 # Drive the shipped plugin from a scratch project with an empty PATH.
 [group('test')]
@@ -757,7 +757,7 @@ shellcheck:
 # `just` recipes, source-tree paths, commit hashes, jq, a tuglaws citation
 # with no absence clause — in the source and in the plugin rendered from it,
 # and refuse Claude's variables, tool names and own name in the source outside
-# tugplug/engines/. Contract: tugplug/CLAUDE.md.
+# tugplug/engines/. Contract: tugplug/AGENTS.md.
 # Refuse checkout-only shapes and engine names under `tugplug/`.
 [group('lint')]
 tugplug-lint:

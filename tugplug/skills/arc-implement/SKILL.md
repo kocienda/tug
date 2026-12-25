@@ -258,7 +258,7 @@ The ending is unchanged by a rotation, and that is the finding rather than an ov
 
 A change the user asks for outside a step is a round on the worktree with no `arc step` call, and after the audit has marked it is nothing more: the doctrine's *Changes asked for outside a step* is the rule.
 
-**Know your build surface.** The general rule is one line: re-run the declared build when the surface you changed needs it to be seen. Which surfaces hot-reload and which need the rebuild is knowledge that belongs to the project's own docs (its `CLAUDE.md`, typically), not to this skill. On a project whose docs say nothing, re-run the declared build when in doubt, and say that is why.
+**Know your build surface.** The general rule is one line: re-run the declared build when the surface you changed needs it to be seen. Which surfaces hot-reload and which need the rebuild is knowledge that belongs to the project's own docs (its `AGENTS.md` or `CLAUDE.md`, typically), not to this skill. On a project whose docs say nothing, re-run the declared build when in doubt, and say that is why.
 
 A follow-up "now do Steps 6-8" is just another `arc-implement` invocation against the same plan and arc.
 

@@ -1204,6 +1204,8 @@ For components that have their own visual identity AND compose other tugways com
 
 **No descendant restyling.** The parent never uses CSS descendant selectors to override a child component's styles (e.g., `.tug-slider .tug-value-input { ... }` is wrong). If the parent needs to position or size a child within its layout, it styles a wrapper element or uses its own layout properties (gap, grid areas, flex sizing). The child's visual internals are the child's business.
 
+**A class that overrides a composed primitive's own rule is written as a compound.** `.tug-box.tug-settings-group { width: 100% }`, never `.tug-settings-group` alone against `.tug-box`: at equal specificity the later stylesheet wins, and an import moved anywhere in the module graph can change which one that is.
+
 **Prop forwarding.** The parent passes relevant props to composed children — most commonly `size`, `disabled`, and `role`. The module docstring documents which props are forwarded and to which children. When children are provided via the `children` prop rather than rendered directly (e.g., radio items), use React context to propagate group-level props so each child doesn't need to repeat them.
 
 **`asChild` for Radix merging.** When a Radix primitive renders an interactive element (button, input) and the tugways component it composes also renders one, use Radix's `asChild` prop to merge them into a single DOM element. This avoids nested buttons or nested inputs (invalid HTML). The Radix primitive contributes its ARIA attributes, keyboard handlers, and data-state; the tugways component contributes its visual rendering. One element in the DOM gets both.
@@ -1244,6 +1246,10 @@ For form inputs that follow the field token family.
 **Namespace boundary for editing fields:** Components that call `document.execCommand` (text engines, contentEditable wrappers) must use the browser's camelCase command names (`"selectAll"`, `"insertText"`, `"delete"`, `"undo"`, etc.) — never the chain's kebab-case action names. These are separate vocabularies. See [action-naming.md § Action Names vs. Browser Command Names](action-naming.md#action-names-vs-browser-command-names).
 
 ---
+
+### Settings offer the real quantity
+
+A setting over something measurable offers the quantity itself, a time in seconds or a size in px, and stores it in that unit. Never named tiers ("Slow", "Standard", "Fast") over a hidden multiplier. Tooltip Delay offers seconds and stores `tooltip-delay-ms`.
 
 ### Cell Renderers (TugListView)
 
