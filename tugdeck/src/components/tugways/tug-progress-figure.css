@@ -221,6 +221,33 @@ body {
   box-shadow: inset 0 0 0 1.5px var(--tugx-progress-figure-caution-fill);
 }
 
+/* ---- Work in hand breathes ------------------------------------------------ */
+
+/* Every mark that stands for work in hand pulses for as long as its run does,
+   and none does once the run has ended. The rise and fall is the pulsing dot's
+   and the arc track's. An `open` track moves by its own stripes. */
+/* @tug-motion-hold ./tug-progress-figure.tsx */
+@media (prefers-reduced-motion: no-preference) {
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-cell[data-status="running"],
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-stage[data-status="running"] > .tug-progress-figure-fill,
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-track > .tug-progress-figure-fill {
+    animation: tug-progress-figure-breath calc(2000ms * var(--tug-timing, 1))
+      ease-in-out var(--tug-loop-iterations, infinite);
+  }
+}
+
+@keyframes tug-progress-figure-breath {
+  0% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
 /* ---- How the whole run ended --------------------------------------------- */
 
 .tug-progress-figure[data-state="passed"] .tug-progress-figure-track > .tug-progress-figure-fill {

@@ -17,8 +17,8 @@
  * A figure is mounted once and stays: it is as tall when its work has passed,
  * failed or stopped as it was while the work ran, so ending changes colour and
  * words and nothing beneath it moves. That is why the last line is drawn even
- * when it is empty. The action colour is work in hand; green and red are
- * verdicts and nothing else.
+ * when it is empty. The action colour is work in hand, and it pulses for as
+ * long as the run does; green and red are verdicts and nothing else.
  *
  * The marks a track is drawn from are `lib/progress-track.ts`'s, a pure reading
  * a model can make without this component.
@@ -32,8 +32,9 @@
  * {@link TugProgressIndicator}'s own.
  *
  * Laws: [L06] state, kind and status are `data-*` the CSS paints, and a fill's
- *       length is an inline width, [L16] pairings declared, [L17] aliases
- *       resolve in one hop, [L19] component authoring guide, [L20] owns
+ *       length is an inline width, [L13] the pulse is a CSS loop,
+ *       [L16] pairings declared, [L17] aliases resolve in one hop,
+ *       [L19] component authoring guide, [L20] owns
  *       `--tugx-progress-figure-*`, [L26] one component through every state
  * Decisions: [D220] red and green at two lightnesses
  *
@@ -44,6 +45,7 @@ import "./tug-progress-figure.css";
 
 import React from "react";
 
+import { useOffscreenMotionHold } from "@/lib/motion-guard";
 import {
   isProgressBand,
   overallProgressTrack,
@@ -175,8 +177,13 @@ function FigureTrack({
   state: TugProgressFigureState;
 }): React.ReactElement {
   const marks = progressTrackMarks(track);
+  // The marks in hand pulse (`tug-progress-figure.css`): the motion registry
+  // hears it, and a track out of view is stilled.
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
+  useOffscreenMotionHold(trackRef, state === "running" && marks.some(isInHand));
   return (
     <div
+      ref={trackRef}
       className="tug-progress-figure-track"
       data-kind={track.kind}
       data-band={isProgressBand(track) ? "" : undefined}
@@ -193,6 +200,11 @@ function FigureTrack({
       )}
     </div>
   );
+}
+
+/** Whether a running track's mark is one that pulses. */
+function isInHand(mark: ProgressMark): boolean {
+  return mark.part === "fill" || (mark.part !== "try" && mark.status === "running");
 }
 
 function Mark({ mark }: { mark: ProgressMark }): React.ReactElement {

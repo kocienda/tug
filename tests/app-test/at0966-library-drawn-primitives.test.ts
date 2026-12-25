@@ -283,7 +283,15 @@ const DRAWN: Drawn[] = [
       var marks = Array.from(root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-stage"));
       var lost = marks.filter(function (m) { return m.getBoundingClientRect().width < 0.5; }).length;
       root.style.width = "";
+      var breathing = {};
+      root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-fill").forEach(function (m) {
+        if (getComputedStyle(m).animationName !== "tug-progress-figure-breath") return;
+        var figure = m.closest('[data-slot="tug-progress-figure"]');
+        breathing[figure.getAttribute("data-state") + " " + figure.getAttribute("data-kind")] = true;
+      });
       return {
+        // Work in hand pulses, and nothing that has ended does.
+        breathing: Object.keys(breathing).sort(),
         wide: wide,
         lostWhenNarrow: lost,
         narrowIsTheSame: JSON.stringify(narrow) === JSON.stringify(wide),
@@ -295,6 +303,7 @@ const DRAWN: Drawn[] = [
       };
     })()`,
     expected: {
+      breathing: ["amount", "items", "levels", "stages", "wait"].map((kind) => `running ${kind}`),
       wide: ["line", "track"].flatMap((layout) =>
         ["amount", "band", "items", "levels", "open", "stages", "wait"].map((shape) => `${layout} ${shape}: 4 alike`),
       ),
