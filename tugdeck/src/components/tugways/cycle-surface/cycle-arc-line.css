@@ -218,6 +218,12 @@
   white-space: nowrap;
 }
 
+/* A spike's title is its question, which has to be read whole. */
+.cycle-arc-head[data-work="spike"] .cycle-arc-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .cycle-arc[data-state="running"] .cycle-arc-title,
 .cycle-arc[data-entry-state="running"] .cycle-arc-title {
   font-weight: var(--tug-font-weight-semibold);

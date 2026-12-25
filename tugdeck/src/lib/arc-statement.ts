@@ -363,6 +363,8 @@ const ENTRY_READINGS: Readonly<Record<CycleEntryWire["state"], ArcRowReading>> =
   waiting: { state: "waiting", word: "Waiting", command: true },
   running: { state: "running", word: "Running", command: false },
   joined: { state: "joined", word: "Landed", command: false },
+  // A spike or a checklist, which no arc is named for.
+  done: { state: "joined", word: "Settled", command: false },
   dropped: { state: "dropped", word: "Dropped", command: false },
   // Drawn as waiting, with no command: no brief is written for it to open.
   stub: { state: "waiting", word: "Waiting", command: false },
@@ -374,7 +376,7 @@ const NOT_QUEUED: ArcRowReading = { state: "none", word: "Not queued", command: 
 export const REFUSED: ArcRowReading = { state: "refused", word: "Refused", command: false };
 
 function settled(entry: CycleEntryWire): boolean {
-  return entry.state === "joined" || entry.state === "dropped";
+  return entry.state === "joined" || entry.state === "done" || entry.state === "dropped";
 }
 
 /**

@@ -80,6 +80,23 @@ export const CONTROL_ACTIONS = [
   "cycle_complete",
   "cycle_uncomplete",
 
+  // Supervisor: answering and working a spike, on a cycle or on none.
+  "spike_choose",
+  "spike_ask_again",
+  "spike_blocks",
+  "spike_informs",
+  "spike_keep",
+  "spike_drop",
+
+  // Supervisor: working a checklist and its items, on a cycle or on none.
+  "checklist_add",
+  "checklist_check",
+  "checklist_drop_item",
+  "checklist_put_back",
+  "checklist_ordered",
+  "checklist_unordered",
+  "checklist_drop",
+
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",
   "changeset_commit",

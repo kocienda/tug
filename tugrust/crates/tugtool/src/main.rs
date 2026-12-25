@@ -6,6 +6,7 @@ mod arc_turn;
 mod brief;
 mod changes;
 mod chart;
+mod checklist;
 mod cli;
 mod commands;
 mod cycle;
@@ -23,10 +24,12 @@ mod runners;
 mod session;
 mod session_identity;
 mod sketch;
+mod spike;
 mod splash;
 mod test_ledger_cli;
 mod test_run;
 mod work;
+mod work_entry;
 
 use std::process::ExitCode;
 
@@ -187,6 +190,12 @@ fn main() -> ExitCode {
 
         // A sketch's record: keep a version, or read one back by id.
         Some(Commands::Sketch(cmd)) => sketch::dispatch(cmd, json),
+
+        // A spike's record: a question, what was tried, and its answer.
+        Some(Commands::Spike(cmd)) => spike::dispatch(cmd, json),
+
+        // A checklist's record: its items, checked, dropped or put back.
+        Some(Commands::Checklist(cmd)) => checklist::dispatch(cmd, json),
 
         // A cycle's record: related arcs, briefs and sketches, written and read.
         Some(Commands::Cycle(cmd)) => cycle::dispatch(cmd, json),

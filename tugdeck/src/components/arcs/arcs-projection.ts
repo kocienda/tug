@@ -9,6 +9,9 @@
  * live arc or a branchless one whose owner key a cycle's entry carries is
  * drawn in its cycle and left out of the loose lists.
  *
+ * After those, the project's own open questions and its own checklists: the
+ * spikes and lists on no cycle, which the frame sends apart from its cycles.
+ *
  * At the card's foot, three folds: the shelved cycles, then the closed ones
  * where something landed (Completed), then the closed ones where nothing did
  * (Dropped). A closed cycle comes from the frame's list apart from its open
@@ -29,13 +32,16 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
 import { projectCycles } from "@/lib/cycle-store";
+import type { CycleCounts } from "@/lib/cycle-count-words";
 import { cycleCountText, cycleWireCounts } from "@/components/tugways/cards/session-cycle-shade-model";
 import type { ClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type {
   ArcChangesetEntry,
+  ChecklistWire,
   CycleWire,
   DocumentArcEntry,
   ProjectChangeset,
+  SpikeWire,
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 
@@ -250,23 +256,19 @@ export interface ArcsCardSession {
 }
 
 /** One shelved cycle, as its row in the card's Shelved disclosure reads. */
-export interface ShelvedCycle {
+export interface ShelvedCycle extends CycleCounts {
   id: string;
   name: string;
   /** The project the cycle is in, as the header of a drawn cycle names it. */
   project: string;
   /** The checkout the cycle belongs to: what an unshelve names. */
   dir: string;
-  /** How much has landed of the scoped work, and how many stubs beside it: "1 of 4 landed, 14 stubs". */
+  /** The whole count in words: "1/4 landed · 14 stubs". */
   landedText: string;
   /** The cycle's emblem id; absent while tugcast has not given it one. */
   emblem?: string;
   /** The emblem's tint, a series hue 1 to 8; absent for the ink. */
   tint?: number;
-  /** What has landed, of how much scoped work, and how many stubs beside it: the row's count. */
-  landed: number;
-  total: number;
-  stubs: number;
   /** What Drop All would drop, for its confirm; null when nothing is left to drop. */
   drops: CycleDropAllItems | null;
 }
@@ -279,7 +281,7 @@ export interface ClosedCycle {
   project: string;
   /** The checkout the cycle belongs to. */
   dir: string;
-  /** How much landed of the scoped work, and how many stubs beside it: "1 of 2 landed, 3 stubs". */
+  /** The whole count in words: "1/2 landed · 3 stubs". */
   landedText: string;
   /** When the cycle closed: the latest time any of its entries settled. */
   closedAt: string;
@@ -299,6 +301,71 @@ export interface ClosedMore {
   read: number;
 }
 
+/** What a row of the project's own work says, whichever kind it is. */
+interface OwnWorkRow {
+  id: string;
+  /** Its whole title: the question's or the list's. */
+  title: string;
+  /** Under the title: the project, then how it stands. */
+  note: string;
+  /** The checkout the record is in: what a press names. */
+  dir: string;
+}
+
+/** An open question on no cycle, as its row reads. */
+export interface OwnQuestion extends OwnWorkRow {
+  kind: "spike";
+  spike: SpikeWire;
+}
+
+/** A checklist on no cycle, a standing one among them, as its row reads. */
+export interface OwnList extends OwnWorkRow {
+  kind: "checklist";
+  list: ChecklistWire;
+}
+
+const optionsText = (n: number): string => (n === 0 ? "no options yet" : n === 1 ? "1 option" : `${n} options`);
+
+const openItems = (list: Pick<ChecklistWire, "items">): number =>
+  list.items.filter((item) => item.state === "open").length;
+
+/**
+ * Every project's own open questions and own checklists, in the order the
+ * frame sends them, most recently changed first. The server decides which are
+ * on no cycle and still open. One row per id, first in snapshot order: two
+ * projects opening one repository both carry its records.
+ */
+export function ownWork(snapshot: WorkspacesChangesetSnapshot): { questions: OwnQuestion[]; lists: OwnList[] } {
+  const questions = new Map<string, OwnQuestion>();
+  const lists = new Map<string, OwnList>();
+  for (const { display_name, project_dir: dir, spikes = [], checklists = [] } of snapshot.projects) {
+    for (const spike of spikes) {
+      if (questions.has(spike.id)) continue;
+      const note = `${display_name} · ${optionsText(spike.options.length)}`;
+      questions.set(spike.id, { kind: "spike", id: spike.id, title: spike.title, note, dir, spike });
+    }
+    for (const list of checklists) {
+      if (lists.has(list.id)) continue;
+      const open = openItems(list);
+      const note = [
+        display_name,
+        ...(list.state === "standing" ? ["standing"] : []),
+        open === 0 ? "nothing open" : `${open} open`,
+      ].join(" · ");
+      lists.set(list.id, { kind: "checklist", id: list.id, title: list.name, note, dir, list });
+    }
+  }
+  return { questions: [...questions.values()], lists: [...lists.values()] };
+}
+
+/** What dropping the whole of a question or a list would do, for its confirm. */
+export function ownDropWords(row: OwnQuestion | OwnList): string {
+  if (row.kind === "spike") return "Drop this question without an answer? Nothing undrops.";
+  const open = openItems(row.list);
+  const items = open === 0 ? "" : ` and its ${open === 1 ? "open item" : `${open} open items`}`;
+  return `Drop this list${items}? Nothing undrops.`;
+}
+
 /** Everything the card draws, in the order it draws it. */
 export interface ArcsCardProjection {
   /** The cycles, in the order the frame sends them: most recently changed first. */
@@ -309,6 +376,10 @@ export interface ArcsCardProjection {
   arcs: readonly ArcRow[];
   /** The waiting paperwork no cycle's running entry names. */
   plans: readonly DocumentArcRow[];
+  /** The open questions on no cycle. */
+  questions: readonly OwnQuestion[];
+  /** The checklists on no cycle, the standing ones among them. */
+  lists: readonly OwnList[];
   /** The shelved cycles, in frame order, for the disclosure at the card's foot. */
   shelved: readonly ShelvedCycle[];
   /** The closed cycles where at least one entry landed, newest closed first. */
@@ -338,10 +409,11 @@ export interface ArcsCardProjection {
  * view until it is unshelved, and its arcs stay its own rather than fall to
  * the loose list.
  *
- * A closed cycle is Completed when at least one of its entries landed and
- * Dropped when none did: the split is by the cycle, so a cycle with one entry
- * landed and the rest dropped is Completed. Both lists are newest closed
- * first across every project.
+ * A closed cycle is Completed when at least one of its entries landed, was
+ * answered or was checked off, and Dropped when every one was dropped: the
+ * split is by the cycle, so a cycle with one entry landed and the rest
+ * dropped is Completed. Both lists are newest closed first across every
+ * project.
  *
  * `pages` are the closed cycles read past the frame's, a page at a time
  * (`closed-cycle-pages-store.ts`). Each project's pages follow its frame
@@ -402,6 +474,7 @@ export function projectArcsCard(
 
   const arcs = allArcs.filter((row) => !drawn.has(row.ownerId));
   const plans = allPlans.filter((row) => !drawn.has(row.entry.owner_id));
+  const { questions, lists } = ownWork(snapshot);
 
   const closed: ClosedCycle[] = [];
   const closedMore: ClosedMore[] = [];
@@ -438,8 +511,10 @@ export function projectArcsCard(
   }
   // Newest closed first; the sort is stable, so frame order breaks a tie.
   closed.sort((a, b) => (a.closedAt < b.closedAt ? 1 : a.closedAt > b.closedAt ? -1 : 0));
-  const completed = closed.filter((c) => c.cycle.landed > 0);
-  const dropped = closed.filter((c) => c.cycle.landed === 0);
+  const finishedWork = (c: ClosedCycle): boolean =>
+    c.cycle.landed > 0 || c.cycle.entries.some((e) => e.state === "done");
+  const completed = closed.filter(finishedWork);
+  const dropped = closed.filter((c) => !finishedWork(c));
 
   return {
     cycles,
@@ -449,6 +524,8 @@ export function projectArcsCard(
     },
     arcs,
     plans,
+    questions,
+    lists,
     shelved,
     completed,
     dropped,
@@ -457,6 +534,8 @@ export function projectArcsCard(
       cycles.length === 0 &&
       arcs.length === 0 &&
       plans.length === 0 &&
+      questions.length === 0 &&
+      lists.length === 0 &&
       shelved.length === 0 &&
       completed.length === 0 &&
       dropped.length === 0,

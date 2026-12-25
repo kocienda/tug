@@ -1,0 +1,88 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role       | Context |
+ * |------------------------------------------------|---------------------------------------------------|------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content    | .spike-body on the shade and the sidebar card (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content    | .spike-body on the full-size card (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-option (border) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | .spike-body-option on the full-size card (border) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-option[data-standing="answer"] (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | the same on the full-size card (border-color) |
+ */
+
+/* spike-body.css — an opened spike. Its quiet words and its refusals are the
+   surface's (`cycle-surface.css`).
+
+   Laws: [L06] an option's standing is `data-standing`; [L16] pairings
+   declared; [L19] component authoring guide; [L20] the buttons, the segments
+   and the atoms keep their own tokens. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.spike-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  min-inline-size: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+}
+
+.spike-body-question {
+  font-size: var(--tug-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.spike-body-option {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-sm, 4px);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.spike-body-option[data-standing="answer"] {
+  border-color: var(--tug7-element-tone-border-normal-success-rest);
+}
+
+/* An answer not taken stays readable: why it lost is half the record. */
+.spike-body-option[data-standing="passed"] {
+  border-style: dashed;
+}
+
+.spike-body-words {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.spike-body-label {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* Set in by the options' padding, so its words stand under theirs. */
+.spike-body-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  padding-inline: var(--tug-space-sm);
+}
+
+.spike-body-effect {
+  display: flex;
+}

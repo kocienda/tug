@@ -1,11 +1,24 @@
 /**
  * wantBarsTell — a cycle draws its want bars only when its sketches wear two
  * or more want colours; one want would put the same bar under every entry.
+ * cycleTileMet — which tiles' wires are drawn met.
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { wantBarsTell } from "@/components/tugways/cycle-surface/cycle-map";
+import { cycleTileMet, wantBarsTell } from "@/components/tugways/cycle-surface/cycle-map";
+
+describe("cycleTileMet", () => {
+  test("a landed arc and a dropped spike or checklist meet their waits, and a dropped arc does not", () => {
+    expect(cycleTileMet({ state: "joined" })).toBe(true);
+    expect(cycleTileMet({ state: "joined", kind: "spike" })).toBe(true);
+    expect(cycleTileMet({ state: "dropped", kind: "spike" })).toBe(true);
+    expect(cycleTileMet({ state: "dropped", kind: "checklist" })).toBe(true);
+    expect(cycleTileMet({ state: "dropped" })).toBe(false);
+    expect(cycleTileMet({ state: "ready", kind: "spike" })).toBe(false);
+    expect(cycleTileMet(undefined)).toBe(false);
+  });
+});
 
 describe("wantBarsTell", () => {
   test("no sketches: no bars", () => {

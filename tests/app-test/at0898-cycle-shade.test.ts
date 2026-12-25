@@ -364,7 +364,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(cell.text, "the two are written as the label is, joined by a spaced colon").toBe(`0/3 : ${cell.arc}`);
         expect(cell.pairRight, "both readings stay inside the cell").toBeLessThanOrEqual(cell.cellRight + 0.5);
         expect(cell.aria, "its accessible label names the cycle").toContain(CYCLE_NAME);
-        expect(cell.aria, "and how much has landed").toContain("0 of 3 landed");
+        expect(cell.aria, "and how much has landed").toContain("0/3 landed");
         expect(cell.aria, "and the session's own arc").toContain(`arc ${ARC_NAME}`);
 
         // ── The shade, raised by the cell ─────────────────────────────────

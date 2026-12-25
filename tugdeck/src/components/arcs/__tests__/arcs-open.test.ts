@@ -27,14 +27,14 @@ import {
 const a = cycleSection("a");
 const b = cycleSection("b");
 const c = cycleSection("c");
-const { arcs, shelved, completed } = ARCS_SECTION;
+const { arcs, questions, lists, shelved, completed } = ARCS_SECTION;
 
 describe("the outer accordion", () => {
-  test("a cycle and Arcs start open; the foot sections start closed", () => {
+  test("every section starts open but the foot's", () => {
     expect(sectionStartsOpen(a)).toBe(true);
     expect(sectionStartsOpen(arcs)).toBe(true);
     expect(sectionStartsOpen(shelved)).toBe(false);
-    expect(outerOpen(ARCS_OPEN_REST, [a, b, arcs, shelved, completed])).toEqual([a, b, arcs]);
+    expect(outerOpen(ARCS_OPEN_REST, [a, b, arcs, questions, lists, shelved, completed])).toEqual([a, b, arcs, questions, lists]);
   });
 
   test("a press changes that section alone, and a cycle that arrives later is open", () => {
@@ -108,9 +108,9 @@ describe("a relaunch", () => {
 describe("the order", () => {
   const projected = [a, b, c, arcs, shelved, completed];
 
-  test("only the cycles and Arcs move; the foot stays", () => {
+  test("every section moves but the foot's", () => {
     expect(sectionMoves(a)).toBe(true);
-    expect(sectionMoves(arcs)).toBe(true);
+    for (const section of [arcs, questions, lists]) expect(sectionMoves(section)).toBe(true);
     expect(sectionMoves(shelved)).toBe(false);
     expect(sectionMoves(completed)).toBe(false);
   });
@@ -132,6 +132,12 @@ describe("the order", () => {
   test("Arcs unnamed stands after the named sections, where it starts", () => {
     const open = withOrder(ARCS_OPEN_REST, [b, a]);
     expect(arrangeSections(open, [a, b, arcs, completed])).toEqual([b, a, arcs, completed]);
+  });
+
+  test("the project's own questions and lists, unnamed, stand under the cycles and Arcs", () => {
+    const open = withOrder(ARCS_OPEN_REST, [arcs, b]);
+    expect(arrangeSections(open, [a, b, arcs, questions, lists, shelved])).toEqual([a, arcs, b, questions, lists, shelved]);
+    expect(arrangeSections(withOrder(open, [lists, arcs, b]), [a, b, arcs, questions, lists])).toEqual([a, lists, arcs, b, questions]);
   });
 
   test("a named cycle that leaves drops out of the drawn order and comes back to its place", () => {

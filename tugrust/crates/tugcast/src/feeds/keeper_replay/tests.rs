@@ -158,6 +158,38 @@ async fn a_private_or_unanswered_session_refuses_the_replay() {
     assert!(lines[0].contains("no ledger on this machine"), "{lines:#?}");
 }
 
+/// Two arcs recorded on one brief are replayed on a brief each, the same one
+/// every time they are named, so the list that names both is read.
+#[test]
+fn each_arc_of_a_day_is_given_a_brief_of_its_own() {
+    let (_t, project, _scratch) = fixture();
+    fs::write(
+        project.join("briefs/a.md"),
+        "<!-- tug-brief: 0a1b2c3d -->\n# The first brief\n",
+    )
+    .unwrap();
+    let answer = "Next, in order:\n\n1. `/arc aa @briefs/a.md`\n2. `/arc bb @briefs/a.md`\n";
+    assert!(read_answer(answer).is_none(), "one brief for two arcs");
+
+    let mut briefs = OwnBriefs::default();
+    let text = briefs.restate(&project, answer).unwrap();
+    let (statement, _) = read_answer(&text).unwrap();
+    let named: Vec<(&str, &str)> = statement
+        .arcs
+        .iter()
+        .map(|a| (a.name.as_str(), a.brief.as_str()))
+        .collect();
+    let copy = "briefs/bb-own-brief.md";
+    assert_eq!(named, [("aa", "briefs/a.md"), ("bb", copy)]);
+    assert_eq!(
+        fs::read_to_string(project.join(copy)).unwrap(),
+        "# The first brief\n",
+        "a copy is a brief of its own"
+    );
+    assert_eq!(briefs.of(&project, "bb", "briefs/a.md").unwrap(), copy);
+    assert_eq!(briefs.restate(&project, answer).unwrap(), text);
+}
+
 /// The shipped day reads as a script, and every moment in it is one the
 /// replay acts out.
 #[test]

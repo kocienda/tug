@@ -137,11 +137,15 @@
 >   and it misleads the next reader about what was decided — the usual arc walks a
 >   task list, and a sketch of first steps here is that task list's raw material.
 > - **A design spike** — when the question is what something should *look* or *feel*
->   like, and prose cannot settle it.
+>   like, and prose cannot settle it. A mockup is built and the user judges it.
+> - **A code spike** — when the question is whether something *works*, or how fast or
+>   how well, and only running code can say. For either kind, make the brief's title
+>   the question and name the answers it could have. Recording the brief makes the
+>   spike, and no arc runs on it.
 > - **A wontfix** — when the finding is real and the answer is to do nothing. Say why,
 >   so the same investigation is not run again.
 > - **The briefs written from it** — for a direction brief, the one that holds the
 >   findings and decisions several pieces share and has no arc of its own. Name each
 >   brief written from it, in the order its arc is meant to run.
 
-<Which of the four, and what it looks like.>
+<Which of the five, and what it looks like.>

@@ -330,7 +330,7 @@ fn settle_is_shown_and_listed_and_unrecorded_names_the_files_with_no_record() {
     fs::create_dir_all(root.join("briefs")).unwrap();
     fs::write(
         root.join("briefs/store.md"),
-        "# The brief store\n\n## Exit\n\n**A design spike.** Drawn first.\n",
+        "# The brief store\n\n## Exit\n\n**An arc.** Drawn first.\n",
     )
     .unwrap();
     fs::write(root.join("briefs/older.md"), "# An older brief\n").unwrap();
@@ -368,7 +368,7 @@ fn settle_is_shown_and_listed_and_unrecorded_names_the_files_with_no_record() {
 
     let shown = stdout_of(&in_checkout(&state, &root, &["brief", "show", &id]));
     assert!(shown.contains("outcome   open\n"), "{shown}");
-    assert!(shown.contains("exit      spike"), "{shown}");
+    assert!(shown.contains("exit      arc"), "{shown}");
 
     let settled = in_checkout(
         &state,
@@ -397,7 +397,7 @@ fn settle_is_shown_and_listed_and_unrecorded_names_the_files_with_no_record() {
     let data: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
     assert_eq!(data["data"][0]["outcome"], "replaced");
     assert_eq!(data["data"][0]["derived"], false);
-    assert_eq!(data["data"][0]["exit"], "spike");
+    assert_eq!(data["data"][0]["exit"], "arc");
     let listed = stdout_of(&in_checkout(&state, &root, &["brief", "list"]));
     assert_eq!(
         listed,

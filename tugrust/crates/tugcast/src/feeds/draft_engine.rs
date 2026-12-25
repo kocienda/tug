@@ -915,6 +915,8 @@ mod tests {
                 cycles: vec![],
                 closed_cycles: vec![],
                 closed_more: 0,
+                spikes: vec![],
+                checklists: vec![],
             }],
         }
     }
@@ -950,6 +952,8 @@ mod tests {
                 cycles: vec![],
                 closed_cycles: vec![],
                 closed_more: 0,
+                spikes: vec![],
+                checklists: vec![],
             }],
         }
     }

@@ -589,6 +589,23 @@ describe("the cycle verbs the brief skill and the door call, from the bundle alo
     expect(tugtool(["cycle", "emblem", cycle.id, "nonesuch"], writer).code, "an id not among the hundred is refused").not.toBe(0);
   });
 
+  test("the brief skill: a gate that is a question holds its brief until it is answered", () => {
+    const { id } = data(["cycle", "find", "--brief", "briefs/smoke-brief.md"], writer);
+    const third = data(["cycle", "add-entry", id, "--brief", "briefs/third-brief.md", "--from", "A"], writer).n;
+    const spike = data(
+      ["spike", "record", "Is the list fast enough?", "--cycle", id, "--from", "A", "--code", "list-bench", "--option", "Yes"],
+      writer,
+    );
+    type Shown = { entries: { n: number; state: string }[] };
+    const states = () => new Map((data(["cycle", "show", id], writer) as Shown).entries.map((e) => [e.n, e.state]));
+    const asked = Math.max(...states().keys());
+    data(["cycle", "wait", id, String(third), String(asked)], writer);
+    expect(states().get(third)).toBe("waiting");
+    data(["spike", "choose", spike.id, "1"], writer);
+    expect(states().get(asked)).toBe("done");
+    expect(states().get(third)).toBe("ready");
+  });
+
   test("the door: a handed-in brief's entry found and attached, and a cycle of one", () => {
     const found = data(["cycle", "find", "--brief", "briefs/smoke-brief.md"], writer);
     const cycle = { id: found.id as string };

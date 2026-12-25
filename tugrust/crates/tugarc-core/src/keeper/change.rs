@@ -861,9 +861,10 @@ pub fn pinned(record: &CycleRecord, change: &str, key: &str) -> bool {
 
 /// Join the unlisted carried entry `carried` to the queued entry `queued` of
 /// the same brief: the carried entry takes the queued one's place in the
-/// list, its label, its statement and its waits; every wait on the queued
-/// entry moves to it; it remembers the name the list used; and the queued
-/// entry goes. The carried entry's link is not touched.
+/// list, its label, its statement and its waits, keeping any wait of its own
+/// on a spike or a checklist; every wait on the queued entry moves to it; it
+/// remembers the name the list used; and the queued entry goes. The carried
+/// entry's link is not touched.
 fn match_entry(
     record: &mut CycleRecord,
     log: &str,
@@ -896,6 +897,12 @@ fn match_entry(
             "entries {queued} and {carried} hold different briefs"
         ));
     }
+    let work: BTreeSet<u32> = record
+        .entries
+        .iter()
+        .filter(|e| e.work.is_some())
+        .map(|e| e.n)
+        .collect();
     record.entries.retain(|e| e.n != queued);
     record.next_n = record.next_n.max(queued + 1);
     for e in &mut record.entries {
@@ -903,7 +910,18 @@ fn match_entry(
             e.listed = true;
             e.label = q.label.clone();
             e.stated_by = q.stated_by.clone();
+            let own = std::mem::take(&mut e.waits);
             e.waits = q.waits.iter().copied().filter(|&w| w != carried).collect();
+            for w in own {
+                if work.contains(&w) && !e.waits.contains(&w) {
+                    e.waits.push(w);
+                }
+            }
+            for w in &q.waits_on {
+                if !e.waits_on.contains(w) {
+                    e.waits_on.push(w.clone());
+                }
+            }
             e.listed_as = Some(listed_name.clone());
         } else if e.waits.contains(&queued) {
             e.waits.retain(|&w| w != queued);

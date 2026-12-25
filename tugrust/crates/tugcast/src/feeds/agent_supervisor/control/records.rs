@@ -444,7 +444,7 @@ pub(super) fn resolve_sketches_body(
 /// when two hold it, the asking project's copy answers, else the first. Each
 /// found cycle is read against its own checkout's arc log, so its landed count
 /// and its state are the ones every surface shows. `entries` is the scoped
-/// work, and the stubs are counted beside it, as `cycle show`
+/// work, and the stubs, open questions and checked items are counted beside it, as `cycle show`
 /// heads them.
 pub(super) fn resolve_cycles_body(
     paths: &Paths,
@@ -485,8 +485,11 @@ pub(super) fn resolve_cycles_body(
             "name": view.name,
             "project_dir": view.project_dir,
             "landed": view.landed,
-            "entries": view.entries.len() - view.stubs,
+            "entries": view.scoped(),
             "stubs": view.stubs,
+            "questions": view.questions,
+            "checked": view.checked,
+            "items": view.items,
             "state": state,
         }));
     }
@@ -1100,6 +1103,9 @@ mod tests {
                 "landed": 0,
                 "entries": 0,
                 "stubs": 0,
+                "questions": 0,
+                "checked": 0,
+                "items": 0,
                 "state": "open",
             }]),
             "{body}"

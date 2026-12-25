@@ -2,26 +2,28 @@
  * arcs-open — what is open on the Cycles & Arcs card, and how a press, a menu
  * row and a relaunch change it.
  *
- * The card is one outer accordion of sections (each open cycle, Arcs,
- * Shelved, Completed, Dropped) with accordions nested inside them: a cycle's
- * arc lines, the loose arc rows, and the closed cycles of Completed and
- * Dropped, each with its own arc lines. The card holds every accordion's open
+ * The card is one outer accordion of sections (each open cycle, Arcs, Open
+ * Questions, Checklists, Shelved, Completed, Dropped) with accordions nested
+ * inside them: a cycle's arc lines, the loose arc rows, the project's own
+ * questions and lists, and the closed cycles of Completed and Dropped, each
+ * with its own arc lines. The card holds every accordion's open
  * set here, keyed by the accordion's sender id, and persists the whole of it
  * with the card, so a view arranged once comes back at relaunch.
  *
  * The outer accordion is held as the sections pressed away from where they
- * start (`flipped`): a cycle and Arcs start open, the foot sections start
- * closed. A cycle that arrives later is therefore open, as a cycle always
+ * start (`flipped`): the foot sections start closed, and every other starts
+ * open. A cycle that arrives later is therefore open, as a cycle always
  * was, and one the user closed stays closed while it is away and when it
  * returns. Which maps are put away, and how tall each cycle's map was set by
  * hand, are held beside the open sets.
  *
- * The open cycles and Arcs can be put in any order among themselves; Shelved,
- * Completed and Dropped stay at the foot in that order. The order is held
+ * The sections above the foot can be put in any order among themselves;
+ * Shelved, Completed and Dropped stay at the foot in that order. The order is held
  * here too (`order`), as the keys the user set down, so it is saved with what
  * is open. A cycle the order does not name (new, or newly visible) stands at
- * the top in projection order, so new work is seen first; Arcs, unnamed,
- * stands after the named ones, where it starts. A named cycle that closes or
+ * the top in projection order, so new work is seen first; Arcs, Open Questions
+ * and Checklists, unnamed, stand after the named ones, where they start. A
+ * named cycle that closes or
  * is shelved leaves the drawn order but keeps its place in `order`, so it
  * comes back where it was.
  *
@@ -36,6 +38,8 @@ export const ARCS_OUTER = "arcs-card";
 /** The fixed sections of the outer accordion, after the cycles. */
 export const ARCS_SECTION = {
   arcs: "arcs",
+  questions: "questions",
+  lists: "lists",
   shelved: "shelved",
   completed: "completed",
   dropped: "dropped",
@@ -43,6 +47,12 @@ export const ARCS_SECTION = {
 
 /** The loose arc rows' accordion, inside Arcs. */
 export const ARCS_ROWS = "arcs-rows";
+
+/** The project's own open questions' accordion, inside Open Questions. */
+export const QUESTION_ROWS = "question-rows";
+
+/** The project's own checklists' accordion, inside Checklists. */
+export const LIST_ROWS = "list-rows";
 
 /** An open cycle's section in the outer accordion. */
 export const cycleSection = (id: string): string => `cycle:${id}`;
@@ -80,32 +90,35 @@ export interface ArcsOpen {
   readonly order: readonly string[];
 }
 
-/** The card as it first stands: every cycle and Arcs open, the foot closed, every map shown. */
+/** The card as it first stands: every section open but the foot's, every map shown. */
 export const ARCS_OPEN_REST: ArcsOpen = { flipped: [], sets: {}, mapsHidden: [], mapHeights: {}, order: [] };
 
 const NONE: readonly string[] = [];
 
-/** Whether an outer section starts open: a cycle and Arcs do, the foot sections do not. */
-export const sectionStartsOpen = (section: string): boolean =>
-  section.startsWith("cycle:") || section === ARCS_SECTION.arcs;
+/** The sections at the card's foot. */
+const FOOT: ReadonlySet<string> = new Set([ARCS_SECTION.shelved, ARCS_SECTION.completed, ARCS_SECTION.dropped]);
 
-/** Whether an outer section can be moved: a cycle or Arcs. The foot cannot. */
-export const sectionMoves = (section: string): boolean =>
-  section.startsWith("cycle:") || section === ARCS_SECTION.arcs;
+const isCycle = (section: string): boolean => section.startsWith("cycle:");
+
+/** Whether an outer section starts open: every one does but the foot's. */
+export const sectionStartsOpen = (section: string): boolean => !FOOT.has(section);
+
+/** Whether an outer section can be moved: every one but the foot's. */
+export const sectionMoves = (section: string): boolean => !FOOT.has(section);
 
 /**
  * The outer sections as drawn: `sections` (in projection order) arranged by
  * the saved order. Unnamed cycles first, in projection order; then the named
- * sections in the saved order; then Arcs if unnamed; then the foot.
+ * sections in the saved order; then the unnamed ones that are no cycle; then the foot.
  */
 export function arrangeSections(open: ArcsOpen, sections: readonly string[]): string[] {
   const moving = sections.filter(sectionMoves);
   const named = open.order.filter((s) => moving.includes(s));
   const unnamed = moving.filter((s) => !open.order.includes(s));
   return [
-    ...unnamed.filter((s) => s !== ARCS_SECTION.arcs),
+    ...unnamed.filter(isCycle),
     ...named,
-    ...unnamed.filter((s) => s === ARCS_SECTION.arcs),
+    ...unnamed.filter((s) => !isCycle(s)),
     ...sections.filter((s) => !sectionMoves(s)),
   ];
 }

@@ -210,7 +210,7 @@ describe.skipIf(!SHOULD_RUN)("AT0922: a session's shelved cycle is a header alon
         expect(shelved.shelved, "the cycle's header alone: its name, the mark, what has landed, and Unshelve").toEqual({
           name: CYCLE_NAME,
           mark: "Shelved",
-          landed: "0 of 2 landed",
+          landed: "0/2 landed",
           verbs: ["Unshelve"],
           rows: 0,
           maps: 0,

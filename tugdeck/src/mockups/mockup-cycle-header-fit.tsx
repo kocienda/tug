@@ -22,6 +22,7 @@ import React from "react";
 import { MoreHorizontal } from "lucide-react";
 
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
+import { cycleCountText } from "@/components/tugways/cards/session-cycle-shade-model";
 import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
@@ -62,8 +63,7 @@ export const FIT_CYCLES: readonly FitCycle[] = [
 
 /** How much has landed, in words, as the tally's title and the shelf say it. */
 export function fitLandedText(c: FitCycle): string {
-  const base = `${c.landed} of ${c.total} landed`;
-  return c.stubs > 0 ? `${base}, ${c.stubs === 1 ? "1 stub" : `${c.stubs} stubs`}` : base;
+  return cycleCountText({ landed: c.landed, total: c.total, questions: 0, checked: 0, items: 0, stubs: c.stubs });
 }
 
 /** The cycle as the production tally reads it. */

@@ -17,7 +17,6 @@ import {
   cycleCardDrawn,
   cycleCardLines,
   cycleCardRunning,
-  cycleCountWords,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
   cycleLedgerPress,
@@ -148,6 +147,20 @@ describe("cycleArcsInHand on the shade", () => {
   });
 });
 
+describe("a spike's and a checklist's line", () => {
+  test("says what it waits for, and never that it is ready", () => {
+    expect(cycleLineMark(entry(1, "ready", { kind: "spike" }))).toEqual({ kind: "words", text: "Waiting for an answer" });
+    expect(cycleLineMark(entry(1, "ready", { kind: "checklist" }))).toEqual({ kind: "words", text: "Open" });
+    expect(cycleLineMark(entry(1, "ready"))).toEqual({ kind: "state", state: "ready" });
+  });
+
+  test("keeps a question whole past a colon", () => {
+    const title = "Articles: on disk or in memory?";
+    expect(cycleLineShortTitle(entry(1, "ready", { kind: "spike", title }))).toBe(title);
+    expect(cycleLineShortTitle(entry(1, "ready", { title }))).toBe("Articles");
+  });
+});
+
 describe("cycleNoArcWords", () => {
   test("a cycle that is only a sketch says no arc has come yet", () => {
     expect(cycleNoArcWords({ total: 0, entries: [] })).toBe("No arc yet");
@@ -183,6 +196,14 @@ describe("cycleShelfHeading", () => {
   test("a shelf of one says nothing of order, and a shelf with no group is its count alone", () => {
     expect(cycleShelfHeading({ group: "CSS", members: [9], anyOrder: true })).toBe("CSS · 1 stub");
     expect(cycleShelfHeading({ group: null, members: [4, 7], anyOrder: true })).toBe("2 stubs · any order");
+  });
+});
+
+describe("the shelf beside the work", () => {
+  test("says how many stand there, and that nothing waits on them", () => {
+    const shelf = { group: null, anyOrder: false, beside: true as const };
+    expect(cycleShelfHeading({ ...shelf, members: [3] })).toBe("1 beside the work · nothing waits on it");
+    expect(cycleShelfHeading({ ...shelf, members: [3, 5] })).toBe("2 beside the work · nothing waits on them");
   });
 });
 
@@ -404,13 +425,6 @@ describe("what a stub opens to", () => {
 });
 
 describe("the card's name line and its presses", () => {
-  test("the count is how many landed of the scoped work, and its stubs beside it", () => {
-    expect(cycleCountWords({ landed: 3, total: 4, stubs: 0 })).toBe("3/4");
-    expect(cycleCountWords({ landed: 0, total: 0, stubs: 0 })).toBe("0/0");
-    expect(cycleCountWords({ landed: 3, total: 3, stubs: 14 })).toBe("3/3 · 14 stubs");
-    expect(cycleCountWords({ landed: 3, total: 3, stubs: 1 })).toBe("3/3 · 1 stub");
-  });
-
   test("an open arc stays open while it has a line, and closes when it loses it", () => {
     const hand = [{ key: entryKey(2) }];
     const both = [entryKey(2), entryKey(5)];

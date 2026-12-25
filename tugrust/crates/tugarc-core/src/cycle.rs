@@ -8,8 +8,10 @@
 //!
 //! The id is eight lowercase hex characters, unique across every checkout's
 //! `cycles/` under the data root, minted the way sketch ids are. A cycle holds
-//! numbered **entries** — one brief each, and at most one arc once that brief's
-//! arc opens — and lettered **sketches**, the sketch store's own ids. Entries
+//! numbered **entries** and lettered **sketches**, the sketch store's own ids.
+//! An entry is one brief, and at most one arc once that brief's arc opens; or
+//! a stub, work promised and not yet briefed; or a spike or a checklist, named
+//! by its own record's id ([`EntryWork`]), which no arc runs on. Entries
 //! are numbered 1, 2, 3 and sketches lettered A, B, C in the order added, and
 //! neither is ever renumbered or re-lettered. One that will never run is
 //! marked dropped by hand and stays where it is. The one removal is a queued
@@ -52,6 +54,7 @@ use crate::sketch::find_sketch;
 #[cfg(test)]
 use crate::work_log::Privacy;
 use crate::work_log::{self, By, WorkKind, WorkObject};
+use crate::work_state::{WorkRecord, WorkRecords, suggested_drops, wait_met, work_records};
 
 /// The record file in a cycle's directory.
 pub const CYCLE_JSON: &str = "cycle.json";
@@ -60,7 +63,59 @@ pub const CYCLE_JSON: &str = "cycle.json";
 /// shape as a sketch's arc link.
 pub type CycleArc = crate::sketch::SketchArc;
 
-/// One entry: a brief, and the arc that carries it once it is opened.
+/// The record of its own an entry links in place of a brief.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum EntryWork {
+    /// A question ([`crate::spike_record`]).
+    Spike { id: String },
+    /// A list of small things to do ([`crate::checklist`]).
+    Checklist { id: String },
+}
+
+impl EntryWork {
+    /// The linked record's id.
+    pub fn id(&self) -> &str {
+        match self {
+            EntryWork::Spike { id } | EntryWork::Checklist { id } => id,
+        }
+    }
+
+    /// The kind of entry it makes.
+    pub fn kind(&self) -> EntryKind {
+        match self {
+            EntryWork::Spike { .. } => EntryKind::Spike,
+            EntryWork::Checklist { .. } => EntryKind::Checklist,
+        }
+    }
+}
+
+/// What an entry is. A number names one thing on a cycle whatever its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EntryKind {
+    /// A brief, and the arc that runs on it.
+    Arc,
+    /// Work a brief promised and no brief of its own carries yet.
+    Stub,
+    Spike,
+    Checklist,
+}
+
+impl EntryKind {
+    /// The kind's name, as its serde form writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EntryKind::Arc => "arc",
+            EntryKind::Stub => "stub",
+            EntryKind::Spike => "spike",
+            EntryKind::Checklist => "checklist",
+        }
+    }
+}
+
+/// One entry: a brief, and the arc that carries it once it is opened; or one
+/// of the other kinds of work ([`CycleEntry::kind`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CycleEntry {
     /// The entry's number, from 1, in the order added.
@@ -132,6 +187,15 @@ pub struct CycleEntry {
     /// ([`crate::waits::Wait`]), each met when that record's work has landed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits_on: Vec<crate::waits::Wait>,
+    /// The spike or checklist this entry is, by its own record's id. Such an
+    /// entry has no brief, no stub and no arc. Absent on every other entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<EntryWork>,
+    /// The id of the brief an entry that is a spike was written up in. Read
+    /// from the spike's record when the cycle is read, never stored: the
+    /// spike is what holds the link.
+    #[serde(skip)]
+    pub written_in: Option<String>,
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
@@ -193,8 +257,52 @@ impl Default for CycleEntry {
             stub: None,
             group: None,
             waits_on: Vec::new(),
+            work: None,
+            written_in: None,
             extra: Extra::new(),
         }
+    }
+}
+
+impl CycleEntry {
+    /// Whether brief `id` is what the entry carries: its own brief, or the
+    /// one its spike was written up in.
+    pub fn of_brief(&self, id: &str) -> bool {
+        !id.is_empty() && (self.brief_id == id || self.written_in.as_deref() == Some(id))
+    }
+
+    /// Make the entry `work`, in place of the brief or the stub it was.
+    /// `written_in` is the brief a spike was written up in.
+    pub(crate) fn becomes(&mut self, work: EntryWork, written_in: Option<String>) {
+        self.brief = String::new();
+        self.brief_id = String::new();
+        self.stub = None;
+        // No arc runs on it, so none is queued on it.
+        self.arc_name = None;
+        self.stated_by = None;
+        self.listed_as = None;
+        self.work = Some(work);
+        self.written_in = written_in;
+    }
+
+    /// What the entry is.
+    pub fn kind(&self) -> EntryKind {
+        match &self.work {
+            Some(work) => work.kind(),
+            None if self.stub.is_some() => EntryKind::Stub,
+            None => EntryKind::Arc,
+        }
+    }
+
+    /// Why no arc runs on this entry, when it is a spike or a checklist.
+    fn no_arc(&self, cycle: &str) -> Option<String> {
+        let how = match self.work.as_ref()? {
+            EntryWork::Spike { .. } => "a spike: a question is answered, never run as an arc",
+            EntryWork::Checklist { .. } => {
+                "a checklist: its items are checked, and it is never run as an arc"
+            }
+        };
+        Some(format!("entry {} of cycle {cycle} is {how}", self.n))
     }
 }
 
@@ -219,6 +327,10 @@ pub struct StatedBy {
 /// rule about those fields is kept by this writer, so a binary that predates
 /// the rule reads such a cycle and is refused when it tries to save it.
 pub const LINEAGE_VERSION: u32 = 2;
+
+/// The version a cycle's record takes when it first holds a spike or a
+/// checklist ([`CycleEntry::work`]).
+pub const WORK_VERSION: u32 = 3;
 
 /// A model's statement that a sketch is a want of its own, for the user to
 /// confirm or decline.
@@ -378,7 +490,10 @@ impl CycleRecord {
 /// What a new entry carries, before it is numbered.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NewEntry {
+    /// The entry's brief; empty for one that is `work`.
     pub brief: String,
+    /// The spike or checklist the entry is, in place of a brief.
+    pub work: Option<EntryWork>,
     pub waits: Vec<u32>,
     pub from: Vec<String>,
     pub note: Option<String>,
@@ -579,8 +694,7 @@ pub fn find_by_brief(paths: &Paths, repo: &Path, brief: &str) -> Option<BriefFou
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
     let log = fs::read_to_string(&log_path).unwrap_or_default();
     cycles(paths, repo).into_iter().find_map(|record| {
-        let holding: Vec<&CycleEntry> =
-            record.entries.iter().filter(|e| e.brief_id == id).collect();
+        let holding: Vec<&CycleEntry> = record.entries.iter().filter(|e| e.of_brief(&id)).collect();
         let free = holding
             .iter()
             .filter(|e| !is_carried(&log, e))
@@ -785,13 +899,21 @@ pub fn held_brief(
 
 /// Add an entry to cycle `id` and return its number.
 ///
-/// Refused when the brief path is empty or absolute, when the entry names no
+/// An entry is exactly one kind of work: a brief, or the spike or checklist
+/// `entry.work` names (a stub is added by [`add_stubs`]). Refused when it is
+/// neither or both, when the brief path is absolute, when the entry names no
 /// sketch it came from, when a wait names an entry that does not exist, and
 /// when a `from` letter names no sketch on the cycle. Every link of the chain
 /// is refused here, by the record's one writer ([L40]), so no skill has to
 /// remember it. A wait can only name an entry already there, so a new entry
 /// cannot close a loop; the whole graph is checked all the same.
 pub fn add_entry(paths: &Paths, repo: &Path, id: &str, entry: NewEntry) -> Result<u32, ArcError> {
+    // Whether a spike or a list is on a cycle already is read from every
+    // cycle, so it is read and written under the placement lock.
+    let _placing = match entry.work {
+        Some(_) => Some(hold_placement(paths, repo)?),
+        None => None,
+    };
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
     let n = add_entry_held(paths, repo, &mut record, entry, &By::none())?;
@@ -811,7 +933,13 @@ pub(crate) fn add_entry_held(
     by: &By,
 ) -> Result<u32, ArcError> {
     let id = record.id.clone();
-    let brief = relative_brief(&entry.brief)?;
+    let brief = match &entry.work {
+        Some(work) => {
+            checked_work(paths, repo, record, work, &entry)?;
+            None
+        }
+        None => Some(relative_brief(&entry.brief)?),
+    };
     let n = next_number(record);
     let waits = checked_waits(record, n, entry.waits)?;
     let mut from: Vec<String> = Vec::new();
@@ -825,7 +953,7 @@ pub(crate) fn add_entry_held(
     entries.push(CycleEntry {
         extra: Extra::new(),
         n,
-        brief: brief.to_string(),
+        brief: String::new(),
         brief_id: String::new(),
         arc_name: entry.arc_name,
         label: entry
@@ -848,22 +976,128 @@ pub(crate) fn add_entry_held(
         stub: None,
         group: None,
         waits_on: Vec::new(),
+        work: entry.work,
+        written_in: None,
     });
     if let Some(at) = wait_loop(&entries) {
         return Err(ArcError::Refused(format!(
             "the waits would close a loop through entry {at}"
         )));
     }
-    let found = crate::brief::ensure(paths, repo, &brief, by)?;
-    if let Some(last) = entries.last_mut() {
-        last.brief = found.path;
-        last.brief_id = found.id;
+    match brief {
+        Some(brief) => {
+            let found = crate::brief::ensure(paths, repo, &brief, by)?;
+            let spike = crate::spike_brief::work_of(paths, repo, &found.id, by)?;
+            if let Some(last) = entries.last_mut() {
+                match spike {
+                    Some(work) => {
+                        if let Some(arc) = &last.arc_name {
+                            return Err(ArcError::Refused(format!(
+                                "arc {arc} cannot be queued on {}: its Exit is a spike, and no arc runs on one",
+                                found.path
+                            )));
+                        }
+                        refuse_work_already_on_a_cycle(paths, repo, record, &work)?;
+                        last.becomes(work, Some(found.id));
+                        record.version = record.version.max(WORK_VERSION);
+                    }
+                    None => {
+                        last.brief = found.path;
+                        last.brief_id = found.id;
+                    }
+                }
+            }
+        }
+        None => record.version = record.version.max(WORK_VERSION),
     }
     record.entries = entries;
     record.next_n = n + 1;
     undrop_sketches(record, n);
     record.shelved = None;
     Ok(n)
+}
+
+/// Refuse `work` as a new entry of `record`: beside a brief or an arc, when
+/// its record is not in this checkout's store, when it was dropped, when it
+/// is a standing list, which belongs to its project, and when an entry of
+/// this checkout's cycles already is it.
+fn checked_work(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    work: &EntryWork,
+    entry: &NewEntry,
+) -> Result<(), ArcError> {
+    let kind = work.kind().as_str();
+    let id = work.id();
+    let refused = |why: String| Err(ArcError::Refused(why));
+    if !entry.brief.trim().is_empty() {
+        return refused(format!(
+            "an entry is one kind of work: name {kind} {id} or the brief {}, not both",
+            entry.brief
+        ));
+    }
+    if let Some(arc) = &entry.arc_name {
+        return refused(format!(
+            "arc {arc} cannot be queued on {kind} {id}: no arc runs on a {kind}"
+        ));
+    }
+    let dropped = match work {
+        EntryWork::Spike { .. } => {
+            crate::spike_record::spike_here(paths, repo, id).map(|s| s.dropped.is_some())
+        }
+        EntryWork::Checklist { .. } => match crate::checklist::checklist_here(paths, repo, id) {
+            Some(list) if list.standing => {
+                return refused(format!(
+                    "checklist {id} is a standing list: it belongs to the project and never finishes, so it goes on no cycle"
+                ));
+            }
+            list => list.map(|l| l.dropped.is_some()),
+        },
+    };
+    match dropped {
+        None => return refused(format!("{kind} {id} is not in this checkout's store")),
+        Some(true) => return refused(format!("{kind} {id} was dropped")),
+        Some(false) => {}
+    }
+    refuse_work_already_on_a_cycle(paths, repo, record, work)
+}
+
+/// Refuse `work` when an entry of `record`, or of any other of this
+/// checkout's cycles, already is it.
+fn refuse_work_already_on_a_cycle(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    work: &EntryWork,
+) -> Result<(), ArcError> {
+    // The record in hand may hold an entry not yet written.
+    let on = |r: &CycleRecord| {
+        let e = r.entries.iter().find(|e| e.work.as_ref() == Some(work))?;
+        Some((r.id.clone(), e.n))
+    };
+    let held = on(record).or_else(|| cycles(paths, repo).iter().find_map(on));
+    match held {
+        Some((cycle, n)) => Err(ArcError::Refused(format!(
+            "{} {} is already entry {n} of cycle {cycle}",
+            work.kind().as_str(),
+            work.id()
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Refuse running an arc on `brief` when a spike is what carries it.
+fn refuse_a_spikes_brief(
+    paths: &Paths,
+    repo: &Path,
+    brief: &crate::brief::BriefOutcome,
+) -> Result<(), ArcError> {
+    let record = crate::brief::brief_here(paths, repo, &brief.id);
+    match record.and_then(|b| crate::spike_brief::refusal(paths, repo, &b)) {
+        Some(why) => Err(ArcError::Refused(why)),
+        None => Ok(()),
+    }
 }
 
 /// Remove entry `n` from `record`: the entry dropped, every wait on it
@@ -1629,6 +1863,9 @@ fn attach_link_held(
     let Some(entry) = record.entries.iter_mut().find(|e| e.n == n) else {
         return Err(ArcError::Refused(format!("cycle {id} has no entry {n}")));
     };
+    if let Some(why) = entry.no_arc(&id) {
+        return Err(ArcError::Refused(why));
+    }
     match &entry.arc {
         Some(held) if *held == link && entry.dropped.is_none() => {
             let named = entry.arc_name.as_deref() != Some(arc.as_str());
@@ -1849,9 +2086,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
             None => {
                 let brief = crate::brief::ensure(paths, home, there, req.by)?;
                 refresh_brief(paths, home, &brief.id);
-                if crate::spike::brief_is_spike(paths, &brief.id) {
-                    return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
-                }
+                refuse_a_spikes_brief(paths, home, &brief)?;
                 place_on_brief_cycle(paths, home, &home_cycles, &home_log, &brief, &link)?
             }
         };
@@ -1872,9 +2107,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
     refresh_brief(paths, repo, &brief.id);
     // A spike's brief is carried by its spike, never by an arc.
-    if crate::spike::brief_is_spike(paths, &brief.id) {
-        return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
-    }
+    refuse_a_spikes_brief(paths, repo, &brief)?;
 
     if let Some(found) = place_on_brief_cycle(paths, repo, &all, &log, &brief, &link)? {
         return Ok(found);
@@ -2067,7 +2300,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         .transpose()?;
     let all = cycles(paths, repo);
     let holds = |record: &CycleRecord, id: &str| {
-        record.entries.iter().any(|e| e.brief_id == id)
+        record.entries.iter().any(|e| e.of_brief(id))
             || record
                 .sketches
                 .iter()
@@ -2175,11 +2408,21 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             true => None,
             false => Some(checked_waits(&record, n, req.waits.clone())?),
         };
+        let spike = crate::spike_brief::work_of(paths, repo, &brief.id, req.by)?;
+        if let Some(work) = &spike {
+            refuse_work_already_on_a_cycle(paths, repo, &record, work)?;
+        }
         let Some(e) = record.entries.iter_mut().find(|e| e.n == n) else {
             return Err(ArcError::Refused(format!(
                 "cycle {cycle_id} has no entry {n}"
             )));
         };
+        if e.work.is_some() {
+            return Err(ArcError::Refused(format!(
+                "entry {n} of cycle {cycle_id} is a {}, not a stub",
+                e.kind().as_str()
+            )));
+        }
         let Some(stub) = e
             .stub
             .clone()
@@ -2199,6 +2442,10 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         e.brief_id = brief.id.clone();
         e.label = e.label.take().or(Some(stub.text));
         e.stub = None;
+        let is_spike = spike.is_some();
+        if let Some(work) = spike {
+            e.becomes(work, Some(brief.id.clone()));
+        }
         // A sketch this placement named comes into the entry, or it would
         // stay pending and hold the cycle open with nothing to come from it.
         if let Some(letter) = &letter {
@@ -2218,6 +2465,9 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             )));
         }
         record.shelved = None;
+        if is_spike {
+            record.version = record.version.max(WORK_VERSION);
+        }
         save(&mut record)?;
         log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
         return Ok(placed(&record, Some(n), Outcome::Filled));
@@ -2226,7 +2476,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
     let free = record
         .entries
         .iter()
-        .find(|e| e.brief_id == brief.id && e.arc_name.is_none() && !is_carried(&log, e))
+        .find(|e| e.of_brief(&brief.id) && e.arc_name.is_none() && !is_carried(&log, e))
         // A brief recorded again while its entry is queued and has not
         // started is that entry: the queue named the work, it did not make
         // it other work. An entry dropped, or whose arc was a generation
@@ -2365,7 +2615,7 @@ pub fn add_stubs(
     .ok_or_else(|| ArcError::Refused(format!("no brief record answers for {brief}")))?;
     let _placing = hold_placement(paths, repo)?;
     let holds = |r: &CycleRecord| {
-        r.entries.iter().any(|e| e.brief_id == record.id)
+        r.entries.iter().any(|e| e.of_brief(&record.id))
             || r.sketches
                 .iter()
                 .any(|s| s.brief_id.as_deref() == Some(record.id.as_str()))
@@ -2548,10 +2798,17 @@ pub fn take_stub(
             "entry {n} of cycle {cycle_id} has an arc, so it is not a stub"
         )));
     }
+    let kind = entry.kind();
     let Some(stub) = entry.stub.as_mut() else {
-        return Err(ArcError::Refused(format!(
-            "entry {n} of cycle {cycle_id} has a brief, so it is not a stub"
-        )));
+        return Err(ArcError::Refused(match kind {
+            EntryKind::Spike | EntryKind::Checklist => format!(
+                "entry {n} of cycle {cycle_id} is a {}, not a stub",
+                kind.as_str()
+            ),
+            EntryKind::Arc | EntryKind::Stub => {
+                format!("entry {n} of cycle {cycle_id} has a brief, so it is not a stub")
+            }
+        }));
     };
     let from_session = stub
         .taken
@@ -2678,9 +2935,7 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
         }
     }
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
-    if crate::spike::brief_is_spike(paths, &brief.id) {
-        return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
-    }
+    refuse_a_spikes_brief(paths, repo, &brief)?;
     if let Some(h) = brief_holder(
         &log,
         &all,
@@ -2813,7 +3068,7 @@ pub(crate) fn queued_letters(paths: &Paths, record: &CycleRecord, brief_id: &str
     if let Some(e) = record
         .entries
         .iter()
-        .filter(|e| e.brief_id == brief_id)
+        .filter(|e| e.of_brief(brief_id))
         .max_by_key(|e| e.n)
     {
         return e.from.clone();
@@ -2834,7 +3089,7 @@ fn letters_of(record: &CycleRecord, brief_id: &str) -> Vec<String> {
     if let Some(e) = record
         .entries
         .iter()
-        .filter(|e| e.brief_id == brief_id)
+        .filter(|e| e.of_brief(brief_id))
         .max_by_key(|e| e.n)
     {
         return e.from.clone();
@@ -2966,7 +3221,9 @@ pub enum DroppedItem {
 /// or joined is refused: a running arc is ended by discarding it, and a
 /// joined one is already settled. A sketch an entry came from is refused
 /// too, because that entry is what there is to drop. Dropping what is
-/// already dropped changes nothing.
+/// already dropped changes nothing. A spike or a checklist is given up on
+/// its own record, and an answered or finished one is refused
+/// ([`give_up_work`]).
 pub fn drop_item(
     paths: &Paths,
     repo: &Path,
@@ -3000,6 +3257,9 @@ pub fn drop_item(
             }
             LinkStatus::Discarded | LinkStatus::NotStarted => {}
         }
+        if give_up_work(paths, &record, at)? {
+            return Ok(DroppedItem::Entry(n));
+        }
         if mark_entry_dropped(&mut record, at) {
             save(&mut record)?;
             log_entry_dropped(paths, repo, &record, at);
@@ -3023,6 +3283,28 @@ pub fn drop_item(
         save(&mut record)?;
     }
     Ok(DroppedItem::Sketch(letter))
+}
+
+/// Give up the spike or checklist at index `at`, on its own record, and say
+/// whether there was one to give up. The drop is never stored on the entry
+/// while the record is there, so one place says it; an entry whose record is
+/// gone has nowhere else to hold it, and is marked as any other is.
+fn give_up_work(paths: &Paths, record: &CycleRecord, at: usize) -> Result<bool, ArcError> {
+    let Some(work) = &record.entries[at].work else {
+        return Ok(false);
+    };
+    if WorkRecord::read(paths, Path::new(&record.project_dir), work).is_none() {
+        return Ok(false);
+    }
+    match work {
+        EntryWork::Spike { id } => {
+            crate::spike_record::change_spike(paths, id, |s, now| s.give_up(now))?;
+        }
+        EntryWork::Checklist { id } => {
+            crate::checklist::change_checklist(paths, id, |l, now| l.give_up(now))?;
+        }
+    }
+    Ok(true)
 }
 
 /// Mark the entry at index `at` dropped, and say whether that changed the
@@ -3084,7 +3366,8 @@ pub struct ClosedCycle {
 ///
 /// Under one hold of the cycle's lock, every entry that has not started and
 /// every pending sketch is marked dropped, as [`drop_item`] marks one, and
-/// the record is written once. Dropping what was left is the user saying the
+/// the record is written once. An open spike or checklist is given up on its
+/// own record first. Dropping what was left is the user saying the
 /// cycle is done, so when the drop leaves it finished ([`cycle_finished`])
 /// the same write sets the `completed` mark, and it closes
 /// ([`cycle_closed`]) with no second gesture to move it. The cycle still
@@ -3114,7 +3397,12 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
     let mut dropped = Vec::new();
     let mut entries = Vec::new();
     for (at, (n, state)) in states.iter().enumerate() {
-        if !state.is_settled() && mark_entry_dropped(&mut record, at) {
+        if state.is_settled() {
+            continue;
+        }
+        if give_up_work(paths, &record, at)? {
+            dropped.push(DroppedItem::Entry(*n));
+        } else if mark_entry_dropped(&mut record, at) {
             entries.push(at);
             dropped.push(DroppedItem::Entry(*n));
         }
@@ -3125,8 +3413,9 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
             dropped.push(DroppedItem::Sketch(letter));
         }
     }
-    let after = entry_states_with(&log, &record, &outside.outside(&record));
-    let mark = cycle_finished(&record, &after) && !cycle_closed(&log, &record, &after);
+    let around = outside.outside(&record);
+    let after = entry_states_with(&log, &record, &around);
+    let mark = cycle_finished(&record, &after) && !cycle_closed(&log, &record, &after, &around);
     if mark {
         record.completed = Some(now_iso8601());
     }
@@ -3136,7 +3425,7 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
             log_entry_dropped(paths, repo, &record, at);
         }
     }
-    let closed = cycle_closed(&log, &record, &after);
+    let closed = cycle_closed(&log, &record, &after, &around);
     Ok(ClosedCycle { dropped, closed })
 }
 
@@ -3226,15 +3515,15 @@ pub fn complete_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Completion
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
     let log = arc_log_text(paths, repo);
-    let outside = crate::waits::OutsideReader::for_checkout(paths, repo);
-    let states = entry_states_with(&log, &record, &outside.outside(&record));
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo).outside(&record);
+    let states = entry_states_with(&log, &record, &outside);
     if !cycle_finished(&record, &states) {
         return Err(ArcError::Refused(format!(
             "cycle {id} cannot be moved to Completed while {}",
             unfinished(&record, &states)
         )));
     }
-    let changed = !cycle_closed(&log, &record, &states);
+    let changed = !cycle_closed(&log, &record, &states, &outside);
     if changed {
         record.completed = Some(now_iso8601());
         save(&mut record)?;
@@ -3256,9 +3545,9 @@ pub fn uncomplete_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Completi
         save(&mut record)?;
     }
     let log = arc_log_text(paths, repo);
-    let outside = crate::waits::OutsideReader::for_checkout(paths, repo);
-    let states = entry_states_with(&log, &record, &outside.outside(&record));
-    let closed = cycle_closed(&log, &record, &states);
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo).outside(&record);
+    let states = entry_states_with(&log, &record, &outside);
+    let closed = cycle_closed(&log, &record, &states, &outside);
     Ok(completion(&record, closed, changed))
 }
 
@@ -3282,8 +3571,10 @@ fn unfinished(record: &CycleRecord, states: &[(u32, EntryState)]) -> String {
     let open: Vec<String> = states
         .iter()
         .filter(|(_, state)| !state.is_settled())
-        .map(|(n, state)| match state {
-            EntryState::Stub => format!("entry {n} is a stub"),
+        .map(|(n, state)| match record.entry(*n).map(CycleEntry::kind) {
+            Some(EntryKind::Stub) => format!("entry {n} is a stub"),
+            Some(EntryKind::Spike) => format!("entry {n} is an open question"),
+            Some(EntryKind::Checklist) => format!("entry {n} is a checklist with work left"),
             _ => format!("entry {n} is {}", state.as_str()),
         })
         .collect();
@@ -3332,6 +3623,19 @@ pub fn find_cycle(paths: &Paths, id: &str) -> Vec<(PathBuf, CycleRecord)> {
     record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir, &logs))
 }
 
+/// The spikes that are entries of this checkout's cycles, by id, read from
+/// the records as they lie: nothing is brought forward.
+pub(crate) fn spikes_held(paths: &Paths, repo: &Path) -> BTreeSet<String> {
+    record_store::records_in(&cycle_root(paths, repo), read_record)
+        .into_iter()
+        .flat_map(|c| c.entries)
+        .filter_map(|e| match e.work {
+            Some(EntryWork::Spike { id }) => Some(id),
+            _ => None,
+        })
+        .collect()
+}
+
 /// This checkout's cycles, the most recently changed first.
 pub fn cycles(paths: &Paths, repo: &Path) -> Vec<CycleRecord> {
     let logs = ElsewhereLogs::default();
@@ -3376,21 +3680,34 @@ pub struct ChainBreak {
     pub problems: Vec<String>,
 }
 
-/// The links `record` breaks by itself: an entry with no brief, an entry
-/// that names no sketch, an entry whose brief has no record, a letter that
-/// names no sketch on the cycle, and a sketch after the first that follows
-/// nothing and was never confirmed as a want of its own. A stub
-/// has no brief by design and is not a break.
+/// The links `record` breaks by itself: an entry that is not exactly one of
+/// a brief, a stub, a spike and a checklist, a spike or a checklist an arc is
+/// on, an entry that names no sketch, an entry whose brief has no record, a
+/// letter that names no sketch on the cycle, and a sketch after the first
+/// that follows nothing and was never confirmed as a want of its own.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
-        // A stub has no brief yet, by design.
-        if e.stub.is_none() {
-            if e.brief.trim().is_empty() {
-                problems.push(format!("entry {} has no brief", e.n));
-            } else if e.brief_id.is_empty() {
-                problems.push(format!("entry {} has no brief record", e.n));
+        let kind = e.kind().as_str();
+        let has_brief = !e.brief.trim().is_empty() || !e.brief_id.is_empty();
+        if e.work.is_some() {
+            if e.stub.is_some() {
+                problems.push(format!("entry {} is a {kind} and a stub", e.n));
             }
+            if has_brief {
+                problems.push(format!("entry {} is a {kind} and has a brief", e.n));
+            }
+            if e.arc.is_some() || e.arc_name.is_some() {
+                problems.push(format!("entry {} is a {kind} and has an arc", e.n));
+            }
+        } else if e.stub.is_some() {
+            if has_brief {
+                problems.push(format!("entry {} is a stub and has a brief", e.n));
+            }
+        } else if e.brief.trim().is_empty() {
+            problems.push(format!("entry {} has no brief", e.n));
+        } else if e.brief_id.is_empty() {
+            problems.push(format!("entry {} has no brief record", e.n));
         }
         if e.from.is_empty() {
             problems.push(format!("entry {} names no sketch", e.n));
@@ -3413,16 +3730,26 @@ pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
 }
 
 /// Every cycle on this machine that breaks the chain: what each breaks by
-/// itself ([`chain_breaks`]), a sketch the sketch store no longer holds, and
-/// an arc generation carried by more than one entry, on one cycle or across
-/// a checkout's cycles. Empty when every record is whole.
+/// itself ([`chain_breaks`]), a sketch, spike or checklist its store no
+/// longer holds, a standing list on a cycle, and an arc generation, a spike
+/// or a checklist carried by more than one entry, on one cycle or across a
+/// checkout's cycles. Empty when every record is whole.
 pub fn check_cycles(paths: &Paths) -> Vec<ChainBreak> {
     let records = all_cycles(paths);
     // (checkout, arc, generation) → every (cycle id, entry) carrying it.
     let mut carriers: std::collections::BTreeMap<(String, String, String), Vec<(String, u32)>> =
         std::collections::BTreeMap::new();
+    // (kind, record id) → every (cycle id, entry) that is it.
+    let mut linked: std::collections::BTreeMap<(&str, &str), Vec<(String, u32)>> =
+        std::collections::BTreeMap::new();
     for record in &records {
         for e in &record.entries {
+            if let Some(work) = &e.work {
+                linked
+                    .entry((work.kind().as_str(), work.id()))
+                    .or_default()
+                    .push((record.id.clone(), e.n));
+            }
             if let Some(arc) = &e.arc {
                 carriers
                     .entry((
@@ -3446,6 +3773,45 @@ pub fn check_cycles(paths: &Paths) -> Vec<ChainBreak> {
                         s.letter, s.id
                     ));
                 }
+            }
+            for (n, work) in record
+                .entries
+                .iter()
+                .filter_map(|e| Some((e.n, e.work.as_ref()?)))
+            {
+                let (kind, id) = (work.kind().as_str(), work.id());
+                let held = match work {
+                    EntryWork::Spike { .. } => {
+                        !crate::spike_record::find_spike(paths, id).is_empty()
+                    }
+                    EntryWork::Checklist { .. } => {
+                        let lists = crate::checklist::find_checklist(paths, id);
+                        if lists.iter().any(|(_, l)| l.standing) {
+                            problems.push(format!(
+                                "entry {n} is checklist {id}, a standing list, which goes on no cycle"
+                            ));
+                        }
+                        !lists.is_empty()
+                    }
+                };
+                if !held {
+                    problems.push(format!(
+                        "entry {n} is {kind} {id}, which is not in the {kind} store"
+                    ));
+                }
+            }
+            for ((kind, id), held) in &linked {
+                if held.len() < 2 || !held.iter().any(|(c, _)| *c == record.id) {
+                    continue;
+                }
+                let all: Vec<String> = held
+                    .iter()
+                    .map(|(id, n)| format!("{id} entry {n}"))
+                    .collect();
+                problems.push(format!(
+                    "{kind} {id} is more than one entry: {}",
+                    all.join(", ")
+                ));
             }
             for ((dir, arc, _), held) in &carriers {
                 if held.len() < 2 || *dir != record.project_dir {
@@ -3592,18 +3958,20 @@ pub fn wait_loop(entries: &[CycleEntry]) -> Option<u32> {
 pub enum EntryState {
     /// The linked arc's generation ended in a join.
     Joined,
+    /// The entry's spike is answered, or its checklist is all settled.
+    Done,
     /// The linked arc's generation is open.
     Running,
-    /// The linked arc's generation was discarded, or the entry was dropped
-    /// by hand and no arc carries it.
+    /// The linked arc's generation was discarded, the entry was dropped by
+    /// hand and no arc carries it, or its spike or checklist was given up.
     Dropped,
     /// None of those, and the entry is a stub, with no brief yet: work
     /// a brief promised that no brief of its own carries yet. Never ready and
     /// never settled; any waits it names apply once it has a brief.
     Stub,
-    /// None of those, the entry has a brief, and some wait is not met.
+    /// None of those, the entry is not a stub, and some wait is not met.
     Waiting,
-    /// None of those, the entry has a brief, and every wait is met.
+    /// None of those, the entry is not a stub, and every wait is met.
     Ready,
 }
 
@@ -3612,6 +3980,7 @@ impl EntryState {
     pub fn as_str(self) -> &'static str {
         match self {
             EntryState::Joined => "joined",
+            EntryState::Done => "done",
             EntryState::Running => "running",
             EntryState::Dropped => "dropped",
             EntryState::Stub => "stub",
@@ -3620,10 +3989,13 @@ impl EntryState {
         }
     }
 
-    /// Whether the entry is finished with: landed, or given up. A cycle
-    /// closes when every entry is.
+    /// Whether the entry is finished with: landed, answered, all settled, or
+    /// given up. A cycle closes when every entry is.
     pub fn is_settled(self) -> bool {
-        matches!(self, EntryState::Joined | EntryState::Dropped)
+        matches!(
+            self,
+            EntryState::Joined | EntryState::Done | EntryState::Dropped
+        )
     }
 }
 
@@ -3703,7 +4075,7 @@ fn link_ending<'a, L: ArcLogLines + ?Sized>(
 /// The arc log `link` is read against: `log_text`, the log of the record's
 /// own checkout, or for a link to an arc in another checkout that
 /// checkout's log, which the record's read loaded onto the link
-/// ([`load_elsewhere_logs`]). A link elsewhere whose log was not read has
+/// ([`load_links`]). A link elsewhere whose log was not read has
 /// nothing to be read against, since its own checkout's log never holds it.
 ///
 /// The answer holds every line naming the link's arc, in log order: the whole
@@ -3721,7 +4093,7 @@ pub fn link_log<'a, L: ArcLogLines + ?Sized>(log_text: &'a L, link: &'a CycleArc
 ///
 /// A link to an arc in another checkout is read against that checkout's
 /// log, which the record's read loaded onto the link
-/// ([`load_elsewhere_logs`]), never against `log_text`, which is the log of
+/// ([`load_links`]), never against `log_text`, which is the log of
 /// the record's own checkout.
 fn link_reading<'a, L: ArcLogLines + ?Sized>(
     log_text: &'a L,
@@ -3838,74 +4210,74 @@ pub fn entry_states<L: ArcLogLines + ?Sized>(
     entry_states_with(log_text, record, &Outside::default())
 }
 
-/// What lies outside a cycle that its entries' states read: its spike
-/// entries ([`crate::spike::SpikeReader::entries`]) and which records its
-/// entries wait on have landed ([`crate::waits::OutsideReader::outside`]).
+/// What lies outside a cycle that its entries' states read: the records of
+/// the spikes and checklists on it ([`crate::work_state::work_records`]),
+/// and which waits that leave the cycle are met
+/// ([`crate::waits::OutsideReader::outside`]).
 #[derive(Debug, Clone, Default)]
 pub struct Outside {
-    pub spikes: crate::spike::SpikeEntries,
+    pub work: WorkRecords,
     pub met: BTreeSet<crate::waits::Wait>,
 }
 
-/// [`entry_states`], with what lies outside the cycle read. A spike entry is
-/// never ready: a closed spike reads joined and meets the waits on it, a
-/// spike its brief abandoned reads dropped, and any other reads waiting. An
-/// arc that carries the entry, or a hand drop, outranks the spike. An entry
-/// is ready only when every record it waits on is in `outside.met` as well
-/// as every entry it waits on by number is joined.
+/// [`entry_states`], with what lies outside the cycle read.
+///
+/// An entry that is a spike or a checklist of its own reads its record in
+/// `outside.work`: done when it is answered or all settled, dropped when it
+/// was given up, and otherwise waiting or ready by its own waits. One whose
+/// record is not there reads as open, so it is never taken for finished.
+///
+/// An entry is ready only when every wait it has by number is met
+/// ([`wait_met`]) and every record it waits on is in `outside.met`.
 pub fn entry_states_with<L: ArcLogLines + ?Sized>(
     log_text: &L,
     record: &CycleRecord,
     outside: &Outside,
 ) -> Vec<(u32, EntryState)> {
-    use crate::spike::SpikeState;
-    let spikes = &outside.spikes;
     let status = |e: &CycleEntry| {
         e.arc
             .as_ref()
             .map_or(LinkStatus::NotStarted, |link| link_status(log_text, link))
     };
-    let spike = |e: &CycleEntry| {
-        spikes
-            .get(&e.n)
-            .filter(|_| e.arc.is_none() && e.dropped.is_none())
-            .map(|r| r.state)
-    };
-    let joined: BTreeSet<u32> = record
-        .entries
-        .iter()
-        .filter(|e| status(e) == LinkStatus::Joined || spike(e) == Some(SpikeState::Closed))
-        .map(|e| e.n)
-        .collect();
-    record
+    // What each entry is before any wait is read: what is settled, running or
+    // a stub never depends on one.
+    let mut states: Vec<(u32, EntryState)> = record
         .entries
         .iter()
         .map(|e| {
-            let spike = spike(e);
             let state = match status(e) {
                 LinkStatus::Joined => EntryState::Joined,
                 LinkStatus::Open => EntryState::Running,
                 LinkStatus::Discarded => EntryState::Dropped,
                 LinkStatus::NotStarted if e.dropped.is_some() => EntryState::Dropped,
-                // A spike entry reads its spike, and is never ready.
-                LinkStatus::NotStarted if spike.is_some() => match spike {
-                    Some(SpikeState::Closed) => EntryState::Joined,
-                    Some(SpikeState::Dropped) => EntryState::Dropped,
-                    _ => EntryState::Waiting,
-                },
                 // A stub has no brief to run, whatever it waits on.
                 LinkStatus::NotStarted if e.stub.is_some() => EntryState::Stub,
-                LinkStatus::NotStarted
-                    if e.waits.iter().all(|w| joined.contains(w))
-                        && e.waits_on.iter().all(|w| outside.met.contains(w)) =>
-                {
-                    EntryState::Ready
-                }
-                LinkStatus::NotStarted => EntryState::Waiting,
+                LinkStatus::NotStarted => match outside.work.get(&e.n) {
+                    Some(w) if w.dropped().is_some() => EntryState::Dropped,
+                    Some(w) if w.settled() => EntryState::Done,
+                    _ => EntryState::Waiting,
+                },
             };
             (e.n, state)
         })
-        .collect()
+        .collect();
+    let mut met = |w: &crate::waits::Wait| outside.met.contains(w);
+    let ready: Vec<bool> = record
+        .entries
+        .iter()
+        .map(|e| {
+            e.waits
+                .iter()
+                .all(|w| wait_met(record, &states, &outside.work, *w, &mut met))
+                && e.waits_on.iter().all(&mut met)
+        })
+        .collect();
+    for ((_, state), ready) in states.iter_mut().zip(ready) {
+        if ready && *state == EntryState::Waiting {
+            *state = EntryState::Ready;
+        }
+    }
+    states
 }
 
 /// The letters of the sketches still pending on `record`: no entry came from
@@ -3924,7 +4296,8 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 /// one entry, every entry is settled ([`EntryState::is_settled`]), and no
 /// sketch is pending ([`pending_sketches`]). A stub is never
 /// settled until it is dropped or its arc lands, so it holds the cycle open
-/// as a pending sketch does.
+/// as a pending sketch does. So does a spike nobody has answered, whether it
+/// blocks or informs, and a checklist with an item left.
 ///
 /// Derived on every read, beside [`entry_states`], and never stored, so a
 /// cycle cannot disagree with its arcs: adding an entry, relinking a dropped
@@ -3949,33 +4322,39 @@ pub fn cycle_finished(record: &CycleRecord, states: &[(u32, EntryState)]) -> boo
 
 /// Whether a cycle whose entries read `states` is closed: finished
 /// ([`cycle_finished`]), and either moved to Completed by the user since it
-/// last finished, or finished with nothing landed on it.
+/// last finished, or finished with every entry on it dropped.
 ///
 /// The move is the record's `completed` mark, and it counts only while it is
 /// no older than the time the cycle last finished ([`cycle_finished_at`]).
 /// Work added after the move makes the cycle unfinished, and when that work
 /// settles the cycle has finished again after the mark, so it waits for the
-/// user again with no write to clear the mark. A cycle where nothing landed
-/// is one the user emptied by dropping, and it closes on its own, as does
-/// the record the keeper emptied by moving its one entry away.
+/// user again with no write to clear the mark. A cycle where nothing landed,
+/// was answered or was checked off is one the user emptied by dropping, and
+/// it closes on its own, as does the record the keeper emptied by moving its
+/// one entry away.
 ///
-/// `log_text` is the arc log `states` were read from: the finish time is
-/// read from it.
+/// `log_text` and `outside` are what `states` were read from: the finish
+/// time is read from them.
 pub fn cycle_closed<L: ArcLogLines + ?Sized>(
     log_text: &L,
     record: &CycleRecord,
     states: &[(u32, EntryState)],
+    outside: &Outside,
 ) -> bool {
     if !cycle_finished(record, states) {
         return false;
     }
-    if !states.iter().any(|(_, state)| *state == EntryState::Joined) {
+    if states
+        .iter()
+        .all(|(_, state)| *state == EntryState::Dropped)
+    {
         return true;
     }
     let Some(mark) = record.completed.as_deref() else {
         return false;
     };
-    cycle_finished_at(log_text, record, true).is_none_or(|at| instant(mark) >= instant(&at))
+    cycle_finished_at(log_text, record, true, outside)
+        .is_none_or(|at| instant(mark) >= instant(&at))
 }
 
 /// An ISO 8601 UTC time as a key that orders by instant: its seconds, then
@@ -3995,14 +4374,17 @@ pub fn cycle_closed_at<L: ArcLogLines + ?Sized>(
     log_text: &L,
     record: &CycleRecord,
     closed: bool,
+    outside: &Outside,
 ) -> Option<String> {
-    cycle_finished_at(log_text, record, closed)
+    cycle_finished_at(log_text, record, closed, outside)
 }
 
 /// When a finished cycle finished: the latest time anything on it settled.
 /// An entry settles when its arc's generation joined or was discarded (the
 /// arc log's line for it), or when it was dropped by hand; a sketch settles
-/// when it was dropped, since a pending sketch holds a cycle open.
+/// when it was dropped, since a pending sketch holds a cycle open. A spike
+/// settles when it was answered or dropped, and a checklist with its last
+/// item or when it was dropped, as their records in `outside.work` say.
 ///
 /// Derived from the record and the log on every read and never stored, as
 /// finished itself is. `None` for an unfinished cycle, and for a finished one
@@ -4012,6 +4394,7 @@ pub fn cycle_finished_at<L: ArcLogLines + ?Sized>(
     log_text: &L,
     record: &CycleRecord,
     finished: bool,
+    outside: &Outside,
 ) -> Option<String> {
     if !finished {
         return None;
@@ -4026,7 +4409,9 @@ pub fn cycle_finished_at<L: ArcLogLines + ?Sized>(
             });
         // An arc that joined or was discarded outranks a hand drop, as it
         // does for the entry's state.
-        ended.or(e.dropped.as_deref())
+        ended
+            .or(e.dropped.as_deref())
+            .or_else(|| outside.work.get(&e.n)?.settled_at())
     });
     let sketches = record.sketches.iter().filter_map(|s| s.dropped.as_deref());
     entries.chain(sketches).max().map(str::to_owned)
@@ -4046,10 +4431,19 @@ pub struct EntryView {
     pub joined_as: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ArcStageLine>,
-    /// The spike that carries the entry, when its brief's Exit is a spike
-    /// ([`crate::spike`]): its state, and its directory when found.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spike: Option<crate::spike::SpikeReading>,
+    /// The record behind an entry that is a spike or a checklist of its own
+    /// (`entry.work`), when it is in the store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<WorkRecord>,
+    /// The entries a spike's answer suggests dropping that can still be
+    /// dropped ([`suggested_drops`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub suggested: Vec<u32>,
+    /// The entries of `entry.waits` that are not met yet
+    /// ([`crate::work_state::wait_met`]), so no reader works the rule out for
+    /// itself.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open_waits: Vec<u32>,
 }
 
 /// A cycle as a reader sees it: the record, with every entry's state.
@@ -4076,11 +4470,18 @@ pub struct CycleView {
     /// entry nobody listed does not count toward.
     pub run_landed: usize,
     /// How many listed entries there are that were not dropped and are not
-    /// stubs: the scoped work the run is measured against.
+    /// stubs, spikes or checklists: the arcs the run is measured against.
     pub run_total: usize,
     /// How many entries are stubs: work promised and not yet scoped,
     /// counted beside the run rather than in it.
     pub stubs: usize,
+    /// How many spikes on the cycle are still to be answered, counted beside
+    /// the run as stubs are.
+    pub questions: usize,
+    /// How many items of the cycle's checklists are settled, and how many
+    /// there are, leaving out a list that was dropped.
+    pub checked: usize,
+    pub items: usize,
     /// Whether the cycle's work is finished ([`cycle_finished`]): every entry
     /// settled and no sketch pending, whether or not it has been moved.
     pub finished: bool,
@@ -4111,6 +4512,43 @@ pub struct CycleView {
     /// it dropped or had refused, with the reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_run: Option<KeeperRun>,
+}
+
+impl CycleView {
+    /// How many entries the landed ones are counted against: every one but
+    /// the stubs, spikes and checklists, which are counted beside them.
+    pub fn scoped(&self) -> usize {
+        let arcs = self.entries.iter().filter(|e| e.entry.work.is_none());
+        arcs.count() - self.stubs
+    }
+
+    /// What stands beside the landed count, each part in words and left out
+    /// when there is none of it: open questions, items checked, and stubs.
+    pub fn beside(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        match self.questions {
+            0 => {}
+            1 => out.push("1 open question".to_string()),
+            n => out.push(format!("{n} open questions")),
+        }
+        if self.items > 0 {
+            out.push(format!("{}/{} checked", self.checked, self.items));
+        }
+        match self.stubs {
+            0 => {}
+            1 => out.push("1 stub".to_string()),
+            n => out.push(format!("{n} stubs")),
+        }
+        out
+    }
+
+    /// The whole count on one line, `2/5 landed, 1 open question, 1 stub`:
+    /// the arcs landed of all of them, and what stands beside them.
+    pub fn count_text(&self) -> String {
+        let mut parts = vec![format!("{}/{} landed", self.landed, self.scoped())];
+        parts.extend(self.beside());
+        parts.join(", ")
+    }
 }
 
 /// Read `record` against its own checkout's arc log.
@@ -4145,15 +4583,22 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
     record: &CycleRecord,
     outside: &Outside,
 ) -> CycleView {
-    let spikes = &outside.spikes;
     let states = entry_states_with(log, record, outside);
     let finished = cycle_finished(record, &states);
-    let closed = cycle_closed(log, record, &states);
-    let closed_at = cycle_closed_at(log, record, closed);
+    let closed = cycle_closed(log, record, &states, outside);
+    let closed_at = cycle_closed_at(log, record, closed, outside);
+    let (checked, items) = outside
+        .work
+        .values()
+        .filter_map(|w| match w {
+            WorkRecord::Checklist(l) if l.dropped.is_none() => Some(l.counts()),
+            _ => None,
+        })
+        .fold((0, 0), |(done, all), (d, a)| (done + d, all + a));
     let entries: Vec<EntryView> = record
         .entries
         .iter()
-        .zip(states)
+        .zip(states.iter().copied())
         .map(|(entry, (_, state))| {
             let stages = entry
                 .arc
@@ -4173,10 +4618,21 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
                     .and_then(|link| link_join_commit(log, link))
                     .map(str::to_string),
                 stages,
-                spike: spikes
-                    .get(&entry.n)
-                    .filter(|_| entry.arc.is_none())
-                    .cloned(),
+                record: outside.work.get(&entry.n).cloned(),
+                suggested: match outside.work.get(&entry.n) {
+                    Some(WorkRecord::Spike(s)) => suggested_drops(s, &states),
+                    _ => Vec::new(),
+                },
+                open_waits: entry
+                    .waits
+                    .iter()
+                    .copied()
+                    .filter(|w| record.entry(*w).is_some())
+                    .filter(|w| {
+                        let mut met = |wait: &crate::waits::Wait| outside.met.contains(wait);
+                        !crate::work_state::wait_met(record, &states, &outside.work, *w, &mut met)
+                    })
+                    .collect(),
             }
         })
         .collect();
@@ -4200,13 +4656,21 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
         run_total: entries
             .iter()
             .filter(|e| {
-                e.entry.listed && !matches!(e.state, EntryState::Dropped | EntryState::Stub)
+                e.entry.listed
+                    && e.entry.kind() == EntryKind::Arc
+                    && !matches!(e.state, EntryState::Dropped | EntryState::Stub)
             })
             .count(),
         stubs: entries
             .iter()
             .filter(|e| e.state == EntryState::Stub)
             .count(),
+        questions: entries
+            .iter()
+            .filter(|e| e.entry.kind() == EntryKind::Spike && !e.state.is_settled())
+            .count(),
+        checked,
+        items,
         finished,
         closed,
         closed_at,
@@ -4233,6 +4697,9 @@ const CYCLE_LOCK: &str = "cycle.json.lock";
 /// lock is on a sibling file, never on `cycle.json` itself, because the write
 /// renames a new file into place and a lock on the old one would guard
 /// nothing. A cycle that is not here is not locked; `load` refuses it next.
+///
+/// A cycle still holding an old spike entry has it converted here, before the
+/// caller reads it ([`crate::spike_brief::convert`]).
 pub(crate) fn hold_cycle(
     paths: &Paths,
     repo: &Path,
@@ -4242,7 +4709,15 @@ pub(crate) fn hold_cycle(
     if !valid_id(id) || !dir.is_dir() {
         return Ok(None);
     }
-    crate::record_lock::hold(&dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)
+    let held = crate::record_lock::hold(&dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)?;
+    if let Some(mut record) = read_record(&dir) {
+        let mut changed = needs_bring_forward(&record) && bring_forward(paths, &mut record);
+        changed |= crate::spike_brief::convert(paths, &mut record);
+        if changed {
+            write_record(&record)?;
+        }
+    }
+    Ok(held)
 }
 
 /// The file every placement holds while it decides and writes.
@@ -4279,7 +4754,7 @@ pub(crate) fn load(paths: &Paths, repo: &Path, id: &str) -> Result<CycleRecord, 
     let mut record = read_record(&cycle_root(paths, repo).join(id))
         .ok_or_else(|| ArcError::Refused(format!("this checkout has no cycle {id}")))?;
     let mut changed = needs_bring_forward(&record) && bring_forward(paths, &mut record);
-    load_elsewhere_logs(paths, &mut record, &ElsewhereLogs::default());
+    load_links(paths, &mut record, &ElsewhereLogs::default());
     changed |= stamp_completion(paths, &mut record);
     if changed {
         write_record(&record)?;
@@ -4352,16 +4827,24 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
 /// each waiting on the other. When the lock is free the record is read again
 /// under it, brought forward and written; when it is not, the record is
 /// brought forward in memory and the write is left to its writer.
+///
+/// Only the locked read converts an old spike entry, because that makes a
+/// spike's record as well. A reader that finds the lock taken sees the entry
+/// as the brief it still is, until the writer's own write is seen.
 fn read_current(paths: &Paths, dir: &Path, logs: &ElsewhereLogs) -> Option<CycleRecord> {
     let mut record = read_record(dir)?;
-    if !needs_bring_forward(&record) && record.completion_rule {
-        load_elsewhere_logs(paths, &mut record, logs);
+    if !needs_bring_forward(&record)
+        && record.completion_rule
+        && !crate::spike_brief::due(paths, &record)
+    {
+        load_links(paths, &mut record, logs);
         return Some(record);
     }
     if let Ok(Some(_held)) = hold(dir, CYCLE_LOCK, LockMode::Try) {
         let mut fresh = read_record(dir)?;
         let mut changed = bring_forward(paths, &mut fresh);
-        load_elsewhere_logs(paths, &mut fresh, logs);
+        changed |= crate::spike_brief::convert(paths, &mut fresh);
+        load_links(paths, &mut fresh, logs);
         changed |= stamp_completion(paths, &mut fresh);
         if changed {
             if let Err(e) = write_record(&fresh) {
@@ -4371,7 +4854,7 @@ fn read_current(paths: &Paths, dir: &Path, logs: &ElsewhereLogs) -> Option<Cycle
         return Some(fresh);
     }
     bring_forward(paths, &mut record);
-    load_elsewhere_logs(paths, &mut record, logs);
+    load_links(paths, &mut record, logs);
     stamp_completion(paths, &mut record);
     Some(record)
 }
@@ -4384,7 +4867,7 @@ fn read_current(paths: &Paths, dir: &Path, logs: &ElsewhereLogs) -> Option<Cycle
 /// A cycle still open, or one where nothing landed, needs no stamp. Either
 /// way the record now holds the rule, and is never read this way again.
 /// Returns whether the record changed. The record's links to arcs elsewhere
-/// are read first ([`load_elsewhere_logs`]), since their states decide
+/// are read first ([`load_links`]), since their states decide
 /// whether the cycle finished.
 fn stamp_completion(paths: &Paths, record: &mut CycleRecord) -> bool {
     // A record newer than this binary was written by one that knows the
@@ -4398,32 +4881,43 @@ fn stamp_completion(paths: &Paths, record: &mut CycleRecord) -> bool {
     }
     let repo = PathBuf::from(&record.project_dir);
     let log = arc_log_text(paths, &repo);
-    // Only the spikes are read from outside: a wait decides between ready
+    // Of what lies outside, only the records of its spikes and checklists
+    // are read: a wait decides between ready
     // and waiting, and neither is settled, so it cannot decide whether the
     // cycle finished. Reading the waits would read every cycle, this one
     // among them.
     let outside = Outside {
-        spikes: crate::spike::SpikeReader::for_checkout(paths, &repo).entries(record),
+        work: work_records(paths, record),
         met: BTreeSet::new(),
     };
     let states = entry_states_with(log.as_str(), record, &outside);
-    let landed = states.iter().any(|(_, s)| *s == EntryState::Joined);
+    let landed = states.iter().any(|(_, s)| *s != EntryState::Dropped);
     if landed && cycle_finished(record, &states) {
-        record.completed =
-            Some(cycle_finished_at(log.as_str(), record, true).unwrap_or_else(now_iso8601));
+        record.completed = Some(
+            cycle_finished_at(log.as_str(), record, true, &outside).unwrap_or_else(now_iso8601),
+        );
     }
     true
 }
 
-/// Read onto every link of `record` to an arc in another checkout that
-/// checkout's arc log, once per checkout, so the link's state is derived
-/// from the log that holds the arc ([`link_ending`]).
+/// Read onto `record` what its links lead to: onto each entry that is a
+/// spike the brief it was written up in, and onto each link to an arc in
+/// another checkout that checkout's arc log, once per checkout, so the
+/// link's state is derived from the log that holds the arc
+/// ([`link_ending`]).
 ///
 /// Each checkout's log is read and split by name ([`ArcLogIndex`]) once per
 /// `logs`, which a read of many records shares, so a checkout whose cycles
 /// link a hundred arcs elsewhere reads that log once rather than once per
 /// record, and each link walks only its own arc's lines.
-fn load_elsewhere_logs(paths: &Paths, record: &mut CycleRecord, logs: &ElsewhereLogs) {
+fn load_links(paths: &Paths, record: &mut CycleRecord, logs: &ElsewhereLogs) {
+    let repo = Path::new(&record.project_dir);
+    for e in &mut record.entries {
+        if let Some(EntryWork::Spike { id }) = &e.work {
+            e.written_in =
+                crate::spike_record::spike_here(paths, repo, id).and_then(|s| s.brief_id);
+        }
+    }
     for link in record.entries.iter_mut().filter_map(|e| e.arc.as_mut()) {
         let Some(project) = link.project.as_deref() else {
             continue;
@@ -5808,6 +6302,515 @@ mod tests {
         );
     }
 
+    fn spike(paths: &Paths, repo: &Path, brief: Option<(String, String)>) -> EntryWork {
+        let new = crate::spike_record::NewSpike {
+            question: "One database, or a file each?".into(),
+            brief,
+            ..Default::default()
+        };
+        let id = crate::spike_record::create_spike(paths, repo, &new, &By::none())
+            .unwrap()
+            .id;
+        EntryWork::Spike { id }
+    }
+
+    fn checklist(paths: &Paths, repo: &Path, standing: bool) -> EntryWork {
+        let new = crate::checklist::NewChecklist {
+            name: "Before the beta".into(),
+            standing,
+            items: vec!["Read offline".into()],
+            ..Default::default()
+        };
+        let id = crate::checklist::create_checklist(paths, repo, &new, &By::none())
+            .unwrap()
+            .id;
+        EntryWork::Checklist { id }
+    }
+
+    fn work(work: &EntryWork, waits: &[u32]) -> NewEntry {
+        NewEntry {
+            work: Some(work.clone()),
+            ..entry("", waits)
+        }
+    }
+
+    #[test]
+    fn every_kind_of_entry_shares_one_number_sequence() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Kinds");
+        let (question, list) = (spike(&paths, &repo, None), checklist(&paths, &repo, false));
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        assert_eq!(find_cycle(&paths, &id)[0].1.version, BASE_VERSION);
+        assert_eq!(
+            add_entry(&paths, &repo, &id, work(&question, &[1])).unwrap(),
+            2
+        );
+        assert_eq!(add_entry(&paths, &repo, &id, work(&list, &[2])).unwrap(), 3);
+        assert_eq!(
+            add_entry(&paths, &repo, &id, entry("briefs/b.md", &[2, 3])).unwrap(),
+            4
+        );
+        add_stubs(&paths, &repo, "briefs/a.md", &["Later".into()], None, None).unwrap();
+
+        let dir = cycle_root(&paths, &repo).join(&id);
+        let raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(CYCLE_JSON)).unwrap()).unwrap();
+        assert_eq!(raw["version"], WORK_VERSION);
+        assert_eq!(raw["entries"][1]["work"]["kind"], "spike");
+        assert_eq!(raw["entries"][1]["work"]["id"], question.id());
+        assert_eq!(raw["entries"][2]["work"]["kind"], "checklist");
+        assert!(raw["entries"][0].get("work").is_none());
+
+        let record = &find_cycle(&paths, &id)[0].1;
+        let kinds: Vec<EntryKind> = record.entries.iter().map(|e| e.kind()).collect();
+        assert_eq!(
+            kinds,
+            [
+                EntryKind::Arc,
+                EntryKind::Spike,
+                EntryKind::Checklist,
+                EntryKind::Arc,
+                EntryKind::Stub
+            ]
+        );
+        assert_eq!(check_cycles(&paths), Vec::new());
+    }
+
+    #[test]
+    fn a_wait_is_met_by_what_it_waits_on() {
+        use crate::spike_record::{Effect, NewOption, SpikeRecord, change_spike};
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Kinds");
+        let (question, list) = (spike(&paths, &repo, None), checklist(&paths, &repo, false));
+        let add = |e| add_entry(&paths, &repo, &id, e).unwrap();
+        add(entry("briefs/a.md", &[]));
+        add(work(&question, &[1]));
+        add(work(&list, &[2]));
+        add(entry("briefs/b.md", &[2]));
+        add(entry("briefs/c.md", &[3]));
+        let view = || view_cycle(&paths, &find_cycle(&paths, &id).remove(0).1);
+        let states = || {
+            view()
+                .entries
+                .iter()
+                .map(|e| e.state.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let ask = |change: &dyn Fn(&mut SpikeRecord, &str) -> Result<bool, ArcError>| {
+            assert!(change_spike(&paths, question.id(), change).unwrap().1);
+        };
+        assert_eq!(states(), "ready waiting waiting waiting waiting");
+
+        // One that informs gives way to its own waits: the arc before it is
+        // what holds the work after it, answered or not.
+        ask(&|s, _| s.set_effect(Effect::Informs));
+        assert_eq!(states(), "ready waiting waiting waiting waiting");
+        ask(&|s, at| {
+            s.add_option(&NewOption {
+                label: "One database".into(),
+                drops: vec![1, 2, 5, 9],
+                ..Default::default()
+            })?;
+            s.choose(1, at)
+        });
+        assert_eq!(states(), "ready done waiting waiting waiting");
+        ask(&|s, _| s.ask_again());
+        let log = |line: &str| log_append(&paths, &repo, line);
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        assert_eq!(states(), "joined ready ready ready waiting");
+
+        // One that blocks holds it until it is answered.
+        ask(&|s, _| s.set_effect(Effect::Blocks));
+        assert_eq!(states(), "joined ready waiting waiting waiting");
+        let v = view();
+        assert_eq!((v.landed, v.run_landed, v.run_total), (1, 1, 3));
+        assert_eq!((v.questions, v.checked, v.items), (1, 0, 1));
+        ask(&|s, at| s.choose(1, at));
+        assert_eq!(states(), "joined done ready ready waiting");
+        let v = view();
+        assert_eq!((v.landed, v.questions), (1, 0), "an answer is no landing");
+
+        // The answer suggests only what can still be dropped, and a Keep is
+        // remembered.
+        assert_eq!(v.entries[1].suggested, [5]);
+        ask(&|s, _| s.keep(5));
+        assert_eq!(view().entries[1].suggested, Vec::<u32>::new());
+
+        // Asked again after a drop it suggested, what it blocks waits again
+        // and what was dropped stays dropped.
+        ask(&|s, _| s.ask_again());
+        ask(&|s, at| s.choose(1, at));
+        assert_eq!(view().entries[1].suggested, [5]);
+        drop_item(&paths, &repo, &id, "5").unwrap();
+        assert_eq!(view().entries[1].suggested, Vec::<u32>::new());
+        ask(&|s, _| s.ask_again());
+        assert_eq!(states(), "joined ready waiting waiting dropped");
+    }
+
+    #[test]
+    fn a_dropped_spike_or_checklist_meets_the_waits_on_it_and_a_dropped_arc_does_not() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Kinds");
+        let (question, list) = (spike(&paths, &repo, None), checklist(&paths, &repo, false));
+        let add = |e| add_entry(&paths, &repo, &id, e).unwrap();
+        add(work(&question, &[]));
+        add(work(&list, &[]));
+        add(entry("briefs/a.md", &[]));
+        add(entry("briefs/b.md", &[1]));
+        add(entry("briefs/c.md", &[2]));
+        add(entry("briefs/d.md", &[3]));
+        for n in ["1", "2", "3", "1", "2", "3"] {
+            drop_item(&paths, &repo, &id, n).unwrap();
+        }
+        let record = find_cycle(&paths, &id).remove(0).1;
+        let v = view_cycle(&paths, &record);
+        let states: Vec<&str> = v.entries.iter().map(|e| e.state.as_str()).collect();
+        assert_eq!(
+            states,
+            ["dropped", "dropped", "dropped", "ready", "ready", "waiting"]
+        );
+        assert_eq!((v.questions, v.checked, v.items), (0, 0, 0));
+        assert!(
+            record.entries[0].dropped.is_none() && record.entries[1].dropped.is_none(),
+            "the drop is on their own records"
+        );
+
+        // Read with no records in hand, neither passes for settled.
+        let bare = entry_states("", &record);
+        assert_eq!(bare[0].1, EntryState::Ready);
+        assert_eq!(bare[3].1, EntryState::Waiting);
+
+        // One whose record is gone can still be dropped, on its entry.
+        fs::remove_dir_all(crate::spike_record::spike_root(&paths, &repo).join(question.id()))
+            .unwrap();
+        let state = |n: usize| {
+            view_cycle(&paths, &find_cycle(&paths, &id).remove(0).1).entries[n - 1].state
+        };
+        assert_eq!(state(4), EntryState::Waiting);
+        drop_item(&paths, &repo, &id, "1").unwrap();
+        assert_eq!(state(1), EntryState::Dropped);
+        assert_eq!(state(4), EntryState::Ready);
+    }
+
+    #[test]
+    fn an_open_question_or_an_unfinished_list_holds_its_cycle_open() {
+        use crate::checklist::change_checklist;
+        use crate::spike_record::{Effect, NewOption, change_spike};
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Kinds");
+        let (question, list) = (spike(&paths, &repo, None), checklist(&paths, &repo, false));
+        change_spike(&paths, question.id(), |s, _| {
+            s.add_option(&NewOption {
+                label: "One database".into(),
+                ..Default::default()
+            })?;
+            s.set_effect(Effect::Informs)
+        })
+        .unwrap();
+        add_entry(&paths, &repo, &id, work(&question, &[])).unwrap();
+        add_entry(&paths, &repo, &id, work(&list, &[])).unwrap();
+        let view = || view_cycle(&paths, &find_cycle(&paths, &id).remove(0).1);
+        let choose = |at: &str| {
+            change_spike(&paths, question.id(), |s, _| s.choose(1, at)).unwrap();
+        };
+
+        let why = complete_cycle(&paths, &repo, &id).unwrap_err().to_string();
+        assert!(
+            why.contains("entry 1 is an open question")
+                && why.contains("entry 2 is a checklist with work left"),
+            "{why}"
+        );
+        change_checklist(&paths, list.id(), |l, _| l.check(1, "2026-11-02T00:00:00Z")).unwrap();
+        assert!(!view().finished, "informing holds it open too");
+        choose("2026-11-01T00:00:00Z");
+        let v = view();
+        assert!(v.finished && !v.closed, "it waits for the user's move");
+        assert_eq!((v.checked, v.items), (1, 1));
+        assert!(complete_cycle(&paths, &repo, &id).unwrap().closed);
+        assert_eq!(
+            view().closed_at.as_deref(),
+            Some("2026-11-02T00:00:00Z"),
+            "the last item settled after the answer"
+        );
+
+        // Asked again, the cycle is open; answered, it waits for a new move.
+        change_spike(&paths, question.id(), |s, _| s.ask_again()).unwrap();
+        assert!(!view().finished);
+        choose("2999-01-01T00:00:00Z");
+        let v = view();
+        assert!(v.finished && !v.closed);
+    }
+
+    #[test]
+    fn closing_a_cycle_gives_up_its_open_questions_and_lists() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Kinds");
+        let (question, list) = (spike(&paths, &repo, None), checklist(&paths, &repo, false));
+        add_entry(&paths, &repo, &id, work(&question, &[])).unwrap();
+        add_entry(&paths, &repo, &id, work(&list, &[1])).unwrap();
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(done.dropped, [DroppedItem::Entry(1), DroppedItem::Entry(2)]);
+        assert!(done.closed);
+        let given_up = crate::spike_record::spike_here(&paths, &repo, question.id()).unwrap();
+        assert!(given_up.dropped.is_some());
+        let set_aside = crate::checklist::checklist_here(&paths, &repo, list.id()).unwrap();
+        assert!(set_aside.dropped.is_some());
+    }
+
+    #[test]
+    fn a_wait_from_another_cycle_reads_the_same_rules() {
+        use crate::spike_record::{Effect, change_spike};
+        let (_t, repo, paths) = scratch();
+        let other = repo.parent().unwrap().join("other");
+        fs::create_dir_all(&other).unwrap();
+        let brief = crate::brief::ensure(&paths, &repo, "briefs/q.md", &By::none()).unwrap();
+        let question = spike(&paths, &repo, Some((brief.path, brief.id.clone())));
+        let asked = sketched(&paths, &repo, "Asked");
+        add_entry(&paths, &repo, &asked, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &asked, work(&question, &[1])).unwrap();
+        // The question came from a sketch of its own.
+        let sketch = record_sketch(&paths, &repo, "question");
+        assert_eq!(
+            add_sketch(&paths, &repo, &asked, &sketch, None).unwrap(),
+            "B"
+        );
+        let mut record = load(&paths, &repo, &asked).unwrap();
+        record.entries[1].from = vec!["B".into()];
+        save(&mut record).unwrap();
+
+        // One waiting cycle beside it, and one in another checkout.
+        let here = sketched(&paths, &repo, "Here");
+        let there = sketched(&paths, &other, "There");
+        let waits = [
+            format!("{asked}/2"),
+            format!("brief:{}", brief.id),
+            format!("sketch:{sketch}"),
+        ];
+        for (n, wait) in (1..).zip(&waits) {
+            add_entry(&paths, &repo, &here, entry(&format!("briefs/w{n}.md"), &[])).unwrap();
+            crate::waits::add_waits(&paths, &repo, &here, n, std::slice::from_ref(wait)).unwrap();
+        }
+        add_entry(&paths, &other, &there, entry("briefs/z.md", &[])).unwrap();
+        crate::waits::add_waits(&paths, &other, &there, 1, &waits[..1]).unwrap();
+        let ready = || {
+            [&here, &there]
+                .iter()
+                .flat_map(|id| view_cycle(&paths, &find_cycle(&paths, id).remove(0).1).entries)
+                .map(|e| e.state == EntryState::Ready)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ready(), [false; 4]);
+
+        // Informing, it gives way to the arc before it.
+        change_spike(&paths, question.id(), |s, _| s.set_effect(Effect::Informs)).unwrap();
+        assert_eq!(ready(), [false; 4]);
+        let log = |line: &str| log_append(&paths, &repo, line);
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &asked, 1, "aa").unwrap();
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        assert_eq!(ready(), [true; 4]);
+
+        // Blocking, it holds each of them until it is settled.
+        change_spike(&paths, question.id(), |s, _| s.set_effect(Effect::Blocks)).unwrap();
+        assert_eq!(ready(), [false; 4]);
+        drop_item(&paths, &repo, &asked, "2").unwrap();
+        assert_eq!(ready(), [true; 4]);
+    }
+
+    #[test]
+    fn waits_that_loop_through_informing_spikes_are_met_by_nothing() {
+        use crate::spike_record::{Effect, change_spike};
+        let (_t, repo, paths) = scratch();
+        let ids = ["One", "Two"].map(|name| {
+            let id = sketched(&paths, &repo, name);
+            let question = spike(&paths, &repo, None);
+            change_spike(&paths, question.id(), |s, _| s.set_effect(Effect::Informs)).unwrap();
+            add_entry(&paths, &repo, &id, work(&question, &[])).unwrap();
+            id
+        });
+        for (id, on) in [(&ids[0], &ids[1]), (&ids[1], &ids[0])] {
+            crate::waits::add_waits(&paths, &repo, id, 1, &[format!("{on}/1")]).unwrap();
+        }
+        let v = view_cycle(&paths, &find_cycle(&paths, &ids[0]).remove(0).1);
+        assert_eq!(v.entries[0].state, EntryState::Waiting);
+    }
+
+    #[test]
+    fn a_cycle_with_neither_kind_is_saved_as_it_was() {
+        let (_t, repo, paths) = scratch();
+        for later_sketch in [false, true] {
+            let id = sketched(&paths, &repo, "Older");
+            add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+            if later_sketch {
+                let second = record_sketch(&paths, &repo, "second");
+                add_sketch(&paths, &repo, &id, &second, None).unwrap();
+            }
+            let file = cycle_root(&paths, &repo).join(&id).join(CYCLE_JSON);
+            let before = fs::read_to_string(&file).unwrap();
+            let record = load(&paths, &repo, &id).unwrap();
+            let version = if later_sketch {
+                LINEAGE_VERSION
+            } else {
+                BASE_VERSION
+            };
+            assert_eq!(record.version, version);
+            write_record(&record).unwrap();
+            assert_eq!(fs::read_to_string(&file).unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn an_entry_that_is_not_exactly_one_kind_of_work_is_refused() {
+        let (temp, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Refused");
+        let question = spike(&paths, &repo, None);
+        let refusal = |entry: NewEntry| {
+            add_entry(&paths, &repo, &id, entry)
+                .unwrap_err()
+                .to_string()
+        };
+        let both = NewEntry {
+            brief: "briefs/a.md".into(),
+            ..work(&question, &[])
+        };
+        assert!(refusal(both).contains("not both"));
+        assert!(refusal(entry("", &[])).contains("needs a brief"));
+        let queued = NewEntry {
+            arc_name: Some("aa".into()),
+            ..work(&question, &[])
+        };
+        assert!(refusal(queued).contains("no arc runs on a spike"));
+        let unsketched = NewEntry {
+            from: Vec::new(),
+            ..work(&question, &[])
+        };
+        assert!(refusal(unsketched).contains("needs the sketch it came from"));
+        let standing = checklist(&paths, &repo, true);
+        assert!(refusal(work(&standing, &[])).contains("standing list"));
+
+        let other = temp.path().join("other");
+        fs::create_dir_all(&other).unwrap();
+        let elsewhere = spike(&paths, &other, None);
+        assert!(refusal(work(&elsewhere, &[])).contains("not in this checkout's store"));
+        let dropped = spike(&paths, &repo, None);
+        crate::spike_record::change_spike(&paths, dropped.id(), |s, at| s.give_up(at)).unwrap();
+        assert!(refusal(work(&dropped, &[])).contains("was dropped"));
+
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert!(record.entries.is_empty());
+        assert_eq!(record.version, BASE_VERSION);
+
+        add_entry(&paths, &repo, &id, work(&question, &[])).unwrap();
+        let twin = sketched(&paths, &repo, "Twin");
+        let err = add_entry(&paths, &repo, &twin, work(&question, &[])).unwrap_err();
+        assert!(err.to_string().contains("is already entry 1"), "{err}");
+    }
+
+    #[test]
+    fn no_arc_runs_on_a_spike_or_a_checklist() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "No arcs");
+        add_entry(&paths, &repo, &id, work(&spike(&paths, &repo, None), &[])).unwrap();
+        let list = checklist(&paths, &repo, false);
+        add_entry(&paths, &repo, &id, work(&list, &[])).unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        for (n, kind) in [(1, "a spike"), (2, "a checklist")] {
+            let err = attach(&paths, &repo, &id, n, "aa").unwrap_err().to_string();
+            assert!(err.contains(kind), "{err}");
+            let err = take_stub(&paths, &repo, &id, n, "s1").unwrap_err();
+            assert!(err.to_string().contains(kind), "{err}");
+        }
+
+        // A brief a spike was written up in is that spike's, not an arc's.
+        let brief = crate::brief::ensure(&paths, &repo, "briefs/q.md", &By::none()).unwrap();
+        let copy = format!("<!-- tug-brief: {} -->\n# Q\n", brief.id);
+        spike(&paths, &repo, Some((brief.path, brief.id)));
+        door_copy(&repo, "briefs/q.md", "# Q\n", "cc", &copy);
+        let err = door_refusal(&paths, &repo, "cc");
+        assert!(err.contains("a question is answered"), "{err}");
+        let queue = QueueArc {
+            brief: "briefs/q.md",
+            arc: "bb",
+            cycle: Some(&id),
+            after: None,
+            waits: Vec::new(),
+            from: vec!["A".into()],
+            label: None,
+            by: &By::none(),
+        };
+        let err = queue_arc(&paths, &repo, queue).unwrap_err().to_string();
+        assert!(err.contains("a question is answered"), "{err}");
+        let place = PlaceArc {
+            arc: "aa",
+            brief: "briefs/q.md",
+            sketch: None,
+            name: None,
+            by: &By::none(),
+        };
+        let err = place_arc(&paths, &repo, place).unwrap_err().to_string();
+        assert!(err.contains("a question is answered"), "{err}");
+        assert_eq!(find_cycle(&paths, &id)[0].1.entries.len(), 2);
+    }
+
+    #[test]
+    fn check_names_a_spike_or_checklist_entry_that_breaks_the_chain() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Broken");
+        let question = spike(&paths, &repo, None);
+        add_entry(&paths, &repo, &id, work(&question, &[])).unwrap();
+        let mut record = find_cycle(&paths, &id).remove(0).1;
+        let broken = |n: u32, work: EntryWork| CycleEntry {
+            n,
+            from: vec!["A".into()],
+            work: Some(work),
+            ..CycleEntry::default()
+        };
+        let gone = EntryWork::Checklist {
+            id: "00ff00ff".into(),
+        };
+        let standing = checklist(&paths, &repo, true);
+        record.entries.push(broken(2, question.clone()));
+        record.entries.push(broken(3, gone));
+        record.entries.push(broken(4, standing.clone()));
+        record.entries.push(CycleEntry {
+            brief: "briefs/a.md".into(),
+            arc_name: Some("aa".into()),
+            ..broken(
+                5,
+                EntryWork::Spike {
+                    id: "0badc0de".into(),
+                },
+            )
+        });
+        write_record(&record).unwrap();
+        let breaks = check_cycles(&paths);
+        assert_eq!(breaks.len(), 1);
+        assert_eq!(
+            breaks[0].problems,
+            [
+                "entry 5 is a spike and has a brief".to_string(),
+                "entry 5 is a spike and has an arc".to_string(),
+                "entry 3 is checklist 00ff00ff, which is not in the checklist store".to_string(),
+                format!(
+                    "entry 4 is checklist {}, a standing list, which goes on no cycle",
+                    standing.id()
+                ),
+                "entry 5 is spike 0badc0de, which is not in the spike store".to_string(),
+                format!(
+                    "spike {} is more than one entry: {id} entry 1, {id} entry 2",
+                    question.id()
+                ),
+            ]
+        );
+    }
+
     #[test]
     fn chain_breaks_reads_one_record_alone() {
         let mut record = of(vec![linked(1, &[], None)]);
@@ -6037,8 +7040,8 @@ mod tests {
             entry_states_with(&index, &record, &outside)
         );
         assert_eq!(
-            cycle_closed_at(own, &record, true),
-            cycle_closed_at(&index, &record, true)
+            cycle_closed_at(own, &record, true, &outside),
+            cycle_closed_at(&index, &record, true, &outside)
         );
         assert_eq!(
             view_cycle_with(own, &record, &outside),
@@ -6565,7 +7568,8 @@ mod tests {
     #[test]
     fn a_finished_cycle_finished_at_its_latest_settle() {
         let closed_at = |log: &str, record: &CycleRecord| {
-            cycle_finished_at(log, record, view_cycle_in(log, record).finished)
+            let finished = view_cycle_in(log, record).finished;
+            cycle_finished_at(log, record, finished, &Outside::default())
         };
         let log = "\
 2026-11-01T00:00:00Z  a  arc-start  brief.md
@@ -7416,163 +8420,6 @@ mod tests {
         // Read alone, a cycle cannot see outside itself.
         let log = arc_log_text(&paths, &repo);
         assert_eq!(entry_states(&log, &held)[0].1, EntryState::Waiting);
-    }
-
-    #[test]
-    fn a_spike_entry_reads_its_spike_and_is_never_run_as_an_arc() {
-        let (_t, repo, paths) = scratch();
-        let write = |rel: &str, text: &str| {
-            let path = repo.join(rel);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-        };
-        let spike_brief = |name: &str| {
-            format!(
-                "# {name}\n\n## Exit {{#exit}}\n\n**A design spike, `spikes/{name}/`,** then an arc.\n"
-            )
-        };
-        write("briefs/light.md", &spike_brief("light"));
-        write("briefs/frames.md", &spike_brief("frames"));
-        write("briefs/after.md", "# After\n\n## Exit\n\n**An arc.**\n");
-        write("spikes/light/spike.toml", "state = \"open\"\n");
-        let id = sketched(&paths, &repo, "Spikes");
-        add_entry(&paths, &repo, &id, entry("briefs/light.md", &[])).unwrap();
-        add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
-        add_entry(&paths, &repo, &id, entry("briefs/after.md", &[1])).unwrap();
-        let view = || view_cycle(&paths, &load(&paths, &repo, &id).unwrap());
-        let states = || {
-            view()
-                .entries
-                .iter()
-                .map(|e| (e.state, e.spike.as_ref().map(|s| s.state)))
-                .collect::<Vec<_>>()
-        };
-        use crate::spike::SpikeState as S;
-
-        // No reader declared: the spike entries are not checked, and never ready.
-        assert_eq!(
-            states(),
-            [
-                (EntryState::Waiting, Some(S::Unchecked)),
-                (EntryState::Waiting, Some(S::Unchecked)),
-                (EntryState::Waiting, None),
-            ]
-        );
-
-        // Declared: the open spike is open, the one not begun is open with no
-        // spike found, and the arc waiting on the first still waits.
-        write(
-            ".tugtool/config.toml",
-            "[tugtool.spikes]\nfiles = \"spikes/*/spike.toml\"\nstate = \"state\"\n",
-        );
-        assert_eq!(
-            states(),
-            [
-                (EntryState::Waiting, Some(S::Open)),
-                (EntryState::Waiting, Some(S::Open)),
-                (EntryState::Waiting, None),
-            ]
-        );
-        let light = view().entries[0].spike.clone().unwrap();
-        assert_eq!(light.spike.as_deref(), Some("spikes/light"));
-        assert_eq!(view().entries[1].spike.clone().unwrap().spike, None);
-
-        // A closed spike counts as landed, and meets the wait on it.
-        write("spikes/light/spike.toml", "state = \"closed\"\n");
-        assert_eq!(
-            states(),
-            [
-                (EntryState::Joined, Some(S::Closed)),
-                (EntryState::Waiting, Some(S::Open)),
-                (EntryState::Ready, None),
-            ]
-        );
-        assert_eq!(view().landed, 1);
-
-        // A spike brief settled wontfix is dropped; the cycle is open while
-        // the arc entry is.
-        let frames = crate::brief::resolve(&paths, &repo, "briefs/frames.md").unwrap();
-        crate::brief::settle(
-            &paths,
-            &frames.id,
-            crate::brief::Outcome::Wontfix,
-            None,
-            &By::none(),
-        )
-        .unwrap();
-        assert_eq!(states()[1], (EntryState::Dropped, Some(S::Dropped)));
-        assert!(!view().closed);
-
-        // Closing the cycle by hand drops the arc entry still to start, and
-        // leaves the closed spike's entry landed rather than dropped.
-        let closed = close_cycle(&paths, &repo, &id).unwrap();
-        assert_eq!(closed.dropped, [DroppedItem::Entry(3)]);
-        assert!(closed.closed);
-        let record = load(&paths, &repo, &id).unwrap();
-        assert!(record.entry(1).unwrap().dropped.is_none());
-        assert_eq!(states()[0], (EntryState::Joined, Some(S::Closed)));
-
-        // `/arc`, a queue and a stated run each refuse a spike's brief.
-        log_append(
-            &paths,
-            &repo,
-            "2026-11-01T00:00:00Z  light-arc  arc-start  brief.md",
-        );
-        let by = By::none();
-        let placed = place_arc(
-            &paths,
-            &repo,
-            PlaceArc {
-                arc: "light-arc",
-                brief: "briefs/light.md",
-                sketch: None,
-                name: None,
-                by: &by,
-            },
-        );
-        assert!(
-            placed
-                .as_ref()
-                .is_err_and(|e| e.to_string().contains("a spike is not run as an arc")),
-            "{placed:?}"
-        );
-        let queued = queue_arc(
-            &paths,
-            &repo,
-            QueueArc {
-                arc: "frames-arc",
-                brief: "briefs/frames.md",
-                cycle: None,
-                label: None,
-                waits: Vec::new(),
-                after: None,
-                from: Vec::new(),
-                by: &by,
-            },
-        );
-        assert!(
-            queued
-                .as_ref()
-                .is_err_and(|e| e.to_string().contains("a spike is not run as an arc")),
-            "{queued:?}"
-        );
-        let (statement, _) = crate::statement::parse_fence(
-            r#"{"tugarcs": 1, "arcs": [{"name": "light-arc", "brief": "briefs/light.md"}]}"#,
-        )
-        .unwrap();
-        let held = crate::statement::held(&paths, &repo, &statement, &by);
-        assert!(
-            held.as_ref()
-                .is_err_and(|e| e.contains("arcs[0].brief") && e.contains("spike")),
-            "{held:?}"
-        );
-        assert!(
-            load(&paths, &repo, &id)
-                .unwrap()
-                .entries
-                .iter()
-                .all(|e| e.arc.is_none())
-        );
     }
 
     #[test]
@@ -9078,16 +9925,15 @@ mod tests {
 
     #[test]
     fn a_record_whose_entry_moved_away_is_closed() {
+        let closed =
+            |r: &CycleRecord| cycle_closed("", r, &entry_states("", r), &Outside::default());
         let mut moved = of(Vec::new());
         moved.moved_to = Some("00000002".into());
-        assert!(cycle_closed("", &moved, &entry_states("", &moved)));
-        assert!(
-            !cycle_closed("", &of(Vec::new()), &[]),
-            "an empty cycle is still open"
-        );
+        assert!(closed(&moved));
+        assert!(!closed(&of(Vec::new())), "an empty cycle is still open");
 
         let mut holding = of(vec![linked(1, &[], None)]);
         holding.moved_to = Some("00000002".into());
-        assert!(!cycle_closed("", &holding, &entry_states("", &holding)));
+        assert!(!closed(&holding));
     }
 }

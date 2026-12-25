@@ -13,7 +13,13 @@
 
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleArcStandsWords, cycleSketchRelated } from "@/components/tugways/cycle-surface/cycle-lines";
-import type { CycleRead, CycleReadEntry, CycleReadSketch, CycleReadSource } from "@/components/tugways/cycle-surface/cycle-read";
+import {
+  cycleReadyWords,
+  type CycleRead,
+  type CycleReadEntry,
+  type CycleReadSketch,
+  type CycleReadSource,
+} from "@/components/tugways/cycle-surface/cycle-read";
 import type { ArcRecord } from "@/lib/arc-read-store";
 
 /** Another entry of the cycle, as a link that opens its mark. */
@@ -74,11 +80,14 @@ export function cycleEntryRows(
       root: entry.arcProject ?? read.projectDir,
     });
   }
-  rows.push(
-    entry.stub !== undefined
-      ? { name: "Promised by", brief: fileOf(entry.stub.briefPath, entry.stub.brief) }
-      : { name: "Brief", brief: fileOf(entry.briefPath, entry.brief) },
-  );
+  if (entry.stub !== undefined) {
+    rows.push({ name: "Promised by", brief: fileOf(entry.stub.briefPath, entry.stub.brief) });
+  } else if (entry.kind === undefined) {
+    rows.push({ name: "Brief", brief: fileOf(entry.briefPath, entry.brief) });
+  } else if (entry.spike?.brief !== undefined) {
+    // A spike has no brief of its own, and may have been written up in one.
+    rows.push({ name: "Brief", brief: fileOf(entry.spike.brief_path, entry.spike.brief) });
+  }
   const sketches = entry.from.flatMap((letter) => read.sketches.find((s) => s.letter === letter) ?? []);
   if (sketches.length > 0) rows.push({ name: "From", sketches });
   if (entry.group !== undefined && entry.group !== "") rows.push({ name: "Group", text: entry.group });
@@ -111,7 +120,7 @@ export function cycleSketchRows(
 export function cycleEntryStanding(entry: CycleReadEntry): string {
   // A gate is the Gate row's to say.
   if (entry.note !== undefined && entry.sentence === entry.note) {
-    return entry.state === "ready" ? "Ready to start" : "Not ready";
+    return entry.state === "ready" ? cycleReadyWords(entry.kind) : "Not ready";
   }
   return entry.sentence;
 }

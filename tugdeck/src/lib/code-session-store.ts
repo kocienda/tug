@@ -350,6 +350,9 @@ function cycleAtomVerdict(
   projectDir?: string;
   landed?: number;
   entries?: number;
+  questions?: number;
+  checked?: number;
+  items?: number;
   stubs?: number;
   state?: CycleRefStateWord;
 } {
@@ -365,6 +368,9 @@ function cycleAtomVerdict(
     projectDir: answer.projectDir,
     landed: answer.landed,
     entries: answer.entries,
+    questions: answer.questions,
+    checked: answer.checked,
+    items: answer.items,
     stubs: answer.stubs,
     state: answer.state,
   };

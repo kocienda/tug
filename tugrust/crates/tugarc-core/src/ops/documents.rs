@@ -207,6 +207,11 @@ fn refuse_a_held_brief(paths: &Paths, root: &Path, arc: &str) -> Result<(), ArcE
     let known = crate::brief::id_line(&text)
         .and_then(|id| crate::brief::find_brief(paths, id).into_iter().next())
         .map(|(_, brief)| brief);
+    if let Some(brief) = &known
+        && let Some(why) = crate::spike_brief::refusal(paths, root, brief)
+    {
+        return Err(ArcError::Refused(format!("arc '{arc}' cannot open: {why}")));
+    }
     let holder = match known {
         Some(brief) => {
             crate::cycle::brief_holder(&log, &records, Some(&brief.id), &brief.path, arc, none)

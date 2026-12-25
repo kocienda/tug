@@ -244,7 +244,10 @@ const ROUTE_COUNT: usize = 45;
 ///
 /// At 236: `cycle_stop_brief` stops the session writing an entry's brief. It
 /// ends somebody's work, and stays out as the other `cycle_*` writes do.
-const NAMEABLE_ACTION_COUNT: usize = 236;
+///
+/// At 249: the six `spike_*` and seven `checklist_*` presses. Each answers,
+/// drops or edits a record of the user's, and all stay out for that reason.
+const NAMEABLE_ACTION_COUNT: usize = 249;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

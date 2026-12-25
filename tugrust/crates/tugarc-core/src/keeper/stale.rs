@@ -57,9 +57,10 @@ fn brief_changed_at(paths: &Paths, repo: &Path, id: &str) -> Option<chrono::Date
 /// of the brief of some listed entry still ahead (ready or waiting), and the
 /// briefs it outran; it is cleared when there is none. Listed work landing
 /// is what those briefs were written for, so it never counts, and an entry
-/// whose arc is pinned under `stale` is left out. The record is written only
-/// when the note's entries or briefs change, and an act is logged only when
-/// it gains an entry.
+/// whose arc is pinned under `stale` is left out. A spike or a checklist is
+/// neither: it has no brief to outrun, and finishing one lands nothing. The
+/// record is written only when the note's entries or briefs change, and an
+/// act is logged only when it gains an entry.
 pub fn tend_stale(paths: &Paths, repo: &Path, cycle_id: &str) -> Result<bool, ArcError> {
     let Some(_held) = hold_cycle(paths, repo, cycle_id)? else {
         return Err(ArcError::Refused(format!(

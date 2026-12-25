@@ -111,6 +111,23 @@ control_actions! {
     CycleComplete => "cycle_complete",
     CycleUncomplete => "cycle_uncomplete",
 
+    // Supervisor: answering and working a spike, on a cycle or on none.
+    SpikeChoose => "spike_choose",
+    SpikeAskAgain => "spike_ask_again",
+    SpikeBlocks => "spike_blocks",
+    SpikeInforms => "spike_informs",
+    SpikeKeep => "spike_keep",
+    SpikeDrop => "spike_drop",
+
+    // Supervisor: working a checklist and its items, on a cycle or on none.
+    ChecklistAdd => "checklist_add",
+    ChecklistCheck => "checklist_check",
+    ChecklistDropItem => "checklist_drop_item",
+    ChecklistPutBack => "checklist_put_back",
+    ChecklistOrdered => "checklist_ordered",
+    ChecklistUnordered => "checklist_unordered",
+    ChecklistDrop => "checklist_drop",
+
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",
     ChangesetCommit => "changeset_commit",

@@ -71,7 +71,7 @@ const CYCLE = {
   landed: 0,
   total: 1,
   stubs: 0,
-  landedText: "0 of 1 landed",
+  landedText: "0/1 landed",
 };
 
 const ARC = {
@@ -251,7 +251,7 @@ function ShadeHeadToday(): React.ReactElement {
         id={CYCLE.id}
         name={CYCLE.name}
         projectDir={CYCLE.projectDir}
-        atom={{ emblem: CYCLE.emblem, tint: null, landed: CYCLE.landed, total: CYCLE.total, stubs: CYCLE.stubs }}
+        atom={{ emblem: CYCLE.emblem, tint: null, landed: CYCLE.landed, total: CYCLE.total, stubs: CYCLE.stubs, countText: CYCLE.landedText }}
       />
       <span className="mk-se-colon">:</span>
       <span className="mk-se-shade-title">{ARC.title}</span>

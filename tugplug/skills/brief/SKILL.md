@@ -119,7 +119,18 @@ Give it what the conversation states and nothing more, and the verb chooses the 
 
 A cycle is found through the records the brief comes from, never through the session writing it: the named cycle, else the one holding the sketch, else the one holding the brief it was written from, else a new one. A brief written from one on no cycle, with no arc of its own, was written to be split into the briefs that follow it, and the verb records it on the sketch as their link rather than as an entry.
 
-Add a `--wait` for each earlier entry whose work must land before this one's, and a `--note` for a gate that is not an entry ("after you approve the spike"), **only when the conversation or the brief states it**. Never infer a wait from the files two briefs touch: a wait changes whether an entry reads as ready, and the order of the work is the user's statement to make.
+Add a `--wait` for each earlier entry whose work must land before this one's, and a `--note` for a gate that is neither an entry nor a question ("after the release"), **only when the conversation or the brief states it**. Never infer a wait from the files two briefs touch: a wait changes whether an entry reads as ready, and the order of the work is the user's statement to make.
+
+**A gate that is a question is recorded as a spike, and the brief waits on it.** When the conversation says this work waits on something the user must see, feel or measure, the question goes on the cycle as an entry of its own. Record it once the brief is placed, on the cycle and under the letter `data.placed` gave, then make the brief's entry wait on it:
+
+```bash
+tugtool spike record "<the question>" --cycle <cycle> --from <letter> [--mockup <name> | --code <name>] [--option "<answer>"]… --json
+tugtool cycle wait <cycle> <the brief's entry> <the spike's entry>
+```
+
+It blocks what waits on it until the user answers it. Record what was tried and what was found when the conversation holds it, and never choose an answer the user has not given.
+
+**A brief whose Exit is a spike becomes that spike.** `brief record` makes it, with the brief's title for its question and the brief kept as its paper, in place of an entry an arc could run on; `data.spike` is its id. Add each answer the brief names with `tugtool spike option <id> "<answer>"`.
 
 **A sketch you judge to be a want of its own is proposed, never declared.** When the conversation that produced this sketch set out to get something different from what the cycle's earlier sketches wanted, and not more of it, say so with `--propose "<reason>"`: one sentence on one line, at most 240 characters, in the user's words, saying what makes it a separate want. The proposal changes nothing about what the sketch follows. The user confirms it or keeps the sketch following, on the cycle's surface, and no verb of yours does either. Leave `--propose` off when you are unsure, since a sketch that follows is the ordinary case and costs the user nothing.
 
@@ -186,5 +197,7 @@ where `<path>` is the file you just wrote and `<slug>` is that filename's stem w
 **The backticks are load-bearing.** A command line inside them is one object — a thing to do, which a surface reading your reply can offer to run, copy, or hand somewhere else. The same characters in a fenced block are a sample of text being quoted, and the same characters bare are prose. Write one inline-code span holding the whole line and nothing else: no fence, no leading prompt character, no trailing punctuation inside the span.
 
 Printing a line is not running one. The command is text in your reply until somebody sends it, which is the same promise the rest of this skill makes: the brief is written and landed, and what becomes of it is still the user's call.
+
+**A brief that made a spike ends with no command line.** No arc runs on it. Name the spike by its question and its id, say whether it blocks and what waits on it, and say that the answer is the user's to give.
 
 **More than one brief ends with a fence in place of the line.** When the work was written as several briefs, name each brief and the entry it became, and end with one `tugarcs` fence listing every piece's arc in the order it is meant to run: the arc's name (its brief's slug, as above), its brief's path, and an `after` only where the conversation stated an order that differs from the list's. The fence is how the run reaches its cycle when your answer ends. Check it before you write it, with `tugtool cycle statement -` fed the fence's JSON on stdin, and write it only on `ok`: a fence naming one brief for two arcs, or a brief that already carries another arc, answers `not a valid arc statement`, and the fix is a brief of its own for the piece, never a second arc on one brief. A direction brief is never in the fence, since it has no arc of its own.

@@ -1449,6 +1449,16 @@ pub struct CycleWire {
     /// How many entries are stubs, counted beside the scoped work.
     #[serde(default)]
     pub stubs: u32,
+    /// How many spikes on the cycle are still to be answered, counted beside
+    /// the scoped work.
+    #[serde(default)]
+    pub questions: u32,
+    /// How many items of the cycle's checklists are settled, and how many
+    /// there are, leaving out a list that was dropped.
+    #[serde(default)]
+    pub checked: u32,
+    #[serde(default)]
+    pub items: u32,
     /// Whether the cycle is finished and waiting for the user's move to
     /// Completed: every entry settled, something landed, and not yet moved.
     /// Carried only on an open cycle, so a surface can draw the band that
@@ -1587,12 +1597,30 @@ pub struct CycleRejectedWire {
     pub reason: String,
 }
 
-/// One entry of a cycle: a brief, the arc it is tied to, and its state.
+/// One entry of a cycle: a brief, the arc it is tied to, and its state; or a
+/// spike or a checklist, with its record.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CycleEntryWire {
     /// The entry's number, from 1, in the order added.
     pub n: u32,
-    /// The brief's path as the record holds it, relative to the project.
+    /// What the entry is: `arc`, `stub`, `spike` or `checklist`.
+    #[serde(default = "arc_by_default")]
+    pub kind: String,
+    /// The id of the spike or checklist the entry is, present exactly on one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_id: Option<String>,
+    /// The spike the entry is, whole; absent on one whose record is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spike: Option<SpikeWire>,
+    /// The checklist the entry is, whole; absent on one whose record is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checklist: Option<ChecklistWire>,
+    /// The entries a spike's answer suggests dropping that can still be
+    /// dropped and that the user has not said to keep.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggested: Vec<u32>,
+    /// The brief's path as the record holds it, relative to the project;
+    /// empty on a spike or a checklist, which has none.
     pub brief: String,
     /// The brief's absolute path, present only when the file is on disk —
     /// the deck has no filesystem, so a surface that names the brief cannot
@@ -1625,6 +1653,10 @@ pub struct CycleEntryWire {
     /// The entries this one waits on, by number.
     #[serde(default)]
     pub waits: Vec<u32>,
+    /// Those of `waits` that are not met yet, by the one rule for what meets
+    /// a wait on each kind of entry.
+    #[serde(default)]
+    pub open_waits: Vec<u32>,
     /// The letters of the cycle's sketches this entry came from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub from: Vec<String>,
@@ -1639,11 +1671,13 @@ pub struct CycleEntryWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
     pub added: String,
-    /// `joined` | `running` | `dropped` | `stub` | `ready` | `waiting`,
-    /// derived from the arc log in the same pass that composes the arc rows
-    /// beside it. `dropped` is an entry whose arc was discarded or that was
-    /// given up by hand; `stub` is an entry a brief promised and no
-    /// brief has been written for.
+    /// `joined` | `running` | `done` | `dropped` | `stub` | `ready` |
+    /// `waiting`, derived from the arc log in the same pass that composes the
+    /// arc rows beside it, or from the record of a spike or checklist. `done`
+    /// is a spike that is answered or a checklist with every item settled;
+    /// `dropped` is an entry whose arc was discarded or that was given up by
+    /// hand; `stub` is an entry a brief promised and no brief has been
+    /// written for.
     pub state: String,
     /// The commit the linked arc joined as, in the arc log's short
     /// spelling, present exactly while the entry reads joined.
@@ -1677,6 +1711,121 @@ pub struct CycleEntryWire {
 /// An entry written before the mark existed was planned work.
 fn listed_by_default() -> bool {
     true
+}
+
+/// An entry with no kind of its own is a brief's.
+fn arc_by_default() -> String {
+    "arc".to_string()
+}
+
+/// A spike: a test made to answer one question. On a cycle's entry, or among
+/// the project's own.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SpikeWire {
+    /// The record's id, which a press names it by.
+    pub id: String,
+    /// What to call it: its name, or its question when it has none.
+    pub title: String,
+    pub question: String,
+    /// `open` | `answered` | `dropped`.
+    pub state: String,
+    /// `blocks` | `informs`: whether what waits on it waits.
+    pub effect: String,
+    /// What was made to find out; absent until somebody says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<SpikeTriedWire>,
+    pub options: Vec<SpikeOptionWire>,
+    /// The number of the option chosen, while one is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<u32>,
+    /// The entries the user said to keep when the answer suggested dropping
+    /// them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<u32>,
+    /// When it was answered or dropped; absent while it is open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled_at: Option<String>,
+    /// The brief it was written up in, relative to the project, and that
+    /// file's absolute path when it is on disk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_path: Option<String>,
+    pub created: String,
+    pub updated: String,
+    /// The session that recorded it, when one is known to be public.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+}
+
+/// What was made to answer a spike, and at most one of the places it is.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SpikeTriedWire {
+    /// `mockup` | `code`.
+    pub by: String,
+    pub name: String,
+    /// The file it is in, as recorded, and its absolute path when that file
+    /// is on disk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+}
+
+/// One answer a spike's question could have.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SpikeOptionWire {
+    pub n: u32,
+    pub label: String,
+    /// What was found about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<String>,
+    /// The entries this answer would make pointless.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drops: Vec<u32>,
+}
+
+/// A checklist: small things to do. On a cycle's entry, or among the
+/// project's own.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChecklistWire {
+    /// The record's id, which a press names it by.
+    pub id: String,
+    pub name: String,
+    /// `open` | `standing` | `settled` | `dropped`.
+    pub state: String,
+    /// Whether its items are done in order.
+    pub ordered: bool,
+    pub items: Vec<ChecklistItemWire>,
+    /// When its last item was settled or it was dropped; absent while it is
+    /// open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled_at: Option<String>,
+    pub created: String,
+    pub updated: String,
+    /// The session that recorded it, when one is known to be public.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+}
+
+/// One thing to do on a checklist.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChecklistItemWire {
+    pub n: u32,
+    pub text: String,
+    /// `open` | `done` | `dropped` | `sketched`.
+    pub state: String,
+    /// Whether it can be checked now: it is open, and on an ordered list it
+    /// is the first that is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub can_check: bool,
+    /// The sketch it was made, by id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch: Option<String>,
 }
 
 /// What a stub holds: what the work is, and the brief
@@ -1876,6 +2025,16 @@ pub struct ProjectChangeset {
     /// past its cap; omitted when none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub closed_more: u32,
+    /// The repository's own open spikes, on no cycle, most recently changed
+    /// first. Listed by the project that lists `cycles`, and omitted when
+    /// empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spikes: Vec<SpikeWire>,
+    /// The repository's own checklists, on no cycle, the standing ones among
+    /// them, most recently changed first. One that is finished or dropped is
+    /// left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checklists: Vec<ChecklistWire>,
 }
 
 /// The account-global aggregate changeset snapshot, delivered process-level on
@@ -2988,6 +3147,8 @@ mod tests {
             cycles: vec![],
             closed_cycles: vec![],
             closed_more: 0,
+            spikes: vec![],
+            checklists: vec![],
         };
         let json = serde_json::to_string(&project).unwrap();
         assert!(json.contains(r#""project_dir":"/tmp/proj""#));
@@ -3003,6 +3164,7 @@ mod tests {
             !json.contains("closed_more"),
             "nothing past the cap, no key"
         );
+        assert!(!json.contains("spikes") && !json.contains("checklists"));
     }
 
     #[test]
@@ -3148,6 +3310,27 @@ mod tests {
         let json = serde_json::to_value(&bare).unwrap();
         assert!(json.get("want").is_none() && json.get("text").is_none());
         assert!(snapshot.projects[1].cycles.is_empty());
+    }
+
+    /// The golden's project has a question and a standing list of its own, on
+    /// no cycle, and the project with neither carries neither key. An entry
+    /// sent with no kind is a brief's.
+    #[test]
+    fn test_project_changeset_carries_its_own_spikes_and_checklists() {
+        let snapshot: WorkspacesChangesetSnapshot =
+            serde_json::from_str(WORKSPACES_CHANGESET_GOLDEN).unwrap();
+        let project = &snapshot.projects[0];
+        let spike = &project.spikes[0];
+        assert_eq!((spike.effect.as_str(), spike.answer), ("informs", None));
+        assert_eq!(spike.options[0].drops, [4]);
+        let list = &project.checklists[0];
+        assert_eq!(list.state, "standing");
+        let can: Vec<bool> = list.items.iter().map(|i| i.can_check).collect();
+        assert_eq!(can, [false, false, true]);
+        assert_eq!(list.items[1].sketch.as_deref(), Some("0a1b2c3d"));
+        let bare = &snapshot.projects[1];
+        assert!(bare.spikes.is_empty() && bare.checklists.is_empty());
+        assert_eq!(project.cycles[0].entries[0].kind, "arc");
     }
 
     #[test]

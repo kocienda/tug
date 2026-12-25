@@ -3,9 +3,11 @@
 //! A cycle is written by `tugtool cycle` (and by the skills that drive it) to
 //! `<data>/projects/<state>/cycles/<id>/cycle.json`, out of process and under
 //! the data dir, where no workspace watcher looks. An entry's state is derived
-//! from the project's arc log, so a write to that file moves a cycle too. This
-//! watches both by file name, recursively over the project state dirs, and
-//! fires the aggregate's bump: the next frame carries the cycle as it now is.
+//! from the project's arc log, or from the record of the spike or checklist
+//! it is, so a write to one of those moves a cycle too. This watches them all
+//! by file name, recursively over the project state dirs, and fires the
+//! aggregate's bump: the next frame carries the cycle as it now is, and the
+//! project's spikes and checklists that are on no cycle.
 //!
 //! A cycle appearing is something the user watches for, so its file is
 //! watched rather than stat'd on a timer — the reason `arc_notes.rs` gives for
@@ -38,6 +40,16 @@ const ARC_LOG: &str = tugtool_core::paths::ARC_LOG;
 /// entry shows for its brief.
 const BRIEF_JSON: &str = tugarc_core::brief::BRIEF_JSON;
 
+/// The spike record's file name.
+const SPIKE_JSON: &str = tugarc_core::spike_record::SPIKE_JSON;
+
+/// The checklist record's file name.
+const CHECKLIST_JSON: &str = tugarc_core::checklist::CHECKLIST_JSON;
+
+/// The files whose writes can change what the feed says of a cycle, or of a
+/// question or a list on none.
+const WATCHED: [&str; 5] = [CYCLE_JSON, ARC_LOG, BRIEF_JSON, SPIKE_JSON, CHECKLIST_JSON];
+
 /// The directory every project's state lives under, created if absent so the
 /// watch has something to attach to before the first cycle exists.
 fn projects_root() -> PathBuf {
@@ -49,11 +61,11 @@ fn projects_root() -> PathBuf {
 /// Whether a write to `path` can change what a cycle reads as.
 fn moves_a_cycle(path: &Path) -> bool {
     path.file_name()
-        .is_some_and(|name| name == CYCLE_JSON || name == ARC_LOG || name == BRIEF_JSON)
+        .is_some_and(|name| WATCHED.iter().any(|watched| name == *watched))
 }
 
 /// The watcher's callback body: leave one pending wake when the event names a
-/// cycle record, a brief record or an arc log. Runs on notify's own thread, so it never
+/// record or a log it watches. Runs on notify's own thread, so it never
 /// blocks — a wake already pending covers this event.
 fn on_event(event: notify::Result<notify::Event>, wake: &Sender<()>) {
     let Ok(event) = event else { return };
@@ -120,10 +132,12 @@ mod tests {
     }
 
     #[test]
-    fn a_cycle_record_a_brief_record_or_an_arc_log_write_leaves_a_wake() {
+    fn a_write_to_any_record_or_to_an_arc_log_leaves_a_wake() {
         for path in [
             "/data/projects/abc/cycles/3f9a1c2e/cycle.json",
             "/data/projects/abc/briefs/0a1b2c3d/brief.json",
+            "/data/projects/abc/spikes/1a2b3c4d/spike.json",
+            "/data/projects/abc/checklists/5e6f7a8b/checklist.json",
             "/data/projects/abc/arc-log.md",
         ] {
             let (tx, mut rx) = tokio::sync::mpsc::channel::<()>(1);
@@ -137,6 +151,8 @@ mod tests {
         let (tx, mut rx) = tokio::sync::mpsc::channel::<()>(1);
         for path in [
             "/data/projects/abc/cycles/3f9a1c2e/cycle.json.tmp",
+            "/data/projects/abc/spikes/1a2b3c4d/.spike.json.tmp-71",
+            "/data/projects/abc/checklists/5e6f7a8b/checklist.json.lock",
             "/data/projects/abc/sketches/0a1b2c3d/v1.md",
             "/data/projects/abc/arc-log.md.lock",
         ] {
@@ -163,6 +179,8 @@ mod tests {
         assert_eq!(CYCLE_JSON, "cycle.json");
         assert_eq!(ARC_LOG, "arc-log.md");
         assert_eq!(BRIEF_JSON, "brief.json");
+        assert_eq!(SPIKE_JSON, "spike.json");
+        assert_eq!(CHECKLIST_JSON, "checklist.json");
     }
 
     /// A matched event, carried through the forwarding loop, fires the bump;

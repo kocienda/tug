@@ -1157,6 +1157,16 @@ export interface ProjectChangeset extends ChangesetSnapshot {
   closed_cycles?: CycleWire[];
   /** How many closed cycles `closed_cycles` left out past its cap; absent when none. */
   closed_more?: number;
+  /**
+   * The repository's own open spikes, on no cycle, most recently changed
+   * first. Listed by the project that lists `cycles`; absent when none.
+   */
+  spikes?: SpikeWire[];
+  /**
+   * The repository's own checklists, on no cycle, the standing ones among
+   * them, most recently changed first. A finished or dropped one is left out.
+   */
+  checklists?: ChecklistWire[];
 }
 
 /**
@@ -1267,12 +1277,15 @@ export function isDocumentArcEntry(
 /**
  * The state of a cycle entry, derived from the arc log on the server.
  * `dropped` is an entry whose arc was discarded or that was given up by
- * hand: settled, and never landed. `stub` is an entry a brief promised
- * and no brief has been written for; it waits on that brief.
+ * hand: settled, and never landed. `done` is a spike that is answered or a
+ * checklist with every item settled: finished, and no landing either. `stub`
+ * is an entry a brief promised and no brief has been written for; it waits
+ * on that brief.
  */
 export type CycleEntryState =
   | "joined"
   | "running"
+  | "done"
   | "dropped"
   | "stub"
   | "ready"
@@ -1323,11 +1336,110 @@ export interface CycleStatedByWire {
   turn?: number;
 }
 
+/** What an entry of a cycle is. One number sequence holds every kind. */
+export type CycleEntryKind = "arc" | "stub" | "spike" | "checklist";
+
+/**
+ * A spike: a test made to answer one question. On a cycle's entry, or among
+ * the project's own. A press names it by its id (`@/lib/work-press`).
+ */
+export interface SpikeWire {
+  id: string;
+  /** What to call it: its name, or its question when it has none. */
+  title: string;
+  question: string;
+  state: "open" | "answered" | "dropped";
+  /** Whether what waits on it waits. */
+  effect: "blocks" | "informs";
+  /** What was made to find out; absent until somebody says. */
+  tried?: SpikeTriedWire;
+  options: SpikeOptionWire[];
+  /** The number of the option chosen, while one is. */
+  answer?: number;
+  /** The entries the user said to keep when the answer suggested dropping them. */
+  kept?: number[];
+  /** When it was answered or dropped; absent while it is open. */
+  settled_at?: string;
+  /** The brief it was written up in, relative to the project. */
+  brief?: string;
+  /** That brief's absolute path, present only when the file is on disk. */
+  brief_path?: string;
+  created: string;
+  updated: string;
+  /** The session that recorded it, when one did. */
+  created_by?: string;
+}
+
+/** What was made to answer a spike, and at most one of the places it is. */
+export interface SpikeTriedWire {
+  by: "mockup" | "code";
+  name: string;
+  /** The file it is in, as recorded. */
+  file?: string;
+  /** That file's absolute path, present only when it is on disk. */
+  file_path?: string;
+  commit?: string;
+  session?: string;
+}
+
+/** One answer a spike's question could have. */
+export interface SpikeOptionWire {
+  n: number;
+  label: string;
+  /** What was found about it. */
+  found?: string;
+  /** The entries this answer would make pointless. */
+  drops?: number[];
+}
+
+/**
+ * A checklist: small things to do. On a cycle's entry, or among the
+ * project's own. A standing one belongs to the project and never finishes.
+ */
+export interface ChecklistWire {
+  id: string;
+  name: string;
+  state: "open" | "standing" | "settled" | "dropped";
+  /** Whether its items are done in order. */
+  ordered: boolean;
+  items: ChecklistItemWire[];
+  /** When its last item was settled or it was dropped; absent while it is open. */
+  settled_at?: string;
+  created: string;
+  updated: string;
+  /** The session that recorded it, when one did. */
+  created_by?: string;
+}
+
+/** One thing to do on a checklist. */
+export interface ChecklistItemWire {
+  n: number;
+  text: string;
+  state: "open" | "done" | "dropped" | "sketched";
+  /** Present and true while it can be checked: open, and first in an ordered list. */
+  can_check?: boolean;
+  /** The sketch it was made, by id. */
+  sketch?: string;
+}
+
 /** One entry of a cycle: a brief, the arc it is tied to, and its state. */
 export interface CycleEntryWire {
   /** The entry's number, from 1, in the order added. */
   n: number;
-  /** The brief's path as the record holds it, relative to the project. */
+  /** What the entry is; absent, a brief's. */
+  kind?: CycleEntryKind;
+  /** The id of the spike or checklist the entry is, present exactly on one. */
+  work_id?: string;
+  /** The spike the entry is, whole; absent on one whose record is gone. */
+  spike?: SpikeWire;
+  /** The checklist the entry is, whole; absent on one whose record is gone. */
+  checklist?: ChecklistWire;
+  /** The entries a spike's answer suggests dropping that can still be dropped. */
+  suggested?: number[];
+  /**
+   * The brief's path as the record holds it, relative to the project; empty
+   * on a spike or a checklist, which has none.
+   */
   brief: string;
   /** The brief's absolute path, present only when the file is on disk. */
   brief_path?: string;
@@ -1350,6 +1462,8 @@ export interface CycleEntryWire {
   arc?: CycleArcWire;
   /** The entries this one waits on, by number. */
   waits: number[];
+  /** Those of `waits` not met yet, by the server's rule for each kind of entry. */
+  open_waits?: number[];
   /** The letters of the cycle's sketches this entry came from. */
   from?: string[];
   /** Free text, for a gate that is not an entry. */
@@ -1557,6 +1671,12 @@ export interface CycleWire {
   run_total?: number;
   /** How many entries are stubs, counted beside the scoped work. */
   stubs?: number;
+  /** How many spikes are still to be answered, counted beside the scoped work. */
+  questions?: number;
+  /** How many items of the cycle's checklists are settled, of `items`. */
+  checked?: number;
+  /** How many items those checklists hold, a dropped list's left out. */
+  items?: number;
   /**
    * The cycle is finished and waits for the user's move to Completed: every
    * entry settled, something landed, and not yet moved. Only ever on an open
@@ -1580,11 +1700,92 @@ export interface CycleWire {
 const CYCLE_ENTRY_STATES: ReadonlySet<string> = new Set([
   "joined",
   "running",
+  "done",
   "dropped",
   "stub",
   "ready",
   "waiting",
 ]);
+
+const CYCLE_ENTRY_KINDS: ReadonlySet<unknown> = new Set(["arc", "stub", "spike", "checklist"]);
+const SPIKE_STATES: ReadonlySet<unknown> = new Set(["open", "answered", "dropped"]);
+const CHECKLIST_STATES: ReadonlySet<unknown> = new Set(["open", "standing", "settled", "dropped"]);
+const CHECKLIST_ITEM_STATES: ReadonlySet<unknown> = new Set(["open", "done", "dropped", "sketched"]);
+
+
+const isOptionalNumbers = (value: unknown): value is number[] | undefined =>
+  value === undefined || (Array.isArray(value) && value.every((n) => typeof n === "number"));
+
+function isSpikeTriedWire(value: unknown): value is SpikeTriedWire {
+  return (
+    isRecord(value) &&
+    (value.by === "mockup" || value.by === "code") &&
+    typeof value.name === "string" &&
+    isOptionalString(value.file) &&
+    isOptionalString(value.file_path) &&
+    isOptionalString(value.commit) &&
+    isOptionalString(value.session)
+  );
+}
+
+function isSpikeOptionWire(value: unknown): value is SpikeOptionWire {
+  return (
+    isRecord(value) &&
+    typeof value.n === "number" &&
+    typeof value.label === "string" &&
+    isOptionalString(value.found) &&
+    isOptionalNumbers(value.drops)
+  );
+}
+
+export function isSpikeWire(value: unknown): value is SpikeWire {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.title === "string" &&
+    typeof value.question === "string" &&
+    SPIKE_STATES.has(value.state) &&
+    (value.effect === "blocks" || value.effect === "informs") &&
+    (value.tried === undefined || isSpikeTriedWire(value.tried)) &&
+    Array.isArray(value.options) &&
+    value.options.every(isSpikeOptionWire) &&
+    isOptionalNumber(value.answer) &&
+    isOptionalNumbers(value.kept) &&
+    isOptionalString(value.settled_at) &&
+    isOptionalString(value.brief) &&
+    isOptionalString(value.brief_path) &&
+    typeof value.created === "string" &&
+    typeof value.updated === "string" &&
+    isOptionalString(value.created_by)
+  );
+}
+
+function isChecklistItemWire(value: unknown): value is ChecklistItemWire {
+  return (
+    isRecord(value) &&
+    typeof value.n === "number" &&
+    typeof value.text === "string" &&
+    CHECKLIST_ITEM_STATES.has(value.state) &&
+    (value.can_check === undefined || typeof value.can_check === "boolean") &&
+    isOptionalString(value.sketch)
+  );
+}
+
+export function isChecklistWire(value: unknown): value is ChecklistWire {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    CHECKLIST_STATES.has(value.state) &&
+    typeof value.ordered === "boolean" &&
+    Array.isArray(value.items) &&
+    value.items.every(isChecklistItemWire) &&
+    isOptionalString(value.settled_at) &&
+    typeof value.created === "string" &&
+    typeof value.updated === "string" &&
+    isOptionalString(value.created_by)
+  );
+}
 
 function isCycleStageWire(value: unknown): value is CycleStageWire {
   return (
@@ -1602,6 +1803,12 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
   return (
     isRecord(value) &&
     typeof value.n === "number" &&
+    (value.kind === undefined || CYCLE_ENTRY_KINDS.has(value.kind)) &&
+    isOptionalString(value.work_id) &&
+    (value.spike === undefined || isSpikeWire(value.spike)) &&
+    (value.checklist === undefined || isChecklistWire(value.checklist)) &&
+    isOptionalNumbers(value.suggested) &&
+    isOptionalNumbers(value.open_waits) &&
     typeof value.brief === "string" &&
     isOptionalString(value.brief_path) &&
     isOptionalString(value.brief_title) &&
@@ -1793,6 +2000,9 @@ export function isCycleWire(value: unknown): value is CycleWire {
     (value.run_landed === undefined || typeof value.run_landed === "number") &&
     (value.run_total === undefined || typeof value.run_total === "number") &&
     (value.stubs === undefined || typeof value.stubs === "number") &&
+    isOptionalNumber(value.questions) &&
+    isOptionalNumber(value.checked) &&
+    isOptionalNumber(value.items) &&
     isOptionalString(value.shelved) &&
     (value.acts === undefined ||
       (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&
@@ -1829,6 +2039,11 @@ export function isProjectChangeset(value: unknown): value is ProjectChangeset {
         value.document_arcs.every(isDocumentArcEntry))) &&
     (value.cycles === undefined ||
       (Array.isArray(value.cycles) && value.cycles.every(isCycleWire))) &&
+    (value.spikes === undefined ||
+      (Array.isArray(value.spikes) && value.spikes.every(isSpikeWire))) &&
+    (value.checklists === undefined ||
+      (Array.isArray(value.checklists) &&
+        value.checklists.every(isChecklistWire))) &&
     isChangesetSnapshot(value)
   );
 }

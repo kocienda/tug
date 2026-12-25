@@ -17,7 +17,7 @@
  */
 
 import type { CycleMapDot, CycleMapShelf } from "@/components/tugways/cycle-surface/cycle-map";
-import { CYCLE_BRIEFING } from "@/components/tugways/cycle-surface/cycle-read";
+import { CYCLE_BRIEFING, cycleReadyWords } from "@/components/tugways/cycle-surface/cycle-read";
 import type {
   CycleRead,
   CycleReadEntry,
@@ -30,7 +30,7 @@ import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-su
 import type { ArcRecord } from "@/lib/arc-read-store";
 import { BRIEF_COMMAND, briefCommandArgs, briefCommandText, briefPromptArgs } from "@/lib/arc-statement";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
-import { stubCountWords } from "@/lib/cycle-stub-count";
+import { stubCountWords } from "@/lib/cycle-count-words";
 
 // ---------------------------------------------------------------------------
 // Which arcs are in hand
@@ -107,16 +107,20 @@ export function cycleNoArcWords(read: Pick<CycleRead, "total" | "entries">): str
 }
 
 // ---------------------------------------------------------------------------
-// The shelves of stubs
+// The shelves
 // ---------------------------------------------------------------------------
 
 /**
  * A shelf's heading: its group's label where it has one, how many stubs it
  * holds, and, when none on it waits on another and there is more than one,
  * that they can be briefed in any order: `Rename stages · 5 stubs · any
- * order`.
+ * order`. The shelf of spikes and checklists says what puts them there:
+ * `2 beside the work · nothing waits on them`.
  */
-export function cycleShelfHeading(shelf: Pick<CycleReadShelf, "group" | "members" | "anyOrder">): string {
+export function cycleShelfHeading(shelf: Pick<CycleReadShelf, "group" | "members" | "anyOrder" | "beside">): string {
+  if (shelf.beside === true) {
+    return `${shelf.members.length} beside the work · nothing waits on ${shelf.members.length === 1 ? "it" : "them"}`;
+  }
   const count = stubCountWords(shelf.members.length);
   const parts = shelf.group === null ? [count] : [shelf.group, count];
   if (shelf.anyOrder && shelf.members.length > 1) parts.push("any order");
@@ -141,10 +145,13 @@ export const cycleLineTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "
 /**
  * The line's title cut to its short name: what stands before its first
  * colon, which is where a brief's title sets its subtitle. A title with no
- * colon, or nothing before one, is its own short name.
+ * colon, or nothing before one, is its own short name, and so is a spike's or
+ * a checklist's.
  */
-export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "stub">): string => {
+export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title" | "stub" | "kind">): string => {
   const title = cycleLineTitle(entry);
+  // A question or a list's name has no subtitle, so a colon in one cuts nothing.
+  if (entry.kind !== undefined) return title;
   const colon = title.indexOf(":");
   const short = colon > 0 ? title.slice(0, colon).trim() : "";
   return short.length > 0 ? short : title;
@@ -160,7 +167,9 @@ export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title
  *   - `words`: a waiting arc: `after` and the numbers it still waits on, or,
  *     with no wait open, its note, else `Not ready`; a stub,
  *     `Stub`, or `Briefing…` while a live session writes it, on a
- *     row of its own under the name ({@link cycleLineStacked}). A bare
+ *     row of its own under the name ({@link cycleLineStacked}); a finished
+ *     spike or checklist, `Answered` or `All settled`; an open one with
+ *     nothing to wait on, `Waiting for an answer` or `Open`. A bare
  *     "Waiting" is drawn for no entry: it never said what was waited on.
  */
 export type CycleLineMark =
@@ -170,7 +179,8 @@ export type CycleLineMark =
 
 /** The mark an entry's line ends in. */
 export function cycleLineMark(
-  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> & Partial<Pick<CycleReadEntry, "stub">>,
+  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> &
+    Partial<Pick<CycleReadEntry, "stub" | "sentence" | "kind">>,
 ): CycleLineMark {
   if (entry.state === "stub") {
     return { kind: "words", text: entry.stub?.takenBy !== undefined ? CYCLE_BRIEFING : "Stub" };
@@ -179,6 +189,11 @@ export function cycleLineMark(
     if (entry.openWaits.length === 0) return { kind: "words", text: entry.note ?? "Not ready" };
     const runs = cycleWaitsRuns(entry.openWaits.map((n) => ({ n })));
     return { kind: "words", text: `after ${runs.map(cycleWaitsRunText).join(", ")}` };
+  }
+  if (entry.state === "done") return { kind: "words", text: entry.sentence ?? "Settled" };
+  // Nothing is started on a spike or a checklist, so neither is Ready.
+  if (entry.state === "ready" && entry.kind !== undefined) {
+    return { kind: "words", text: entry.note ?? cycleReadyWords(entry.kind) };
   }
   if (entry.state === "running" && entry.track !== null) return { kind: "track", track: entry.track };
   return { kind: "state", state: entry.state };
@@ -198,14 +213,6 @@ export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean =>
 // ---------------------------------------------------------------------------
 // The card: a cycle's own line, and what a press opens under its map
 // ---------------------------------------------------------------------------
-
-/**
- * The count on a cycle's name line: how many have landed of the scoped work,
- * as `3/4`, and beside it how many stubs it has, as
- * `3/3 · 14 stubs`. The second part is drawn only when there are any.
- */
-export const cycleCountWords = (read: Pick<CycleRead, "landed" | "total" | "stubs">): string =>
-  read.stubs > 0 ? `${read.landed}/${read.total} · ${stubCountWords(read.stubs)}` : `${read.landed}/${read.total}`;
 
 /**
  * The one caution line under a cycle's own line: the keeper's last run
@@ -527,6 +534,9 @@ export function cycleArcStandsWords(
       return null;
     case "dropped":
       return "Dropped. Starting its brief again brings it back.";
+    case "done":
+      // The line already says `Answered` or `All settled`.
+      return null;
     case "joined":
       // An entry with no arc to name asked for no record, and none will come.
       if (record === undefined) {

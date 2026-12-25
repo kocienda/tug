@@ -2832,6 +2832,19 @@ impl AgentSupervisor {
             | A::CycleUnshelve
             | A::CycleComplete
             | A::CycleUncomplete => self.handle_records_control(action, payload).await,
+            A::SpikeChoose
+            | A::SpikeAskAgain
+            | A::SpikeBlocks
+            | A::SpikeInforms
+            | A::SpikeKeep
+            | A::SpikeDrop
+            | A::ChecklistAdd
+            | A::ChecklistCheck
+            | A::ChecklistDropItem
+            | A::ChecklistPutBack
+            | A::ChecklistOrdered
+            | A::ChecklistUnordered
+            | A::ChecklistDrop => self.handle_work_control(action, payload).await,
             A::ChangesetGitInit
             | A::ChangesetCommit
             | A::ChangesetPush

@@ -55,6 +55,7 @@ import {
   fitCycleMap,
   layoutCycleMap,
   measuresOf,
+  placeCycleWork,
   reducedWaits,
   sealCycleMap,
   sketchKey,
@@ -2140,6 +2141,29 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     expect(drawn.slice(1).every((w) => w !== null)).toBe(true);
     // Each drawn wire is still its own stroke's, read back by index.
     drawn.slice(1).forEach((w, k) => expect(w!.origin.slice(0, 2)).toEqual([...g.strokes[k + 1]!.points[0]!]));
+  });
+});
+
+describe("where a spike or a checklist stands", () => {
+  const arc = (n: number, waits: number[] = []) => ({ n, waits, gate: false, informs: false });
+  const gate = (n: number, waits: number[] = [], informs = false) => ({ n, waits, gate: true, informs });
+
+  it("is beside the work only when nothing waits on it", () => {
+    expect(placeCycleWork([gate(5), gate(1), arc(2, [1]), arc(3), gate(4, [3])]).beside).toEqual([4, 5]);
+  });
+
+  it("stays in the graph for another gate that waits on it", () => {
+    expect(placeCycleWork([gate(1), gate(2, [1])]).beside).toEqual([2]);
+  });
+
+  it("gives a wait on one that informs way to its own waits, through several, each once", () => {
+    const placed = placeCycleWork([arc(1), gate(2), gate(3, [1, 2], true), gate(4, [3, 1], true), arc(5, [4, 1])]);
+    expect(placed.waits.get(5)).toEqual([1, 2]);
+    expect(placed.beside).toEqual([3, 4]);
+  });
+
+  it("ends on a loop of ones that inform", () => {
+    expect(placeCycleWork([gate(1, [2], true), gate(2, [1], true), arc(3, [1])]).waits.get(3)).toEqual([]);
   });
 });
 

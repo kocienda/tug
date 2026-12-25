@@ -262,7 +262,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(row?.name, "with its name").toBe(CYCLE_NAME);
         expect(row?.project.length ?? 0, "its project").toBeGreaterThan(0);
         expect(row?.landed, "how much has landed, as a header counts it").toBe("0/2");
-        expect(row?.landedLabel, "and in words").toBe("0 of 2 landed");
+        expect(row?.landedLabel, "and in words").toBe("0/2 landed");
         expect(row?.emblem, "led by the cycle's emblem").toBe(true);
 
         // ── Unshelve, from the row's menu: the cycle is back, whole ───────

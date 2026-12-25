@@ -11,7 +11,12 @@ pub fn now_iso8601() -> String {
         .duration_since(UNIX_EPOCH)
         .expect("SystemTime before UNIX_EPOCH");
 
-    iso8601_from_unix(duration.as_secs(), duration.subsec_nanos())
+    iso8601_at(duration)
+}
+
+/// `since_epoch`, a time since the Unix epoch, as an ISO 8601 UTC timestamp.
+pub fn iso8601_at(since_epoch: std::time::Duration) -> String {
+    iso8601_from_unix(since_epoch.as_secs(), since_epoch.subsec_nanos())
 }
 
 /// Render a Unix instant as an ISO 8601 UTC timestamp.

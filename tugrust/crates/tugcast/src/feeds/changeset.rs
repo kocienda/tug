@@ -16,9 +16,11 @@ use std::sync::{Arc, OnceLock};
 use tugcore::emblems::EmblemHolder;
 use tugcore::instance::Paths;
 
+use tugarc_core::work_state::WorkRecord;
 use tugcast_core::types::{
-    ArcStep, ChangesetDraft, ChangesetEntry, ChangesetFile, ChangesetSnapshot, CycleWire,
-    DocumentArcEntry, OrphanReason, OrphanedFile, SharedOwner, UnattributedFile,
+    ArcStep, ChangesetDraft, ChangesetEntry, ChangesetFile, ChangesetSnapshot, ChecklistWire,
+    CycleWire, DocumentArcEntry, OrphanReason, OrphanedFile, SharedOwner, SpikeWire,
+    UnattributedFile,
 };
 use tugchanges_core::{OwnerPlace, owner_place};
 
@@ -2145,6 +2147,9 @@ pub(crate) struct CycleLists {
     pub closed: Vec<CycleWire>,
     /// How many closed cycles the cap left out of `closed`.
     pub closed_more: u32,
+    /// The checkout's own open spikes and checklists, on no cycle.
+    pub spikes: Vec<SpikeWire>,
+    pub checklists: Vec<ChecklistWire>,
 }
 
 /// How many closed cycles a project sends whole. The surface that lists
@@ -2328,7 +2333,7 @@ fn cycle_entries_in(
 }
 
 /// The synchronous body of [`cycle_entries`]: every cycle of `root`, read
-/// against one read of its arc log.
+/// against one read of its arc log, and the spikes and checklists on none.
 fn cycle_lists_in(
     paths: &Paths,
     root: &Path,
@@ -2336,8 +2341,20 @@ fn cycle_lists_in(
     callsign_by_arc: &HashMap<String, String>,
 ) -> CycleLists {
     let records = tugarc_core::cycle::cycles(paths, root);
+    let stores = RecordStores::list(paths);
+    let (mut spikes, mut checklists) = (Vec::new(), Vec::new());
+    for work in tugarc_core::work_state::loose_work(paths, root, &records) {
+        match work {
+            WorkRecord::Spike(s) => spikes.push(spike_wire(&stores, *s)),
+            WorkRecord::Checklist(l) => checklists.push(checklist_wire(*l)),
+        }
+    }
     if records.is_empty() {
-        return CycleLists::default();
+        return CycleLists {
+            spikes,
+            checklists,
+            ..CycleLists::default()
+        };
     }
     // Split once by arc name, so each entry's readers walk only its arc's
     // lines rather than the whole log several times over.
@@ -2348,7 +2365,6 @@ fn cycle_lists_in(
         .partition(|view| view.closed);
     let closed = newest_closed_first(closed);
     let closed_more = closed.len().saturating_sub(MAX_WIRE_CLOSED_CYCLES) as u32;
-    let stores = RecordStores::list(paths);
     let wire = |view| cycle_wire(paths, root, &stores, view, bound_by_arc, callsign_by_arc);
     CycleLists {
         open: open.into_iter().map(wire).collect(),
@@ -2358,6 +2374,8 @@ fn cycle_lists_in(
             .map(wire)
             .collect(),
         closed_more,
+        spikes,
+        checklists,
     }
 }
 
@@ -2409,6 +2427,106 @@ pub(crate) fn closed_cycles_page(
         .collect();
     let after = total.saturating_sub(offset.saturating_add(page.len())) as u32;
     (page, after)
+}
+
+/// `file`, relative to the checkout at `project` or absolute, as an absolute
+/// path when a file is there: the deck has no filesystem to look with.
+fn on_disk(project: &Path, file: &str) -> Option<String> {
+    let path = project.join(file);
+    path.is_file().then(|| path.to_string_lossy().into_owned())
+}
+
+/// One spike on the wire, its files looked for in its own checkout.
+fn spike_wire(stores: &RecordStores, spike: tugarc_core::spike_record::SpikeRecord) -> SpikeWire {
+    use tugarc_core::spike_record::{TriedAt, TriedBy};
+    use tugcast_core::types::{SpikeOptionWire, SpikeTriedWire};
+    let project = Path::new(&spike.project_dir);
+    // The record answers for the brief's path, as it does for an entry's.
+    let brief = spike
+        .brief_id
+        .as_deref()
+        .and_then(|id| brief_of(stores, &spike.project_dir, id))
+        .or_else(|| spike.brief.clone());
+    SpikeWire {
+        title: spike.title().to_owned(),
+        state: spike.standing().to_owned(),
+        effect: spike.effect.as_str().to_owned(),
+        settled_at: spike.settled_at().map(str::to_owned),
+        answer: spike.answer.as_ref().map(|a| a.option),
+        tried: spike.tried.map(|t| {
+            let (mut file, mut commit, mut session) = (None, None, None);
+            match t.at {
+                Some(TriedAt::File(at)) => file = Some(at),
+                Some(TriedAt::Commit(at)) => commit = Some(at),
+                Some(TriedAt::Session(at)) => session = Some(at),
+                None => {}
+            }
+            SpikeTriedWire {
+                by: match t.by {
+                    TriedBy::Mockup => "mockup",
+                    TriedBy::Code => "code",
+                }
+                .to_owned(),
+                name: t.name,
+                file_path: file.as_deref().and_then(|f| on_disk(project, f)),
+                file,
+                commit,
+                session,
+            }
+        }),
+        options: spike
+            .options
+            .into_iter()
+            .map(|o| SpikeOptionWire {
+                n: o.n,
+                label: o.label,
+                found: o.found,
+                drops: o.drops,
+            })
+            .collect(),
+        id: spike.id,
+        question: spike.question,
+        kept: spike.kept,
+        brief_path: brief.as_deref().and_then(|b| on_disk(project, b)),
+        brief,
+        created: spike.created,
+        updated: spike.updated,
+        created_by: spike.created_by,
+    }
+}
+
+/// One checklist on the wire. Which item can be checked is the record's rule,
+/// so it is answered here rather than worked out again on the deck.
+fn checklist_wire(list: tugarc_core::checklist::ChecklistRecord) -> ChecklistWire {
+    use tugarc_core::checklist::ItemState;
+    use tugcast_core::types::ChecklistItemWire;
+    ChecklistWire {
+        state: list.stands().to_owned(),
+        settled_at: list.settled_at().map(str::to_owned),
+        items: list
+            .items
+            .iter()
+            .map(|item| ChecklistItemWire {
+                n: item.n,
+                text: item.text.clone(),
+                state: match item.state {
+                    ItemState::Open => "open",
+                    ItemState::Done => "done",
+                    ItemState::Dropped => "dropped",
+                    ItemState::Sketched => "sketched",
+                }
+                .to_owned(),
+                can_check: list.can_check(item.n),
+                sketch: item.sketch.clone(),
+            })
+            .collect(),
+        id: list.id,
+        name: list.name,
+        ordered: list.ordered,
+        created: list.created,
+        updated: list.updated,
+        created_by: list.created_by,
+    }
 }
 
 /// One cycle view on the wire. The live session — the owner key, the bound
@@ -2481,6 +2599,7 @@ fn cycle_wire(
             // The promising brief is read the same way, so the deck can name
             // and open it.
             let is_stub = entry.state == EntryState::Stub;
+            let kind = entry.entry.kind().as_str().to_owned();
             let stub = entry.entry.stub.map(|p| {
                 let brief = brief_of(stores, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
                 let file = project.join(&brief);
@@ -2504,8 +2623,19 @@ fn cycle_wire(
                     taken_callsign: None,
                 }
             });
+            let (spike, checklist) = match entry.record {
+                Some(WorkRecord::Spike(s)) => (Some(spike_wire(stores, *s)), None),
+                Some(WorkRecord::Checklist(l)) => (None, Some(checklist_wire(*l))),
+                None => (None, None),
+            };
             CycleEntryWire {
                 n: entry.entry.n,
+                kind,
+                work_id: entry.entry.work.as_ref().map(|w| w.id().to_owned()),
+                spike,
+                checklist,
+                suggested: entry.suggested,
+                open_waits: entry.open_waits,
                 brief,
                 brief_path,
                 brief_title,
@@ -2675,6 +2805,9 @@ fn cycle_wire(
         run_landed: view.run_landed as u32,
         run_total: view.run_total as u32,
         stubs: view.stubs as u32,
+        questions: view.questions as u32,
+        checked: view.checked as u32,
+        items: view.items as u32,
         acts,
         stale,
         corrections,
@@ -7234,6 +7367,173 @@ Some context.
             serde_json::from_value::<CycleWire>(serde_json::to_value(&wire).unwrap()).unwrap(),
             wire
         );
+    }
+
+    /// A spike and a checklist travel whole on their entries, with the waits
+    /// still open by the rule for each kind, the drops an answer suggests and
+    /// the counts beside the landed one; those on no cycle travel apart from
+    /// the cycles, and leave once they are settled.
+    #[test]
+    fn spikes_and_checklists_travel_on_their_entries_and_apart_from_the_cycles() {
+        use tugarc_core::checklist::{NewChecklist, change_checklist, create_checklist};
+        use tugarc_core::cycle::{EntryWork, NewEntry, add_entry};
+        use tugarc_core::spike_record::{
+            Effect, NewOption, NewSpike, Tried, TriedAt, TriedBy, change_spike, create_spike,
+        };
+        use tugarc_core::work_log::By;
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let none = HashMap::new();
+        let lists = || cycle_lists_in(&paths, &root, &none, &none);
+        std::fs::write(root.join("trial.ts"), "// timed\n").unwrap();
+
+        let question = |label: &str| NewSpike {
+            question: format!("{label}?"),
+            tried: Some(Tried {
+                by: TriedBy::Code,
+                name: "Open them both ways".into(),
+                at: Some(TriedAt::File("trial.ts".into())),
+                extra: Default::default(),
+            }),
+            options: vec![NewOption {
+                label: "A file each".into(),
+                found: Some("41 ms".into()),
+                drops: vec![7],
+            }],
+            ..NewSpike::default()
+        };
+        let checklist = |name: &str, ordered, standing| NewChecklist {
+            name: name.into(),
+            ordered,
+            standing,
+            items: vec!["One".into(), "Two".into()],
+        };
+        let spike = |label: &str| {
+            create_spike(&paths, &root, &question(label), &By::none())
+                .unwrap()
+                .id
+        };
+        let list = |name: &str, ordered, standing| {
+            let new = checklist(name, ordered, standing);
+            create_checklist(&paths, &root, &new, &By::none())
+                .unwrap()
+                .id
+        };
+
+        // The project's own are sent with no cycle in the checkout at all.
+        let loose = spike("Which font");
+        let bugs = list("Bugs", false, true);
+        let sent = lists();
+        assert!(sent.open.is_empty());
+        assert_eq!(sent.spikes[0].id, loose);
+        assert_eq!(sent.checklists[0].id, bugs);
+        assert_eq!(sent.checklists[0].state, "standing");
+
+        // On a cycle, entry 5 is a question, 6 a list in order, and 7 a brief
+        // waiting on both.
+        let id = scratch_cycle(&paths, &root);
+        let (asked, todo) = (spike("One database"), list("Before the beta", true, false));
+        let add = |entry: NewEntry| {
+            let from = vec!["A".into()];
+            add_entry(&paths, &root, &id, NewEntry { from, ..entry }).unwrap()
+        };
+        let work = |work| NewEntry {
+            work: Some(work),
+            ..NewEntry::default()
+        };
+        assert_eq!(add(work(EntryWork::Spike { id: asked.clone() })), 5);
+        assert_eq!(add(work(EntryWork::Checklist { id: todo.clone() })), 6);
+        add(NewEntry {
+            brief: "briefs/e.md".into(),
+            waits: vec![5, 6],
+            ..NewEntry::default()
+        });
+
+        let sent = lists();
+        assert_eq!((sent.spikes.len(), sent.checklists.len()), (1, 1));
+        let cycle = &sent.open[0];
+        assert_eq!((cycle.questions, cycle.checked, cycle.items), (1, 0, 2));
+        let [.., asks, does, waits] = &cycle.entries[..] else {
+            panic!("the three entries added");
+        };
+        assert_eq!(
+            (asks.kind.as_str(), asks.state.as_str()),
+            ("spike", "ready")
+        );
+        assert_eq!(asks.work_id.as_deref(), Some(asked.as_str()));
+        assert!(asks.brief.is_empty() && asks.checklist.is_none());
+        let s = asks.spike.as_ref().expect("the spike, whole");
+        assert_eq!(
+            (s.title.as_str(), s.effect.as_str()),
+            ("One database?", "blocks")
+        );
+        assert_eq!((s.state.as_str(), s.answer), ("open", None));
+        assert_eq!(s.options[0].found.as_deref(), Some("41 ms"));
+        let tried = s.tried.as_ref().unwrap();
+        assert_eq!(
+            (tried.by.as_str(), tried.file.as_deref()),
+            ("code", Some("trial.ts"))
+        );
+        assert!(tried.file_path.as_deref().unwrap().starts_with('/'));
+        assert_eq!(does.kind, "checklist");
+        let l = does.checklist.as_ref().expect("the list, whole");
+        let can: Vec<bool> = l.items.iter().map(|i| i.can_check).collect();
+        assert_eq!((l.ordered, can), (true, vec![true, false]));
+        assert_eq!(
+            (waits.kind.as_str(), waits.state.as_str()),
+            ("arc", "waiting")
+        );
+        assert_eq!(waits.open_waits, [5, 6]);
+
+        // The question answered meets its wait and suggests its drop, and an
+        // item checked moves the count and meets nothing.
+        change_spike(&paths, &asked, |s, at| s.choose(1, at)).unwrap();
+        change_checklist(&paths, &todo, |l, at| l.check(1, at)).unwrap();
+        let sent = lists();
+        let cycle = &sent.open[0];
+        let asks = &cycle.entries[4];
+        assert_eq!(
+            (asks.state.as_str(), &asks.suggested[..]),
+            ("done", &[7][..])
+        );
+        assert_eq!(cycle.entries[6].open_waits, [6]);
+        assert_eq!((cycle.questions, cycle.checked, cycle.items), (0, 1, 2));
+        assert_eq!(cycle.landed, 1, "an answer is not a landing");
+
+        // Asked again as one that only informs, it holds nothing.
+        change_spike(&paths, &asked, |s, _| {
+            s.ask_again()?;
+            s.set_effect(Effect::Informs)
+        })
+        .unwrap();
+        let sent = lists();
+        assert_eq!(sent.open[0].entries[4].state, "ready");
+        assert_eq!(sent.open[0].entries[6].open_waits, [6]);
+        assert_eq!(
+            serde_json::from_value::<CycleWire>(serde_json::to_value(&sent.open[0]).unwrap())
+                .unwrap(),
+            sent.open[0]
+        );
+
+        // A question answered on no cycle leaves; a standing list stays with
+        // every item settled.
+        change_spike(&paths, &loose, |s, at| s.choose(1, at)).unwrap();
+        for n in [1, 2] {
+            change_checklist(&paths, &bugs, |l, at| l.check(n, at)).unwrap();
+        }
+        let sent = lists();
+        assert!(sent.spikes.is_empty());
+        assert_eq!(sent.checklists[0].id, bugs);
+
+        // An entry whose record is gone still says what it was.
+        let dir = tugarc_core::spike_record::spike_here(&paths, &root, &asked)
+            .unwrap()
+            .dir;
+        std::fs::remove_dir_all(dir).unwrap();
+        let gone = &lists().open[0].entries[4];
+        assert_eq!((gone.kind.as_str(), &gone.spike), ("spike", &None));
+        assert_eq!(gone.work_id.as_deref(), Some(asked.as_str()));
     }
 
     /// A sketch carries the letter it follows, a proposal while it waits on

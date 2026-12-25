@@ -1964,6 +1964,8 @@ fn draft_session_snapshot(
             cycles: vec![],
             closed_cycles: vec![],
             closed_more: 0,
+            spikes: vec![],
+            checklists: vec![],
         }],
     }
 }

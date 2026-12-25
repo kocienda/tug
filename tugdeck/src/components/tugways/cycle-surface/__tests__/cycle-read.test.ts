@@ -132,6 +132,26 @@ describe("here and elsewhere", () => {
     expect(readCycle(GOLDEN, ctx({ project: "tugtool" })).project).toBe("tugtool");
   });
 
+  test("a spike and a checklist are read by their own names, and the server says which waits are met", () => {
+    const { spikes, checklists } = DATA.projects[0]!;
+    const work = { brief: "", added: "2026-12-20T10:00:00Z" };
+    const read = readCycle(
+      cycle([
+        entry(1, "done", { ...work, kind: "spike", work_id: spikes![0]!.id, spike: spikes![0]! }),
+        entry(2, "ready", { ...work, kind: "checklist", work_id: checklists![0]!.id, checklist: checklists![0]! }),
+        entry(3, "waiting", { waits: [1, 2], open_waits: [2] }),
+        entry(4, "done", { ...work, kind: "checklist", work_id: "00ff00ff" }),
+      ]),
+      away(),
+    );
+    expect(read.entries.map((e) => e.title)).toEqual([spikes![0]!.title, "Bugs", "3.md", "Checklist"]);
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Answered", "Open", "Waits on 2", "All settled"]);
+    expect(read.entries[2]!.openWaits).toEqual([2]);
+    // An answer is a check on the map, and no landing in the count.
+    expect(read.tiles[0]!.state).toBe("joined");
+    expect(read.landed).toBe(0);
+  });
+
   test("only an entry that has not started may be dropped", () => {
     const states = ["joined", "running", "dropped", "ready", "waiting", "stub"] as const;
     const small = cycle(states.map((state, i) => entry(i + 1, state, state === "waiting" ? { waits: [2] } : {})));
@@ -180,6 +200,33 @@ describe("here and elsewhere", () => {
     expect(cycleFinishedWords(readCycle(cycle([entry(1, "joined")]), away()))).toBe(
       "Finished: 1 landed, 0 dropped. Nothing is running or waiting, and no stubs are left.",
     );
+    // An answered spike never landed, and a list says its items.
+    const kinds = cycle(
+      [entry(1, "joined"), entry(2, "done", { kind: "spike", brief: "" }), entry(3, "done", { kind: "checklist", brief: "" })],
+      { finished: true, checked: 3, items: 3 },
+    );
+    expect(cycleFinishedWords(readCycle(kinds, away()))).toBe(
+      "Finished: 1 landed, 1 answered, 3/3 checked, 0 dropped. Nothing is running or waiting, and no stubs are left.",
+    );
+  });
+
+  test("a spike and a checklist are counted beside the arcs, never in them", () => {
+    const read = readCycle(
+      cycle(
+        [
+          entry(1, "joined"),
+          entry(2, "ready"),
+          entry(3, "ready", { kind: "spike", brief: "" }),
+          entry(4, "ready", { kind: "checklist", brief: "" }),
+        ],
+        { questions: 1, checked: 3, items: 7 },
+      ),
+      away(),
+    );
+    expect([read.landed, read.total, read.landedText]).toEqual([1, 2, "1/2 landed · 1 open question · 3/7 checked"]);
+    // With no arc at all, an answered question still leaves the cycle at rest.
+    const answered = readCycle(cycle([entry(1, "done", { kind: "spike", brief: "" })]), away());
+    expect([answered.landedText, answered.atRest]).toEqual(["0/0 landed", true]);
   });
 
   // The same guarantee as when the control was named Close: the rule of where
@@ -369,6 +416,78 @@ describe("entries and tiles", () => {
     expect(readCycle(GOLDEN, away()).tiles.every((t) => !("elsewhere" in t) && !("dot" in t))).toBe(true);
   });
 
+  describe("spikes and checklists on the map", () => {
+    const { spikes, checklists } = DATA.projects[0]!;
+    const work = { brief: "", added: "2026-12-20T10:00:00Z" };
+    const spike = (n: number, state: CycleEntryWire["state"], over: Partial<CycleEntryWire> = {}, informs = false) =>
+      entry(n, state, {
+        ...work,
+        kind: "spike",
+        spike: { ...spikes![0]!, state: state === "done" ? "answered" : "open", effect: informs ? "informs" : "blocks" },
+        ...over,
+      });
+    const list = (n: number, state: CycleEntryWire["state"], items: ("open" | "done" | "dropped" | "sketched")[]) =>
+      entry(n, state, {
+        ...work,
+        kind: "checklist",
+        checklist: { ...checklists![0]!, state: "open", items: items.map((s, i) => ({ n: i + 1, text: "x", state: s })) },
+      });
+    const read = (entries: CycleEntryWire[]) => readCycle(cycle(entries), away());
+
+    test("one waited on is in the graph, and one nothing waits on is on a shelf before the stubs'", () => {
+      const stub = { text: "the motion pass", brief: "briefs/direction.md" };
+      const r = read([
+        spike(1, "ready"),
+        entry(2, "waiting", { waits: [1] }),
+        list(3, "ready", ["open"]),
+        entry(4, "stub", { brief: "", stub }),
+        spike(5, "ready"),
+      ]);
+      expect(r.shelves.map((s) => [s.key, s.members])).toEqual([
+        ["beside", [3, 5]],
+        ["shelf:", [4]],
+      ]);
+      expect(r.tiles.map((t) => t.kind)).toEqual(["spike", undefined, "checklist", undefined, "spike"]);
+      expect(r.tiles[0]!.label).toStartWith("Spike · ");
+      expect(r.tiles[0]!.label).toEndWith(" · Waiting for an answer");
+    });
+
+    test("answering, dropping or asking again moves no mark", () => {
+      const at = (state: CycleEntryWire["state"]) => {
+        const r = read([entry(1, "joined"), spike(2, state, { waits: [1] }), entry(3, "waiting", { waits: [2] }), spike(4, state)]);
+        return { shelves: r.shelves, waits: r.tiles.map((t) => t.waits) };
+      };
+      expect(at("done")).toEqual(at("ready"));
+      expect(at("dropped")).toEqual(at("ready"));
+      expect(at("ready").shelves.map((s) => s.members)).toEqual([[4]]);
+    });
+
+    test("a wait on a spike that informs is drawn as that spike's own waits, and the record's stay", () => {
+      const r = read([entry(1, "ready"), spike(2, "waiting", { waits: [1] }, true), entry(3, "waiting", { waits: [2] })]);
+      expect(r.shelves.map((s) => s.members)).toEqual([[2]]);
+      expect(r.tiles[2]!.waits).toEqual([1]);
+      expect(r.entries[2]!.waits).toEqual([2]);
+    });
+
+    test("an opened spike has its record and the drops still suggested, and an arc says no kind", () => {
+      const r = read([spike(1, "done", { suggested: [2] }), entry(2, "ready"), list(3, "ready", ["open"])]);
+      expect(r.entries.map((e) => e.kind)).toEqual(["spike", undefined, "checklist"]);
+      expect(r.entries[0]!.spike?.id).toBe(spikes![0]!.id);
+      expect(r.entries[0]!.suggested).toEqual([2]);
+    });
+
+    test("a ready arc is next before an earlier question, and a question before a waiting arc", () => {
+      expect(read([spike(1, "ready"), entry(2, "ready")]).next?.n).toBe(2);
+      expect(read([entry(1, "waiting", { waits: [2] }), spike(2, "ready")]).next?.n).toBe(2);
+    });
+
+    test("a checklist's square is as full as its items are settled, however each was", () => {
+      const r = read([list(1, "ready", ["done", "dropped", "sketched", "open"]), list(2, "ready", []), list(3, "done", ["done"])]);
+      expect(r.tiles.map((t) => t.filled)).toEqual([0.75, 0, 1]);
+      expect(r.tiles[2]!.state).toBe("joined");
+    });
+  });
+
   test("an entry is titled by its brief's title, else its file, never its arc", () => {
     // The first two carry arcs and are still titled by their briefs.
     expect(readCycle(GOLDEN, ctx()).entries.map((e) => e.title)).toEqual([
@@ -389,7 +508,7 @@ describe("entries and tiles", () => {
       entry(3, "stub", { brief: "", stub: { ...stub, text: "the CSS pass" }, group: "CSS" }),
     ]);
     const read = readCycle(small, away());
-    expect([read.landed, read.total, read.stubs, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed, 2 stubs"]);
+    expect([read.landed, read.total, read.stubs, read.landedText]).toEqual([1, 1, 2, "1/1 landed · 2 stubs"]);
     expect(read.entries.map((e) => [e.title, e.sentence])).toEqual([
       ["1.md", "Joined"],
       ["the motion pass", "Stub"],
@@ -652,13 +771,13 @@ describe("the header and the footer's facts", () => {
     const read = readCycle(GOLDEN, ctx());
     expect(read.id).toBe("3f9a1c2e");
     expect(read.name).toBe("Arc hardening");
-    expect(read.landedText).toBe("1 of 4 landed");
+    expect(read.landedText).toBe("1/4 landed");
     expect(read.entries.map((e) => e.state)).toEqual(["joined", "running", "ready", "waiting"]);
   });
 
   test("a dropped entry is in the total, never landed, and stays in its place", () => {
     const given = readCycle(cycle([entry(1, "joined"), entry(2, "dropped", { waits: [1] }), entry(3, "ready")]), away());
-    expect(given.landedText).toBe("1 of 3 landed");
+    expect(given.landedText).toBe("1/3 landed");
     expect(given.atRest).toBe(false);
     expect(given.entries[1]!.sentence).toBe("Dropped");
     expect(given.tiles.map((t) => t.state)).toEqual(["joined", "dropped", "ready"]);
@@ -666,17 +785,17 @@ describe("the header and the footer's facts", () => {
 
   test("a cycle of one reads like any other", () => {
     const solo = readCycle({ ...GOLDEN, entries: [GOLDEN.entries[1]!] }, ctx());
-    expect(solo.landedText).toBe("0 of 1 landed");
+    expect(solo.landedText).toBe("0/1 landed");
     expect(solo.tiles.map((t) => t.n)).toEqual([2]);
     expect(solo.entries[0]!.title).toBe("Fix the join");
     expect(solo.entries[0]!.arcEntry?.owner_id).toBe(OWNER);
-    expect(readCycle({ ...GOLDEN, entries: GOLDEN.entries.slice(0, 2) }, ctx()).landedText).toBe("1 of 2 landed");
+    expect(readCycle({ ...GOLDEN, entries: GOLDEN.entries.slice(0, 2) }, ctx()).landedText).toBe("1/2 landed");
   });
 
   test("at the start: nothing landed, nothing here, the first ready entry next", () => {
     const start = readCycle(cycle([entry(1, "ready"), entry(2, "ready"), entry(3, "waiting", { waits: [1] })]), away());
     expect(start.name).toBe("Small");
-    expect(start.landedText).toBe("0 of 3 landed");
+    expect(start.landedText).toBe("0/3 landed");
     expect(start.atRest).toBe(false);
     expect(start.now).toBeNull();
     expect(start.elsewhere).toEqual([]);
@@ -726,12 +845,12 @@ describe("the header and the footer's facts", () => {
   test("at rest: everything landed or dropped, nothing now and nothing next", () => {
     const landed = readCycle(cycle([entry(1, "joined"), entry(2, "joined", { waits: [1] })]), away());
     expect(landed.atRest).toBe(true);
-    expect(landed.landedText).toBe("2 of 2 landed");
+    expect(landed.landedText).toBe("2/2 landed");
     expect(landed.now).toBeNull();
     expect(landed.next).toBeNull();
     const dropped = readCycle(cycle([entry(1, "joined"), entry(2, "dropped")]), away());
     expect(dropped.atRest).toBe(true);
-    expect(dropped.landedText).toBe("1 of 2 landed");
+    expect(dropped.landedText).toBe("1/2 landed");
     expect(dropped.next).toBeNull();
     // A cycle with no entry names no work, and is not at rest.
     expect(readCycle(cycle([]), away()).atRest).toBe(false);

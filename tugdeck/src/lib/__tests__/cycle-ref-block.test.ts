@@ -69,6 +69,19 @@ describe("buildCycleRefBlock", () => {
         entries: 3,
         state: "finished",
       },
+      {
+        value: "4a2b3c4d",
+        verdict: "here",
+        name: "Gates",
+        projectDir: "/u/src/tug",
+        landed: 2,
+        entries: 5,
+        questions: 1,
+        checked: 3,
+        items: 7,
+        stubs: 1,
+        state: "open",
+      },
       { value: "00ff00ff", verdict: "absent" },
       { value: "12ab34cd", verdict: "unverified", name: "Pending" },
       { value: "13ab34cd", verdict: "unverified" },
@@ -82,6 +95,7 @@ describe("buildCycleRefBlock", () => {
         "- @cycle:2a2b3c4d — name \"Later\", project /u/src/tug, 1 of 4 landed, shelved, verdict: here — read: tugtool cycle show 2a2b3c4d",
         "- @cycle:bbf92d4d — name \"Library\", project /u/src/tug, 3 of 3 landed, 14 stubs, open, verdict: here — read: tugtool cycle show bbf92d4d",
         "- @cycle:3a2b3c4d — name \"Just landed\", project /u/src/tug, 3 of 3 landed, finished, verdict: here — read: tugtool cycle show 3a2b3c4d",
+        "- @cycle:4a2b3c4d — name \"Gates\", project /u/src/tug, 2 of 5 landed, 1 open question, 3/7 checked, 1 stub, open, verdict: here — read: tugtool cycle show 4a2b3c4d",
         "- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine",
         "- @cycle:12ab34cd — name \"Pending\", verdict: unverified — check: tugtool cycle show 12ab34cd",
         "- @cycle:13ab34cd — verdict: unverified — check: tugtool cycle show 13ab34cd",
@@ -97,6 +111,14 @@ test("a line sent before stubs had their name still gives its checkout", () => {
     "- @cycle:bbf92d4d — name \"Library\", project /u/src/tug, 3 of 3 landed, 14 to brief, open, verdict: here — read: tugtool cycle show bbf92d4d",
   ].join("\n");
   expect(parseCycleRefBlock(block)[0]!.projectDir).toBe("/u/src/tug");
+});
+
+test("what stands beside the landed count is never read as part of the checkout", () => {
+  const entry = { value: "4a2b3c4d", verdict: "here", projectDir: "/u/src/tug", landed: 2, entries: 5, state: "open" } as const;
+  for (const beside of [{ questions: 2 }, { checked: 0, items: 4 }, { questions: 1, checked: 3, items: 7, stubs: 1 }]) {
+    const block = buildCycleRefBlock([{ ...entry, ...beside }])!;
+    expect(parseCycleRefBlock(block)[0]!.projectDir).toBe("/u/src/tug");
+  }
 });
 
 describe("parseCycleRefBlock", () => {

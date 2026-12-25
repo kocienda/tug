@@ -26,6 +26,13 @@
  * Its verbs are Brief, which opens a new session, at the leading edge, and
  * Drop at the trailing edge.
  *
+ * A spike opens to its question, its options and the choice (`SpikeBody`),
+ * with the brief it was written up in, where there is one, and Drop while it
+ * is open. A checklist opens to its items, a field to add one and its order
+ * (`ChecklistBody`), with Drop while it is unfinished. Neither is ever
+ * offered Start, since an arc is never opened on one, and each wears its own
+ * shape for its number on both hosts.
+ *
  * On the card the line's number is the arc's tile, drawn as the map draws it
  * (`CycleMapTileFace`); on the shade it is the arc's lane in a disc the size
  * of the cycle's emblem disc in the shade's head (`CycleArcLaneDisc`). Both
@@ -83,6 +90,7 @@ import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
+import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
 import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
 import { useFollowMark } from "@/components/tugways/cycle-surface/cycle-follow";
 import {
@@ -113,10 +121,13 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
   cycleDropName,
+  cycleKindLead,
   cycleMayDrop,
+  cycleTileState,
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
+import { SpikeBody, type SpikeBodyPlace } from "@/components/tugways/cycle-surface/spike-body";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { arcReading } from "@/components/tugways/tug-arc-track";
@@ -292,7 +303,7 @@ export function CycleArcLine({
   // Every arc opens to its steps. A record is asked for at the pick, so it is
   // usually in hand when the opening shows.
   const { steps, record, awaiting } = useCycleEntrySteps(entry, read, open || picked);
-  const waits = useCycleSessionWaits(entry.state, entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
   return (
     <div
       className="cycle-arc"
@@ -359,14 +370,14 @@ export function CycleArcLineFace({
   return (
     <>
       <span className="cycle-arc-number">
-        {host === "shade" ? (
+        {host === "shade" && entry.kind === undefined ? (
           <CycleArcLaneDisc n={entry.n} read={read} session={atoms.session} state={tile?.state} />
         ) : tile !== undefined ? (
           <CycleMapTileFace
             tile={tile}
             hues={wantBarsTell(read.hues.values()) ? tile.from.map((letter) => read.hues.get(letter)) : []}
             chosen={chosen}
-            copyLook={{ emblem: read.emblem ?? null, tint: read.tint ?? null }}
+            {...(host !== "shade" ? { copyLook: { emblem: read.emblem ?? null, tint: read.tint ?? null } } : {})}
           />
         ) : (
           entry.n
@@ -386,7 +397,12 @@ export function CycleArcLineFace({
 function CycleArcHead({ entry, host }: { entry: CycleReadEntry; host: CycleLinesHost }): React.ReactElement {
   const atoms = cycleArcFootAtoms(entry);
   return (
-    <span className="cycle-arc-head" data-slot="cycle-arc-head" data-stacked={cycleLineStacked(entry) || undefined}>
+    <span
+      className="cycle-arc-head"
+      data-slot="cycle-arc-head"
+      data-stacked={cycleLineStacked(entry) || undefined}
+      data-work={entry.kind}
+    >
       {host !== "shade" ? (
         <TugTooltip content={cycleLineTitle(entry)}>
           <span className="cycle-arc-title" data-slot="cycle-arc-title">
@@ -409,7 +425,7 @@ function CycleArcHead({ entry, host }: { entry: CycleReadEntry; host: CycleLines
  * while it is open.
  */
 export function CycleArcOpening({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const waits = useCycleSessionWaits(entry.state, entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
   return (
     <div
       className="cycle-arc cycle-arc-opening"
@@ -455,7 +471,7 @@ export function CycleArcItem({
   /** The arc opens on the cycle's map (`CycleArcOpening`), so the line opens nothing under itself. */
   onMap?: boolean;
 }): React.ReactElement {
-  const waits = useCycleSessionWaits(entry.state, entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
   const follow = useFollowMark(entry.session, open);
   return (
     <TugAccordionItem
@@ -465,8 +481,9 @@ export function CycleArcItem({
       className="cycle-arc"
       data-slot="cycle-surface-asset"
       data-host="rail"
-      // The arc's lane, drawn as the stripe down the card's leading edge.
-      data-arc-lane={laneHue(entry.n)}
+      // The arc's lane, drawn as the stripe down the card's leading edge. A
+      // spike or a checklist has none: no session is ever bound to one.
+      data-arc-lane={entry.kind === undefined ? laneHue(entry.n) : undefined}
       data-asset={entry.key}
       data-kind="entry"
       data-entry-state={entry.state}
@@ -498,7 +515,7 @@ function CycleArcItemOpen({ entry, read }: { entry: CycleReadEntry; read: CycleR
  * track reading too, and that its session waits for an answer when it does.
  */
 function cycleLineNamed(entry: CycleReadEntry, waits: boolean): string {
-  const title = cycleLineTitle(entry);
+  const title = `${cycleKindLead(entry.kind)}${cycleLineTitle(entry)}`;
   const named =
     entry.state === "running" && entry.track !== null
       ? `${entry.n}. ${title}, ${arcReading(entry.track).word}`
@@ -544,7 +561,7 @@ export function CycleArcVerbs({
   const { verbs, onStart, onDrop, onShowInCard } = React.useContext(CycleHostPartsContext);
   const verbRow = verbs?.(entry);
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
-  const start = entry.state === "ready" && onStart !== undefined;
+  const start = entry.state === "ready" && entry.kind === undefined && onStart !== undefined;
   const drop = cycleMayDrop(entry) && onDrop !== undefined;
   const brief = entry.state === "stub";
   if (!start && !hosted && !drop && !brief && onShowInCard === undefined) return null;
@@ -577,12 +594,67 @@ export function CycleArcVerbs({
   );
 }
 
+/** The cycle an opened spike stands on, for its body. */
+export function spikePlaceOf(entry: CycleReadEntry, read: CycleRead): SpikeBodyPlace {
+  return { cycle: read.id, entries: read.entries, suggested: entry.suggested ?? [] };
+}
+
+/** What stands in place of a spike or a checklist whose record is gone. */
+export const CYCLE_WORK_GONE = "Its record is gone, so only its place on the cycle is left.";
+
+/**
+ * What a press on a spike or a checklist opens, on the shade and the sidebar
+ * card: its own body in place of an arc's work, then the brief a spike was
+ * written up in and, where the host does not pin them, its verbs.
+ */
+function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleArcOpenProps): React.ReactElement {
+  // A host with no Drop draws a record of the cycle, which nothing acts on.
+  const acts = React.useContext(CycleHostPartsContext).onDrop !== undefined;
+  const refusal = useCycleDropRefusal(read.id, cycleDropName(entry));
+  const { spike, checklist } = entry;
+  // The card's line says the title whole; the shade's line has none.
+  const titled = host === "rail" ? { titled: cycleLineTitle(entry) } : {};
+  return (
+    <div className="cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
+      {shows.steps && spike !== undefined ? (
+        <SpikeBody
+          spike={spike}
+          projectDir={read.projectDir}
+          place={spikePlaceOf(entry, read)}
+          {...titled}
+          acts={acts}
+        />
+      ) : null}
+      {shows.steps && checklist !== undefined ? (
+        <ChecklistBody list={checklist} projectDir={read.projectDir} {...titled} acts={acts} />
+      ) : null}
+      {shows.steps && spike === undefined && checklist === undefined ? (
+        <span className="cycle-surface-quiet">{CYCLE_WORK_GONE}</span>
+      ) : null}
+      {shows.links && spike?.brief !== undefined ? (
+        <CycleArcBrief brief={spike.brief_path !== undefined ? { path: spike.brief_path } : { name: spike.brief }} />
+      ) : null}
+      {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
+      {shows.verbs && refusal !== null ? (
+        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a press on an entry's line opens, by what the entry is. */
+export function CycleArcOpen(props: CycleArcOpenProps): React.ReactElement {
+  return props.entry.kind !== undefined ? <CycleWorkOpen {...props} /> : <CycleArcWorkOpen {...props} />;
+}
+
 /**
  * What a press on an arc opens: on the sidebar card the session and the arc
  * first, then its work, the keeper's account, the brief alone and, where the
  * host does not pin them, its verbs.
  */
-export function CycleArcOpen({
+function CycleArcWorkOpen({
   entry,
   read,
   host,
@@ -599,7 +671,6 @@ export function CycleArcOpen({
   const stands = cycleArcStandsWords(entry, steps.length, record);
   const shade = host === "shade";
   const atoms = cycleArcFootAtoms(entry);
-  const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
   const promised = cycleArcStubRows(entry);
   return (
     <div className="cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
@@ -659,30 +730,7 @@ export function CycleArcOpen({
             promised.length > 0 ? (
               <CycleArcStub entry={entry} read={read} rows={promised} />
             ) : (
-            // The arc and its session are named above, so the brief stands
-            // alone, bare: a size smaller, and cut in the middle so its
-            // `-brief.md` end stays in view.
-            <div className="cycle-arc-brief" data-slot="cycle-arc-brief">
-              {"path" in atoms.brief && briefName !== null ? (
-                <TugAtomRef
-                  entity={{ kind: "file", path: atoms.brief.path }}
-                  ellipsis="label"
-                  label={
-                    <TugLabel
-                      size="xs"
-                      maxLines={1}
-                      ellipsis="middle"
-                      className="cycle-arc-brief-name"
-                    >
-                      {briefName}
-                    </TugLabel>
-                  }
-                />
-              ) : (
-                // A brief no longer on disk is named, and is not a link.
-                <span className="cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
-              )}
-            </div>
+            <CycleArcBrief brief={atoms.brief} />
             )
           )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
@@ -696,6 +744,32 @@ export function CycleArcOpen({
           {refusal}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The brief, alone and bare: the arc and its session are named above it, so
+ * it is a size smaller, and cut in the middle so its `-brief.md` end stays in
+ * view.
+ */
+function CycleArcBrief({ brief }: { brief: { path: string } | { name: string } }): React.ReactElement {
+  return (
+    <div className="cycle-arc-brief" data-slot="cycle-arc-brief">
+      {"path" in brief ? (
+        <TugAtomRef
+          entity={{ kind: "file", path: brief.path }}
+          ellipsis="label"
+          label={
+            <TugLabel size="xs" maxLines={1} ellipsis="middle" className="cycle-arc-brief-name">
+              {brief.path.split("/").pop() ?? brief.path}
+            </TugLabel>
+          }
+        />
+      ) : (
+        // A brief no longer on disk is named, and is not a link.
+        <span className="cycle-surface-quiet">{brief.name}</span>
+      )}
     </div>
   );
 }

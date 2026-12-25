@@ -23,7 +23,8 @@
  *
  * **The atom.** Given `atom`, the name is drawn as a cycle's atom in running
  * text: the cycle's emblem, its name, and how many entries have landed out of
- * all of them, as `1/6`, with its stubs after it as `+14`. It wears the
+ * all of them, as `1/6`, with its stubs after it as `+14`. The whole count,
+ * open questions and checked items included, is on hover. It wears the
  * session atom's skin (the 1px outline in the text colour at 30%, the 999px
  * radius, `--tugx-atom-height` and `--tugx-atom-font-size`), and the contract
  * moves to the pill so the whole of it is the place the atom is picked up. A
@@ -58,10 +59,12 @@ export interface CycleAtomFacts {
   tint?: number | null;
   /** How many entries have landed. */
   landed: number;
-  /** How many entries there are, stubs left out. */
+  /** How many arcs there are: stubs, spikes and checklists left out. */
   total: number;
   /** How many entries are stubs, drawn as `+n` when any are. */
   stubs: number;
+  /** The whole count in words, which the drawn fraction says on hover. */
+  countText: string;
 }
 
 /** The atom's count: `1/6`, and `+14` when entries wait for a brief. */
@@ -182,14 +185,16 @@ export function CycleNameAtom({
               {name}
             </span>
           </TugTooltip>
-          <span className="cycle-atom-count" data-slot="cycle-atom-count">
-            {count.landed}
-            {count.stubs !== null ? (
-              <span className="cycle-atom-stubs" data-slot="cycle-atom-stubs">
-                {count.stubs}
-              </span>
-            ) : null}
-          </span>
+          <TugTooltip content={atom.countText}>
+            <span className="cycle-atom-count" data-slot="cycle-atom-count">
+              {count.landed}
+              {count.stubs !== null ? (
+                <span className="cycle-atom-stubs" data-slot="cycle-atom-stubs">
+                  {count.stubs}
+                </span>
+              ) : null}
+            </span>
+          </TugTooltip>
         </span>
         {menu}
       </ResponderScope>

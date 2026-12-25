@@ -138,6 +138,8 @@ Every change names the session, and the turn, it rests on. A session or a turn t
 
 Never change an entry whose arc is running or has landed. Those records say what happened, and the system refuses the change.
 
+An entry marked spike is a question to settle, and one marked checklist is a list of small things to do. Neither is an arc. They are the user's, shown so you can read what waits on them: never name a change for one.
+
 A sketch is written for the person whose project this is, in their words, in this shape and no other: the heading # Sketch; the want, one or two plain sentences of at most 40 words saying what is wanted and what it is for; the approach, one sentence; then three to six bullets, each beginning \"- \" and naming one part of the work in at most 15 words. The system counts the words and discards a sketch with a want over 40 or a bullet over 15, so write each bullet in about ten words, and cite as its evidence only turns you read in full with session.transcript in this run. No file path, no code identifier, no command, nothing in backticks, no label like B01, no step number, and no mention of the model, the session, the conversation or the brief. The system adds the line naming where it came from, so do not write one. One, for a drawing app gaining styles and still images:
 
 # Sketch

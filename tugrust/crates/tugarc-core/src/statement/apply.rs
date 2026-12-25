@@ -39,6 +39,10 @@ use super::store::*;
 /// line. A statement that names one brief for two arcs, or a brief another
 /// arc already holds, is refused whole and writes nothing: every arc has a
 /// brief of its own.
+///
+/// A statement lists arcs and replaces only arcs. A spike or a checklist on
+/// the cycle is never removed by one, and a wait an arc has on one stays,
+/// whether or not the list repeats it.
 pub fn state_arcs(
     paths: &Paths,
     repo: &Path,
@@ -350,7 +354,7 @@ fn apply(
             (None, None) => {
                 let id = p.brief_id.as_str();
                 let holding = records.iter().position(|r| {
-                    r.entries.iter().any(|e| e.brief_id == id)
+                    r.entries.iter().any(|e| e.of_brief(id))
                         || r.sketches.iter().any(|s| s.brief_id.as_deref() == Some(id))
                 });
                 (Class::New, holding, None)
@@ -632,6 +636,14 @@ impl CyclePass<'_> {
             .map(|e| e.n)
             .collect();
         let here = |p: &Plan, ri: usize| p.live() && p.cycle == Some(ri);
+        // The spikes and checklists, which no list of arcs speaks for.
+        let work: BTreeSet<u32> = record
+            .entries
+            .iter()
+            .filter(|e| e.work.is_some())
+            .map(|e| e.n)
+            .collect();
+        let on_work = |w: &crate::waits::Wait| crate::waits::names_work(self.paths, self.repo, w);
 
         // A mine arc whose entry holds another brief starts over as new.
         for p in plans
@@ -656,6 +668,9 @@ impl CyclePass<'_> {
         // the statement, or named for an arc that starts over.
         let mut removed: BTreeSet<u32> = BTreeSet::new();
         let mut removed_names: Vec<String> = Vec::new();
+        // The waits on spikes and checklists of each arc that starts over,
+        // by its name, with the number of the entry it leaves.
+        let mut left: BTreeMap<String, (u32, Vec<u32>, Vec<crate::waits::Wait>)> = BTreeMap::new();
         if self.replaces {
             let restarted: BTreeSet<u32> = plans
                 .iter()
@@ -674,7 +689,11 @@ impl CyclePass<'_> {
                 if self.names.contains(name.as_str()) && !restart {
                     continue;
                 }
-                if !restart {
+                if restart {
+                    let waits = e.waits.iter().copied().filter(|w| work.contains(w));
+                    let outside = e.waits_on.iter().filter(|w| on_work(w)).cloned();
+                    left.insert(name, (e.n, waits.collect(), outside.collect()));
+                } else {
                     removed_names.push(name);
                 }
                 if e.stated_by.as_ref().is_some_and(|s| s.added) {
@@ -755,6 +774,28 @@ impl CyclePass<'_> {
                 }
             };
             plans[pi].n = Some(n);
+            if let Some((old, waits, outside)) = left.remove(&plans[pi].arc.name) {
+                for e in &mut record.entries {
+                    if e.n == n {
+                        for w in &waits {
+                            if !e.waits.contains(w) {
+                                e.waits.push(*w);
+                            }
+                        }
+                        for w in &outside {
+                            if !e.waits_on.contains(w) {
+                                e.waits_on.push(w.clone());
+                            }
+                        }
+                    } else if e.work.is_some() && removed.contains(&old) {
+                        // A question or a list waiting on the arc still
+                        // waits on it, under its new number.
+                        for w in e.waits.iter_mut().filter(|w| **w == old) {
+                            *w = n;
+                        }
+                    }
+                }
+            }
             named.push(Queued {
                 cycle: record.id.clone(),
                 n,
@@ -844,7 +885,14 @@ impl CyclePass<'_> {
                 continue;
             };
             if self.replaces {
+                let kept: Vec<crate::waits::Wait> = e
+                    .waits_on
+                    .iter()
+                    .filter(|w| !outside.contains(w) && on_work(w))
+                    .cloned()
+                    .collect();
                 e.waits_on = outside;
+                e.waits_on.extend(kept);
                 let mut waits: Vec<u32> = e
                     .waits
                     .iter()
@@ -1831,6 +1879,95 @@ mod apply_tests {
                 .iter()
                 .all(|e| e.waits_on.is_empty())
         );
+    }
+
+    #[test]
+    fn a_restated_run_leaves_spikes_checklists_and_the_waits_on_them_alone() {
+        use crate::waits::{Wait, add_waits};
+        use crate::work_state::add_question_and_list;
+        let (_t, repo, paths) = scratch();
+        let other = cycle_with(&paths, &repo, "xx");
+        let (far, _) = add_question_and_list(&paths, &repo, &other, &[]);
+        let id = cycle_with(&paths, &repo, "p");
+        let first = statement(Source::Fence, &[("aa", "p"), ("bb", "bb"), ("cc", "cc")]);
+        state_arcs(&paths, &repo, &first, &by(S1, 1)).unwrap();
+        let named = |n: &str| {
+            queued(&paths, &repo, &id)
+                .into_iter()
+                .find(|e| e.arc_name.as_deref() == Some(n))
+                .unwrap()
+        };
+        let (aa, bb, cc) = (named("aa").n, named("bb").n, named("cc").n);
+        // The question and the list wait on aa; cc waits on both, on a
+        // question of another cycle, and on that cycle's arc.
+        let (spike, list) = add_question_and_list(&paths, &repo, &id, &[aa]);
+        let waits = [
+            spike.to_string(),
+            list.to_string(),
+            format!("{other}/{far}"),
+            format!("{other}/1"),
+        ];
+        add_waits(&paths, &repo, &id, cc, &waits).unwrap();
+        let work = |r: &CycleRecord| -> Vec<CycleEntry> {
+            let on = r.entries.iter().filter(|e| e.work.is_some());
+            on.cloned().collect()
+        };
+        let before = work(&record(&paths, &repo, &id));
+        let far = [Wait::Entry(other.clone(), far)];
+
+        // Without bb, cc follows aa. The wait on another cycle's arc is the
+        // list's to take off; those on the question and the list are not.
+        let shorter = statement(Source::Fence, &[("aa", "p"), ("cc", "cc")]);
+        state_arcs(&paths, &repo, &shorter, &by(S1, 2)).unwrap();
+        let r = record(&paths, &repo, &id);
+        assert!(r.entry(bb).is_none());
+        assert_eq!(work(&r), before);
+        assert_eq!(
+            named("cc").waits.iter().copied().collect::<BTreeSet<_>>(),
+            [aa, spike, list].into()
+        );
+        assert_eq!(named("cc").waits_on, far);
+
+        // Word for word again, nothing is written.
+        let again = state_arcs(&paths, &repo, &shorter, &by(S1, 3)).unwrap();
+        assert_eq!(again.status, StatedStatus::Unchanged);
+
+        // cc on another brief is a new entry, which waits as the old one did.
+        let rewritten = statement(Source::Fence, &[("aa", "p"), ("cc", "dd")]);
+        state_arcs(&paths, &repo, &rewritten, &by(S1, 4)).unwrap();
+        let new = named("cc");
+        assert_ne!(new.n, cc);
+        assert_eq!(
+            new.waits.iter().copied().collect::<BTreeSet<_>>(),
+            [aa, spike, list].into()
+        );
+        assert_eq!(new.waits_on, far);
+
+        // A list that shares no arc with the last still leaves both there.
+        let fresh = statement(Source::Fence, &[("ee", "p")]);
+        state_arcs(&paths, &repo, &fresh, &by(S1, 5)).unwrap();
+        assert_eq!(work(&record(&paths, &repo, &id)).len(), 2);
+    }
+
+    #[test]
+    fn a_question_waiting_on_an_arc_that_starts_over_still_waits_on_it() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        let run = statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]);
+        state_arcs(&paths, &repo, &run, &by(S1, 1)).unwrap();
+        let bb = |r: &CycleRecord| {
+            let on = |e: &&CycleEntry| e.arc_name.as_deref() == Some("bb");
+            r.entries.iter().find(on).unwrap().n
+        };
+        let old = bb(&record(&paths, &repo, &id));
+        let (spike, list) = crate::work_state::add_question_and_list(&paths, &repo, &id, &[old]);
+        let run = statement(Source::Fence, &[("aa", "p"), ("bb", "cc")]);
+        state_arcs(&paths, &repo, &run, &by(S1, 2)).unwrap();
+        let r = record(&paths, &repo, &id);
+        assert_ne!(bb(&r), old);
+        for n in [spike, list] {
+            assert_eq!(r.entry(n).unwrap().waits, [bb(&r)]);
+        }
     }
 
     #[test]

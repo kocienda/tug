@@ -60,7 +60,7 @@ These rules are this skill's own, and nothing else holds them. Apply them before
 
 **Start from one brief, and make every further row earn its place.** An arc has a fixed cost, paid once: the door, a worktree, the wheel's stage rotations, an audit of the whole diff, a verify and a join. A step inside it is one turn with compaction behind it, so ten or twelve steps in one arc is ordinary, and size is never a reason to divide. A row past the first stands only on one of three reasons:
 
-1. **A gate the user holds.** The row's decisions cannot be made until the arc before it has landed and been seen, felt or measured: a spike, a feel check, a number to read. A gate the conversation already answered is not a gate.
+1. **A gate the user holds.** The row's decisions cannot be made until the arc before it has landed and been seen, felt or measured: a spike, a feel check, a number to read. A gate the conversation already answered is not a gate. When the gate is a question, name it in a line under the table: it is recorded as a spike on the cycle, and the row waits on it as well.
 2. **Separate work.** The rows share no findings and no files, and the user wants them landed apart.
 3. **A different checkout.**
 
@@ -104,7 +104,7 @@ Then do what its sections say, for the list the user agreed to:
 
 - **Where it goes** gives the directory. Each brief's filename is its row's arc name plus `-brief.md`; the direction brief's is the cycle's subject as a slug plus `-brief.md`.
 - **Work that is more than one arc** gives the direction brief, one brief per row with its Exit naming its one arc, and the order the briefs are recorded in.
-- **Put it on a cycle** gives the sketch, recorded once for the whole list, and each brief recorded in the list's order, with `--wait` for each wait the list shows, named by the entry the earlier brief became.
+- **Put it on a cycle** gives the sketch, recorded once for the whole list, and each brief recorded in the list's order, with `--wait` for each wait the list shows, named by the entry the earlier brief became, and each question the list names as a gate, recorded as a spike its row's entry waits on.
 - **Land it** gives the one commit, carrying every brief written and nothing else.
 - **Hand off** gives the ending: each brief and the entry it became, then one `tugarcs` fence listing every arc in the list's order, checked with `tugtool cycle statement -` before it is written.
 

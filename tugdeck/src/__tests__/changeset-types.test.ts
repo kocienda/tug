@@ -13,9 +13,12 @@ import {
   isChangesetEntry,
   isChangesetFile,
   isChangesetSnapshot,
+  isChecklistWire,
+  isCycleEntryWire,
   isOptionalChangesetDraft,
   isDocumentArcEntry,
   isProjectChangeset,
+  isSpikeWire,
   isWorkspacesChangesetSnapshot,
   type ChangesetSnapshot,
   type WorkspacesChangesetSnapshot,
@@ -336,6 +339,53 @@ describe("aggregate changeset wire contract", () => {
     expect(isDocumentArcEntry({ ...first, bound_sessions: ["x"] })).toBe(false);
     expect(isDocumentArcEntry({ ...first, bound_session: "x" })).toBe(true);
     expect(isDocumentArcEntry({ ...first, bound_session: 7 })).toBe(false);
+  });
+
+  test("a project's own spikes and checklists ride the aggregate, guarded field for field", () => {
+    const [repo, nonRepo] = (aggregateGolden as WorkspacesChangesetSnapshot).projects;
+    const spike = repo!.spikes![0]!;
+    expect([spike.effect, spike.answer]).toEqual(["informs", undefined]);
+    expect(spike.options[0]!.drops).toEqual([4]);
+    const list = repo!.checklists![0]!;
+    expect(list.state).toBe("standing");
+    expect(list.items.map((i) => i.can_check === true)).toEqual([false, false, true]);
+    expect(nonRepo!.spikes).toBeUndefined();
+    expect(nonRepo!.checklists).toBeUndefined();
+
+    expect(isSpikeWire(spike)).toBe(true);
+    expect(isSpikeWire({ ...spike, effect: "holds" })).toBe(false);
+    expect(isSpikeWire({ ...spike, state: "done" })).toBe(false);
+    expect(isSpikeWire({ ...spike, tried: { by: "guess", name: "x" } })).toBe(false);
+    expect(isSpikeWire({ ...spike, options: [{ n: "1", label: "x" }] })).toBe(false);
+    expect(isChecklistWire(list)).toBe(true);
+    expect(isChecklistWire({ ...list, ordered: undefined })).toBe(false);
+    expect(isChecklistWire({ ...list, items: [{ n: 1, text: "x", state: "checked" }] })).toBe(false);
+    expect(isProjectChangeset({ ...repo, checklists: [{ id: "5e6f7081" }] })).toBe(false);
+  });
+
+  test("a cycle's entry says its kind, and a spike or a checklist rides on it whole", () => {
+    const repo = (aggregateGolden as WorkspacesChangesetSnapshot).projects[0]!;
+    const asks = {
+      n: 5,
+      kind: "spike",
+      work_id: "4d5e6f70",
+      spike: repo.spikes![0],
+      suggested: [4],
+      brief: "",
+      waits: [1, 2],
+      open_waits: [2],
+      added: "2026-12-20T10:00:00Z",
+      state: "done",
+    };
+    expect(isCycleEntryWire(asks)).toBe(true);
+    // One whose record is gone still names its kind and id.
+    const { spike: _spike, ...gone } = asks;
+    expect(isCycleEntryWire(gone)).toBe(true);
+    expect(isCycleEntryWire({ ...asks, kind: "question" })).toBe(false);
+    expect(isCycleEntryWire({ ...asks, spike: { id: "4d5e6f70" } })).toBe(false);
+    expect(isCycleEntryWire({ ...asks, open_waits: ["2"] })).toBe(false);
+    // An entry with no kind is a brief's, as the first cycle's are.
+    expect(repo.cycles![0]!.entries[0]!.kind).toBeUndefined();
   });
 
   test("aggregate guards reject shape drift", () => {

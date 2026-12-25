@@ -59,6 +59,12 @@ fn render(work: &OpenWork) -> String {
         if let Some(arc) = item.arc.as_deref().filter(|a| *a != item.what) {
             line.push_str(&format!("  arc {arc}"));
         }
+        if let Some(detail) = &item.detail {
+            line.push_str(&format!("  {detail}"));
+        }
+        if let Some(id) = &item.record {
+            line.push_str(&format!("  {} {id}", item.kind.as_str()));
+        }
         if item.shelved {
             line.push_str("  shelved");
         }

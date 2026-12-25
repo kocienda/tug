@@ -74,6 +74,13 @@
  *     grid as wide as the host's room, with no wire in or out. Each mark
  *     is the tile's shape on a dotted edge with its number in the muted ink,
  *     and presses, takes the chosen ring and joins the walk like any tile.
+ *     Spikes and checklists nothing waits on stand on a shelf of their own.
+ *   - **Shapes.** A tile given a `kind` is no arc and wears its own shape in
+ *     the disc's place, at every size, on its hover's copy and on a tile
+ *     drawn alone: a spike is a diamond, whose points stand where the disc's
+ *     edge does, and a checklist a square that fills from the bottom as its
+ *     items are settled. Both wear the entry's number and the map's badges.
+ *     A dropped one meets the waits on it, where a dropped arc does not.
  *
  *   - **Opened marks.** A host that gives `open` has marks opened where they
  *     stand, one or several: a frame grows from the mark's own corner, holding
@@ -235,6 +242,13 @@ export interface CycleMapTile {
   waits: readonly number[];
   /** The letters of every sketch this entry came from. */
   from: readonly string[];
+  /**
+   * What the entry is, when it is no arc or stub: its tile wears that shape.
+   * @selector .cycle-map-tile[data-kind="spike" | "checklist"]
+   */
+  kind?: "spike" | "checklist";
+  /** How much of a checklist is settled, from 0 to 1. */
+  filled?: number;
   /** @selector .cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "stub"] */
   state: CycleMapTileState;
   /**
@@ -250,6 +264,15 @@ export interface CycleMapTile {
   session?: string;
   /** That session's id: a running tile's badge is its live dot, or its "!" while it waits. */
   sessionId?: string;
+}
+
+/**
+ * Whether the waits on a tile's entry are met, so its wires say so: it has
+ * joined, or it is a spike or a checklist that was dropped, which holds
+ * nothing back. A dropped arc leaves its waits standing.
+ */
+export function cycleTileMet(tile: Pick<CycleMapTile, "state" | "kind"> | undefined): boolean {
+  return tile?.state === "joined" || (tile?.state === "dropped" && tile.kind !== undefined);
 }
 
 /** One sketch the cycle came from. */
@@ -271,7 +294,7 @@ export interface CycleMapSketch {
   follows?: string;
 }
 
-/** One shelf of entries with no brief, drawn under the graph. */
+/** One shelf of entries the graph does not hold, drawn under it. */
 export interface CycleMapShelf {
   /** The shelf's own key, stable while its group stands. */
   key: string;
@@ -289,7 +312,7 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
   /** The emblem's tint, a series hue 1 to 8, which every tile's emblem wears; absent or null for the ink. */
   tint?: number | null;
   /**
-   * The shelves of entries with no brief: each member's tile stands on its
+   * The shelves of entries the graph does not hold: each member's tile stands on its
    * shelf under the graph, and not in it. Absent, every tile is in the graph.
    * @selector .cycle-map-shelf
    */
@@ -554,7 +577,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     () =>
       cycleMapTints(
         folded,
-        (n) => byN.get(n)?.state === "joined",
+        (n) => cycleTileMet(byN.get(n)),
         sketches.map((s) => seriesOf(s.hue)),
       ),
     [folded, byN, sketches],
@@ -825,10 +848,10 @@ function CycleMapPlane({
   }, [sources, sketches, follows, carried, room, scale]);
   const geometry = useMemo(() => cycleMapGeometry(layout, scale), [layout, scale]);
   const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
-  // A wire is met when every entry it leaves has joined; a port's wire, when
-  // the entry it stands for has.
+  // A wire is met when every entry it leaves meets its waits; a port's wire, when
+  // the entry it stands for does.
   const met = useMemo(
-    () => geometry.strokes.map((s) => s.fromAll.every((n) => byN.get(cycleMapPortEntry(n))?.state === "joined")),
+    () => geometry.strokes.map((s) => s.fromAll.every((n) => cycleTileMet(byN.get(cycleMapPortEntry(n))))),
     [geometry, byN],
   );
   // The diagram pen draws the wires, once the lazy engine has loaded; until
@@ -1393,6 +1416,7 @@ function MapTile({
       <TugPressable
         className={cn("cycle-map-tile", face.titled && "cycle-map-tile-titled")}
         data-key={key}
+        data-kind={tile.kind}
         data-state={tile.state}
         data-chosen={isChosen || undefined}
         data-mark={tile.n}
@@ -1680,6 +1704,9 @@ const STANDING: Partial<Record<CycleMapTileState, "waiting" | "dropped" | "stub"
   stub: "stub",
 };
 
+/** The number on a tile's face: on an arc's disc, or on a spike's or a checklist's shape. */
+const TILE_NUMBER = ".tug-callsign-number, .cycle-map-work-number";
+
 /** Shows one tile's hover copy at a time; see {@link useTileCopy}. */
 interface TileCopy {
   /** Place `copy` over `tile`'s callsign and show it. */
@@ -1749,15 +1776,15 @@ function useTileCopy(): TileCopy {
     hideRef.current = hide;
     const show = (tile: HTMLElement, copy: HTMLElement): void => {
       hide();
-      const ship = tile.querySelector<HTMLElement>(".tug-callsign");
+      const ship = tile.querySelector<HTMLElement>(".cycle-map-tile-callsign");
       if (ship === null) return;
       const r = layoutRectOf(ship);
       copy.style.left = `${r.left}px`;
       copy.style.top = `${r.top}px`;
       copy.style.minWidth = `${r.width}px`;
       let shift = 0;
-      const tileNumber = ship.querySelector(".tug-callsign-number");
-      const copyNumber = copy.querySelector(".tug-callsign-number");
+      const tileNumber = ship.querySelector(TILE_NUMBER);
+      const copyNumber = copy.querySelector(TILE_NUMBER);
       if (tileNumber !== null && copyNumber !== null) {
         shift = layoutPxOf(tileNumber.getBoundingClientRect().left - copyNumber.getBoundingClientRect().left);
       }
@@ -1824,7 +1851,9 @@ const callsignHeight = (tileH: number): 26 | 28 => (tileH === 26 ? 26 : 28);
  * lane number alone, its badge, its standing and the chosen wash. As the
  * hover's `copy` it carries the cycle's emblem before the number and its
  * label after it. The emblem is said once, in the cycle's header, and on the
- * callsigns away from the map, where it tells cycles apart.
+ * callsigns away from the map, where it tells cycles apart. A spike or a
+ * checklist wears its shape in the callsign's place, and its copy is that
+ * shape with its name after it.
  */
 function TileCallsign({
   tile,
@@ -1843,6 +1872,31 @@ function TileCallsign({
 }): React.ReactElement {
   const badge = TileBadge({ state: tile.state, sessionId: tile.sessionId });
   const standing = STANDING[tile.state];
+  if (tile.kind !== undefined) {
+    return (
+      <span
+        className="cycle-map-tile-callsign cycle-map-work"
+        data-slot="cycle-map-work"
+        data-kind={tile.kind}
+        data-standing={standing}
+        data-selected={chosen || undefined}
+        data-pressable={pressable || undefined}
+        data-copy={copy || undefined}
+        aria-hidden="true"
+      >
+        <span className="cycle-map-work-mark">
+          <span className="cycle-map-work-shape">
+            {tile.kind === "checklist" ? (
+              <span className="cycle-map-work-fill" style={{ blockSize: `${Math.round((tile.filled ?? 0) * 100)}%` }} />
+            ) : null}
+          </span>
+          <span className="cycle-map-work-number">{tile.n}</span>
+        </span>
+        {copy ? <CopyLabel tile={tile} /> : null}
+        {badge !== null ? <span className="cycle-map-work-badge">{badge}</span> : null}
+      </span>
+    );
+  }
   return (
     <TugCallsign
       form="compact"
@@ -1937,6 +1991,7 @@ export function CycleMapTileFace({
         className="cycle-map-tile"
         data-slot="cycle-map-tile-face"
         data-standalone=""
+        data-kind={tile.kind}
         data-state={tile.state}
         data-chosen={chosen || undefined}
         style={{ width: m.tileW, height: m.tileH }}

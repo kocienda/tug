@@ -155,6 +155,9 @@ struct RecordRequest<'a> {
 struct RecordPayload {
     brief: BriefOutcome,
     placed: Option<Placed>,
+    /// The spike the brief makes, when its Exit is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spike: Option<String>,
 }
 
 /// Record the brief, then, when it came from a sketch or a brief, put it on
@@ -194,12 +197,15 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
     if let Some(placed) = &placed {
         crate::cycle::add_record_waits(paths, &repo, placed, &records)?;
     }
+    // A question put on no cycle yet is recorded all the same.
+    let spike = tugarc_core::spike_brief::record(paths, &repo, &outcome.id, &by)?.map(|s| s.id);
     if json {
         print_ok(
             "brief record",
             RecordPayload {
                 brief: outcome,
                 placed,
+                spike,
             },
         );
     } else {
@@ -481,7 +487,7 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
         .into_iter()
         .filter(|c| c.project_dir == found.project_dir)
     {
-        for e in c.entries.iter().filter(|e| e.brief_id == found.id) {
+        for e in c.entries.iter().filter(|e| e.of_brief(&found.id)) {
             placements.push(Placement {
                 cycle: c.id.clone(),
                 n: Some(e.n),

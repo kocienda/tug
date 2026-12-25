@@ -6,19 +6,23 @@
 //! - `brief:<id>`: the brief's work has landed, which is the brief reading
 //!   done ([`crate::brief::standing`]): settled done or replaced, or done by
 //!   its entries.
-//! - `<cycle>/<n>`: entry `n` of another cycle has landed, its arc joined or
-//!   its spike closed.
+//! - `<cycle>/<n>`: entry `n` of another cycle meets a wait, by the same rule
+//!   as a numbered wait inside a cycle ([`crate::work_state::wait_met`]).
 //! - `sketch:<id>`: the work the sketch became has landed: some entry that
-//!   came from it is joined and none is still unsettled.
+//!   came from it meets a wait and none is still unsettled.
+//!
+//! A brief that a spike was written up in is met as that spike is, since no
+//! arc will ever land it.
 //!
 //! Each is met when that record's work has landed, and an entry is ready
 //! only when every wait it has, numbered or named, is met. The facts are the
 //! records' own, read on every view and never stored on the waiting entry.
-//! What reads "landed" never depends on waits (a joined arc and a closed
-//! spike are what they are whatever they waited on), so reading another
-//! cycle's landings to settle this one's waits never loops.
+//! What reads "landed" never depends on waits: a joined arc and an answered
+//! spike are what they are whatever they waited on. The one reading that
+//! follows a wait onward is of a spike that informs, whose own waits stand in
+//! for it, and a loop of those is met by nothing.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::Path;
 
@@ -29,7 +33,8 @@ use crate::brief::Outcome;
 use crate::cycle::{CycleRecord, EntryState, Outside, cycles, entry_states_with, find_cycle};
 use crate::error::ArcError;
 use crate::record_store::valid_id;
-use crate::spike::SpikeReader;
+use crate::spike_record::{Effect, spike_on_brief};
+use crate::work_state::{WorkRecord, WorkRecords, wait_met, work_records};
 
 /// A record an entry waits on, outside its own cycle's entry numbers.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -163,6 +168,37 @@ pub fn resolve(paths: &Paths, repo: &Path, own: &str, text: &str) -> Result<Wait
     }
 }
 
+/// Whether `wait` names a spike or a checklist and no arc: such an entry, the
+/// brief a spike was written up in, or a sketch that only such entries came
+/// from. A list of arcs has no say over one, nor over a wait on it.
+pub(crate) fn names_work(paths: &Paths, repo: &Path, wait: &Wait) -> bool {
+    match wait {
+        Wait::Entry(id, n) => find_cycle(paths, id)
+            .first()
+            .and_then(|(_, r)| r.entry(*n))
+            .is_some_and(|e| e.work.is_some()),
+        Wait::Brief(id) => crate::brief::find_brief(paths, id)
+            .first()
+            .is_some_and(|(_, b)| {
+                spike_on_brief(paths, Path::new(&b.project_dir), &b.id).is_some()
+            }),
+        Wait::Sketch(id) => {
+            let mut any = false;
+            for c in cycles(paths, repo) {
+                for s in c.sketches.iter().filter(|s| s.id == *id) {
+                    for e in c.entries.iter().filter(|e| e.from.contains(&s.letter)) {
+                        if e.work.is_none() {
+                            return false;
+                        }
+                        any = true;
+                    }
+                }
+            }
+            any
+        }
+    }
+}
+
 /// Add `names` to the waits of entry `n` of cycle `id`: numbers to its
 /// entry waits, records to the ones outside. Every name is resolved before
 /// anything is written, and a name already there is not added twice.
@@ -248,15 +284,16 @@ impl<'a> CycleViews<'a> {
     }
 }
 
-/// One checkout's reading of what lies outside each of its cycles: its spike
-/// reader, and every landing the waits it holds can name. Built once and
-/// asked of each cycle, as the views and the feeds do.
+/// One checkout's reading of what lies outside each of its cycles: every
+/// landing the waits it holds can name. Built once and asked of each cycle,
+/// as the views and the feeds do.
 pub struct OutsideReader<'a> {
     paths: &'a Paths,
-    spikes: SpikeReader,
     /// This checkout's cycles, each with its entries' states read without
     /// outside waits, which is all a landing needs.
     landed: Vec<(CycleRecord, Vec<(u32, EntryState)>)>,
+    /// The spikes and checklists on each of them, in the same order.
+    work: Vec<WorkRecords>,
 }
 
 impl<'a> OutsideReader<'a> {
@@ -266,22 +303,17 @@ impl<'a> OutsideReader<'a> {
 
     /// [`Self::for_checkout`] over the checkout's arc log already split.
     fn with_log(paths: &'a Paths, repo: &Path, log: &crate::log::ArcLogIndex) -> Self {
-        let spikes = SpikeReader::for_checkout(paths, repo);
-        let landed = cycles(paths, repo)
+        let (landed, work) = cycles(paths, repo)
             .into_iter()
             .map(|c| {
-                let outside = Outside {
-                    spikes: spikes.entries(&c),
-                    met: BTreeSet::new(),
-                };
-                let states = entry_states_with(log, &c, &outside);
-                (c, states)
+                let (states, work) = landings(paths, log, &c);
+                ((c, states), work)
             })
-            .collect();
+            .unzip();
         OutsideReader {
             paths,
-            spikes,
             landed,
+            work,
         }
     }
 
@@ -291,8 +323,9 @@ impl<'a> OutsideReader<'a> {
         &self.landed
     }
 
-    /// What lies outside `record`: its spike entries, and which of the
-    /// records its entries wait on have landed.
+    /// What lies outside `record`: the records of its spikes and checklists
+    /// as they stand now, and which of the waits that leave the cycle are
+    /// met.
     pub fn outside(&self, record: &CycleRecord) -> Outside {
         let met = record
             .entries
@@ -302,28 +335,60 @@ impl<'a> OutsideReader<'a> {
             .cloned()
             .collect();
         Outside {
-            spikes: self.spikes.entries(record),
+            work: work_records(self.paths, record),
             met,
         }
     }
 
-    /// Whether the work `wait` names has landed.
+    /// Whether `wait` is met: the work it names has landed, or holds nothing
+    /// back.
     pub fn met(&self, wait: &Wait) -> bool {
+        self.met_in(wait, &mut Vec::new())
+    }
+
+    /// [`Self::met`], on the way through the waits in `path`: one that leads
+    /// back to itself is met by nothing.
+    fn met_in(&self, wait: &Wait, path: &mut Vec<Wait>) -> bool {
+        if path.contains(wait) {
+            return false;
+        }
+        path.push(wait.clone());
+        let met = self.met_now(wait, path);
+        path.pop();
+        met
+    }
+
+    fn met_now(&self, wait: &Wait, path: &mut Vec<Wait>) -> bool {
         match wait {
-            Wait::Entry(cycle, n) => self
-                .states_of(cycle)
-                .is_some_and(|s| s.get(n) == Some(&EntryState::Joined)),
+            Wait::Entry(id, n) => {
+                let at = self.landed.iter().position(|(c, _)| c.id == *id);
+                let mut on = |w: &Wait| self.met_in(w, path);
+                if let Some(at) = at {
+                    let (record, states) = &self.landed[at];
+                    return wait_met(record, states, &self.work[at], *n, &mut on);
+                }
+                self.elsewhere(id)
+                    .is_some_and(|(r, states, work)| wait_met(&r, &states, &work, *n, &mut on))
+            }
             Wait::Brief(id) => {
                 let Some((_, brief)) = crate::brief::find_brief(self.paths, id).into_iter().next()
                 else {
                     return false;
                 };
-                let standing = crate::brief::standing(&brief, &self.landed);
+                if let Some(spike) =
+                    spike_on_brief(self.paths, Path::new(&brief.project_dir), &brief.id)
+                {
+                    return match self.entry_of_spike(&spike.id) {
+                        Some(entry) => self.met_in(&entry, path),
+                        None => !spike.open() || spike.effect == Effect::Informs,
+                    };
+                }
+                let standing = crate::brief::standing(&brief, &self.landed, &[]);
                 matches!(standing.outcome, Outcome::Done | Outcome::Replaced)
             }
             Wait::Sketch(id) => {
                 let mut any = false;
-                for (c, states) in &self.landed {
+                for ((c, states), work) in self.landed.iter().zip(&self.work) {
                     let letters: Vec<&str> = c
                         .sketches
                         .iter()
@@ -334,10 +399,12 @@ impl<'a> OutsideReader<'a> {
                         if !e.from.iter().any(|l| letters.contains(&l.as_str())) {
                             continue;
                         }
-                        if !state.is_settled() {
+                        let mut on = |w: &Wait| self.met_in(w, path);
+                        if wait_met(c, states, work, e.n, &mut on) {
+                            any = true;
+                        } else if !state.is_settled() {
                             return false;
                         }
-                        any |= *state == EntryState::Joined;
                     }
                 }
                 any
@@ -345,25 +412,44 @@ impl<'a> OutsideReader<'a> {
         }
     }
 
-    /// The landings of cycle `id`: this checkout's from the reading in hand,
-    /// another checkout's read from its own log and spikes.
-    fn states_of(&self, id: &str) -> Option<BTreeMap<u32, EntryState>> {
-        if let Some((_, states)) = self.landed.iter().find(|(c, _)| c.id == id) {
-            return Some(states.iter().copied().collect());
-        }
+    /// The entry of this checkout's cycles that is spike `id`.
+    fn entry_of_spike(&self, id: &str) -> Option<Wait> {
+        self.landed
+            .iter()
+            .zip(&self.work)
+            .find_map(|((c, _), work)| {
+                let is = |w: &WorkRecord| matches!(w, WorkRecord::Spike(s) if s.id == id);
+                let (n, _) = work.iter().find(|(_, w)| is(w))?;
+                Some(Wait::Entry(c.id.clone(), *n))
+            })
+    }
+
+    /// Cycle `id` of another checkout, with its landings read from that
+    /// checkout's own log and records.
+    fn elsewhere(&self, id: &str) -> Option<(CycleRecord, States, WorkRecords)> {
         let (_, record) = find_cycle(self.paths, id).into_iter().next()?;
         let repo = Path::new(&record.project_dir);
         let log = crate::log::ArcLogIndex::read(self.paths, repo);
-        let outside = Outside {
-            spikes: SpikeReader::for_checkout(self.paths, repo).entries(&record),
-            met: BTreeSet::new(),
-        };
-        Some(
-            entry_states_with(&log, &record, &outside)
-                .into_iter()
-                .collect(),
-        )
+        let (states, work) = landings(self.paths, &log, &record);
+        Some((record, states, work))
     }
+}
+
+/// Every entry's state, in entry order.
+type States = Vec<(u32, EntryState)>;
+
+/// The states of `record`'s entries with no outside wait read, and the
+/// records of the spikes and checklists among them.
+fn landings(
+    paths: &Paths,
+    log: &crate::log::ArcLogIndex,
+    record: &CycleRecord,
+) -> (States, WorkRecords) {
+    let outside = Outside {
+        work: work_records(paths, record),
+        met: BTreeSet::new(),
+    };
+    (entry_states_with(log, record, &outside), outside.work)
 }
 
 #[cfg(test)]

@@ -40,6 +40,7 @@ use crate::ops::{first_heading, main_repo_root};
 use crate::record_lock::{LockMode, hold};
 use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
 use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
+use crate::spike_record::SpikeRecord;
 #[cfg(test)]
 use crate::work_log::Privacy;
 use crate::work_log::{self, By, WorkKind, WorkObject};
@@ -283,6 +284,23 @@ pub fn read_exit(text: &str) -> ExitReading {
         several: several && kind != ExitKind::Briefs,
         phrase: phrase.to_string(),
         opening: first.to_string(),
+    }
+}
+
+/// The Exit of `record`, a brief of the checkout at `repo`. A record made
+/// before Exits were read, or before their opening line was kept, has it read
+/// from the file.
+pub fn exit_in(repo: &Path, record: &BriefRecord) -> ExitReading {
+    match &record.exit {
+        Some(exit) if !exit.opening.is_empty() || exit.phrase.is_empty() => exit.clone(),
+        kept => match (
+            fs::read_to_string(main_repo_root(repo).join(&record.path)),
+            kept,
+        ) {
+            (Ok(text), _) => read_exit(&text),
+            (Err(_), Some(exit)) => exit.clone(),
+            (Err(_), None) => read_exit(""),
+        },
     }
 }
 
@@ -788,6 +806,15 @@ pub fn settle(
 ) -> Result<BriefRecord, ArcError> {
     let record = one_record(paths, id)?;
     let project = PathBuf::from(&record.project_dir);
+    // The brief of a spike stands as the spike does, so one place says it.
+    if outcome != Outcome::Open {
+        if let Some(spike) = crate::spike_record::spike_on_brief(paths, &project, &record.id) {
+            return Err(ArcError::Refused(format!(
+                "brief {} is what spike {} was written up in, and stands as it does: answer it with `tugtool spike choose {}`, or give it up with `tugtool spike drop {}`",
+                record.path, spike.id, spike.id, spike.id
+            )));
+        }
+    }
     let replaced_by = match (outcome, replaced_by.map(str::trim)) {
         (Outcome::Replaced, Some(by)) if !by.is_empty() => {
             Some(replacement(paths, &project, &record.id, by)?)
@@ -884,14 +911,16 @@ pub struct Standing {
 /// is open until the new run lands; any other brief reads open.
 ///
 /// `cycles` are the checkout's cycles, each beside its entries' states as
-/// [`crate::cycle::entry_states_with`] reads them, spikes included, so a
-/// brief whose spike closed reads done as one whose arc joined does.
+/// [`crate::cycle::entry_states_with`] reads them, and `spikes` are its
+/// spikes. A brief one of them was written up in stands as that spike does:
+/// done when it is answered, wontfix when it was given up.
 pub fn standing(
     record: &BriefRecord,
     cycles: &[(
         crate::cycle::CycleRecord,
         Vec<(u32, crate::cycle::EntryState)>,
     )],
+    spikes: &[SpikeRecord],
 ) -> Standing {
     if let Some(s) = &record.settled {
         return Standing {
@@ -918,7 +947,15 @@ pub fn standing(
             unsettled |= !state.is_settled();
         }
     }
-    let done = joined && !unsettled;
+    let spike = crate::spike_record::on_brief(spikes, &record.id);
+    if spike.is_some_and(|s| s.dropped.is_some()) && !unsettled {
+        return Standing {
+            outcome: Outcome::Wontfix,
+            derived: true,
+        };
+    }
+    let landed = spike.map_or(joined, SpikeRecord::answered);
+    let done = landed && !unsettled;
     Standing {
         outcome: if done { Outcome::Done } else { Outcome::Open },
         derived: done,
@@ -929,9 +966,10 @@ pub fn standing(
 /// of the checkout's cycles and arc log for all of them.
 pub fn standings(paths: &Paths, repo: &Path, records: &[BriefRecord]) -> Vec<Standing> {
     let reader = crate::waits::OutsideReader::for_checkout(paths, repo);
+    let spikes = crate::spike_record::spikes(paths, repo);
     records
         .iter()
-        .map(|r| standing(r, reader.landed()))
+        .map(|r| standing(r, reader.landed(), &spikes))
         .collect()
 }
 
@@ -1127,6 +1165,13 @@ fn add_versions(record: &mut BriefRecord, versions: &[BriefVersion]) -> bool {
 /// the record it went into.
 pub fn find_brief(paths: &Paths, id: &str) -> Vec<(PathBuf, BriefRecord)> {
     record_store::find_in_projects(paths, "briefs", id, read_following)
+}
+
+/// Brief `id` when this checkout's store holds it, following a merge.
+pub fn brief_here(paths: &Paths, repo: &Path, id: &str) -> Option<BriefRecord> {
+    valid_id(id)
+        .then(|| read_following(&brief_root(paths, repo).join(id)))
+        .flatten()
 }
 
 /// Every project's brief ids, listed once, for a reader that will find many
@@ -1613,14 +1658,25 @@ pub fn rename(
     })
 }
 
-/// Relink every entry and cycle sketch of `repo`'s cycles that links brief
-/// `stray` to `kept`, each cycle under its own lock, none moved.
+/// Relink every entry and cycle sketch of `repo`'s cycles, and every spike,
+/// that links brief `stray` to `kept`, each record under its own lock, none
+/// moved.
 fn relink_cycles(
     paths: &Paths,
     repo: &Path,
     stray: &str,
     kept: &BriefRecord,
 ) -> Result<Vec<Relinked>, ArcError> {
+    for spike in crate::spike_record::spikes(paths, repo) {
+        if spike.brief_id.as_deref() == Some(stray) {
+            crate::spike_record::change_spike(paths, &spike.id, |s, _| {
+                let (id, path) = (Some(kept.id.clone()), Some(kept.path.clone()));
+                let changed = s.brief_id != id || s.brief != path;
+                (s.brief_id, s.brief) = (id, path);
+                Ok(changed)
+            })?;
+        }
+    }
     let mut relinked = Vec::new();
     for found in crate::cycle::cycles(paths, repo) {
         let stale_entry = |e: &crate::cycle::CycleEntry| {

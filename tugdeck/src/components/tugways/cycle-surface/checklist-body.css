@@ -1,0 +1,79 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .checklist-body on the shade and the sidebar card (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content       | .checklist-body on the full-size card (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | a settled item's .checklist-body-text (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | the same on the full-size card (color) |
+ */
+
+/* checklist-body.css — an opened checklist. Its quiet words and its refusals
+   are the surface's (`cycle-surface.css`).
+
+   Laws: [L06] an item's state is `data-state`; [L16] pairings declared; [L19]
+   component authoring guide; [L20] the checkbox, the field, the segments and
+   the buttons keep their own tokens. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.checklist-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  min-inline-size: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+}
+
+.checklist-body-name {
+  font-size: var(--tug-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.checklist-body-item {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  /* As tall as its buttons, so a row keeps its height when they change. */
+  min-block-size: 24px;
+}
+
+.checklist-body-box {
+  display: inline-flex;
+  flex: none;
+}
+
+.checklist-body-words {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.checklist-body-item:not([data-state="open"]) .checklist-body-text {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.checklist-body-item[data-state="dropped"] .checklist-body-text {
+  text-decoration: line-through;
+}
+
+.checklist-body-add {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+.checklist-body-order {
+  display: flex;
+}
