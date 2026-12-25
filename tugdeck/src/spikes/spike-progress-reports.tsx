@@ -25,21 +25,31 @@
  *
  * One slider and one outcome drive every specimen, and each stands beside
  * today's drawing of the same run, made by the product's own components.
+ *
+ * The second question is what a figure does when its call ends. Today a
+ * running block shows things it will not keep, and gives their height back,
+ * some of it in a 180 ms tween, so the reader watches the transcript fold
+ * itself. "Settling" plays one short turn both ways and measures it, under
+ * the rules in `RULES`.
  */
 
 import "./spike.css";
 import "./spike-progress-reports.css";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
 import { BlockNoticeBand } from "@/components/tugways/blocks/block-notice";
-import { ReportPanels } from "@/components/tugways/cards/blocks/report-panel";
+import { BlockHeightCrossing } from "@/components/tugways/cards/blocks/block-height-crossing";
+import { ReportPanels, ReportStrips } from "@/components/tugways/cards/blocks/report-panel";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorState,
   type TugProgressIndicatorTone,
 } from "@/components/tugways/tug-progress-indicator";
 import { TugLabel } from "@/components/tugways/tug-label";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugSlider } from "@/components/tugways/tug-slider";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
@@ -476,7 +486,7 @@ const SPECIMENS: readonly Specimen[] = [
     figure: (p, outcome) => ({
       name: "crawl",
       outcome,
-      count: `${n(Math.floor(p * 900))} pages so far`,
+      count: `${n(Math.floor(p * 900))} pages${outcome === "running" ? " so far" : ""}`,
       fraction: null,
       failed: outcome === "failed" ? 1 : 0,
       now: endWords(outcome, "docs/layout/painter", "docs/layout/painter: 404"),
@@ -566,8 +576,8 @@ function TrackFigure({ figure }: { figure: Figure }): React.ReactElement {
           ))}
         </div>
       )}
-      {/* A nested run in hand has already said it, beside each track. */}
-      {(figure.levels === undefined || figure.outcome !== "running") && <div className="sp-pr-now">{figure.now}</div>}
+      {/* Always here, so the figure that ends is as tall as the one that ran. */}
+      <div className="sp-pr-now">{figure.now}</div>
     </div>
   );
 }
@@ -615,6 +625,258 @@ const TREATMENTS: Record<Treatment, React.ComponentType<{ figure: Figure }>> = {
   line: LineFigure,
   dial: DialFigure,
 };
+
+// ---------------------------------------------------------------------------
+// Settling: one short turn, today and under the rules
+// ---------------------------------------------------------------------------
+
+const RULES: readonly { rule: string; so: string }[] = [
+  { rule: "Only your press makes a block shorter.", so: "A call that ends, a report that finishes and a turn that closes never do." },
+  { rule: "A running block shows only what it will keep.", so: "Its figure is the same height running and ended. If something will not be kept, it is not drawn." },
+  { rule: "Raw output waits behind the fold.", so: "Claude's and Codex's blocks alike start folded, and the header counts the lines as they arrive. Open one and it stays open when the call ends." },
+  { rule: "Ending changes colour and words, in place.", so: "The dot turns, the track takes its verdict, and the last line says how it went. A late result is added below." },
+  { rule: "Height animates only to answer a press.", so: "Nothing else in the transcript moves on its own." },
+];
+
+const BEATS = [
+  "The turn begins",
+  "A search runs",
+  "The search ends",
+  "The tests run",
+  "The tests go on",
+  "The tests end",
+  "A crawl runs",
+  "The crawl ends",
+  "The answer",
+] as const;
+const LAST_BEAT = BEATS.length - 1;
+const BEAT_MS = 1300;
+/** A shrink this soon after a press inside the transcript is the press's. */
+const PRESS_MS = 400;
+
+const SEARCH_LINES = FILES.slice(0, 14).map((f, i) => `tests/app-test/${f}:${41 + i * 17}:  await card.settled();`);
+const TEST_LINES = FILES.slice(0, 14).map((f, i) => `✓ ${f} (${3 + (i % 5)} tests) ${(2.1 + (i % 7) * 0.6).toFixed(1)}s`);
+const CRAWL_LINES = Array.from({ length: 14 }, (_, i) => `GET /docs/layout/painter/${i + 1} 200`);
+
+interface Call {
+  id: string;
+  command: string;
+  /** The beat it starts on, and the one it ends on. */
+  from: number;
+  to: number;
+  lines: readonly string[];
+  /** Its report, when it makes one: the specimen, and how far along each beat finds it. */
+  report?: { specimen: string; at: Readonly<Record<number, number>> };
+}
+
+const CALLS: readonly Call[] = [
+  { id: "search", command: "rg -n 'card.settled' tests", from: 1, to: 2, lines: SEARCH_LINES },
+  { id: "tests", command: "just app-test-changed", from: 3, to: 5, lines: TEST_LINES, report: { specimen: "items", at: { 3: 0.2, 4: 0.7 } } },
+  { id: "crawl", command: "bun crawl.ts docs", from: 6, to: 7, lines: CRAWL_LINES, report: { specimen: "open", at: { 6: 0.4 } } },
+];
+
+function reportOf(call: Call, beat: number): { specimen: Specimen; p: number; outcome: Outcome } | null {
+  const specimen = SPECIMENS.find((s) => s.id === call.report?.specimen);
+  if (specimen === undefined || call.report === undefined) return null;
+  const ended = beat >= call.to;
+  return { specimen, p: ended ? 1 : (call.report.at[beat] ?? 0), outcome: ended ? "passed" : "running" };
+}
+
+/** As the product draws it: the live band stands while the call runs, then goes. */
+function TodayCall({ call, beat }: { call: Call; beat: number }): React.ReactElement {
+  const live = beat < call.to;
+  const report = reportOf(call, beat);
+  const strip = call.id === "tests" && !live;
+  const band = live ? (
+    <>
+      {report?.specimen.today(report.p, "running")}
+      <pre className="sp-pr-stream sp-pr-stream-live">{call.lines.slice(0, 12).join("\n")}</pre>
+    </>
+  ) : strip ? (
+    <ReportStrips
+      entry={{
+        toolUseId: null,
+        runs: [
+          {
+            runId: "sp-settled",
+            label: "app-test",
+            unit: "file",
+            done: FILES.length,
+            total: FILES.length,
+            finished: true,
+            units: unitsOf(FILES, cellsOf(FILES.length, FILES.length, "passed")),
+          },
+        ],
+      }}
+    />
+  ) : null;
+  return (
+    <BlockChrome
+      toolName="Bash"
+      command={<code>{call.command}</code>}
+      resultSummary={live ? undefined : { kind: "count", count: call.lines.length, noun: "line" }}
+      status={live ? "streaming" : "ready"}
+      phase={live ? "in_flight" : "success"}
+      liveBand={band !== null ? <BlockHeightCrossing crossKey={live ? "live" : "settled"}>{band}</BlockHeightCrossing> : undefined}
+    >
+      {null}
+    </BlockChrome>
+  );
+}
+
+/** Under the rules: what stands while it runs is what stands after. */
+function RuledCall({ call, beat }: { call: Call; beat: number }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const live = beat < call.to;
+  const report = reportOf(call, beat);
+  const count = live ? Math.min(call.lines.length, 5 + (beat - call.from) * 6) : call.lines.length;
+  return (
+    <BlockChrome
+      toolName="Bash"
+      command={<code>{call.command}</code>}
+      resultSummary={{ kind: "count", count, noun: "line" }}
+      status={live ? "streaming" : "ready"}
+      phase={live ? "in_flight" : "success"}
+      liveBand={
+        report !== null ? (
+          <div className="sp-pr-kept">
+            <TrackFigure figure={report.specimen.figure(report.p, report.outcome)} />
+          </div>
+        ) : undefined
+      }
+      headerActionsTrailing={
+        <TugBlockFoldCue
+          open={open}
+          onOpenChange={setOpen}
+          subtype="icon"
+          size="xs"
+          collapsedLabel="Output"
+          collapsedAriaLabel={`Show the output of ${call.command}`}
+          expandedAriaLabel={`Hide the output of ${call.command}`}
+          stabilizeScroll={false}
+        />
+      }
+    >
+      {open ? <pre className="sp-pr-stream sp-pr-stream-open">{call.lines.slice(0, count).join("\n")}</pre> : null}
+    </BlockChrome>
+  );
+}
+
+/**
+ * A short transcript held at its end, and a reading of the height it gave back
+ * with no press. The reading is painted onto its element, not held in state.
+ */
+function MiniTranscript({ beat, ruled }: { beat: number; ruled: boolean }): React.ReactElement {
+  const column = useRef<HTMLDivElement>(null);
+  const reading = useRef<HTMLSpanElement>(null);
+  const pressedAt = useRef(-Infinity);
+
+  useLayoutEffect(() => {
+    const el = column.current;
+    const out = reading.current;
+    if (el === null || out === null) return;
+    let last = el.getBoundingClientRect().height;
+    let lost = 0;
+    const observer = new ResizeObserver(() => {
+      const h = el.getBoundingClientRect().height;
+      if (h < last && performance.now() - pressedAt.current > PRESS_MS) lost += last - h;
+      last = h;
+      out.dataset.lost = String(Math.round(lost));
+      out.textContent = lost < 1 ? "Gave back nothing" : `Gave back ${n(Math.round(lost))} px on its own`;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const CallBlock = ruled ? RuledCall : TodayCall;
+  return (
+    <div className="sp-pr-side" data-slot="settling-side" data-ruled={ruled ? "true" : "false"}>
+      <div className="sp-pr-settle-head">
+        <TugLabel size="2xs" volume="eyebrow">{ruled ? "With the rules" : "Today"}</TugLabel>
+        <span ref={reading} className="sp-pr-reading" data-slot="settling-reading">Gave back nothing</span>
+      </div>
+      <div className="sp-pr-window">
+        <div
+          ref={column}
+          className="sp-pr-column"
+          onClickCapture={() => {
+            pressedAt.current = performance.now();
+          }}
+        >
+          <p>The card settles in two places, and only one of them waits for the web view. That is the race the report describes.</p>
+          <p>I moved the wait into the shared helper, so every caller gets it. Nothing else reads that flag.</p>
+          <p>Next I'll look for callers I missed, run the tests that cover it, and check the docs for the old name.</p>
+          {CALLS.filter((c) => beat >= c.from).map((c) => (
+            <CallBlock key={c.id} call={c} beat={beat} />
+          ))}
+          {beat >= LAST_BEAT && <p>All 28 files pass, and no page in the docs uses the old name.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Settling(): React.ReactElement {
+  const [beat, setBeat] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  // A new take remounts both transcripts, so each reading starts from nothing.
+  const [take, setTake] = useState(0);
+
+  useEffect(() => {
+    if (!playing) return;
+    if (beat >= LAST_BEAT) {
+      setPlaying(false);
+      return;
+    }
+    const timer = setTimeout(() => setBeat(beat + 1), BEAT_MS);
+    return () => clearTimeout(timer);
+  }, [playing, beat]);
+
+  const restart = (): void => {
+    setTake((t) => t + 1);
+    setBeat(0);
+  };
+
+  return (
+    <section className="sp-section" data-slot="settling-section">
+      <h2 className="sp-section-title">Settling: when a call ends</h2>
+      <ol className="sp-pr-rules">
+        {RULES.map((r) => (
+          <li key={r.rule}>
+            <strong>{r.rule}</strong> {r.so}
+          </li>
+        ))}
+      </ol>
+      <div className="sp-pr-controls">
+        <TugPushButton
+          size="sm"
+          emphasis="filled"
+          role="action"
+          disabled={playing}
+          onClick={() => {
+            if (beat > 0) restart();
+            setPlaying(true);
+          }}
+        >
+          Play the Turn
+        </TugPushButton>
+        <TugPushButton size="sm" emphasis="outlined" disabled={playing || beat >= LAST_BEAT} onClick={() => setBeat(beat + 1)}>
+          Step
+        </TugPushButton>
+        <TugPushButton size="sm" emphasis="outlined" disabled={playing || beat === 0} onClick={restart}>
+          Start Over
+        </TugPushButton>
+        <span className="sp-pr-when" data-slot="settling-beat" data-beat={beat}>{BEATS[beat]}</span>
+      </div>
+      <div className="sp-pr-specimen">
+        <div className="sp-pr-pair">
+          <MiniTranscript key={`today-${take}`} beat={beat} ruled={false} />
+          <MiniTranscript key={`ruled-${take}`} beat={beat} ruled />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // The card
@@ -680,6 +942,8 @@ export function SpikeProgressReports({
           </div>
         </section>
 
+        <Settling />
+
         <section className="sp-section">
           <h2 className="sp-section-title">Every shape, today and as one figure</h2>
           {SPECIMENS.map((s) => (
@@ -724,7 +988,7 @@ export function SpikeProgressReports({
 export const spike: SpikeDef = {
   name: "progress-reports",
   title: "Progress Reports",
-  blurb: "Can every kind of progress a command reports be drawn as one figure?",
+  blurb: "Can every kind of progress be drawn as one figure, one that holds still when its call ends?",
   icon: "ChartNoAxesGantt",
   size: { min: { width: 420, height: 400 }, preferred: { width: 980, height: 820 } },
   component: () => <SpikeProgressReports />,
