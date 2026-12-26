@@ -29,6 +29,9 @@ import { parseGhView, type GhView } from "./gh-view";
 
 export type CheckOutcome = "pending" | "passed" | "failed" | "cancelled" | "skipped" | "neutral";
 
+/** Which service a repo or a request lives on. */
+export type Forge = "github" | "gitlab";
+
 export interface LookoutCheck {
   name: string;
   workflow: string | null;
@@ -40,7 +43,10 @@ export interface LookoutCheck {
 }
 
 export interface LookoutPr {
-  /** `owner/repo`. */
+  forge: Forge;
+  /** The server's hostname. */
+  host: string;
+  /** `owner/repo`; on GitLab, the full `group/subgroup/project` path. */
   repo: string;
   number: number;
   title: string;
@@ -96,6 +102,8 @@ export interface LookoutSession {
 export interface LookoutRepo {
   nameWithOwner: string;
   projects: string[];
+  forge: Forge;
+  host: string;
 }
 
 export interface LookoutSnapshot {
@@ -118,6 +126,8 @@ export interface LookoutSnapshot {
   prsHidden: number;
   /** Why the last read failed, in the words that came back. */
   error: string | null;
+  /** Why a server could not be read, one line each. */
+  notices: string[];
   rateLimit: { cost: number; remaining: number } | null;
   /** The update mode, or null before the first frame says. */
   mode: LookoutMode | null;
@@ -143,8 +153,12 @@ export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   prs: [],
   prsHidden: 0,
   error: null,
+  notices: [],
   rateLimit: null,
 }) as LookoutSnapshot;
+
+/** The service a wire value names; GitHub when it says nothing. */
+const parseForge = (v: unknown): Forge => (v === "gitlab" ? "gitlab" : "github");
 
 type Rec = Record<string, unknown>;
 
@@ -198,6 +212,8 @@ function parsePr(v: unknown): LookoutPr | null {
   const number = num(v.number);
   if (repo === null || number === null) return null;
   return {
+    forge: parseForge(v.forge),
+    host: str(v.host) ?? "github.com",
     repo,
     number,
     title: str(v.title) ?? "",
@@ -249,7 +265,12 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     repos: Array.isArray(payload.repos)
       ? payload.repos
           .filter(isRec)
-          .map((r) => ({ nameWithOwner: str(r.nameWithOwner) ?? "", projects: strs(r.projects) }))
+          .map((r) => ({
+            nameWithOwner: str(r.nameWithOwner) ?? "",
+            projects: strs(r.projects),
+            forge: parseForge(r.forge),
+            host: str(r.host) ?? "github.com",
+          }))
           .filter((r) => r.nameWithOwner.length > 0)
       : [],
     prs: Array.isArray(payload.prs)
@@ -257,6 +278,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
       : [],
     prsHidden: num(payload.prsHidden) ?? 0,
     error: str(payload.error),
+    notices: strs(payload.notices),
     rateLimit: cost !== null && remaining !== null ? { cost, remaining } : null,
     mode: parseMode(payload.mode),
     timer: parseTimer(payload.timer),

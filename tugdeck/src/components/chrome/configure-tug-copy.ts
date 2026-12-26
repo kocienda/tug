@@ -10,6 +10,7 @@ import type { AuthAccount } from "@/lib/auth-store";
 import { CLAUDE_CODE_FLOOR_VERSION } from "@/lib/claude-code-versions";
 import type { FolderKind, FolderReading } from "@/lib/folder-store";
 import type { GhSetupSnapshot } from "@/lib/gh-setup-store";
+import type { GlabSetupSnapshot } from "@/lib/glab-setup-store";
 import { compareDottedVersions, type OpenaiAccount, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
@@ -1130,11 +1131,11 @@ export function chatgptLogoutConfirmMessage(snapshot: OpenaiAuthSnapshot): strin
 }
 
 // ---------------------------------------------------------------------------
-// GitHub, for Lookout — the rows behind the fold
+// GitHub and GitLab, for Lookout — the rows behind the fold
 // ---------------------------------------------------------------------------
 
 /** The fold's heading, which says who the rows are for. */
-export const GITHUB_FOLD_LABEL = "GitHub, for Lookout";
+export const GITHUB_FOLD_LABEL = "GitHub and GitLab, for Lookout";
 
 /** One GitHub row's copy: the row's state, words, and what it offers. */
 export interface GhRowCopy {
@@ -1203,6 +1204,56 @@ export function ghLoginRowCopy({ gh, checking }: GhSetupSnapshot): GhRowCopy {
             status: "error",
             label: "Couldn’t check your GitHub login",
             detail: gh?.detail ?? undefined,
+            recheck: true,
+          };
+  }
+}
+
+/** The `glab` install row, as {@link ghInstallRowCopy} is GitHub's. */
+export function glabInstallRowCopy({ glab, version, checking }: GlabSetupSnapshot): GhRowCopy {
+  const label = "Install the GitLab CLI";
+  if (glab === null) {
+    return checking
+      ? { status: "busy", label, detail: "Looking for glab…" }
+      : { status: "active", label, recheck: true };
+  }
+  if (glab.state !== "missing") {
+    return {
+      status: "done",
+      label: "GitLab CLI installed",
+      detail: version !== null ? `Version ${version}` : undefined,
+    };
+  }
+  if (glab.offer !== null) {
+    return { status: "active", label, detail: "Run in a terminal:", command: glab.offer };
+  }
+  return glab.download !== null
+    ? { status: "active", label, detail: "From GitLab", download: glab.download }
+    : { status: "active", label, recheck: true };
+}
+
+/** The `glab` login row, done when any GitLab server is signed in. */
+export function glabLoginRowCopy({ glab, checking }: GlabSetupSnapshot): GhRowCopy {
+  const label = "Log in to GitLab";
+  switch (glab?.state) {
+    case undefined:
+    case "missing":
+      return { status: "pending", label };
+    case "signedIn":
+      return { status: "done", label: "Logged in to GitLab", detail: glab?.account ?? undefined };
+    case "signedOut":
+      return {
+        status: "active",
+        label,
+        ...(glab?.offer ? { detail: "Run in a terminal:", command: glab.offer } : { recheck: true }),
+      };
+    case "unknown":
+      return checking
+        ? { status: "busy", label, detail: "Checking your login…" }
+        : {
+            status: "error",
+            label: "Couldn’t check your GitLab login",
+            detail: glab?.detail ?? undefined,
             recheck: true,
           };
   }

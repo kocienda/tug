@@ -2887,6 +2887,7 @@ impl AgentSupervisor {
             | A::OpenaiChooseAccount
             | A::CheckCodexVersion
             | A::CheckGh
+            | A::CheckGlab
             | A::SharedAgentClassify => ControlOutcome::PassThrough,
         }
     }

@@ -129,6 +129,7 @@ import {
   applyOpenaiModelsPayload,
 } from "./lib/openai-auth-store";
 import { applyGhResultPayload } from "./lib/gh-setup-store";
+import { applyGlabResultPayload } from "./lib/glab-setup-store";
 import { getConnection } from "./lib/connection-singleton";
 import {
   applyHostToolsResultPayload,
@@ -2090,6 +2091,11 @@ export function registerSetupActions(): void {
   // and signed in, and the command that fixes it when not.
   registerAction("gh_result", (payload) => {
     applyGhResultPayload(payload);
+  });
+
+  // glab_result: the same for GitLab's `glab`, answering `check_glab`.
+  registerAction("glab_result", (payload) => {
+    applyGlabResultPayload(payload);
   });
 
   // claude_logout_result: outcome of `claude_logout` (the re-probe arrives

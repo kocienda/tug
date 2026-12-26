@@ -18,6 +18,12 @@ import {
   checksTally,
   emptyState,
   failedChecks,
+  filterByForge,
+  filteredEmpty,
+  prRef,
+  prTitle,
+  shortRepo,
+  showsForgeFilter,
   ghStop,
   hiddenPrsLine,
   canHand,
@@ -41,6 +47,8 @@ function check(name: string, outcome: LookoutCheck["outcome"]): LookoutCheck {
 
 function pr(repo: string, number: number, over: Partial<LookoutPr> = {}): LookoutPr {
   return {
+    forge: "github",
+    host: "github.com",
     repo,
     number,
     title: `PR ${number}`,
@@ -293,11 +301,11 @@ describe("emptyState", () => {
   test("no GitHub repo among the open projects, and no open PRs, say different things", () => {
     expect(emptyState(snap({ gh: SIGNED_IN, readAtMs: 1 }))).toEqual({
       kind: "noRepos",
-      title: "No open project has a GitHub origin",
+      title: "No open project has a GitHub or GitLab origin",
       where: null,
     });
     expect(
-      emptyState(snap({ gh: SIGNED_IN, readAtMs: 1, repos: [{ nameWithOwner: "a/one", projects: ["/p"] }] })),
+      emptyState(snap({ gh: SIGNED_IN, readAtMs: 1, repos: [{ nameWithOwner: "a/one", projects: ["/p"], forge: "github" as const, host: "github.com" }] })),
     ).toEqual({ kind: "noPrs", title: "No open pull requests", where: "in a/one" });
   });
 
@@ -372,5 +380,98 @@ describe("hand to session", () => {
     expect(handRoute({ ...hand, sessionId: null, lineId: null, projectDir: null }, none, none)).toEqual({
       kind: "nowhere",
     });
+  });
+});
+
+describe("a company GitHub server", () => {
+  const repo = { nameWithOwner: "a/one", projects: ["/p"], forge: "github" as const, host: "github.acme.test" };
+  const mine = pr("a/one", 1, {
+    host: "github.acme.test",
+    url: "https://github.acme.test/a/one/pull/1",
+  });
+
+  test("its rows are told apart from github.com's by the host", () => {
+    const rows = buildLookoutRows([pr("a/one", 1), mine]);
+    expect(rows.map((r) => r.id)).toEqual(["pr:a/one#1", "pr:github.acme.test/a/one#1"]);
+  });
+
+  test("it polls, and a gh that is not signed in to github.com never stops the card", () => {
+    const snapshot = snap({ gh: MISSING, mode: "automatic", readAtMs: 1, repos: [repo], prs: [mine] });
+    expect(ghStop(snapshot)).toBeNull();
+    expect(troubleStrips(snapshot)).toEqual([]);
+    expect(statusLine(snapshot).word).toBe("Every 30 s");
+    expect(statusLine(snapshot).title).toStartWith("Automatic: GitHub Enterprise sends no live events");
+  });
+
+  test("a failed check is handed over with the host in the command", () => {
+    expect(handPrompt(mine, check("unit", "failed"))).toContain("--repo github.acme.test/a/one");
+  });
+});
+
+describe("GitHub and GitLab together", () => {
+  const github = { nameWithOwner: "a/one", projects: ["/p"], forge: "github" as const, host: "github.com" };
+  const gitlab = { nameWithOwner: "g/sub/two", projects: ["/q"], forge: "gitlab" as const, host: "git.acme.test" };
+  const mr = pr("g/sub/two", 4, {
+    forge: "gitlab",
+    host: "git.acme.test",
+    title: "Throttle",
+    url: "https://git.acme.test/g/sub/two/-/merge_requests/4",
+  });
+  const both = snap({ gh: SIGNED_IN, readAtMs: 1, repos: [github, gitlab], prs: [pr("a/one", 1), mr] });
+
+  test("a merge request is written the way GitLab writes it", () => {
+    expect(prRef(mr)).toBe("g/sub/two!4");
+    expect(prRef(pr("a/one", 1))).toBe("a/one#1");
+  });
+
+  test("the filter is offered only with both services, and narrows the list", () => {
+    expect(showsForgeFilter(both)).toBe(true);
+    expect(filterByForge(both, "gitlab")).toEqual([mr]);
+    expect(filterByForge(both, "all")).toHaveLength(2);
+    const alone = snap({ repos: [gitlab], prs: [mr] });
+    expect(showsForgeFilter(alone)).toBe(false);
+    expect(filterByForge(alone, "github")).toEqual([mr]);
+  });
+
+  test("a filter that leaves nothing says which service is empty", () => {
+    const none = snap({ repos: [github, gitlab], prs: [mr] });
+    expect(filteredEmpty(none, "github")?.title).toBe("No open pull requests on GitHub");
+    expect(filteredEmpty(none, "all")).toBeNull();
+  });
+
+  test("a missing gh is a strip, not a stop, when GitLab is in use", () => {
+    const snapshot = snap({ gh: MISSING, readAtMs: 1, repos: [github, gitlab], prs: [mr] });
+    expect(ghStop(snapshot)).toBeNull();
+    expect(troubleStrips(snapshot)[0]?.text).toStartWith("GitHub: Install the GitHub CLI.");
+    expect(troubleStrips(snap({ gh: MISSING, repos: [gitlab], prs: [mr] }))).toEqual([]);
+  });
+
+  test("GitLab alone polls, and a host that cannot be read says why", () => {
+    const alone = snap({ mode: "automatic", repos: [gitlab], notices: ["glab is not signed in"] });
+    expect(statusLine(alone).word).toBe("Every 30 s");
+    expect(troubleStrips(alone).map((s) => s.text)).toEqual(["glab is not signed in"]);
+    expect(emptyState(alone)).toBeNull();
+  });
+
+  test("a failed job is handed over with the command that reads it on GitLab", () => {
+    expect(handPrompt(mr, check("unit", "failed"))).toBe(
+      'The job "unit" failed on g/sub/two!4, "Throttle" (https://git.acme.test/g/sub/two/-/merge_requests/4). ' +
+        "Read its log with: glab ci trace 1 -R https://git.acme.test/g/sub/two",
+    );
+  });
+});
+
+describe("a tile's words", () => {
+  test("a deep group path keeps only the project", () => {
+    expect(shortRepo("org/area/common/tools")).toBe("…/tools");
+    expect(shortRepo("owner/repo")).toBe("owner/repo");
+    expect(shortRepo("group/sub")).toBe("group/sub");
+  });
+
+  test("a GitLab draft drops the prefix its badge repeats", () => {
+    const draft = pr("g/two", 1, { forge: "gitlab", isDraft: true, title: "Draft: Add setup" });
+    expect(prTitle(draft)).toBe("Add setup");
+    expect(prTitle({ ...draft, isDraft: false })).toBe("Draft: Add setup");
+    expect(prTitle({ ...draft, forge: "github" })).toBe("Draft: Add setup");
   });
 });

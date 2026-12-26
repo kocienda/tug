@@ -62,7 +62,8 @@
  * re-presenting them would be rows the user cannot act on. A genuine first
  * run still gets the whole checklist.
  *
- * After every other row a fold headed "GitHub, for Lookout" holds two more,
+ * After every other row a fold headed "GitHub and GitLab, for Lookout" holds
+ * `gh`'s and `glab`'s install and login rows. For `gh`,
  * from `gh-setup-rows.tsx`. It is closed on every visit and nothing waits on
  * it. `gh` is asked about when the wizard opens and on Recheck, never on a
  * timer; GitHub is asked `gh`'s newest version only while the fold is open and
@@ -188,7 +189,8 @@ import {
   ClaudeDownloadDetail,
 } from "./claude-download-progress";
 import { useCodexSetupRows } from "./codex-setup-rows";
-import { useGhSetupRows } from "./gh-setup-rows";
+import { useGhSetupRows, useGlabSetupRows } from "./gh-setup-rows";
+import { glabSetupStore } from "@/lib/glab-setup-store";
 import { useProjectDirRow } from "./project-dir-row";
 import { SetupInfo } from "./setup-info";
 import "./configure-tug.css";
@@ -594,7 +596,9 @@ export function ConfigureTug(): ReactElement {
   // back under it, since the answer it was waiting on went with the wire.
   const online = transport === "online";
   useEffect(() => {
-    if (open && online) ghSetupStore.requestCheck(getConnection(), false);
+    if (!open || !online) return;
+    ghSetupStore.requestCheck(getConnection(), false);
+    glabSetupStore.requestCheck(getConnection());
   }, [open, online]);
   // With the fold open and no command to show, GitHub is asked for the version
   // the command needs. The answer, whichever it is, settles the want.
@@ -1008,7 +1012,10 @@ export function ConfigureTug(): ReactElement {
   // The optional OpenAI Codex rows ([B14]) — see the module doc.
   const codexSteps: Step[] = useCodexSetupRows().map((row) => ({ ...row, optional: true }));
 
-  const githubSteps: Step[] = useGhSetupRows().map((row) => ({ ...row, optional: true }));
+  const githubSteps: Step[] = [...useGhSetupRows(), ...useGlabSetupRows()].map((row) => ({
+    ...row,
+    optional: true,
+  }));
 
   const openStep: Step = !effectiveLoggedIn
     ? // Pending (logged-out) preview: with cards already open — the

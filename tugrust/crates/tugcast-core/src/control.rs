@@ -190,6 +190,8 @@ control_actions! {
 
     // `dispatch_action`: GitHub's `gh`, for the setup wizard.
     CheckGh => "check_gh",
+    // And GitLab's `glab`, for the same rows.
+    CheckGlab => "check_glab",
     SharedAgentClassify => "shared_agent_classify",
 }
 

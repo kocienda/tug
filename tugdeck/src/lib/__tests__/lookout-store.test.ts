@@ -23,7 +23,7 @@ const WIRE = {
   readAtMs: 1766180000000,
   prsReadAtMs: 1766170000000,
   gh: { state: "signedIn", path: "/opt/homebrew/bin/gh", account: "octo", offer: null },
-  repos: [{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }],
+  repos: [{ nameWithOwner: "octo/tug", projects: ["/u/tug"], forge: "github", host: "github.com" }],
   prs: [
     {
       repo: "octo/tug",
@@ -76,7 +76,7 @@ describe("parseLookoutFrame", () => {
     expect(snap.prsReadAtMs).toBe(1766170000000);
     expect(snap.gh?.state).toBe("signedIn");
     expect(snap.gh?.account).toBe("octo");
-    expect(snap.repos).toEqual([{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }]);
+    expect(snap.repos).toEqual([{ nameWithOwner: "octo/tug", projects: ["/u/tug"], forge: "github", host: "github.com" }]);
     expect(snap.prs).toHaveLength(1);
     const pr = snap.prs[0];
     expect(pr.number).toBe(165);
@@ -103,6 +103,16 @@ describe("parseLookoutFrame", () => {
 
   it("reads the counts past what a read carried", () => {
     const wirePr = (WIRE.prs as Record<string, unknown>[])[0];
+    const gitlab = parseLookoutFrame({
+      ...WIRE,
+      notices: ["Couldn't read git.acme.test"],
+      prs: [{ ...wirePr, forge: "gitlab", host: "git.acme.test" }],
+    });
+    expect(gitlab?.prs[0]?.forge).toBe("gitlab");
+    expect(gitlab?.prs[0]?.host).toBe("git.acme.test");
+    // A frame from before the field names github.com.
+    expect(parseLookoutFrame(WIRE)?.prs[0]?.host).toBe("github.com");
+    expect(gitlab?.notices).toEqual(["Couldn't read git.acme.test"]);
     const snap = parseLookoutFrame({ ...WIRE, prsHidden: 7, prs: [{ ...wirePr, checksHidden: 129 }] });
     expect(snap?.prsHidden).toBe(7);
     expect(snap?.prs[0].checksHidden).toBe(129);

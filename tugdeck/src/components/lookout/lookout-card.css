@@ -45,6 +45,13 @@
 
 /* ── The status header ──────────────────────────────────────────────────── */
 
+/* The GitHub / GitLab filter, under the header. */
+.lookout-filter {
+  display: flex;
+  justify-content: center;
+  padding: var(--tug-space-xs) var(--tug-space-sm) 0;
+}
+
 .rail-card-toolbar.lookout-header {
   display: flex;
   align-items: center;
@@ -175,12 +182,23 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .lookout-eyebrow {
+  display: flex;
+  gap: 4px;
   font-size: 12px;
   color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 
+/* The path gives way before the number does, so the line never wraps. */
+.lookout-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lookout-number {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */

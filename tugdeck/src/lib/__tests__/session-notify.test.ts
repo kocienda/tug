@@ -227,6 +227,8 @@ function pr(number: number, outcomes: CheckOutcome[], over: Partial<LookoutPr> =
     })),
     projects: [],
     session: null,
+    forge: "github",
+    host: "github.com",
     checksHidden: 0,
     ...over,
   };

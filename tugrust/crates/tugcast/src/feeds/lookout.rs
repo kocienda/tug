@@ -43,7 +43,7 @@
 //! PR's head branch from one of the PR's projects ([`pushed_branch`]). A PR
 //! with neither shows no session, and a private session is never shown.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -59,11 +59,61 @@ use tugcast_core::{FeedId, Frame};
 use tugcore::host_tools::GhState;
 
 use super::gh_setup::{self, GhView};
+use super::lookout_ghe;
+use super::lookout_gitlab;
 use super::lookout_modes::{
     self, HeadsSeen, ListenerExit, PrPulse, TimerState, UpdateMode, Wake, note_heads,
     plan_listeners, timer_state, wake_reads, watching,
 };
 use super::workspace_registry::WorkspaceRegistry;
+
+/// The public GitHub, the one host with an event stream.
+pub const GITHUB_COM: &str = "github.com";
+
+/// What a read of the hosts other than github.com found.
+#[derive(Debug, Default)]
+pub struct HostsRead {
+    /// The projects read, or that would be once their host can be.
+    pub repos: Vec<LookoutRepo>,
+    pub prs: Vec<LookoutPr>,
+    pub hidden: i64,
+    /// Why a host could not be read, one line each.
+    pub notices: Vec<String>,
+    /// Hosts whose read failed, so what was last read there stands.
+    pub failed_hosts: HashSet<String>,
+}
+
+/// The three readers, each of which replaces only its own rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slice {
+    DotCom,
+    Enterprise,
+    GitLab,
+}
+
+fn slice_of(forge: Forge, host: &str) -> Slice {
+    match forge {
+        Forge::GitLab => Slice::GitLab,
+        Forge::GitHub if host == GITHUB_COM => Slice::DotCom,
+        Forge::GitHub => Slice::Enterprise,
+    }
+}
+
+/// What one slice's read did to the rows on show.
+struct SliceOutcome {
+    /// There was something to ask.
+    asked: bool,
+    /// Old rows stand because the read failed.
+    stale: bool,
+}
+
+/// Which service a repo or a request lives on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Forge {
+    GitHub,
+    GitLab,
+}
 
 /// How long one `gh api graphql` read may run. A healthy one answers in about
 /// a second; this bounds a network that never answers, so a read that hangs
@@ -89,10 +139,14 @@ const SEARCH_FIRST: u32 = 100;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LookoutRepo {
-    /// `owner/repo`, as GitHub spells it in `nameWithOwner`.
+    /// `owner/repo`, as GitHub spells it in `nameWithOwner`. On GitLab, the
+    /// full `group/subgroup/project` path.
     pub name_with_owner: String,
     /// Every open project whose `origin` is this repo, sorted.
     pub projects: Vec<String>,
+    pub forge: Forge,
+    /// The server's hostname.
+    pub host: String,
 }
 
 /// How a check stands, read from a check run's status and conclusion or a
@@ -130,6 +184,9 @@ pub struct LookoutCheck {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LookoutPr {
+    pub forge: Forge,
+    /// The server's hostname.
+    pub host: String,
     /// `owner/repo`.
     pub repo: String,
     pub number: i64,
@@ -213,6 +270,14 @@ pub struct LookoutSnapshot {
     pub prs_hidden: i64,
     /// Why the last read failed, in the words that came back.
     pub error: Option<String>,
+    /// Why a GitLab host could not be read, one line each.
+    pub notices: Vec<String>,
+    /// Each slice's own notices and hidden count, which `notices` and
+    /// `prs_hidden` add up.
+    #[serde(skip)]
+    slice_notices: [Vec<String>; 3],
+    #[serde(skip)]
+    slice_hidden: [i64; 3],
     pub rate_limit: Option<RateLimit>,
     /// How reads are caused.
     pub mode: UpdateMode,
@@ -240,8 +305,50 @@ impl LookoutSnapshot {
             prs: Vec::new(),
             prs_hidden: 0,
             error: None,
+            notices: Vec::new(),
+            slice_notices: Default::default(),
+            slice_hidden: [0; 3],
             rate_limit: None,
         }
+    }
+
+    /// Put `prs` and `repos` in place of the slice's own, keeping the old PRs
+    /// `keep` names that the new ones do not replace. Says whether any stayed.
+    fn put(
+        &mut self,
+        slice: Slice,
+        repos: Vec<LookoutRepo>,
+        prs: Vec<LookoutPr>,
+        keep: impl Fn(&LookoutPr) -> bool,
+    ) -> bool {
+        let mut kept = false;
+        self.prs.retain(|old| {
+            if slice_of(old.forge, &old.host) != slice {
+                return true;
+            }
+            let stays = keep(old) && !prs.iter().any(|new| new.url == old.url);
+            kept |= stays;
+            stays
+        });
+        self.prs.extend(prs);
+        // Newest activity first, the order a reader scans for what moved.
+        self.prs.sort_by(|a, b| {
+            b.updated_at
+                .cmp(&a.updated_at)
+                .then_with(|| a.repo.cmp(&b.repo))
+                .then_with(|| b.number.cmp(&a.number))
+        });
+        self.repos.retain(|r| slice_of(r.forge, &r.host) != slice);
+        self.repos.extend(repos);
+        self.repos.sort_by_key(|r| slice_of(r.forge, &r.host) as u8);
+        kept
+    }
+
+    fn count(&mut self, slice: Slice, notices: Vec<String>, hidden: i64) {
+        self.slice_notices[slice as usize] = notices;
+        self.slice_hidden[slice as usize] = hidden;
+        self.notices = self.slice_notices.concat();
+        self.prs_hidden = self.slice_hidden.iter().sum();
     }
 
     fn frame(&self) -> Frame {
@@ -307,6 +414,8 @@ pub fn repo_set(origins: &[(String, String)]) -> Vec<LookoutRepo> {
             LookoutRepo {
                 name_with_owner,
                 projects,
+                forge: Forge::GitHub,
+                host: "github.com".to_string(),
             }
         })
         .collect()
@@ -397,6 +506,8 @@ pub fn recent_links(
     let mut recent: Vec<&crate::shell_ledger::PrLinkRow> = links
         .iter()
         .filter(|l| now_ms - l.created_at_ms <= LINK_LOOKUP_HORIZON_MS)
+        // Only github.com is asked by number.
+        .filter(|l| l.url.starts_with("https://github.com/"))
         .filter(|l| {
             repos
                 .iter()
@@ -506,6 +617,8 @@ fn pr_of(node: &Value, repos: &[LookoutRepo]) -> Option<LookoutPr> {
         .unwrap_or_default();
     let text = |key: &str| node[key].as_str().unwrap_or_default().to_string();
     Some(LookoutPr {
+        forge: Forge::GitHub,
+        host: GITHUB_COM.to_string(),
         number,
         title: text("title"),
         url: text("url"),
@@ -620,6 +733,17 @@ fn runs_gh_pr_create(command: &str) -> bool {
         .any(|w| (w[0] == "gh" || w[0].ends_with("/gh")) && w[1] == "pr" && w[2] == "create")
 }
 
+/// Whether `command` runs `glab mr create` (or `new`), or a `git push` that
+/// asks GitLab to open the merge request.
+fn runs_mr_create(command: &str) -> bool {
+    let words = command_words(command);
+    words.windows(3).any(|w| {
+        (w[0] == "glab" || w[0].ends_with("/glab"))
+            && w[1] == "mr"
+            && matches!(w[2], "create" | "new")
+    }) || (runs_git_push(command) && command.contains("merge_request.create"))
+}
+
 /// Whether `command` runs `git push`: the two words in order, with `git`
 /// spelled bare or as a path, anywhere in a compound line. A push may start
 /// a PR's checks, which is what wakes the timer.
@@ -637,10 +761,14 @@ fn command_words(command: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The `owner/repo` and number of a `https://github.com/<owner>/<repo>/pull/<n>`
-/// URL at the start of `text`, and the URL itself.
+/// The `owner/repo` and number of a `https://<host>/<owner>/<repo>/pull/<n>`
+/// URL at the start of `text`, and the URL itself. The host may be a GitHub
+/// Enterprise server.
 fn pull_url_at(text: &str) -> Option<(String, i64, String)> {
-    let rest = text.strip_prefix("https://github.com/")?;
+    let (host, rest) = text.strip_prefix("https://")?.split_once('/')?;
+    if host.contains(char::is_whitespace) {
+        return None;
+    }
     let mut parts = rest.splitn(4, '/');
     let owner = parts.next().filter(|s| !s.is_empty())?;
     let repo = parts.next().filter(|s| !s.is_empty())?;
@@ -654,7 +782,7 @@ fn pull_url_at(text: &str) -> Option<(String, i64, String)> {
         .collect();
     let number = digits.parse::<i64>().ok()?;
     let repo_name = format!("{owner}/{repo}");
-    let url = format!("https://github.com/{repo_name}/pull/{number}");
+    let url = format!("https://{host}/{repo_name}/pull/{number}");
     Some((repo_name, number, url))
 }
 
@@ -662,7 +790,7 @@ fn pull_url_at(text: &str) -> Option<(String, i64, String)> {
 /// create` or a `git push`. Cheap, so a caller asks it before spending a
 /// task on the answer.
 pub fn concerns_lookout(command: &str) -> bool {
-    runs_gh_pr_create(command) || runs_git_push(command)
+    runs_gh_pr_create(command) || runs_mr_create(command) || runs_git_push(command)
 }
 
 /// Answer a command a session ran, from Claude's Bash or the card's own
@@ -711,13 +839,19 @@ pub fn note_session_command(
 /// command ran `gh pr create` and its output printed a PR URL. `gh` prints the
 /// new PR's URL as its last line, so the last URL in the output is the one.
 pub fn created_pr(command: &str, output: &str) -> Option<(String, i64, String)> {
-    if !runs_gh_pr_create(command) {
-        return None;
+    if runs_gh_pr_create(command) {
+        return output
+            .match_indices("https://")
+            .filter_map(|(at, _)| pull_url_at(&output[at..]))
+            .last();
     }
-    output
-        .match_indices("https://github.com/")
-        .filter_map(|(at, _)| pull_url_at(&output[at..]))
-        .last()
+    if runs_mr_create(command) {
+        return output
+            .match_indices("https://")
+            .filter_map(|(at, _)| lookout_gitlab::merge_request_url_at(&output[at..]))
+            .last();
+    }
+    None
 }
 
 /// The branch a `/push` receipt names: its first line reads
@@ -747,7 +881,8 @@ pub fn link_sessions(
     for pr in prs.iter_mut() {
         let created = links
             .iter()
-            .filter(|l| l.repo.eq_ignore_ascii_case(&pr.repo) && l.number == pr.number)
+            // By URL: two servers may hold the same path and number.
+            .filter(|l| l.url.eq_ignore_ascii_case(&pr.url))
             .find_map(|l| {
                 describe(&l.tug_session_id, &l.line_id).map(|(callsign, name)| LookoutSession {
                     session_id: l.tug_session_id.clone(),
@@ -934,6 +1069,9 @@ fn now_ms() -> i64 {
         .unwrap_or_default()
 }
 
+/// A GitHub read: the PRs and rate limit, and the PRs past those carried.
+type GithubRead = Result<((Vec<LookoutPr>, Option<RateLimit>), i64), String>;
+
 /// Where the open projects are.
 type ProjectSource = Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
 
@@ -959,6 +1097,12 @@ type ListenerRunner = Arc<
 /// test.
 type Retirer =
     Arc<dyn Fn(PathBuf, String) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
+
+/// How the GitLab projects are read: [`lookout_gitlab::Gitlab`] in the product,
+/// a fixed answer in a test. It is handed `(project_dir, origin)` pairs.
+type HostsReader = Arc<
+    dyn Fn(Vec<(String, String)>) -> Pin<Box<dyn Future<Output = HostsRead> + Send>> + Send + Sync,
+>;
 
 /// Where the update mode is kept: tugbank in the product, nowhere in a test.
 pub struct ModeBank {
@@ -1001,6 +1145,8 @@ struct Sources {
     prober: GhProber,
     listener: ListenerRunner,
     retirer: Retirer,
+    enterprise: HostsReader,
+    gitlab: HostsReader,
     /// The keyboard and trackpad idle clock, which says whether the user is
     /// at the machine while the card is on screen.
     input_idle: crate::semantic::InputIdle,
@@ -1109,6 +1255,20 @@ impl LookoutFeed {
                 retirer: Arc::new(|gh: PathBuf, url: String| {
                     Box::pin(async move { lookout_modes::delete_subscriptions(&gh, &url).await })
                 }),
+                enterprise: {
+                    let reader = Arc::new(lookout_ghe::Enterprise::default());
+                    Arc::new(move |origins| {
+                        let reader = Arc::clone(&reader);
+                        Box::pin(async move { reader.read(origins).await })
+                    })
+                },
+                gitlab: {
+                    let reader = Arc::new(lookout_gitlab::Gitlab::default());
+                    Arc::new(move |origins| {
+                        let reader = Arc::clone(&reader);
+                        Box::pin(async move { reader.read(origins).await })
+                    })
+                },
                 input_idle: crate::semantic::InputIdle::system(),
                 mode_bank,
             },
@@ -1225,42 +1385,101 @@ impl LookoutFeed {
         }
         let repos = repo_set(&origins);
 
-        let path = match &gh.state {
-            GhState::SignedIn { path, .. } => Some(PathBuf::from(path)),
-            _ => None,
-        };
-        let Some(path) = path else {
-            debug!("lookout: gh is not ready; no read");
-            self.publish(|s| {
-                s.reading = false;
-                s.read_at_ms = Some(now_ms());
-                s.gh = Some(gh);
-                s.repos = repos;
-                s.prs.clear();
-                s.prs_read_at_ms = None;
-                s.prs_hidden = 0;
-                s.error = None;
-            });
-            return;
-        };
+        // Each service publishes its own rows as soon as it answers, so a slow
+        // server delays nothing but its own.
+        let (dotcom, enterprise, gitlab) = tokio::join!(
+            self.read_dotcom(gh, repos),
+            async {
+                let read = (self.sources.enterprise)(origins.clone()).await;
+                self.take_hosts(Slice::Enterprise, read).await
+            },
+            async {
+                let read = (self.sources.gitlab)(origins.clone()).await;
+                self.take_hosts(Slice::GitLab, read).await
+            },
+        );
+        let outcomes = [dotcom, enterprise, gitlab];
+        self.publish(|s| {
+            s.reading = false;
+            s.read_at_ms = Some(now_ms());
+            // Rows a failed read could not replace keep their old time.
+            if !outcomes.iter().any(|o| o.stale) {
+                let asked = outcomes.iter().any(|o| o.asked);
+                s.prs_read_at_ms = s.read_at_ms.filter(|_| asked);
+            }
+        });
+    }
 
-        if repos.is_empty() {
-            self.publish(|s| {
-                s.reading = false;
-                s.read_at_ms = Some(now_ms());
-                s.gh = Some(gh);
-                s.repos = repos;
-                s.prs.clear();
-                s.prs_read_at_ms = None;
-                s.prs_hidden = 0;
-                s.error = None;
-            });
-            return;
+    /// Read github.com and publish what came back.
+    async fn read_dotcom(&self, gh: GhView, repos: Vec<LookoutRepo>) -> SliceOutcome {
+        let github = self.read_github(&gh, &repos).await;
+        // A failed read may be a sign-in that went bad since it was known
+        // good; probe again so the card offers the fix rather than an error.
+        let gh = match &github {
+            Some(Err(_)) => self.probe_gh().await,
+            _ => gh,
+        };
+        let outcome = SliceOutcome {
+            asked: github.is_some(),
+            stale: matches!(github, Some(Err(_))),
+        };
+        self.publish(|s| {
+            s.gh = Some(gh);
+            match github {
+                Some(Ok(((found, rate_limit), hidden))) => {
+                    s.put(Slice::DotCom, repos, found, |_| false);
+                    s.count(Slice::DotCom, Vec::new(), hidden);
+                    s.rate_limit = rate_limit;
+                    s.error = None;
+                }
+                // The error says the reading is old, and the time beside
+                // Refresh says how old.
+                Some(Err(message)) => {
+                    s.put(Slice::DotCom, repos, Vec::new(), |_| true);
+                    s.error = Some(message);
+                }
+                None => {
+                    s.put(Slice::DotCom, repos, Vec::new(), |_| false);
+                    s.count(Slice::DotCom, Vec::new(), 0);
+                    s.error = None;
+                }
+            }
+        });
+        outcome
+    }
+
+    /// Publish what one reader of other hosts found, tied to their sessions.
+    async fn take_hosts(&self, slice: Slice, mut read: HostsRead) -> SliceOutcome {
+        if let Some(links) = &self.links
+            && !read.prs.is_empty()
+        {
+            read.prs = links.apply(std::mem::take(&mut read.prs)).await;
         }
+        let asked = !read.repos.is_empty();
+        let failed = read.failed_hosts;
+        let mut stale = false;
+        self.publish(|s| {
+            stale = s.put(slice, read.repos, read.prs, |pr| failed.contains(&pr.host));
+            s.count(slice, read.notices, read.hidden);
+        });
+        SliceOutcome { asked, stale }
+    }
 
-        let batches = search_batches(&repos);
+    /// Read github.com's open PRs in `repos`, tied to their sessions, with the
+    /// rate limit and the count past those carried. `None` when there is
+    /// nothing to ask: no GitHub repo, or no `gh` that can.
+    async fn read_github(&self, gh: &GhView, repos: &[LookoutRepo]) -> Option<GithubRead> {
+        let GhState::SignedIn { path, .. } = &gh.state else {
+            debug!("lookout: gh is not ready; no GitHub read");
+            return None;
+        };
+        if repos.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(path);
+        let batches = search_batches(repos);
         let recent = match &self.links {
-            Some(links) => links.recent(&repos).await,
+            Some(links) => links.recent(repos).await,
             None => Vec::new(),
         };
         let shown: Vec<(String, i64)> = self
@@ -1268,39 +1487,17 @@ impl LookoutFeed {
             .lock()
             .prs
             .iter()
+            .filter(|p| slice_of(p.forge, &p.host) == Slice::DotCom)
             .map(|p| (p.repo.clone(), p.number))
             .collect();
-        let direct = direct_asks(&recent, &shown, &repos);
+        let direct = direct_asks(&recent, &shown, repos);
         let mut outcome = run_query(&path, &batches, &direct)
             .await
-            .and_then(|body| parse_response(&body, &repos).map(|r| (r, hidden_prs(&body))));
+            .and_then(|body| parse_response(&body, repos).map(|r| (r, hidden_prs(&body))));
         if let (Ok(((prs, _), _)), Some(links)) = (&mut outcome, &self.links) {
             *prs = links.apply(std::mem::take(prs)).await;
         }
-        // A failed read may be a sign-in that went bad since it was known
-        // good; probe again so the card offers the fix rather than an error.
-        let gh = match &outcome {
-            Ok(_) => gh,
-            Err(_) => self.probe_gh().await,
-        };
-        self.publish(|s| {
-            s.reading = false;
-            s.read_at_ms = Some(now_ms());
-            s.gh = Some(gh);
-            s.repos = repos;
-            match outcome {
-                Ok(((prs, rate_limit), hidden)) => {
-                    s.prs = prs;
-                    s.prs_read_at_ms = s.read_at_ms;
-                    s.prs_hidden = hidden;
-                    s.rate_limit = rate_limit;
-                    s.error = None;
-                }
-                // Keep the last PRs on a failed read: the error says the
-                // reading is old, and the time beside Refresh says how old.
-                Err(message) => s.error = Some(message),
-            }
-        });
+        Some(outcome)
     }
 
     /// Keep `mode` and show it. A pick tries the event stream again.
@@ -1320,7 +1517,7 @@ impl LookoutFeed {
     /// `gh`, or in Manual, nothing runs, since a read could only fail.
     fn apply_watch(self: &Arc<Self>) {
         let now = now_ms();
-        let (mode, gh, events_on, pulses, read_repos) = {
+        let (mode, gh, has_hosts, events_on, pulses, open, read_repos) = {
             let s = self.snapshot.lock();
             let gh = match s.gh.as_ref().map(|g| &g.state) {
                 Some(GhState::SignedIn { path, .. }) => Some(PathBuf::from(path)),
@@ -1329,15 +1526,25 @@ impl LookoutFeed {
             (
                 s.mode,
                 gh,
-                s.events_off.is_none(),
-                s.prs.iter().map(pulse).collect::<Vec<_>>(),
                 s.repos
                     .iter()
+                    .any(|r| slice_of(r.forge, &r.host) != Slice::DotCom),
+                s.events_off.is_none(),
+                s.prs.iter().map(pulse).collect::<Vec<_>>(),
+                // Only github.com has an event stream.
+                s.prs
+                    .iter()
+                    .filter(|p| slice_of(p.forge, &p.host) == Slice::DotCom)
+                    .map(|p| p.url.clone())
+                    .collect::<Vec<_>>(),
+                s.repos
+                    .iter()
+                    .filter(|r| slice_of(r.forge, &r.host) == Slice::DotCom)
                     .map(|r| r.name_with_owner.clone())
                     .collect::<BTreeSet<_>>(),
             )
         };
-        let open: Vec<String> = pulses.iter().map(|p| p.url.clone()).collect();
+        let readable = gh.is_some() || has_hosts;
         let listen = mode == UpdateMode::Automatic && gh.is_some() && events_on;
         let state = {
             let mut watch = self.watch.lock();
@@ -1364,13 +1571,13 @@ impl LookoutFeed {
             }
 
             note_heads(&mut watch.heads, &pulses, now);
-            let wanted = gh.is_some() && watching(&pulses, &watch.heads, now);
+            let wanted = readable && watching(&pulses, &watch.heads, now);
             let (state, since) = timer_state(mode, wanted, watch.running_since, now);
             watch.running_since = since;
             // Armed while checks run, and while the card is on screen, since
             // a PR opened anywhere can only be found by asking.
             let on_screen = mode == UpdateMode::Automatic
-                && gh.is_some()
+                && readable
                 && self.card_shown.load(std::sync::atomic::Ordering::Relaxed);
             if state == Some(TimerState::Running) || on_screen {
                 if watch.timer.is_none() {
@@ -1627,6 +1834,8 @@ mod tests {
             checks_state: None,
             checks: Vec::new(),
             checks_hidden: 0,
+            forge: Forge::GitHub,
+            host: GITHUB_COM.to_string(),
             projects: projects.iter().map(|s| s.to_string()).collect(),
             session: None,
         }
@@ -1867,10 +2076,14 @@ mod tests {
                 LookoutRepo {
                     name_with_owner: "acme/alpha".into(),
                     projects: vec!["/u/alpha".into()],
+                    forge: Forge::GitHub,
+                    host: "github.com".to_string(),
                 },
                 LookoutRepo {
                     name_with_owner: "octo/tug".into(),
                     projects: vec!["/u/tug".into(), "/u/tug/.tug/worktrees/lookout".into()],
+                    forge: Forge::GitHub,
+                    host: "github.com".to_string(),
                 },
             ]
         );
@@ -1880,6 +2093,8 @@ mod tests {
         LookoutRepo {
             name_with_owner: name.to_string(),
             projects: Vec::new(),
+            forge: Forge::GitHub,
+            host: "github.com".to_string(),
         }
     }
 
@@ -1938,6 +2153,8 @@ mod tests {
         let repos = vec![LookoutRepo {
             name_with_owner: "acme/rocket".into(),
             projects: vec!["/work/rocket".into()],
+            forge: Forge::GitHub,
+            host: "github.com".to_string(),
         }];
         // Past the horizon and outside the repos read are not asked for;
         // the newest first.
@@ -2020,6 +2237,8 @@ mod tests {
         let repos = vec![LookoutRepo {
             name_with_owner: "octo/tug".into(),
             projects: vec!["/u/tug".into()],
+            forge: Forge::GitHub,
+            host: "github.com".to_string(),
         }];
         let (prs, rate) = parse_response(&fixture(), &repos).expect("parse");
         assert_eq!(
@@ -2189,6 +2408,8 @@ mod tests {
             listener: Arc::new(|_gh, _url, _on_read| Box::pin(std::future::pending())),
             retirer: Arc::new(|_gh, _url| Box::pin(async {})),
             // At the machine, so a tick reads.
+            enterprise: Arc::new(|_origins| Box::pin(async { HostsRead::default() })),
+            gitlab: Arc::new(|_origins| Box::pin(async { HostsRead::default() })),
             input_idle: crate::semantic::InputIdle::from_fn(|| Some(Duration::ZERO)),
             mode_bank: ModeBank {
                 load: Box::new(move || kept),
@@ -2196,6 +2417,132 @@ mod tests {
             },
         };
         (sources, saved)
+    }
+
+    fn merge_request(url: &str) -> LookoutPr {
+        LookoutPr {
+            forge: Forge::GitLab,
+            host: "git.acme.test".to_string(),
+            url: url.to_string(),
+            ..bare_pr("team/rocket", 4, "throttle", &[])
+        }
+    }
+
+    #[tokio::test]
+    async fn gitlab_reads_without_gh_and_a_failed_host_keeps_its_merge_requests() {
+        let url = "https://git.acme.test/team/rocket/-/merge_requests/4";
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (mut sources, _) = quiet_sources(None);
+        sources.prober = Arc::new(gh_setup::stopped);
+        sources.gitlab = Arc::new(move |_origins| {
+            // The first read answers; every later one fails on the host.
+            let first = reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            Box::pin(async move {
+                let mut read = HostsRead {
+                    repos: vec![LookoutRepo {
+                        forge: Forge::GitLab,
+                        host: "git.acme.test".to_string(),
+                        ..repo("team/rocket")
+                    }],
+                    ..HostsRead::default()
+                };
+                if first {
+                    read.prs.push(merge_request(url));
+                } else {
+                    read.notices.push("Couldn't read git.acme.test".to_string());
+                    read.failed_hosts.insert("git.acme.test".to_string());
+                }
+                read
+            })
+        });
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+
+        feed.request_read();
+        let good = frame_where(&mut rx, |s| s["readAtMs"].is_i64() && s["reading"] == false).await;
+        assert_eq!(good["prs"][0]["forge"], "gitlab");
+        assert_eq!(good["repos"][0]["forge"], "gitlab");
+        assert!(good["prsReadAtMs"].is_i64());
+
+        feed.request_read();
+        let failed = frame_where(&mut rx, |s| {
+            s["reading"] == false && s["notices"].as_array().is_some_and(|n| !n.is_empty())
+        })
+        .await;
+        assert_eq!(failed["prs"][0]["url"], url);
+        assert_eq!(failed["prsReadAtMs"], good["prsReadAtMs"]);
+    }
+
+    #[test]
+    fn a_read_replaces_only_its_own_slice_and_keeps_a_failed_hosts_rows() {
+        let other = LookoutPr {
+            host: "git.other.test".to_string(),
+            ..merge_request("https://git.other.test/team/rocket/-/merge_requests/4")
+        };
+        let mine = merge_request("https://git.acme.test/team/rocket/-/merge_requests/4");
+        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic);
+        snapshot.put(Slice::GitLab, Vec::new(), vec![mine.clone(), other], |_| {
+            false
+        });
+        snapshot.put(Slice::DotCom, Vec::new(), Vec::new(), |_| false);
+        assert_eq!(snapshot.prs.len(), 2);
+        // A failed host keeps its own row; the other host's answer replaces it.
+        let kept = snapshot.put(Slice::GitLab, Vec::new(), vec![mine], |pr| {
+            pr.host == "git.other.test"
+        });
+        assert!(kept);
+        assert_eq!(snapshot.prs.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn rows_show_while_another_service_has_not_answered() {
+        let (mut sources, _) = quiet_sources(None);
+        sources.prober = Arc::new(gh_setup::stopped);
+        sources.enterprise = Arc::new(|_origins| Box::pin(std::future::pending()));
+        sources.gitlab = Arc::new(|_origins| {
+            Box::pin(async {
+                HostsRead {
+                    prs: vec![merge_request(
+                        "https://git.acme.test/team/rocket/-/merge_requests/4",
+                    )],
+                    ..HostsRead::default()
+                }
+            })
+        });
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+
+        feed.request_read();
+        let early = frame_where(&mut rx, |s| {
+            s["prs"].as_array().is_some_and(|p| !p.is_empty())
+        })
+        .await;
+        assert_eq!(early["reading"], true);
+        assert_eq!(early["prs"][0]["host"], "git.acme.test");
+    }
+
+    #[test]
+    fn a_merge_request_a_session_opened_is_linked_by_its_url() {
+        let out = "https://git.acme.test/team/rocket/-/merge_requests/4\n";
+        for command in [
+            "glab mr create --fill",
+            "git push -o merge_request.create origin throttle",
+        ] {
+            assert_eq!(
+                created_pr(command, out).map(|p| p.2).as_deref(),
+                Some(out.trim())
+            );
+        }
+        assert_eq!(created_pr("glab mr view 4", out), None);
+
+        let mut prs = vec![merge_request(out.trim())];
+        let mut link = link_row("team/rocket", 4, "creator");
+        link.url = out.trim().to_string();
+        // The same path and number on another server is another request.
+        let other = link_row("team/rocket", 4, "elsewhere");
+        link_sessions(&mut prs, &[other, link], &[], &describe_all_but(""));
+        assert_eq!(
+            prs[0].session.as_ref().map(|s| s.session_id.as_str()),
+            Some("creator")
+        );
     }
 
     /// Wait for the first frame `done` accepts.
@@ -2590,6 +2937,8 @@ mod tests {
         feed.snapshot.lock().repos = vec![LookoutRepo {
             name_with_owner: "o/r".into(),
             projects: Vec::new(),
+            forge: Forge::GitHub,
+            host: "github.com".to_string(),
         }];
         feed.apply_watch();
         assert!(retired.lock().is_empty());

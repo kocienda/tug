@@ -502,18 +502,23 @@ pub fn gh_offer_command(state: &GhState, mac: &GhMac<'_>) -> Option<String> {
         GhState::Missing if mac.homebrew => Some(GH_BREW_INSTALL.to_string()),
         GhState::Missing => gh_download_command(mac.newest?, mac.arch),
         GhState::SignedOut { path, .. } => {
-            let dir = Path::new(path).parent();
-            let by_name = mac
-                .path
-                .is_some_and(|p| std::env::split_paths(p).any(|d| Some(d.as_path()) == dir));
-            let gh = if by_name {
-                "gh".to_string()
-            } else {
-                shell_word(path)
-            };
+            let gh = terminal_name(path, "gh", mac.path);
             Some(format!("{gh} auth login"))
         }
         GhState::SignedIn { .. } | GhState::Unknown { .. } => None,
+    }
+}
+
+/// How a terminal names the tool at `path`: `name` when its directory is on
+/// `terminal_path`, and the whole path otherwise.
+pub fn terminal_name(path: &str, name: &str, terminal_path: Option<&std::ffi::OsStr>) -> String {
+    let dir = Path::new(path).parent();
+    let by_name =
+        terminal_path.is_some_and(|p| std::env::split_paths(p).any(|d| Some(d.as_path()) == dir));
+    if by_name {
+        name.to_string()
+    } else {
+        shell_word(path)
     }
 }
 

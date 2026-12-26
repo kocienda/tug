@@ -154,6 +154,7 @@ export const CONTROL_ACTIONS = [
 
   // `dispatch_action`: GitHub's `gh`, for the setup wizard.
   "check_gh",
+  "check_glab",
 ] as const;
 
 /** A CONTROL request action the deck may send. */

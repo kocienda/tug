@@ -1,5 +1,9 @@
 //! The Lookout card's update modes: what causes a read.
 //!
+//! The event stream is GitHub's alone. GitLab merge requests
+//! ([`super::lookout_gitlab`]) have no listeners and are read by the timer,
+//! Refresh and the wakes ([D242]).
+//!
 //! The user picks one of two from the card's `⋯` menu, and the choice is kept
 //! in tugbank as one value for the card:
 //!
