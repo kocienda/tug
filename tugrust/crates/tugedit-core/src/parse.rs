@@ -184,6 +184,10 @@ pub fn parse(source: &str) -> Result<Program, ParseError> {
                 let block = parse_block_header(&mut scanner)?;
                 blocks.push(block);
             }
+            Some("create") | Some("write") if names_a_path(&mut scanner) => {
+                let block = parse_whole_file_block(&mut scanner)?;
+                blocks.push(block);
+            }
             Some(_) => {
                 let op = parse_op(&mut scanner)?;
                 match blocks.last_mut() {
@@ -192,7 +196,8 @@ pub fn parse(source: &str) -> Result<Program, ParseError> {
                         return Err(scanner.error_at(
                             op.line,
                             1,
-                            "an op must sit inside a `file` or `files` block",
+                            "an op must sit inside a `file` or `files` block — or, for a \
+                             whole file, name its own path: `create <path> <<`",
                         ));
                     }
                 }
@@ -206,21 +211,58 @@ pub fn parse(source: &str) -> Result<Program, ParseError> {
     Ok(program)
 }
 
+/// Whether the `create` or `write` the scanner sits on carries its own path,
+/// `create <path> <<`, rather than being the op of the block above it. The op
+/// form has its body, or nothing at all, where the path would be.
+fn names_a_path(scanner: &mut Scanner) -> bool {
+    let col = scanner.col;
+    scanner.read_word();
+    let next = scanner.peek_word();
+    scanner.col = col;
+    next.is_some_and(|word| !word.starts_with("<<"))
+}
+
+/// `create <path> <<` / `write <path> <<`: a `file` block and its one op on a
+/// single line, which is all a whole-file op ever has.
+fn parse_whole_file_block(scanner: &mut Scanner) -> Result<Block, ParseError> {
+    let line = scanner.line + 1;
+    let word = scanner.read_word().unwrap_or_default();
+    let path = read_path(scanner)?;
+    let body = parse_body(scanner, &[])?;
+    scanner.finish_line()?;
+    let kind = if word == "create" {
+        OpKind::Create { body }
+    } else {
+        OpKind::Write { body }
+    };
+    Ok(Block {
+        paths: vec![path],
+        ops: vec![Op { line, kind }],
+        line,
+    })
+}
+
+/// One bare path. A quoted one is refused by name.
+fn read_path(scanner: &mut Scanner) -> Result<String, ParseError> {
+    scanner.skip_spaces();
+    let at = scanner.col;
+    let path = scanner.read_word().unwrap_or_default();
+    if path.starts_with('\'') || path.starts_with('"') {
+        return Err(scanner.error_at(
+            scanner.line + 1,
+            at + 1,
+            "a path is written bare — no quotes, no globs, no variables",
+        ));
+    }
+    Ok(path)
+}
+
 fn parse_block_header(scanner: &mut Scanner) -> Result<Block, ParseError> {
     let line = scanner.line + 1;
     let word = scanner.read_word().unwrap_or_default();
     let mut paths = Vec::new();
     while !scanner.at_line_end() {
-        let at = scanner.col;
-        let path = scanner.read_word().unwrap_or_default();
-        if path.starts_with('\'') || path.starts_with('"') {
-            return Err(scanner.error_at(
-                line,
-                at + 1,
-                "a path is written bare — no quotes, no globs, no variables",
-            ));
-        }
-        paths.push(path);
+        paths.push(read_path(scanner)?);
     }
     if paths.is_empty() {
         return Err(scanner.error_at(line, 1, format!("`{word}` names no path")));
@@ -1328,6 +1370,41 @@ mod tests {
         let err = failure("  delete 1\n");
         assert_eq!(err.line, 1);
         assert!(err.message.contains("`file`"), "{}", err.message);
+    }
+
+    #[test]
+    fn create_and_write_may_carry_their_own_path() {
+        let parsed = program(
+            "create src/new.txt <<\n  one\n\n>>\nwrite b.txt <<\ntwo\n>>\nfile a.txt\n  delete 1\n",
+        );
+        assert_eq!(parsed.blocks.len(), 3);
+        assert_eq!(parsed.blocks[0].paths, vec!["src/new.txt"]);
+        assert!(matches!(
+            &parsed.blocks[0].ops[..],
+            [Op { line: 1, kind: OpKind::Create { body } }] if body == &["  one", ""]
+        ));
+        assert_eq!(parsed.blocks[1].paths, vec!["b.txt"]);
+        assert!(matches!(
+            &parsed.blocks[1].ops[..],
+            [Op { line: 5, kind: OpKind::Write { body } }] if body == &["two"]
+        ));
+        assert_eq!(parsed.blocks[2].paths, vec!["a.txt"]);
+    }
+
+    #[test]
+    fn a_create_with_its_own_path_keeps_the_whole_file_rules() {
+        let err = failure("create a.txt <<\nx\n>>\n  delete 1\n");
+        assert!(err.message.contains("only op"), "{}", err.message);
+
+        let err = failure("create 'a.txt' <<\nx\n>>\n");
+        assert_eq!((err.line, err.col), (1, 8));
+        assert!(err.message.contains("bare"), "{}", err.message);
+
+        let err = failure("create a.txt\n");
+        assert!(err.message.contains("`<<` body"), "{}", err.message);
+
+        let err = failure("create <<\nx\n>>\n");
+        assert!(err.message.contains("create <path> <<"), "{}", err.message);
     }
 
     #[test]

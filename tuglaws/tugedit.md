@@ -71,7 +71,7 @@ A program is a sequence of **file blocks**. A block opens with `file <path>` —
 
 ```
 program    := (block)+
-block      := ('file' path | 'files' path+) NEWLINE (op NEWLINE)+
+block      := ('file' path | 'files' path+) NEWLINE (op NEWLINE)+ | ('create' | 'write') path BODY NEWLINE
 op         := replace | sub | patch | insert | append | delete | lines | move | create | write
 ```
 
@@ -92,7 +92,7 @@ Paths are relative to the working directory (the checkout or arc worktree the se
 | `create` | `create BODY` | The file must not exist; it is created with `BODY`. |
 | `write` | `write BODY` | The file's whole content becomes `BODY`, existing or not. `cat > file <<'EOF'` as an op. |
 
-`create` and `write` must be the only op in their block. `replace` and `sub` match anywhere in the file, across line boundaries — a `STR` carries `\n` or arrives as a `<<` body, and a regex may match `\n` — which is what `perl -0777` was being used for. The line-addressed ops (`insert`, `delete`, `lines`, `move`) work on whole lines.
+`create` and `write` must be the only op in their block, so each may carry its path itself: `create <path> << … >>` is a `file` block and its one op on a single line. It is the form to teach, because it is the one the model writes unprompted. Either op makes the missing directories above a new file. `replace` and `sub` match anywhere in the file, across line boundaries — a `STR` carries `\n` or arrives as a `<<` body, and a regex may match `\n` — which is what `perl -0777` was being used for. The line-addressed ops (`insert`, `delete`, `lines`, `move`) work on whole lines.
 
 ### COUNT — the guard
 
@@ -203,8 +203,7 @@ file tugdeck/src/components/tugways/cards/gallery-motion-bench.css
   position: fixed;
 }
 >>
-file tests/model-eval/verbs.txt
-  create <<
+create tests/model-eval/verbs.txt <<
 add audit author
 >>
 ```
