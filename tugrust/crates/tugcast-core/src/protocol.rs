@@ -199,7 +199,7 @@ impl FeedId {
     /// period, resync requests and find queries.
     pub const RENDER_INPUT: Self = Self(0xB1);
 
-    // -- Lookout (the user's open GitHub pull requests) --
+    // -- Lookout (the user's open GitHub pull requests and GitLab merge requests) --
     /// Lookout snapshot (tugcast → tugdeck): one `LookoutSnapshot` per read,
     /// held on a snapshot watch so a deck that connects later is handed the
     /// latest reading.

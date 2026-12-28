@@ -733,6 +733,18 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 send_if_listening(&cat, body);
             });
         }
+        Ok(A::CheckGlab) => {
+            // Whether GitLab's `glab` is here and signed in, with the command
+            // that fixes it when not.
+            info!("dispatch_action: glab check requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                let body = crate::feeds::glab_setup::check().await;
+                send_if_listening(&cat, body);
+            });
+        }
         Ok(A::ClaudeLogout) => {
             // Drive `claude auth logout`. Report the command's own success as a
             // `claude_logout_result` (so a failed logout surfaces an error

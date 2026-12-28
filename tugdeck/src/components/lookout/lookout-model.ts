@@ -26,6 +26,7 @@
 
 import type {
   CheckOutcome,
+  Forge,
   LookoutCheck,
   LookoutMode,
   LookoutPr,
@@ -51,7 +52,113 @@ export interface LookoutRow {
 
 /** The list: a tile per PR, newest first, as the snapshot carries them. */
 export function buildLookoutRows(prs: readonly LookoutPr[]): LookoutRow[] {
-  return prs.map((pr) => ({ id: `pr:${pr.repo}#${pr.number}`, kind: "pr", role: "cell", pr }));
+  return prs.map((pr) => ({ id: `pr:${prHostPrefix(pr)}${prRef(pr)}`, kind: "pr", role: "cell", pr }));
+}
+
+// ── GitHub and GitLab ──────────────────────────────────────────────────────
+
+/** A request as its service writes it: `owner/repo#1`, `group/project!1`. */
+export function prRef(pr: LookoutPr): string {
+  return `${pr.repo}${prMark(pr)}${pr.number}`;
+}
+
+/** The mark before a request's number. */
+export function prMark(pr: LookoutPr): "#" | "!" {
+  return pr.forge === "gitlab" ? "!" : "#";
+}
+
+/** Whether `host` is a service's own public server, which goes unnamed. */
+export function isPublicHost(host: string): boolean {
+  return host === "github.com" || host === "gitlab.com";
+}
+
+/** What names a company server before a request: `host/`, or "" for a public one. */
+export function prHostPrefix(pr: LookoutPr): string {
+  return isPublicHost(pr.host) ? "" : `${pr.host}/`;
+}
+
+/**
+ * The servers in use that send no live events, by name: GitHub's event stream
+ * covers github.com alone, and GitLab has none.
+ */
+function polledNames(snapshot: LookoutSnapshot): string[] {
+  const all = [...snapshot.repos, ...snapshot.prs];
+  const names: string[] = [];
+  if (all.some((s) => s.forge === "github" && s.host !== "github.com")) names.push("GitHub Enterprise");
+  if (all.some((s) => s.forge === "gitlab")) names.push("GitLab");
+  return names;
+}
+
+/** Whether github.com, the one server with live events, is in use. */
+function usesDotCom(snapshot: LookoutSnapshot): boolean {
+  return [...snapshot.repos, ...snapshot.prs].some((s) => s.forge === "github" && s.host === "github.com");
+}
+
+/**
+ * A tile's project path: a GitLab group path past two parts keeps only the
+ * project, `…/tools` for `org/area/common/tools`, so the number fits beside it
+ * in a rail. The whole path is on hover.
+ */
+export function shortRepo(repo: string): string {
+  const parts = repo.split("/");
+  return parts.length > 2 ? `…/${parts[parts.length - 1]}` : repo;
+}
+
+/** A tile's title, without the `Draft:` GitLab writes into it: the badge says so. */
+export function prTitle(pr: LookoutPr): string {
+  return pr.isDraft && pr.forge === "gitlab" ? pr.title.replace(/^(draft|wip):\s*/i, "") : pr.title;
+}
+
+/** A service's own name. */
+export function forgeName(forge: Forge): "GitHub" | "GitLab" {
+  return forge === "gitlab" ? "GitLab" : "GitHub";
+}
+
+/** Whether the open projects, or the requests on show, use `forge`. */
+function uses(snapshot: LookoutSnapshot, forge: Forge): boolean {
+  return snapshot.repos.some((r) => r.forge === forge) || snapshot.prs.some((p) => p.forge === forge);
+}
+
+/** What the card reads, as words. */
+function sourceWords(snapshot: LookoutSnapshot): string {
+  if (!uses(snapshot, "gitlab")) return "GitHub";
+  return uses(snapshot, "github") ? "GitHub and GitLab" : "GitLab";
+}
+
+/** Which requests the card shows. */
+export type ForgeFilter = "all" | Forge;
+
+/** The filter's segments, in order. */
+export const FORGE_FILTERS: readonly { value: ForgeFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "github", label: "GitHub" },
+  { value: "gitlab", label: "GitLab" },
+];
+
+/** The filter a segment's value names; All for any other. */
+export function parseForgeFilter(value: string): ForgeFilter {
+  return value === "github" || value === "gitlab" ? value : "all";
+}
+
+/** The filter is offered only when both services are in use. */
+export function showsForgeFilter(snapshot: LookoutSnapshot): boolean {
+  return uses(snapshot, "github") && uses(snapshot, "gitlab");
+}
+
+/**
+ * The requests `filter` shows. With one service in use there is no control to
+ * undo a filter with, so none applies.
+ */
+export function filterByForge(snapshot: LookoutSnapshot, filter: ForgeFilter): readonly LookoutPr[] {
+  if (filter === "all" || !showsForgeFilter(snapshot)) return snapshot.prs;
+  return snapshot.prs.filter((p) => p.forge === filter);
+}
+
+/** What stands where the tiles would when the filter leaves none, or null. */
+export function filteredEmpty(snapshot: LookoutSnapshot, filter: ForgeFilter): LookoutEmpty | null {
+  if (filter === "all" || snapshot.prs.length === 0 || filterByForge(snapshot, filter).length > 0) return null;
+  const noun = filter === "gitlab" ? "merge requests" : "pull requests";
+  return { kind: "noPrs", title: `No open ${noun} on ${forgeName(filter)}`, where: null };
 }
 
 /**
@@ -61,7 +168,9 @@ export function buildLookoutRows(prs: readonly LookoutPr[]): LookoutRow[] {
 export function hiddenPrsLine(snapshot: LookoutSnapshot): string | null {
   const hidden = snapshot.prsHidden;
   if (hidden <= 0) return null;
-  return `${hidden} more open pull ${hidden === 1 ? "request" : "requests"} not shown.`;
+  const gitlab = uses(snapshot, "gitlab");
+  const kind = !gitlab ? "pull " : uses(snapshot, "github") ? "" : "merge ";
+  return `${hidden} more open ${kind}${hidden === 1 ? "request" : "requests"} not shown.`;
 }
 
 // ── The status header ──────────────────────────────────────────────────────
@@ -97,8 +206,8 @@ export function statusLine(
     title,
     read,
   });
-  if (snapshot.reading) return line("reading", "Reading…", "Reading GitHub now.");
-  if (snapshot.gh !== null && snapshot.gh.state !== "signedIn") {
+  if (snapshot.reading) return line("reading", "Reading…", `Reading ${sourceWords(snapshot)} now.`);
+  if (ghStop(snapshot) !== null) {
     return line("offline", "Not connected", "Lookout cannot read GitHub through gh.");
   }
   if (snapshot.mode !== "automatic") {
@@ -111,6 +220,15 @@ export function statusLine(
       "The checks timer stopped after 6 hours of checks. Refresh starts it again.",
     );
   }
+  const polled = polledNames(snapshot);
+  const sends = polled.length > 1 ? "send" : "sends";
+  if (polled.length > 0 && !usesDotCom(snapshot)) {
+    return line(
+      "polling",
+      "Every 30 s",
+      `Automatic: ${polled.join(" and ")} ${sends} no live events, so Lookout checks every 30 s while checks run or this card is on screen.`,
+    );
+  }
   if (snapshot.eventsOff !== null) {
     return line(
       "polling",
@@ -121,7 +239,11 @@ export function statusLine(
   return line(
     "live",
     "Live",
-    "Automatic: GitHub's events update the card as they happen, and running checks are read every 30 s.",
+    `Automatic: GitHub's events update the card as they happen, and running checks are read every 30 s.${
+      polled.length === 0
+        ? ""
+        : ` ${polled.join(" and ")} ${sends} no events, so ${polled.length > 1 ? "they are" : "it is"} read by the timer.`
+    }`,
   );
 }
 
@@ -143,8 +265,17 @@ export interface LookoutStop {
   action: string;
 }
 
-/** The stop for the snapshot's `gh`, or null when `gh` is ready or not probed yet. */
+/**
+ * The stop for the snapshot's `gh`, or null when `gh` is ready or not probed
+ * yet, or when another server is in use: then trouble with `gh` is a strip, so
+ * it never hides that server's requests.
+ */
 export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
+  return polledNames(snapshot).length > 0 ? null : ghTrouble(snapshot);
+}
+
+/** What is wrong with the snapshot's `gh`, or null. */
+function ghTrouble(snapshot: LookoutSnapshot): LookoutStop | null {
   const gh = snapshot.gh;
   if (gh === null) return null;
   const run = (command: string | null): string =>
@@ -194,7 +325,7 @@ export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
 
 /** One strip under the header. */
 export interface LookoutStrip {
-  kind: "error" | "rateLimit" | "eventsOff";
+  kind: "error" | "rateLimit" | "eventsOff" | "notice";
   tone: "danger" | "caution" | "info";
   text: string;
   /** The words that came back, under the text; for events off, behind Why?. */
@@ -229,6 +360,20 @@ export function troubleStrips(
         ? { kind: "rateLimit", tone: "caution", text: `GitHub's rate limit is spent.${shown}`, detail: error, action: "retry" }
         : { kind: "error", tone: "danger", text: `Couldn't reach GitHub.${shown}`, detail: error, action: "retry" },
     );
+  }
+  const trouble = usesDotCom(snapshot) ? ghTrouble(snapshot) : null;
+  if (trouble !== null) {
+    const command = trouble.command !== null ? ` Run this in a terminal: ${trouble.command}` : "";
+    strips.push({
+      kind: "notice",
+      tone: "caution",
+      text: `GitHub: ${trouble.title}.${command}`,
+      detail: trouble.detail,
+      action: "retry",
+    });
+  }
+  for (const notice of snapshot.notices) {
+    strips.push({ kind: "notice", tone: "caution", text: notice, detail: null, action: "retry" });
   }
   if (snapshot.mode === "automatic" && snapshot.eventsOff !== null) {
     strips.push({
@@ -369,13 +514,13 @@ export function emptyState(snapshot: LookoutSnapshot): LookoutEmpty | null {
   if (!snapshot.received || (snapshot.reading && snapshot.readAtMs === null)) {
     return { kind: "reading", title: "Reading…", where: null };
   }
-  if (ghStop(snapshot) !== null || snapshot.error !== null) return null;
+  if (ghStop(snapshot) !== null || snapshot.error !== null || snapshot.notices.length > 0) return null;
   if (snapshot.repos.length === 0) {
-    return { kind: "noRepos", title: "No open project has a GitHub origin", where: null };
+    return { kind: "noRepos", title: "No open project has a GitHub or GitLab origin", where: null };
   }
   return {
     kind: "noPrs",
-    title: "No open pull requests",
+    title: uses(snapshot, "gitlab") && !uses(snapshot, "github") ? "No open merge requests" : "No open pull requests",
     where: whereWords(snapshot.repos.map((r) => r.nameWithOwner)),
   };
 }
@@ -418,9 +563,15 @@ export function canHand(check: LookoutCheck): boolean {
  * the log itself. `--repo` lets the command run from any directory.
  */
 export function handPrompt(pr: LookoutPr, check: LookoutCheck): string {
+  if (pr.forge === "gitlab") {
+    return (
+      `The job "${check.name}" failed on ${prRef(pr)}, "${pr.title}" (${pr.url}). ` +
+      `Read its log with: glab ci trace ${check.jobId ?? ""} -R ${pr.url.split("/-/")[0]}`
+    );
+  }
   return (
     `The check "${check.name}" failed on ${pr.repo}#${pr.number}, "${pr.title}" (${pr.url}). ` +
-    `Read its log with: gh run view --job ${check.jobId ?? ""} --log-failed --repo ${pr.repo}`
+    `Read its log with: gh run view --job ${check.jobId ?? ""} --log-failed --repo ${prHostPrefix(pr)}${pr.repo}`
   );
 }
 

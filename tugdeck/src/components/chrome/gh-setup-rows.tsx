@@ -21,12 +21,19 @@ import { getConnection } from "@/lib/connection-singleton";
 import { ghSetupStore, useGhSetup } from "@/lib/gh-setup-store";
 import { openUrlInOS } from "@/lib/os-open";
 import type { TugStepRowState } from "../tugways/tug-step-row";
-import { ghInstallRowCopy, ghLoginRowCopy, type GhRowCopy } from "./configure-tug-copy";
+import { glabSetupStore, useGlabSetup } from "@/lib/glab-setup-store";
+import {
+  ghInstallRowCopy,
+  ghLoginRowCopy,
+  glabInstallRowCopy,
+  glabLoginRowCopy,
+  type GhRowCopy,
+} from "./configure-tug-copy";
 import { SetupCommand } from "./setup-command";
 
 /** One GitHub row, for the wizard to draw as it draws its own. */
 export interface GhSetupRow {
-  key: "gh-install" | "gh-login";
+  key: "gh-install" | "gh-login" | "glab-install" | "glab-login";
   status: TugStepRowState;
   label: string;
   detail?: string;
@@ -41,16 +48,16 @@ function recheck(): void {
   ghSetupStore.requestCheck(getConnection(), true);
 }
 
-function rowFrom(key: GhSetupRow["key"], copy: GhRowCopy): GhSetupRow {
+function rowFrom(key: GhSetupRow["key"], copy: GhRowCopy, onRecheck: () => void = recheck): GhSetupRow {
   const { status, label, detail, command, download } = copy;
-  const again = { label: "Recheck", onClick: recheck };
+  const again = { label: "Recheck", onClick: onRecheck };
   return {
     key,
     status,
     label,
     detail,
     ...(command !== undefined
-      ? { body: () => <SetupCommand command={command} testId={key} onRecheck={recheck} /> }
+      ? { body: () => <SetupCommand command={command} testId={key} onRecheck={onRecheck} /> }
       : download !== undefined
         ? { cta: { label: "Download", onClick: () => openUrlInOS(download) }, secondaryCtas: [again] }
         : copy.recheck === true
@@ -65,5 +72,18 @@ export function useGhSetupRows(): GhSetupRow[] {
   return [
     rowFrom("gh-install", ghInstallRowCopy(snapshot)),
     rowFrom("gh-login", ghLoginRowCopy(snapshot)),
+  ];
+}
+
+function recheckGlab(): void {
+  glabSetupStore.requestCheck(getConnection());
+}
+
+/** GitLab's two rows, which stand in the same fold. */
+export function useGlabSetupRows(): GhSetupRow[] {
+  const snapshot = useGlabSetup();
+  return [
+    rowFrom("glab-install", glabInstallRowCopy(snapshot), recheckGlab),
+    rowFrom("glab-login", glabLoginRowCopy(snapshot), recheckGlab),
   ];
 }

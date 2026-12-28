@@ -241,7 +241,7 @@ export interface ChecksNotifySources {
 export function describeChecks(pr: LookoutPr, outcome: "passed" | "failed"): { title: string; body: string } {
   return {
     title: outcome === "passed" ? "Checks passed" : "Checks failed",
-    body: `${pr.repo}#${pr.number}, “${pr.title}”`,
+    body: `${pr.repo}${pr.forge === "gitlab" ? "!" : "#"}${pr.number}, “${pr.title}”`,
   };
 }
 
@@ -255,7 +255,7 @@ export function installChecksNotify(sources: ChecksNotifySources): () => void {
     const posting = snapshot.mode === "automatic";
     const seen = new Set<string>();
     for (const pr of snapshot.prs) {
-      const key = `${pr.repo}#${pr.number}`;
+      const key = `${pr.forge}:${pr.host}/${pr.repo}#${pr.number}`;
       seen.add(key);
       const next = checksStateOf(pr.checks);
       const prev = last.get(key) ?? null;

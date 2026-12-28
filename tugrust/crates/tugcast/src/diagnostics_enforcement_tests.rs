@@ -257,7 +257,10 @@ const ROUTE_COUNT: usize = 47;
 ///
 /// At 249: the six `spike_*` and seven `checklist_*` presses. Each answers,
 /// drops or edits a record of the user's, and all stay out for that reason.
-const NAMEABLE_ACTION_COUNT: usize = 249;
+///
+/// At 251: `check_glab` and `glab_result` are the setup wizard's question about
+/// `glab` and its answer, and stay out as `check_gh` and `gh_result` do.
+const NAMEABLE_ACTION_COUNT: usize = 251;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

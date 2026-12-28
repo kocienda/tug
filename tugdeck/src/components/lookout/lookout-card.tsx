@@ -3,8 +3,10 @@
  * repos of the projects they have open, with each PR's checks.
  *
  * The card reads one snapshot, tugcast's last read of GitHub through the
- * user's own `gh`, from the page's {@link getLookoutStore}. It draws the
- * design the `lookout-look` mockup settled:
+ * user's own `gh` and of GitLab through their own `glab`, from the page's
+ * {@link getLookoutStore}. With both in use, a segmented control narrows the
+ * list to one, and the choice is saved with the card. It draws the design the
+ * `lookout-look` mockup settled:
  *
  * - **the status header**: a dot and a word or two for how the card updates
  *   (the sentence behind them on hover), when it last read, and Refresh as an
@@ -46,15 +48,16 @@
  * Laws: [L02] the store enters through `useSyncExternalStore`; [L03] the
  * menu rows are published in a layout effect; [L25] the chrome draws the
  * menu and this card only says what belongs in it; [L06] appearance through
- * CSS and `data-*` attributes; the tiles compose `TugBadge` and
- * `TugPushButton` inside `TugListView`.
+ * CSS and `data-*` attributes; [L11] the filter dispatches and this card
+ * answers it; [L23] the filter's choice is saved with the card; the tiles
+ * compose `TugBadge` and `TugPushButton` inside `TugListView`.
  *
  * @module components/lookout/lookout-card
  */
 
 import "./lookout-card.css";
 
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import {
   CircleCheck,
   CircleX,
@@ -82,6 +85,12 @@ import { TugBadge, type TugBadgeRole } from "@/components/tugways/tug-badge";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
 import { useResponder } from "@/components/tugways/use-responder";
+import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import {
+  useComponentStatePreservation,
+  useSavedComponentState,
+} from "@/components/tugways/use-component-state-preservation";
 import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 import { dispatchCommand } from "@/command-dispatch";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
@@ -98,7 +107,20 @@ import {
   checksTally,
   emptyState,
   failedChecks,
+  filterByForge,
+  filteredEmpty,
+  FORGE_FILTERS,
+  forgeName,
+  isPublicHost,
+  prHostPrefix,
+  prTitle,
+  shortRepo,
   ghStop,
+  parseForgeFilter,
+  prMark,
+  prRef,
+  showsForgeFilter,
+  type ForgeFilter,
   HAND_TO_SESSION,
   handOf,
   hiddenPrsLine,
@@ -140,7 +162,7 @@ const FLAG_ROLE: Record<PrFlag["tone"], TugBadgeRole> = {
 function PrTile({ pr }: { pr: LookoutPr }): React.ReactElement {
   const session = prSessionLabel(pr);
   const flags = prFlags(pr);
-  const id = `${pr.repo}#${pr.number}`;
+  const id = `${prHostPrefix(pr)}${prRef(pr)}`;
   return (
     <div className="lookout-tile" data-lookout-row="pr" data-pr={id} data-outcome={worstOutcome(pr)} data-draft={pr.isDraft ? "true" : undefined}>
       <div className="lookout-bar" aria-hidden="true">
@@ -148,10 +170,17 @@ function PrTile({ pr }: { pr: LookoutPr }): React.ReactElement {
           <span key={i} className="lookout-seg" data-outcome={outcome} />
         ))}
       </div>
-      <div className="lookout-eyebrow">
-        {pr.repo} <span className="lookout-number">#{pr.number}</span>
+      <div className="lookout-eyebrow" title={id}>
+        <span className="lookout-where">
+          {isPublicHost(pr.host) ? null : <span className="lookout-host">{pr.host} · </span>}
+          {shortRepo(pr.repo)}
+        </span>{" "}
+        <span className="lookout-number">
+          {prMark(pr)}
+          {pr.number}
+        </span>
       </div>
-      <div className="lookout-title">{pr.title}</div>
+      <div className="lookout-title">{prTitle(pr)}</div>
       <div className="lookout-meta">
         <span className="lookout-branch">{pr.headRef}</span>
         {session !== null ? (
@@ -208,10 +237,10 @@ function PrTile({ pr }: { pr: LookoutPr }): React.ReactElement {
           icon={<ExternalLink size={12} />}
           className="lookout-open"
           focusGroup={LOOKOUT_FOCUS_GROUP}
-          aria-label={`Open #${pr.number} on GitHub`}
+          aria-label={`Open ${prMark(pr)}${pr.number} on ${forgeName(pr.forge)}`}
           onClick={() => openUrlInOS(pr.url)}
         >
-          GitHub
+          {forgeName(pr.forge)}
         </TugPushButton>
       </div>
     </div>
@@ -312,6 +341,7 @@ const STRIP_ICON: Record<LookoutStrip["kind"], React.ReactNode> = {
   error: <TriangleAlert size={15} />,
   rateLimit: <ClockAlert size={15} />,
   eventsOff: <Info size={15} />,
+  notice: <TriangleAlert size={15} />,
 };
 
 /** One strip under the header; Why? shows the reason it holds back. */
@@ -380,11 +410,20 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
     };
   }, [store]);
 
-  const rows = useMemo(() => buildLookoutRows(snapshot.prs), [snapshot.prs]);
+  // The filter is the user's choice, so a rebuilt card opens on it ([L23]).
+  const savedForge = useSavedComponentState<string>("lookout-card-forge");
+  const [forge, setForge] = useState<ForgeFilter>(() =>
+    parseForgeFilter(typeof savedForge === "string" ? savedForge : "all"),
+  );
+  useComponentStatePreservation({
+    componentStatePreservationKey: "lookout-card-forge",
+    captureState: () => forge,
+  });
+  const rows = useMemo(() => buildLookoutRows(filterByForge(snapshot, forge)), [snapshot, forge]);
   const dataSource = useMemo(() => new StaticListDataSource(rows, LOOKOUT_SPEC), [rows]);
   const stop = ghStop(snapshot);
   const strips = troubleStrips(snapshot);
-  const empty = emptyState(snapshot);
+  const empty = emptyState(snapshot) ?? filteredEmpty(snapshot, forge);
   const hidden = hiddenPrsLine(snapshot);
   const line = statusLine(snapshot);
   const refresh = (): void => store.refresh();
@@ -411,6 +450,14 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
     id: `${cardId}-card-content`,
     kind: "card-content",
     actions: modeActions,
+  });
+
+  const forgeSender = useId();
+  const { ResponderScope: FilterScope, responderRef: filterRef } = useResponderForm({
+    parentId: `${cardId}-card-content`,
+    selectValue: {
+      [forgeSender]: (value) => setForge(parseForgeFilter(value)),
+    },
   });
 
   return (
@@ -453,8 +500,29 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
             />
           </TugRailCardToolbar>
           {stop !== null ? <StopCard stop={stop} onAgain={refresh} /> : null}
+          {stop === null && showsForgeFilter(snapshot) ? (
+            <FilterScope>
+              <div ref={filterRef as (el: HTMLDivElement | null) => void} className="lookout-filter">
+                <TugSegmentedControl
+                  size="sm"
+                  items={[...FORGE_FILTERS]}
+                  value={forge}
+                  senderId={forgeSender}
+                  focusGroup={LOOKOUT_FOCUS_GROUP}
+                  aria-label="Show requests from"
+                  data-testid="lookout-forge-filter"
+                />
+              </div>
+            </FilterScope>
+          ) : null}
           {strips.map((strip) => (
-            <Strip key={strip.kind} strip={strip} onRetry={refresh} />
+            // Notices repeat a kind, so their words tell them apart; the
+            // others keep one mount while their words change ([L26]).
+            <Strip
+              key={strip.kind === "notice" ? `notice:${strip.text}` : strip.kind}
+              strip={strip}
+              onRetry={refresh}
+            />
           ))}
           {stop === null && empty !== null ? (
             empty.kind === "reading" ? (

@@ -50,6 +50,8 @@ import {
   codexInstallRowCopy,
   ghInstallRowCopy,
   ghLoginRowCopy,
+  glabInstallRowCopy,
+  glabLoginRowCopy,
   folderAnswer,
   folderFinding,
   folderInfo,
@@ -1198,5 +1200,33 @@ describe("the GitHub rows", () => {
       recheck: true,
     });
     expect(ghLoginRowCopy({ ...unknown, checking: true })).toMatchObject({ status: "busy" });
+  });
+});
+
+describe("the GitLab rows behind the fold", () => {
+  const view = (state: "missing" | "signedOut" | "signedIn", over = {}) => ({
+    state,
+    path: null,
+    account: null,
+    detail: null,
+    offer: null,
+    download: null,
+    ...over,
+  });
+
+  test("signed in names who and where", () => {
+    const snapshot = { glab: view("signedIn", { account: "someone on git.acme.test" }), version: "1.0.0", checking: false };
+    expect(glabInstallRowCopy(snapshot).status).toBe("done");
+    expect(glabLoginRowCopy(snapshot)).toEqual({
+      status: "done",
+      label: "Logged in to GitLab",
+      detail: "someone on git.acme.test",
+    });
+  });
+
+  test("a missing glab shows the install command and dims the login", () => {
+    const snapshot = { glab: view("missing", { offer: "brew install glab" }), version: null, checking: false };
+    expect(glabInstallRowCopy(snapshot).command).toBe("brew install glab");
+    expect(glabLoginRowCopy(snapshot).status).toBe("pending");
   });
 });
