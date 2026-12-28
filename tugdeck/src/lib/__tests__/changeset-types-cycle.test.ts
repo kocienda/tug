@@ -32,6 +32,15 @@ describe("isCycleEntryWire", () => {
     expect(isCycleEntryWire({ ...queued, stated_by: { session: "sess-q" } })).toBe(true);
   });
 
+  test("reads who worked a landed arc, and refuses one with no session or no instant", () => {
+    const at = "2026-12-20T10:00:00Z";
+    const landed = { ...queued, state: "joined", worked_by: [{ session_id: "sess-w", callsign: "able-ant", at }] };
+    expect(isCycleEntryWire(landed)).toBe(true);
+    expect(isCycleEntryWire({ ...landed, worked_by: [{ session_id: "sess-w", at }] })).toBe(true);
+    expect(isCycleEntryWire({ ...landed, worked_by: [{ at }] })).toBe(false);
+    expect(isCycleEntryWire({ ...landed, worked_by: [{ session_id: "sess-w" }] })).toBe(false);
+  });
+
   test("refuses a field of the wrong type", () => {
     expect(isCycleEntryWire({ ...queued, listed: "yes" })).toBe(false);
     expect(isCycleEntryWire({ ...queued, stated_by: { turn: 3 } })).toBe(false);

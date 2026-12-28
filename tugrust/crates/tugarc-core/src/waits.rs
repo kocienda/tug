@@ -4,8 +4,8 @@
 //! entry may wait on a record anywhere on the machine (`CycleEntry::waits_on`):
 //!
 //! - `brief:<id>`: the brief's work has landed, which is the brief reading
-//!   done ([`crate::brief::standing`]): settled done or replaced, or done by
-//!   its entries.
+//!   done ([`OutsideReader::standing`]): settled done or replaced, or done by
+//!   its entries, on whichever checkout's cycles they are.
 //! - `<cycle>/<n>`: entry `n` of another cycle meets a wait, by the same rule
 //!   as a numbered wait inside a cycle ([`crate::work_state::wait_met`]).
 //! - `sketch:<id>`: the work the sketch became has landed: some entry that
@@ -22,18 +22,24 @@
 //! follows a wait onward is of a spike that informs, whose own waits stand in
 //! for it, and a loop of those is met by nothing.
 
-use std::collections::BTreeSet;
+use std::cell::{OnceCell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 use tugcore::instance::Paths;
+use tugtool_core::paths::project_state_dir_at;
 
-use crate::brief::Outcome;
-use crate::cycle::{CycleRecord, EntryState, Outside, cycles, entry_states_with, find_cycle};
+use crate::brief::{BriefRecord, Outcome, Standing};
+use crate::cycle::{
+    CycleEntry, CycleRecord, EntryState, Outside, cycles, entry_states_with, find_cycle,
+};
 use crate::error::ArcError;
+use crate::log::ArcLogIndex;
 use crate::record_store::valid_id;
-use crate::spike_record::{Effect, spike_on_brief};
+use crate::spike_record::{Effect, SpikeRecord, spike_on_brief};
 use crate::work_state::{WorkRecord, WorkRecords, wait_met, work_records};
 
 /// A record an entry waits on, outside its own cycle's entry numbers.
@@ -124,8 +130,9 @@ const SPELLINGS: &str = "an entry number, brief:<id or path>, <cycle>/<n> or ske
 
 /// Resolve a written wait for an entry of cycle `own`, against the records
 /// on this machine. An entry number stays a number, and so does an entry of
-/// `own` itself named as `<own>/<n>`. A brief may be named by its path, and
-/// is stored by id. Refused when the text is none of the spellings, or names
+/// `own` itself named as `<own>/<n>`. A brief may be named by its path, an
+/// absolute one when it is another checkout's, and is stored by id. Refused
+/// when the text is none of the spellings, or names
 /// a brief, cycle, entry or sketch that is not there.
 pub fn resolve(paths: &Paths, repo: &Path, own: &str, text: &str) -> Result<WaitName, ArcError> {
     let refuse = |why: String| ArcError::Refused(format!("{why}; a wait is {SPELLINGS}"));
@@ -135,7 +142,7 @@ pub fn resolve(paths: &Paths, repo: &Path, own: &str, text: &str) -> Result<Wait
             let id = if valid_id(b) && !crate::brief::find_brief(paths, b).is_empty() {
                 b.to_string()
             } else {
-                crate::brief::resolve(paths, repo, b)
+                crate::brief::resolve_anywhere(paths, repo, b)
                     .map(|r| r.id)
                     .ok_or_else(|| refuse(format!("no brief is recorded as {b}")))?
             };
@@ -218,12 +225,32 @@ pub fn add_waits(
         .iter()
         .map(|t| resolve(paths, repo, &record.id, t))
         .collect::<Result<_, _>>()?;
+    let changed = put_waits(&mut record, n, resolved)?;
+    if changed {
+        crate::cycle::save(&mut record)?;
+    }
+    Ok(changed)
+}
+
+/// [`add_waits`] on a record whose lock the caller holds, over waits already
+/// resolved, without the save. An entry of `record` itself named as a record
+/// becomes the number it is.
+pub(crate) fn put_waits(
+    record: &mut CycleRecord,
+    n: u32,
+    waits: Vec<WaitName>,
+) -> Result<bool, ArcError> {
+    let id = record.id.clone();
     let numbers: BTreeSet<u32> = record.entries.iter().map(|e| e.n).collect();
     let Some(entry) = record.entries.iter_mut().find(|e| e.n == n) else {
         return Err(ArcError::Refused(format!("cycle {id} has no entry {n}")));
     };
     let mut changed = false;
-    for name in resolved {
+    for name in waits {
+        let name = match name {
+            WaitName::Record(Wait::Entry(cycle, w)) if cycle == id => WaitName::Number(w),
+            name => name,
+        };
         match name {
             WaitName::Number(w) if w == n => {
                 return Err(ArcError::Refused(format!(
@@ -255,7 +282,6 @@ pub fn add_waits(
             "the waits would close a loop through entry {at}"
         )));
     }
-    crate::cycle::save(&mut record)?;
     Ok(true)
 }
 
@@ -294,6 +320,24 @@ pub struct OutsideReader<'a> {
     landed: Vec<(CycleRecord, Vec<(u32, EntryState)>)>,
     /// The spikes and checklists on each of them, in the same order.
     work: Vec<WorkRecords>,
+    /// Where this checkout keeps its records.
+    state: PathBuf,
+    /// Every other checkout's cycles, read the first time one is wanted.
+    others: OnceCell<Vec<OtherCycle>>,
+    /// The arc logs of the other checkouts whose cycles were wanted.
+    logs: RefCell<BTreeMap<String, Rc<ArcLogIndex>>>,
+}
+
+/// A cycle of another checkout: its record as it lies, and the record with
+/// its landings once something asked about it.
+///
+/// Most cycles on a machine have nothing to do with the brief being asked
+/// about, and the file's own text says so before anything is parsed or any
+/// arc log is read.
+struct OtherCycle {
+    dir: PathBuf,
+    text: String,
+    landed: OnceCell<Option<(CycleRecord, States)>>,
 }
 
 impl<'a> OutsideReader<'a> {
@@ -314,13 +358,72 @@ impl<'a> OutsideReader<'a> {
             paths,
             landed,
             work,
+            state: project_state_dir_at(paths, repo),
+            others: OnceCell::new(),
+            logs: RefCell::default(),
         }
     }
 
-    /// The checkout's cycles beside their landings, for a reader that
-    /// settles briefs ([`crate::brief::standing`]).
+    /// The checkout's cycles beside their landings.
     pub fn landed(&self) -> &[(CycleRecord, Vec<(u32, EntryState)>)] {
         &self.landed
+    }
+
+    /// How `brief` stands, by every entry that holds it on this machine: a
+    /// brief is in one checkout, and the cycle that runs it may be in
+    /// another. `spikes` are the brief's checkout's.
+    pub fn standing(&self, brief: &BriefRecord, spikes: &[SpikeRecord]) -> Standing {
+        // The user's word needs no cycle read.
+        let others = match brief.settled {
+            Some(_) => Vec::new(),
+            None => self.others_naming(&brief.id),
+        };
+        crate::brief::standing(brief, self.landed.iter().chain(others), spikes)
+    }
+
+    /// The entry of another checkout's cycle that holds brief `id`, when one
+    /// does that was not dropped.
+    pub fn holder_elsewhere(&self, id: &str) -> Option<(&CycleRecord, u32)> {
+        self.others_naming(id).into_iter().find_map(|(c, _)| {
+            let holds = |e: &&CycleEntry| e.of_brief(id) && e.dropped.is_none();
+            Some((c, c.entries.iter().find(holds)?.n))
+        })
+    }
+
+    /// The other checkouts' cycles whose record names `id`, with their
+    /// landings.
+    fn others_naming(&self, id: &str) -> Vec<&(CycleRecord, States)> {
+        let all = self.others.get_or_init(|| {
+            crate::cycle::record_files(self.paths)
+                .into_iter()
+                .filter(|(dir, _)| !dir.starts_with(&self.state))
+                .map(|(dir, text)| OtherCycle {
+                    dir,
+                    text,
+                    landed: OnceCell::new(),
+                })
+                .collect()
+        });
+        all.iter()
+            .filter(|other| other.text.contains(id))
+            .filter_map(|other| {
+                let read = || {
+                    let record = crate::cycle::read_at(self.paths, &other.dir)?;
+                    let log = self.log_of(&record.project_dir);
+                    let (states, _) = landings(self.paths, &log, &record);
+                    Some((record, states))
+                };
+                other.landed.get_or_init(read).as_ref()
+            })
+            .collect()
+    }
+
+    fn log_of(&self, project: &str) -> Rc<ArcLogIndex> {
+        self.logs
+            .borrow_mut()
+            .entry(project.to_string())
+            .or_insert_with(|| Rc::new(ArcLogIndex::read(self.paths, Path::new(project))))
+            .clone()
     }
 
     /// What lies outside `record`: the records of its spikes and checklists
@@ -383,7 +486,7 @@ impl<'a> OutsideReader<'a> {
                         None => !spike.open() || spike.effect == Effect::Informs,
                     };
                 }
-                let standing = crate::brief::standing(&brief, &self.landed, &[]);
+                let standing = self.standing(&brief, &[]);
                 matches!(standing.outcome, Outcome::Done | Outcome::Replaced)
             }
             Wait::Sketch(id) => {
@@ -428,8 +531,7 @@ impl<'a> OutsideReader<'a> {
     /// checkout's own log and records.
     fn elsewhere(&self, id: &str) -> Option<(CycleRecord, States, WorkRecords)> {
         let (_, record) = find_cycle(self.paths, id).into_iter().next()?;
-        let repo = Path::new(&record.project_dir);
-        let log = crate::log::ArcLogIndex::read(self.paths, repo);
+        let log = self.log_of(&record.project_dir);
         let (states, work) = landings(self.paths, &log, &record);
         Some((record, states, work))
     }

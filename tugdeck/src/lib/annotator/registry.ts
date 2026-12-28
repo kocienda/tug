@@ -36,6 +36,7 @@ import { dispatchCommand } from "@/command-dispatch";
 import { openUrlInOS, revealDirectoryInFinder } from "@/lib/os-open";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
 import { classifyFileKind } from "@/lib/file-kinds";
+import { runsOnlyInItsProject } from "@/lib/command-project";
 import { openPathPreviewFor } from "@/lib/path-preview-open";
 import { atomSegmentFor } from "./atom-segment";
 
@@ -157,8 +158,9 @@ export type AnnotationMenuFacts =
        * The project the command's own arguments name, when it is not the
        * project of the card it was read in: a brief in another checkout. The
        * menu then offers the new session in each project by name, the one
-       * the command names first. Absent when the arguments name no other
-       * project, or the lookup has not answered yet.
+       * the command names first, or in that one alone for a command that can
+       * run nowhere else. Absent when the arguments name no other project, or
+       * the lookup has not answered yet.
        */
       elsewhere?: {
         projectDir: string;
@@ -481,6 +483,14 @@ const commandMenuEntries = (
  * brief written into another project), and then the row names each project,
  * the command's first: Open in New Session in arthur, then in meerkat.
  *
+ * **An `/arc` whose brief is in another project offers one run**, Open in New
+ * Session in that project. An arc belongs to the repository its brief is in,
+ * and neither Run in This Session nor a new session in this card's project
+ * would fail: each would open the arc here, in the wrong repository, with
+ * nothing to say so. So those two rows are left out. This is the one case in
+ * which an argument decides which runs are offered; every other command can
+ * run in either project and keeps every row ({@link runsOnlyInItsProject}).
+ *
  * **An offered run is always live.** A surface with no composer cannot run
  * anything, so it does not offer the rows at all; every surface that offers
  * them can run them. Nothing about the command's arguments dims a row: the
@@ -488,9 +498,6 @@ const commandMenuEntries = (
  * to report, not a reason to refuse the click. A surface that knows only the
  * payload (`{ kind: "none" }`) offers them, which is the can-stand-behind
  * form: it has been told nothing that would stop the run.
- *
- * The rows are general to every slash command rather than special-cased to
- * any one of them. `/arc` on a brief is the first customer, not the only one.
  */
 const slashCommandMenuEntries = (
   payload: AnnotationPayload,
@@ -499,28 +506,32 @@ const slashCommandMenuEntries = (
   const known = facts.kind === "slash-command" ? facts : null;
   const canRun = known === null || known.hasComposer;
   const elsewhere = known?.elsewhere;
-  const openRows: AnnotationMenuEntry[] =
-    elsewhere === undefined
-      ? [{ action: TUG_ACTIONS.OPEN_IN_NEW_SESSION, label: "Open in New Session" }]
-      : [
-          {
-            action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
-            label: `Open in New Session in ${elsewhere.name}`,
-            value: { projectDir: elsewhere.projectDir },
-          },
-          {
-            action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
-            label: `Open in New Session in ${elsewhere.originName}`,
-            value: { projectDir: elsewhere.originProjectDir },
-          },
-        ];
+  const onlyElsewhere =
+    elsewhere !== undefined &&
+    payload.kind === "slash-command" &&
+    runsOnlyInItsProject(payload.name);
+  const runs: AnnotationMenuEntry[] = [];
+  if (!onlyElsewhere) {
+    runs.push({ action: TUG_ACTIONS.RUN_COMMAND_HERE, label: "Run in This Session" });
+  }
+  if (elsewhere === undefined) {
+    runs.push({ action: TUG_ACTIONS.OPEN_IN_NEW_SESSION, label: "Open in New Session" });
+  } else {
+    runs.push({
+      action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+      label: `Open in New Session in ${elsewhere.name}`,
+      value: { projectDir: elsewhere.projectDir },
+    });
+    if (!onlyElsewhere) {
+      runs.push({
+        action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+        label: `Open in New Session in ${elsewhere.originName}`,
+        value: { projectDir: elsewhere.originProjectDir },
+      });
+    }
+  }
   return buildEntityMenu(payload, {
-    act: canRun
-      ? [
-          { action: TUG_ACTIONS.RUN_COMMAND_HERE, label: "Run in This Session" },
-          ...openRows,
-        ]
-      : [],
+    act: canRun ? runs : [],
     copy: COMMAND_MENU_ENTRIES,
     send: [insertEntry(payload)],
   });

@@ -1,0 +1,360 @@
+/**
+ * AT1035: how an arc came about, under the opened arc on the full-size Cycles
+ * & Arcs card.
+ *
+ *   1. The recap quotes what the user asked for, the brief's Purpose, the last
+ *      thing said on the arc, its picture, and what waits on it.
+ *   2. Under it stand the conversation that launched the arc and the one that
+ *      worked it, whole and in order: a stage's prompt is a heading, a run of
+ *      tool calls a count, and an offered command can be copied and not run.
+ *   3. A quotation's source scrolls the card to the words in their place, and
+ *      the card is the only scroller. The text selects.
+ *   4. A picture is read when it is shown, and a press opens it at full size.
+ *   5. The opening is taller than the card, and Discard still asks in view.
+ *   6. A turn that ends while the arc is open is added to the conversation and
+ *      the recap, and what is being read does not move.
+ *   7. The sketch the arc came from opens to its own text, and under it the
+ *      conversation it came from and nothing of the work.
+ *
+ * @covers tugdeck/src/components/arcs/arc-recap.ts
+ * @covers tugdeck/src/components/arcs/arc-recap-view.tsx
+ * @covers tugdeck/src/components/arcs/arc-recap-view.css
+ * @covers tugdeck/src/components/arcs/work-conversation-view.tsx
+ * @covers tugdeck/src/components/arcs/work-conversation-view.css
+ * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
+ * @covers tugdeck/src/lib/work-conversation.ts
+ * @covers tugdeck/src/lib/work-conversation-store.ts
+ * @covers tugdeck/src/lib/conversation-watch-client.ts
+ * @covers tugdeck/src/components/arcs/keep-reading.tsx
+ * @covers tugdeck/src/components/arcs/reading-order.ts
+ * @covers tugrust/crates/tugcast/src/feeds/conversation_watch.rs
+ * @covers tugrust/crates/tugcast/src/feeds/file_writes.rs
+ * @covers tugrust/crates/tugcast/src/work_conversation.rs
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { appendFileSync, copyFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+import { launchTugApp, note } from "./_harness";
+import { sessionCardShape } from "./_harness/shapes";
+import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
+import {
+  appendArcLogLine,
+  arcLogPath,
+  createArc,
+  makeArcScratchRepo,
+  recordStampedPlan,
+  rmArcScratchRepo,
+  rmScratchSession,
+  seedScratchSession,
+  tugtool,
+  type ArcScratchRepo,
+} from "./arc-fixture";
+import { restoreSettled } from "./overlay-fixture";
+import { call, historyLines, historyOf, picture, result, stagePrompt, text, writeHistory } from "./conversation-fixture";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 120_000;
+
+const SID = "a7c0d1ea-0000-4000-8000-000000001035";
+const ARC = "at1035-list";
+const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
+const DETAIL = '[data-slot="cycles-card-opened"]';
+
+const ASKED = "Show me who is connected, the moment they connect.";
+const PURPOSE = "The list shows every live connection.";
+const LAST = "The list is live. It empties when the server stops.";
+const LATER = "The list now says when it was last read.";
+
+let scratch: ArcScratchRepo | null = null;
+let fixtureDir = "";
+
+const run = (args: string[], stdin?: string): string =>
+  tugtool(args, { cwd: scratch?.repo ?? "", binaryRoot: scratch?.cli.binaryRoot, env: scratch?.cli.env, stdin }).trim();
+
+/** The session's history: a turn that asks, a minute before the arc began, and the arc's own turn after it. The answer adds one more. */
+function seedHistory(dir: string, repo: string, worktree: string, began: number): () => void {
+  const paragraphs = Array.from({ length: 24 }, (_, i) => `Paragraph ${i + 1} of what was found on the way.`).join("\n\n");
+  const talk = historyOf(SID, repo);
+  const path = writeHistory(dir, SID, [
+    talk.sent(began - 60_000, text(ASKED)),
+    talk.answered(began - 50_000, text("I can do that with **one** socket.")),
+    talk.sent(began + 1000, stagePrompt(ARC, SID, worktree)),
+    talk.answered(began + 2000, text(paragraphs), call("toolu_1")),
+    talk.returned(began + 3000, result("toolu_1", "ok")),
+    talk.answered(began + 4000, call("toolu_2")),
+    talk.returned(began + 5000, result("toolu_2", [picture()])),
+    talk.answered(began + 6000, text(`${LAST}\n\n\`\`\`tugrun\nnpm test\n\`\`\``)),
+  ]);
+  return () => {
+    const now = Date.now();
+    const more = [
+      talk.sent(now, text("Say when it was read.")),
+      talk.answered(now + 10, text([LATER, "It is one line.", "It is quiet.", "It is on every list."].join("\n\n"))),
+    ];
+    appendFileSync(path, historyLines(more));
+  };
+}
+
+let addTurn = (): void => {};
+
+beforeAll(() => {
+  if (!SHOULD_RUN) return;
+  scratch = makeArcScratchRepo({
+    prefix: "at1035",
+    checkout: CHECKOUT,
+    files: {
+      "briefs/list.md": `# The list\n\n**Purpose:** ${PURPOSE}\n\nMore.\n`,
+      "briefs/next.md": "# The next thing\n\nWaits.\n",
+    },
+  });
+  const recorded = run(["sketch", "record"], `# Sketch\n\nA live list.\n\nSource: session ${SID}, turn 1\n`);
+  const id = run(["cycle", "create", "--name", "at1035"]);
+  run(["cycle", "add-sketch", id, recorded.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", id, "--brief", "briefs/list.md", "--from", "A"]);
+  run(["cycle", "add-entry", id, "--brief", "briefs/next.md", "--wait", "1", "--from", "A"]);
+  const began = Date.now();
+  const arc = createArc(scratch.repo, ARC, "at1035 list", scratch.cli);
+  recordStampedPlan(scratch.repo, ARC, arc.worktree, { ...scratch.cli, rows: 1 });
+  run(["cycle", "place", ARC, "--brief", "briefs/list.md"]);
+  const log = arcLogPath(scratch.dataRoot);
+  appendArcLogLine(log, ARC, "arc-start", "briefs/list.md");
+  appendArcLogLine(log, ARC, "arc-stage", `implement ${SID} opus`);
+  fixtureDir = seedScratchSession(scratch.repo, SID);
+  addTurn = seedHistory(fixtureDir, scratch.repo, arc.worktree, began);
+});
+
+afterAll(() => {
+  if (!SHOULD_RUN) return;
+  rmArcScratchRepo(scratch);
+  rmScratchSession(fixtureDir);
+});
+
+/** A Session card, whose session opens the project, and the cycles card beside it. */
+function deck() {
+  const base = sessionCardShape({ width: 460, height: 640 });
+  return {
+    ...base,
+    cards: [...base.cards, { id: "B", componentId: "cycles", title: "Cycles & Arcs", closable: true }],
+    panes: [
+      ...base.panes,
+      {
+        id: "p2",
+        position: { x: 740, y: 40 },
+        size: { width: 860, height: 760 },
+        cardIds: ["B"],
+        activeCardId: "B",
+        title: "",
+        acceptsFamilies: ["standard"],
+      },
+    ],
+  };
+}
+
+const READ = `(() => {
+  const d = document.querySelector('${DETAIL}');
+  const all = (s, of = d) => Array.from(of.querySelectorAll(s));
+  const text = (el) => el.innerText.replace(/\\s+/g, " ").trim();
+  return {
+    blocks: Object.fromEntries(all('[data-slot="arc-recap-block"]').map((el) => [el.dataset.block, text(el)])),
+    halves: all('[data-slot="work-conversation-half"]').map((half) => ({
+      title: half.getAttribute("aria-label"),
+      rows: all('.tug-transcript-entry', half).map((el) => [el.dataset.participant, text(el)]),
+    })),
+    tools: all('[data-slot="work-conversation-tools"]').map(text),
+    links: all('[data-slot="work-conversation-turn-link"]').map(text),
+    play: all('.tugx-md-run-play').map((el) => getComputedStyle(el).display),
+    pictures: all('[data-slot="work-conversation-picture"]').length,
+    order: ["arc-recap", "cycles-card-mark-steps", "work-conversation-half"].map((s) => d.querySelector('[data-slot="' + s + '"]').getBoundingClientRect().top),
+    scrollers: all("*").filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).map((el) => el.className),
+    wide: d.scrollWidth - d.clientWidth,
+  };
+})()`;
+
+interface Read {
+  blocks: Record<string, string>;
+  halves: { title: string; rows: [string, string][] }[];
+  tools: string[];
+  links: string[];
+  play: string[];
+  pictures: number;
+  order: number[];
+  scrollers: string[];
+  wide: number;
+}
+
+describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", () => {
+  test(
+    "say how it came about and what was done, and lead to the words and pictures",
+    async () => {
+      const tugbankPath = mkTempTugbank();
+      seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      const app = await launchTugApp({
+        testName: "at1035-cycles-deck-card-conversation",
+        env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
+      });
+      try {
+        await app.seedDeckState({ state: deck(), focusCardId: "A" } as Parameters<typeof app.seedDeckState>[0]);
+        await app.waitForCondition<boolean>(`(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`, {
+          timeoutMs: 30_000,
+        });
+        await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: scratch?.repo ?? "" });
+        await app.awaitEngineReady("A", { timeoutMs: 30_000 });
+        await restoreSettled(app, "A");
+        const card = app.body("B");
+        const keep = async (name: string): Promise<void> => {
+          const kept = join(tmpdir(), `${name}.png`);
+          copyFileSync((await card.screenshot()).path, kept);
+          note(`screenshot: ${kept}`);
+        };
+        const settled = `(() => {
+          const s = document.querySelector('[data-slot="cycles-card-scroll"]');
+          const at = [s.scrollTop, s.scrollHeight].join();
+          const was = window.__at1035;
+          if (was === undefined || was.at !== at) window.__at1035 = { at, since: performance.now() };
+          return was !== undefined && was.at === at && performance.now() - was.since > 250;
+        })()`;
+        const seal = `[data-slot="cycles-card"] button[data-key="sA"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${seal}') !== null`, { timeoutMs: 15_000 });
+        await card.nativeClickAtElement(seal);
+        await card.waitForCondition<boolean>(`document.querySelector('${DETAIL} [data-slot="work-conversation-half"]') !== null`, {
+          timeoutMs: 10_000,
+        });
+        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        const sketch = await card.evalJS<{ text: string; halves: string[]; rows: string[]; under: boolean }>(`(() => {
+          const d = document.querySelector('${DETAIL}');
+          const halves = Array.from(d.querySelectorAll('[data-slot="work-conversation-half"]'));
+          const text = d.querySelector('[data-slot="cycles-card-mark-text"]');
+          return {
+            text: text.innerText,
+            halves: halves.map((el) => el.getAttribute("aria-label")),
+            rows: Array.from(d.querySelectorAll(".tug-transcript-entry")).map((el) => el.innerText),
+            under: halves[0].getBoundingClientRect().top >= text.getBoundingClientRect().bottom,
+          };
+        })()`);
+        note("at1035 sketch", JSON.stringify(sketch));
+        await keep("at1035-sketch");
+        expect(sketch.text).toContain("A live list.");
+        expect(sketch.halves).toEqual(["How it came about"]);
+        expect(sketch.rows.length).toBe(2);
+        expect(sketch.rows[0]).toContain(ASKED);
+        expect(sketch.rows[1]).toContain("I can do that with one socket.");
+        expect(sketch.under, "under the sketch's own text").toBe(true);
+
+        const first = `[data-slot="cycles-card"] button[data-key="e1"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${first}') !== null`, { timeoutMs: 15_000 });
+        await card.nativeClickAtElement(first);
+        await card.waitForCondition<boolean>(`document.querySelectorAll('${DETAIL} [data-slot="work-conversation-half"]').length === 2`, {
+          timeoutMs: 10_000,
+        });
+        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await keep("at1035-opened");
+        const read = await card.evalJS<Read>(READ);
+        note("at1035 read", JSON.stringify(read));
+
+        expect(read.blocks.wanted).toContain(ASKED);
+        expect(read.blocks.wanted).toContain(PURPOSE);
+        expect(read.blocks.last).toContain(LAST);
+        expect(read.blocks.last).toContain("Last said");
+        expect(read.blocks.last, "a quotation cut short says so").toContain("Excerpt");
+        expect(read.blocks.pictures).toContain("To look at · 1");
+        expect(read.blocks.next).toContain("2 · The next thing");
+        expect(read.blocks.waiting).toBeUndefined();
+        expect(read.order, "the recap, the steps, then the conversation").toEqual([...read.order].sort((a, b) => a - b));
+
+        const [came, work] = read.halves;
+        expect(came!.title).toBe("How it came about");
+        expect(came!.rows.map(([who]) => who)).toEqual(["user", "assistant"]);
+        expect(came!.rows[0]![1]).toContain(ASKED);
+        expect(came!.rows[1]![1]).toContain("I can do that with one socket.");
+        expect(work!.title).toBe("The work");
+        expect(work!.rows.map(([who]) => who)).toEqual(["wheel", "assistant"]);
+        expect(work!.rows[0]![1]).toContain("Implement Step 1");
+        expect(work!.rows[0]![1], "the prompt Tug wrote is not shown").not.toContain("worktree");
+        expect(work!.rows[1]![1]).toContain("Paragraph 24");
+        expect(work!.rows[1]![1]).toContain(LAST);
+        expect(read.tools).toEqual(["2 tool calls"]);
+        expect(read.links).toEqual(["#u1", "#a1", "#u2", "#a2"]);
+        expect(read.play, "an offer has no Play").toEqual(["none"]);
+        expect(read.pictures, "in the recap and in its place").toBe(2);
+        expect(read.scrollers, "the card is the one scroller").toEqual([]);
+        expect(read.wide).toBeLessThanOrEqual(0);
+
+        // Discard asks where it can be seen.
+        const CONFIRM = '[data-slot="tug-confirm-popover"]';
+        await card.nativeClickAtElement(`${DETAIL} [data-slot="arc-verb"][data-verb="discard"]`);
+        await card.waitForCondition<boolean>(
+          `(() => {
+            const r = document.querySelector('${CONFIRM}')?.getBoundingClientRect();
+            return r !== undefined && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+          })()`,
+          { timeoutMs: 5000 },
+        );
+        await card.click(`${CONFIRM} [data-slot="tug-confirm-cancel"]`);
+        await card.waitForCondition<boolean>(`document.querySelector('${CONFIRM}') === null`, { timeoutMs: 5000 });
+
+        // The recap's picture is in view, so it is read.
+        const thumb = `${DETAIL} [data-block="pictures"] [data-slot="work-conversation-picture"]`;
+        await card.evalJS<boolean>(`(() => { document.querySelector('${thumb}').scrollIntoView({ block: "center" }); return true; })()`);
+        await card.waitForCondition<boolean>(`document.querySelector('${thumb} img').naturalWidth === 1`, { timeoutMs: 5000 });
+
+        // The last words' source goes to them.
+        await card.nativeClickAtElement(`${DETAIL} [data-block="last"] [data-slot="arc-recap-in-place"]`);
+        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        const shown = await card.evalJS<{ top: number; bottom: number; port: [number, number]; selected: string }>(`(() => {
+          const passages = document.querySelectorAll('[data-who="model"][data-turn="${SID}:2"] [data-passage]');
+          const last = passages[passages.length - 1];
+          const r = last.getBoundingClientRect();
+          const p = document.querySelector('[data-slot="cycles-card-scroll"]').getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(last);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          return { top: r.top, bottom: r.bottom, port: [p.top, p.bottom], selected: sel.toString() };
+        })()`);
+        await keep("at1035-last-words");
+        expect(shown.top).toBeGreaterThanOrEqual(shown.port[0]);
+        expect(shown.bottom).toBeLessThanOrEqual(shown.port[1]);
+        expect(shown.selected).toContain(LAST);
+        await card.evalJS<boolean>(`(() => { window.getSelection().removeAllRanges(); return true; })()`);
+
+        // A turn that ends is added, and the words being read stay where they are.
+        const reading = `(() => {
+          const passages = document.querySelectorAll('[data-who="model"][data-turn="${SID}:2"] [data-passage]');
+          return passages[passages.length - 1].getBoundingClientRect().top;
+        })()`;
+        const scrolled = `document.querySelector('[data-slot="cycles-card-scroll"]').scrollTop`;
+        const before = { top: await card.evalJS<number>(reading), scrolled: await card.evalJS<number>(scrolled) };
+        addTurn();
+        await card.waitForCondition<boolean>(`document.querySelector('${DETAIL} [data-who="model"][data-turn="${SID}:3"]') !== null`, {
+          timeoutMs: 10_000,
+        });
+        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        const after = { top: await card.evalJS<number>(reading), scrolled: await card.evalJS<number>(scrolled) };
+        note("at1035 a turn arrived", JSON.stringify({ before, after }));
+        const latest = await card.evalJS<string>(`document.querySelector('${DETAIL} [data-block="last"]').innerText`);
+        expect(latest).toContain(LATER);
+        expect(after.scrolled, "the recap above grew").toBeGreaterThan(before.scrolled);
+        expect(Math.abs(after.top - before.top), "what is being read did not move").toBeLessThanOrEqual(1);
+
+        // A picture in its place opens at full size.
+        const placed = `${DETAIL} .tug-transcript-entry [data-slot="work-conversation-picture"]`;
+        await card.evalJS<boolean>(`(() => { document.querySelector('${placed}').scrollIntoView({ block: "center" }); return true; })()`);
+        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await card.nativeClickAtElement(placed);
+        const overlay = app.body("deck-overlay");
+        await overlay.waitForCondition<boolean>(
+          `(document.querySelector('[data-slot="preview-lightbox"] img')?.src ?? "").startsWith("data:image/png")`,
+          { timeoutMs: 8000 },
+        );
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbankPath);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

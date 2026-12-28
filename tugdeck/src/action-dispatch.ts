@@ -92,6 +92,7 @@ import { joinRevealRequestOf, parkJoinReveal } from "./lib/arc-room";
 import { bodyCardsStore } from "./lib/body-cards-store";
 import { deliverSeedCommand, deliverSeedPrompt, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
 import { sessionNameStore } from "./lib/session-name-store";
+import { deliverMoment } from "./lib/session-moment";
 import {
   identityKeyForSession,
   sessionLineStore,
@@ -1253,7 +1254,8 @@ function wireActionDispatch(
       revealSidebarCard(deckManager, LOOKOUT_CARD_ID);
       return;
     }
-    focusSessionCard("focus-session-card", payload.cardId);
+    if (!focusSessionCard("focus-session-card", payload.cardId)) return;
+    if (typeof payload.revealAt === "number") deliverMoment(payload.cardId, payload.revealAt);
   });
   // bring-session-card: an arc was opened in the Cycles & Arcs sidebar card,
   // and its session comes to the user. While a card stands in bullseye the
@@ -1442,6 +1444,8 @@ function wireActionDispatch(
     const revealJoin = joinRevealRequestOf(payload.revealJoin);
     if (revealJoin !== null) parkJoinReveal(cardId, revealJoin);
     fireRestore(cardId, sessionId, projectDir, connection, "restore-open");
+    // After the hand-off, so the moment is held for the card's own page.
+    if (typeof payload.revealAt === "number") deliverMoment(cardId, payload.revealAt);
   });
 
   // open-in-new-session: open a fresh Session card on the originating card's

@@ -9,9 +9,10 @@ use std::path::Path;
 use tugcore::instance::Paths;
 
 use crate::cycle::{
-    CycleEntry, EntryState, arc_log_text, brief_holder, cycles, entry_states, is_carried,
-    normal_brief,
+    CycleEntry, EntryState, arc_log_text, brief_holder, cycles, entry_states, held_elsewhere,
+    is_carried, normal_brief,
 };
+use crate::error::ArcError;
 use crate::log::validate_arc_name;
 use crate::ops::main_repo_root;
 use crate::work_log::By;
@@ -40,7 +41,8 @@ pub enum Source {
 pub struct StatedArc {
     /// The arc's name.
     pub name: String,
-    /// The brief's path, relative to the project root.
+    /// The brief's path, relative to the project root, or absolute for a
+    /// brief in another project.
     pub brief: String,
     /// A short label for the arc's entry; absent, the brief's title heads it.
     #[serde(default)]
@@ -189,10 +191,23 @@ fn parse_spec(body: &str) -> Result<(Vec<StatedArc>, Vec<String>), String> {
     Ok((out, warnings))
 }
 
-/// Whether a brief path names a file outside the checkout: absolute, or
-/// climbing out through a `..` part.
-fn outside_checkout(brief: &str) -> bool {
-    brief.starts_with('/') || brief.split('/').any(|part| part == "..")
+/// Whether a brief path climbs through a `..` part, so the file it names
+/// depends on where it is read from. A brief in another project is named by
+/// its absolute path instead.
+fn climbs(brief: &str) -> bool {
+    brief.split('/').any(|part| part == "..")
+}
+
+/// Why no arc can be queued on the brief at `path`, when none can: it is in
+/// no project's checkout, or it is not on disk.
+pub(super) fn unplaceable(repo: &Path, path: &str) -> Option<String> {
+    match crate::brief::placeable(repo, path) {
+        Err(ArcError::Refused(why)) => Some(why),
+        Err(e) => Some(e.to_string()),
+        Ok(path) => {
+            (!main_repo_root(repo).join(&path).is_file()).then(|| format!("no brief at {path}"))
+        }
+    }
 }
 
 /// What a statement keeps of its arcs: the one rule the check, the reader and
@@ -200,7 +215,9 @@ fn outside_checkout(brief: &str) -> bool {
 /// accepts.
 ///
 /// Each brief path is put in the one spelling entries compare in, and an arc
-/// whose brief is empty or outside the checkout is left out with a warning.
+/// whose brief is empty or climbs through `..` is left out with a warning.
+/// An absolute path is kept: whether it is in a project's checkout is the
+/// disk's to say ([`check`]).
 /// An `after` naming no arc of the statement may name one already on the
 /// cycle, which only the apply can say, so it is kept and warned of. Two
 /// arcs naming one brief refuse the statement whole, since every arc has a
@@ -215,9 +232,9 @@ pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String
             warnings.push(format!("arcs[{i}].brief: empty, left out"));
             continue;
         }
-        if outside_checkout(&arc.brief) {
+        if climbs(&arc.brief) {
             warnings.push(format!(
-                "arcs[{i}].brief: {} is outside the checkout, left out",
+                "arcs[{i}].brief: {} climbs through `..`, left out: name a brief in another project by its absolute path",
                 arc.brief
             ));
             continue;
@@ -258,10 +275,11 @@ pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String
 /// half of the one-brief rule that needs this checkout's cycles and arc log.
 /// Read-only, and it mints no brief record.
 ///
-/// Each arc's brief is asked who holds it ([`brief_holder`]), and the first
-/// held one refuses the statement whole. Two arcs whose briefs are spelled
-/// differently but are one brief refuse it too. A brief with no record is
-/// new, so nothing holds it. It passes over what the apply would add no arc
+/// Each arc's brief is asked who holds it ([`brief_holder`]), on every
+/// project's cycles ([`held_elsewhere`]), and the first held one refuses the
+/// statement whole. Two arcs whose briefs
+/// are spelled differently but are one brief refuse it too. A brief with no
+/// record is new, so nothing holds it. It passes over what the apply would add no arc
 /// for: an arc already carried by an open or joined arc, and one already
 /// queued under its name on the same brief, are no new arc, and a
 /// fence releases the entries it replaces, those its own session queued
@@ -289,19 +307,30 @@ pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Resul
         if carried {
             continue;
         }
-        let Some(brief) = crate::brief::resolve(paths, repo, &arc.brief) else {
-            continue;
-        };
-        if let Some(why) = crate::spike_brief::refusal(paths, repo, &brief) {
+        let recorded = crate::brief::resolve_anywhere(paths, repo, &arc.brief);
+        if let Some(why) = recorded
+            .as_ref()
+            .and_then(|b| crate::spike_brief::refusal(paths, repo, b))
+        {
             return Err(format!("arcs[{i}].brief: {why}"));
         }
-        if let Some(first) = seen.get(&brief.id) {
+        // A brief with no record yet is known by where it is.
+        let Some(key) = recorded.as_ref().map(|b| b.id.clone()).or_else(|| {
+            let new = crate::brief::foresee(paths, repo, &arc.brief, by).ok()?;
+            Some(format!("{}/{}", new.project_dir, new.path))
+        }) else {
+            continue;
+        };
+        if let Some(first) = seen.get(&key) {
             return Err(format!(
                 "arcs[{i}].brief: {} is also the brief of {first}; every arc needs a brief of its own",
                 arc.brief
             ));
         }
-        seen.insert(brief.id.clone(), arc.name.as_str());
+        seen.insert(key, arc.name.as_str());
+        let Some(brief) = recorded else {
+            continue;
+        };
         // An arc already queued under its name on this brief is restated,
         // not added: the apply names its entry again and adds no arc.
         let restated = records.iter().any(|r| {
@@ -315,14 +344,10 @@ pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Resul
         if restated {
             continue;
         }
-        if let Some(holder) = brief_holder(
-            &log,
-            &records,
-            Some(&brief.id),
-            &arc.brief,
-            &arc.name,
-            &released,
-        ) {
+        let id = Some(brief.id.as_str());
+        let holder = brief_holder(&log, &records, id, &arc.brief, &arc.name, &released)
+            .or_else(|| held_elsewhere(paths, repo, &brief.id, &arc.name));
+        if let Some(holder) = holder {
             return Err(format!(
                 "arcs[{i}].brief: {} already carries arc {}; write a brief of its own for {}",
                 arc.brief, holder.arc, arc.name
@@ -660,17 +685,16 @@ pub fn holds_fence(text: &str) -> bool {
 }
 
 /// What the disk says about a statement: a warning for each arc whose name
-/// is not a valid arc name, each whose brief is not a file in the
-/// checkout, and each `after` naming a record that is not there.
+/// is not a valid arc name, each whose brief is not a file in this project
+/// or another, and each `after` naming a record that is not there.
 pub fn check(paths: &Paths, repo: &Path, statement: &Statement) -> Vec<String> {
-    let root = main_repo_root(repo);
     let mut warnings = Vec::new();
     for arc in &statement.arcs {
         if let Err(e) = validate_arc_name(&arc.name) {
             warnings.push(format!("{}: not a valid arc name: {e}", arc.name));
         }
-        if !root.join(&arc.brief).is_file() {
-            warnings.push(format!("{}: no brief at {}", arc.name, arc.brief));
+        if let Some(why) = unplaceable(repo, &arc.brief) {
+            warnings.push(format!("{}: {why}", arc.name));
         }
         // An `after` may name a brief, another cycle's entry or a sketch
         // ([`crate::waits`]); one that names nothing is left out.
@@ -809,16 +833,17 @@ mod tests {
             vec![arc("one", "briefs/a.md")],
             "the path is normalized"
         );
-        // A path outside the checkout is left out by both.
+        // A path that climbs is left out by both, and an absolute one kept.
         let (s, w) = parse_fence(
             "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"../x.md\"}, \
              {\"name\": \"two\", \"brief\": \"/etc/x.md\"}, {\"name\": \"three\", \"brief\": \"briefs/c.md\"}]}",
         )
         .unwrap();
-        assert_eq!(s.arcs, vec![arc("three", "briefs/c.md")]);
-        assert_eq!(w.len(), 2, "{w:?}");
-        let (prose, _) = read_answer("/arc one @../x.md\n/arc two @briefs/b.md\n").unwrap();
-        assert_eq!(prose.arcs, vec![arc("two", "briefs/b.md")]);
+        let kept = vec![arc("two", "/etc/x.md"), arc("three", "briefs/c.md")];
+        assert_eq!(s.arcs, kept);
+        assert_eq!(w.len(), 1, "{w:?}");
+        let lines = "/arc one @../x.md\n/arc two @/etc/x.md\n/arc three @briefs/c.md\n";
+        assert_eq!(read_answer(lines).unwrap().0.arcs, kept);
         // Waits that loop among the statement's own arcs refuse it whole.
         let looped = "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\", \"after\": [\"two\"]}, \
                       {\"name\": \"two\", \"brief\": \"briefs/b.md\"}]}";

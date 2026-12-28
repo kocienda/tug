@@ -92,6 +92,46 @@ const goldenWith = (rewrite: (e: CycleEntryWire) => CycleEntryWire, over: Partia
   ...over,
 });
 
+describe("the sessions of an entry", () => {
+  const at = "2026-12-20T10:00:00Z";
+  const arc = { name: "a", created: at };
+  const only = (e: CycleEntryWire) => readCycle(cycle([e]), away()).entries[0]!;
+
+  test("a running arc has its live session and no record of who worked it", () => {
+    const read = only(entry(1, "running", { arc, bound_session: "s-live", worked_by: [{ session_id: "s-old", at }] }));
+    expect(read.session).toBe("s-live");
+    expect(read.workedBy).toBeUndefined();
+  });
+
+  test("a landed arc names each session that worked it, and none as live", () => {
+    const read = only(
+      entry(1, "joined", {
+        arc,
+        worked_by: [
+          { session_id: "s-1", callsign: "able-ant", at },
+          { session_id: "s-2", at },
+        ],
+      }),
+    );
+    expect(read.session).toBeUndefined();
+    expect(read.workedBy).toEqual([
+      { session: "s-1", callsign: "able-ant", at },
+      { session: "s-2", at },
+    ]);
+  });
+
+  test("a landed arc whose sessions are private or were never recorded names none", () => {
+    expect(only(entry(1, "joined", { arc })).workedBy).toBeUndefined();
+    expect(only(entry(1, "joined", { arc, worked_by: [] })).workedBy).toBeUndefined();
+  });
+
+  test("the session that queued it is named with its turn when there is one", () => {
+    expect(only(entry(1, "ready", { stated_by: { session: "s-q", turn: 3 } })).startedFrom).toEqual({ session: "s-q", turn: 3 });
+    expect(only(entry(1, "ready", { stated_by: { session: "s-q" } })).startedFrom).toEqual({ session: "s-q" });
+    expect(only(entry(1, "ready")).startedFrom).toBeUndefined();
+  });
+});
+
 describe("here and elsewhere", () => {
   const running = (c: CycleReadContext) => readCycle(GOLDEN, c).entries[1]!;
 
@@ -283,6 +323,32 @@ describe("here and elsewhere", () => {
     expect(read[0]!.joinedAs).toBe("02e09cd");
     expect(read[1]!.arcProject).toBeUndefined();
     expect(read[1]!.joinedAs).toBeUndefined();
+  });
+
+  test("an entry whose brief is in another project carries that project, and its tile names it", () => {
+    const there = entry(1, "ready", {
+      brief: "briefs/site-brief.md",
+      project: "/work/tug-site",
+      brief_path: "/work/tug-site/briefs/site-brief.md",
+      brief_title: "The site",
+    });
+    const wire = cycle([there, entry(2, "waiting", { brief: "briefs/site-brief.md", waits: [1] })]);
+    const read = readCycle(wire, away());
+    expect(read.entries[0]).toMatchObject({
+      title: "The site",
+      brief: "briefs/site-brief.md",
+      briefPath: "/work/tug-site/briefs/site-brief.md",
+      project: "/work/tug-site",
+    });
+    expect(read.tiles[0]!.label).toBe("The site · in tug-site · Ready to start");
+    // The cycle's own project is left unsaid.
+    expect(read.entries[1]!.project).toBeUndefined();
+    expect(read.tiles[1]!.label).not.toContain(" · in ");
+    // The stale note tells two projects' briefs at one path apart.
+    const stale = (briefs: string[]) =>
+      readCycle({ ...wire, stale: { at: "2026-11-27T10:00:00Z", landed: [1], briefs } }, away()).keeper.stale?.ahead;
+    expect(stale(["briefs/site-brief.md"])).toEqual([2]);
+    expect(stale(["/work/tug-site/briefs/site-brief.md"])).toEqual([1]);
   });
 
   test("an entry that is not running is nowhere", () => {

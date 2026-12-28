@@ -30,7 +30,7 @@ const read = readCycle(FOLLOWS_CYCLE, { session: null, lookup: NO_CYCLE_ARCS, wh
 const NONE: ReadonlySet<string> = new Set();
 
 /** The room `cols` columns of compact marks take. */
-const held = (cols: number): CycleMapRoom => ({ width: cycleMapWidthOf(cols, [], "compact"), opens: false });
+const held = (cols: number): CycleMapRoom => ({ width: cycleMapWidthOf(cols, [], "compact") });
 
 /** The lineage links a band of the map draws, as `followed>follower`. */
 function linksOf(band: CycleMapBand, follows: ReadonlyMap<string, string>): string[] {

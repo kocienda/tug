@@ -196,6 +196,11 @@ pub fn open_arc_by(
 /// entry that would hold against `arc`: a brief queued by a list or by
 /// `cycle queue` was recorded without an id line. A brief the door wrote
 /// itself matches neither and is never held.
+///
+/// The entry may be on any project's cycle, since a cycle can hold work in
+/// another project. One queued for `arc` itself is the arc's own there as it
+/// is here. By bytes, another project's entry counts only when its brief is
+/// one of this project's: a file there that reads the same is that project's.
 fn refuse_a_held_brief(paths: &Paths, root: &Path, arc: &str) -> Result<(), ArcError> {
     let Ok(copy) = std::fs::read(brief_file(root, arc)) else {
         return Ok(());
@@ -215,12 +220,20 @@ fn refuse_a_held_brief(paths: &Paths, root: &Path, arc: &str) -> Result<(), ArcE
     let holder = match known {
         Some(brief) => {
             crate::cycle::brief_holder(&log, &records, Some(&brief.id), &brief.path, arc, none)
+                .or_else(|| crate::cycle::held_elsewhere(paths, root, &brief.id, arc))
         }
         None => {
             let main = main_repo_root(root);
+            let reads_the_same =
+                |file: std::path::PathBuf| std::fs::read(file).is_ok_and(|bytes| bytes == copy);
             crate::cycle::holder_where(&log, &records, arc, none, &|entry| {
-                !entry.brief.is_empty()
-                    && std::fs::read(main.join(&entry.brief)).is_ok_and(|bytes| bytes == copy)
+                !entry.brief.is_empty() && reads_the_same(entry.brief_file(&main))
+            })
+            .or_else(|| {
+                crate::brief::briefs(paths, root)
+                    .into_iter()
+                    .filter(|b| reads_the_same(main.join(&b.path)))
+                    .find_map(|b| crate::cycle::held_elsewhere(paths, root, &b.id, arc))
             })
         }
     };

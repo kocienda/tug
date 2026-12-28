@@ -37,11 +37,12 @@ Three addresses, in order. Take the first that applies.
 
 ### A brief for another project
 
-An explicit path can land in **another project's checkout**: the session is in one project, and the work the brief settles belongs in another. Find that checkout's root, the nearest directory at or above the path that holds a `.git` entry. When it is not this project's, the brief belongs to that project in every record, not only on disk:
+The work a brief settles can belong in **another project's checkout**: a path the user named lies there, or the conversation settled work in more than one project. A checkout's root is the nearest directory at or above a path that holds a `.git` entry. One rule covers every such brief, one alone or one of several: **the cycle is this session's, and the brief is its own project's.** One conversation makes one cycle, in the project where the user asked for the work, and that cycle holds every brief it settled, wherever each one lies.
 
-- **Record it there.** Run step 1's `tugtool sketch record` and step 2's `tugtool brief record` from that root (`cd <root> && tugtool …`, with the brief's path relative to the root). The records live in that checkout's store, so an arc opened there finds its brief on its cycle; a sketch recorded here is not in that store, and `--sketch` naming it is refused there.
-- **Commit it there**, with `tugtool commit --project <root> --paths <path relative to root>`.
-- **Hand off with the absolute path**, `/arc <slug> @<absolute path>`. The path is how the Session card knows where the arc belongs: Open in New Session on that line opens the card on the project the path lies in, by name.
+- **Write it there.** An explicit path is the address, as above. With none, it is that project's own briefs directory: run `(cd <root> && tugtool brief dir --json)` and read the answer as address 3 says.
+- **Record it from here.** Record the one sketch in this session's project, and run `tugtool brief record <absolute path> --sketch <sketch> …` from this project too, never from the other root. The verb keeps the brief's record in the brief's own project and puts its entry on this conversation's cycle, marked with the project its arc runs in. Never record a second sketch there: it would start a second cycle, and the run would be split across two.
+- **Commit it there**, with `tugtool commit --project <root> --paths <path relative to root>`. Briefs in several projects are one commit per repository.
+- **Name it by its absolute path**, in the fence and on an `/arc` line alike. The path is how Tug knows where the arc belongs: Start on its entry, and Open in New Session on the line, each open a session in that project.
 
 ## What it does not do
 
@@ -58,7 +59,9 @@ No sharpening of its own, save in the address mode below. No plan, no task list,
 
 Give a piece `--wait <n>` only for an order the conversation states, with `n` the entry the earlier piece became, read from its `data.placed.n`. Record the pieces in the order they are meant to run, so each wait names an entry already on record.
 
-Every brief written is committed, in one commit carrying the briefs and nothing else ([Land it](#land-it)), and the hand-off names them all and ends with one checked `tugarcs` fence in place of the single `/arc` line ([Hand off](#hand-off)).
+**When a piece belongs in another project, nothing about the run changes but where its brief lies.** It is an entry on the same cycle, recorded with the same sketch, and it waits and is waited on by entry number like any other ([A brief for another project](#a-brief-for-another-project)). A direction brief lies in this session's project.
+
+Every brief written is committed, in one commit per repository carrying the briefs and nothing else ([Land it](#land-it)), and the hand-off names them all and ends with one checked `tugarcs` fence in place of the single `/arc` line ([Hand off](#hand-off)).
 
 ### Work a brief promises and does not write now
 
@@ -108,7 +111,7 @@ A later conversation records a sketch of its own, with no `--id`, and step 2 pla
 tugtool brief record <path> --sketch <sketch> [--from-brief <path>] [--cycle <id>] --name "<name by the rule>" [--propose "<reason>"] [--wait <n>]… [--note "<gate>"] --json
 ```
 
-`<path>` is the brief you wrote, relative to the project root. The verb gives the brief its record and writes the brief's id line, `<!-- tug-brief: <id> -->`, as the file's first line. Leave that line where it is: it is how the brief is found again after a rename, it renders as nothing, and it is part of what the commit below lands.
+`<path>` is the brief you wrote, relative to the project root, or absolute for a brief in another project. The verb gives the brief its record and writes the brief's id line, `<!-- tug-brief: <id> -->`, as the file's first line. Leave that line where it is: it is how the brief is found again after a rename, it renders as nothing, and it is part of what the commit below lands.
 
 Give it what the conversation states and nothing more, and the verb chooses the cycle:
 
@@ -170,7 +173,7 @@ The entry takes the brief and becomes an ordinary one, the stub's words becoming
 
 **Commit the brief before you present it.** This is the last act before the hand-off, and it is not optional: a brief left uncommitted straggles in the working tree, and an arc opened on it forks from the base's last commit — so the worktree the arc walks on does not have the document the arc was opened on. The user forgets this step far more often than they mean to, which is why the skill does it rather than reminding them.
 
-The commit is one command, scoped to exactly the files you wrote and nothing else. Work that is more than one arc lands every brief it wrote, the direction brief included, in this one commit, with every path after `--paths` and a subject naming the run rather than one piece:
+The commit is one command, scoped to exactly the files you wrote and nothing else. Work that is more than one arc lands every brief it wrote, the direction brief included, in this one commit, with every path after `--paths` and a subject naming the run rather than one piece. Briefs in more than one repository are one such commit in each, `--project <root>` naming the one that is not this session's:
 
 ```bash
 tugtool commit --paths <path> --message "briefs(<slug>): Add brief for <what it decides, imperative, under 50 chars>"
@@ -180,19 +183,19 @@ where `<slug>` is the filename's stem with a trailing `-brief` removed — the s
 
 This works in **any** project, not only one that has arranged for it. The command is the bundle's own verb, the plugin's hook approves it, and an explicit `--paths` commit consults no session ledger — so a project with no `AGENTS.md` or `CLAUDE.md`, no settings, and no live session lands the brief exactly the same way. Nothing in a project's instructions is needed to permit it, and a project instruction saying the model never commits is about the project's code; the brief the user just asked for is the one file this skill is trusted to land.
 
-**Two cases skip the commit, and you say which in the report.** An arc's own brief (address 2) lives under `.tug/arcs/<name>/`, which is never tracked, so there is nothing to commit. And an explicit path that lies in no checkout at all has no repository to commit to. In every other case — the briefs directory, an explicit path inside the checkout, or one inside another project's checkout, which is committed there as *A brief for another project* says — the commit runs.
+**Two cases skip the commit, and you say which in the report.** An arc's own brief (address 2) lives under `.tug/arcs/<name>/`, which is never tracked, so there is nothing to commit. And an explicit path that lies in no checkout at all has no repository to commit to. In every other case — the briefs directory, an explicit path inside the checkout, or one inside another project's checkout, which is committed in that repository — the commit runs.
 
 If `tugtool commit` fails, say so with its output and still hand off; a written brief with a failed commit is a brief the user can land by hand, and a swallowed failure is the straggler this section exists to prevent.
 
 ## Hand off
 
-Name the path you wrote, the sha it landed as — the bare sha in backticks, `` `63de5762a` ``, never `commit 63de5762a` — and the entry it became, by number and cycle name from `data.placed` ("entry 3 of *Dockets of many briefs*"), then name the next link of the chain, an arc opened on the brief, by printing the command below, and stop. When a cycle write refused, say that instead of the entry. When the call carried a proposal and was not refused, state it on a line of its own before the command, with the letter from `data.placed` and the reason as you gave it: "Proposed: sketch B is a want of its own. <reason>" It is a question waiting on the user, and saying it there is how they learn it was asked. What happens to the brief next — an arc opened on it by `/arc`, a spike, or nothing at all — is the user's call, and the document is what makes it theirs to make. Whether that arc walks a task list or devises a plan first is the door's decision, made from the brief's content when it is handed over; this skill does not pre-empt it, and the brief's Exit section names an arc rather than a plan for that reason.
+Name the path you wrote, the sha it landed as — the bare sha in backticks, `` `63de5762a` ``, never `commit 63de5762a` — with its project when it is another one's, and the entry it became, by number and cycle name from `data.placed` ("entry 3 of *Dockets of many briefs*"), then name the next link of the chain, an arc opened on the brief, by printing the command below, and stop. When a cycle write refused, say that instead of the entry. When the call carried a proposal and was not refused, state it on a line of its own before the command, with the letter from `data.placed` and the reason as you gave it: "Proposed: sketch B is a want of its own. <reason>" It is a question waiting on the user, and saying it there is how they learn it was asked. What happens to the brief next — an arc opened on it by `/arc`, a spike, or nothing at all — is the user's call, and the document is what makes it theirs to make. Whether that arc walks a task list or devises a plan first is the door's decision, made from the brief's content when it is handed over; this skill does not pre-empt it, and the brief's Exit section names an arc rather than a plan for that reason.
 
 **The command goes last, on its own line, written as inline code:**
 
 > `/arc <slug> @<path>`
 
-where `<path>` is the file you just wrote and `<slug>` is that filename's stem with a trailing `-brief` removed — `briefs/one-door-brief.md` gives `one-door`. That is exactly the name `/arc` would derive from the path on its own, so printing it changes nothing about what the command does; what it buys is that the proposed name is **visible and editable before anything runs**, rather than something the door picks after the user has committed to the gesture.
+where `<path>` is the file you just wrote, absolute when it lies in another project, and `<slug>` is that filename's stem with a trailing `-brief` removed — `briefs/one-door-brief.md` gives `one-door`. That is exactly the name `/arc` would derive from the path on its own, so printing it changes nothing about what the command does; what it buys is that the proposed name is **visible and editable before anything runs**, rather than something the door picks after the user has committed to the gesture.
 
 **The backticks are load-bearing.** A command line inside them is one object — a thing to do, which a surface reading your reply can offer to run, copy, or hand somewhere else. The same characters in a fenced block are a sample of text being quoted, and the same characters bare are prose. Write one inline-code span holding the whole line and nothing else: no fence, no leading prompt character, no trailing punctuation inside the span.
 
@@ -200,4 +203,4 @@ Printing a line is not running one. The command is text in your reply until some
 
 **A brief that made a spike ends with no command line.** No arc runs on it. Name the spike by its question and its id, say whether it blocks and what waits on it, and say that the answer is the user's to give.
 
-**More than one brief ends with a fence in place of the line.** When the work was written as several briefs, name each brief and the entry it became, and end with one `tugarcs` fence listing every piece's arc in the order it is meant to run: the arc's name (its brief's slug, as above), its brief's path, and an `after` only where the conversation stated an order that differs from the list's. The fence is how the run reaches its cycle when your answer ends. Check it before you write it, with `tugtool cycle statement -` fed the fence's JSON on stdin, and write it only on `ok`: a fence naming one brief for two arcs, or a brief that already carries another arc, answers `not a valid arc statement`, and the fix is a brief of its own for the piece, never a second arc on one brief. A direction brief is never in the fence, since it has no arc of its own.
+**More than one brief ends with a fence in place of the line.** When the work was written as several briefs, name each brief and the entry it became, and end with one `tugarcs` fence listing every piece's arc in the order it is meant to run: the arc's name (its brief's slug, as above), its brief's path, absolute for a brief in another project, and an `after` only where the conversation stated an order that differs from the list's. The fence is how the run reaches its cycle when your answer ends. There is one fence however many projects the briefs lie in, and never an `/arc` line per project beside it. Check it before you write it, with `tugtool cycle statement -` fed the fence's JSON on stdin, and write it only on `ok`: a fence naming one brief for two arcs, or a brief that already carries another arc, answers `not a valid arc statement`, and the fix is a brief of its own for the piece, never a second arc on one brief. A direction brief is never in the fence, since it has no arc of its own.

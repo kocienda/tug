@@ -7,7 +7,7 @@
  *      them. The card's scroller holds nothing wider than itself, and every
  *      mark, frame and shelf stands within it.
  *   2. The same holds with a mark open: the one furthest to the right, and the
- *      last one across the shelf. Each opens at least 300 px wide, and the card
+ *      last one across the shelf. Each opens to the map's whole width, and the card
  *      has one scroller, no map being one.
  *   3. The X and File › Close Card both ask "Close Cycles & Arcs?". Cancel
  *      keeps the card, and Close closes it.
@@ -129,8 +129,8 @@ const READ = `(() => {
   const port = document.querySelector('[data-slot="cycles-card-scroll"]');
   const map = port.querySelector('[data-slot="cycle-map"]');
   const edge = map.getBoundingClientRect();
-  const held = Array.from(map.querySelectorAll('.cycle-map-plane, [data-mark], [data-slot="cycle-map-opened"], [data-slot="cycle-map-block"], [data-slot="cycle-map-shelf-frame"], [data-slot="cycle-map-exit"]'));
-  const frame = map.querySelector('[data-slot="cycle-map-opened"]');
+  const held = Array.from(map.querySelectorAll('.cycle-map-plane, [data-mark], [data-slot="cycle-map-under"], [data-slot="cycle-map-block"], [data-slot="cycle-map-shelf-frame"], [data-slot="cycle-map-exit"]'));
+  const frame = map.querySelector('[data-slot="cycle-map-under"]');
   const last = (els) => els.reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right + 1 ? b : a)).dataset.key;
   const marks = Array.from(map.querySelectorAll("button[data-key][data-mark]"));
   const shelved = (el) => el.closest('[data-slot="cycle-map-shelf"]') !== null;
@@ -151,7 +151,7 @@ const READ = `(() => {
     }).concat(Array.from(port.querySelectorAll('[data-slot="cycle-map"]')).filter((el) => getComputedStyle(el).overflowY !== "clip")).map((el) => String(el.className)),
     open: frame === null ? null : frame.dataset.key,
     width: frame === null ? 0 : frame.getBoundingClientRect().width,
-    grown: Number(frame?.style.getPropertyValue("--tugx-cycle-map-grown") ?? 0),
+    grown: frame !== null && frame.offsetHeight === frame.firstElementChild.offsetHeight + 9 ? 1 : 0,
     rightmost: last(marks.filter((el) => !shelved(el))),
     shelfmost: last(marks.filter(shelved)),
   };
@@ -212,7 +212,7 @@ describe.skipIf(!SHOULD_RUN)("AT1009: the full-size Cycles & Arcs card fits its 
             await card.nativeClickAtElement(at);
             const opened = await until(card, `r.open === "${key}" && r.grown === 1`);
             fits(opened, `${tile}, ${key} open`);
-            expect(opened.width, `${tile}, ${key}: open at no less than 300 px`).toBeGreaterThan(299.4);
+            expect(opened.width, `${tile}, ${key}: open to the map's width, past its one left edge`).toBeGreaterThan(opened.map - 13);
             await app.nativeKey("Escape");
             await until(card, "r.open === null");
           }

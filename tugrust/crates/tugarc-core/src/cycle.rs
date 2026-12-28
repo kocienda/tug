@@ -39,7 +39,7 @@ use tugcore::instance::Paths;
 use tugtool_core::paths::project_state_dir_at;
 use tugtool_core::session::now_iso8601;
 
-use crate::arc::{ArcStageLine, read_arc_in};
+use crate::arc::{ArcStageLine, generation_stages, read_arc_in};
 use crate::error::ArcError;
 use crate::keeper::{KeeperAct, KeeperPin, KeeperRun, StaleNote, TakenOff};
 use crate::log::{
@@ -126,6 +126,11 @@ pub struct CycleEntry {
     /// The brief record's id: the link every comparison goes through.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub brief_id: String,
+    /// The checkout the brief belongs to, canonical, when it is not the
+    /// cycle's own: `brief` is relative to its root, its record is in its
+    /// store, and the entry's arc runs there. Absent for the cycle's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// The arc this entry was queued for, or the arc that carries it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arc_name: Option<String>,
@@ -242,6 +247,7 @@ impl Default for CycleEntry {
             n: 0,
             brief: String::new(),
             brief_id: String::new(),
+            project: None,
             arc_name: None,
             label: None,
             stated_by: None,
@@ -271,11 +277,20 @@ impl CycleEntry {
         !id.is_empty() && (self.brief_id == id || self.written_in.as_deref() == Some(id))
     }
 
+    /// The entry's brief on disk, for a cycle of the checkout at `cycle`.
+    pub fn brief_file(&self, cycle: &Path) -> PathBuf {
+        self.project
+            .as_deref()
+            .map_or(cycle, Path::new)
+            .join(&self.brief)
+    }
+
     /// Make the entry `work`, in place of the brief or the stub it was.
     /// `written_in` is the brief a spike was written up in.
     pub(crate) fn becomes(&mut self, work: EntryWork, written_in: Option<String>) {
         self.brief = String::new();
         self.brief_id = String::new();
+        self.project = None;
         self.stub = None;
         // No arc runs on it, so none is queued on it.
         self.arc_name = None;
@@ -690,7 +705,7 @@ pub fn find_by_brief(paths: &Paths, repo: &Path, brief: &str) -> Option<BriefFou
     if wanted.is_empty() {
         return None;
     }
-    let id = crate::brief::resolve(paths, repo, wanted)?.id;
+    let id = crate::brief::resolve_anywhere(paths, repo, wanted)?.id;
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
     let log = fs::read_to_string(&log_path).unwrap_or_default();
     cycles(paths, repo).into_iter().find_map(|record| {
@@ -878,30 +893,37 @@ pub fn holder_where(
     })
 }
 
-/// [`brief_holder`] over this checkout's cycles and arc log, releasing
-/// nothing. Read-only.
-pub fn held_brief(
+/// [`brief_holder`] over the cycles of every project but `repo`'s, each read
+/// against its own arc log and releasing nothing. Read-only.
+///
+/// Only a recorded brief is asked for: a path says nothing in a project whose
+/// own brief may lie at the same one.
+pub fn held_elsewhere(
     paths: &Paths,
     repo: &Path,
-    brief_id: Option<&str>,
-    brief_path: &str,
+    brief_id: &str,
     arc: &str,
 ) -> Option<BriefHolder> {
-    brief_holder(
-        &arc_log_text(paths, repo),
-        &cycles(paths, repo),
-        brief_id,
-        brief_path,
-        arc,
-        &|_, _, _| false,
-    )
+    let here = [project_dir_of(repo)];
+    cycles_naming(paths, &here, &[brief_id])
+        .iter()
+        .find_map(|record| {
+            brief_holder(
+                &arc_log_text(paths, Path::new(&record.project_dir)),
+                std::slice::from_ref(record),
+                Some(brief_id),
+                "",
+                arc,
+                &|_, _, _| false,
+            )
+        })
 }
 
 /// Add an entry to cycle `id` and return its number.
 ///
 /// An entry is exactly one kind of work: a brief, or the spike or checklist
 /// `entry.work` names (a stub is added by [`add_stubs`]). Refused when it is
-/// neither or both, when the brief path is absolute, when the entry names no
+/// neither or both, when the brief is in no checkout, when the entry names no
 /// sketch it came from, when a wait names an entry that does not exist, and
 /// when a `from` letter names no sketch on the cycle. Every link of the chain
 /// is refused here, by the record's one writer ([L40]), so no skill has to
@@ -932,13 +954,44 @@ pub(crate) fn add_entry_held(
     entry: NewEntry,
     by: &By,
 ) -> Result<u32, ArcError> {
+    push_entry(paths, repo, record, entry, |brief| {
+        let found = crate::brief::ensure(paths, repo, brief, by)?;
+        let work = crate::spike_brief::work_of(paths, repo, &found.id, by)?;
+        Ok(Reached {
+            path: found.path,
+            id: found.id,
+            project: found.project,
+            work,
+        })
+    })
+}
+
+/// What a new entry keeps of its brief: the path, the record id, the brief's
+/// checkout when it is not the cycle's, and the spike the entry is when the
+/// brief's Exit is one.
+struct Reached {
+    path: String,
+    id: String,
+    project: Option<String>,
+    work: Option<EntryWork>,
+}
+
+/// [`add_entry_held`], with `reach` answering for the entry's brief. A caller
+/// that has yet to write the brief's record answers with what it will write.
+fn push_entry(
+    paths: &Paths,
+    repo: &Path,
+    record: &mut CycleRecord,
+    entry: NewEntry,
+    reach: impl FnOnce(&str) -> Result<Reached, ArcError>,
+) -> Result<u32, ArcError> {
     let id = record.id.clone();
     let brief = match &entry.work {
         Some(work) => {
             checked_work(paths, repo, record, work, &entry)?;
             None
         }
-        None => Some(relative_brief(&entry.brief)?),
+        None => Some(crate::brief::placeable(repo, &entry.brief)?),
     };
     let n = next_number(record);
     let waits = checked_waits(record, n, entry.waits)?;
@@ -955,6 +1008,7 @@ pub(crate) fn add_entry_held(
         n,
         brief: String::new(),
         brief_id: String::new(),
+        project: None,
         arc_name: entry.arc_name,
         label: entry
             .label
@@ -986,24 +1040,28 @@ pub(crate) fn add_entry_held(
     }
     match brief {
         Some(brief) => {
-            let found = crate::brief::ensure(paths, repo, &brief, by)?;
-            let spike = crate::spike_brief::work_of(paths, repo, &found.id, by)?;
+            let Reached {
+                path,
+                id,
+                project,
+                work,
+            } = reach(&brief)?;
             if let Some(last) = entries.last_mut() {
-                match spike {
+                match work {
                     Some(work) => {
                         if let Some(arc) = &last.arc_name {
                             return Err(ArcError::Refused(format!(
-                                "arc {arc} cannot be queued on {}: its Exit is a spike, and no arc runs on one",
-                                found.path
+                                "arc {arc} cannot be queued on {path}: its Exit is a spike, and no arc runs on one"
                             )));
                         }
                         refuse_work_already_on_a_cycle(paths, repo, record, &work)?;
-                        last.becomes(work, Some(found.id));
+                        last.becomes(work, Some(id));
                         record.version = record.version.max(WORK_VERSION);
                     }
                     None => {
-                        last.brief = found.path;
-                        last.brief_id = found.id;
+                        last.brief = path;
+                        last.brief_id = id;
+                        last.project = project;
                     }
                 }
             }
@@ -1093,7 +1151,7 @@ fn refuse_a_spikes_brief(
     repo: &Path,
     brief: &crate::brief::BriefOutcome,
 ) -> Result<(), ArcError> {
-    let record = crate::brief::brief_here(paths, repo, &brief.id);
+    let record = crate::brief::brief_here(paths, &brief.home(repo), &brief.id);
     match record.and_then(|b| crate::spike_brief::refusal(paths, repo, &b)) {
         Some(why) => Err(ArcError::Refused(why)),
         None => Ok(()),
@@ -1219,21 +1277,6 @@ fn merge_letters(
     Ok(())
 }
 
-/// A brief path as the record keeps it: trimmed, relative to the project
-/// root. Refused when empty or absolute.
-fn relative_brief(brief: &str) -> Result<String, ArcError> {
-    let brief = normal_brief(brief);
-    if brief.is_empty() {
-        return Err(ArcError::Refused("an entry needs a brief".into()));
-    }
-    if Path::new(brief).is_absolute() {
-        return Err(ArcError::Refused(format!(
-            "the brief is named relative to the project root, not as {brief}"
-        )));
-    }
-    Ok(brief.to_string())
-}
-
 /// Add sketch `sketch_id` from the sketch store to cycle `id` and return its
 /// letter. A sketch already on the cycle keeps the letter it has.
 ///
@@ -1273,12 +1316,14 @@ fn add_sketch_held(
     brief: Option<&str>,
     written_from: Option<&str>,
 ) -> Result<(String, bool), ArcError> {
-    let brief = brief.map(relative_brief).transpose()?;
-    let brief_id = brief
-        .as_deref()
-        .map(|b| crate::brief::ensure(paths, repo, b, &By::none()))
-        .transpose()?
-        .map(|o| o.id);
+    let found = brief
+        .map(|b| {
+            let b = crate::brief::placeable(repo, b)?;
+            crate::brief::ensure(paths, repo, &b, &By::none())
+        })
+        .transpose()?;
+    let brief = found.as_ref().map(|o| o.path_here());
+    let brief_id = found.map(|o| o.id);
     if let Some(at) = record.sketches.iter().position(|s| s.id == sketch_id) {
         let letter = record.sketches[at].letter.clone();
         let held_id = record.sketches[at].brief_id.clone();
@@ -1957,6 +2002,9 @@ pub struct PlaceBrief<'a> {
     pub cycle: Option<&'a str>,
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
+    /// Records outside the cycle the entry also waits on. They are added to
+    /// whichever entry the brief lands on, one already there included.
+    pub waits_on: Vec<crate::waits::Wait>,
     pub note: Option<&'a str>,
     /// The stub, by entry number, this brief is written for: the entry
     /// takes the brief and becomes an ordinary one ([`add_stubs`]).
@@ -2000,6 +2048,13 @@ pub struct QueueArc<'a> {
 /// 6. Otherwise a new cycle named `name`, with the sketch as A and the arc's
 ///    entry as 1.
 ///
+/// Rules 1 to 4 read every project's cycles, each rule over all of them
+/// before the next: the arc's own project, then the brief's, then any other
+/// whose cycle holds this brief, matched by its record. An arc's name is
+/// unique only in its own project, so under rules 2 and 3 an entry in that
+/// last group counts only when it holds the brief. Rules 5 and 6 are the
+/// arc's own project alone.
+///
 /// An entry added by rules 4 and 5 was on nobody's list, so it is unlisted
 /// and waits on nothing.
 ///
@@ -2008,21 +2063,98 @@ pub struct QueueArc<'a> {
 /// the cycle the arc is now on. A failure there is said on stderr and never
 /// fails the placement.
 pub fn place_arc(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, ArcError> {
-    let placed = place_arc_held(paths, repo, req)?;
+    let (placed, on) = place_arc_held(paths, repo, req)?;
     if placed.outcome != Outcome::Already {
-        if let Err(e) = crate::statement::ground_statements(paths, repo, req.arc) {
-            eprintln!(
-                "could not place the statements holding arc {}: {e}",
-                req.arc
-            );
+        // A list is kept in the project it was stated in, which is the arc's
+        // or the one whose cycle the arc went on.
+        let mut stated_in = vec![repo];
+        if project_dir_of(&on) != project_dir_of(repo) {
+            stated_in.push(&on);
+        }
+        for project in stated_in {
+            if let Err(e) = crate::statement::ground_statements(paths, project, req.arc) {
+                eprintln!(
+                    "could not place the statements holding arc {}: {e}",
+                    req.arc
+                );
+            }
         }
     }
     Ok(placed)
 }
 
+/// One project a placement reads: its cycles and arc log, and the arc being
+/// placed as a link on one of its entries.
+struct Ground {
+    repo: PathBuf,
+    cycles: Vec<CycleRecord>,
+    log: String,
+    link: CycleArc,
+    /// Whether the arc's name alone means something here: it does in the
+    /// arc's own project and the brief's, and nowhere else.
+    named: bool,
+}
+
+impl Ground {
+    /// The first entry `wanted` accepts, with its cycle.
+    fn find(&self, wanted: impl Fn(&CycleEntry) -> bool) -> Option<(&CycleRecord, &CycleEntry)> {
+        self.cycles.iter().find_map(|r| {
+            let e = r.entries.iter().find(|e| wanted(e))?;
+            Some((r, e))
+        })
+    }
+
+    /// The entry that already carries the arc.
+    fn carrying(&self) -> Option<(&CycleRecord, &CycleEntry)> {
+        self.find(|e| e.arc.as_ref() == Some(&self.link))
+    }
+
+    /// Whether `e` was queued under the arc's name and not dropped.
+    fn is_named(&self, e: &CycleEntry) -> bool {
+        e.arc_name.as_ref() == Some(&self.link.name) && e.dropped.is_none()
+    }
+
+    /// `brief`'s path as this project names it: relative in its own, absolute
+    /// from any other. `repo` is where `brief` was looked up.
+    fn path_of(&self, repo: &Path, brief: &crate::brief::BriefOutcome) -> String {
+        let home = brief.home(repo);
+        if project_dir_of(&home) == project_dir_of(&self.repo) {
+            brief.path.clone()
+        } else {
+            Path::new(&project_dir_of(&home))
+                .join(&brief.path)
+                .display()
+                .to_string()
+        }
+    }
+}
+
+/// The cycles of every project not in `except` whose record names one of
+/// `texts`, ordered by project, the most recently changed first in each. A
+/// checkout no longer on disk is left out: no work can be placed on it.
+pub(crate) fn cycles_naming(paths: &Paths, except: &[String], texts: &[&str]) -> Vec<CycleRecord> {
+    let mut found: Vec<CycleRecord> = record_files(paths)
+        .into_iter()
+        .filter(|(_, text)| texts.iter().any(|t| text.contains(t)))
+        .filter_map(|(dir, _)| read_at(paths, &dir))
+        .filter(|r| !except.contains(&r.project_dir) && Path::new(&r.project_dir).is_dir())
+        .collect();
+    found.sort_by(|a, b| {
+        a.project_dir
+            .cmp(&b.project_dir)
+            .then_with(|| b.updated.cmp(&a.updated))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    found
+}
+
 /// [`place_arc`]'s rules; every branch has released its cycle lock when it
-/// returns.
-fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, ArcError> {
+/// returns. Answers the placement and the checkout whose cycle it is on.
+fn place_arc_held(
+    paths: &Paths,
+    repo: &Path,
+    req: PlaceArc,
+) -> Result<(Placed, PathBuf), ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
     // A brief named by its path in another checkout whose store records it
     // is that checkout's brief, and its cycle is there.
@@ -2032,15 +2164,10 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     // cycle as free and both write to it. A placement reaching another
     // checkout holds that checkout's lock too, the two always taken in the
     // same order.
-    let mut checkouts = vec![repo.to_path_buf()];
+    let mut near = vec![repo.to_path_buf()];
     if let Some((home, _)) = &elsewhere {
-        checkouts.push(home.clone());
+        near.push(home.clone());
     }
-    checkouts.sort_by_key(|c| project_dir_of(c));
-    let _placing = checkouts
-        .iter()
-        .map(|c| hold_placement(paths, c))
-        .collect::<Result<Vec<_>, _>>()?;
     let log = arc_log_text(paths, repo);
     let Some(start) = generation_started_at(&log, req.arc) else {
         return Err(ArcError::Refused(format!(
@@ -2050,81 +2177,110 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     };
     let link = CycleArc {
         name: req.arc.to_string(),
-        created: Some(start),
+        created: Some(start.clone()),
         ..Default::default()
     };
-    let all = cycles(paths, repo);
-    let here = all.iter().find_map(|r| {
-        r.entries
-            .iter()
-            .find(|e| e.arc.as_ref() == Some(&link))
-            .map(|e| (r, e.n))
+    // Any other project whose cycle names the brief, or already carries the
+    // arc, is one the placement may write to. They are found before any lock
+    // is taken, because the locks are taken in one order over all of them,
+    // and read again under it.
+    let known = crate::brief::resolve_anywhere(paths, repo, req.brief).map(|b| b.id);
+    let texts: Vec<&str> = std::iter::once(start.as_str())
+        .chain(known.as_deref())
+        .collect();
+    let except: Vec<String> = near.iter().map(|c| project_dir_of(c)).collect();
+    let mut far: Vec<String> = cycles_naming(paths, &except, &texts)
+        .into_iter()
+        .map(|r| r.project_dir)
+        .collect();
+    far.dedup();
+    let mut checkouts = near.clone();
+    checkouts.extend(far.into_iter().map(PathBuf::from));
+    let mut locked: Vec<&PathBuf> = checkouts.iter().collect();
+    locked.sort_by_key(|c| project_dir_of(c));
+    let _placing = locked
+        .into_iter()
+        .map(|c| hold_placement(paths, c))
+        .collect::<Result<Vec<_>, _>>()?;
+    let grounds: Vec<Ground> = checkouts
+        .into_iter()
+        .enumerate()
+        .map(|(i, checkout)| Ground {
+            cycles: cycles(paths, &checkout),
+            log: arc_log_text(paths, &checkout),
+            link: CycleArc {
+                project: (i > 0).then(|| project_dir_of(repo)),
+                ..link.clone()
+            },
+            named: i < near.len(),
+            repo: checkout,
+        })
+        .collect();
+
+    // A cycle of its own that this checkout started for the arc before it
+    // could find the brief's cycle, its entry not naming the brief's project,
+    // is released to that cycle; an arc on any other cycle of this checkout's
+    // is where it was put.
+    let here = grounds[0].carrying();
+    let stray = here.filter(|(record, e)| {
+        elsewhere.is_some() && e.project.is_none() && alone_with(record, &link)
     });
-
-    if let Some((home, there)) = &elsewhere {
-        // A cycle of its own that this checkout started for the arc, before
-        // it could find the brief's cycle, is released to it; an arc on a
-        // cycle of this checkout's with other work is where it was put.
-        let stray = match here {
-            Some((record, _)) if alone_with(record, &link) => Some(record.id.clone()),
-            Some((record, n)) => return Ok(placed(record, Some(n), Outcome::Already)),
-            None => None,
-        };
-        let link = CycleArc {
-            project: Some(project_dir_of(repo)),
-            ..link.clone()
-        };
-        let home_log = arc_log_text(paths, home);
-        let home_cycles = cycles(paths, home);
-        let found = match home_cycles.iter().find_map(|r| {
-            r.entries
-                .iter()
-                .find(|e| e.arc.as_ref() == Some(&link))
-                .map(|e| (r, e.n))
-        }) {
-            Some((record, n)) => Some(placed(record, Some(n), Outcome::Already)),
-            None => {
-                let brief = crate::brief::ensure(paths, home, there, req.by)?;
-                refresh_brief(paths, home, &brief.id);
-                refuse_a_spikes_brief(paths, home, &brief)?;
-                place_on_brief_cycle(paths, home, &home_cycles, &home_log, &brief, &link)?
-            }
-        };
-        if let Some(found) = found {
-            if let Some(stray) = stray {
-                release_to(paths, repo, &stray, &link, &found.cycle)?;
-            }
-            return Ok(found);
+    if let (Some((record, e)), None) = (here, stray) {
+        return Ok((
+            placed(record, Some(e.n), Outcome::Already),
+            repo.to_path_buf(),
+        ));
+    }
+    let searched = if stray.is_some() {
+        &grounds[1..]
+    } else {
+        &grounds[..]
+    };
+    let carried = searched.iter().find_map(|g| {
+        let (record, e) = g.carrying()?;
+        Some((placed(record, Some(e.n), Outcome::Already), g.repo.clone()))
+    });
+    let (found, brief) = match carried {
+        Some(found) => (Some(found), None),
+        None => {
+            let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
+            refresh_brief(paths, &brief.home(repo), &brief.id);
+            // A spike's brief is carried by its spike, never by an arc.
+            refuse_a_spikes_brief(paths, repo, &brief)?;
+            let found = place_on_brief_cycle(paths, repo, searched, &brief)?;
+            (found, Some(brief))
         }
-        // No cycle there holds the brief: it is placed as one of this
-        // checkout's would be.
+    };
+    if let Some((found, on)) = found {
+        if let Some((stray, _)) = stray {
+            release_to(paths, repo, &stray.id, &link, &found.cycle)?;
+        }
+        return Ok((found, on));
     }
-
-    if let Some((record, n)) = here {
-        return Ok(placed(record, Some(n), Outcome::Already));
+    // No cycle anywhere else holds the brief, so a stray one is its cycle.
+    if let Some((record, e)) = here {
+        return Ok((
+            placed(record, Some(e.n), Outcome::Already),
+            repo.to_path_buf(),
+        ));
     }
-
-    let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
-    refresh_brief(paths, repo, &brief.id);
-    // A spike's brief is carried by its spike, never by an arc.
-    refuse_a_spikes_brief(paths, repo, &brief)?;
-
-    if let Some(found) = place_on_brief_cycle(paths, repo, &all, &log, &brief, &link)? {
-        return Ok(found);
-    }
+    let Some(brief) = brief else {
+        return Err(ArcError::Refused(format!("arc {} is on no cycle", req.arc)));
+    };
 
     if let Some(found) = req.sketch.and_then(|s| find_by_sketch(paths, repo, s)) {
         let from = found.letter.into_iter().collect();
-        return add_carried(
+        let added = add_carried(
             paths,
             repo,
             &found.id,
-            &brief.path,
+            &brief.path_here(),
             from,
             &link,
             false,
             &log,
-        );
+        )?;
+        return Ok((added, repo.to_path_buf()));
     }
 
     let Some(sketch) = req.sketch else {
@@ -2146,7 +2302,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         repo,
         &mut record,
         NewEntry {
-            brief: brief.path.clone(),
+            brief: brief.path_here(),
             from: vec![letter],
             arc_name: Some(req.arc.to_string()),
             listed: Some(true),
@@ -2156,85 +2312,108 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     )?;
     attach_link_held(paths, repo, &mut record, n, link, &log)?;
     save(&mut record)?;
-    Ok(placed(&record, Some(n), Outcome::Started))
+    Ok((
+        placed(&record, Some(n), Outcome::Started),
+        repo.to_path_buf(),
+    ))
 }
 
-/// [`place_arc`]'s rules 2 to 4, over `all`, the cycles of checkout `repo`
-/// whose arc log is `log`: the entry queued under the arc's name, the entry
-/// its discarded generation left, or an entry the brief already holds.
-/// `None` when no cycle there holds the brief.
+/// [`place_arc`]'s rules 2 to 4, over `grounds` in order: the entry queued
+/// under the arc's name, the entry its discarded generation left, or an entry
+/// the brief already holds. An entry waiting for its arc in any project is
+/// taken before a new one is added in one. `None` when no cycle there holds
+/// the brief, which was looked up in `repo`.
 fn place_on_brief_cycle(
     paths: &Paths,
     repo: &Path,
-    all: &[CycleRecord],
-    log: &str,
+    grounds: &[Ground],
     brief: &crate::brief::BriefOutcome,
-    link: &CycleArc,
-) -> Result<Option<Placed>, ArcError> {
-    let arc = link.name.as_str();
-    // An entry dropped, or whose arc was a generation since discarded, is
-    // history: the name it was queued under is free for any brief.
-    for record in all {
-        let queued = record.entries.iter().find(|e| {
-            e.arc_name.as_deref() == Some(arc)
-                && e.dropped.is_none()
-                && !is_carried(log, e)
-                && !is_discarded(log, e)
-        });
-        if let Some(e) = queued {
-            if e.brief_id != brief.id {
-                return Err(ArcError::Refused(format!(
-                    "entry {} of cycle {} is queued for arc {arc} with the brief {}, not {}",
-                    e.n, record.id, e.brief, brief.path
-                )));
+) -> Result<Option<(Placed, PathBuf)>, ArcError> {
+    for rule in [queued_entry, retried_entry, free_entry, given_up_entry] {
+        for g in grounds {
+            if let Some((record, e)) = rule(g, brief)? {
+                let filled = fill(paths, &g.repo, &record.id, e.n, &g.link, &g.log)?;
+                return Ok(Some((filled, g.repo.clone())));
             }
-            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
         }
     }
-
-    // An arc opened again on the brief its discarded generation was queued
-    // with is the same planned work run again: it refills that entry, which
-    // stays listed, rather than leaving it to read dropped beside a new
-    // unlisted one.
-    for record in all {
-        let retried = record.entries.iter().find(|e| {
-            e.arc_name.as_deref() == Some(arc)
-                && e.dropped.is_none()
-                && e.brief_id == brief.id
-                && is_discarded(log, e)
-        });
-        if let Some(e) = retried {
-            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
-        }
-    }
-
-    for record in all {
-        let holding: Vec<&CycleEntry> = record
-            .entries
-            .iter()
-            .filter(|e| e.brief_id == brief.id)
-            .collect();
-        let free = holding
-            .iter()
-            .filter(|e| e.arc_name.is_none() && !is_carried(log, e))
-            .min_by_key(|e| e.n);
-        if let Some(e) = free {
-            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
-        }
-        let from = match holding.iter().max_by_key(|e| e.n) {
-            Some(last) => last.from.clone(),
-            None => match record
-                .sketches
-                .iter()
-                .find(|s| s.brief_id.as_deref() == Some(brief.id.as_str()))
-            {
-                Some(s) => vec![s.letter.clone()],
-                None => continue,
-            },
+    for g in grounds {
+        let Some((id, from)) = g.cycles.iter().find_map(|record| {
+            let from = letters_of(record, &brief.id);
+            (!from.is_empty()).then_some((&record.id, from))
+        }) else {
+            continue;
         };
-        return add_carried(paths, repo, &record.id, &brief.path, from, link, false, log).map(Some);
+        let path = g.path_of(repo, brief);
+        let added = add_carried(paths, &g.repo, id, &path, from, &g.link, false, &g.log)?;
+        return Ok(Some((added, g.repo.clone())));
     }
     Ok(None)
+}
+
+/// An entry a rule found for the arc, with the cycle it is on.
+type Waiting<'a> = Result<Option<(&'a CycleRecord, &'a CycleEntry)>, ArcError>;
+
+/// The entry of `g`'s cycles queued under the arc's name for `brief`. Refused
+/// when the name is queued there for another brief, one that would run where
+/// the arc does.
+///
+/// An entry dropped, or whose arc was a generation since discarded, is
+/// history: the name it was queued under is free for any brief. Where the
+/// name alone means nothing, only an entry holding the brief is read.
+fn queued_entry<'a>(g: &'a Ground, brief: &crate::brief::BriefOutcome) -> Waiting<'a> {
+    let queued = g.find(|e| {
+        g.is_named(e)
+            && !is_carried(&g.log, e)
+            && !is_discarded(&g.log, e)
+            && (e.brief_id == brief.id || (g.named && runs_beside(g, e)))
+    });
+    match queued {
+        Some((record, e)) if e.brief_id != brief.id => Err(ArcError::Refused(format!(
+            "entry {} of cycle {} is queued for arc {} with the brief {}, not {}",
+            e.n, record.id, g.link.name, e.brief, brief.path
+        ))),
+        found => Ok(found),
+    }
+}
+
+/// The entry of `g`'s cycles whose arc was a discarded generation of this
+/// one on the same brief. An arc opened again on the brief its discarded
+/// generation was queued with is the same planned work run again: it refills
+/// that entry, which stays listed, rather than leaving it to read dropped
+/// beside a new unlisted one.
+fn retried_entry<'a>(g: &'a Ground, brief: &crate::brief::BriefOutcome) -> Waiting<'a> {
+    Ok(g.find(|e| g.is_named(e) && e.brief_id == brief.id && is_discarded(&g.log, e)))
+}
+
+/// The entry of `g`'s cycles that holds `brief` and that nobody queued.
+fn free_entry<'a>(g: &'a Ground, brief: &crate::brief::BriefOutcome) -> Waiting<'a> {
+    Ok(g.find(|e| {
+        e.brief_id == brief.id
+            && e.arc_name.is_none()
+            && e.dropped.is_none()
+            && !is_carried(&g.log, e)
+    }))
+}
+
+/// [`free_entry`] for one that was dropped by hand, which an arc opened on
+/// its brief takes up again when nothing else waits for it.
+fn given_up_entry<'a>(g: &'a Ground, brief: &crate::brief::BriefOutcome) -> Waiting<'a> {
+    Ok(g.find(|e| {
+        e.brief_id == brief.id
+            && e.arc_name.is_none()
+            && e.dropped.is_some()
+            && !is_carried(&g.log, e)
+    }))
+}
+
+/// Whether the work of `e`, an entry in `g`, is in the project the arc being
+/// placed is in, or in `g`'s own: where the arc's name could be the one `e`
+/// was queued under.
+fn runs_beside(g: &Ground, e: &CycleEntry) -> bool {
+    let own = project_dir_of(&g.repo);
+    let project = e.project.as_deref().unwrap_or(&own);
+    project == own || g.link.project.as_deref() == Some(project)
 }
 
 /// Whether `record` holds nothing but the entry carrying `link` and the
@@ -2283,22 +2462,114 @@ fn release_to(
 /// Record a brief the brief skill wrote, and put it on its cycle as listed
 /// work.
 ///
-/// The brief is recorded first ([`crate::brief::record`], which writes its id
-/// line and names the sketch it came from). Its cycle is `cycle` when given,
+/// The brief is recorded ([`crate::brief::record`], which writes its id line
+/// and names the sketch it came from) once nothing is left to refuse: the
+/// whole placement is decided in memory, against the records it will write,
+/// so a refusal leaves the brief, its record and every cycle as they were.
+/// Its cycle is `cycle` when given,
 /// else the one holding `sketch`, else the one holding `from_brief`, else a
 /// new cycle named `name`. A `from_brief` that is on no cycle and is no arc's
 /// brief is recorded on the sketch as the brief that wrote it up. The brief
 /// then gets an entry from the sketch's letter, or from `from_brief`'s,
 /// unless a free entry already holds it.
 pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed, ArcError> {
-    let _placing = hold_placement(paths, repo)?;
     let sketches: Vec<String> = req.sketch.map(str::to_string).into_iter().collect();
-    let brief = crate::brief::record(paths, repo, req.brief, &sketches, req.by)?;
-    let from_brief = req
-        .from_brief
-        .map(|p| crate::brief::ensure(paths, repo, p, req.by))
-        .transpose()?;
+    record_and_place(paths, repo, req, &sketches).map(|(_, placed)| placed)
+}
+
+/// [`place_brief`], and what became of the brief's own record. `sketches` are
+/// all the ones the brief came from, `req.sketch` among them.
+pub fn record_and_place(
+    paths: &Paths,
+    repo: &Path,
+    req: PlaceBrief,
+    sketches: &[String],
+) -> Result<(crate::brief::BriefOutcome, Placed), ArcError> {
+    let _placing = hold_placement(paths, repo)?;
+    // A writer that holds no placement lock can record one of these briefs
+    // between the decision and the write, under another id. The decision is
+    // then made again, against the record that is there.
+    for _ in 0..3 {
+        if let Some(done) = decide_and_place(paths, repo, req.clone(), sketches)? {
+            return Ok(done);
+        }
+    }
+    Err(ArcError::Refused(format!(
+        "brief {} is being recorded by another writer: run this again",
+        req.brief
+    )))
+}
+
+/// The records a placement writes beside the cycle's own, decided and held
+/// until nothing is left to refuse.
+struct BriefWrites<'a> {
+    /// The paths as the caller gave them.
+    path: &'a str,
+    from_path: Option<&'a str>,
+    brief: &'a crate::brief::BriefRecord,
+    from_brief: Option<&'a crate::brief::BriefRecord>,
+    sketches: &'a [String],
+    by: &'a By,
+}
+
+impl BriefWrites<'_> {
+    /// Write them. `None` when a brief turned out to be recorded under
+    /// another id than the one the placement was decided with.
+    fn write(
+        &self,
+        paths: &Paths,
+        repo: &Path,
+    ) -> Result<Option<crate::brief::BriefOutcome>, ArcError> {
+        let BriefWrites { brief, by, .. } = self;
+        let outcome =
+            crate::brief::record_as(paths, repo, self.path, self.sketches, by, Some(&brief.id))?;
+        if let (Some(path), Some(from)) = (self.from_path, self.from_brief) {
+            let found = crate::brief::ensure_as(paths, repo, path, by, Some(&from.id))?;
+            if found.id != from.id {
+                return Ok(None);
+            }
+        }
+        Ok((outcome.id == brief.id).then_some(outcome))
+    }
+}
+
+/// One pass of [`record_and_place`]: decide, then write. `None` when the
+/// decision was overtaken and nothing of the cycle was written.
+fn decide_and_place(
+    paths: &Paths,
+    repo: &Path,
+    req: PlaceBrief,
+    sketches: &[String],
+) -> Result<Option<(crate::brief::BriefOutcome, Placed)>, ArcError> {
+    let path = crate::brief::recordable(repo, req.brief, sketches)?;
+    crate::brief::placeable(repo, &path)?;
+    let here = project_dir_of(repo);
+    // Read before the briefs are, because reading a cycle written before
+    // briefs had records mints them.
     let all = cycles(paths, repo);
+    let brief = crate::brief::foresee(paths, repo, req.brief, req.by)?;
+    let from_brief = match req.from_brief {
+        Some(path) => {
+            let from = crate::brief::foresee(paths, repo, path, req.by)?;
+            let same = (&from.project_dir, &from.path) == (&brief.project_dir, &brief.path);
+            Some(if same { brief.clone() } else { from })
+        }
+        None => None,
+    };
+    let writes = BriefWrites {
+        path: req.brief,
+        from_path: req.from_brief,
+        brief: &brief,
+        from_brief: from_brief.as_ref(),
+        sketches,
+        by: req.by,
+    };
+    let outside: Vec<crate::waits::WaitName> = req
+        .waits_on
+        .iter()
+        .cloned()
+        .map(crate::waits::WaitName::Record)
+        .collect();
     let holds = |record: &CycleRecord, id: &str| {
         record.entries.iter().any(|e| e.of_brief(id))
             || record
@@ -2347,6 +2618,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         }
     };
     let cycle_id = record.id.clone();
+    refuse_newer("cycle", &cycle_id, record.version)?;
     let log = arc_log_text(paths, repo);
     let mut changed = false;
     let mut proposed = false;
@@ -2374,7 +2646,12 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
 
     let mut linked = false;
     if let Some(f) = &from_brief {
-        if from_placed.is_none() && !holds(&record, &f.id) && !is_arcs_brief(repo, &log, &f.path) {
+        let run = is_arcs_brief(repo, &log, &f.path_from(&here))
+            || f.project_from(&here).is_some_and(|project| {
+                let home = Path::new(&project);
+                is_arcs_brief(home, &arc_log_text(paths, home), &f.path)
+            });
+        if from_placed.is_none() && !holds(&record, &f.id) && !run {
             let Some(letter) = &letter else {
                 return Err(ArcError::Refused(format!(
                     "brief {} follows {}, which is on no cycle: name the sketch {} wrote up",
@@ -2388,7 +2665,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             };
             match &s.brief_id {
                 None => {
-                    s.brief = Some(f.path.clone());
+                    s.brief = Some(f.path_from(&here));
                     s.brief_id = Some(f.id.clone());
                     linked = true;
                 }
@@ -2408,9 +2685,9 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             true => None,
             false => Some(checked_waits(&record, n, req.waits.clone())?),
         };
-        let spike = crate::spike_brief::work_of(paths, repo, &brief.id, req.by)?;
-        if let Some(work) = &spike {
-            refuse_work_already_on_a_cycle(paths, repo, &record, work)?;
+        let spike = crate::spike_brief::foresee_work(paths, repo, &brief, req.by)?;
+        if let Some(spike) = &spike {
+            refuse_work_already_on_a_cycle(paths, repo, &record, &spike.work())?;
         }
         let Some(e) = record.entries.iter_mut().find(|e| e.n == n) else {
             return Err(ArcError::Refused(format!(
@@ -2440,11 +2717,11 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         }
         e.brief = brief.path.clone();
         e.brief_id = brief.id.clone();
+        e.project = brief.project_from(&here);
         e.label = e.label.take().or(Some(stub.text));
         e.stub = None;
-        let is_spike = spike.is_some();
-        if let Some(work) = spike {
-            e.becomes(work, Some(brief.id.clone()));
+        if let Some(spike) = &spike {
+            e.becomes(spike.work(), Some(brief.id.clone()));
         }
         // A sketch this placement named comes into the entry, or it would
         // stay pending and hold the cycle open with nothing to come from it.
@@ -2465,12 +2742,19 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             )));
         }
         record.shelved = None;
-        if is_spike {
+        crate::waits::put_waits(&mut record, n, outside)?;
+        if spike.is_some() {
             record.version = record.version.max(WORK_VERSION);
+        }
+        let Some(outcome) = writes.write(paths, repo)? else {
+            return Ok(None);
+        };
+        if let Some(spike) = &spike {
+            spike.write(paths, repo)?;
         }
         save(&mut record)?;
         log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
-        return Ok(placed(&record, Some(n), Outcome::Filled));
+        return Ok(Some((outcome, placed(&record, Some(n), Outcome::Filled))));
     }
 
     let free = record
@@ -2503,6 +2787,10 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         })
         .map(|e| e.n);
     if let Some(n) = free {
+        changed |= crate::waits::put_waits(&mut record, n, outside)?;
+        let Some(recorded) = writes.write(paths, repo)? else {
+            return Ok(None);
+        };
         if linked || changed {
             save(&mut record)?;
         }
@@ -2512,7 +2800,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         } else {
             Outcome::Already
         };
-        return Ok(placed(&record, Some(n), outcome));
+        return Ok(Some((recorded, placed(&record, Some(n), outcome))));
     }
 
     let from: Vec<String> = match (&letter, &from_brief) {
@@ -2526,20 +2814,35 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
             brief.path
         )));
     }
-    let n = add_entry_held(
+    let spike = crate::spike_brief::foresee_work(paths, repo, &brief, req.by)?;
+    let n = push_entry(
         paths,
         repo,
         &mut record,
         NewEntry {
-            brief: brief.path.clone(),
+            brief: brief.path_from(&here),
             waits: req.waits,
             from,
             note: req.note.map(str::to_string),
             listed: Some(true),
             ..NewEntry::default()
         },
-        req.by,
+        |_| {
+            Ok(Reached {
+                path: brief.path.clone(),
+                id: brief.id.clone(),
+                project: brief.project_from(&here),
+                work: spike.as_ref().map(|s| s.work()),
+            })
+        },
     )?;
+    crate::waits::put_waits(&mut record, n, outside)?;
+    let Some(recorded) = writes.write(paths, repo)? else {
+        return Ok(None);
+    };
+    if let Some(spike) = &spike {
+        spike.write(paths, repo)?;
+    }
     save(&mut record)?;
     log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
     let outcome = if started {
@@ -2549,7 +2852,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
     } else {
         Outcome::Added
     };
-    Ok(placed(&record, Some(n), outcome))
+    Ok(Some((recorded, placed(&record, Some(n), outcome))))
 }
 
 /// The longest group label the writer takes, in characters.
@@ -2610,7 +2913,7 @@ pub fn add_stubs(
             .next()
             .map(|(_, r)| r)
     } else {
-        crate::brief::resolve(paths, repo, brief)
+        crate::brief::resolve_anywhere(paths, repo, brief)
     }
     .ok_or_else(|| ArcError::Refused(format!("no brief record answers for {brief}")))?;
     let _placing = hold_placement(paths, repo)?;
@@ -2675,7 +2978,7 @@ pub fn add_stubs(
             from: from.clone(),
             added: now_iso8601(),
             stub: Some(Stub {
-                brief: record.path.clone(),
+                brief: record.path_from(&cycle.project_dir),
                 brief_id: record.id.clone(),
                 text,
                 taken: None,
@@ -2914,8 +3217,9 @@ fn log_proposed(
 /// A free entry nobody queued that holds the brief is named in place;
 /// otherwise a new entry is added, from `from` or from the letters the brief
 /// already came from. Refused, before any cycle is written, when another arc
-/// holds the brief ([`brief_holder`]): every arc has a brief of its own, so a
-/// brief whose arc is queued, open or joined is never queued again.
+/// holds the brief ([`brief_holder`]), on any project's cycle: every arc has a
+/// brief of its own, so a brief whose arc is queued, open or joined is never
+/// queued again.
 pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
     // The already-queued check reads every cycle, so it is made under the
@@ -2934,16 +3238,13 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             }
         }
     }
-    let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
+    let path = crate::brief::placeable(repo, req.brief)?;
+    let brief = crate::brief::ensure(paths, repo, &path, req.by)?;
     refuse_a_spikes_brief(paths, repo, &brief)?;
-    if let Some(h) = brief_holder(
-        &log,
-        &all,
-        Some(&brief.id),
-        &brief.path,
-        req.arc,
-        &|_, _, _| false,
-    ) {
+    let (id, path) = (Some(brief.id.as_str()), brief.path.as_str());
+    let holder = brief_holder(&log, &all, id, path, req.arc, &|_, _, _| false)
+        .or_else(|| held_elsewhere(paths, repo, &brief.id, req.arc));
+    if let Some(h) = holder {
         return Err(ArcError::Refused(format!(
             "brief {} already carries arc {} (entry {} of cycle {}); write a brief of its own for {}",
             brief.path, h.arc, h.n, h.cycle, req.arc
@@ -3029,7 +3330,7 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             repo,
             &mut record,
             NewEntry {
-                brief: brief.path.clone(),
+                brief: brief.path_here(),
                 waits,
                 from,
                 arc_name: Some(req.arc.to_string()),
@@ -3623,6 +3924,31 @@ pub fn find_cycle(paths: &Paths, id: &str) -> Vec<(PathBuf, CycleRecord)> {
     record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir, &logs))
 }
 
+/// Every cycle record on this machine as its file's text, beside its
+/// directory, for a reader that picks the few it wants before reading them
+/// ([`read_at`]).
+pub(crate) fn record_files(paths: &Paths) -> Vec<(PathBuf, String)> {
+    let Ok(projects) = fs::read_dir(paths.base_data_dir.join("projects")) else {
+        return Vec::new();
+    };
+    projects
+        .flatten()
+        .filter_map(|project| fs::read_dir(project.path().join("cycles")).ok())
+        .flat_map(|cycles| cycles.flatten())
+        .filter(|cycle| valid_id(&cycle.file_name().to_string_lossy()))
+        .filter_map(|cycle| {
+            let dir = cycle.path();
+            let text = fs::read_to_string(dir.join(CYCLE_JSON)).ok()?;
+            Some((dir, text))
+        })
+        .collect()
+}
+
+/// The cycle in `dir`, as [`find_cycle`] reads one.
+pub(crate) fn read_at(paths: &Paths, dir: &Path) -> Option<CycleRecord> {
+    read_current(paths, dir, &ElsewhereLogs::default())
+}
+
 /// The spikes that are entries of this checkout's cycles, by id, read from
 /// the records as they lie: nothing is brought forward.
 pub(crate) fn spikes_held(paths: &Paths, repo: &Path) -> BTreeSet<String> {
@@ -4052,6 +4378,67 @@ pub fn link_join_commit<'a, L: ArcLogLines + ?Sized>(
         .flatten()
 }
 
+/// An arc that landed, and the sessions its stages ran in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LandedArc {
+    pub name: String,
+    /// When the generation that landed began.
+    pub created: String,
+    /// When it landed.
+    pub landed_at: String,
+    /// The session of each stage rotation, oldest first.
+    pub sessions: Vec<String>,
+}
+
+/// Every landed arc in `log_text` that a session `is_wanted` accepts worked,
+/// newest landing first. A join that was undone is not a landing
+/// ([`link_status`]), and neither is an arc still open under the same name.
+pub fn landed_arcs(log_text: &str, is_wanted: impl Fn(&str) -> bool) -> Vec<LandedArc> {
+    // Most arcs of a long log were worked by no wanted session, so only the
+    // names that were are split out and read whole.
+    let wanted: BTreeSet<&str> = log_text
+        .lines()
+        .filter_map(split_log_line)
+        .filter(|(_, _, marker, note)| {
+            *marker == "arc-stage" && note.split_whitespace().nth(1).is_some_and(&is_wanted)
+        })
+        .map(|(_, name, _, _)| name)
+        .collect();
+    let mut lines: std::collections::BTreeMap<&str, String> =
+        wanted.iter().map(|name| (*name, String::new())).collect();
+    for line in log_text.lines() {
+        if let Some(text) = split_log_line(line).and_then(|(_, name, _, _)| lines.get_mut(name)) {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let mut landed: Vec<LandedArc> = Vec::new();
+    for (name, text) in &lines {
+        for generation in crate::log::arc_generations(text, name) {
+            let link = CycleArc {
+                name: (*name).to_owned(),
+                created: Some(generation.started_at.clone()),
+                ..CycleArc::default()
+            };
+            let reading = link_reading(text.as_str(), &link);
+            let (LinkStatus::Joined, Some(at)) = (reading.status, reading.at) else {
+                continue;
+            };
+            landed.push(LandedArc {
+                name: (*name).to_owned(),
+                landed_at: at.to_owned(),
+                sessions: generation_stages(text, name, Some(&generation.started_at))
+                    .into_iter()
+                    .map(|line| line.session_id)
+                    .collect(),
+                created: generation.started_at,
+            });
+        }
+    }
+    landed.sort_by(|a, b| b.landed_at.cmp(&a.landed_at));
+    landed
+}
+
 /// How a link's generation ended, read from its log ([`link_reading`]).
 struct LinkReading<'a> {
     status: LinkStatus,
@@ -4431,6 +4818,12 @@ pub struct EntryView {
     pub joined_as: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ArcStageLine>,
+    /// The stage rotations of a joined entry's arc, oldest first, read from
+    /// the generation that landed: who did the work, never who is doing it.
+    /// Left out of what the CLI prints, because a session is named only
+    /// through a reader that knows whether it is private.
+    #[serde(skip)]
+    pub worked: Vec<ArcStageLine>,
     /// The record behind an entry that is a spike or a checklist of its own
     /// (`entry.work`), when it is in the store.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4609,6 +5002,14 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
                 .and_then(|link| read_arc_in(link_log(log, link), &link.name))
                 .map(|arc| arc.stages)
                 .unwrap_or_default();
+            let worked = entry
+                .arc
+                .as_ref()
+                .filter(|_| state == EntryState::Joined)
+                .map(|link| {
+                    generation_stages(link_log(log, link), &link.name, link.created.as_deref())
+                })
+                .unwrap_or_default();
             EntryView {
                 entry: entry.clone(),
                 state,
@@ -4618,6 +5019,7 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
                     .and_then(|link| link_join_commit(log, link))
                     .map(str::to_string),
                 stages,
+                worked,
                 record: outside.work.get(&entry.n).cloned(),
                 suggested: match outside.work.get(&entry.n) {
                     Some(WorkRecord::Spike(s)) => suggested_drops(s, &states),
@@ -4996,6 +5398,45 @@ mod tests {
     use crate::ops::documents_dir;
     use crate::record_version::RECORD_VERSION;
     use tempfile::TempDir;
+
+    /// Landed arcs come newest first, one per generation that landed, with
+    /// the sessions of that generation alone. An undone join, a discard and
+    /// an arc still open are no landing.
+    #[test]
+    fn landed_arcs_are_the_joins_that_stand() {
+        let log = "\
+2026-11-01T00:00:00Z  old  arc-start  brief.md
+2026-11-01T00:01:00Z  old  arc-stage  implement s1 -
+2026-11-01T00:02:00Z  old  302d43b5d1  joined via card
+2026-11-02T00:00:00Z  old  arc-start  brief.md
+2026-11-02T00:01:00Z  old  arc-stage  implement s2 opus
+2026-11-02T00:02:00Z  old  9ac1e0f2aa  joined
+2026-11-02T00:03:00Z  taken-back  arc-start  brief.md
+2026-11-02T00:04:00Z  taken-back  arc-stage  implement s1 -
+2026-11-02T00:05:00Z  taken-back  302d43b5d2  joined
+2026-11-02T00:06:00Z  taken-back  undone  reversed join (operation 1)
+2026-11-03T00:00:00Z  gone  arc-start  brief.md
+2026-11-03T00:01:00Z  gone  arc-stage  implement s1 -
+2026-11-03T00:02:00Z  gone  discarded  -
+2026-11-04T00:00:00Z  open  arc-start  brief.md
+2026-11-04T00:01:00Z  open  arc-stage  implement s1 -
+2026-11-05T00:00:00Z  other  arc-start  brief.md
+2026-11-05T00:01:00Z  other  arc-stage  implement s9 -
+2026-11-05T00:02:00Z  other  302d43b5d3  joined
+";
+        let landed = landed_arcs(log, |s| s == "s1" || s == "s2");
+        let read: Vec<_> = landed
+            .iter()
+            .map(|a| (a.name.as_str(), a.landed_at.as_str(), a.sessions.join(",")))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("old", "2026-11-02T00:02:00Z", "s2".to_owned()),
+                ("old", "2026-11-01T00:02:00Z", "s1".to_owned()),
+            ]
+        );
+    }
 
     fn scratch() -> (TempDir, PathBuf, Paths) {
         let temp = TempDir::new().unwrap();
@@ -5405,6 +5846,7 @@ mod tests {
                     cycle: Some(&id),
                     name: None,
                     waits: Vec::new(),
+                    waits_on: Vec::new(),
                     note: None,
                     entry: None,
                     by: &by,
@@ -5873,6 +6315,7 @@ mod tests {
                     cycle,
                     name,
                     waits: Vec::new(),
+                    waits_on: Vec::new(),
                     note: None,
                     entry: None,
                     by: &by,
@@ -8423,6 +8866,80 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_on_another_projects_brief_is_met_when_its_work_joins() {
+        use crate::waits::{Wait, add_waits};
+        let (temp, repo, paths) = scratch();
+        let other = temp.path().join("other");
+        let third = temp.path().join("third");
+        for root in [&repo, &other, &third] {
+            fs::create_dir_all(root.join("briefs")).unwrap();
+            crate::ops::test_support::init_git_repo(root);
+        }
+        fs::write(other.join("briefs/theirs.md"), "# Theirs\n").unwrap();
+        fs::write(other.join("briefs/loose.md"), "# Loose\n").unwrap();
+        let by = By::none();
+        let record = |path: &str| crate::brief::record(&paths, &other, path, &[], &by).unwrap();
+        let theirs = record("briefs/theirs.md");
+        let at = |path: &str| format!("brief:{}", other.join(path).display());
+
+        let here = sketched(&paths, &repo, "Here");
+        add_entry(&paths, &repo, &here, entry("briefs/mine.md", &[])).unwrap();
+        // One nobody recorded is refused, and so is one that is not there.
+        for bad in ["briefs/loose.md", "briefs/none.md"] {
+            let err = add_waits(&paths, &repo, &here, 1, &[at(bad)]).unwrap_err();
+            assert!(err.to_string().contains("no brief is recorded"), "{err}");
+        }
+        add_waits(&paths, &repo, &here, 1, &[at("briefs/theirs.md")]).unwrap();
+        let stored = load(&paths, &repo, &here).unwrap();
+        assert_eq!(
+            stored.entry(1).unwrap().waits_on,
+            [Wait::Brief(theirs.id.clone())]
+        );
+        let state = || view_cycle(&paths, &load(&paths, &repo, &here).unwrap()).entries[0].state;
+        let brief = || crate::brief::brief_here(&paths, &other, &theirs.id).unwrap();
+        let done = || crate::brief::standings(&paths, &other, &[brief()])[0].derived;
+        assert_eq!(state(), EntryState::Waiting, "on no cycle at all");
+
+        // Its own project's cycle carries it: open, discarded, then joined.
+        let there = sketched(&paths, &other, "There");
+        add_entry(&paths, &other, &there, entry("briefs/theirs.md", &[])).unwrap();
+        assert_eq!(state(), EntryState::Waiting);
+        let log = |line: &str| log_append(&paths, &other, line);
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &other, &there, 1, "aa").unwrap();
+        assert_eq!(state(), EntryState::Waiting, "running is not landed");
+        log("2026-11-01T01:00:00Z  aa  discarded");
+        assert_eq!(state(), EntryState::Waiting, "a discard lands nothing");
+        log("2026-11-02T00:00:00Z  bb  arc-start  brief.md");
+        attach(&paths, &other, &there, 1, "bb").unwrap();
+        log("2026-11-02T01:00:00Z  bb  302d43b5d1  joined");
+        assert_eq!(state(), EntryState::Ready);
+        assert!(done());
+
+        // A third project's cycle holds it too: it is done when that work is.
+        let far = sketched(&paths, &third, "Far");
+        add_entry(&paths, &third, &far, entry("briefs/placeholder.md", &[])).unwrap();
+        let mut held = load(&paths, &third, &far).unwrap();
+        held.entries[0].brief_id = theirs.id.clone();
+        save(&mut held).unwrap();
+        assert_eq!(state(), EntryState::Waiting);
+        assert!(!done());
+        log_append(
+            &paths,
+            &third,
+            "2026-11-03T00:00:00Z  cc  arc-start  brief.md",
+        );
+        attach(&paths, &third, &far, 1, "cc").unwrap();
+        log_append(
+            &paths,
+            &third,
+            "2026-11-03T01:00:00Z  cc  412d43b5d1  joined",
+        );
+        assert_eq!(state(), EntryState::Ready);
+        assert!(done());
+    }
+
+    #[test]
     fn taking_up_a_stub_marks_its_session_and_refuses_anything_else() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
@@ -8560,6 +9077,7 @@ mod tests {
                     cycle: None,
                     name: None,
                     waits: Vec::new(),
+                    waits_on: Vec::new(),
                     note: None,
                     entry: Some(n),
                     by: &by,
@@ -8615,6 +9133,7 @@ mod tests {
                 cycle: Some(&id),
                 name: None,
                 waits: Vec::new(),
+                waits_on: Vec::new(),
                 note: None,
                 entry: Some(2),
                 by: &by,
@@ -9502,6 +10021,7 @@ mod tests {
             cycle: None,
             name: None,
             waits: Vec::new(),
+            waits_on: Vec::new(),
             note: None,
             entry: None,
             by: &by,
@@ -9545,6 +10065,7 @@ mod tests {
             cycle: None,
             name: None,
             waits: Vec::new(),
+            waits_on: Vec::new(),
             note: None,
             entry: None,
             by: &by,
@@ -9609,6 +10130,7 @@ mod tests {
                 cycle: None,
                 name: Some("Nowhere"),
                 waits: Vec::new(),
+                waits_on: Vec::new(),
                 note: None,
                 entry: None,
                 by: &by,
@@ -9619,6 +10141,497 @@ mod tests {
             cycles(&paths, &repo).is_empty(),
             "the refusal leaves no empty cycle"
         );
+    }
+
+    #[test]
+    fn a_refused_brief_record_changes_nothing() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        fs::write(
+            repo.join("briefs/ask.md"),
+            "# Ask\n\n## Exit\n\n**A design spike.**\n",
+        )
+        .unwrap();
+        fs::write(repo.join("briefs/up.md"), "# Up\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let sketch = cycles(&paths, &repo).remove(0).sketches[0].id.clone();
+        let fresh = record_sketch(&paths, &repo, "fresh-sketch");
+        let by = By::none();
+        let base = PlaceBrief {
+            brief: "briefs/next.md",
+            sketch: Some(&sketch),
+            from_brief: None,
+            propose: None,
+            cycle: None,
+            name: None,
+            waits: Vec::new(),
+            waits_on: Vec::new(),
+            note: None,
+            entry: None,
+            by: &by,
+        };
+        let refusals = [
+            (
+                "no name for a new cycle",
+                PlaceBrief {
+                    sketch: Some(&fresh),
+                    ..base.clone()
+                },
+            ),
+            (
+                "no sketch, after another brief",
+                PlaceBrief {
+                    sketch: None,
+                    from_brief: Some("briefs/up.md"),
+                    ..base.clone()
+                },
+            ),
+            (
+                "a sketch that is not there",
+                PlaceBrief {
+                    sketch: Some("00ff00ff"),
+                    cycle: Some(&id),
+                    ..base.clone()
+                },
+            ),
+            (
+                "a cycle that is not there",
+                PlaceBrief {
+                    cycle: Some("00ff00ff"),
+                    ..base.clone()
+                },
+            ),
+            (
+                "a wait on no entry",
+                PlaceBrief {
+                    waits: vec![9],
+                    ..base.clone()
+                },
+            ),
+            (
+                "a wait on no entry, named as a record",
+                PlaceBrief {
+                    waits_on: vec![crate::waits::Wait::Entry(id.clone(), 9)],
+                    ..base.clone()
+                },
+            ),
+            (
+                "a spike's wait on no entry",
+                PlaceBrief {
+                    brief: "briefs/ask.md",
+                    waits_on: vec![crate::waits::Wait::Entry(id.clone(), 9)],
+                    ..base.clone()
+                },
+            ),
+            (
+                "an entry that is no stub",
+                PlaceBrief {
+                    entry: Some(1),
+                    ..base.clone()
+                },
+            ),
+            (
+                "a proposal for the first sketch",
+                PlaceBrief {
+                    propose: Some("It stands apart."),
+                    ..base.clone()
+                },
+            ),
+        ];
+        let state = cycle_root(&paths, &repo).parent().unwrap().to_path_buf();
+        let before = (files_under(&repo), files_under(&state));
+        for (why, req) in refusals {
+            let refused = place_brief(&paths, &repo, req);
+            assert!(
+                matches!(refused, Err(ArcError::Refused(_))),
+                "{why}: {refused:?}"
+            );
+            assert_eq!(before, (files_under(&repo), files_under(&state)), "{why}");
+        }
+
+        // The same request with nothing to refuse writes one id everywhere.
+        let placed = place_brief(&paths, &repo, base).unwrap();
+        let text = fs::read_to_string(repo.join("briefs/next.md")).unwrap();
+        let line = crate::brief::id_line(&text).unwrap();
+        let record = cycles(&paths, &repo).remove(0);
+        assert_eq!(record.entry(placed.n.unwrap()).unwrap().brief_id, line);
+        assert_eq!(
+            crate::brief::brief_here(&paths, &repo, line).unwrap().path,
+            "briefs/next.md"
+        );
+    }
+
+    #[test]
+    fn another_checkouts_brief_is_recorded_there_and_its_entry_names_the_checkout() {
+        let (temp, repo, paths) = scratch();
+        let other = temp.path().join("other");
+        for root in [&repo, &other] {
+            fs::create_dir_all(root.join("briefs")).unwrap();
+            crate::ops::test_support::init_git_repo(root);
+        }
+        fs::write(other.join("briefs/theirs.md"), "# Theirs\n").unwrap();
+        let by = By::none();
+        crate::brief::record(&paths, &other, "briefs/theirs.md", &[], &by).unwrap();
+        let id = sketched(&paths, &repo, "C");
+        let sketch = cycles(&paths, &repo).remove(0).sketches[0].id.clone();
+        let theirs = other.join("briefs/theirs.md");
+
+        let snapshot = || {
+            (
+                files_under(&other.join("briefs")),
+                files_under(&crate::brief::brief_root(&paths, &repo)),
+                files_under(&crate::brief::brief_root(&paths, &other)),
+                files_under(&cycle_root(&paths, &repo)),
+            )
+        };
+        let place = |brief: &Path, waits: Vec<u32>| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief: brief.to_str().unwrap(),
+                    sketch: Some(&sketch),
+                    from_brief: None,
+                    propose: None,
+                    cycle: Some(&id),
+                    name: None,
+                    waits,
+                    waits_on: Vec::new(),
+                    note: None,
+                    entry: None,
+                    by: &by,
+                },
+            )
+        };
+
+        // Refused, with nothing written: no file, no checkout, a bad wait.
+        fs::write(temp.path().join("loose.md"), "# Loose\n").unwrap();
+        let before = snapshot();
+        for (brief, waits, why) in [
+            (other.join("briefs/none.md"), vec![], "no brief at"),
+            (
+                temp.path().join("loose.md"),
+                vec![],
+                "no project's checkout",
+            ),
+            (theirs.clone(), vec![9], "9"),
+        ] {
+            let err = place(&brief, waits).unwrap_err();
+            assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+            assert!(err.to_string().contains(why), "{err}");
+            assert_eq!(before, snapshot());
+        }
+
+        // Accepted: the record it already has, in its own store, and an
+        // entry that names the checkout.
+        let known = crate::brief::resolve(&paths, &other, "briefs/theirs.md").unwrap();
+        assert_eq!(place(&theirs, vec![]).unwrap().n, Some(1));
+        let after = snapshot();
+        assert_eq!((&before.0, &before.1), (&after.0, &after.1));
+        let there = project_dir_of(&other);
+        let record = load(&paths, &repo, &id).unwrap();
+        let held = record.entry(1).unwrap();
+        assert_eq!(
+            (held.brief.as_str(), &held.brief_id, held.project.as_deref()),
+            ("briefs/theirs.md", &known.id, Some(there.as_str()))
+        );
+        assert_eq!(held.brief_file(&repo), Path::new(&there).join(&held.brief));
+        assert!(
+            crate::brief::brief_here(&paths, &other, &known.id)
+                .unwrap()
+                .sketches
+                .contains(&sketch)
+        );
+        assert_eq!(
+            find_by_brief(&paths, &repo, theirs.to_str().unwrap())
+                .unwrap()
+                .n,
+            Some(1)
+        );
+        // Again is the same entry, and the cycle's own brief names no project.
+        assert_eq!(place(&theirs, vec![]).unwrap().n, Some(1));
+        add_entry(&paths, &repo, &id, entry("briefs/mine.md", &[1])).unwrap();
+        let record = load(&paths, &repo, &id).unwrap();
+        let mine = serde_json::to_value(record.entry(2).unwrap()).unwrap();
+        assert!(mine.get("project").is_none(), "{mine}");
+        assert!(chain_breaks(&record).is_empty());
+
+        // Renamed there, the entry here follows.
+        fs::rename(&theirs, other.join("briefs/moved.md")).unwrap();
+        crate::brief::rename(&paths, &known.id, "briefs/moved.md", true, &by).unwrap();
+        let record = load(&paths, &repo, &id).unwrap();
+        let held = record.entry(1).unwrap();
+        assert_eq!(
+            (held.brief.as_str(), held.project.as_deref()),
+            ("briefs/moved.md", Some(there.as_str()))
+        );
+    }
+
+    #[test]
+    fn an_arc_finds_its_entry_on_another_projects_cycle() {
+        let (temp, repo, paths) = scratch();
+        let other = temp.path().join("other");
+        let third = temp.path().join("third");
+        for root in [&repo, &other, &third] {
+            fs::create_dir_all(root.join("briefs")).unwrap();
+            crate::ops::test_support::init_git_repo(root);
+        }
+        for name in ["first", "loose"] {
+            let text = format!("# The {name} one\n");
+            fs::write(other.join(format!("briefs/{name}.md")), text).unwrap();
+        }
+        fs::write(repo.join("briefs/second.md"), "# Second\n").unwrap();
+        fs::write(third.join("briefs/apart.md"), "# Apart\n").unwrap();
+        let by = By::none();
+        let queue = |root: &Path, cycle: &str, arc: &str, brief: &str, waits: Vec<u32>| {
+            queue_arc(
+                &paths,
+                root,
+                QueueArc {
+                    arc,
+                    brief,
+                    cycle: Some(cycle),
+                    label: None,
+                    waits,
+                    after: None,
+                    from: vec!["A".into()],
+                    by: &by,
+                },
+            )
+            .unwrap()
+        };
+        let at = |name: &str| format!("{}/briefs/{name}.md", other.display());
+
+        // One cycle here: the first entry is the other project's work, and
+        // the second, this project's, waits on it.
+        let id = sketched(&paths, &repo, "Both");
+        queue(&repo, &id, "first", &at("first"), vec![]);
+        queue(&repo, &id, "second", "briefs/second.md", vec![1]);
+        add_entry(&paths, &repo, &id, entry(&at("loose"), &[])).unwrap();
+
+        // A third project's cycle has the same arc name queued on a brief of
+        // its own, and once held the first brief, so its record is read.
+        let far = sketched(&paths, &third, "Far");
+        queue(&third, &far, "first", "briefs/apart.md", vec![]);
+        let given_up = add_entry(&paths, &third, &far, entry(&at("first"), &[])).unwrap();
+        drop_item(&paths, &third, &far, &given_up.to_string()).unwrap();
+
+        // The door opens the arc its brief is queued for, and refuses one
+        // under another name, though no cycle is in that project.
+        let door = |arc: &str| {
+            let docs = documents_dir(&other, arc);
+            fs::create_dir_all(&docs).unwrap();
+            fs::copy(other.join("briefs/first.md"), docs.join("brief.md")).unwrap();
+            crate::ops::open_arc_by(&paths, &other, arc, &by, None)
+        };
+        let err = door("stranger").unwrap_err().to_string();
+        assert!(err.contains("already carries arc 'first'"), "{err}");
+        door("first").unwrap();
+
+        let states = || {
+            view_cycle(&paths, &load(&paths, &repo, &id).unwrap())
+                .entries
+                .iter()
+                .map(|e| e.state)
+                .collect::<Vec<_>>()
+        };
+        use EntryState::{Joined, Ready, Running, Waiting};
+        assert_eq!(states(), [Ready, Waiting, Ready]);
+        let untouched = files_under(&cycle_root(&paths, &third).join(&far));
+        let put = |arc: &str, brief: &str| {
+            let placed = place_arc(&paths, &other, place(arc, brief, &by)).unwrap();
+            assert_eq!(placed.cycle, id);
+            (placed.n, placed.outcome)
+        };
+        assert_eq!(
+            put("first", "briefs/first.md"),
+            (Some(1), Outcome::Filled),
+            "matched by the brief's record"
+        );
+        assert_eq!(
+            put("first", "briefs/first.md"),
+            (Some(1), Outcome::Already),
+            "asked again, nothing moves"
+        );
+        assert_eq!(states(), [Running, Waiting, Ready]);
+        assert!(cycles(&paths, &other).is_empty(), "no cycle of its own");
+        // Open work reads the arc as carried in the project it runs in, and
+        // an arc of the same name in the cycle's own as carried by nothing.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T00:00:00Z  first  arc-start  brief.md",
+        );
+        let loose = |root: &Path| {
+            crate::open_work::open_work(&paths, root, &root.join("briefs"))
+                .items
+                .into_iter()
+                .filter(|i| i.kind == crate::open_work::ItemKind::Arc)
+                .map(|i| i.what)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(loose(&other), Vec::<String>::new());
+        assert!(loose(&repo).contains(&"first".to_string()));
+        let all = all_cycles(&paths);
+        let all: Vec<&CycleRecord> = all.iter().collect();
+        assert_eq!(
+            unattached_arcs_in(&arc_log_text(&paths, &other), &project_dir_of(&other), &all),
+            []
+        );
+
+        // An entry nobody queued takes the arc too.
+        log_append(
+            &paths,
+            &other,
+            "2026-11-02T00:00:00Z  loose  arc-start  brief.md",
+        );
+        assert_eq!(put("loose", "briefs/loose.md"), (Some(3), Outcome::Filled));
+
+        // Landing in the other project makes the entry that waits ready.
+        log_append(
+            &paths,
+            &other,
+            "2099-11-01T01:00:00Z  first  302d43b5d1  joined",
+        );
+        assert_eq!(states(), [Joined, Ready, Running]);
+
+        assert_eq!(
+            untouched,
+            files_under(&cycle_root(&paths, &third).join(&far)),
+            "the unrelated project's cycle is not written"
+        );
+    }
+
+    #[test]
+    fn an_arc_opened_on_another_projects_brief_goes_on_the_cycle_there() {
+        let (temp, repo, paths) = scratch();
+        let site = temp.path().join("site");
+        for root in [&repo, &site] {
+            fs::create_dir_all(root.join("briefs")).unwrap();
+            crate::ops::test_support::init_git_repo(root);
+        }
+        fs::write(repo.join("briefs/page.md"), "# Page\n").unwrap();
+        let by = By::none();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/page.md", &[])).unwrap();
+        log_append(
+            &paths,
+            &site,
+            "2026-11-02T00:00:00Z  page  arc-start  brief.md",
+        );
+        let brief = repo.join("briefs/page.md").display().to_string();
+        let placed = place_arc(&paths, &site, place("page", &brief, &by)).unwrap();
+        assert_eq!((placed.cycle, placed.n), (id.clone(), Some(1)));
+        let link = load(&paths, &repo, &id).unwrap().entries.remove(0).arc;
+        assert_eq!(link.unwrap().project, Some(project_dir_of(&site)));
+
+        // With a cycle of the arc's own project holding the brief, it is
+        // that one: the arc's project is read first.
+        fs::write(repo.join("briefs/post.md"), "# Post\n").unwrap();
+        let brief = repo.join("briefs/post.md").display().to_string();
+        let near = sketched(&paths, &site, "Site");
+        add_entry(&paths, &site, &near, entry(&brief, &[])).unwrap();
+        log_append(
+            &paths,
+            &site,
+            "2026-11-03T00:00:00Z  post  arc-start  brief.md",
+        );
+        for outcome in [Outcome::Filled, Outcome::Already] {
+            let placed = place_arc(&paths, &site, place("post", &brief, &by)).unwrap();
+            assert_eq!((placed.cycle, placed.outcome), (near.clone(), outcome));
+        }
+    }
+
+    #[test]
+    fn an_arc_is_queued_on_another_checkouts_brief() {
+        let (temp, repo, paths) = scratch();
+        let other = temp.path().join("other");
+        for root in [&repo, &other] {
+            fs::create_dir_all(root.join("briefs")).unwrap();
+            crate::ops::test_support::init_git_repo(root);
+        }
+        fs::write(other.join("briefs/new.md"), "# New\n").unwrap();
+        fs::write(other.join("briefs/taken.md"), "# Taken\n").unwrap();
+        fs::write(
+            other.join("briefs/ask.md"),
+            "# Which way?\n\n## Exit\n\nA code spike, in `spikes/ask`.\n",
+        )
+        .unwrap();
+        let by = By::none();
+        let id = sketched(&paths, &repo, "C");
+        let queue = |root: &Path, cycle: &str, arc: &str, brief: &str| {
+            queue_arc(
+                &paths,
+                root,
+                QueueArc {
+                    arc,
+                    brief,
+                    cycle: Some(cycle),
+                    label: None,
+                    waits: Vec::new(),
+                    after: None,
+                    from: vec!["A".into()],
+                    by: &by,
+                },
+            )
+        };
+        let at = |name: &str| other.join("briefs").join(name).display().to_string();
+        let there = project_dir_of(&other);
+
+        // One nobody recorded is recorded where it lies, and only there.
+        assert_eq!(queue(&repo, &id, "one", &at("new.md")).unwrap().n, Some(1));
+        let record = load(&paths, &repo, &id).unwrap();
+        let held = record.entry(1).unwrap();
+        assert_eq!(held.project.as_deref(), Some(there.as_str()));
+        assert!(crate::brief::brief_here(&paths, &other, &held.brief_id).is_some());
+        assert!(crate::brief::briefs(&paths, &repo).is_empty());
+
+        // A brief carries one arc, whichever project's cycle names it.
+        let far = sketched(&paths, &other, "Theirs");
+        queue(&other, &far, "first", "briefs/taken.md").unwrap();
+        for (arc, name) in [("two", "new.md"), ("second", "taken.md")] {
+            let err = queue(&repo, &id, arc, &at(name)).unwrap_err();
+            assert!(err.to_string().contains("already carries arc"), "{err}");
+        }
+        for bad in [at("none.md"), "/nowhere/x.md".to_string()] {
+            assert!(matches!(
+                queue(&repo, &id, "bad", &bad),
+                Err(ArcError::Refused(_))
+            ));
+        }
+
+        // A question's brief makes a spike of the cycle's own project, which
+        // names the brief from there.
+        let err = queue(&repo, &id, "ask", &at("ask.md")).unwrap_err();
+        assert!(err.to_string().contains("spike"), "{err}");
+        let n = add_entry(&paths, &repo, &id, entry(&at("ask.md"), &[])).unwrap();
+        let record = load(&paths, &repo, &id).unwrap();
+        let ask = record.entry(n).unwrap();
+        assert_eq!((ask.kind(), &ask.project), (EntryKind::Spike, &None));
+        let spikes = crate::spike_record::spikes(&paths, &repo);
+        assert_eq!(
+            spikes[0].brief.as_deref(),
+            Some(format!("{there}/briefs/ask.md").as_str())
+        );
+    }
+
+    /// Every file under `dir` with its bytes, lock files aside.
+    fn files_under(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+        let mut found = std::collections::BTreeMap::new();
+        let mut dirs = vec![dir.to_path_buf()];
+        while let Some(at) = dirs.pop() {
+            for item in fs::read_dir(&at).into_iter().flatten().flatten() {
+                let path = item.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_none_or(|e| e != "lock") {
+                    found.insert(path.clone(), fs::read(&path).unwrap());
+                }
+            }
+        }
+        found
     }
 
     #[test]
@@ -9780,6 +10793,7 @@ mod tests {
                 cycle: None,
                 name: Some("Next"),
                 waits: vec![1],
+                waits_on: Vec::new(),
                 note: None,
                 entry: None,
                 by: &by,

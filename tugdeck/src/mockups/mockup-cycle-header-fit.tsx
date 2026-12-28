@@ -23,7 +23,7 @@ import { MoreHorizontal } from "lucide-react";
 
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { cycleCountText } from "@/components/tugways/cards/session-cycle-shade-model";
-import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
 import { emblemById, emblemTint } from "@/lib/emblems";

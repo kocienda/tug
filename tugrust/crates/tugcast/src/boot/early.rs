@@ -157,6 +157,10 @@ struct SeedSession {
     /// line whose older segments are done and whose newest one is not.
     #[serde(default)]
     state: Option<String>,
+    /// The session is private, marked through the same `set_session_private`
+    /// the `/private` command reaches.
+    #[serde(default)]
+    private: bool,
     /// A turn on this session completed while the user was elsewhere, written
     /// through the same `record_turn_end` a successful `turn_complete` calls,
     /// so the row carries a standing unread mark — which is how a test stands
@@ -341,6 +345,12 @@ fn seed_ledger(spec_path: &std::path::Path) -> ! {
         if session.state.as_deref() == Some("closed") {
             if let Err(e) = ledger.mark_closed(&session.session_id) {
                 eprintln!("tugcast: error: mark_closed failed: {e}");
+                std::process::exit(1);
+            }
+        }
+        if session.private {
+            if let Err(e) = ledger.set_session_private(&session.session_id, true) {
+                eprintln!("tugcast: error: set_session_private failed: {e}");
                 std::process::exit(1);
             }
         }

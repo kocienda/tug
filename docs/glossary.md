@@ -62,7 +62,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Context.** The amount of the model's window a session has used. The *status row* reads it out.
 
-**Cycle.** A run of related work: the *sketches* it came from, and the *briefs* written from them, each carrying one *arc*. Every arc is on one, and a bare `/arc` makes a cycle of one. `/cycle` lays out work larger than one arc as a cycle: it shows the list of briefs it would write, each with its one arc, and writes them only once you say go. The Cycles & Arcs sidebar card draws each cycle's map, and a full-size Cycles & Arcs card draws the cycles you choose, each entry with its title, and opens any of them in place.
+**Cycle.** A run of related work: the *sketches* it came from, and the *briefs* written from them, each carrying one *arc*. Every arc is on one, and a bare `/arc` makes a cycle of one. `/cycle` lays out work larger than one arc as a cycle: it shows the list of briefs it would write, each with its one arc, and writes them only once you say go. The Cycles & Arcs sidebar card draws each cycle's map, and a full-size Cycles & Arcs card draws the cycles you choose, each entry with its title, and opens any of them across the card, with the conversation it came from.
 
 **Deck.** The set of cards in one *workspace*, arranged on the *canvas* under *imposition*. The deck holds the arrangement, not you.
 

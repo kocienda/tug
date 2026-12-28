@@ -16,7 +16,6 @@ use crate::cycle::{
 };
 use crate::error::ArcError;
 use crate::log::validate_arc_name;
-use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
 use crate::record_store::write_atomically;
 use crate::work_log::{By, Privacy, WorkKind, WorkObject};
@@ -126,6 +125,8 @@ fn reapply(paths: &Paths, repo: &Path, record: &StatementRecord) -> Result<State
 struct Plan {
     arc: StatedArc,
     brief_id: String,
+    /// The brief's path as this checkout names it: absolute for a brief in
+    /// another project.
     brief_path: String,
     class: Class,
     /// The index of its cycle among the loaded records.
@@ -233,18 +234,18 @@ fn apply(
         .chain(by.segments.iter().map(String::as_str))
         .collect();
     let stored = line_record(paths, repo, &ids);
-    let root = main_repo_root(repo);
 
     // Every arc that can be applied has a valid name and a brief on disk,
-    // and its brief's record, before any cycle lock is taken.
+    // in this project or another, and its brief's record in that project's
+    // store, before any cycle lock is taken.
     let mut plans: Vec<Plan> = Vec::new();
     for arc in &statement.arcs {
         if let Err(e) = validate_arc_name(&arc.name) {
             plans.push(Plan::skipped(arc, format!("not a valid arc name: {e}")));
             continue;
         }
-        if !root.join(normal_brief(&arc.brief)).is_file() {
-            plans.push(Plan::skipped(arc, format!("no brief at {}", arc.brief)));
+        if let Some(why) = unplaceable(repo, &arc.brief) {
+            plans.push(Plan::skipped(arc, why));
             continue;
         }
         match crate::brief::ensure(paths, repo, &arc.brief, by) {
@@ -265,8 +266,8 @@ fn apply(
                 }
                 plans.push(Plan {
                     arc: arc.clone(),
+                    brief_path: found.path_here(),
                     brief_id: found.id,
-                    brief_path: found.path,
                     class: Class::New,
                     cycle: None,
                     n: None,
@@ -2333,6 +2334,110 @@ mod apply_tests {
             "a brief with no record is new, and is minted"
         );
         assert_chain(&paths, &repo, &id, &["alpha", "gamma"]);
+    }
+
+    #[test]
+    fn a_list_names_briefs_in_two_projects() {
+        let (temp, repo, paths) = scratch();
+        let other = temp.path().join("other");
+        fs::create_dir_all(other.join("briefs")).unwrap();
+        for root in [&repo, &other] {
+            crate::ops::test_support::init_git_repo(root);
+        }
+        let at = |root: &Path, stem: &str| root.join(brief(root, stem)).display().to_string();
+        let there = crate::record_store::project_dir_of(&other);
+        let list = |arcs: &[(&str, String)]| Statement {
+            arcs: arcs
+                .iter()
+                .map(|(name, brief)| StatedArc {
+                    name: (*name).into(),
+                    brief: brief.clone(),
+                    label: None,
+                    after: None,
+                })
+                .collect(),
+            source: Source::Fence,
+        };
+
+        // The brief skill has put both briefs on the cycle already.
+        let id = cycle_with(&paths, &repo, "p");
+        let far = at(&other, "far");
+        add_entry(
+            &paths,
+            &repo,
+            &id,
+            NewEntry {
+                brief: far.clone(),
+                from: vec!["A".into()],
+                ..NewEntry::default()
+            },
+        )
+        .unwrap();
+        let run = list(&[
+            ("far-arc", far.clone()),
+            ("near-arc", "briefs/p-brief.md".into()),
+        ]);
+        assert_eq!(check(&paths, &repo, &run), Vec::<String>::new());
+        let stated = state_arcs(&paths, &repo, &run, &by(S1, 1)).unwrap();
+        assert_eq!(stated.status, StatedStatus::Stated, "{stated:?}");
+        let entries = record(&paths, &repo, &id).entries;
+        assert_eq!(entries.len(), 2, "each entry is named in place");
+        let (near, far_entry) = (&entries[0], &entries[1]);
+        assert_eq!(near.arc_name.as_deref(), Some("near-arc"));
+        assert_eq!((near.project.as_ref(), &near.waits), (None, &vec![2]));
+        assert_eq!(far_entry.arc_name.as_deref(), Some("far-arc"));
+        assert_eq!(far_entry.project.as_deref(), Some(there.as_str()));
+
+        // The same list again moves nothing, and a changed one adds an entry
+        // for a brief nobody recorded, in its own project's store.
+        let again = state_arcs(&paths, &repo, &run, &by(S1, 2)).unwrap();
+        assert_eq!(again.status, StatedStatus::Unchanged, "{again:?}");
+        let more = at(&other, "more");
+        let longer = list(&[
+            ("far-arc", far.clone()),
+            ("near-arc", "briefs/p-brief.md".into()),
+            ("more-arc", more.clone()),
+        ]);
+        state_arcs(&paths, &repo, &longer, &by(S1, 3)).unwrap();
+        let entries = record(&paths, &repo, &id).entries;
+        assert_eq!(entries[2].brief, "briefs/more-brief.md");
+        assert_eq!(entries[2].project.as_deref(), Some(there.as_str()));
+        assert!(crate::brief::brief_here(&paths, &other, &entries[2].brief_id).is_some());
+
+        // One brief carries one arc, whichever way it is spelled and
+        // whichever project's cycle holds it.
+        let refused = |arcs: &[(&str, String)]| {
+            let list = list(arcs);
+            let checked = crate::statement::held(&paths, &repo, &list, &by(S2, 1));
+            let said = checked.unwrap_err();
+            let stated = state_arcs(&paths, &repo, &list, &by(S2, 1)).unwrap();
+            assert_eq!(stated.refused.as_deref(), Some(said.as_str()));
+            said
+        };
+        assert!(refused(&[("rival", far)]).contains("already carries arc far-arc"));
+        let twice = [
+            ("one", "briefs/aa-brief.md".into()),
+            ("two", at(&repo, "aa")),
+        ];
+        assert!(refused(&twice).contains("is also the brief of one"));
+        let theirs = cycle_with(&paths, &other, "taken");
+        let own = statement(Source::Fence, &[("first", "taken")]);
+        state_arcs(&paths, &other, &own, &by(S2, 1)).unwrap();
+        assert_eq!(names(&queued(&paths, &other, &theirs)).len(), 1);
+        let taken = other.join("briefs/taken-brief.md").display().to_string();
+        assert!(refused(&[("second", taken)]).contains("already carries arc first"));
+
+        // A brief in no project, or not there, skips its arc and says so.
+        fs::write(temp.path().join("loose.md"), "# Loose\n").unwrap();
+        let bad = list(&[
+            ("loose", temp.path().join("loose.md").display().to_string()),
+            ("gone", other.join("briefs/gone.md").display().to_string()),
+        ]);
+        let warned = check(&paths, &repo, &bad);
+        assert!(warned[0].contains("no project's checkout"), "{warned:?}");
+        assert!(warned[1].contains("no brief at"), "{warned:?}");
+        let stated = state_arcs(&paths, &repo, &bad, &by(S2, 2)).unwrap();
+        assert_eq!(stated.warnings, warned);
     }
 
     #[test]

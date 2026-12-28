@@ -36,6 +36,7 @@
  */
 
 import React from "react";
+import { Check } from "lucide-react";
 
 import { ARC_SIGIL } from "@/lib/arc-sigil-text";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,12 @@ export interface TugArcSigilProps extends Omit<React.ComponentPropsWithoutRef<"s
    * only decides how the characters are drawn.
    */
   nameContent?: React.ReactNode;
+  /**
+   * The arc has landed: a check stands after its name. The caller's label says
+   * so in words, since a landed arc is not one anything is on.
+   * @selector [data-landed]
+   */
+  landed?: boolean;
   /** The run's `data-slot` — how each surface names its own copy. */
   "data-slot"?: string;
   /**
@@ -75,7 +82,7 @@ export interface TugArcSigilProps extends Omit<React.ComponentPropsWithoutRef<"s
  * is the run's; the atom's enclosure, when asked for, only wraps it.
  */
 export const TugArcSigil = React.forwardRef<HTMLSpanElement, TugArcSigilProps>(function TugArcSigil(
-  { name, nameContent, atom = false, className, "data-slot": dataSlot, ...rest },
+  { name, nameContent, landed = false, atom = false, className, "data-slot": dataSlot, ...rest },
   ref,
 ) {
   const run = (
@@ -84,11 +91,13 @@ export const TugArcSigil = React.forwardRef<HTMLSpanElement, TugArcSigilProps>(f
       data-slot={dataSlot ?? "tug-arc-sigil"}
       className={cn("tug-session-identity-arc", className)}
       {...rest}
+      data-landed={landed || undefined}
     >
       <span className="tug-session-identity-arc-sigil" aria-hidden="true">
         {ARC_SIGIL}
       </span>
       <span className="tug-session-identity-arc-name">{nameContent ?? name}</span>
+      {landed ? <Check className="tug-session-identity-arc-landed" aria-hidden="true" /> : null}
     </span>
   );
   if (!atom) return run;

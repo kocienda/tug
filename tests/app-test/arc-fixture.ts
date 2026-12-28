@@ -733,7 +733,9 @@ export function appendArcLogLine(
   marker: string,
   note: string,
 ): void {
-  const at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  // To the millisecond, as the tool writes it. A line cut to its second reads as
+  // earlier than an arc created in that same second, and so as none of its.
+  const at = new Date().toISOString();
   appendFileSync(logPath, `${at}  ${arc}  ${marker}  ${note}\n`);
 }
 

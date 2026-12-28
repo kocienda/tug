@@ -253,8 +253,12 @@ export interface SessionIdentityViewProps
    * The handed-in shape is `ArcSessionFact`-compatible by construction rather
    * than through an adapter: `review` is the fact's own `string | null`, and
    * {@link arcMarkerTitle} builds the hover sentence for both branches.
+   *
+   * `landed` says the arc has joined and the session is on none now: the run
+   * keeps its name with a check. Only a caller hands it in; the store lookup
+   * above answers for live arcs alone.
    */
-  arc?: { name: string; review?: string | null; ownerId?: string } | false;
+  arc?: { name: string; review?: string | null; ownerId?: string; landed?: boolean } | false;
   /**
    * Rendered IN PLACE OF the name run — the masthead's inline name field,
    * while its card is in rename mode. The title box stays, so the field takes
@@ -336,7 +340,9 @@ function arcMarkerTitle(arc: {
   name: string;
   review?: string | null;
   taskList?: boolean;
+  landed?: boolean;
 }): string {
+  if (arc.landed === true) return `Arc ${arc.name} has landed`;
   const lead = `Working on arc ${arc.name}`;
   return arcReviewPaints(arc.review, arc.taskList)
     ? `${lead} — ${arcReviewTooltip(arc.review!, null)}`
@@ -567,7 +573,8 @@ export const SessionIdentityView = React.forwardRef<
             name={arc.name}
             data-slot="session-identity-arc"
             title={arcMarkerTitle(arc)}
-            aria-label={`On arc ${arc.name}`}
+            landed={arc.landed === true}
+            aria-label={arc.landed === true ? `Arc ${arc.name}, landed` : `On arc ${arc.name}`}
           />
         ) : (
           <SessionArcMarker sessionId={identity.id} />
@@ -652,6 +659,7 @@ export function SessionCitation({
   className,
   tier = "chip",
   arc,
+  openAt,
 }: {
   /**
    * What the citation named: a full tug session id, or the 8-char short id a
@@ -694,6 +702,12 @@ export function SessionCitation({
    * chip does not say it twice — the opt-out `SessionIdentityView` documents.
    */
   arc?: false;
+  /**
+   * The instant, as ISO text, the press opens the session at: the turn that
+   * was going on then, when the transcript holds it. Absent, or not found,
+   * the press only opens the session.
+   */
+  openAt?: string;
 }): React.ReactElement {
   const cited = useCitedSession(citedId);
   // Once the ledger answers, its row is the identity's context — a citation has
@@ -770,9 +784,9 @@ export function SessionCitation({
   // citing a session reads at press time with no hooks: one module performs
   // the act, so the chip and the mark cannot drift.
   const onOpen = canRaise
-    ? () => performSessionOpenAct({ kind: "raise", cardId })
+    ? () => performSessionOpenAct({ kind: "raise", cardId }, openAt)
     : resumable && resumeTarget !== null
-      ? () => performSessionOpenAct({ kind: "resume", ...resumeTarget })
+      ? () => performSessionOpenAct({ kind: "resume", ...resumeTarget }, openAt)
       : undefined;
   return (
     <SessionIdentityView

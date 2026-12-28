@@ -69,6 +69,7 @@ mod terminal_registry;
 mod tier;
 mod turn_engine;
 mod wheel;
+mod work_conversation;
 mod worker_gauge;
 mod workspace_api;
 

@@ -108,6 +108,8 @@ export async function seedCardWithCommandLine(
   testName: string,
   /** The line the assistant's reply carries, when not the brief's {@link LINE}. */
   line: string = LINE,
+  /** Run in the bound card before the line arrives in it. */
+  beforeLine?: (app: Awaited<ReturnType<typeof launchTugApp>>) => Promise<void>,
 ): Promise<Awaited<ReturnType<typeof launchTugApp>>> {
   const app = await launchTugApp({ testName });
   const ingest = (decoded: unknown) =>
@@ -123,6 +125,7 @@ export async function seedCardWithCommandLine(
     projectDir,
   });
   await app.ingestSessionMetadata("A", capabilities([CMD]));
+  await beforeLine?.(app);
   await ingest(replayStarted());
   await ingest(userMsg("write a brief"));
   await ingest(asstText("m1", line === LINE ? ASSISTANT_TEXT : `Wrote the brief. Run it with \`${line}\`.`));

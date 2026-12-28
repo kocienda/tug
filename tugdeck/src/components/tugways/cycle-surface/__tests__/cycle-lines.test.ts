@@ -12,6 +12,8 @@ import {
   cycleArcStubRows,
   cycleArcStandsWords,
   cycleBriefCommand,
+  cycleStartCommand,
+  cycleStartsIn,
   cycleArcsInHand,
   cycleCardKeeps,
   cycleCardDrawn,
@@ -355,6 +357,46 @@ describe("cycleArcStandsWords", () => {
   });
 });
 
+describe("Start", () => {
+  const own = entry(1, "ready", { name: "home", brief: "briefs/home-brief.md" });
+  const there = entry(2, "ready", { brief: "briefs/site-brief.md", project: "/work/tug-site" });
+  const read = { projectDir: "/work/tug", entries: [own, there] };
+
+  test("opens the entry's project, with a command whose brief is a path there", () => {
+    expect(cycleStartCommand(read, own)).toEqual({
+      name: "arc",
+      args: "home @briefs/home-brief.md",
+      projectDir: "/work/tug",
+    });
+    expect(cycleStartCommand(read, there)).toEqual({
+      name: "arc",
+      args: "site @briefs/site-brief.md",
+      projectDir: "/work/tug-site",
+    });
+    expect(cycleStartCommand({ projectDir: "" }, own).projectDir).toBeUndefined();
+  });
+
+  test("a session takes it in its own prompt only where it would run", () => {
+    expect(cycleStartsIn(read, own, "/work/tug")).toBe(true);
+    expect(cycleStartsIn(read, there, "/work/tug")).toBe(false);
+    // The session running the other project's entry shows this cycle too.
+    expect(cycleStartsIn(read, there, "/work/tug-site")).toBe(true);
+    expect(cycleStartsIn(read, own, "/work/tug-site")).toBe(false);
+    const carried = { entries: [own, entry(3, "running", { arcProject: "/work/other" })] };
+    expect(cycleStartsIn(carried, own, "/work/other")).toBe(false);
+    // A directory the cycle knows nothing of, as a second checkout is, is taken for its own.
+    expect(cycleStartsIn(read, own, "/work/tug-2")).toBe(true);
+    expect(cycleStartsIn(read, own, undefined)).toBe(true);
+    expect(cycleStartsIn(read, there, undefined)).toBe(false);
+  });
+
+  test("a ready entry of another project says where it starts", () => {
+    expect(cycleArcStandsWords(there, 0, undefined)).toBe(
+      "Ready to start in tug-site: everything it waits on has landed.",
+    );
+  });
+});
+
 describe("cycleArcFootAtoms", () => {
   test("a running arc's foot has its arc, its session and its brief's file", () => {
     const running = entry(2, "running", { arc: "search-query", session: "s-1", briefPath: "/p/briefs/e2-brief.md" });
@@ -368,6 +410,15 @@ describe("cycleArcFootAtoms", () => {
   test("a joined arc keeps its arc and names no session", () => {
     const joined = entry(1, "joined", { arc: "search-index", session: "s-1", briefPath: "/p/b.md" });
     expect(cycleArcFootAtoms(joined)).toEqual({ arc: "search-index", brief: { path: "/p/b.md" } });
+  });
+
+  test("a joined arc names who worked it and who queued it, apart from any live session", () => {
+    const workedBy = [{ session: "s-1", at: "2026-12-20T10:00:00Z" }];
+    const startedFrom = { session: "s-q", turn: 3 };
+    const more = { arc: "search-index", session: "s-1", briefPath: "/p/b.md", workedBy, startedFrom };
+    const brief = { path: "/p/b.md" };
+    expect(cycleArcFootAtoms(entry(1, "joined", more))).toEqual({ arc: "search-index", workedBy, startedFrom, brief });
+    expect(cycleArcFootAtoms(entry(1, "running", more))).toEqual({ arc: "search-index", session: "s-1", startedFrom, brief });
   });
 
   test("an entry that has not started has only its brief", () => {

@@ -58,12 +58,36 @@ describe("cycleEntryRows", () => {
 
   it("names a running arc's session, and a joined arc's commit where it landed", () => {
     expect(rowsOf(entry(1, "running", { arc: "one", session: "s" }))[1]).toEqual({ name: "Arc", arc: "one", session: "s", root: "/work" });
-    expect(rowsOf(entry(1, "joined", { arc: "one", joinedAs: "abc", arcProject: "/other" }))[1]).toEqual({
+    expect(rowsOf(entry(1, "joined", { arc: "one", joinedAs: "abc", arcProject: "/other" }))[2]).toEqual({
       name: "Arc",
       arc: "one",
       commit: "abc",
       root: "/other",
     });
+  });
+
+  it("names who worked a landed arc in a row of its own, and who queued it", () => {
+    const workedBy = [
+      { session: "s-1", callsign: "able-ant", at: "2026-12-20T10:00:00Z" },
+      { session: "s-2", at: "2026-12-20T11:00:00Z" },
+    ];
+    const startedFrom = { session: "s-q", turn: 3 };
+    const rows = rowsOf(entry(1, "joined", { arc: "one", joinedAs: "abc", workedBy, startedFrom }));
+    expect(names(rows)).toEqual(["Cycle", "Arc", "Session", "Started from", "Brief"]);
+    expect(rows[1]).toEqual({ name: "Arc", arc: "one", commit: "abc", root: "/work" });
+    expect(rows[2]).toEqual({ name: "Session", sessions: workedBy });
+    expect(rows[3]).toEqual({ name: "Started from", from: startedFrom });
+    // Nobody recorded, or nobody who may be named: no row, not an empty one.
+    expect(names(rowsOf(entry(1, "joined", { arc: "one" })))).toEqual(["Cycle", "Arc", "Brief"]);
+  });
+
+  it("names the project of work that is not in the cycle's own", () => {
+    const project = { name: "Project", text: "tug-site", dir: "/work/tug-site" } as const;
+    expect(rowsOf(entry(1, "ready", { project: "/work/tug-site" }))[1]).toEqual(project);
+    expect(rowsOf(entry(1, "running", { arc: "one", arcProject: "/work/tug-site" }))[1]).toEqual(project);
+    expect(names(rowsOf(entry(1, "ready")))).not.toContain("Project");
+    // An arc running in the cycle's project on another project's brief is work here.
+    expect(names(rowsOf(entry(1, "running", { arc: "one", project: "/work/tug-site" })))).not.toContain("Project");
   });
 
   it("says who promised a stub in place of a brief", () => {

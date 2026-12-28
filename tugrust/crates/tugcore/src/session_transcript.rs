@@ -1,10 +1,11 @@
 //! Reading a claude transcript back as turns.
 //!
 //! The one place in Tug that knows the shape of claude code's JSONL well
-//! enough to *render* it. `tugtool session show` is its only consumer, and
-//! the point of the module is that a model asked to read a session gets a
-//! stable face — a header and numbered turns — rather than a path to a file
-//! whose record shape is nobody's contract.
+//! enough to *render* it, in two forms. [`read`] is what `tugtool session
+//! show` prints, so that a model asked to read a session gets a stable face —
+//! a header and numbered turns — rather than a path to a file whose record
+//! shape is nobody's contract. [`conversation`] is the same turns as a person
+//! reads them back: the words and the pictures, with the tool calls counted.
 //!
 //! It deliberately does not reuse tugcast's `external_sessions` engine:
 //! that engine cannot be linked from tugtool (tugcast is a binary crate),
@@ -21,6 +22,8 @@
 //! writers on one transcript is the failure the whole reach design rules out.
 
 use std::path::Path;
+
+pub mod conversation;
 
 /// One turn: the user's words and what the assistant said back.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,20 +158,7 @@ pub fn read(path: &Path) -> Transcript {
 /// The same, over bytes already in hand. This is what the tests drive.
 pub fn read_str(text: &str) -> Transcript {
     let mut out = Transcript::default();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(record) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        // A sidechain is a subagent's own conversation. It is not this
-        // session's turns, and interleaving it would put another agent's
-        // words in the user's mouth.
-        if record.get("isSidechain").and_then(|v| v.as_bool()) == Some(true) {
-            continue;
-        }
+    for record in main_line_records(text) {
         if let Some(stamp) = record.get("timestamp").and_then(|v| v.as_str()) {
             out.last_timestamp = Some(stamp.to_owned());
         }
@@ -179,6 +169,17 @@ pub fn read_str(text: &str) -> Transcript {
         }
     }
     out
+}
+
+/// Every record that parses and is this session's own.
+///
+/// A sidechain is a subagent's own conversation. It is not this session's
+/// turns, and interleaving it would put another agent's words in the user's
+/// mouth.
+fn main_line_records(text: &str) -> impl Iterator<Item = serde_json::Value> + '_ {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line.trim()).ok())
+        .filter(|record| record.get("isSidechain").and_then(|v| v.as_bool()) != Some(true))
 }
 
 /// A user record either **opens** a turn or continues one.
@@ -269,10 +270,20 @@ pub fn keep_user_text(raw: &str) -> String {
 /// [`LANDING_CONSEQUENCE_PREFIXES`], so a subject carrying its own em dash and
 /// an `arc stopped` line's reason both survive whole.
 fn landing_lines(raw: &str) -> Option<String> {
+    let lines: Vec<String> = landings(raw)?
+        .iter()
+        .map(|landing| format!("[landing] {landing}"))
+        .collect();
+    Some(lines.join("\n"))
+}
+
+/// Each landing a `tug:landings` block records, one line apiece, or `None`
+/// when the block is not one.
+fn landings(raw: &str) -> Option<Vec<String>> {
     if !raw.trim().starts_with(LANDINGS_MARKER) {
         return None;
     }
-    let lines: Vec<String> = raw
+    let landed = raw
         .lines()
         .filter_map(|line| line.strip_prefix("- "))
         .map(|landing| {
@@ -286,10 +297,10 @@ fn landing_lines(raw: &str) -> Option<String> {
                 }
                 _ => landing,
             };
-            format!("[landing] {shown}")
+            shown.to_owned()
         })
         .collect();
-    Some(lines.join("\n"))
+    Some(landed)
 }
 
 /// The user's own words from a flat text that may end in tugcast's appended

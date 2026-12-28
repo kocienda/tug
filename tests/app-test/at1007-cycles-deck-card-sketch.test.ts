@@ -31,7 +31,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000001007";
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
-const DETAIL = '[data-slot="cycle-map-opened-detail"]';
+const DETAIL = '[data-slot="cycles-card-opened"]';
 const COPY = `${DETAIL} [data-slot="cycles-card-mark-copy"]`;
 const PROPOSAL = `${DETAIL} [data-slot="cycle-sketch-proposal"]`;
 const VERSIONS = `${DETAIL} [data-slot="cycle-sketch-versions"]`;
@@ -126,7 +126,7 @@ const READ = `(() => {
     rows: cells.map((el) => [el.dataset.row, el.textContent]),
     shortest: Math.min(...cells.map((el) => el.getBoundingClientRect().height)),
     text: said("session-arc-record-text"),
-    spare: d.closest('[data-slot="cycle-map-opened"]').clientHeight - d.offsetHeight,
+    spare: d.closest('[data-slot="cycle-map-under"]').offsetHeight - d.closest('[data-slot="cycle-map-under-frame"]').offsetHeight - 9,
     proposal: Array.from(document.querySelectorAll('${PROPOSAL} button')).map((el) => el.textContent.trim()),
     dropAt: drop === null ? null : drop.getBoundingClientRect().left - rows.left,
   };
@@ -136,13 +136,13 @@ const READ = `(() => {
 async function opened(card: BodyApp, key: string): Promise<Detail> {
   await card.waitForCondition<boolean>(
     `(() => {
-      const f = document.querySelector('[data-slot="cycle-map-opened"]');
+      const f = document.querySelector('[data-slot="cycle-map-under"]');
       if (f === null || f.dataset.key !== "${key}") return false;
       const r = f.getBoundingClientRect();
       const at = [r.left, r.top, r.width, r.height].join();
       const was = window.__at1007;
       if (was === undefined || was.at !== at) window.__at1007 = { at, since: performance.now() };
-      return f.style.getPropertyValue("--tugx-cycle-map-grown") === "1" && was !== undefined && was.at === at && performance.now() - was.since > 150;
+      return f.offsetHeight === f.firstElementChild.offsetHeight + 9 && was !== undefined && was.at === at && performance.now() - was.since > 150;
     })()`,
     { timeoutMs: 5000 },
   );

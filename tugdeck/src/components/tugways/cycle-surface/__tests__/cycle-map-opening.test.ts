@@ -1,13 +1,12 @@
 /**
  * cycle-map-opening.test.ts — how far a scroller moves to show the whole of an
- * opened mark, the ease a mark opens on, the sizes open marks settle at, and
- * what the marks beside them show of themselves as they narrow.
+ * opened mark, where it starts to show it from, and the ease a mark opens on.
  */
 
 import { describe, expect, it } from "bun:test";
 
-import { cycleMapNarrowed, cycleMapOpenEase, settleOpenSizes, wordsShownAt } from "@/components/tugways/cycle-surface/cycle-map-opening";
-import { wholeScroll } from "@/components/tugways/cycle-surface/cycle-map-reveal";
+import { cycleMapOpenEase } from "@/components/tugways/cycle-surface/cycle-map-opening";
+import { openingTop, wholeScroll } from "@/components/tugways/cycle-surface/cycle-map-reveal";
 
 describe("wholeScroll", () => {
   it("moves nothing when the whole of it stands clear of both ends", () => {
@@ -32,6 +31,19 @@ describe("wholeScroll", () => {
   });
 });
 
+describe("openingTop", () => {
+  const mark = { top: 100, bottom: 144 };
+
+  it("starts at the mark whose opening stands directly under it", () => {
+    expect(openingTop(148, mark)).toBe(100);
+  });
+
+  it("starts at the opening where another of the row stands open between them", () => {
+    expect(openingTop(448, mark)).toBe(448);
+    expect(openingTop(148, null)).toBe(148);
+  });
+});
+
 describe("cycleMapOpenEase", () => {
   it("runs from closed to open, never back, slow at both ends", () => {
     const at = Array.from({ length: 21 }, (_, i) => cycleMapOpenEase(i / 20));
@@ -41,66 +53,6 @@ describe("cycleMapOpenEase", () => {
     at.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(at[i]!));
     expect(at[1]!).toBeLessThan(0.05);
     expect(at[19]!).toBeGreaterThan(0.95);
-  });
-});
-
-describe("settleOpenSizes", () => {
-  /** One mark alone: what its band gives it, and how tall it is. */
-  const alone = (widthAt: (height: number) => number, heightAt: (width: number) => number, from: number) =>
-    settleOpenSizes(([height]) => [widthAt(height!)], ([width]) => [heightAt(width!)], [from]);
-
-  it("reads the height at the width the band gives, and is done", () => {
-    const read: number[] = [];
-    const tall = (width: number): number => {
-      read.push(width);
-      return 100_000 / width;
-    };
-    expect(alone(() => 320, tall, 0)).toEqual({ widths: [320], heights: [312.5] });
-    expect(read).toEqual([320]);
-  });
-
-  it("reads it again when the band gives less at that height", () => {
-    const wide = (height: number): number => (height > 290 ? 330 : 340);
-    expect(alone(wide, (width) => (width === 340 ? 300 : 310), 0)).toEqual({ widths: [330], heights: [310] });
-  });
-
-  it("settles where each width asks for the other, on the narrower", () => {
-    const wide = (height: number): number => (height === 300 ? 330 : 340);
-    const tall = (width: number): number => (width === 340 ? 300 : 310);
-    for (const from of [0, 300, 310]) expect(alone(wide, tall, from)).toEqual({ widths: [330], heights: [310] });
-  });
-
-  it("settles two that take width from each other as they grow, at widths both have", () => {
-    const wide = ([a, b]: readonly number[]): number[] => [b! > 400 ? 260 : 300, a! > 400 ? 250 : 300];
-    const tall = (widths: readonly number[]): number[] => widths.map((width) => 126_000 / width);
-    const { widths, heights } = settleOpenSizes(wide, tall, [0, 0]);
-    expect(widths).toEqual([260, 250]);
-    expect(heights).toEqual(tall(widths));
-  });
-});
-
-describe("cycleMapNarrowed", () => {
-  it("shows a mark whole that is no narrower beside an open one", () => {
-    for (const open of [200, 340]) {
-      expect(cycleMapNarrowed(200, open, wordsShownAt(200, open))).toEqual({ cut: 0, shown: 1, tuck: 0 });
-    }
-    expect(wordsShownAt(28, 28)).toBe(1);
-  });
-
-  it("cuts the words by what the mark has lost, and keeps them while they can be read", () => {
-    expect(cycleMapNarrowed(200, 160, 1)).toEqual({ cut: 40, shown: 1, tuck: 0 });
-    expect(cycleMapNarrowed(200, 120, 1)).toEqual({ cut: 80, shown: 1, tuck: 0 });
-    expect(wordsShownAt(200, 120)).toBe(1);
-  });
-
-  it("shows no words where the mark ends too narrow for them", () => {
-    expect(wordsShownAt(200, 119)).toBe(0);
-  });
-
-  it("brings the disc to the middle of a mark narrowed to it", () => {
-    expect(cycleMapNarrowed(200, 96, 0).tuck).toBe(0);
-    expect(cycleMapNarrowed(200, 36, 0).tuck).toBe(3);
-    expect(cycleMapNarrowed(200, 28, 0).tuck).toBe(7);
   });
 });
 

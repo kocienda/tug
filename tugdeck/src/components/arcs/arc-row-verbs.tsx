@@ -227,7 +227,7 @@ const ArcVerbsContext = React.createContext<ArcVerbs | null>(null);
 export function cellOf(element: HTMLElement | null): HTMLElement | null {
   return (
     (element?.closest(
-      '.arcs-row, .tug-list-view-cell, [data-slot="cycle-surface-asset"], [data-slot="cycle-map-opened"]',
+      '.arcs-row, .tug-list-view-cell, [data-slot="cycle-surface-asset"], [data-slot="cycle-map-under"]',
     ) as HTMLElement | null) ?? null
   );
 }

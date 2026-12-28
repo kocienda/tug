@@ -9,15 +9,17 @@
  * (`cycles-card-scope`). So is its tile: every mark a card saying its words,
  * or its disc alone. The row at the top holds both and is always in view.
  *
- * With one cycle the card is that cycle; with more, each stands under a head
- * naming it. A cycle that finishes or closes stays where it is until the user
- * takes it out, and a closed one is a record: it is given no verb and no act.
+ * The card's title bar is three lines: which cycle, what it is for and how it
+ * stands, whichever tile the map draws (`cycles-card-header`). With one cycle
+ * the card is that cycle; with more the header is the card's choice, and each
+ * stands under a head naming it. A cycle that finishes or closes stays where
+ * it is until the user takes it out, and a closed one is a record: it is given
+ * no verb and no act.
  *
- * A press on a mark opens it where it stands, alone in the card, and a
- * Shift-press opens it beside the ones that are open (`cycles-card-opened`).
- * The card scrolls to show the whole of it. An open mark's number closes it,
- * and Escape closes them all. Where a map has no room for one more, the mark
- * opened longest ago gives way. Which marks are open is this card's
+ * A press on a mark opens it across the card, under the mark's row, and shuts
+ * any other; a Shift-press leaves the others open (`cycles-card-opened`).
+ * The card scrolls to show the whole of it. A press on an open mark closes it,
+ * and Escape closes them all. Which marks are open is this card's
  * alone, saved with it: no press here moves another surface, nor one there
  * this one. The one crossing is Show in Card, on what is opened in the
  * sidebar: the card takes the cycle in if it lacks it, opens the mark and
@@ -41,7 +43,6 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 
 import { ArcVerbsHost, useFollowedSessionId } from "@/components/arcs/arc-row-verbs";
 import {
-  crowdedMarks,
   hasMark,
   markClosing,
   markShut,
@@ -56,7 +57,8 @@ import {
   type CyclesCardOpened,
 } from "@/components/arcs/cycles-card-opened";
 import { projectArcsCard, type ClosedCycle } from "@/components/arcs/arcs-projection";
-import { CycleMarkBody, CycleMarkHead } from "@/components/arcs/cycles-card-detail";
+import { CycleOpenedMark } from "@/components/arcs/cycles-card-detail";
+import { cyclesCardHeader, CYCLES_CARD_TITLE } from "@/components/arcs/cycles-card-header";
 import { useCycleHosting } from "@/components/arcs/cycle-hosting";
 import {
   chooseCycles,
@@ -81,11 +83,11 @@ import { CycleHostPartsContext, type CycleHostParts } from "@/components/tugways
 import { CYCLE_MAP_ORDER_ROOM } from "@/components/tugways/cycle-surface/cycle-map";
 import { entryKey, NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
-import { laneHue } from "@/lib/arc-lane";
 import { revealWhole } from "@/components/tugways/cycle-surface/cycle-map-reveal";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
-import { CycleRailEmblem, CycleRailHeading, cycleProjectName } from "@/components/tugways/cycle-surface/cycle-rail";
-import { cycleArcLookup, cycleWhenText, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
+import { CycleRailHeading } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
+import { cycleArcLookup, cycleProjectName, cycleWhenText, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext, useTrackFollowedCard } from "@/components/tugways/followed-card";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
@@ -137,8 +139,6 @@ interface CycleOpening {
   /** A mark has opened, and the card has scrolled to it. */
   shown: () => void;
   shut: (key: string) => void;
-  /** The map has no room for all of them (`crowdedMarks`). */
-  crowded: (gives: readonly string[], waits: readonly string[]) => void;
   /** Where the map's marks start in the card's Tab walk. */
   order: number;
 }
@@ -148,11 +148,11 @@ function drawsMark(read: Pick<CycleRead, "tiles" | "sketches">, key: string): bo
   return read.tiles.some((t) => entryKey(t.n) === key) || read.sketches.some((s) => s.key === key);
 }
 
-/** The frame of a mark the card has open, or null while it is shut. */
+/** What a mark the card has open opened, or null while it is shut. */
 function openedFrame(card: HTMLElement | null, { cycle, key }: CyclesCardMark): HTMLElement | null {
   return (
     card?.querySelector<HTMLElement>(
-      `[data-slot="cycles-card-cycle"][data-cycle="${CSS.escape(cycle)}"] [data-slot="cycle-map-opened"][data-key="${CSS.escape(key)}"]`,
+      `[data-slot="cycles-card-cycle"][data-cycle="${CSS.escape(cycle)}"] [data-slot="cycle-map-under"][data-key="${CSS.escape(key)}"]`,
     ) ?? null
   );
 }
@@ -254,10 +254,10 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
   useLayoutEffect(() => notifyOpenCardsChanged("cycles"), [scope]);
 
   const title = cyclesCardTitle(scope);
+  const header = useMemo(() => cyclesCardHeader(scope, items), [scope, items]);
   useLayoutEffect(() => {
-    if (title === null) cardTitleStore.clear(cardId);
-    else cardTitleStore.set(cardId, title);
-  }, [cardId, title]);
+    cardTitleStore.set(cardId, title ?? CYCLES_CARD_TITLE, header);
+  }, [cardId, title, header]);
   useCardChromeTeardown(cardId, "title");
 
   // A held cycle that closed long ago may be past what the frame sends, so
@@ -312,10 +312,6 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
     },
     shown: () => setAsked(null),
     shut: (key) => setOpened((was) => markShut(was, { cycle, key })),
-    crowded: (gives, waits) => {
-      const marks = (keys: readonly string[]): CyclesCardMark[] => keys.map((key) => ({ cycle, key }));
-      setOpened((was) => crowdedMarks(was, marks(gives), marks(waits)));
-    },
     order: MAPS_ORDER + i * CYCLE_MAP_ORDER_ROOM,
   });
 
@@ -515,19 +511,16 @@ function CycleFigure({
     revealWhole(frame);
     onShown();
   };
-  const open = drawn.map(({ key, closing, announced }): CycleMapOpen => {
-    const entry = read.entries.find((e) => e.key === key);
-    return {
+  const open = drawn.map(
+    ({ key, closing, announced }): CycleMapOpen => ({
       key,
       closing,
-      ...(entry !== undefined ? { lane: laneHue(entry.n) } : {}),
-      head: <CycleMarkHead read={read} mark={key} />,
-      body: <CycleMarkBody read={read} mark={key} onMark={opening.goTo} onSettled={() => onSettled(key)} />,
+      body: <CycleOpenedMark read={read} mark={key} onMark={opening.goTo} onSettled={() => onSettled(key)} />,
       onClosed: () => opening.shut(key),
       announced,
       onOpened,
-    };
-  });
+    }),
+  );
   return (
     <CycleHostPartsContext.Provider value={parts}>
       <section className="cycles-card-cycle" data-slot="cycles-card-cycle" data-cycle={read.id} data-standing={standing}>
@@ -550,8 +543,8 @@ function CycleFigure({
           onPress={opening.press}
           onClear={noPress}
           open={open}
+          sealsOpen
           onGoTo={opening.goTo}
-          onCrowded={opening.crowded}
           focus={{ group: CARD_FOCUS_GROUP, order: opening.order }}
         />
       </section>

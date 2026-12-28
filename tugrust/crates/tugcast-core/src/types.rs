@@ -937,6 +937,11 @@ pub struct ArcRunState {
     /// only the wire lacked them, so the placard had nothing to show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The question the arc is stopped on, in the stage's own words; absent
+    /// unless it is stopped on one. Never read from [`Self::note`]: a Keep
+    /// Stopped is a later note, and leaves the question standing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
     /// **What the wheel is waiting for, whenever it waits** — one composed
     /// sentence, or absent when the wheel is not waiting.
     ///
@@ -1619,9 +1624,13 @@ pub struct CycleEntryWire {
     /// dropped and that the user has not said to keep.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suggested: Vec<u32>,
-    /// The brief's path as the record holds it, relative to the project;
+    /// The brief's path as the record holds it, relative to its project;
     /// empty on a spike or a checklist, which has none.
     pub brief: String,
+    /// The project the brief is in and its arc runs in, when it is not the
+    /// cycle's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// The brief's absolute path, present only when the file is on disk —
     /// the deck has no filesystem, so a surface that names the brief cannot
     /// open it.
@@ -1700,6 +1709,12 @@ pub struct CycleEntryWire {
     /// or when the ledger has not named the line yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bound_callsign: Option<String>,
+    /// The sessions that worked a landed arc, one per line of work, in the
+    /// order each began. It is a record and never a binding: `bound_session`
+    /// alone says a session is on the arc now. A session that is private, or
+    /// whose privacy this ledger cannot answer for, is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worked_by: Vec<CycleWorkedByWire>,
     /// The name the arc was listed under, when it opened under another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listed_as: Option<String>,
@@ -1877,6 +1892,31 @@ pub struct CycleArcWire {
     pub project: Option<String>,
 }
 
+/// One line of work that ran stages of an arc that has landed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleWorkedByWire {
+    /// The segment of the line its last stage ran in.
+    pub session_id: String,
+    /// The line's callsign; absent when the ledger has not named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callsign: Option<String>,
+    /// When the line's work on the arc began: the arc's own start for the
+    /// line that opened it, else the line's first stage rotation.
+    pub at: String,
+}
+
+/// The newest arc a line of work landed, for the title of a session whose
+/// line is open. It says nothing about what the session is bound to.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LandedArcWire {
+    pub name: String,
+    /// The line that worked it, the key every segment of it resolves to.
+    pub line_id: String,
+    /// The segment of the line its last stage ran in.
+    pub session_id: String,
+    pub landed_at: String,
+}
+
 /// One stage rotation of an entry's arc. The session id travels bare; the
 /// deck's session identity stores resolve it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -2025,6 +2065,11 @@ pub struct ProjectChangeset {
     /// past its cap; omitted when none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub closed_more: u32,
+    /// The newest arc each open line landed in this repository, one per
+    /// line, with no private line among them. Listed by the project that
+    /// lists `cycles`, and omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub landed_arcs: Vec<LandedArcWire>,
     /// The repository's own open spikes, on no cycle, most recently changed
     /// first. Listed by the project that lists `cycles`, and omitted when
     /// empty.
@@ -3146,6 +3191,7 @@ mod tests {
             document_arcs: vec![],
             cycles: vec![],
             closed_cycles: vec![],
+            landed_arcs: vec![],
             closed_more: 0,
             spikes: vec![],
             checklists: vec![],

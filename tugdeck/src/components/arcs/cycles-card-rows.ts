@@ -14,13 +14,18 @@
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleArcStandsWords, cycleSketchRelated } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
+  cycleEntryElsewhere,
+  cycleProjectName,
   cycleReadyWords,
   type CycleRead,
   type CycleReadEntry,
   type CycleReadSketch,
   type CycleReadSource,
+  type CycleStartedFrom,
+  type CycleWorkedBy,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import type { ArcRecord } from "@/lib/arc-read-store";
+import type { ArcStep } from "@/lib/changeset-types";
 
 /** Another entry of the cycle, as a link that opens its mark. */
 export interface CycleEntryLink {
@@ -35,6 +40,8 @@ export type CycleBriefFile = { path: string } | { name: string };
 /** One named row of an opened entry. */
 export type CycleEntryRow =
   | { name: "Cycle" }
+  /** The project its work is in, when that is not the cycle's own. */
+  | { name: "Project"; text: string; dir: string }
   | {
       name: "Arc";
       arc?: string;
@@ -45,6 +52,10 @@ export type CycleEntryRow =
       /** The checkout whose arc log and commits hold it. */
       root: string;
     }
+  /** The sessions that worked a landed arc, one per line. */
+  | { name: "Session"; sessions: readonly CycleWorkedBy[] }
+  /** The session that queued it. */
+  | { name: "Started from"; from: CycleStartedFrom }
   | { name: "Brief" | "Promised by"; brief: CycleBriefFile }
   | { name: "From"; sketches: readonly CycleReadSketch[] }
   | { name: "Group" | "Gate"; text: string }
@@ -58,12 +69,12 @@ export type CycleSketchRow =
   | { name: "Entries"; entries: readonly CycleEntryLink[] }
   | { name: "Source"; sources: readonly CycleReadSource[] };
 
-const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
+export const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
   key: entryKey(entry.n),
   text: `${entry.n} · ${entry.title}`,
 });
 
-const fileOf = (path: string | undefined, name: string): CycleBriefFile => (path !== undefined ? { path } : { name });
+export const fileOf = (path: string | undefined, name: string): CycleBriefFile => (path !== undefined ? { path } : { name });
 
 /** The rows an opened entry draws, in order. */
 export function cycleEntryRows(
@@ -71,6 +82,8 @@ export function cycleEntryRows(
   entry: CycleReadEntry,
 ): CycleEntryRow[] {
   const rows: CycleEntryRow[] = [{ name: "Cycle" }];
+  const elsewhere = cycleEntryElsewhere(entry);
+  if (elsewhere !== undefined) rows.push({ name: "Project", text: cycleProjectName(elsewhere), dir: elsewhere });
   if (entry.arc !== undefined || entry.session !== undefined) {
     rows.push({
       name: "Arc",
@@ -80,6 +93,8 @@ export function cycleEntryRows(
       root: entry.arcProject ?? read.projectDir,
     });
   }
+  if (entry.state === "joined" && entry.workedBy !== undefined) rows.push({ name: "Session", sessions: entry.workedBy });
+  if (entry.startedFrom !== undefined) rows.push({ name: "Started from", from: entry.startedFrom });
   if (entry.stub !== undefined) {
     rows.push({ name: "Promised by", brief: fileOf(entry.stub.briefPath, entry.stub.brief) });
   } else if (entry.kind === undefined) {
@@ -114,6 +129,12 @@ export function cycleSketchRows(
   if (entries.length > 0 || sketch.dropped !== true) rows.push({ name: "Entries", entries: entries.map(linkTo) });
   if (sketch.sources !== undefined && sketch.sources.length > 0) rows.push({ name: "Source", sources: sketch.sources });
   return rows;
+}
+
+/** What an opened arc's folded steps say: how many are behind it, of how many. A step withdrawn is behind it too. */
+export function cycleStepsWords(steps: readonly Pick<ArcStep, "status">[]): string {
+  const closed = steps.filter((step) => step.status === "done" || step.status === "withdrawn").length;
+  return `Steps · ${closed} of ${steps.length} done`;
 }
 
 /** How an opened entry stands, on the line under its title. */

@@ -16,7 +16,7 @@ There are six, and four of them share one kernel.
 | The turn engine | `tugcast/src/turn_engine.rs` | the turn count, the one authority for it ([turn-metric.md](turn-metric.md)) |
 | The scan | `tugcast/src/external_sessions.rs` | the picker's row: the session, its count, its last prompt, its title and its times |
 | The semantic reader | `tugcast/src/semantic/transcript.rs` | passages for the index, each in the turn that holds it |
-| The numbered transcript | `tugcore/src/session_transcript.rs` | numbered turns of prose for `tugtool session show`, the Operator, the keeper and the sketch |
+| The numbered transcript | `tugcore/src/session_transcript.rs` | numbered turns of prose for `tugtool session show`, the Operator, the keeper and the sketch; and, in `session_transcript/conversation.rs`, the same turns as a conversation, with pictures named and tool calls counted |
 | The anchor | `tugcast/src/session_ledger.rs` | the assistant `message.id` a note is seated against |
 | Replay | `tugcode/src/replay.ts` | the frames the Session card paints |
 
@@ -33,7 +33,7 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 | Field | Read by | For |
 |---|---|---|
 | `type` | all | `user`, `assistant`, `system` and `attachment` are read; `ai-title` gives the scan its title; six bookkeeping types are skipped by replay |
-| `uuid` | walk, semantic, replay | the record's identity on the chain; a user record's `uuid` is the turn's submission id |
+| `uuid` | walk, semantic, numbered, replay | the record's identity on the chain; a user record's `uuid` is the turn's submission id |
 | `parentUuid` | walk, replay | the chain, so a rewound or abandoned branch is dropped |
 | `timestamp` | scan, semantic, numbered, anchor, replay | when it was said; the scan's first timestamp is the session's start, and the anchor seats a past moment by it |
 | `sessionId` | scan | which session the record belongs to |
@@ -41,7 +41,7 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 | `isSidechain` | walk, semantic, numbered, anchor, replay | a subagent's record, which no reader counts or shows |
 | `isMeta` | engine, scan, numbered, anchor, replay | a record Claude wrote for itself, never a turn |
 | `isCompactSummary` | walk, engine, scan, numbered | a compaction's summary, never a turn |
-| `permissionMode` | engine, scan | present on a submission the user typed; its presence alone tells a typed `[Request interrupted by user]` from Claude's marker |
+| `permissionMode` | engine, scan, numbered | present on a submission the user typed; its presence alone tells a typed `[Request interrupted by user]` from Claude's marker |
 | `promptId`, `agentId` | replay | which prompt and which background agent a record belongs to |
 | `aiTitle` | scan | the session's title, on an `ai-title` record |
 
@@ -52,7 +52,7 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 | `message.role` | replay | the speaker |
 | `message.content` | all but the anchor | a string, or a list of blocks (below) |
 | `message.id` | engine, anchor, replay | the reply's id: the turn's `msg_id` in replay, the anchor a note is seated against |
-| `message.model` | replay | the model, carried to the card as `system_metadata` |
+| `message.model` | numbered, replay | the model, carried to the card as `system_metadata`; `<synthetic>` marks text Claude Code wrote in a reply's place |
 | `message.stop_reason` | engine, replay | whether the reply ended its turn |
 | `message.usage` | replay | `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`: the turn's cost |
 
@@ -62,9 +62,9 @@ Every field below is one some reader takes. A field no reader takes is ignored, 
 |---|---|---|
 | `text` | `text` | all |
 | `thinking` | `thinking` | replay |
-| `tool_use` | `id`, `name`, `input` | semantic (its label), numbered (as `→ Name(arg)`), replay |
-| `tool_result` | `tool_use_id`, `content` (a string or `text` parts), `is_error` | semantic, replay |
-| `image` | its source | scan (a submission with an image is never an interrupt marker), replay |
+| `tool_use` | `id`, `name`, `input` | semantic (its label), numbered (as `→ Name(arg)`, or counted by `id`), replay |
+| `tool_result` | `tool_use_id`, `content` (a string, or `text` and `image` parts), `is_error` | semantic, numbered (its images), replay |
+| `image` | its source | scan (a submission with an image is never an interrupt marker), numbered, replay |
 
 A user record's `toolUseResult`, beside its `tool_result` block, becomes replay's `tool_use_structured` frame. The Codex engine writes one for a question alone: the questions, and the `answers` or the `response` the user gave. One closed with nobody answering it has empty `answers` and `interrupted: true`. A question its turn did not wait on may be answered after that turn is closed, so its result can stand between turns or inside a later one; a reader pairs it with its call by id.
 

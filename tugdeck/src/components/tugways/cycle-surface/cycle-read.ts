@@ -79,6 +79,19 @@ import { documentArcTrackModel } from "@/lib/document-arc-entry";
 export type CycleReadWhere = "here" | "elsewhere" | "unbound";
 
 /** One entry of a cycle, as its row, its tile and the footer read it. */
+/** A session that worked a landed arc, and when it first did. */
+export interface CycleWorkedBy {
+  session: string;
+  callsign?: string;
+  at: string;
+}
+
+/** The session that queued an entry, and the turn it said so in. */
+export interface CycleStartedFrom {
+  session: string;
+  turn?: number;
+}
+
 export interface CycleReadEntry {
   n: number;
   /** The key its tile and its row share: `entryKey(n)`. */
@@ -99,8 +112,11 @@ export interface CycleReadEntry {
   joinedAs?: string;
   /** The name the entry was queued under, or its arc's: what an arc command names. */
   name?: string;
-  /** Its brief's path, relative to the project. */
+  /** Its brief's path, relative to the entry's project. */
   brief: string;
+  /** The project its brief is in and its arc runs in, when it is not the
+   *  cycle's own: where Start opens it. */
+  project?: string;
   /** Its brief's absolute path, present only while the file is on disk: what a file link opens. */
   briefPath?: string;
   /** What an entry that is no arc is; absent on an arc's entry and on a stub. */
@@ -128,6 +144,10 @@ export interface CycleReadEntry {
   session?: string;
   /** That session's callsign, when the ledger has named it. */
   callsign?: string;
+  /** The sessions that worked its landed arc, one per line. Never a live one: that is `session`. */
+  workedBy?: readonly CycleWorkedBy[];
+  /** The session that queued it, when one stated it and may be named. */
+  startedFrom?: CycleStartedFrom;
   note?: string;
   /** True for work that landed in the run without any list having named it. */
   unlisted?: boolean;
@@ -144,6 +164,21 @@ export interface CycleReadEntry {
   /** A running entry's steps, from its arc row. Empty without a ledger. */
   steps: readonly ArcStep[];
 }
+
+/** A checkout's display name: the last part of its path. */
+export function cycleProjectName(dir: string): string {
+  return dir.split("/").filter((part) => part.length > 0).pop() ?? dir;
+}
+
+/**
+ * The project an entry's work is in, when that is not the cycle's own: the
+ * one its arc is in once an arc carries it, else its brief's. Undefined for
+ * the cycle's own, which every surface leaves unsaid, and so for an arc that
+ * runs there on a brief from another project.
+ */
+export const cycleEntryElsewhere = (
+  entry: Pick<CycleReadEntry, "arc" | "project" | "arcProject">,
+): string | undefined => (entry.arc !== undefined ? entry.arcProject : entry.project);
 
 /** What a brief promised for a stub. */
 export interface CycleReadStub {
@@ -189,6 +224,8 @@ export type CycleReadStanding = "follows" | "proposed" | "own";
 
 /** One sketch of a cycle, as its row and its seal read it. */
 export interface CycleReadSketch {
+  /** Its record's id; absent on a letter the cycle holds no sketch for. */
+  id?: string;
   letter: string;
   /** The key its seal and its row share: `sketchKey(letter)`. */
   key: string;
@@ -501,6 +538,12 @@ const KIND_WORD: Partial<Record<CycleEntryKind, string>> = { spike: "Spike · ",
 /** The words before the name of an entry that is no arc, for a reader who cannot see its shape; empty for an arc. */
 export const cycleKindLead = (kind: CycleEntryKind | undefined): string => (kind !== undefined ? (KIND_WORD[kind] ?? "") : "");
 
+/** " · in webbo", for an entry whose work is in another project; empty for the cycle's own. */
+function elsewhereWords(entry: CycleReadEntry): string {
+  const dir = cycleEntryElsewhere(entry);
+  return dir !== undefined ? ` · in ${cycleProjectName(dir)}` : "";
+}
+
 /** What an entry is called on a tile: its own name when it has one, then its brief's title. */
 function calledOf(entry: CycleReadEntry): string {
   return entry.label !== undefined ? `${entry.label} · ${entry.title}` : entry.title;
@@ -541,6 +584,7 @@ function readEntry(
     ...(entry.joined_as !== undefined ? { joinedAs: entry.joined_as } : {}),
     ...(name !== undefined ? { name } : {}),
     brief: entry.brief,
+    ...(entry.project !== undefined && entry.project !== "" ? { project: entry.project } : {}),
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
     ...(entry.kind === "spike" || entry.kind === "checklist" ? { kind: entry.kind } : {}),
     ...(entry.spike !== undefined ? { spike: entry.spike } : {}),
@@ -555,6 +599,17 @@ function readEntry(
     where,
     ...(entry.bound_session !== undefined ? { session: entry.bound_session } : {}),
     ...(entry.bound_callsign !== undefined ? { callsign: entry.bound_callsign } : {}),
+    ...(entry.state === "joined" && entry.worked_by !== undefined && entry.worked_by.length > 0
+      ? { workedBy: entry.worked_by.map(({ session_id, ...rest }) => ({ session: session_id, ...rest })) }
+      : {}),
+    ...(entry.stated_by !== undefined
+      ? {
+          startedFrom: {
+            session: entry.stated_by.session,
+            ...(entry.stated_by.turn !== undefined ? { turn: entry.stated_by.turn } : {}),
+          },
+        }
+      : {}),
     ...(entry.note !== undefined ? { note: entry.note } : {}),
     ...(entry.listed === false ? { unlisted: true } : {}),
     sentence: sentenceOf(entry, where, openWaits),
@@ -595,6 +650,7 @@ function readSketch(
   return {
     letter,
     key: sketchKey(letter),
+    ...(wire !== undefined ? { id: wire.id } : {}),
     want: wire?.want ?? "",
     text: wire?.text ?? "",
     entries: entries.filter((e) => (e.from ?? []).includes(letter)).map((e) => e.n),
@@ -689,7 +745,7 @@ export function cycleFinishedWords(read: Pick<CycleRead, "entries" | "checked" |
 }
 
 /** "2", "2 and 3", "2, 3 and 4". */
-const listed = (names: readonly (number | string)[]): string =>
+export const listed = (names: readonly (number | string)[]): string =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** The confirm's line: "Drop entry 2 and sketch B". */
@@ -771,9 +827,11 @@ function readKeeper(
   }
   const stale = cycle.stale;
   if (stale !== undefined) {
+    // The note names a brief in another project by its absolute path.
     const briefs = new Set(stale.briefs);
+    const named = (e: CycleReadEntry): string => (e.project !== undefined ? `${e.project}/${e.brief}` : e.brief);
     const ahead = entries
-      .filter((e) => e.state !== "joined" && e.state !== "dropped" && briefs.has(e.brief))
+      .filter((e) => e.state !== "joined" && e.state !== "dropped" && briefs.has(named(e)))
       .map((e) => e.n);
     if (ahead.length > 0) keeper.stale = { landed: stale.landed, ahead };
   }
@@ -893,7 +951,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       waits: work.waits.get(e.n)!,
       from: e.from,
       state: cycleTileState(e.state),
-      label: `${cycleKindLead(e.kind)}${calledOf(e)} · ${e.sentence}`,
+      label: `${cycleKindLead(e.kind)}${calledOf(e)}${elsewhereWords(e)} · ${e.sentence}`,
       title: calledOf(e),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),
       ...(e.callsign !== undefined ? { session: e.callsign } : {}),

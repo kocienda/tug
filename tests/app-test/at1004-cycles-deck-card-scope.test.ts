@@ -13,9 +13,16 @@
  *   4. When that cycle closes it stays on the card, marked closed.
  *   5. All Open brings the other cycle back beside it, and Remove Closed takes
  *      the closed one out.
+ *   6. All along, the title bar's three lines say what the card is on: the
+ *      choice and the names with several, and with one its emblem, project and
+ *      name, what its sketch wants, and how it stands. The three share one
+ *      edge, beside the disc.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
  * @covers tugdeck/src/components/arcs/cycles-card.css
+ * @covers tugdeck/src/components/arcs/cycles-card-header.ts
+ * @covers tugdeck/src/components/chrome/card-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail-emblem.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-scope.ts
  * @covers tugdeck/src/lib/cycles-scope.ts
  * @covers tugdeck/src/components/arcs/cycles-card-registration.tsx
@@ -30,7 +37,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
@@ -163,6 +170,38 @@ const READ = `(() => {
   };
 })()`;
 
+interface Header {
+  title: string;
+  want: string;
+  detail: string;
+  /** The cycle's disc leads the title, and holds an emblem. */
+  disc: boolean;
+  /** How far the lower lines start from the title's edge. */
+  offEdge: number;
+  /** How far the disc's middle is from the title's. */
+  offLine: number;
+}
+
+/** Wait for the title bar's lead line to read `title`, and read all three. */
+async function header(card: BodyApp, title: string): Promise<Header> {
+  const line = (part: string): string => `document.querySelector('[data-testid="card-masthead-${part}"]')`;
+  await card.waitForCondition<boolean>(`${line("title")}?.textContent === ${JSON.stringify(title)}`, { timeoutMs: 5000 });
+  return card.evalJS<Header>(`(() => {
+    const title = ${line("title")}, want = ${line("description")}, detail = ${line("detail")};
+    const disc = document.querySelector('[data-slot="card-masthead"] [data-slot="cycle-rail-emblem"]');
+    const box = (el) => el.getBoundingClientRect();
+    const mid = (el) => box(el).top + box(el).height / 2;
+    return {
+      title: title.textContent,
+      want: want?.textContent ?? "",
+      detail: detail?.textContent ?? "",
+      disc: disc !== null && disc.querySelector("svg") !== null,
+      offEdge: Math.max(...[want, detail].filter(Boolean).map((el) => Math.abs(box(el).left - box(title).left))),
+      offLine: disc === null ? 0 : Math.abs(mid(disc) - mid(title)),
+    };
+  })()`);
+}
+
 async function until(card: BodyApp, condition: string): Promise<Reading> {
   await card.waitForCondition<boolean>(`(() => { const r = ${READ}; return ${condition}; })()`, { timeoutMs: 15_000 });
   return card.evalJS<Reading>(READ);
@@ -224,6 +263,11 @@ describe.skipIf(!SHOULD_RUN)("AT1004: a full-size Cycles & Arcs card keeps the c
               ["A cycle of one.", "Other brief", "the docs pass", "the last pass", "the motion pass", "the pass after it"].sort(),
             );
             expect(other?.shelved, "a stub stands where the card shows it").toBe(true);
+            const several = await header(card, "All Open Cycles");
+            note("at1004 header, all open", JSON.stringify(several));
+            expect(several.want.split(", ").sort()).toEqual(["at1004-chosen", "at1004-other"]);
+            expect(several.detail).toStartWith("0/3 landed · 4 stubs. Arc 1 of at1004-");
+            expect(several.disc, "the card's own glyph leads").toBe(false);
 
             await choose(card, "at1004-chosen");
             const one = await until(card, `r.cycles.length === 1`);
@@ -231,6 +275,11 @@ describe.skipIf(!SHOULD_RUN)("AT1004: a full-size Cycles & Arcs card keeps the c
             expect(one.choice).toBe("at1004-chosen");
             expect(one.cycles[0]?.words.slice().sort()).toEqual(["A cycle of two.", "First brief", "Second brief"]);
             expect(one.cycles[0]?.past, "a titled map fits the card").toBe(0);
+            const single = await header(card, `${basename(scratch?.repo ?? "")}: at1004-chosen`);
+            note("at1004 header, one", JSON.stringify(single));
+            expect(single).toMatchObject({ want: "A cycle of two.", detail: "0/2 landed. Arc 1 is ready to start", disc: true });
+            expect(single.offEdge, "the three lines share an edge").toBeLessThanOrEqual(1);
+            expect(single.offLine, "the disc is on the title's line").toBeLessThanOrEqual(2);
 
             await card.nativeClickAtElement(`${TILE} [data-segment-value="discs"]`);
             const discs = await until(card, `r.tile === "Discs" && r.cycles[0].words.length === 0`);
@@ -259,6 +308,9 @@ describe.skipIf(!SHOULD_RUN)("AT1004: a full-size Cycles & Arcs card keeps the c
             note("at1004 closed", JSON.stringify(closed));
             expect(closed.cycles[0], "it stays, whole, and says it closed").toMatchObject({ id: chosenId, tiles: 2 });
             expect(closed.cycles[0]?.note).toStartWith("Closed ");
+            const record = await header(card, `${basename(scratch?.repo ?? "")}: at1004-chosen`);
+            expect(record.want, "a closed one still says what it was for").toBe("A cycle of two.");
+            expect(record.detail).toContain(". Closed ");
 
             await choose(card, "All Open");
             const both = await until(card, `r.cycles.length === 2`);

@@ -260,6 +260,112 @@ fn record_writes_the_id_line_and_show_reads_the_record_back() {
 }
 
 #[test]
+fn a_refused_record_leaves_the_brief_and_its_store_alone() {
+    let (_repo, _state, root, state) = checkout();
+    fs::create_dir_all(root.join("briefs")).unwrap();
+    fs::write(root.join("briefs/new.md"), "# New\n").unwrap();
+    let refusals: [&[&str]; 3] = [
+        &["--sketch", "00ff00ff", "--name", "C"],
+        &["--propose", "It stands apart."],
+        &["--wait", "brief:00ff00ff"],
+    ];
+    for flags in refusals {
+        let args = [&["brief", "record", "briefs/new.md"], flags].concat();
+        let out = in_checkout(&state, &root, &args);
+        assert_eq!(out.status.code(), Some(3), "{flags:?}: {out:?}");
+        assert_eq!(
+            fs::read_to_string(root.join("briefs/new.md")).unwrap(),
+            "# New\n",
+            "{flags:?}"
+        );
+        let listed = in_checkout(&state, &root, &["brief", "list"]);
+        assert!(!stdout_of(&listed).contains("new.md"), "{listed:?}");
+    }
+}
+
+#[test]
+fn a_brief_in_another_project_goes_on_this_projects_cycle() {
+    let (_repo, _state, root, state) = checkout();
+    let (_other_repo, _other_state, other, _) = checkout();
+    for (dir, name) in [(&root, "mine"), (&other, "theirs"), (&other, "bare")] {
+        fs::create_dir_all(dir.join("briefs")).unwrap();
+        fs::write(dir.join(format!("briefs/{name}.md")), format!("# {name}\n")).unwrap();
+    }
+    let run = |dir: &Path, args: &[&str]| {
+        let out = in_checkout(&state, dir, args);
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        stdout_of(&out)
+    };
+    let drawn = root.join(".tug/arcs/drawn");
+    fs::create_dir_all(&drawn).unwrap();
+    fs::write(drawn.join("sketch.md"), "# Both\n\nWork in both.\n").unwrap();
+    let sketch = run(&root, &["sketch", "record", "drawn"]);
+    let sketch = sketch.split_whitespace().nth(1).unwrap();
+    let at = |name: &str| {
+        other
+            .join(format!("briefs/{name}.md"))
+            .display()
+            .to_string()
+    };
+
+    let theirs = run(
+        &root,
+        &[
+            "brief",
+            "record",
+            &at("theirs"),
+            "--sketch",
+            sketch,
+            "--name",
+            "Both",
+        ],
+    );
+    run(
+        &root,
+        &[
+            "brief",
+            "record",
+            "briefs/mine.md",
+            "--sketch",
+            sketch,
+            "--wait",
+            "1",
+        ],
+    );
+    // One put on no cycle is recorded in its own project too.
+    let bare = run(&root, &["brief", "record", &at("bare")]);
+
+    let here = run(&root, &["brief", "list"]);
+    let there = run(&other, &["brief", "list"]);
+    assert!(!here.contains(&theirs) && !here.contains(&bare), "{here}");
+    assert!(there.contains(&theirs) && there.contains(&bare), "{there}");
+    let text = fs::read_to_string(at("theirs")).unwrap();
+    assert!(
+        text.starts_with(&format!("<!-- tug-brief: {theirs} -->")),
+        "{text}"
+    );
+
+    let cycles: serde_json::Value =
+        serde_json::from_str(&run(&root, &["--json", "cycle", "list"])).unwrap();
+    let cycle = cycles.to_string();
+    let id = cycle.split("\"id\":\"").nth(1).unwrap()[..8].to_string();
+    let shown = run(&root, &["cycle", "show", &id]);
+    let line = format!("briefs/theirs.md  in {}", other.display());
+    assert!(shown.contains(&line), "{shown}");
+    assert!(shown.contains("briefs/mine.md  waits 1"), "{shown}");
+    run(
+        &root,
+        &["cycle", "queue", "theirs-arc", "--brief", &at("theirs")],
+    );
+    let placed = run(&other, &["brief", "show", &theirs]);
+    let line = format!("entry     {id}  1  in {}", root.display());
+    assert!(placed.contains(&line), "{placed}");
+
+    let gone = in_checkout(&state, &root, &["brief", "record", &at("gone")]);
+    assert_eq!(gone.status.code(), Some(3), "{gone:?}");
+}
+
+#[test]
 fn merge_folds_a_worktree_record_into_its_twin_and_show_follows_the_stray() {
     let (_repo, _state, root, state) = checkout();
     fs::create_dir_all(root.join("briefs")).unwrap();

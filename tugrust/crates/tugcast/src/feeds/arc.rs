@@ -1123,6 +1123,7 @@ mod tests {
             notes: Vec::new(),
             limit: None,
             asked_choices: Vec::new(),
+            question: None,
             asked: Default::default(),
             answer: None,
             stopped: None,

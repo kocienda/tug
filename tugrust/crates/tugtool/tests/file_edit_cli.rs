@@ -340,6 +340,35 @@ fn a_resolve_failure_exits_three_reporting_every_stale_address_and_writing_nothi
 }
 
 #[test]
+fn create_names_its_own_path_and_makes_the_directories_above_it() {
+    let (_dir, root) = init_repo();
+    let program = "create deep/er/made.txt <<\nfresh\n>>\nfile a.txt\n  delete 1\n";
+
+    let out = edit(&root, &["--preview"], program);
+    assert_eq!(code(&out), 0);
+    assert!(!root.join("deep").exists(), "a preview makes no directory");
+
+    let out = edit(&root, &[], program);
+    assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stderr));
+    let ops = receipt_ops(&out);
+    assert_eq!(ops[0]["op"], "created");
+    assert!(
+        ops[0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("deep/er/made.txt")
+    );
+    assert_eq!(ops[1]["op"], "modified");
+    assert_eq!(
+        std::fs::read_to_string(root.join("deep/er/made.txt")).unwrap(),
+        "fresh\n"
+    );
+
+    let out = edit(&root, &[], program);
+    assert_eq!(code(&out), 3, "create never overwrites");
+}
+
+#[test]
 fn a_write_that_fails_partway_exits_four_naming_what_it_did_write() {
     let (_dir, root) = init_repo();
     let locked = root.join("locked");

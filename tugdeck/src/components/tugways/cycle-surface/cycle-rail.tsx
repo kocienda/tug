@@ -104,6 +104,7 @@ import {
   cycleDropAllWords,
   cycleFinishedWords,
   cycleMayShelve,
+  cycleProjectName,
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
@@ -116,8 +117,7 @@ import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/tug-p
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { CycleNameAtom, cycleAtomCount } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
-import { emblemById, emblemTint } from "@/lib/emblems";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { openEmblemPicker } from "@/lib/emblem-picker-store";
 
@@ -266,7 +266,6 @@ export function CycleRailBody({
       {
         key,
         closing: !opened.includes(key),
-        head: null,
         body: <CycleArcOpening entry={entry} read={read} />,
         onClosed: () => {
           if (!openRef.current.includes(key)) setHeld((was) => was.filter((one) => one !== key));
@@ -373,7 +372,6 @@ export function CycleRailBody({
             onPress={pressOnMap}
             onClear={pressGround}
             open={openOnMap}
-            opening="under"
             wellRef={wellRef}
             // The tiles are the door to an arc with no line, so they are stops
             // in the cycle's own walk, ahead of the lines.
@@ -453,42 +451,6 @@ export function CycleRailOptions({
   );
 }
 
-/** A checkout's display name: the last part of its path. */
-export function cycleProjectName(dir: string): string {
-  return dir.split("/").filter((part) => part.length > 0).pop() ?? dir;
-}
-
-/**
- * A cycle's emblem disc, which leads its header: the emblem alone in a ring.
- * It is the one place on the card a cycle's emblem is drawn whole: the map's
- * tiles carry their numbers alone. A right-click on it offers the emblem's
- * menu, as a right-click on a tile does. The Shelved section's rows lead with
- * it too.
- */
-export function CycleRailEmblem({
-  read,
-}: {
-  read: Pick<CycleRead, "id" | "emblem" | "tint" | "landedText">;
-}): React.ReactElement {
-  const emblemMenu = useCycleEmblemMenu(read.id);
-  const Icon = read.emblem !== undefined ? emblemById(read.emblem)?.icon : undefined;
-  return (
-    <span
-      className="cycle-rail-emblem"
-      data-slot="cycle-rail-emblem"
-      data-tint={emblemTint(read.tint ?? null) ?? undefined}
-      title={read.landedText}
-      onContextMenu={emblemMenu.onContextMenu}
-    >
-      {Icon !== undefined ? (
-        <span className="cycle-rail-emblem-glyph" aria-hidden="true">
-          <Icon size="1em" strokeWidth={2} />
-        </span>
-      ) : null}
-      {emblemMenu.menu}
-    </span>
-  );
-}
 
 /**
  * A cycle's two lines beside its disc: the eyebrow, its project and its

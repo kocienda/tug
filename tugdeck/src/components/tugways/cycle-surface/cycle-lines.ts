@@ -17,10 +17,12 @@
  */
 
 import type { CycleMapDot, CycleMapShelf } from "@/components/tugways/cycle-surface/cycle-map";
-import { CYCLE_BRIEFING, cycleReadyWords } from "@/components/tugways/cycle-surface/cycle-read";
+import { CYCLE_BRIEFING, cycleEntryElsewhere, cycleProjectName, cycleReadyWords } from "@/components/tugways/cycle-surface/cycle-read";
 import type {
   CycleRead,
   CycleReadEntry,
+  CycleStartedFrom,
+  CycleWorkedBy,
   CycleReadKeeper,
   CycleReadShelf,
   CycleReadSketch,
@@ -28,7 +30,15 @@ import type {
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-surface/cycle-waits-runs";
 import type { ArcRecord } from "@/lib/arc-read-store";
-import { BRIEF_COMMAND, briefCommandArgs, briefCommandText, briefPromptArgs } from "@/lib/arc-statement";
+import {
+  ARC_COMMAND,
+  arcCommandArgs,
+  BRIEF_COMMAND,
+  briefCommandArgs,
+  briefCommandText,
+  briefPromptArgs,
+  entryStatedArc,
+} from "@/lib/arc-statement";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
 import { stubCountWords } from "@/lib/cycle-count-words";
 
@@ -515,7 +525,7 @@ export const cycleReadingMaxBlock = (within: number): number => Math.max(0, Math
  * has not answered. `steps` is how many steps the arc has to show.
  */
 export function cycleArcStandsWords(
-  entry: Pick<CycleReadEntry, "state" | "openWaits" | "arc" | "name" | "note">,
+  entry: Pick<CycleReadEntry, "state" | "openWaits" | "arc" | "name" | "note" | "project" | "arcProject">,
   steps: number,
   record: Pick<ArcRecord, "status" | "documents"> | undefined,
 ): string | null {
@@ -523,8 +533,11 @@ export function cycleArcStandsWords(
   switch (entry.state) {
     case "running":
       return "Devising its plan. Its steps appear once the plan is written.";
-    case "ready":
-      return "Ready to start: everything it waits on has landed.";
+    case "ready": {
+      const project = cycleEntryElsewhere(entry);
+      const where = project !== undefined ? ` in ${cycleProjectName(project)}` : "";
+      return `Ready to start${where}: everything it waits on has landed.`;
+    }
     case "waiting":
       if (entry.openWaits.length > 0) return `Waits on ${entry.openWaits.join(", ")}.`;
       return entry.note !== undefined ? `Not ready: ${entry.note}.` : "Not ready.";
@@ -551,21 +564,27 @@ export function cycleArcStandsWords(
 /**
  * The atoms at the leading edge of an opened arc's foot: the arc that carries
  * the entry, the session running it, and its brief. The brief is a file to
- * open while it is on disk, and a name when it is not.
+ * open while it is on disk, and a name when it is not. A landed arc has no
+ * session running it: `workedBy` names the ones that did the work, and
+ * `startedFrom` the one that queued it.
  */
 export interface CycleArcFootAtoms {
   arc?: string;
   session?: string;
+  workedBy?: readonly CycleWorkedBy[];
+  startedFrom?: CycleStartedFrom;
   brief: { path: string } | { name: string };
 }
 
 export function cycleArcFootAtoms(
-  entry: Pick<CycleReadEntry, "state" | "arc" | "session" | "brief" | "briefPath">,
+  entry: Pick<CycleReadEntry, "state" | "arc" | "session" | "workedBy" | "startedFrom" | "brief" | "briefPath">,
 ): CycleArcFootAtoms {
   const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
   return {
     ...(carried ? { arc: entry.arc } : {}),
     ...(entry.state === "running" && entry.session !== undefined ? { session: entry.session } : {}),
+    ...(entry.state === "joined" && entry.workedBy !== undefined ? { workedBy: entry.workedBy } : {}),
+    ...(entry.startedFrom !== undefined ? { startedFrom: entry.startedFrom } : {}),
     brief: entry.briefPath !== undefined ? { path: entry.briefPath } : { name: entry.brief },
   };
 }
@@ -600,6 +619,39 @@ export function cycleArcStubRows(
   if (entry.group !== undefined && entry.group !== "") rows.push({ name: "Group", text: entry.group });
   if (entry.waits.length > 0) rows.push({ name: "after", text: entry.waits.join(", ") });
   return rows;
+}
+
+/**
+ * The command that starts an entry, and the project it runs in: the entry's
+ * own, else the cycle's. The brief is named by its path in that project, so
+ * the command opens the arc there and nowhere else. No project is named for a
+ * cycle whose checkout is not known.
+ */
+export function cycleStartCommand(
+  read: Pick<CycleRead, "projectDir">,
+  entry: Pick<CycleReadEntry, "name" | "brief" | "project">,
+): { name: string; args: string; projectDir?: string } {
+  const projectDir = entry.project ?? read.projectDir;
+  return {
+    name: ARC_COMMAND,
+    args: arcCommandArgs(entryStatedArc(entry)),
+    ...(projectDir !== "" ? { projectDir } : {}),
+  };
+}
+
+/**
+ * Whether a session in the project `dir` can take an entry's Start in its own
+ * prompt. It can for an entry of its own project, and for one of the cycle's
+ * unless the cycle says `dir` is another: a session running an entry
+ * elsewhere shows the cycle too, and the command would not resolve there.
+ */
+export function cycleStartsIn(
+  read: Pick<CycleRead, "entries">,
+  entry: Pick<CycleReadEntry, "project">,
+  dir: string | undefined,
+): boolean {
+  if (entry.project !== undefined) return entry.project === dir;
+  return !read.entries.some((e) => dir !== undefined && (e.project === dir || e.arcProject === dir));
 }
 
 /**

@@ -144,7 +144,7 @@ function layBand(
 ): SpreadBand {
   const sealed = sealCycleMap(band.sources, band.sketches, follows, band.carried);
   // Laid out with no room to spare, so every fan is one column of tiles.
-  const base = layoutCycleMap(sealed.entries, { room: { width: 0, opens: false }, size: "compact" });
+  const base = layoutCycleMap(sealed.entries, { room: { width: 0 }, size: "compact" });
   const blockOf = new Map(base.blocks.flatMap((b) => b.members.map((n) => [n, b] as const)));
   const items = new Map<number, Item>();
   for (const node of base.nodes) {
@@ -420,7 +420,7 @@ export function spreadMap(
   pass: WirePass,
 ): SpreadBand[] {
   const follows = cycleMapFollows(sketches);
-  const room = cycleMapRoom(width, "compact", false);
+  const room = cycleMapRoom(width, "compact");
   return cycleMapBands(sources, sketches.map((s) => s.letter), follows, room, "compact").map((band) =>
     (rule === "branches" ? layBranches : layBand)(band, follows, width, open, pass),
   );

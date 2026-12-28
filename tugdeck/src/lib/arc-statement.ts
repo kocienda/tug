@@ -31,7 +31,7 @@ import type { CycleEntryWire, CycleWire, ProjectChangeset } from "@/lib/changese
 /** One arc a statement names. */
 export interface StatedArc {
   name: string;
-  /** The brief's path, relative to the project root. */
+  /** The brief's path, relative to the project root, or absolute for a brief in another project. */
   brief: string;
   label?: string;
   /** Absent: waits on the arc before it. Empty: waits on nothing. */
@@ -176,8 +176,13 @@ export function normalBrief(brief: string): string {
   return path;
 }
 
-function outsideCheckout(brief: string): boolean {
-  return brief.startsWith("/") || brief.split("/").includes("..");
+/**
+ * Whether a brief path climbs through a `..` part, so the file it names
+ * depends on where it is read from. A brief in another project is named by
+ * its absolute path instead.
+ */
+function climbs(brief: string): boolean {
+  return brief.split("/").includes("..");
 }
 
 /**
@@ -193,7 +198,8 @@ export function namesARecord(name: string): boolean {
 /**
  * What a statement keeps of its arcs: the twin of the core's `statement::vet`,
  * the one rule its check and its reader also run. Each brief is normalized and
- * one empty or outside the checkout is left out; an `after` naming no arc of
+ * one empty or climbing through `..` is left out, an absolute path kept for
+ * the disk check to answer for; an `after` naming no arc of
  * the statement is kept and warned of, unless it names a record outside the
  * cycle (`brief:`, `sketch:`, `entry:` or `<cycle>/<n>`), which the disk
  * check answers for; two arcs naming one brief, and waits that loop among
@@ -236,8 +242,10 @@ function keepBriefs(arcs: StatedArc[]): { indexed: Array<[number, StatedArc]>; w
       warnings.push(`arcs[${i}].brief: empty, left out`);
       return;
     }
-    if (outsideCheckout(brief)) {
-      warnings.push(`arcs[${i}].brief: ${brief} is outside the checkout, left out`);
+    if (climbs(brief)) {
+      warnings.push(
+        `arcs[${i}].brief: ${brief} climbs through \`..\`, left out: name a brief in another project by its absolute path`,
+      );
       return;
     }
     indexed.push([i, { ...arc, brief }]);
@@ -451,17 +459,30 @@ function holderName(entry: CycleEntryWire): string | null {
 }
 
 /**
+ * Whether `brief`, normalized as a statement gives it, is `entry`'s: its
+ * absolute path, or the relative one of a brief in the cycle's own project.
+ * Two projects may each have a brief at the same relative path, so an entry
+ * in another is never matched by one.
+ */
+function isBriefOf(entry: CycleEntryWire, brief: string): boolean {
+  if (!brief.startsWith("/")) return entry.project === undefined && normalBrief(entry.brief) === brief;
+  if (entry.brief_path === brief) return true;
+  return entry.project !== undefined && `${entry.project}/${normalBrief(entry.brief)}` === brief;
+}
+
+/**
  * The entry holding `arc`'s brief against it: the twin of the core's
  * `brief_holder`, over wire entries. The first entry, across `cycles` in
  * order, on the same brief, not dropped, with a holder name, and not the
  * arc's own queued entry (`ready` or `waiting`, queued under its name or
- * listed as it). The core compares brief ids; the wire is compared by path.
+ * listed as it). The core compares brief ids; the wire is compared by path
+ * ({@link isBriefOf}).
  */
 export function briefHolder(arc: Pick<StatedArc, "name" | "brief">, cycles: readonly CycleWire[]): CycleEntryWire | null {
   const brief = normalBrief(arc.brief);
   for (const cycle of cycles) {
     for (const entry of cycle.entries) {
-      if (normalBrief(entry.brief) !== brief || entry.state === "dropped") continue;
+      if (!isBriefOf(entry, brief) || entry.state === "dropped") continue;
       if (holderName(entry) === null) continue;
       const queued = entry.state === "ready" || entry.state === "waiting";
       if (queued && (entry.name === arc.name || entry.listed_as === arc.name)) continue;

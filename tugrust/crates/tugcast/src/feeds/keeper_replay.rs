@@ -479,6 +479,7 @@ fn act(
                     cycle: None,
                     name: name.as_deref(),
                     waits: Vec::new(),
+                    waits_on: Vec::new(),
                     note: None,
                     entry: None,
                     by: &by,

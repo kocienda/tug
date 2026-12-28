@@ -24,7 +24,7 @@ import {
 /** A plane with a width to stand in, so what could stand abreast has to stand in rows. */
 const planeOf = (waits: readonly (readonly number[])[], width: number): CycleMapGeometry => {
   const entries: CycleMapEntry[] = waits.map((on, i) => ({ n: i + 1, waits: on }));
-  return cycleMapGeometry(layoutCycleMap(entries, { size: "compact", room: { width, opens: false } }), "compact");
+  return cycleMapGeometry(layoutCycleMap(entries, { size: "compact", room: { width } }), "compact");
 };
 const open = (plane: CycleMapGeometry, openings: readonly CycleMapUnder[]) => {
   const plan = cycleMapUnder(plane.boxes, openings);
@@ -126,7 +126,7 @@ describe("a block", () => {
 });
 
 test("a shelf's frame and rows go down the same way", () => {
-  const shelf = cycleMapShelfGeometry([1, 2, 3, 4, 5, 6, 7, 8, 9], { width: 160, opens: false }, "compact");
+  const shelf = cycleMapShelfGeometry([1, 2, 3, 4, 5, 6, 7, 8, 9], { width: 160 }, "compact");
   const plan = cycleMapUnder(shelf.boxes, [{ n: 1, depth: 100 }]);
   const below = shelf.boxes.find((box) => box.top > shelf.boxes[0]!.top)!;
   expect(plan.down(below.top)).toBe(below.top + 100);

@@ -52,6 +52,7 @@ import {
   arcSessionIndex,
   type ArcSessionFact,
 } from "@/lib/arc-session-index";
+import { landedArcForSession } from "@/lib/landed-arc-index";
 import { getDeckView } from "@/lib/deck-store-registry";
 import { cardIdentity, cardIdentityElsewhere } from "@/lib/card-identity";
 import { spaceBindingsLedgerStore } from "@/lib/space-bindings-ledger-store";
@@ -886,6 +887,13 @@ export function buildCardsRows(
   return rows;
 }
 
+/** The arc a card's session landed, which its row names once it is on no other: a name to find it by. */
+function landedName(inputs: LensCardsInputs, identity: CardIdentity): string | null {
+  return inputs.changesets === null
+    ? null
+    : (landedArcForSession(inputs.changesets, identity.tugSessionId)?.name ?? null);
+}
+
 /** One card as the Activity view lists it, before ordering and filtering. */
 interface ActivityEntry {
   readonly space: SpaceRowsInput;
@@ -928,7 +936,7 @@ export function buildActivityRows(
   const arcName = (identity: CardIdentity): string | null =>
     arcs === null || identity.tugSessionId === null
       ? null
-      : (arcs.get(identity.tugSessionId)?.name ?? null);
+      : (arcs.get(identity.tugSessionId)?.name ?? landedName(inputs, identity));
 
   const entries: ActivityEntry[] = [];
   inputs.spaces.forEach((space, spaceIndex) => {
@@ -1171,7 +1179,7 @@ function buildSpaceRows(
     const survivors = filtering
       ? filterAndRank(ordered, query, (entry) => [
           ...matchFields(entry.identity),
-          arcFor(entry.identity)?.name ?? null,
+          arcFor(entry.identity)?.name ?? landedName(inputs, entry.identity),
           ...entry.cards.flatMap((c) => matchFields(c)),
         ])
       : ordered;

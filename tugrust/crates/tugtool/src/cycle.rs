@@ -1215,7 +1215,10 @@ fn render(view: &CycleView) -> String {
         let brief = match (&e.entry.stub, &e.entry.work) {
             (Some(p), _) => format!("promised by {}: {}", p.brief, p.text),
             (None, Some(work)) => crate::work_entry::words(work, e.record.as_ref()),
-            (None, None) => e.entry.brief.clone(),
+            (None, None) => match &e.entry.project {
+                Some(project) => format!("{}  in {project}", e.entry.brief),
+                None => e.entry.brief.clone(),
+            },
         };
         let state = match e.entry.work {
             Some(EntryWork::Spike { .. }) if e.state == EntryState::Done => "answered",
@@ -1225,7 +1228,11 @@ fn render(view: &CycleView) -> String {
         let mut line = format!("  {}  {:<7}  {brief}", e.entry.n, state);
         if let Some(arc) = &e.entry.arc {
             line.push_str(&format!("  arc {}", arc.name));
-            if let Some(project) = &arc.project {
+            if let Some(project) = arc
+                .project
+                .as_ref()
+                .filter(|p| e.entry.project.as_ref() != Some(*p))
+            {
                 line.push_str(&format!("  in {project}"));
             }
             if let Some(sha) = &e.joined_as {

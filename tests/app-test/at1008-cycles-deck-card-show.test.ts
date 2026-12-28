@@ -112,7 +112,7 @@ function deck() {
       {
         id: "p2",
         position: { x: 40, y: 40 },
-        size: { width: 600, height: 360 },
+        size: { width: 600, height: 560 },
         cardIds: ["B"],
         activeCardId: "B",
         title: "",
@@ -136,7 +136,7 @@ interface Full {
 const FULL = `(() => {
   const card = document.querySelector('[data-slot="cycles-card"]');
   const scroll = card?.querySelector('[data-slot="cycles-card-scroll"]');
-  const frame = card?.querySelector('[data-slot="cycle-map-opened"]') ?? null;
+  const frame = card?.querySelector('[data-slot="cycle-map-under"]') ?? null;
   const within = (port) => {
     const a = frame.getBoundingClientRect(), b = port.getBoundingClientRect();
     return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
@@ -145,7 +145,7 @@ const FULL = `(() => {
     cycles: Array.from(card?.querySelectorAll('[data-slot="cycles-card-cycle"]') ?? []).map((el) => el.dataset.cycle),
     choice: (card?.querySelector('[data-testid="cycles-card-choice"]')?.textContent ?? "").trim(),
     open: frame === null ? null : frame.closest('[data-slot="cycles-card-cycle"]').dataset.cycle + "/" + frame.dataset.key,
-    whole: frame !== null && frame.style.getPropertyValue("--tugx-cycle-map-grown") === "1" && within(frame.closest('[data-slot="cycle-map"]')) && within(scroll),
+    whole: frame !== null && frame.offsetHeight === frame.firstElementChild.offsetHeight + 9 && within(frame.closest('[data-slot="cycle-map"]')) && within(scroll),
     scrolled: Math.round(scroll?.scrollTop ?? 0),
   };
 })()`;
@@ -299,7 +299,7 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
         expect(fresh.cycles, "on that cycle alone").toEqual([firstId]);
 
         // 7. A page with no width, as a card's is before the deck places it.
-        const openHeight = `document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map-opened"]').style.height`;
+        const openHeight = `document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map-under"]').style.height`;
         const was = await made.card.evalJS<string>(openHeight);
         // Six frames on, the map's observer and any new cut have run.
         await made.card.evalJS<null>(`(() => {

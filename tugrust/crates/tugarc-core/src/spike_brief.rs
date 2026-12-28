@@ -34,24 +34,27 @@ use crate::cycle::{CycleEntry, CycleRecord, EntryWork, WORK_VERSION};
 use crate::error::ArcError;
 use crate::record_version::{Extra, RECORD_VERSION};
 use crate::spike_record::{
-    Effect, NewOption, NewSpike, SpikeRecord, Tried, TriedBy, create_spike_as, on_brief,
-    spike_on_brief, spikes,
+    Effect, NewOption, NewSpike, SpikeRecord, Tried, TriedBy, draft_spike, on_brief,
+    spike_on_brief, spikes, write_spike,
 };
 use crate::work_log::By;
 
-/// Whether `brief`, a record of the checkout at `repo`, has a spike for its
-/// Exit.
-pub fn is_spike(repo: &Path, brief: &BriefRecord) -> bool {
-    crate::brief::exit_in(repo, brief).kind == ExitKind::Spike
+/// Whether `brief` has a spike for its Exit.
+pub fn is_spike(brief: &BriefRecord) -> bool {
+    crate::brief::exit_of(brief).kind == ExitKind::Spike
 }
 
 /// Why no arc runs on `brief`, when a spike is what carries it: one written
-/// up in it, or one its Exit names.
+/// up in it, in this checkout's store or the brief's own, or one its Exit
+/// names.
 pub fn refusal(paths: &Paths, repo: &Path, brief: &BriefRecord) -> Option<String> {
-    if let Some(spike) = spike_on_brief(paths, repo, &brief.id) {
+    let home = Path::new(&brief.project_dir);
+    let spike =
+        spike_on_brief(paths, repo, &brief.id).or_else(|| spike_on_brief(paths, home, &brief.id));
+    if let Some(spike) = spike {
         return Some(spike.no_arc(&brief.path));
     }
-    is_spike(repo, brief).then(|| {
+    is_spike(brief).then(|| {
         format!(
             "{} has a spike for its Exit: a question is answered, never run as an arc. `tugtool brief record {}` makes the spike",
             brief.path, brief.path
@@ -67,10 +70,10 @@ pub fn record(
     id: &str,
     by: &By,
 ) -> Result<Option<SpikeRecord>, ArcError> {
-    let Some(brief) = crate::brief::brief_here(paths, repo, id) else {
+    let Some(brief) = crate::brief::brief_anywhere(paths, repo, id) else {
         return Ok(None);
     };
-    if !is_spike(repo, &brief) {
+    if !is_spike(&brief) {
         return Ok(None);
     }
     // Reading the cycles converts any entry that still holds the brief.
@@ -95,16 +98,56 @@ pub(crate) fn work_of(
     id: &str,
     by: &By,
 ) -> Result<Option<EntryWork>, ArcError> {
-    let Some(brief) =
-        crate::brief::brief_here(paths, repo, id).filter(|brief| is_spike(repo, brief))
-    else {
+    let Some(brief) = crate::brief::brief_anywhere(paths, repo, id) else {
         return Ok(None);
     };
-    let spike = match spike_on_brief(paths, repo, &brief.id).filter(|s| s.dropped.is_none()) {
-        Some(spike) => spike,
-        None => make(paths, repo, &brief, None, by)?,
+    let Some(foreseen) = foresee_work(paths, repo, &brief, by)? else {
+        return Ok(None);
     };
-    Ok(Some(EntryWork::Spike { id: spike.id }))
+    foreseen.write(paths, repo)?;
+    Ok(Some(foreseen.work()))
+}
+
+/// The spike an entry for a brief will be, settled and perhaps not written.
+pub(crate) struct ForeseenSpike {
+    spike: SpikeRecord,
+    /// Whether the spike is new, so [`Self::write`] has something to write.
+    drafted: bool,
+}
+
+impl ForeseenSpike {
+    pub(crate) fn work(&self) -> EntryWork {
+        EntryWork::Spike {
+            id: self.spike.id.clone(),
+        }
+    }
+
+    pub(crate) fn write(&self, paths: &Paths, repo: &Path) -> Result<(), ArcError> {
+        match self.drafted {
+            true => write_spike(paths, repo, &self.spike),
+            false => Ok(()),
+        }
+    }
+}
+
+/// What [`work_of`] would answer for `brief`, writing nothing: the caller
+/// settles its refusals first and then writes the spike.
+pub(crate) fn foresee_work(
+    paths: &Paths,
+    repo: &Path,
+    brief: &BriefRecord,
+    by: &By,
+) -> Result<Option<ForeseenSpike>, ArcError> {
+    if !is_spike(brief) {
+        return Ok(None);
+    }
+    let kept = spike_on_brief(paths, repo, &brief.id).filter(|s| s.dropped.is_none());
+    let drafted = kept.is_none();
+    let spike = match kept {
+        Some(spike) => spike,
+        None => draft(paths, repo, brief, None, by)?,
+    };
+    Ok(Some(ForeseenSpike { spike, drafted }))
 }
 
 /// How an old spike had ended.
@@ -123,7 +166,20 @@ fn make(
     end: Option<End>,
     by: &By,
 ) -> Result<SpikeRecord, ArcError> {
-    let exit = crate::brief::exit_in(repo, brief);
+    let spike = draft(paths, repo, brief, end, by)?;
+    write_spike(paths, repo, &spike)?;
+    Ok(spike)
+}
+
+/// The spike [`make`] records, not yet written.
+fn draft(
+    paths: &Paths,
+    repo: &Path,
+    brief: &BriefRecord,
+    end: Option<End>,
+    by: &By,
+) -> Result<SpikeRecord, ArcError> {
+    let exit = crate::brief::exit_of(brief);
     let head = exit.phrase.split([',', '.', ':', ';', '—', '(']).next();
     let head = head.map(str::trim).unwrap_or_default();
     let code = head
@@ -142,10 +198,13 @@ fn make(
             extra: Extra::new(),
         }),
         effect: Effect::Blocks,
-        brief: Some((brief.path.clone(), brief.id.clone())),
+        brief: Some((
+            brief.path_from(&crate::record_store::project_dir_of(repo)),
+            brief.id.clone(),
+        )),
         ..NewSpike::default()
     };
-    create_spike_as(paths, repo, &new, by, |spike| {
+    draft_spike(paths, repo, &new, by, |spike| {
         match end {
             Some(End::Answered(label, at)) => {
                 let n = spike.add_option(&NewOption {
@@ -169,7 +228,7 @@ fn old_spike(paths: &Paths, repo: &Path, e: &CycleEntry) -> Option<BriefRecord> 
     let held = e.work.is_none() && e.stub.is_none() && e.arc.is_none() && !e.brief_id.is_empty();
     held.then(|| crate::brief::brief_here(paths, repo, &e.brief_id))
         .flatten()
-        .filter(|brief| is_spike(repo, brief))
+        .filter(is_spike)
 }
 
 /// Whether [`convert`] has anything to do on `record`.
@@ -262,7 +321,7 @@ fn ending(repo: &Path, brief: &BriefRecord, files: Option<&SpikeFiles>) -> Optio
             Outcome::Open => {}
         }
     }
-    let (dir, at) = files?.closed(repo, &crate::brief::exit_in(repo, brief))?;
+    let (dir, at) = files?.closed(repo, &crate::brief::exit_of(brief))?;
     Some(End::Answered(format!("Closed in {dir}"), at))
 }
 
@@ -701,6 +760,7 @@ mod tests {
                 cycle: Some(&s.cycle),
                 name: None,
                 waits: Vec::new(),
+                waits_on: Vec::new(),
                 note: None,
                 entry: None,
                 by: &by,
@@ -804,6 +864,7 @@ mod tests {
             cycle: Some(&s.cycle),
             name: None,
             waits: vec![1],
+            waits_on: Vec::new(),
             note: None,
             entry: Some(2),
             by: &by,

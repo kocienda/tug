@@ -1,0 +1,273 @@
+/* ============================================================================
+   Arc Recap Mockup — what an opened arc shows
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mk-ar-words, .mk-ar-quote, .mk-ar-plain-title, .mk-ar-shot-window (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ar-from, .mk-ar-note, .mk-ar-call, .mk-ar-shot-caption (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-ar-card, .mk-ar-card-head, .mk-ar-quote, .mk-ar-call, .mk-ar-under, .mk-ar-shot-window, .mk-ar-shot-bar, .mk-ar-header-frame (border-color) |
+ * | --tug7-element-chart-fill-normal-good-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ar-landed > svg (color); .mk-ar-shot-dot (background-color) |
+ */
+
+.mk-ar-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mk-ar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-note {
+  margin: 0;
+  max-inline-size: 680px;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The card ------------------------------------------------------------ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-card {
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  overflow: hidden;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-card-head {
+  padding: 10px 12px;
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-ar-card-body {
+  padding: 12px;
+}
+
+/* ---- The recap ----------------------------------------------------------- */
+
+.mk-ar-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-block: 6px;
+}
+
+.mk-ar-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-words {
+  margin: 0;
+  max-inline-size: 640px;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ar-words[data-strong] {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The user's own words, set apart from everything that is not theirs. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-quote {
+  margin: 0;
+  max-inline-size: 640px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-from {
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- Screenshots --------------------------------------------------------- */
+
+.mk-ar-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.mk-ar-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  inline-size: 140px;
+}
+
+.mk-ar-shot[data-large] {
+  inline-size: 100%;
+  max-inline-size: 420px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-shot-window {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0 8px 8px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 5px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  font-size: 9px;
+  text-align: start;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow: hidden;
+}
+
+/* The picture taken in the other appearance: today's theme, turned over. */
+.mk-ar-shot-window[data-look="light"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.mk-ar-shot[data-large] .mk-ar-shot-window {
+  gap: 10px;
+  padding-inline: 16px;
+  font-size: 15px;
+}
+
+.mk-ar-shot-bar {
+  flex: none;
+  block-size: 12px;
+  margin-inline: -16px;
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-ar-shot-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-shot-dot {
+  flex: none;
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  border-radius: 50%;
+  background-color: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+.mk-ar-shot-none {
+  margin: auto;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-shot-caption {
+  font-size: var(--tug-font-size-xs);
+  text-align: start;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The conversation ---------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-under {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+}
+
+.mk-ar-conversation,
+.mk-ar-said {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.mk-ar-toolrun,
+.mk-ar-conversation > .mk-ar-calls {
+  padding-inline-start: 28px;
+}
+
+.mk-ar-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-call {
+  padding: 5px 8px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 4px;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A fold's header stands at the column's start. */
+.mk-ar-fold {
+  align-self: flex-start;
+}
+
+/* ---- The headers --------------------------------------------------------- */
+
+.mk-ar-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-header-frame {
+  max-inline-size: 560px;
+  padding: 10px 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-plain-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ar-landed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ar-landed > svg:not(.mk-ar-arrow) {
+  flex: none;
+  color: var(--tug7-element-chart-fill-normal-good-rest);
+}

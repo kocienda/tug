@@ -253,6 +253,8 @@ fn op_count(program: &Program) -> usize {
 /// leaves whole files rather than half of one.
 fn write_atomically(target: &Path, content: &str) -> Result<(), String> {
     let dir = target.parent().unwrap_or(Path::new("."));
+    // A new file may be the first in its directory.
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mode = std::fs::metadata(target).ok().map(|m| m.permissions());
     let temp = dir.join(format!(
         ".{}.tugedit",

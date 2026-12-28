@@ -82,6 +82,7 @@
  */
 
 import "./cycle-surface.css";
+import "./cycle-rail-emblem.css";
 import "./cycle-arc-line.css";
 
 import React from "react";
@@ -113,16 +114,21 @@ import {
   cycleLineShortTitle,
   cycleLineTitle,
   type CycleLinesHost,
+  type CycleArcFootAtoms,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
   CycleHostPartsContext,
   CycleKeeperBlocks,
   CycleSessionArcLockup,
+  CycleStartedFromLine,
+  CycleWorkedByChips,
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
   cycleDropName,
+  cycleEntryElsewhere,
   cycleKindLead,
   cycleMayDrop,
+  cycleProjectName,
   cycleTileState,
   type CycleRead,
   type CycleReadEntry,
@@ -727,10 +733,13 @@ function CycleArcWorkOpen({
       {shows.links || shows.verbs ? (
         <div className="cycle-arc-foot" data-slot="cycle-arc-foot">
           {!shows.links ? null : (
+            <CycleArcSessions atoms={atoms} />
+          )}
+          {!shows.links ? null : (
             promised.length > 0 ? (
               <CycleArcStub entry={entry} read={read} rows={promised} />
             ) : (
-            <CycleArcBrief brief={atoms.brief} />
+            <CycleArcBrief brief={atoms.brief} elsewhere={cycleEntryElsewhere(entry)} />
             )
           )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
@@ -749,11 +758,46 @@ function CycleArcWorkOpen({
 }
 
 /**
+ * Who worked a landed arc, and who queued it, as named rows. Nothing when
+ * neither is known: an arc from before sessions were recorded, or a private one.
+ */
+function CycleArcSessions({ atoms }: { atoms: CycleArcFootAtoms }): React.ReactElement | null {
+  if (atoms.workedBy === undefined && atoms.startedFrom === undefined) return null;
+  return (
+    <dl className="cycle-arc-named" data-slot="cycle-arc-sessions">
+      {atoms.workedBy !== undefined ? (
+        <>
+          <dt>Session</dt>
+          <dd className="cycle-arc-named-chips">
+            <CycleWorkedByChips sessions={atoms.workedBy} />
+          </dd>
+        </>
+      ) : null}
+      {atoms.startedFrom !== undefined ? (
+        <>
+          <dt>Started from</dt>
+          <dd>
+            <CycleStartedFromLine from={atoms.startedFrom} />
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  );
+}
+
+/**
  * The brief, alone and bare: the arc and its session are named above it, so
  * it is a size smaller, and cut in the middle so its `-brief.md` end stays in
- * view.
+ * view. After it stands the project the work is in, when that is not the
+ * cycle's own.
  */
-function CycleArcBrief({ brief }: { brief: { path: string } | { name: string } }): React.ReactElement {
+function CycleArcBrief({
+  brief,
+  elsewhere,
+}: {
+  brief: { path: string } | { name: string };
+  elsewhere?: string | undefined;
+}): React.ReactElement {
   return (
     <div className="cycle-arc-brief" data-slot="cycle-arc-brief">
       {"path" in brief ? (
@@ -770,6 +814,13 @@ function CycleArcBrief({ brief }: { brief: { path: string } | { name: string } }
         // A brief no longer on disk is named, and is not a link.
         <span className="cycle-surface-quiet">{brief.name}</span>
       )}
+      {elsewhere !== undefined ? (
+        <TugTooltip content={elsewhere}>
+          <span className="cycle-surface-quiet cycle-arc-brief-project" data-slot="cycle-arc-project">
+            in {cycleProjectName(elsewhere)}
+          </span>
+        </TugTooltip>
+      ) : null}
     </div>
   );
 }

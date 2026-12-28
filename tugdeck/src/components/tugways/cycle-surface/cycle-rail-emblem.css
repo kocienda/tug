@@ -1,0 +1,90 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-titlebar-active | content
+  --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series1-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series2-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series3-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series4-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series5-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series6-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series7-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+  --tug7-element-chart-fill-normal-series8-rest    | --tug7-surface-card-primary-normal-titlebar-active | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role       | Context |
+ * |--------------------------------------------------|---------------------------------------------------|------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | the emblem (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | decorative | the ring (border-color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | [data-tint] the emblem (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-titlebar-active | content   | the emblem (color), in a card's masthead |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-titlebar-active | decorative | the ring (border-color), in a card's masthead |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-titlebar-active | decorative | [data-tint] the emblem (color), in a card's masthead |
+ */
+
+/* cycle-rail-emblem.css — a cycle's emblem alone, in a ring. An arc line's
+   lane wears the same disc (`cycle-arc-line.css`).
+
+   Laws: [L16] pairings declared; [L19] component authoring guide. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: 16px;
+}
+
+.cycle-rail-emblem-glyph {
+  display: inline-flex;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="1"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="2"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="3"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="4"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="5"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="6"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="7"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-emblem[data-tint="8"] .cycle-rail-emblem-glyph {
+  color: var(--tug7-element-chart-fill-normal-series8-rest);
+}

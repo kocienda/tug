@@ -77,6 +77,7 @@ import {
   peekCommandProject,
   projectName,
   resolveCommandProject,
+  runsOnlyInItsProject,
 } from "@/lib/command-project";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 
@@ -130,7 +131,8 @@ export interface UseAnnotationMenuResult {
  *
  * And one thing decides how Open in New Session is worded: whether the
  * command's own arguments name a project other than the card's — a brief in
- * another checkout. Then the menu names both projects, the command's first.
+ * another checkout. Then the menu names both projects, the command's first,
+ * or for an `/arc` that project alone.
  */
 function slashCommandFacts(
   target: PromptInsertTarget | undefined,
@@ -284,6 +286,22 @@ export function useAnnotationMenu({
     };
   }, [insertTarget]);
 
+  // The shell's command: the deck work — the card, the slot, the spawn —
+  // lives in the shell's `action-dispatch.ts`, the only place holding the
+  // DeckManager and the connection, so a menu in a body hands it to the
+  // shell.
+  const openInNewSession = useCallback(
+    (name: string, args: string, projectDir: string | null): void => {
+      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
+        name,
+        args,
+        ...(projectDir !== null ? { projectDir } : {}),
+        ...(cardId != null ? { originCardId: cardId } : {}),
+      });
+    },
+    [cardId],
+  );
+
   // Run in This Session: the command the right-click landed on, as this card's next
   // turn. It goes through the surface's own `PromptInsertTarget`, which is
   // the originating card's composer and never another card's — the entity is
@@ -292,17 +310,33 @@ export function useAnnotationMenu({
   // A continuation, like Insert into Prompt: the composer takes focus and
   // sends, and doing that inside the menu's activation blink fights the
   // menu's own teardown.
+  //
+  // An `/arc` whose brief is in another project must never run here, and a
+  // menu built before the checkout lookup answered still offers this row. So
+  // an `/arc` waits for the answer, and one that belongs elsewhere opens
+  // there, unsent, as the row the menu would have offered does.
   const handleRunCommandHere = useCallback((): ActionHandlerResult => {
     const payload = contextAnnotationRef.current;
     if (payload === null || payload.kind !== "slash-command") return;
     const run = insertTarget?.runCommand;
     if (run === undefined) return;
     const { name, args } = payload;
-    return () => {
+    const runHere = (): void => {
       insertTarget?.raise();
       run(name, args);
     };
-  }, [insertTarget]);
+    return () => {
+      const originProjectDir = insertTarget?.projectDir?.() ?? null;
+      if (!runsOnlyInItsProject(name) || originProjectDir === null || originProjectDir === "") {
+        runHere();
+        return;
+      }
+      void resolveCommandProject(args, originProjectDir).then((project) => {
+        if (project.kind === "elsewhere") openInNewSession(name, args, project.projectDir);
+        else runHere();
+      });
+    };
+  }, [insertTarget, openInNewSession]);
 
   // Open in New Session: the same command, unsent, in the composer of a NEW
   // card beside this one. Deck work rather than composer work, so it
@@ -326,18 +360,7 @@ export function useAnnotationMenu({
     const { name, args } = payload;
     const named = projectDirOf(event.value);
     return () => {
-      // The shell's command: the deck work — the card, the slot, the spawn —
-      // lives in the shell's `action-dispatch.ts`, the only place holding the
-      // DeckManager and the connection, so a menu in a body hands it to the
-      // shell.
-      const open = (projectDir: string | null): void => {
-        dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
-          name,
-          args,
-          ...(projectDir !== null ? { projectDir } : {}),
-          ...(cardId != null ? { originCardId: cardId } : {}),
-        });
-      };
+      const open = (projectDir: string | null): void => openInNewSession(name, args, projectDir);
       if (named !== null) {
         open(named);
         return;
@@ -351,7 +374,7 @@ export function useAnnotationMenu({
         open(project.kind === "elsewhere" ? project.projectDir : null),
       );
     };
-  }, [insertTarget, cardId]);
+  }, [insertTarget, openInNewSession]);
 
   // The atom copy — the same segment the insert mints, on the clipboard as
   // the one-atom sidecar a paste back into any Tug editor rebuilds the chip

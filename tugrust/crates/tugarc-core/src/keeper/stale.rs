@@ -3,7 +3,7 @@
 
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tugcore::instance::Paths;
 use tugtool_core::paths::project_state_dir_at;
 use tugtool_core::session::now_iso8601;
@@ -40,7 +40,8 @@ fn brief_changed_at(paths: &Paths, repo: &Path, id: &str) -> Option<chrono::Date
         return None;
     }
     let (_, mut record) = found.swap_remove(at);
-    if let Err(e) = crate::brief::refresh_versions(paths, repo, &mut record) {
+    let project = PathBuf::from(&record.project_dir);
+    if let Err(e) = crate::brief::refresh_versions(paths, &project, &mut record) {
         eprintln!("could not bring brief {id}'s versions up to date: {e}");
     }
     record

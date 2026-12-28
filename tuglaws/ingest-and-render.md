@@ -66,6 +66,7 @@ Streaming text needs no React commit to reach the page. A `stream` patch writes 
 | `SHELL_INPUT`, `REFS_INPUT` | per page | the session subscription |
 | `FILETREE_QUERY`, `GIT_DIFF_QUERY`, `GIT_LOG_QUERY`, `GIT_COMMIT_FILES_QUERY`, `USAGE_QUERY` | per page | the asker |
 | `FILE_WATCH_QUERY` | per page; `reset` and departure clear only that page's watches | every page watching the path |
+| `CONVERSATION_WATCH_QUERY` | per page; `reset` and departure clear only that page's follows | every page reading that arc |
 | `OVERVIEW_INPUT` | per page | every connection, a shared channel by design |
 
 An input that answers a page reaches its service as a `ClientFrame` carrying the sender's `client_id`, set by the router so a page cannot answer as another. A page's departure is published on `PageRegistry::departures()`, and each service that keeps per-page state drops that page's. A service whose departures receiver lags reconciles instead of guessing: it keeps only the pages the registry's snapshot still lists, so a missed departure cannot leak a page's watches or pacer.

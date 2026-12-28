@@ -41,7 +41,7 @@ export function layBranches(
   pass: WirePass,
 ): SpreadBand {
   const sealed = sealCycleMap(band.sources, band.sketches, follows, band.carried);
-  const whole = layoutCycleMap(sealed.entries, { room: { width, opens: false }, size: "compact" });
+  const whole = layoutCycleMap(sealed.entries, { room: { width }, size: "compact" });
   // Every drawn wire, by the marks it reaches, a block's one wire for each member.
   const feeds = new Map<number, Set<number>>();
   const membersOf = (n: number, block: number | undefined): readonly number[] =>
@@ -80,7 +80,7 @@ export function layBranches(
     const entries = sealed.entries
       .filter((e) => own.has(e.n))
       .map((e) => ({ ...e, waits: e.waits.filter((w) => own.has(w)) }));
-    const layout = layoutCycleMap(entries, { room: { width: room, opens: false }, size: "compact" });
+    const layout = layoutCycleMap(entries, { room: { width: room }, size: "compact" });
     const geometry = cycleMapGeometry(layout, "compact");
     return { members, rows: layout.rows, blocked: layout.blocks.length > 0, geometry, inner: geometry.width - M.pad * 2 };
   };

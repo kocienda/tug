@@ -18,7 +18,8 @@
  *
  * The chrome tier's geometry and the row's seating in it are
  * `masthead-frame.css` — shared with the Session card's masthead for the same
- * reason. What is genuinely this card's own is here: the glyph, and a path line
+ * reason. What is genuinely this card's own is here: the glyph, or the disc of
+ * the cycle the card is on (`CycleRailEmblem`, with its own menu), and a path line
  * that truncates in the middle (`TugPath`) and can be acted on, spelled in full
  * or relative to its project as Settings ▸ General chooses (`useMastheadPath`).
  *
@@ -36,6 +37,7 @@ import { iconNamed } from "@/components/tugways/tug-named-icon";
 import type { DocumentMastheadPayload } from "@/lib/card-title-store";
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
 import { TugPath } from "@/components/tugways/tug-path";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { useFileIdentityMenu } from "@/components/chrome/file-identity-menu";
 import { useMastheadPath } from "@/lib/masthead-path";
 
@@ -111,8 +113,13 @@ export function CardMasthead({
            title bar sets and leave the title sitting closer than the ring case
            ever intends. Omitted, the mark centers in the row's plain advance,
            which is what a solid glyph wants. */
+        /* A card on one cycle leads with that cycle's disc, which is wider
+           than the glyph's column, so the lines below start at its measure. */
+        indicatorFit={payload.emblem !== undefined ? "content" : "advance"}
         indicator={
-          IconComponent === null ? undefined : (
+          payload.emblem !== undefined ? (
+            <CycleRailEmblem read={payload.emblem} />
+          ) : IconComponent === null ? undefined : (
             <span className="card-masthead-icon" data-testid="card-masthead-icon">
               {React.createElement(IconComponent)}
             </span>

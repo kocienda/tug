@@ -191,7 +191,7 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                     let s = s.map_or("missing", EntryState::as_str);
                     let what = match (record.entry(*w), outside.work.get(w)) {
                         (_, Some(work)) => work.title(),
-                        (Some(x), None) => &x.brief,
+                        (Some(x), None) => &brief_words(x),
                         (None, None) => "",
                     };
                     item.blocked_on
@@ -220,8 +220,15 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on.push(format!("note: {note}"));
                 note_doubts(paths, repo, record, e, note, &item.label(), &mut doubts);
             }
-            if let Some(b) = by_id.get(e.brief_id.as_str()).filter(|_| e.stub.is_none()) {
-                exit_doubt(repo, b, Some((&item.label(), e)), &mut doubts);
+            let elsewhere = e
+                .project
+                .as_deref()
+                .and_then(|p| brief::brief_here(paths, Path::new(p), &e.brief_id));
+            let b = elsewhere
+                .as_ref()
+                .or_else(|| by_id.get(e.brief_id.as_str()).copied());
+            if let Some(b) = b.filter(|_| e.stub.is_none()) {
+                exit_doubt(b, Some((&item.label(), e)), &mut doubts);
             }
             if record.shelved.is_some() {
                 item.shelved = true;
@@ -261,13 +268,16 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
         if held.contains(r.id.as_str()) || twinned.contains(r.id.as_str()) || !listed.insert(path) {
             continue;
         }
-        if brief::standing(r, reader.landed(), &spikes).outcome != Outcome::Open {
+        if reader.standing(r, &spikes).outcome != Outcome::Open {
             continue;
         }
         let mut item = OpenItem::new(ItemKind::Brief, r.path.clone(), "open");
         item.brief_id = Some(r.id.clone());
-        item.blocked_on.push("no cycle entry holds it".to_string());
-        exit_doubt(repo, r, None, &mut doubts);
+        item.blocked_on.push(match reader.holder_elsewhere(&r.id) {
+            Some((c, n)) => format!("entry {n} of cycle {} in {} holds it", c.id, c.project_dir),
+            None => "no cycle entry holds it".to_string(),
+        });
+        exit_doubt(r, None, &mut doubts);
         items.push(item);
     }
 
@@ -277,11 +287,21 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
         items.push(item);
     }
 
-    // Arcs whose generation is open and that no entry carries.
+    // Arcs whose generation is open and that no entry carries, on this
+    // checkout's cycles or another's. A link answers only for the checkout its
+    // arc is in: an arc's name says nothing in any other.
+    let here = crate::record_store::project_dir_of(repo);
+    let far = crate::cycle::cycles_naming(paths, std::slice::from_ref(&here), &[&here]);
     let carried: BTreeSet<&str> = cycles
         .iter()
-        .flat_map(|c| &c.entries)
-        .filter_map(|e| e.arc.as_ref().map(|a| a.name.as_str()))
+        .copied()
+        .chain(&far)
+        .flat_map(|c| c.entries.iter().map(move |e| (c, e)))
+        .filter_map(|(c, e)| {
+            let link = e.arc.as_ref()?;
+            let project = link.project.as_ref().unwrap_or(&c.project_dir);
+            (*project == here).then_some(link.name.as_str())
+        })
         .collect();
     for name in open_arcs(&log) {
         if !carried.contains(name.as_str()) {
@@ -338,6 +358,14 @@ fn describe_work(item: &mut OpenItem, work: &WorkRecord) {
     };
 }
 
+/// An entry's brief, naming its project when that is not the cycle's own.
+fn brief_words(e: &CycleEntry) -> String {
+    match &e.project {
+        Some(project) => format!("{} in {project}", e.brief),
+        None => e.brief.clone(),
+    }
+}
+
 fn entry_item(
     record: &CycleRecord,
     e: &CycleEntry,
@@ -346,7 +374,7 @@ fn entry_item(
 ) -> OpenItem {
     let (kind, what) = match &e.stub {
         Some(p) => (ItemKind::Stub, p.text.clone()),
-        None => (ItemKind::Entry, e.brief.clone()),
+        None => (ItemKind::Entry, brief_words(e)),
     };
     let mut item = OpenItem::new(kind, what, state.as_str());
     match (work, &e.work) {
@@ -511,13 +539,8 @@ fn note_doubts(
 
 /// The doubt about `record`'s Exit, read beside the entry holding it when
 /// one does (its label and the entry).
-fn exit_doubt(
-    repo: &Path,
-    record: &BriefRecord,
-    entry: Option<(&str, &CycleEntry)>,
-    doubts: &mut Vec<Doubt>,
-) {
-    let exit = brief::exit_in(repo, record);
+fn exit_doubt(record: &BriefRecord, entry: Option<(&str, &CycleEntry)>, doubts: &mut Vec<Doubt>) {
+    let exit = brief::exit_of(record);
     let kind = exit.kind;
     let text = match (kind, entry) {
         (ExitKind::Unknown, _) => {

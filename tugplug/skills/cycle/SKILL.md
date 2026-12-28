@@ -14,7 +14,7 @@ A **cycle** is the record of a run of related work: the sketch it came from, and
 This skill is the named path to that. It does **two** things, in two turns, with one stop between them:
 
 1. **Propose.** Read the conversation you are already in, and show the user the list of briefs its work will be written as. Then end the turn.
-2. **Write.** When the user says to go ahead, write every brief on the list, record each on the cycle, commit them in one commit, and hand off with the run stated.
+2. **Write.** When the user says to go ahead, write every brief on the list, record each on the cycle, commit them in one commit per repository, and hand off with the run stated.
 
 The stop is the point. Whether and how the work divides is the one decision that writing several briefs turns on, and a wrong division costs several committed briefs to undo. So the division is shown and agreed before anything is written, and nothing in the first turn writes a file, records a sketch, or commits.
 
@@ -62,7 +62,7 @@ These rules are this skill's own, and nothing else holds them. Apply them before
 
 1. **A gate the user holds.** The row's decisions cannot be made until the arc before it has landed and been seen, felt or measured: a spike, a feel check, a number to read. A gate the conversation already answered is not a gate. When the gate is a question, name it in a line under the table: it is recorded as a spike on the cycle, and the row waits on it as well.
 2. **Separate work.** The rows share no findings and no files, and the user wants them landed apart.
-3. **A different checkout.**
+3. **A different checkout.** Its arc runs in another repository, since an arc has one worktree and one join. It is still a row of this list and an entry on this one cycle: a different checkout divides the arcs, never the cycle. Name the project in the row's reason, as "a different checkout: `webbo`".
 
 These are **not** reasons, and a row resting on one is joined to the row before it as more steps:
 
@@ -102,11 +102,11 @@ The writing has one home, the brief skill, and this skill follows it rather than
 
 Then do what its sections say, for the list the user agreed to:
 
-- **Where it goes** gives the directory. Each brief's filename is its row's arc name plus `-brief.md`; the direction brief's is the cycle's subject as a slug plus `-brief.md`.
+- **Where it goes** gives the directory. Each brief's filename is its row's arc name plus `-brief.md`; the direction brief's is the cycle's subject as a slug plus `-brief.md`. A row whose arc runs in another checkout has its brief in that project, and *A brief for another project* there is the whole rule for it.
 - **Work that is more than one arc** gives the direction brief, one brief per row with its Exit naming its one arc, and the order the briefs are recorded in.
-- **Put it on a cycle** gives the sketch, recorded once for the whole list, and each brief recorded in the list's order, with `--wait` for each wait the list shows, named by the entry the earlier brief became, and each question the list names as a gate, recorded as a spike its row's entry waits on.
-- **Land it** gives the one commit, carrying every brief written and nothing else.
-- **Hand off** gives the ending: each brief and the entry it became, then one `tugarcs` fence listing every arc in the list's order, checked with `tugtool cycle statement -` before it is written.
+- **Put it on a cycle** gives the sketch, recorded once for the whole list in this session's project, and each brief recorded onto that one cycle in the list's order, one in another project by its absolute path, with `--wait` for each wait the list shows, named by the entry the earlier brief became, and each question the list names as a gate, recorded as a spike its row's entry waits on.
+- **Land it** gives the commit, one per repository, carrying every brief written there and nothing else.
+- **Hand off** gives the ending: each brief and the entry it became, then one `tugarcs` fence listing every arc in the list's order, whatever project each runs in, checked with `tugtool cycle statement -` before it is written.
 
 **Work the direction brief promises and the list does not write now is recorded, not dropped.** When the agreed list leaves pieces of a roadmap for later, the brief skill's *Work a brief promises and does not write now* is the rule, and it holds here in full: record each piece as a stub with `tugtool brief stub`, with its group where the direction brief groups them; end the hand-off by listing the stubs by group, saying where their order is open, and printing `/brief <cycle>/<n>`, the command that takes one up; and never present the cycle's count without them.
 

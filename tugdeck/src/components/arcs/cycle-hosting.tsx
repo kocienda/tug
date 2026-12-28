@@ -30,7 +30,7 @@ import type { CycleProposalAnswer } from "@/components/tugways/cycle-surface/cyc
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { dispatchCommand } from "@/command-dispatch";
-import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
+import { cycleStartCommand } from "@/components/tugways/cycle-surface/cycle-lines";
 import { sendCycleComplete, sendCycleDrop, sendCycleDropAll, sendCycleShelve } from "@/lib/cycle-drop";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
 import { openCitedSession } from "@/lib/session-open";
@@ -88,8 +88,9 @@ export interface CycleHosting extends CycleActs {
  * What a card gives each open cycle it draws. Each call builds a new object,
  * so a host that puts it in a context memoizes it by cycle.
  *
- * Start opens a new Session card on the cycle's project with the ready
- * entry's arc command in its prompt, unsent, on the deck's default model: the
+ * Start opens a new Session card on the entry's project, which is the cycle's
+ * unless the entry names another, with the ready entry's arc command in its
+ * prompt, unsent, on the deck's default model: the
  * user reads it, changes the model if they want, and presses Return. The card
  * is rung where it lands ([P04]), placed from the card the host follows when
  * there is one.
@@ -104,9 +105,7 @@ export function useCycleHosting(rows: CycleEntryRows): (read: CycleRead) => Cycl
       onOpenSession: openCitedSession,
       onStart: (entry) => {
         dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
-          name: ARC_COMMAND,
-          args: arcCommandArgs(entryStatedArc(entry)),
-          ...(read.projectDir !== "" ? { projectDir: read.projectDir } : {}),
+          ...cycleStartCommand(read, entry),
           ...(followedCardId !== null ? { originCardId: followedCardId } : {}),
         });
       },

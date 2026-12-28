@@ -396,9 +396,10 @@ layout?: TugArcGaugeLayout // 1 caller
 ### TugArcSigilProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-name: string // 7 callers
-nameContent?: React.ReactNode // 2 callers
-"data-slot"?: string // 7 callers
+name: string // 9 callers
+nameContent?: React.ReactNode // 3 callers
+landed?: boolean // 2 callers
+"data-slot"?: string // 8 callers
 atom?: boolean // 1 caller
 ```
 

@@ -46,6 +46,8 @@ import { TugBadge } from "../tug-badge";
 
 import { ArcVerbsHost } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
+import { dispatchCommand } from "@/command-dispatch";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { cycleActs, useCycleEntryVerbs } from "@/components/arcs/cycle-hosting";
 import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
@@ -53,8 +55,9 @@ import { CYCLE_ITSELF, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycl
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { cycleCountText, cycleWireCounts } from "./session-cycle-shade-model";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
-import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
+import { cycleStartCommand, cycleStartsIn } from "@/components/tugways/cycle-surface/cycle-lines";
 import { CardIdContext } from "@/lib/card-id-context";
+import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import type { CycleWire } from "@/lib/changeset-types";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
@@ -166,11 +169,19 @@ export function SessionCycleShade({
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
 
   // Start leaves the ready entry's arc command in this card's prompt, unsent.
+  // An entry of another project than this card's cannot run here, so it opens
+  // a new Session card on its own, with the command in that prompt.
   const start = useCallback(
     (entry: CycleReadEntry) => {
-      if (cardId !== null) seedCommandInCard(cardId, ARC_COMMAND, arcCommandArgs(entryStatedArc(entry)));
+      if (cardId === null) return;
+      const command = cycleStartCommand(read, entry);
+      if (cycleStartsIn(read, entry, cardSessionBindingStore.getBinding(cardId)?.projectDir)) {
+        seedCommandInCard(cardId, command.name, command.args);
+      } else {
+        dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, { ...command, originCardId: cardId });
+      }
     },
-    [cardId],
+    [cardId, read],
   );
 
   const body = useCallback(

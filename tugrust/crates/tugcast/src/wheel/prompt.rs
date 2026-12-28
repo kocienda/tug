@@ -397,6 +397,47 @@ mod tests {
     }
 
     #[test]
+    fn a_composed_prompt_reads_back_as_a_stage_and_the_users_answer() {
+        use tugcore::session_transcript::conversation::{ConversationItem, conversation_str};
+        let read = |stage: &str, ask: &str, steps, resume| {
+            let place = where_clause(Path::new("/w"), "s-1", stage, steps, None);
+            let prompt = compose(ask, Some(&place), &[], &[], resume, Some("src/a.rs"));
+            let record = serde_json::json!({ "type": "user", "message": { "content": prompt } });
+            let mut read = conversation_str(&record.to_string(), &[]);
+            read.turns.remove(0).items
+        };
+        let heading = |stage: &str, step| ConversationItem::Stage {
+            stage: stage.into(),
+            arc: "demo".into(),
+            step,
+        };
+        for stage in ["devise", "review", "implement", "audit"] {
+            let ask = stage_ask(stage, Some("/p/brief.md"), "demo", None).unwrap();
+            assert_eq!(read(stage, &ask, None, None), [heading(stage, None)]);
+        }
+        for ask in [
+            implement_ask("demo", Some("4-9")),
+            still_open_ask("demo", 4, 9),
+            resume_ask("demo", 4, 9),
+        ] {
+            let resume = Resume {
+                stage: "implement",
+                reason: "needs a decision",
+                answer: Some("keep it linear"),
+            };
+            assert_eq!(
+                read("implement", &ask, Some((4, 9)), Some(resume)),
+                [
+                    heading("implement", Some(4)),
+                    ConversationItem::Said {
+                        text: "keep it linear".into()
+                    },
+                ]
+            );
+        }
+    }
+
+    #[test]
     fn an_ask_with_nothing_to_add_is_exactly_the_ask() {
         // The regression guard for every stage whose document cites nothing
         // and whose repo git has never seen: the prompt must be byte-identical

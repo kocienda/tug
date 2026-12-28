@@ -30,6 +30,10 @@ export const FeedId = {
   FILETREE_QUERY: 0x12,
   FILE_WATCH: 0x13,
   FILE_WATCH_QUERY: 0x14,
+  // A running arc's conversation (news that there is more to read down, which
+  // arcs a page is reading up)
+  CONVERSATION_WATCH: 0x15,
+  CONVERSATION_WATCH_QUERY: 0x16,
   GIT: 0x20,
   GIT_DIFF: 0x21,
   GIT_DIFF_QUERY: 0x22,

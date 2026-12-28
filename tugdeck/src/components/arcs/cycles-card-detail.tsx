@@ -1,12 +1,12 @@
 /**
  * cycles-card-detail — what an opened mark holds on the full-size Cycles &
- * Arcs card.
+ * Arcs card, across the card under the mark's row.
  *
  * An entry says everything the product knows about it, in one column: its
- * whole title beside its disc, how it stands, its verbs, its named rows
- * (`cycles-card-rows`), its steps, and the keeper's account of it. The verbs
- * and the steps are the ones every cycle surface draws, so they do and look
- * what they do and look elsewhere.
+ * whole title, how it stands, its verbs, its named rows
+ * (`cycles-card-rows`), its steps folded to a count, and the keeper's account
+ * of it. The verbs and the steps are the ones every cycle surface draws, so
+ * they do and look what they do and look elsewhere.
  *
  * A spike or a checklist holds the body every surface opens it to
  * (`SpikeBody`, `ChecklistBody`) under its verbs, and its rows after it.
@@ -14,7 +14,8 @@
  * A sketch holds its full text, with a button that copies it, under its own
  * named rows; then what the sidebar's reading of it holds, from the same parts
  * (`cycle-sketch`): a waiting proposal and its answers, its earlier versions,
- * the keeper's account, and Drop.
+ * the keeper's account, and Drop. At its foot is the conversation it came
+ * from.
  *
  * Opening a mark shows the keeper's changes to it, so they are marked seen, as
  * they are when the sidebar opens one.
@@ -26,10 +27,17 @@
  * sketch's letter open the mark they name (`onMark`), and with Shift beside
  * the ones that are open.
  *
- * The map draws the frame, the disc and the motion, and makes what stands
- * inside one selectable text (`cycle-map-opening`).
+ * The map draws the frame and the motion (`cycle-map-opening`). What stands
+ * inside is a read-only document: its text is selected by a drag and copied,
+ * and the atoms in it answer a press and a right-click.
  *
- * Laws: [L02] the arc's record, a drop's refusal and the seen changes are read
+ * An arc also says how it came about: a recap under its rows, and at its foot
+ * the conversation that launched it and the one that worked it. Both are read
+ * when it opens, and are drawn together once they are. While it runs, each turn
+ * is added as it ends (`keep-reading` holds the reading still). Promised work, which
+ * nobody has talked about yet, says what the brief that promised it is for.
+ *
+ * Laws: [L02] the arc's record, its conversation, a drop's refusal and the seen changes are read
  *       through their hooks; [L16] pairings declared; [L19] component authoring guide;
  *       [L20] the atoms, the verbs and the step list keep their own tokens;
  *       [L31] a Drop that is refused says why under the verbs.
@@ -39,43 +47,87 @@
 
 import "./cycles-card-detail.css";
 
-import React, { useContext, useEffect, useRef } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import { arcRecap, recapBrief } from "@/components/arcs/arc-recap";
+import { ArcRecapView, BriefAtom } from "@/components/arcs/arc-recap-view";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import {
   cycleEntryNoSteps,
   cycleEntryRows,
   cycleEntryStanding,
   cycleSketchRows,
-  type CycleBriefFile,
+  cycleStepsWords,
   type CycleEntryRow,
   type CycleSketchRow,
 } from "@/components/arcs/cycles-card-rows";
+import { KeepReading } from "@/components/arcs/keep-reading";
+import { WorkConversationReading, WorkConversationScope, WorkConversationView } from "@/components/arcs/work-conversation-view";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
 import { CYCLE_WORK_GONE, CycleArcVerbs, spikePlaceOf } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine } from "@/components/tugways/cycle-surface/cycle-parts";
+import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips } from "@/components/tugways/cycle-surface/cycle-parts";
 import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
 import { CYCLE_SKETCH_DROPPED, CycleSketchDrop, CycleSketchVersions, CycleSketchWant } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
 import { useCycleEntrySteps } from "@/components/tugways/cycle-surface/use-cycle-entry-steps";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
-import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
-import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugPressable } from "@/components/tugways/tug-pressable";
+import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugSeal } from "@/components/tugways/tug-seal";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
+import { useAnnotationMenu } from "@/components/tugways/use-annotation-menu";
+import { ReadOnlyTextHostContext, useReadOnlyTextSurface } from "@/components/tugways/use-read-only-text-surface";
 import { dataAttributesForPayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
+import type { ArcStep } from "@/lib/changeset-types";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
+import { entrySubject, type ConversationSubject } from "@/lib/work-conversation";
+import { briefTexts, useHeldRead, useWorkConversation } from "@/lib/work-conversation-store";
 
-/** What stands beside the opened mark's disc: the entry's title, or what the sketch wants. */
-export function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string }): React.ReactElement {
+/** What an opened mark may hold that answers a right-click with a menu of its own: some atoms, and an arc's verbs. */
+const PARTS_WITH_MENUS =
+  '[data-slot="cycle-atom"], [data-slot="tug-commit-sha-text"], [data-slot="tug-session-identity"], [data-slot="cycle-arc-verbs"]';
+
+/** Everything an opened mark holds: its head, and what stands under it. */
+export function CycleOpenedMark(props: CycleMarkBodyProps): React.ReactElement {
+  const documentRef = useRef<HTMLDivElement | null>(null);
+  const annotation = useAnnotationMenu({ originRef: documentRef });
+  const { ResponderScope, responderRef, menu } = useReadOnlyTextSurface(documentRef, {
+    annotation,
+    ownMenus: PARTS_WITH_MENUS,
+  });
+  useAnnotationClicks(documentRef, {});
+  const setDocument = useCallback(
+    (el: HTMLDivElement | null): void => {
+      documentRef.current = el;
+      responderRef(el);
+    },
+    [responderRef],
+  );
+  return (
+    <ResponderScope>
+      <div ref={setDocument} className="cycles-card-opened" data-slot="cycles-card-opened">
+        {/* This is the document, so the markdown in it leaves Select All, Copy and the menu to it. */}
+        <ReadOnlyTextHostContext.Provider value={true}>
+          <CycleMarkHead read={props.read} mark={props.mark} />
+          <CycleMarkBody {...props} />
+        </ReadOnlyTextHostContext.Provider>
+      </div>
+      {menu}
+    </ResponderScope>
+  );
+}
+
+/** What heads the opened mark: the entry's title, or what the sketch wants. */
+function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string }): React.ReactElement {
   const entry = read.entries.find((e) => e.key === mark);
   const sketch = read.sketches.find((s) => s.key === mark);
   const title = entry?.title ?? (sketch !== undefined && sketch.want !== "" ? sketch.want : `Sketch ${sketch?.letter ?? ""}`);
@@ -86,18 +138,18 @@ export function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string })
   );
 }
 
-export interface CycleMarkBodyProps {
+interface CycleMarkBodyProps {
   read: CycleRead;
   /** The opened mark's key: an entry's or a sketch's. */
   mark: string;
   /** Open another mark of this cycle, by its key. */
   onMark: (key: string, beside: boolean) => void;
-  /** The body was still waiting on the arc's record when it was drawn, and now has it: it may be taller. */
+  /** The body was still waiting on the arc's record or its conversation when it was drawn, and now has it: it may be taller. */
   onSettled: () => void;
 }
 
 /** What stands under it. */
-export function CycleMarkBody({ read, mark, onMark, onSettled }: CycleMarkBodyProps): React.ReactElement | null {
+function CycleMarkBody({ read, mark, onMark, onSettled }: CycleMarkBodyProps): React.ReactElement | null {
   const seen = useCycleSeen(read.id);
   useEffect(() => {
     const ids = read.keeper.acts.filter((act) => act.on === mark && !seen.has(act.id)).map((act) => act.id);
@@ -106,14 +158,28 @@ export function CycleMarkBody({ read, mark, onMark, onSettled }: CycleMarkBodyPr
   const entry = read.entries.find((e) => e.key === mark);
   if (entry !== undefined) return <EntryBody read={read} entry={entry} onMark={onMark} onSettled={onSettled} />;
   const sketch = read.sketches.find((s) => s.key === mark);
-  return sketch !== undefined ? <SketchBody key={mark} read={read} sketch={sketch} onMark={onMark} /> : null;
+  return sketch !== undefined ? <SketchBody key={mark} read={read} sketch={sketch} onMark={onMark} onSettled={onSettled} /> : null;
+}
+
+/** Tell the card once what a body was waiting to read has been drawn. */
+function useSettled(unsettled: boolean, onSettled: () => void): void {
+  const waited = useRef(unsettled);
+  useEffect(() => {
+    if (waited.current && !unsettled) onSettled();
+    waited.current = unsettled;
+  }, [unsettled, onSettled]);
 }
 
 function SketchBody({
   read,
   sketch,
   onMark,
-}: Pick<CycleMarkBodyProps, "read" | "onMark"> & { sketch: CycleReadSketch }): React.ReactElement {
+  onSettled,
+}: Omit<CycleMarkBodyProps, "mark"> & { sketch: CycleReadSketch }): React.ReactElement {
+  const { id } = sketch;
+  const subject = useMemo((): ConversationSubject | undefined => (id !== undefined ? { sketch: id } : undefined), [id]);
+  const { read: talk, retry } = useWorkConversation(subject);
+  useSettled(talk?.status === "reading" && !talk.again, onSettled);
   return (
     <div className="cycles-card-mark" data-slot="cycles-card-mark">
       {sketch.dropped === true ? (
@@ -135,6 +201,11 @@ function SketchBody({
       <CycleSketchVersions sketch={sketch} />
       <CycleKeeperBlocks read={read} on={sketch.key} />
       <CycleSketchDrop sketch={sketch} read={read} />
+      {subject !== undefined && talk !== undefined ? (
+        <WorkConversationScope subject={subject} conversation={talk.status === "read" ? talk.value : undefined}>
+          <WorkConversationView read={talk} retry={retry} />
+        </WorkConversationScope>
+      ) : null}
     </div>
   );
 }
@@ -172,13 +243,22 @@ function EntryBody({
   const none = cycleEntryNoSteps(entry, steps.length, record);
   // A closed cycle's record has no Drop, and nothing on it acts.
   const acts = useContext(CycleHostPartsContext).onDrop !== undefined;
-  const waited = useRef(awaiting);
-  useEffect(() => {
-    if (waited.current && !awaiting) onSettled();
-    waited.current = awaiting;
-  }, [awaiting, onSettled]);
-  return (
-    <div className="cycles-card-mark" data-slot="cycles-card-mark" data-state={entry.state}>
+  const { n, kind, stub } = entry;
+  const subject = useMemo(() => entrySubject(read.id, { n, kind, stub }), [read.id, n, kind, stub]);
+  const { read: talk, retry } = useWorkConversation(subject, entry.state === "running");
+  const brief = useHeldRead(briefTexts, recapBrief(entry));
+  // The recap quotes both, so it waits for both rather than fill in as they come.
+  const reading = (talk?.status === "reading" && !talk.again) || brief?.status === "reading";
+  const conversation = talk?.status === "read" ? talk.value : undefined;
+  const briefText = brief?.status === "read" ? brief.value : undefined;
+  const recap = useMemo(
+    () => (reading ? [] : arcRecap({ read, entry, conversation, brief: briefText })),
+    [reading, read, entry, conversation, briefText],
+  );
+  useSettled(awaiting || reading, onSettled);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const body = (
+    <div ref={bodyRef} className="cycles-card-mark" data-slot="cycles-card-mark" data-state={entry.state}>
       <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
         {cycleEntryStanding(entry)}
         {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
@@ -203,19 +283,46 @@ function EntryBody({
         <div className="cycles-card-mark-standing">{CYCLE_WORK_GONE}</div>
       ) : null}
       <MarkRows rows={cycleEntryRows(read, entry)} read={read} onMark={onMark} />
+      {reading ? (
+        <WorkConversationReading what={subject !== undefined ? "conversation" : "brief"} />
+      ) : (
+        <ArcRecapView blocks={recap} projectDir={entry.arcProject ?? read.projectDir} onMark={onMark} />
+      )}
       {steps.length > 0 ? (
-        <div className="cycles-card-mark-part" data-slot="cycles-card-mark-steps">
-          <div className="cycles-card-mark-section">Steps</div>
-          <TugPopupListFrame variant="item" layout="flush">
-            <TugPopupListScroller>
-              <ArcStepItems steps={steps} live={entry.state === "running"} />
-            </TugPopupListScroller>
-          </TugPopupListFrame>
-        </div>
+        <FoldedSteps steps={steps} live={entry.state === "running"} />
       ) : none !== null ? (
         <div className="cycles-card-mark-standing">{none}</div>
       ) : null}
       <CycleKeeperBlocks read={read} on={entry.key} />
+      {talk !== undefined && !reading ? <WorkConversationView read={talk} retry={retry} arc={entry.arc} /> : null}
+    </div>
+  );
+  return subject !== undefined ? (
+    <WorkConversationScope subject={subject} conversation={conversation}>
+      <KeepReading of={conversation} within={bodyRef}>
+        {body}
+      </KeepReading>
+    </WorkConversationScope>
+  ) : (
+    body
+  );
+}
+
+/** An arc's steps, folded to how many are done until they are asked for. */
+function FoldedSteps({ steps, live }: { steps: readonly ArcStep[]; live: boolean }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="cycles-card-mark-part" data-slot="cycles-card-mark-steps">
+      <TugFoldHeader className="cycles-card-mark-fold" open={open} chevron="leading" chevronSize="xs" onOpenChange={setOpen}>
+        <span className="cycles-card-mark-section">{cycleStepsWords(steps)}</span>
+      </TugFoldHeader>
+      {open ? (
+        <TugPopupListFrame variant="item" layout="flush">
+          <TugPopupListScroller>
+            <ArcStepItems steps={steps} live={live} />
+          </TugPopupListScroller>
+        </TugPopupListFrame>
+      ) : null}
     </div>
   );
 }
@@ -246,6 +353,12 @@ function RowContent({
           }}
         />
       );
+    case "Project":
+      return (
+        <TugTooltip content={row.dir}>
+          <span className="cycles-card-mark-words">{row.text}</span>
+        </TugTooltip>
+      );
     case "Arc":
       return (
         <span className="cycles-card-mark-atoms">
@@ -266,6 +379,18 @@ function RowContent({
           ) : null}
           {row.session !== undefined ? <CycleSessionChip session={row.session} /> : null}
           {row.commit !== undefined ? <CommitAtom root={row.root} sha={row.commit} /> : null}
+        </span>
+      );
+    case "Session":
+      return (
+        <span className="cycles-card-mark-atoms">
+          <CycleWorkedByChips sessions={row.sessions} />
+        </span>
+      );
+    case "Started from":
+      return (
+        <span className="cycles-card-mark-atoms">
+          <CycleStartedFromLine from={row.from} />
         </span>
       );
     case "Brief":
@@ -321,12 +446,6 @@ function RowContent({
 /** The commit an arc joined as. A press opens its card. */
 function CommitAtom({ root, sha }: { root: string; sha: string }): React.ReactElement {
   return <TugCommitShaText sha={sha} root={root} onPress={() => requestCommitCard({ root, sha })} />;
-}
-
-/** A brief, as its file's atom. One no longer on disk is named, and opens nothing. */
-function BriefAtom({ brief }: { brief: CycleBriefFile }): React.ReactElement {
-  if (!("path" in brief)) return <span className="cycles-card-mark-words cycles-card-mark-quiet">{brief.name}</span>;
-  return <TugAtomRef entity={{ kind: "file", path: brief.path }} ellipsis="label" />;
 }
 
 /** A sketch, as its circled letter, and what it wants beside it. A press on the letter opens it. */

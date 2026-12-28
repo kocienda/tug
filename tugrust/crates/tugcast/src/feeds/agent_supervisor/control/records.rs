@@ -666,12 +666,14 @@ fn parse_closed_page_payload(payload: &[u8]) -> Result<ClosedPageRequest, String
 /// settles rather than waits.
 fn read_closed_cycles_body(
     paths: &Paths,
+    ledger: Option<&crate::session_ledger::SessionLedger>,
     root: Option<&Path>,
     request: &ClosedPageRequest,
 ) -> serde_json::Value {
     let (cycles, more) = match root {
         Some(root) => {
-            crate::feeds::changeset::closed_cycles_page(paths, root, request.offset, request.limit)
+            let (offset, limit) = (request.offset, request.limit);
+            crate::feeds::changeset::closed_cycles_page(paths, root, ledger, offset, limit)
         }
         None => (Vec::new(), 0),
     };
@@ -791,8 +793,14 @@ impl AgentSupervisor {
                     let root =
                         crate::feeds::attribution::repo_root_for(Path::new(&request.project_dir))
                             .await;
+                    let ledger = self.session_ledger.clone();
                     tokio::task::spawn_blocking(move || {
-                        read_closed_cycles_body(&Paths::from_env(), root.as_deref(), &request)
+                        read_closed_cycles_body(
+                            &Paths::from_env(),
+                            ledger.as_deref(),
+                            root.as_deref(),
+                            &request,
+                        )
                     })
                     .await
                 }

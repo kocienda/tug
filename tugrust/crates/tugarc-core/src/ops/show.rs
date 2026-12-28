@@ -589,6 +589,10 @@ pub struct ArcRunState {
     pub done: bool,
     /// The arc's most recent note — what it last did, in its own words.
     pub note: Option<String>,
+    /// The question it is stopped on, while it is
+    /// ([`crate::arc::ArcRecord::pending_question`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
 }
 
 /// Everything a display needs about one arc, composed from git in one place.
@@ -916,6 +920,7 @@ pub fn arc_detail_entries_in(paths: &Paths, repo_root: &Path) -> Vec<ArcDetail> 
             }),
             done: record.done,
             note: record.notes.last().cloned(),
+            question: record.pending_question().map(str::to_owned),
         });
         let run_span = crate::log::run_fraction(&declarations);
         // The other reading of a join in flight, and deliberately the wide

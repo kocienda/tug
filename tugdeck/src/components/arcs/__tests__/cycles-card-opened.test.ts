@@ -8,7 +8,6 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  crowdedMarks,
   markClosing,
   markShut,
   NOTHING_OPENED,
@@ -92,17 +91,6 @@ describe("a Shift-press", () => {
   });
 });
 
-describe("marks with no room beside each other", () => {
-  it("shuts the ones that give way, and then opens the one that waited", () => {
-    const crowded = crowdedMarks(shiftPress(standing(one, two), three), [one], [three]);
-    expect(crowded).toEqual({ wanted: [two, three], drawn: [one, two] });
-    expect(markShut(crowded, one)).toEqual(standing(two, three));
-  });
-
-  it("shuts one where none was waiting, as when the card is made narrower", () => {
-    expect(crowdedMarks(standing(one, two), [one], [])).toEqual({ wanted: [two], drawn: [one, two] });
-  });
-});
 
 describe("what the card draws and saves", () => {
   it("changes nothing when what is asked for is what is wanted", () => {

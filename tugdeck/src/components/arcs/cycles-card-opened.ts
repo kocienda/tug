@@ -65,17 +65,6 @@ export function markShut(state: CyclesCardOpened, mark: CyclesCardMark): CyclesC
   return moved(state, state.wanted, without(state.drawn, [mark]));
 }
 
-/**
- * A map has no room for all its open marks: the ones in `gives` shut, and the
- * ones in `waits`, which had not begun to open, do so once they have.
- */
-export function crowdedMarks(
-  state: CyclesCardOpened,
-  gives: readonly CyclesCardMark[],
-  waits: readonly CyclesCardMark[],
-): CyclesCardOpened {
-  return moved(state, without(state.wanted, gives), without(state.drawn, waits));
-}
 
 /** Whether a mark drawn open is on its way shut. */
 export function markClosing(state: CyclesCardOpened, mark: CyclesCardMark): boolean {

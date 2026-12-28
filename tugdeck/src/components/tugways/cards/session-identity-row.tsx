@@ -219,6 +219,7 @@ import {
   sessionActivityRestLine,
 } from "@/lib/session-activity-line";
 import { useArcForSession, type ArcSessionFact } from "@/lib/arc-session-index";
+import { useLandedArcForSession } from "@/lib/landed-arc-index";
 import { useSessionCreatedAtMs } from "@/lib/session-created-at";
 import {
   useSessionIdentity,
@@ -1035,6 +1036,10 @@ export function SessionIdentityRow({
   // differently.
   const storeArc = useArcForSession(arcOverride === undefined ? sessionId : null);
   const arcFact = arcOverride ?? storeArc;
+  // The arc this session landed, named in the live one's place while it is on
+  // none. It is the title's alone: the callsign, the lifecycle mark and the
+  // ladders below read `arcFact`, so a landed arc never looks bound.
+  const landedArc = useLandedArcForSession(arcFact === null ? sessionId : null);
   // The callsign the capsule draws: the cycle's emblem and the arc's lane while
   // the session runs one, its line's own emblem otherwise.
   const callsign = useCallsign({
@@ -1379,7 +1384,11 @@ export function SessionIdentityRow({
       // and it is the case a second subscription most often disagreed about.
       // On a row with a standing line, the arc is said THERE, once — the
       // title is the name alone.
-      arc={standingLine ? false : (arcFact ?? false)}
+      arc={
+        standingLine
+          ? false
+          : (arcFact ?? (landedArc !== null ? { name: landedArc.name, landed: true } : false))
+      }
       // Where the row answers a right-click, the hover says nothing. Both were
       // showing the session's name and description over a row already showing
       // both, and only one of them can be acted on.
@@ -1454,8 +1463,9 @@ export function SessionIdentityRow({
     );
 
   // The standing line: the arc and its lifecycle mark, or the session's
-  // standing facts when no arc holds it. The arc's name is the run that gives
-  // way; the mark is said whole (`session-identity-row.css`).
+  // standing facts when no arc holds it, after the arc it landed when it
+  // landed one. The arc's name is the run that gives way; the mark is said
+  // whole (`session-identity-row.css`).
   const standing = !standingLine ? undefined : arcFact !== null ? (
     <>
       <span className="session-identity-row-standing-arc">
@@ -1469,12 +1479,25 @@ export function SessionIdentityRow({
       {progress}
     </>
   ) : (
-    <span
-      className="session-identity-row-standing-facts"
-      data-slot="session-identity-row-standing-facts"
-    >
-      {factsLine}
-    </span>
+    <>
+      {landedArc !== null ? (
+        <span className="session-identity-row-standing-arc">
+          <TugArcSigil
+            name={landedArc.name}
+            nameContent={renderFilterHighlight(landedArc.name, highlight)}
+            landed
+            data-slot="session-identity-arc"
+            aria-label={`Arc ${landedArc.name}, landed`}
+          />
+        </span>
+      ) : null}
+      <span
+        className="session-identity-row-standing-facts"
+        data-slot="session-identity-row-standing-facts"
+      >
+        {factsLine}
+      </span>
+    </>
   );
 
   return (

@@ -45,7 +45,7 @@ import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { TugCallsign } from "@/components/tugways/tug-callsign";
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { ArcCallsign } from "@/components/arcs/arc-callsign";
 import { CycleMapTileBadge, type CycleMapTileState } from "@/components/tugways/cycle-surface/cycle-map";
