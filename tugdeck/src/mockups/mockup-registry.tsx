@@ -40,6 +40,7 @@ import { mockup as cycleSwitcherMockup } from "./mockup-cycle-switcher";
 import { mockup as configureTugMockup } from "./mockup-configure-tug";
 import { mockup as progressReportsMockup } from "./mockup-progress-reports";
 import { mockup as workKindsMockup } from "./mockup-work-kinds";
+import { mockup as arcRecapMockup } from "./mockup-arc-recap";
 
 /**
  * One mockup. The shape a mockup file exports as `mockup`.
@@ -107,6 +108,7 @@ export const MOCKUPS: readonly MockupDef[] = byTitle([
   configureTugMockup,
   progressReportsMockup,
   workKindsMockup,
+  arcRecapMockup,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */
