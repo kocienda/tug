@@ -10,12 +10,12 @@ import {
   cycleMapBands,
   cycleMapGeometry,
   cycleMapRoom,
+  cycleMapUnder,
   cycleMapWidthOf,
+  cycleMapWithUnder,
   fitCycleMap,
   layoutCycleMap,
-  measuresOf,
   sealCycleMap,
-  spreadCycleMap,
   type CycleMapEntry,
   type CycleMapGeometry,
   type CycleMapLayout,
@@ -119,9 +119,9 @@ const MADE: readonly Cycle[] = (() => {
 const ALL: readonly Cycle[] = [CODEX, DRAWING, SHOWCASE, LIBRARY, ...MADE];
 
 /** Hosts from the narrowest to the widest, for the sidebar's discs and the full-size card's titled marks. */
-const HOSTS: readonly { size: CycleMapSize; opens: boolean; widths: readonly number[] }[] = [
-  { size: "compact", opens: false, widths: [296, 352, 428, 520, 651] },
-  { size: "titled", opens: true, widths: [600, 900, 1300, 1900] },
+const HOSTS: readonly { size: CycleMapSize; widths: readonly number[] }[] = [
+  { size: "compact", widths: [296, 352, 428, 520, 651] },
+  { size: "titled", widths: [600, 900, 1300, 1900] },
 ];
 
 interface Drawn {
@@ -146,14 +146,14 @@ const heightOf = (bands: readonly Drawn[]): number => bands.reduce((sum, { geome
 const beside = (layout: CycleMapLayout): boolean => layout.wires.some((w) => w.seats.some((s) => s.over === true));
 
 /** The sidebar's room at a card width, its gutters taken. */
-const rail = (card: number): CycleMapRoom => cycleMapRoom(card - 24, "compact", false);
+const rail = (card: number): CycleMapRoom => cycleMapRoom(card - 24, "compact");
 
 /** Every band of every cycle at every host, for a rule that is each band's own. */
 function eachBand(check: (drawn: Drawn, room: CycleMapRoom, scale: CycleMapScale) => void): void {
-  for (const { size, opens, widths } of HOSTS) {
+  for (const { size, widths } of HOSTS) {
     for (const cycle of ALL) {
       for (const width of widths) {
-        const room = cycleMapRoom(width, size, opens);
+        const room = cycleMapRoom(width, size);
         const { bands, scale } = draw(cycle, room, size);
         for (const band of bands) check(band, room, scale);
       }
@@ -172,11 +172,11 @@ describe("branches side by side", () => {
   });
 
   it("never draws more bands in a wider room, nor a taller map in as many bands", () => {
-    for (const { size, opens, widths } of HOSTS) {
+    for (const { size, widths } of HOSTS) {
       for (const cycle of ALL) {
         let before = { count: Infinity, height: Infinity };
         for (const width of widths) {
-          const { bands } = draw(cycle, cycleMapRoom(width, size, opens), size);
+          const { bands } = draw(cycle, cycleMapRoom(width, size), size);
           const now = { count: bands.length, height: heightOf(bands) };
           expect(now.count).toBeLessThanOrEqual(before.count);
           if (now.count === before.count) expect(now.height).toBeLessThanOrEqual(before.height);
@@ -233,7 +233,7 @@ describe("branches side by side", () => {
   });
 
   it("leaves a band with nothing to gain exactly as it was", () => {
-    const wide: CycleMapRoom = { width: cycleMapWidthOf(20, [], "compact"), opens: false };
+    const wide: CycleMapRoom = { width: cycleMapWidthOf(20, [], "compact") };
     const chain = sealCycleMap([1, 2, 3, 4].map((n) => entry(n, n === 1 ? [] : [n - 1], "A"))).entries;
     expect(layoutCycleMap(chain, { room: wide })).toEqual(layoutCycleMap(chain));
     // Two rows tall, and one branch once its hub is set aside: nothing stands beside it.
@@ -241,7 +241,7 @@ describe("branches side by side", () => {
     expect(layoutCycleMap(fork, { room: wide })).toEqual(layoutCycleMap(fork));
     // Three branches, and no room for a second stack.
     const lone = sealCycleMap([1, 2, 3].map((n) => entry(n, [], "A"))).entries;
-    const slim: CycleMapRoom = { width: cycleMapWidthOf(2, [], "compact"), opens: false };
+    const slim: CycleMapRoom = { width: cycleMapWidthOf(2, [], "compact") };
     expect(layoutCycleMap(lone, { room: slim })).toEqual(layoutCycleMap(lone));
   });
 
@@ -273,15 +273,12 @@ describe("branches side by side", () => {
           return from.flatMap((a) => to.map((b) => `${a}>${b}`));
         })
         .sort();
-    eachBand(({ entries, layout, geometry }, room, scale) => {
+    eachBand(({ entries, layout, geometry }) => {
       if (!beside(layout)) return;
       expect(pairs(layout)).toEqual(pairs(layoutCycleMap(entries)));
       expect(clear(geometry)).toBe(true);
-      if (!room.opens) return;
-      const { tileH } = measuresOf(scale);
-      for (const node of layout.nodes.filter((one) => one.ref !== true)) {
-        const spread = spreadCycleMap(layout, scale, [[{ n: node.n, width: 340, height: tileH + 260 }]], room.width)!;
-        expect(clear(spread.open)).toBe(true);
+      for (const { n } of layout.nodes.filter((one) => one.ref !== true)) {
+        expect(clear(cycleMapWithUnder(geometry, cycleMapUnder(geometry.boxes, [{ n, depth: 300 }])))).toBe(true);
       }
     });
   });

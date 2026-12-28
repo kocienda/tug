@@ -1,0 +1,70 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .arc-recap (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .arc-recap-title, .arc-recap-source (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .arc-recap-quote (border-color) |
+ */
+
+/* arc-recap-view.css — an opened arc's recap, on the opened mark's ground.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
+   markdown and the atoms keep their own tokens. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arc-recap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+  min-inline-size: 0;
+  padding-block: var(--tug-space-xs);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.arc-recap-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  min-inline-size: 0;
+}
+
+/* Lines short enough to read. */
+.arc-recap-block > :is(.work-conversation-prose, .arc-recap-quote, .arc-recap-question) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 640px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arc-recap-title {
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arc-recap-source {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The user's own words, set apart from everything that is not theirs. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arc-recap-quote {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.arc-recap-question {
+  font-weight: var(--tug-font-weight-semibold);
+}

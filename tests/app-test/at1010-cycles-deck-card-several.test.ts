@@ -2,15 +2,15 @@
  * AT1010: Shift-press opens marks beside each other on the full-size Cycles &
  * Arcs card.
  *
- *   1. A press opens a mark alone, and a Shift-press on another opens it beside
- *      the first, which stays open on every frame. Both are in view of the map,
- *      neither over the other nor over any mark, each at least 200 px wide and
- *      as tall as what it holds.
+ *   1. A press opens a mark alone, and a Shift-press on another of its row
+ *      opens that one too, while the first stays open on every frame. Neither
+ *      stands over the other nor over any mark, and each is as wide as the map
+ *      and as tall as what it holds.
  *   2. A Shift-press on a stub, on its shelf, opens a third.
  *   3. A press on one open mark's number shuts that one and leaves the rest,
  *      and a plain press on a shut mark shuts them all and opens it alone.
  *   4. Escape shuts every open mark, and the map is as it was.
- *   5. Where a band has no room for one more, the mark opened first gives way.
+ *   5. Every mark of a row can stand open at once: none gives way.
  *   6. The open marks are lit and nothing on the map draws back.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
@@ -113,7 +113,7 @@ interface Box {
 interface Reading {
   /** The open frames, by key, in the card's px, and how far each has grown. */
   frames: Record<string, Box & { grown: number; clipped: number }>;
-  /** Every shut mark, by key. */
+  /** Every mark, by key. */
   marks: Record<string, Box>;
   map: Box;
   /** The marks with a lit wire into them. */
@@ -127,14 +127,15 @@ const mark = (key: string): string => `[data-slot="cycles-card"] button[data-key
 const READ = `(() => {
   const card = document.querySelector('[data-slot="cycles-card"]');
   const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
-  const frames = Array.from(card.querySelectorAll('[data-slot="cycle-map-opened"]'));
+  const frames = Array.from(card.querySelectorAll('[data-slot="cycle-map-under"]'));
+  const holds = (el) => el.firstElementChild.offsetHeight + 9;
   return {
     frames: Object.fromEntries(frames.map((el) => [el.dataset.key, {
       ...box(el),
-      grown: Number(el.style.getPropertyValue("--tugx-cycle-map-grown")),
-      clipped: el.querySelector('[data-slot="cycle-map-opened-detail"]').offsetHeight + 2 - el.offsetHeight,
+      grown: el.offsetHeight / holds(el),
+      clipped: holds(el) - el.offsetHeight,
     }])),
-    marks: Object.fromEntries(Array.from(card.querySelectorAll("button[data-key][data-mark]:not([data-open])")).map((el) => [el.dataset.key, box(el)])),
+    marks: Object.fromEntries(Array.from(card.querySelectorAll("button[data-key][data-mark]")).map((el) => [el.dataset.key, box(el)])),
     map: box(card.querySelector('[data-slot="cycle-map"]')),
     lit: Array.from(card.querySelectorAll(".cycle-map-wire[data-hot]")).map((g) => g.dataset.to).sort(),
     faded: card.querySelectorAll("[data-filtering]").length,
@@ -147,8 +148,8 @@ const RECORD = `(() => {
   window.__at1010 = { rows, live: true };
   const step = () => {
     if (!window.__at1010.live) return;
-    rows.push(Array.from(document.querySelectorAll('[data-slot="cycle-map-opened"]')).map((el) => ({
-      key: el.dataset.key, grown: Number(el.style.getPropertyValue("--tugx-cycle-map-grown")), height: el.offsetHeight,
+    rows.push(Array.from(document.querySelectorAll('[data-slot="cycle-map-under"]')).map((el) => ({
+      key: el.dataset.key, grown: el.offsetHeight / (el.firstElementChild.offsetHeight + 9), height: el.offsetHeight,
     })));
     requestAnimationFrame(step);
   };
@@ -188,11 +189,11 @@ async function standing(card: BodyApp, keys: readonly string[], why: string): Pr
 const overlap = (a: Box, b: Box): boolean =>
   a.left < b.left + b.width - 0.6 && b.left < a.left + a.width - 0.6 && a.top < b.top + b.height - 0.6 && b.top < a.top + a.height - 0.6;
 
-/** The open marks stand clear of each other and of every shut one, within the map, each showing all it holds. */
+/** What is open stands clear of the rest and of every mark, across the map, each showing all it holds. */
 function clear(now: Reading, why: string): void {
   const frames = Object.entries(now.frames);
   frames.forEach(([key, frame], i) => {
-    expect(frame.width, `${why}: ${key} is wide enough to read`).toBeGreaterThan(199.4);
+    expect(frame.width, `${why}: ${key} is as wide as the map`).toBeGreaterThan(now.map.width - 13);
     expect(frame.clipped, `${why}: ${key} is as tall as what it holds`).toBe(0);
     expect(frame.left > now.map.left - 0.6 && frame.left + frame.width < now.map.left + now.map.width + 0.6, `${why}: ${key} within the map`).toBe(true);
     for (const [other, box] of [...frames.slice(i + 1), ...Object.entries(now.marks)]) {
@@ -203,7 +204,7 @@ function clear(now: Reading, why: string): void {
 
 describe.skipIf(!SHOULD_RUN)("AT1010: several marks open on the full-size Cycles & Arcs card", () => {
   test(
-    "Shift-press opens a mark beside the open ones, each shuts alone, Escape shuts them all, and the first gives way where there is no room",
+    "Shift-press opens a mark and leaves the rest open, each shuts alone, Escape shuts them all, and a whole row can stand open",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -250,7 +251,9 @@ describe.skipIf(!SHOULD_RUN)("AT1010: several marks open on the full-size Cycles
         expect(rows.every((row) => row.some((f) => f.key === "e1" && f.grown === 1)), "the first stays open on every frame").toBe(true);
         const growing = new Set(rows.flatMap((row) => row.filter((f) => f.key === "e2").map((f) => f.height)));
         expect(growing.size, "the second grows over a run of frames").toBeGreaterThan(4);
-        expect(both.lit, "the wires into both are lit").toEqual(expect.arrayContaining(["1", "2"]));
+        // The pointer is on the mark it pressed, and a mark pointed at lights its own wires alone.
+        await card.nativeClickAtElement('[data-slot="cycle-map-under"][data-key="e2"] [data-slot="cycles-card-mark-title"]');
+        await card.waitForCondition<boolean>(`(() => { const { lit } = ${READ}; return lit.includes("1") && lit.includes("2"); })()`, { timeoutMs: 3000 });
         expect(both.faded, "and nothing draws back").toBe(0);
 
         // 2. A third, on the shelf.
@@ -279,14 +282,14 @@ describe.skipIf(!SHOULD_RUN)("AT1010: several marks open on the full-size Cycles
         await press("sA");
         await standing(card, ["sA"], "the sketch, as a disc");
 
-        // 5. As discs the row is one band, with room for three at 200 px and not for four.
+        // 5. As discs the row is one band, and all four of it stand open.
         await shiftPress("e1");
         await standing(card, ["sA", "e1"], "beside the sketch");
         await shiftPress("e2");
         const three = await standing(card, ["sA", "e1", "e2"], "three in a row");
         clear(three, "three in a row");
         await shiftPress("e3");
-        clear(await standing(card, ["e1", "e2", "e3"], "the first opened gives way"), "the last three");
+        clear(await standing(card, ["sA", "e1", "e2", "e3"], "none gives way"), "the whole row");
 
         // 4. Escape shuts them all.
         await app.nativeKey("Escape");

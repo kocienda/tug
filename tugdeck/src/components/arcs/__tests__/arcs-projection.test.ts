@@ -440,6 +440,12 @@ describe("projectArcsCard — lineage and the keeper, from the wire", () => {
     expect(sketch("D").proposed).toBeUndefined();
   });
 
+  test("a sketch carries its record's id, and a letter with no sketch behind it has none", () => {
+    expect(sketch("B").id).toBe("1b2c3d4e");
+    const bare = projectArcsCard(withCycles([cycleWith(GOLDEN_CYCLE.entries.map((e) => ({ ...e, from: ["Z"] })), { sketches: [] })]), NOBODY);
+    expect(bare.cycles[0]!.sketches.map((s) => [s.letter, s.id])).toEqual([["Z", undefined]]);
+  });
+
   test("a sketch's earlier versions are whole, newest first, each with its own id", () => {
     const versions = sketch("A").versions!;
     expect(versions.map((v) => v.id)).toEqual(["0a1b2c3d:v1"]);

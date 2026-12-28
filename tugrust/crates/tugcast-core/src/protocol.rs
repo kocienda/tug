@@ -53,6 +53,12 @@ impl FeedId {
     /// Per-file watch requests — `watch` / `unwatch` / `reset`
     /// (tugdeck → tugcast)
     pub const FILE_WATCH_QUERY: Self = Self(0x14);
+    /// There may be something new to read of a running arc's conversation
+    /// (tugcast → tugdeck)
+    pub const CONVERSATION_WATCH: Self = Self(0x15);
+    /// Which running arcs a page is reading: `watch` / `unwatch` / `reset`
+    /// (tugdeck → tugcast)
+    pub const CONVERSATION_WATCH_QUERY: Self = Self(0x16);
     /// Retired: the GIT status snapshot feed was replaced by CHANGESET
     /// (0x23) when the git card retired ([P16]). The constant stays
     /// reserved — never reuse 0x20 for another feed.
@@ -230,6 +236,8 @@ impl FeedId {
             Self::FILETREE_QUERY => Some("FileTreeQuery"),
             Self::FILE_WATCH => Some("FileWatch"),
             Self::FILE_WATCH_QUERY => Some("FileWatchQuery"),
+            Self::CONVERSATION_WATCH => Some("ConversationWatch"),
+            Self::CONVERSATION_WATCH_QUERY => Some("ConversationWatchQuery"),
             Self::GIT => Some("Git"),
             Self::GIT_DIFF => Some("GitDiff"),
             Self::GIT_DIFF_QUERY => Some("GitDiffQuery"),
@@ -532,6 +540,8 @@ mod tests {
         assert_eq!(FeedId::FILETREE_QUERY.as_byte(), 0x12);
         assert_eq!(FeedId::FILE_WATCH.as_byte(), 0x13);
         assert_eq!(FeedId::FILE_WATCH_QUERY.as_byte(), 0x14);
+        assert_eq!(FeedId::CONVERSATION_WATCH.as_byte(), 0x15);
+        assert_eq!(FeedId::CONVERSATION_WATCH_QUERY.as_byte(), 0x16);
         assert_eq!(FeedId::FILE_WATCH.name(), Some("FileWatch"));
         assert_eq!(FeedId::FILE_WATCH_QUERY.name(), Some("FileWatchQuery"));
         assert_eq!(FeedId::GIT.as_byte(), 0x20);
@@ -608,7 +618,7 @@ mod tests {
 
     /// The size both tables must agree on, so a scanner that silently matches
     /// nothing cannot pass vacuously.
-    const FEED_TABLE_LEN: usize = 45;
+    const FEED_TABLE_LEN: usize = 47;
 
     /// A screaming-snake identifier, and nothing else.
     fn is_feed_constant_name(name: &str) -> bool {

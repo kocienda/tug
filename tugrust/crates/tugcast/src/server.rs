@@ -2727,6 +2727,14 @@ pub(crate) fn build_app(
         .route("/api/draft", post(draft_handler))
         .route("/api/arc", post(arc_handler))
         .route("/api/session", post(session_handler))
+        .route(
+            "/api/conversation",
+            get(crate::work_conversation::get_conversation),
+        )
+        .route(
+            "/api/conversation/picture",
+            get(crate::work_conversation::get_conversation_picture),
+        )
         .route("/api/changes-write", post(changes_write_handler))
         // A frontend fault outlives the page it happened on: the user's
         // next act is Reload, which destroys every in-memory record of it.

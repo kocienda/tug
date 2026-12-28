@@ -16,14 +16,13 @@ import { CYCLES_CARD_ID } from "@/lib/cycles-card-id";
 import { onlyCycleOf } from "@/lib/cycles-scope";
 import { getOpenCard } from "@/lib/open-card-registry";
 import { CyclesCardContent } from "./cycles-card";
+import { CYCLES_CARD_TITLE } from "./cycles-card-header";
 import { cyclesCardTitle, parseCyclesScope } from "./cycles-card-scope";
-
-const DEFAULT_TITLE = "Cycles & Arcs";
 
 /** What a mounted card holds: the cycles it is on now, which its saved scope may trail. */
 function liveCyclesIdentity(cardId: string): CardIdentityFacts | null {
   const scope = getOpenCard("cycles", cardId)?.getScope() ?? null;
-  return scope === null ? null : { title: cyclesCardTitle(scope) ?? DEFAULT_TITLE, onCycle: onlyCycleOf(scope) };
+  return scope === null ? null : { title: cyclesCardTitle(scope) ?? CYCLES_CARD_TITLE, onCycle: onlyCycleOf(scope) };
 }
 
 /** What a card nobody has mounted holds: the cycles its saved scope names. */
@@ -39,15 +38,15 @@ export function registerCyclesCard(): void {
     contentFactory: (cardId) => <CyclesCardContent cardId={cardId} />,
     // A card is a choice of cycles somebody made, and closing it loses that
     // choice, so a close always asks.
-    defaultMeta: { title: DEFAULT_TITLE, icon: "GitBranch", closable: true, confirmClose: true },
+    defaultMeta: { title: CYCLES_CARD_TITLE, icon: "GitBranch", closable: true, confirmClose: true },
     identity: { live: liveCyclesIdentity, parked: parkedCyclesIdentity },
     // Its verbs aim at the Session card focused before it, as the sidebar
     // card's do.
     bodyFollows: true,
     sizePolicy: {
       // A map 480 px wide, and the 28 px the card's border, padding and
-      // scrollbar take. In a narrower map an open mark (300 px at least) has
-      // no room beside its neighbours, even drawn down to bare discs.
+      // scrollbar take: what a mark opens is as wide as the map, and in a
+      // narrower one its rows would wrap at every few words.
       min: { width: 508, height: 320 },
       preferred: { width: CONTENT_WIDTH_COMFY_PX, height: 720 },
     },

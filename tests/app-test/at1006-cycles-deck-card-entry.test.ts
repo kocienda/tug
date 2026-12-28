@@ -1,13 +1,14 @@
 /**
  * AT1006: what an opened entry holds on the full-size Cycles & Arcs card.
  *
- *   1. A running arc's entry has its rows, its arc's steps and its verbs, each
+ *   1. A running arc's entry has its rows, its verbs, and its arc's steps, which
+ *      are a count until a press unfolds them, each
  *      row at least 26 px tall. A drag over its text selects it, a link and
  *      all, and Select All takes the whole of it.
  *   2. Its Discard asks first, and Cancel leaves the arc and the open mark.
  *   3. A `Needed by` link opens the entry it names, and a sketch's letter its
  *      sketch, and Escape still closes what a link opened.
- *   4. A stub says who promised it and offers Brief.
+ *   4. A stub says who promised it and what that brief is for, and offers Brief.
  *   5. A press on the brief's atom opens the brief in a card.
  *   6. A step, the cycle's name and the arc's, cut short, each say themselves
  *      whole on hover, as a shelf's heading does.
@@ -55,7 +56,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const SID = "a7c0d1ea-0000-4000-8000-000000001006";
 const ARC = "at1006-first";
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
-const DETAIL = '[data-slot="cycle-map-opened-detail"]';
+const DETAIL = '[data-slot="cycles-card-opened"]';
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 
 let scratch: ArcScratchRepo | null = null;
@@ -76,7 +77,7 @@ beforeAll(() => {
     checkout: CHECKOUT,
     files: {
       "briefs/one.md": "# First brief\n\nWhat the first brief says.\n",
-      "briefs/two.md": "# Second brief\n\nWaits.\n",
+      "briefs/two.md": "# Second brief\n\n**Purpose:** The second is what the first makes room for.\n\nWaits.\n",
     },
   });
   fixtureDir = seedScratchSession(scratch.repo, SID);
@@ -166,13 +167,13 @@ const READ = `(() => {
 async function opened(card: BodyApp, key: string): Promise<Detail> {
   await card.waitForCondition<boolean>(
     `(() => {
-      const f = document.querySelector('[data-slot="cycle-map-opened"]');
+      const f = document.querySelector('[data-slot="cycle-map-under"]');
       if (f === null || f.dataset.key !== "${key}") return false;
       const r = f.getBoundingClientRect();
       const at = [r.left, r.top, r.width, r.height].join();
       const was = window.__at1006;
       if (was === undefined || was.at !== at) window.__at1006 = { at, since: performance.now() };
-      return f.style.getPropertyValue("--tugx-cycle-map-grown") === "1" && was !== undefined && was.at === at && performance.now() - was.since > 150;
+      return f.offsetHeight === f.firstElementChild.offsetHeight + 9 && was !== undefined && was.at === at && performance.now() - was.since > 150;
     })()`,
     { timeoutMs: 5000 },
   );
@@ -222,7 +223,13 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         // A running arc's entry.
         await card.nativeClickAtElement(mark("e1"));
         await opened(card, "e1");
+        const STEPS = `${DETAIL} [data-slot="cycles-card-mark-steps"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${STEPS}') !== null`, { timeoutMs: 5000 });
+        const folded = await card.evalJS<string>(`document.querySelector('${STEPS}').textContent`);
+        expect(folded, "the steps are folded to a count").toMatch(/^Steps · \d of 3 done$/);
+        await card.nativeClickAtElement(`${STEPS} button`);
         await card.waitForCondition<boolean>(`document.querySelectorAll('${DETAIL} [data-slot="arc-step"]').length === 3`, { timeoutMs: 5000 });
+        await opened(card, "e1");
         const first = await card.evalJS<Detail>(READ);
         note("at1006 first", JSON.stringify(first));
         expect(first.title).toBe("First brief");
@@ -304,6 +311,12 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         expect(stub.rows["Promised by"]).toBe("two.md");
         expect(stub.rows.Brief).toBeUndefined();
         expect(stub.verbs).toEqual(["Drop", "Brief"]);
+        const PROMISED = `${DETAIL} [data-slot="arc-recap-block"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${PROMISED}') !== null`, { timeoutMs: 5000 });
+        const why = await card.evalJS<string[]>(`Array.from(document.querySelectorAll('${PROMISED}')).map((el) => el.innerText)`);
+        expect(why.length, "promised work has the one block").toBe(1);
+        expect(why[0]).toContain("The second is what the first makes room for.");
+        expect(why[0]).toContain("two.md");
 
         await card.nativeClickAtElement(`[data-testid="cycles-card-tile"] [data-segment-value="discs"]`);
         await card.nativeClickAtElement(mark("e1"));

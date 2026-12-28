@@ -937,6 +937,11 @@ pub struct ArcRunState {
     /// only the wire lacked them, so the placard had nothing to show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The question the arc is stopped on, in the stage's own words; absent
+    /// unless it is stopped on one. Never read from [`Self::note`]: a Keep
+    /// Stopped is a later note, and leaves the question standing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
     /// **What the wheel is waiting for, whenever it waits** — one composed
     /// sentence, or absent when the wheel is not waiting.
     ///

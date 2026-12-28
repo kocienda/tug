@@ -146,7 +146,8 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useArcRead } from "@/lib/arc-read-store";
 import { CardIdContext } from "@/lib/card-id-context";
-import { CycleRailEmblem, CycleRailHeading } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailHeading } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 

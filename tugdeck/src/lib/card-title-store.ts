@@ -105,6 +105,20 @@ export interface DocumentMastheadPayload {
   readonly detail?: string | null;
   /** Lead-line glyph, resolved against the lucide `icons` map by the chrome. */
   readonly icon?: string;
+  /** The cycle the card is on, whose emblem leads the title in the glyph's place. */
+  readonly emblem?: MastheadEmblem;
+}
+
+/** A cycle's emblem, as its disc is drawn from it. */
+export interface MastheadEmblem {
+  /** The cycle's id: what the disc's Change Emblem… changes. */
+  readonly id: string;
+  /** Absent while the cycle has not been given one. */
+  readonly emblem?: string;
+  /** A series hue 1 to 8; absent for the ink. */
+  readonly tint?: number;
+  /** The cycle's count in words, the disc's tooltip. */
+  readonly landedText: string;
 }
 
 /** One changed file on a commit masthead's record — the copy's roster row. */
@@ -213,8 +227,14 @@ function sameMasthead(
     (a.descriptionKind ?? "text") === (other.descriptionKind ?? "text") &&
     (a.descriptionStandIn ?? false) === (other.descriptionStandIn ?? false) &&
     (a.detail ?? null) === (other.detail ?? null) &&
-    a.icon === other.icon
+    a.icon === other.icon &&
+    sameEmblem(a.emblem, other.emblem)
   );
+}
+
+function sameEmblem(a: MastheadEmblem | undefined, b: MastheadEmblem | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.id === b.id && a.emblem === b.emblem && a.tint === b.tint && a.landedText === b.landedText;
 }
 
 class CardTitleStore extends Subscribable {

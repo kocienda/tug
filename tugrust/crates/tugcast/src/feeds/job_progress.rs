@@ -12,33 +12,28 @@
 //! whole of it: a progress line is at its end, and a job's log can be
 //! gigabytes.
 //!
-//! **The watch is kqueue's, on each file, not FSEvents'.** FSEvents — what
-//! `file_watch` and every other watch here rides — reports a file the job
-//! holds open at its creation and then not again until it is closed, and a
-//! download's log stays open for the whole job: a bar drawn from it would sit
-//! at its first reading until the download had finished. kqueue's vnode
-//! events fire on every write. Each file's parent directory is watched too,
-//! so a file that does not exist yet when the job starts, or a log rotated
-//! or re-created under the same name, is picked up when it appears.
+//! **The watch is [`FileWrites`], which sees every write to a file its writer
+//! holds open.** A download's log stays open for the whole job, and a watch
+//! that spoke only when it closed would leave the bar at its first reading
+//! until the download had finished. A file that does not exist yet when the
+//! job starts, or a log rotated under the same name, is picked up when it
+//! appears.
 //!
 //! **A follow lives as long as its job.** [`follow`] answers a [`Follow`] that
 //! cancels the watch when it is dropped, and the job's ledger entry holds it,
 //! so every path that ends a job — its closing edge, a step's close, a relay
 //! that died — ends the follow with it, and none of them has to remember to.
 
-use std::collections::HashSet;
-use std::ffi::CString;
 use std::io::{Read, Seek, SeekFrom};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::Mutex;
-use tokio::sync::mpsc;
 use tokio_util::sync::{CancellationToken, DropGuard};
 use tugcore::progress_line::{ProgressReading, read_progress};
+
+use super::file_writes::FileWrites;
 
 /// How much of a file's end is read at each look.
 pub const TAIL_BYTES: u64 = 8 * 1024;
@@ -212,19 +207,13 @@ where
     if files.is_empty() {
         return Follow::default();
     }
-    let (tx, mut rx) = mpsc::unbounded_channel::<()>();
-    let Some(writes) = Writes::arm(files.clone()) else {
-        tracing::warn!("job progress: no kqueue could be made");
-        return Follow::default();
+    let mut writes = match FileWrites::watch(&files, "job-progress") {
+        Ok(writes) => writes,
+        Err(error) => {
+            tracing::warn!(%error, "job progress: the files could not be watched");
+            return Follow::default();
+        }
     };
-    let kq = Arc::clone(&writes.kq);
-    let spawned = std::thread::Builder::new()
-        .name("job-progress".into())
-        .spawn(move || writes.run(&tx));
-    if spawned.is_err() {
-        tracing::warn!("job progress: no thread could be started");
-        return Follow::default();
-    }
     let token = CancellationToken::new();
     let task_token = token.clone();
     tokio::spawn(async move {
@@ -238,185 +227,23 @@ where
             }
             tokio::select! {
                 _ = task_token.cancelled() => break,
-                got = rx.recv() => if got.is_none() { break },
+                changed = writes.changed() => if changed.is_none() { break },
             }
             tokio::select! {
                 _ = task_token.cancelled() => break,
                 _ = tokio::time::sleep(DEBOUNCE) => {}
             }
-            while rx.try_recv().is_ok() {}
+            writes.pending();
         }
-        wake(kq.as_raw_fd());
     });
     Follow(Some(Arc::new(token.drop_guard())))
-}
-
-/// The `ident` of the user event that tells a [`Writes`] thread to end.
-const WAKE: usize = 0;
-
-/// What a followed file's vnode is watched for: it grew or was written, or it
-/// went away and a new one may take its name.
-const FILE_NOTES: u32 = libc::NOTE_WRITE
-    | libc::NOTE_EXTEND
-    | libc::NOTE_DELETE
-    | libc::NOTE_RENAME
-    | libc::NOTE_REVOKE;
-
-/// The notes after which a file's descriptor names a vnode that is no longer
-/// at its path.
-const GONE_NOTES: u32 = libc::NOTE_DELETE | libc::NOTE_RENAME | libc::NOTE_REVOKE;
-
-/// A kqueue watching the followed files for writes, and their directories for
-/// a file arriving under a followed name. Its thread blocks in `kevent` with
-/// no timeout, and ends on the [`WAKE`] user event.
-struct Writes {
-    kq: Arc<OwnedFd>,
-    files: Vec<PathBuf>,
-    /// Each file's descriptor, when it is open and watched.
-    open: Vec<Option<OwnedFd>>,
-    /// The parent directories' descriptors, held so their watches stand.
-    _dirs: Vec<OwnedFd>,
-}
-
-impl Writes {
-    fn arm(files: Vec<PathBuf>) -> Option<Self> {
-        // SAFETY: `kqueue` takes no arguments; a negative answer is an error.
-        let raw = unsafe { libc::kqueue() };
-        if raw < 0 {
-            return None;
-        }
-        // SAFETY: `raw` is a descriptor this call just made and nothing else owns.
-        let kq = Arc::new(unsafe { OwnedFd::from_raw_fd(raw) });
-        if !register(
-            raw,
-            WAKE,
-            libc::EVFILT_USER,
-            libc::EV_ADD | libc::EV_CLEAR,
-            0,
-        ) {
-            return None;
-        }
-        let parents: HashSet<&Path> = files.iter().filter_map(|path| path.parent()).collect();
-        let dirs = parents
-            .into_iter()
-            .filter_map(|dir| {
-                let fd = open_for_events(dir)?;
-                watch_vnode(raw, &fd, libc::NOTE_WRITE).then_some(fd)
-            })
-            .collect();
-        let open = files.iter().map(|_| None).collect();
-        let mut writes = Self {
-            kq,
-            files,
-            open,
-            _dirs: dirs,
-        };
-        writes.open_missing();
-        Some(writes)
-    }
-
-    /// Open and watch every followed file that exists and is not yet watched.
-    fn open_missing(&mut self) {
-        let kq = self.kq.as_raw_fd();
-        for (path, slot) in self.files.iter().zip(self.open.iter_mut()) {
-            if slot.is_none() {
-                *slot = open_for_events(path).filter(|fd| watch_vnode(kq, fd, FILE_NOTES));
-            }
-        }
-    }
-
-    /// Block on the kqueue and say on `tx` whenever a followed file may have
-    /// changed, until the wake arrives or nobody is listening.
-    fn run(mut self, tx: &mpsc::UnboundedSender<()>) {
-        let kq = self.kq.as_raw_fd();
-        // SAFETY: `kevent` is plain data; zeroed is a valid value for it.
-        let mut events: [libc::kevent; 16] = unsafe { std::mem::zeroed() };
-        loop {
-            // SAFETY: `events` is a live buffer of the length passed, and a
-            // null timeout blocks until an event arrives.
-            let n = unsafe {
-                libc::kevent(
-                    kq,
-                    std::ptr::null(),
-                    0,
-                    events.as_mut_ptr(),
-                    events.len() as i32,
-                    std::ptr::null(),
-                )
-            };
-            if n < 0 {
-                if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
-                    continue;
-                }
-                tracing::warn!("job progress: kevent failed, follow ends");
-                return;
-            }
-            for event in &events[..n as usize] {
-                if event.filter == libc::EVFILT_USER {
-                    return;
-                }
-                if event.fflags & GONE_NOTES != 0 {
-                    for slot in &mut self.open {
-                        if slot
-                            .as_ref()
-                            .is_some_and(|fd| fd.as_raw_fd() as usize == event.ident)
-                        {
-                            *slot = None;
-                        }
-                    }
-                }
-            }
-            self.open_missing();
-            if tx.send(()).is_err() {
-                return;
-            }
-        }
-    }
-}
-
-/// Open `path` for its events alone: the descriptor reads nothing and does
-/// not keep its volume from unmounting.
-fn open_for_events(path: &Path) -> Option<OwnedFd> {
-    let path = CString::new(path.as_os_str().as_bytes()).ok()?;
-    // SAFETY: `path` is a NUL-terminated string that outlives the call.
-    let fd = unsafe { libc::open(path.as_ptr(), libc::O_EVTONLY) };
-    // SAFETY: a non-negative answer is a descriptor nothing else owns.
-    (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
-}
-
-/// Watch `fd`'s vnode for `notes`, reported once per change.
-fn watch_vnode(kq: RawFd, fd: &OwnedFd, notes: u32) -> bool {
-    register(
-        kq,
-        fd.as_raw_fd() as usize,
-        libc::EVFILT_VNODE,
-        libc::EV_ADD | libc::EV_CLEAR,
-        notes,
-    )
-}
-
-/// Tell a [`Writes`] thread to end.
-fn wake(kq: RawFd) {
-    register(kq, WAKE, libc::EVFILT_USER, 0, libc::NOTE_TRIGGER);
-}
-
-fn register(kq: RawFd, ident: usize, filter: i16, flags: u16, fflags: u32) -> bool {
-    let change = libc::kevent {
-        ident,
-        filter,
-        flags,
-        fflags,
-        data: 0,
-        udata: std::ptr::null_mut(),
-    };
-    // SAFETY: one change from a live struct, no event buffer, no timeout.
-    unsafe { libc::kevent(kq, &change, 1, std::ptr::null_mut(), 0, std::ptr::null()) == 0 }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+    use tokio::sync::mpsc;
     use tugcore::progress_line::ProgressFormat;
 
     fn tqdm(done: u64) -> String {

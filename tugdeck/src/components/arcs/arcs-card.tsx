@@ -195,7 +195,8 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { useCycleHosting } from "@/components/arcs/cycle-hosting";
 import { CycleFollowContext, useFollowMark } from "@/components/tugways/cycle-surface/cycle-follow";
-import { CycleRailBody, CycleRailEmblem, CycleRailHeading, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailBody, CycleRailHeading, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";

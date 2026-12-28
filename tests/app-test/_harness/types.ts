@@ -675,6 +675,8 @@ export interface LedgerSeedSession {
    * segments are done and whose newest one is not.
    */
   state?: "live" | "closed";
+  /** The session is private, as `/private` makes one. */
+  private?: boolean;
   /**
    * A turn on this session completed while the user was elsewhere, written
    * through the same `record_turn_end` a successful `turn_complete` calls, so

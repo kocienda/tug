@@ -54,6 +54,7 @@ describe("the masthead equality guard", () => {
       { ...BASE, icon: "GitCompareArrows" },
       { ...BASE, descriptionKind: "text" },
       { ...BASE, descriptionStandIn: true },
+      { ...BASE, emblem: { id: "aaaaaaaa", landedText: "1/2 landed" } },
     ];
     for (const next of changed) {
       expect(notifiesFor([BASE, next]), JSON.stringify(next)).toBe(2);

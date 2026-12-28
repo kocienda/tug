@@ -10,14 +10,14 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role       | Context |
  * |--------------------------------------------------|---------------------------------------------------|------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -emblem, -band-words (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -stubs, -words (color); -emblem (border-color) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -emblem[data-tint] -emblem-glyph (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -band-words (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -stubs, -words (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border); -band (border-color) |
  * | --tug7-element-chart-fill-normal-good-rest       | --tug7-surface-global-primary-normal-content-rest | informational | -band-check (color) |
  *
  * Every class in the Context column is `.cycle-rail` plus the suffix
- * shown. A cycle stands on the card's own ground, the content surface, and
+ * shown. The emblem's disc is `cycle-rail-emblem.css`'s.
+ * A cycle stands on the card's own ground, the content surface, and
  * paints that ground under its name line, which holds the top of the card's
  * scroller. The map's tiles and seals paint themselves.
  */
@@ -70,67 +70,6 @@
   min-width: 0;
   padding-inline: var(--tugx-cycle-surface-gutter);
   padding-block-end: var(--tugx-cycle-surface-gutter);
-}
-
-/* The disc: the cycle's emblem alone, in a ring. A right-click on it offers
-   the emblem. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 999px;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: 16px;
-}
-
-.cycle-rail-emblem-glyph {
-  display: inline-flex;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="1"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="2"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="3"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="4"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="5"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="6"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="7"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-emblem[data-tint="8"] .cycle-rail-emblem-glyph {
-  color: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
 /* The two lines and the `…` options, on the disc's centre line. A press on

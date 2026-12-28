@@ -3722,6 +3722,14 @@ mod tests {
     }
 
     #[test]
+    fn a_replay_notice_never_reads_back_as_the_users_words() {
+        use tugcore::session_transcript::conversation::conversation_str;
+        let text = compose_replay_notice("demo", "main", "abcdef0123456789", &[]);
+        let record = serde_json::json!({ "type": "user", "message": { "content": text } });
+        assert!(conversation_str(&record.to_string(), &[]).turns.is_empty());
+    }
+
+    #[test]
     fn a_replay_notice_with_no_delta_says_so_rather_than_listing_nothing() {
         let text = compose_replay_notice("demo", "main", "abcdef0123456789", &[]);
         assert!(text.contains("no file changes"));

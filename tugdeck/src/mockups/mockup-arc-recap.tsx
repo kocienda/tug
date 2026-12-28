@@ -10,12 +10,16 @@
  *
  * Three answers, on one mock of the full-size Cycles & Arcs card:
  *
- * - **A · Recap**: the arc opens in the map, as it does now, to four short
- *   blocks and a way into the session.
+ * - **A · Recap**: the arc opens to four short blocks and a way into the
+ *   session.
  * - **B · Recap and conversation**: the arc opens across the card. Under the
  *   recap is the conversation with its tool calls folded to a count.
- * - **C · Transcript**: the arc opens as it does now, and the session's whole
+ * - **C · Transcript**: the arc opens to its facts, and the session's whole
  *   transcript stands under the map.
+ *
+ * B was chosen, so every version opens its arc across the card, which is the
+ * one way the map opens a mark now. A and C were drawn with the arc opened in
+ * the mark's own frame, 340 px wide at most.
  *
  * **The recap is assembled, never written.** Every block is words or pictures
  * that already exist, quoted as they are, and names the turn or the record it
@@ -45,7 +49,7 @@ import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { CycleMap, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
-import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
@@ -58,7 +62,6 @@ import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control"
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { laneHue } from "@/lib/arc-lane";
 
 import type { MockupDef } from "./mockup-registry";
 
@@ -509,9 +512,9 @@ type Tile = "titled" | "full";
 type Moment = "joined" | "running";
 
 const VERSIONS: readonly { value: Version; label: string; note: string }[] = [
-  { value: "recap", label: "A · Recap", note: "The arc opens in the map, where it does now, to the recap. The conversation is one press away, in its session." },
+  { value: "recap", label: "A · Recap", note: "The arc opens to the recap. The conversation is one press away, in its session." },
   { value: "both", label: "B · Recap + Conversation", note: "The arc opens across the card. The conversation stands under the recap, with each run of tool calls folded to a count." },
-  { value: "transcript", label: "C · Transcript", note: "The arc opens as it does now, and its session's whole transcript stands under the map." },
+  { value: "transcript", label: "C · Transcript", note: "The arc opens to its facts, and its session's whole transcript stands under the map." },
 ];
 
 const TILES = [
@@ -610,9 +613,12 @@ function RecapCard(): React.ReactElement {
     return {
       key,
       closing,
-      ...(arc !== undefined ? { lane: laneHue(arc.n) } : {}),
-      head: <span className="cycles-card-mark-title">{arc?.title ?? "Sketch A"}</span>,
-      body: arc !== undefined ? <ArcBody key={`${version} ${moment}`} arc={arc} version={version} go={go} /> : <SketchBody go={go} />,
+      body: (
+        <div className="cycles-card-opened">
+          <span className="cycles-card-mark-title">{arc?.title ?? "Sketch A"}</span>
+          {arc !== undefined ? <ArcBody key={`${version} ${moment}`} arc={arc} version={version} go={go} /> : <SketchBody go={go} />}
+        </div>
+      ),
       onClosed: () => setMarks((was) => was.filter((mark) => mark.key !== key)),
     };
   });
@@ -641,8 +647,6 @@ function RecapCard(): React.ReactElement {
           </div>
           <div className="mk-ar-card-body">
             <CycleMap
-              // The two ways of opening are two maps, so neither inherits the other's motion.
-              key={version === "both" ? "under" : "beside"}
               tiles={tiles}
               sketches={[SKETCH]}
               emblem={CYCLE.emblem}
@@ -652,7 +656,7 @@ function RecapCard(): React.ReactElement {
               onPress={press}
               onClear={() => {}}
               open={open}
-              opening={version === "both" ? "under" : "beside"}
+              sealsOpen
             />
             {version === "transcript" && shown !== undefined ? (
               <div className="mk-ar-under">

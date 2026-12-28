@@ -139,9 +139,9 @@ const SKIPPED_TOP_LEVEL_TYPES: [&str; 8] = [
     "mode",
 ];
 
-/// `assistant` `stop_reason` values that close a cycle cleanly. Mirror of
-/// tugcode's `TERMINAL_STOP_REASONS`.
-const TERMINAL_STOP_REASONS: [&str; 4] = ["end_turn", "stop_sequence", "max_tokens", "refusal"];
+// The `stop_reason` values that close a cycle cleanly. Mirror of tugcode's
+// `TERMINAL_STOP_REASONS`.
+use tugcore::session_transcript::conversation::TERMINAL_STOP_REASONS;
 
 /// The fields the engine reads from a JSONL line. `message` is captured
 /// unparsed ([`serde_json::value::RawValue`]) so the bulk assistant

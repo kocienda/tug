@@ -835,6 +835,30 @@ pub(crate) async fn supervisor(
     // its backend with the sender's client id.
     feed_router.register_addressed_input(FeedId::FILETREE_QUERY, ft_input_tx);
     feed_router.register_addressed_input(FeedId::FILE_WATCH_QUERY, file_watch_input_tx);
+
+    // The running arcs the pages have open, followed by their histories.
+    // Each arc's news goes to the pages reading it, and a page's departure
+    // releases what it followed.
+    let (conversation_watch_tx, _) =
+        tokio::sync::broadcast::channel::<crate::pages::AddressedFrame>(256);
+    let (conversation_watch, conversation_watch_input_tx) =
+        crate::feeds::conversation_watch::ConversationWatchService::new(
+            conversation_watch_tx.clone(),
+            Arc::clone(&pages),
+            Arc::clone(&ledger),
+        );
+    tokio::spawn(conversation_watch.run(cancel.clone()));
+    feed_router.register_addressed_input(
+        FeedId::CONVERSATION_WATCH_QUERY,
+        conversation_watch_input_tx,
+    );
+    feed_router.register_addressed_stream(
+        conversation_watch_tx,
+        Some(Frame::new(
+            FeedId::CONVERSATION_WATCH,
+            br#"{"type":"resync"}"#.to_vec(),
+        )),
+    );
     feed_router.register_addressed_input(FeedId::GIT_DIFF_QUERY, gd_input_tx);
     feed_router.register_addressed_input(FeedId::GIT_LOG_QUERY, gl_input_tx);
     feed_router.register_addressed_input(FeedId::GIT_COMMIT_FILES_QUERY, gcf_input_tx);

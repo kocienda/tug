@@ -1809,6 +1809,7 @@ pub(crate) const PER_PAGE_INPUTS: &[FeedId] = &[
     FeedId::OVERVIEW_INPUT,
     FeedId::FILETREE_QUERY,
     FeedId::FILE_WATCH_QUERY,
+    FeedId::CONVERSATION_WATCH_QUERY,
     FeedId::GIT_DIFF_QUERY,
     FeedId::GIT_LOG_QUERY,
     FeedId::GIT_COMMIT_FILES_QUERY,

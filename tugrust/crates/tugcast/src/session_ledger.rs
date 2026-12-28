@@ -424,6 +424,21 @@ pub struct PublicLine {
     pub tag: Option<String>,
 }
 
+/// What a surface that shows a session's words may make of it
+/// ([`SessionLedger::session_standing`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionStanding {
+    /// The session's whole line is public, and this is the segment's row.
+    Public {
+        line: PublicLine,
+        row: Box<SessionRow>,
+    },
+    /// Some segment of its line is private, or its privacy could not be read.
+    Private,
+    /// This ledger holds no row for it, so nobody here can vouch for it.
+    Unrecorded,
+}
+
 /// One row of the `sessions` table, also the wire shape for the CONTROL
 /// `list_sessions` response and the `session_updated` push.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -6025,6 +6040,24 @@ impl SessionLedger {
         })
     }
 
+    /// [`Self::public_line_of`], telling the two reasons it answers `None`
+    /// apart, for a surface that says why it shows nothing. An id a session
+    /// once answered to is that session.
+    pub fn session_standing(&self, session_id: &str) -> SessionStanding {
+        let row_id = row_id_in(&self.db.lock(), session_id);
+        match self.get(&row_id) {
+            Ok(None) => SessionStanding::Unrecorded,
+            Err(_) => SessionStanding::Private,
+            Ok(Some(row)) => match self.public_line_of(&row_id) {
+                Some(line) => SessionStanding::Public {
+                    line,
+                    row: Box::new(row),
+                },
+                None => SessionStanding::Private,
+            },
+        }
+    }
+
     /// Every id a segment of an open line answers to, with its line: the
     /// lines a card is on, or comes back to on a relaunch. A private line is
     /// left out whole, by [`Self::public_line_of`]'s rule.
@@ -7675,12 +7708,10 @@ impl SessionLedger {
     }
 
     /// Every prompt the wheel sent on the line `session_id` is a segment of,
-    /// oldest first. This is the read surface tugcode's `runReplay` consumes
-    /// through the cross-process `bun:sqlite` handle — tugcast itself never
-    /// reads these rows, it only writes them. The query is mirrored here, and
-    /// kept in lockstep with `readWheelPromptsForLine` in tugcode's
-    /// `session.ts`, so the writer is tested against what the reader asks.
-    #[cfg(test)]
+    /// oldest first. A reader of the line's histories spends them to tell the
+    /// wheel's words from the user's. tugcode's `runReplay` asks the same
+    /// question through its own `bun:sqlite` handle, so the query is kept in
+    /// lockstep with `readWheelPromptsForLine` in tugcode's `session.ts`.
     pub fn list_wheel_prompts_for_line(
         &self,
         session_id: &str,

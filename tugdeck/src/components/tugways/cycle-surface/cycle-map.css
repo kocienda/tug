@@ -54,7 +54,7 @@
  * | --tug7-element-tone-fill-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-work-fill (background)                           |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | [data-chosen] seal (outline)                                |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words (color); a titled mark's hover and press (background) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words[data-quiet] (color); a chosen titled mark and .cycle-map-opened (border-color, box-shadow) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words[data-quiet] (color); a chosen titled mark (border-color, box-shadow) |
  * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-tile-titled, .cycle-map-seal-titled (border-color) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="ready"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="joined"] (color), on the callsign's badge disc |
@@ -692,24 +692,13 @@ button:active .cycle-map-work[data-pressable][data-selected],
   display: flex;
   inline-size: 28px;
   block-size: 28px;
-  /* On a mark narrowed to little more than its disc, back over the padding. */
-  margin-inline-start: calc(-1 * var(--tugx-cycle-map-tuck, 0px));
 }
 
-/* Where a mark's words show. They are laid out at the closed mark's width,
-   inline, and this is as wide as the mark has room for now. */
-.cycle-map-mark-clip {
+/* Where a mark's words show: what its disc leaves of the mark's width. */
+.cycle-map-mark-room {
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-}
-
-/* Beside an open mark, narrower than it is closed: the words are cut on a soft
-   edge, and gone where too little of them would be left
-   (`cycle-map-opening.tsx` writes both). */
-[data-narrowed] .cycle-map-mark-clip {
-  opacity: var(--tugx-cycle-map-shown, 1);
-  mask-image: linear-gradient(to right, black calc(100% - min(16px, var(--tugx-cycle-map-cut, 0px))), transparent);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
@@ -731,112 +720,9 @@ button:active .cycle-map-work[data-pressable][data-selected],
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* ---- An opened mark ------------------------------------------------------ */
+/* ---- A mark open under its row ------------------------------------------- */
 
-/* The frame a mark opens into, under the mark's own button. Its box and how
-   far it has grown (`--tugx-cycle-map-grown`, 0 to 1) are written on every
-   frame of the motion (`cycle-map-opening.tsx`). Its edge is the chosen
-   mark's, and no second ring is drawn. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-opened {
-  position: absolute;
-  box-sizing: border-box;
-  border: 1px solid var(--tug7-element-global-text-normal-muted-rest);
-  /* A disc stands in the frame's corner, so the corner is the disc's own. */
-  border-radius: 14px;
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  box-shadow: inset 0 0 0 1px var(--tug7-element-global-text-normal-muted-rest);
-  /* Nothing of the frame shows round a disc that is shut. */
-  opacity: calc(var(--tugx-cycle-map-grown, 0) * 8);
-}
-
-.cycle-map[data-size="titled"] .cycle-map-opened {
-  border-radius: 10px;
-  opacity: 1;
-}
-
-.cycle-map-opened-clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-/* What the shut mark says, where it says it, fading as the detail comes in. */
-.cycle-map-opened-words {
-  position: absolute;
-  inset-block-start: 0;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  opacity: calc((1 - var(--tugx-cycle-map-grown, 0) * 3) * var(--tugx-cycle-map-shown, 1));
-}
-
-.cycle-map-opened-detail {
-  position: relative;
-  box-sizing: border-box;
-  opacity: calc(var(--tugx-cycle-map-grown, 0) * 1.5 - 0.3);
-}
-
-.cycle-map-opened-head {
-  position: relative;
-  padding-inline-end: 12px;
-}
-
-/* The mark's lane, down the frame's leading edge beside the head that holds
-   its number, and no further. */
-.cycle-map-opened-head[data-hue]::before {
-  content: "";
-  position: absolute;
-  inset-block: 0 -4px;
-  inset-inline-start: 0;
-  inline-size: 4px;
-  background: var(--tugx-cycle-map-hue);
-}
-
-/* The title stands beside the disc, centred on it while it is one line. */
-.cycle-map-opened-title {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  box-sizing: border-box;
-  min-block-size: 28px;
-}
-
-.cycle-map-opened-body {
-  padding: 8px 12px 12px;
-}
-
-/* An opened mark's button is its disc alone. The frame under it draws the
-   card's edge, ground and words. */
-.cycle-map-tile.cycle-map-tile-titled[data-open],
-.cycle-map-seal.cycle-map-seal-titled[data-open] {
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  box-shadow: none;
-}
-
-.cycle-map-tile[data-open] .cycle-map-mark-clip,
-.cycle-map-seal[data-open] .cycle-map-mark-clip {
-  display: none;
-}
-
-.cycle-map-tile.cycle-map-tile-titled[data-open]:hover,
-.cycle-map-seal.cycle-map-seal-titled[data-open]:hover,
-.cycle-map-tile.cycle-map-tile-titled[data-open]:active,
-.cycle-map-seal.cycle-map-seal-titled[data-open]:active {
-  background: none;
-}
-
-.cycle-map-seal[data-open][data-chosen] {
-  outline: none;
-}
-
-/* ---- An arc open under its row ------------------------------------------- */
-
-/* What an arc opens on a sidebar's map: across the map under the tile's row.
+/* What a mark opens: across the map, under the mark's row.
    Its top and how much of it shows are written on every frame of the motion
    (`usePlaneUnder`), and its bottom edge is what everything below stands on,
    so the room above and below the frame is this box's own. */
@@ -847,7 +733,7 @@ button:active .cycle-map-work[data-pressable][data-selected],
   pointer-events: none;
 }
 
-/* The opened arc on its own ground, which hides the wires behind it, with the
+/* What is open on its own ground, which hides the wires behind it, with the
    chosen tile's ring for an edge. The two margins are
    `CYCLE_MAP_UNDER_ABOVE` and, below, the rest of the box. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

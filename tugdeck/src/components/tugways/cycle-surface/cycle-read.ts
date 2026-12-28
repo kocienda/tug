@@ -224,6 +224,8 @@ export type CycleReadStanding = "follows" | "proposed" | "own";
 
 /** One sketch of a cycle, as its row and its seal read it. */
 export interface CycleReadSketch {
+  /** Its record's id; absent on a letter the cycle holds no sketch for. */
+  id?: string;
   letter: string;
   /** The key its seal and its row share: `sketchKey(letter)`. */
   key: string;
@@ -648,6 +650,7 @@ function readSketch(
   return {
     letter,
     key: sketchKey(letter),
+    ...(wire !== undefined ? { id: wire.id } : {}),
     want: wire?.want ?? "",
     text: wire?.text ?? "",
     entries: entries.filter((e) => (e.from ?? []).includes(letter)).map((e) => e.n),
@@ -742,7 +745,7 @@ export function cycleFinishedWords(read: Pick<CycleRead, "entries" | "checked" |
 }
 
 /** "2", "2 and 3", "2, 3 and 4". */
-const listed = (names: readonly (number | string)[]): string =>
+export const listed = (names: readonly (number | string)[]): string =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** The confirm's line: "Drop entry 2 and sketch B". */

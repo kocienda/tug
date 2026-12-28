@@ -17,6 +17,7 @@
  *   - the cycle's record carries both.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail-emblem.tsx
  * @covers tugdeck/src/components/chrome/emblem-picker-host.tsx
  * @covers tugdeck/src/lib/emblem-picker-store.ts
  * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/control/rows.rs

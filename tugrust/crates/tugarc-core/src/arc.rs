@@ -556,6 +556,13 @@ pub struct ArcRecord {
     /// before; a newer reader over an older log finds no marker and reads no
     /// choices. Neither direction invents an answer.
     pub asked_choices: Vec<String>,
+    /// The question the arc's last ask put to the user: the note standing when
+    /// the stop landed. Kept apart from [`ArcRecord::notes`], because the
+    /// question outlives its place at the end of them — a Keep Stopped adds a
+    /// note and answers nothing. Read it through
+    /// [`ArcRecord::pending_question`], which knows whether it still stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
     /// The rest of the decision the stage put beside its question: what each
     /// choice does, the one it recommends, what it found (verified apart from
     /// guessed), and what it tried. Cleared with [`ArcRecord::asked_choices`]
@@ -685,6 +692,11 @@ impl ArcLimit {
 }
 
 impl ArcRecord {
+    /// The question the arc is stopped on, while it is stopped on one.
+    pub fn pending_question(&self) -> Option<&str> {
+        self.stopped.as_ref().and(self.question.as_deref())
+    }
+
     /// The stored name of the engine the arc runs on.
     pub fn engine_name(&self) -> &str {
         self.engine
@@ -788,6 +800,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             limit: None,
             notes: Vec::new(),
             asked_choices: Vec::new(),
+            question: None,
             asked: AskDetail::default(),
             answer: None,
             stopped: None,
@@ -864,6 +877,8 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             }
             "arc-stop" => {
                 if let Some((stage, reason)) = read_stop_line(note) {
+                    let asks = ArcStopReason::parse(&reason) == Some(ArcStopReason::NeedsDecision);
+                    record.question = record.notes.last().filter(|_| asks).cloned();
                     record.stopped = Some((stage, reason.clone()));
                     record.last_stop = Some((stage, reason));
                     record.answer = None;
@@ -2003,6 +2018,36 @@ mod tests {
                 "{word} records a decision, not a silence",
             );
         }
+    }
+
+    /// A Keep Stopped is a note after the question and not an answer to it, so
+    /// the question still stands. Picking the arc back up ends it, and a stop
+    /// for any other reason asks nothing, whatever its last note says.
+    #[test]
+    fn a_pending_question_outlives_a_keep_and_ends_with_the_stop() {
+        let fixture = log_repo("");
+        let (paths, root) = (&fixture.paths, fixture.root());
+        let question = || {
+            let record = read_arc(paths, root, "d").unwrap();
+            record.pending_question().map(str::to_owned)
+        };
+        append_arc_start(paths, root, "d", "arc/d-brief.md").unwrap();
+        append_arc_stage(paths, root, "d", ArcStage::Implement, "s1", None).unwrap();
+        append_arc_note(paths, root, "d", "One row or two?").unwrap();
+        assert_eq!(
+            question(),
+            None,
+            "a note is no question until the arc stops on it"
+        );
+        let stop = |reason| append_arc_stop(paths, root, "d", ArcStage::Implement, reason).unwrap();
+        stop(ArcStopReason::NeedsDecision);
+        assert_eq!(question().as_deref(), Some("One row or two?"));
+        append_arc_left_stopped(paths, root, "d").unwrap();
+        assert_eq!(question().as_deref(), Some("One row or two?"));
+        append_arc_resume(paths, root, "d", ArcStage::Implement).unwrap();
+        assert_eq!(question(), None);
+        stop(ArcStopReason::ImplementIdle);
+        assert_eq!(question(), None);
     }
 
     /// **`stopped` is a state and `last_stop` is a history**, and the resume

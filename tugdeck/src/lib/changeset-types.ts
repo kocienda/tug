@@ -361,6 +361,10 @@ export interface ArcRunState {
   /** The arc's most recent note — what it last did, in its own words
    *  (`compacted at 0.73 > 0.60`). */
   note?: string;
+  /** The question the arc is stopped on, in the stage's own words; absent
+   *  unless it is stopped on one. Never read from `note`: a Keep Stopped is a
+   *  later note, and leaves the question standing. */
+  question?: string;
   /** **What the wheel is waiting for, whenever it waits** — one composed
    *  sentence, absent when it is not waiting.
    *
@@ -831,6 +835,8 @@ function isOptionalArcRunState(
   if (value.stopped_why !== undefined && typeof value.stopped_why !== "string")
     return false;
   if (value.done !== undefined && typeof value.done !== "boolean") return false;
+  if (value.question !== undefined && typeof value.question !== "string")
+    return false;
   if (value.waiting !== undefined && typeof value.waiting !== "string")
     return false;
   return true;

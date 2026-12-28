@@ -25,6 +25,7 @@ import {
   type CycleWorkedBy,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import type { ArcRecord } from "@/lib/arc-read-store";
+import type { ArcStep } from "@/lib/changeset-types";
 
 /** Another entry of the cycle, as a link that opens its mark. */
 export interface CycleEntryLink {
@@ -68,12 +69,12 @@ export type CycleSketchRow =
   | { name: "Entries"; entries: readonly CycleEntryLink[] }
   | { name: "Source"; sources: readonly CycleReadSource[] };
 
-const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
+export const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
   key: entryKey(entry.n),
   text: `${entry.n} · ${entry.title}`,
 });
 
-const fileOf = (path: string | undefined, name: string): CycleBriefFile => (path !== undefined ? { path } : { name });
+export const fileOf = (path: string | undefined, name: string): CycleBriefFile => (path !== undefined ? { path } : { name });
 
 /** The rows an opened entry draws, in order. */
 export function cycleEntryRows(
@@ -128,6 +129,12 @@ export function cycleSketchRows(
   if (entries.length > 0 || sketch.dropped !== true) rows.push({ name: "Entries", entries: entries.map(linkTo) });
   if (sketch.sources !== undefined && sketch.sources.length > 0) rows.push({ name: "Source", sources: sketch.sources });
   return rows;
+}
+
+/** What an opened arc's folded steps say: how many are behind it, of how many. A step withdrawn is behind it too. */
+export function cycleStepsWords(steps: readonly Pick<ArcStep, "status">[]): string {
+  const closed = steps.filter((step) => step.status === "done" || step.status === "withdrawn").length;
+  return `Steps · ${closed} of ${steps.length} done`;
 }
 
 /** How an opened entry stands, on the line under its title. */

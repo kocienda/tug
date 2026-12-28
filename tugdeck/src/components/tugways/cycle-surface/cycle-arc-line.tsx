@@ -82,6 +82,7 @@
  */
 
 import "./cycle-surface.css";
+import "./cycle-rail-emblem.css";
 import "./cycle-arc-line.css";
 
 import React from "react";

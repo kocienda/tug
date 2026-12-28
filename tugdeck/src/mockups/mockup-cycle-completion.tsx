@@ -30,7 +30,8 @@ import { ArchiveRestore, CheckCircle2, ChevronDown, ChevronRight, FolderCheck } 
 
 import { CycleMap, type CycleMapShelf, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
 import { CYCLE_DISC, CYCLE_MAP_MEASURES, NO_PICKS, cycleMapCols, type CycleMapMeasures } from "@/components/tugways/cycle-surface/cycle-map-layout";
-import { CycleRailEmblem, CycleRailOptions } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailOptions } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
 import { TugPushButton } from "@/components/tugways/tug-push-button";

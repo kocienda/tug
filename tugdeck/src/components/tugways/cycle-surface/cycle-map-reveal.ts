@@ -15,8 +15,13 @@
 import { layoutRectOf } from "@/lib/page-zoom-store";
 import { isTugMotionEnabled } from "@/lib/scale-timing";
 
+import { CYCLE_MAP_UNDER_ABOVE, CYCLE_MAP_UNDER_CUT } from "./cycle-map-layout";
+
 /** The room left around an opened mark, in px. */
 export const CYCLE_MAP_REVEAL_MARGIN = 20;
+
+/** The furthest under a mark's foot that what it opened can start and still stand directly under it, in px. */
+const DIRECTLY_UNDER = CYCLE_MAP_UNDER_CUT + CYCLE_MAP_UNDER_ABOVE;
 
 /**
  * How far to scroll so `from`..`to`, measured from the top of a port `room` px
@@ -33,16 +38,27 @@ export function wholeScroll(from: number, to: number, room: number, margin: numb
   return 0;
 }
 
-/** Scroll every scroller around `el` up or down so the whole of it can be seen. */
+/**
+ * Where to start showing what a mark opened: at the mark, so the two are seen
+ * together, unless another mark of its row stands open between them. Then what
+ * opened is shown alone.
+ */
+export function openingTop(opening: number, mark: { top: number; bottom: number } | null): number {
+  return mark !== null && opening - mark.bottom <= DIRECTLY_UNDER ? mark.top : opening;
+}
+
+/** Scroll every scroller around what a mark opened up or down so the whole of it can be seen, its mark with it. */
 export function revealWhole(el: HTMLElement, margin: number = CYCLE_MAP_REVEAL_MARGIN): void {
   // Every scroller is read before any is written.
   const box = layoutRectOf(el);
+  const mark = el.parentElement?.querySelector<HTMLElement>(`[data-mark][data-key="${CSS.escape(el.dataset.key ?? "")}"]`);
+  const from = openingTop(box.top, mark != null ? layoutRectOf(mark) : null);
   const moves: { node: HTMLElement; top: number }[] = [];
   for (let node = el.parentElement; node !== null; node = node.parentElement) {
     const overflow = getComputedStyle(node).overflowY;
     if ((overflow !== "auto" && overflow !== "scroll") || node.scrollHeight <= node.clientHeight) continue;
     const top = layoutRectOf(node).top + node.clientTop;
-    moves.push({ node, top: wholeScroll(box.top - top, box.bottom - top, node.clientHeight, margin) });
+    moves.push({ node, top: wholeScroll(from - top, box.bottom - top, node.clientHeight, margin) });
   }
   const behavior = isTugMotionEnabled() ? "smooth" : "auto";
   for (const { node, top } of moves) {

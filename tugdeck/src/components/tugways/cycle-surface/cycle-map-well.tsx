@@ -26,9 +26,9 @@
  * whole of itself until a hand sets it otherwise. Absent `onHeight`, the map
  * keeps its own cap and there is no grip.
  *
- * The height is the marks': an arc open under its tile's row
- * (`opening="under"`) stands in the map and adds its own, so a map held to one
- * line of marks still shows the whole of what a press opened.
+ * The height is the marks': what is open under a row stands in the map and
+ * adds its own, so a map held to one line of marks still shows the whole of
+ * what a press opened.
  *
  * A map that shows all of itself has nothing to hold: when the toggle would
  * show what is already shown it is disabled, and when the map is one line of
@@ -66,7 +66,7 @@ export type CycleMapWellHeight = number | "whole" | "cap";
 /** How near the map's foot a drag must end to take the whole map, in px. */
 const WHOLE_SNAP_PX = 6;
 
-/** How much of a map's height is arcs open under their rows, in px, which no height set by hand counts. */
+/** How much of a map's height is marks open under their rows, in px, which no height set by hand counts. */
 const openedPx = (map: HTMLElement): number => Number.parseFloat(map.style.getPropertyValue("--tugx-cycle-map-under")) || 0;
 
 /** What a hand on the map's height could change. */
@@ -107,14 +107,12 @@ export interface CycleMapWellProps {
   onClear: () => void;
   /** The focus seat of the map's first mark. Absent, no mark joins a Tab walk. */
   focus?: CycleMapFocus;
-  /** The marks opened in place, in the order they were opened. Absent, the map's marks do not open. */
+  /** The marks that are open, in the order they were opened. Absent, the map's marks do not open. */
   open?: readonly CycleMapOpen[];
-  /** How a mark opens in place (`CycleMapProps.opening`). */
-  opening?: "beside" | "under";
+  /** A seal opens as a tile does (`CycleMapProps.sealsOpen`). */
+  sealsOpen?: boolean;
   /** A press on an entry's port, on a map whose marks open: show that entry opened, with Shift beside the others. */
   onGoTo?: (key: string, shift: boolean) => void;
-  /** The open marks have no room beside each other (`CycleMapProps.onCrowded`). */
-  onCrowded?: (gives: readonly string[], waits: readonly string[]) => void;
   /** The well itself, for a host that looks a seal up to hang a reading from. */
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
   /**
@@ -144,9 +142,8 @@ export function CycleMapWell({
   onClear,
   focus,
   open,
-  opening = "beside",
+  sealsOpen = false,
   onGoTo,
-  onCrowded,
   wellRef,
   size = "compact",
   height: heightSet,
@@ -298,9 +295,8 @@ export function CycleMapWell({
         onClear={onClear}
         onContextMenu={tileMenu}
         open={open}
-        opening={opening}
+        sealsOpen={sealsOpen}
         onGoTo={onGoTo}
-        onCrowded={onCrowded}
         {...(focus !== undefined ? { focus } : {})}
       />
       {emblemMenu.menu}
