@@ -307,9 +307,9 @@ describe("command kinds replace the standard menu block", () => {
   describe("an offered run is always live", () => {
     const runs = (facts: Parameters<
       NonNullable<ReturnType<typeof annotationEntryFor>>["menuEntries"]
-    >[1]) =>
+    >[1], name = "arc") =>
       annotationEntryFor("slash-command")
-        ?.menuEntries({ kind: "slash-command", name: "arc", args: "x @b.md" }, facts)
+        ?.menuEntries({ kind: "slash-command", name, args: "x @b.md" }, facts)
         .filter(
           (e) =>
             e.action === TUG_ACTIONS.RUN_COMMAND_HERE ||
@@ -332,17 +332,28 @@ describe("command kinds replace the standard menu block", () => {
       expect(entries.map((e) => e.disabled)).toEqual([undefined, undefined]);
     });
 
-    test("a command naming another project opens in each by name, its own first", () => {
-      const entries = runs({
-        kind: "slash-command",
-        hasComposer: true,
-        elsewhere: {
-          projectDir: "/src/arthur",
-          name: "arthur",
-          originProjectDir: "/src/meerkat",
-          originName: "meerkat",
-        },
-      });
+    const IN_ARTHUR = {
+      kind: "slash-command",
+      hasComposer: true,
+      elsewhere: {
+        projectDir: "/src/arthur",
+        name: "arthur",
+        originProjectDir: "/src/meerkat",
+        originName: "meerkat",
+      },
+    } as const;
+
+    test("an /arc on another project's brief runs in that project alone, under either spelling", () => {
+      for (const name of ["arc", "tugplug:arc"]) {
+        expect(runs(IN_ARTHUR, name).map(({ label, value }) => ({ label, value }))).toEqual([
+          { label: "Open in New Session in arthur", value: { projectDir: "/src/arthur" } },
+        ]);
+        expect(runs({ ...IN_ARTHUR, hasComposer: false }, name)).toEqual([]);
+      }
+    });
+
+    test("any other command naming another project opens in each by name, its own first", () => {
+      const entries = runs(IN_ARTHUR, "tugplug:arc-review");
       expect(entries.map((e) => e.label)).toEqual([
         "Run in This Session",
         "Open in New Session in arthur",

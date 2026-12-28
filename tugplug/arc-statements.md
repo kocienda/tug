@@ -19,7 +19,7 @@ When you lay out a run of arcs for the user to open, one after another, Tug can 
 - `tugarcs`: the number 1.
 - `arcs`: the arcs, 1 to 40, in the order they are meant to run.
 - `name`: the arc's name, as `/arc` would take it.
-- `brief`: the brief's path, relative to the project root. **Every arc names a brief of its own**: a list naming one brief for two arcs, or a brief that already carries another arc (one open, landed, or queued under another name), is refused whole. Work that divides into several arcs is several briefs, written before the fence.
+- `brief`: the brief's path, relative to the project root, or absolute for a brief in another project. One list holds arcs that run in several projects, and its cycle is in this session's. **Every arc names a brief of its own**: a list naming one brief for two arcs, or a brief that already carries another arc (one open, landed, or queued under another name), is refused whole. Work that divides into several arcs is several briefs, written before the fence.
 - `label`: optional, a few words for the arc, at most 60 characters. Absent, the arc is headed by its brief's title.
 - `after`: optional, the names of the arcs this one waits on. Absent, an arc waits on the one before it in the list, and the first waits on nothing. `[]` waits on nothing, which is how two arcs run side by side.
 

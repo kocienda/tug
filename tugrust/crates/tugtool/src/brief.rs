@@ -27,6 +27,7 @@ use std::process::ExitCode;
 use serde::Serialize;
 use tugarc_core::brief::{self as record, BriefOutcome, BriefRecord, Outcome, Standing};
 use tugarc_core::cycle::{self, PlaceBrief, Placed};
+use tugarc_core::waits::{self, WaitName};
 use tugcore::instance::Paths;
 use tugtool_core::briefs::{
     BRIEFS_PATH_DOMAIN, BRIEFS_PATH_KEY, DEFAULT_BRIEFS_TEMPLATE, resolve_briefs_dir,
@@ -160,24 +161,30 @@ struct RecordPayload {
     spike: Option<String>,
 }
 
-/// Record the brief, then, when it came from a sketch or a brief, put it on
-/// its cycle. The record is written first so a placement that is refused
-/// still leaves the brief with its id.
+/// Record the brief and, when it came from a sketch or a brief, put it on its
+/// cycle. The two are one act: a placement that is refused leaves the brief
+/// with no id line and no record it did not have.
 fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppError> {
     let repo = repo()?;
     let by = crate::session_identity::work_by(None);
     let path = crate::cycle::brief_path(&repo, req.path);
-    let outcome = record::record(paths, &repo, &path, &req.sketches, &by)?;
     let from_brief = req.from_brief.map(|b| crate::cycle::brief_path(&repo, b));
-    let (waits, records) = crate::cycle::split_waits(paths, &repo, req.waits)?;
-    let placed = if req.sketches.is_empty()
+    let (mut waits, mut waits_on) = (Vec::new(), Vec::new());
+    for name in &req.waits {
+        match waits::resolve(paths, &repo, "", name)? {
+            WaitName::Number(n) => waits.push(n),
+            WaitName::Record(w) => waits_on.push(w),
+        }
+    }
+    let (outcome, placed) = if req.sketches.is_empty()
         && from_brief.is_none()
         && req.propose.is_none()
         && req.entry.is_none()
     {
-        None
+        let outcome = record::record(paths, &repo, &path, &req.sketches, &by)?;
+        (outcome, None)
     } else {
-        Some(cycle::place_brief(
+        let (outcome, placed) = cycle::record_and_place(
             paths,
             &repo,
             PlaceBrief {
@@ -188,17 +195,22 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
                 cycle: req.cycle,
                 name: req.name,
                 waits,
+                waits_on,
                 note: req.note,
                 entry: req.entry,
                 by: &by,
             },
-        )?)
+            &req.sketches,
+        )?;
+        (outcome, Some(placed))
     };
-    if let Some(placed) = &placed {
-        crate::cycle::add_record_waits(paths, &repo, placed, &records)?;
-    }
-    // A question put on no cycle yet is recorded all the same.
-    let spike = tugarc_core::spike_brief::record(paths, &repo, &outcome.id, &by)?.map(|s| s.id);
+    // A question put on no cycle yet is recorded all the same, in the
+    // brief's own project; one put on a cycle is kept where the cycle is.
+    let keeps = match &placed {
+        Some(_) => repo,
+        None => outcome.home(&repo),
+    };
+    let spike = tugarc_core::spike_brief::record(paths, &keeps, &outcome.id, &by)?.map(|s| s.id);
     if json {
         print_ok(
             "brief record",
@@ -219,6 +231,9 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
 #[derive(Serialize)]
 struct Placement {
     cycle: String,
+    /// The cycle's checkout, when it is not the brief's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     n: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -320,7 +335,7 @@ fn find_record(paths: &Paths, brief: &str) -> Result<BriefRecord, AppError> {
             .map(|(_, r)| r)
     } else {
         let repo = repo()?;
-        record::resolve(paths, &repo, &crate::cycle::brief_path(&repo, brief))
+        record::resolve_anywhere(paths, &repo, &crate::cycle::brief_path(&repo, brief))
     };
     found.ok_or_else(|| {
         AppError::Exit3(
@@ -483,13 +498,12 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
     }
     let standing = record::standings(paths, &project, std::slice::from_ref(&found))[0];
     let mut placements = Vec::new();
-    for c in cycle::all_cycles(paths)
-        .into_iter()
-        .filter(|c| c.project_dir == found.project_dir)
-    {
+    for c in cycle::all_cycles(paths) {
+        let elsewhere = (c.project_dir != found.project_dir).then(|| c.project_dir.clone());
         for e in c.entries.iter().filter(|e| e.of_brief(&found.id)) {
             placements.push(Placement {
                 cycle: c.id.clone(),
+                project: elsewhere.clone(),
                 n: Some(e.n),
                 letter: None,
             });
@@ -501,6 +515,7 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
         {
             placements.push(Placement {
                 cycle: c.id.clone(),
+                project: elsewhere.clone(),
                 n: None,
                 letter: Some(s.letter.clone()),
             });
@@ -543,9 +558,13 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
         println!("version   {}  {}", v.sha, v.at);
     }
     for p in &placements {
+        let at = match &p.project {
+            Some(project) => format!("  in {project}"),
+            None => String::new(),
+        };
         match (p.n, &p.letter) {
-            (Some(n), _) => println!("entry     {}  {n}", p.cycle),
-            (None, Some(letter)) => println!("sketch    {}  {letter}", p.cycle),
+            (Some(n), _) => println!("entry     {}  {n}{at}", p.cycle),
+            (None, Some(letter)) => println!("sketch    {}  {letter}{at}", p.cycle),
             (None, None) => {}
         }
     }

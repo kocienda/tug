@@ -26,7 +26,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
-use tugarc_core::cycle::{CycleRecord, cycles, view_cycle};
+use tugarc_core::cycle::{CycleEntry, CycleRecord, cycles, view_cycle};
 use tugarc_core::keeper::{
     self, Change, Concern, Evidence, KEEP_EVIDENCE, Subject, add_settled, answered_keys, concerns,
     hold_tend, mark_answered, read_settled, tend_stale, unanswered_keeps,
@@ -339,8 +339,8 @@ pub fn compose_input(m: &Material<'_>, shown: &mut Shown) -> String {
 }
 
 /// A brief's title, from the first heading of the file on disk.
-fn brief_title(repo: &Path, brief: &str) -> Option<String> {
-    std::fs::read_to_string(repo.join(brief))
+fn brief_title(repo: &Path, e: &CycleEntry) -> Option<String> {
+    std::fs::read_to_string(e.brief_file(repo))
         .ok()
         .and_then(|text| tugarc_core::ops::first_heading(&text))
 }
@@ -386,7 +386,7 @@ fn compose_entries(m: &Material<'_>, record: &CycleRecord, shown: &mut Shown, ou
             }
         } else {
             let _ = write!(out, ", brief {}", e.brief);
-            if let Some(title) = brief_title(m.repo, &e.brief) {
+            if let Some(title) = brief_title(m.repo, e) {
                 let _ = write!(out, " \"{title}\"");
             }
         }
@@ -533,7 +533,7 @@ fn compose_elsewhere(m: &Material<'_>, shown: &mut Shown) -> String {
             "- cycle {} \"{}\": arc {arc}, brief {}",
             other.id, other.name, e.brief
         );
-        if let Some(title) = brief_title(m.repo, &e.brief) {
+        if let Some(title) = brief_title(m.repo, e) {
             let _ = write!(out, " \"{title}\"");
         }
         let want = e

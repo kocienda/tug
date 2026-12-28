@@ -111,6 +111,17 @@ export function decideCommandProject(
   return { kind: "elsewhere", projectDir: root, name: projectName(root) };
 }
 
+/**
+ * Whether a command can run only in the project its arguments name. `/arc` is
+ * the one that is: an arc is a branch and a worktree of the repository its
+ * brief lies in, so opened from another project it lands in the wrong
+ * repository. Any other command can sensibly read another project's file from
+ * here. Both spellings count, the bare name and the plugin's.
+ */
+export function runsOnlyInItsProject(name: string): boolean {
+  return name === "arc" || name === "tugplug:arc";
+}
+
 /** The `/api/fs/stat` batch limit the server enforces. */
 const MAX_STAT_PATHS = 64;
 

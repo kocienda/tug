@@ -1213,7 +1213,8 @@ pub enum CycleCommands {
     AddEntry {
         /// The cycle's id.
         id: String,
-        /// The brief's path, relative to the project root.
+        /// The brief's path, relative to the project root, or absolute for
+        /// one in another project.
         #[arg(long)]
         brief: String,
         /// What this entry waits on: an entry number, or a record outside
@@ -1370,8 +1371,8 @@ pub enum CycleCommands {
     Place {
         /// The arc's name.
         arc: String,
-        /// The brief the arc opened on, relative to the project root or
-        /// absolute inside the checkout.
+        /// The brief the arc opened on: its path, relative to the project
+        /// root, or absolute for one in another project.
         #[arg(long)]
         brief: String,
         /// The sketch the arc came from.
@@ -1390,7 +1391,8 @@ pub enum CycleCommands {
     Queue {
         /// The arc's name.
         arc: String,
-        /// The brief the arc will run.
+        /// The brief the arc will run: its path, relative to the project
+        /// root, or absolute for one in another project.
         #[arg(long)]
         brief: String,
         /// The cycle's id.
@@ -1950,9 +1952,13 @@ pub enum BriefCommands {
     /// With `--sketch` or `--from-brief` the brief is also put on its cycle
     /// as listed work, starting one when no cycle holds the sketch. Refused
     /// when there is no file at the path.
+    ///
+    /// A brief in another project is named by its absolute path. It is
+    /// recorded in that project, and the entry on this project's cycle names
+    /// the project its arc runs in.
     Record {
-        /// The brief's path, relative to the project root or absolute inside
-        /// the checkout.
+        /// The brief's path, relative to the project root, or absolute for
+        /// one in another project.
         path: String,
         /// A sketch the brief came from, by id. Repeatable.
         #[arg(long)]
@@ -1992,7 +1998,8 @@ pub enum BriefCommands {
     /// and every commit that changed it — and where it sits on cycles.
     ///
     /// Takes the record's id, which is read from any checkout on this
-    /// machine, or a path in this checkout. Exits 3 when no record answers.
+    /// machine, or a path, absolute for a brief in another project. Exits 3
+    /// when no record answers.
     Show {
         /// The brief's id (eight hex characters) or its path.
         brief: String,

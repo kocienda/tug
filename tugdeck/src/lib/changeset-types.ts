@@ -1437,10 +1437,12 @@ export interface CycleEntryWire {
   /** The entries a spike's answer suggests dropping that can still be dropped. */
   suggested?: number[];
   /**
-   * The brief's path as the record holds it, relative to the project; empty
+   * The brief's path as the record holds it, relative to its project; empty
    * on a spike or a checklist, which has none.
    */
   brief: string;
+  /** The project the brief is in and its arc runs in, when it is not the cycle's own. */
+  project?: string;
   /** The brief's absolute path, present only when the file is on disk. */
   brief_path?: string;
   /** The brief's first heading, read beside `brief_path`. */

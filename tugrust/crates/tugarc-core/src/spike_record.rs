@@ -469,7 +469,30 @@ pub(crate) fn create_spike_as(
     by: &By,
     then: impl FnOnce(&mut SpikeRecord) -> Result<(), ArcError>,
 ) -> Result<SpikeRecord, ArcError> {
+    let record = draft_spike(paths, repo, new, by, then)?;
+    write_spike(paths, repo, &record)?;
+    Ok(record)
+}
+
+/// Write a spike [`draft_spike`] made.
+pub(crate) fn write_spike(
+    paths: &Paths,
+    repo: &Path,
+    record: &SpikeRecord,
+) -> Result<(), ArcError> {
     crate::log::refuse_unredirected_temp_repo(paths, repo);
+    write_stored(record)
+}
+
+/// The spike [`create_spike_as`] would record, refused as it would be, and
+/// not yet written.
+pub(crate) fn draft_spike(
+    paths: &Paths,
+    repo: &Path,
+    new: &NewSpike,
+    by: &By,
+    then: impl FnOnce(&mut SpikeRecord) -> Result<(), ArcError>,
+) -> Result<SpikeRecord, ArcError> {
     let id = record_store::mint_id(|id| !find_spike(paths, id).is_empty());
     let now = now_iso8601();
     let (brief, brief_id) = new.brief.clone().unzip();
@@ -504,7 +527,6 @@ pub(crate) fn create_spike_as(
         record.add_option(option)?;
     }
     then(&mut record)?;
-    write_stored(&record)?;
     Ok(record)
 }
 

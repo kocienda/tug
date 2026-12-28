@@ -58,12 +58,21 @@ describe("cycleEntryRows", () => {
 
   it("names a running arc's session, and a joined arc's commit where it landed", () => {
     expect(rowsOf(entry(1, "running", { arc: "one", session: "s" }))[1]).toEqual({ name: "Arc", arc: "one", session: "s", root: "/work" });
-    expect(rowsOf(entry(1, "joined", { arc: "one", joinedAs: "abc", arcProject: "/other" }))[1]).toEqual({
+    expect(rowsOf(entry(1, "joined", { arc: "one", joinedAs: "abc", arcProject: "/other" }))[2]).toEqual({
       name: "Arc",
       arc: "one",
       commit: "abc",
       root: "/other",
     });
+  });
+
+  it("names the project of work that is not in the cycle's own", () => {
+    const project = { name: "Project", text: "tug-site", dir: "/work/tug-site" } as const;
+    expect(rowsOf(entry(1, "ready", { project: "/work/tug-site" }))[1]).toEqual(project);
+    expect(rowsOf(entry(1, "running", { arc: "one", arcProject: "/work/tug-site" }))[1]).toEqual(project);
+    expect(names(rowsOf(entry(1, "ready")))).not.toContain("Project");
+    // An arc running in the cycle's project on another project's brief is work here.
+    expect(names(rowsOf(entry(1, "running", { arc: "one", project: "/work/tug-site" })))).not.toContain("Project");
   });
 
   it("says who promised a stub in place of a brief", () => {

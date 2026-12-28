@@ -104,6 +104,7 @@ import {
   cycleDropAllWords,
   cycleFinishedWords,
   cycleMayShelve,
+  cycleProjectName,
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
@@ -453,10 +454,6 @@ export function CycleRailOptions({
   );
 }
 
-/** A checkout's display name: the last part of its path. */
-export function cycleProjectName(dir: string): string {
-  return dir.split("/").filter((part) => part.length > 0).pop() ?? dir;
-}
 
 /**
  * A cycle's emblem disc, which leads its header: the emblem alone in a ring.

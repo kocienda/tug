@@ -3,9 +3,10 @@
  * stub's Brief, or Stop while its brief is being written.
  *
  * One press, and what it does is the host's (`onStart`): the Cycles & Arcs
- * card opens a new Session card on the cycle's project with the entry's arc
+ * card opens a new Session card on the entry's project with the entry's arc
  * command in its prompt, unsent; a Session card's own shade leaves it in that
- * card's prompt. Either way the command waits for the user's Return, so the
+ * card's prompt, or opens a new card as well when the entry is another
+ * project's. Either way the command waits for the user's Return, so the
  * model can be changed before it runs.
  *
  * Start carries no menu: the press is the one way to take the command.

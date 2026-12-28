@@ -557,7 +557,7 @@ impl OnCycle<'_> {
         remove_entry(&mut source, entry.n);
         source.sketches.clear();
         source.moved_to = Some(target.id.clone());
-        let title = fs::read_to_string(self.repo.join(&entry.brief))
+        let title = fs::read_to_string(entry.brief_file(self.repo))
             .ok()
             .and_then(|text| crate::ops::first_heading(&text))
             .or_else(|| arc_name_of(&entry))

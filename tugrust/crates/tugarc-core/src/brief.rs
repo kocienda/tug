@@ -135,20 +135,62 @@ impl BriefRecord {
         }
         latest
     }
+
+    /// The brief's checkout, when it is not the one at `project`, canonical:
+    /// what an entry of a cycle there keeps beside the brief.
+    pub(crate) fn project_from(&self, project: &str) -> Option<String> {
+        (self.project_dir != project).then(|| self.project_dir.clone())
+    }
+
+    /// The brief's path as the checkout at `project` names it: relative in
+    /// its own, absolute from any other.
+    pub(crate) fn path_from(&self, project: &str) -> String {
+        match self.project_dir == project {
+            true => self.path.clone(),
+            false => absolute(&self.project_dir, &self.path),
+        }
+    }
+}
+
+/// `path`, relative to the checkout at `project`, from its root down.
+fn absolute(project: &str, path: &str) -> String {
+    Path::new(project).join(path).to_string_lossy().into_owned()
 }
 
 /// What [`ensure`] or [`record`] did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BriefOutcome {
     pub id: String,
-    /// The brief's current path, relative to the project root.
+    /// The brief's current path, relative to the root of its own project.
     pub path: String,
+    /// The checkout the brief belongs to, canonical, when the call was made
+    /// in another: its record is in that checkout's store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// Whether this call minted the record.
     pub minted: bool,
     /// The path the record held before this call found the brief at a new one.
     pub moved_from: Option<String>,
     /// Whether this call wrote the id line into the brief.
     pub id_line_written: bool,
+}
+
+impl BriefOutcome {
+    /// The checkout whose store holds the record, for a call made in `repo`.
+    pub fn home(&self, repo: &Path) -> PathBuf {
+        self.project
+            .as_deref()
+            .map_or_else(|| repo.to_path_buf(), PathBuf::from)
+    }
+
+    /// The brief's path as the checkout the call was made in names it:
+    /// relative in its own, absolute from any other.
+    pub(crate) fn path_here(&self) -> String {
+        match &self.project {
+            None => self.path.clone(),
+            Some(project) => absolute(project, &self.path),
+        }
+    }
 }
 
 /// What became of a brief.
@@ -287,14 +329,14 @@ pub fn read_exit(text: &str) -> ExitReading {
     }
 }
 
-/// The Exit of `record`, a brief of the checkout at `repo`. A record made
-/// before Exits were read, or before their opening line was kept, has it read
-/// from the file.
-pub fn exit_in(repo: &Path, record: &BriefRecord) -> ExitReading {
+/// The Exit of `record`. A record made before Exits were read, or before
+/// their opening line was kept, has it read from the file, in the brief's own
+/// checkout.
+pub fn exit_of(record: &BriefRecord) -> ExitReading {
     match &record.exit {
         Some(exit) if !exit.opening.is_empty() || exit.phrase.is_empty() => exit.clone(),
         kept => match (
-            fs::read_to_string(main_repo_root(repo).join(&record.path)),
+            fs::read_to_string(Path::new(&record.project_dir).join(&record.path)),
             kept,
         ) {
             (Ok(text), _) => read_exit(&text),
@@ -459,16 +501,9 @@ fn still_holds(root: &Path, path: &str, id: &str) -> bool {
         .is_some_and(|text| id_line(&text) == Some(id))
 }
 
-/// The other checkout the brief at `path` belongs to, with its path there,
-/// when `path` lies outside `repo`'s checkout, inside another, and that
-/// checkout's own store records it.
-///
-/// An id line is honoured only from the store of the checkout the file is
-/// in ([`resolve`]), so a brief named by its absolute path in another
-/// project is that project's brief, while a copy of it in this one is a
-/// brief of its own. `None` for a path in this checkout, a file in no
-/// checkout, and a brief the other checkout has no record of.
-pub fn home_elsewhere(paths: &Paths, repo: &Path, path: &str) -> Option<(PathBuf, String)> {
+/// The other checkout `path` lies in, with its path there. `None` for a path
+/// in `repo`'s own checkout, and for one in no checkout.
+fn other_checkout(repo: &Path, path: &str) -> Option<(PathBuf, String)> {
     let rel = relative_path(repo, path).ok()?;
     let file = Path::new(&rel);
     if !file.is_absolute() {
@@ -480,11 +515,61 @@ pub fn home_elsewhere(paths: &Paths, repo: &Path, path: &str) -> Option<(PathBuf
         return None;
     }
     let there = relative_path(&home, &rel).ok()?;
-    if Path::new(&there).is_absolute() {
-        return None;
+    (!Path::new(&there).is_absolute()).then_some((home, there))
+}
+
+/// [`other_checkout`], refused when no brief is there: a path in this
+/// checkout may name a brief since deleted, but one in another is only ever
+/// named to reach a brief that is there.
+fn brief_elsewhere(repo: &Path, path: &str) -> Result<Option<(PathBuf, String)>, ArcError> {
+    match other_checkout(repo, path) {
+        Some((home, there)) if !home.join(&there).is_file() => Err(ArcError::Refused(format!(
+            "no brief at {}",
+            home.join(&there).display()
+        ))),
+        found => Ok(found),
     }
+}
+
+/// Refuse a brief no cycle entry can hold: an empty path, one in no checkout,
+/// and one in another checkout with no file there. Returns the path trimmed.
+pub(crate) fn placeable(repo: &Path, path: &str) -> Result<String, ArcError> {
+    let path = crate::cycle::normal_brief(path);
+    if path.is_empty() {
+        return Err(ArcError::Refused("an entry needs a brief".into()));
+    }
+    let rel = relative_path(repo, path)?;
+    if brief_elsewhere(repo, path)?.is_none() && Path::new(&rel).is_absolute() {
+        return Err(ArcError::Refused(format!(
+            "{path} is in no project's checkout, so no arc can run on it"
+        )));
+    }
+    Ok(path.to_string())
+}
+
+/// The other checkout the brief at `path` belongs to, with its path there,
+/// when `path` lies outside `repo`'s checkout, inside another, and that
+/// checkout's own store records it.
+///
+/// An id line is honoured only from the store of the checkout the file is
+/// in ([`resolve`]), so a brief named by its absolute path in another
+/// project is that project's brief, while a copy of it in this one is a
+/// brief of its own. `None` for a path in this checkout, a file in no
+/// checkout, and a brief the other checkout has no record of.
+pub fn home_elsewhere(paths: &Paths, repo: &Path, path: &str) -> Option<(PathBuf, String)> {
+    let (home, there) = other_checkout(repo, path)?;
     resolve(paths, &home, &there)?;
     Some((home, there))
+}
+
+/// The record of the brief `path` names, in whichever checkout it belongs
+/// to: another checkout's own record when `path` lies in it
+/// ([`home_elsewhere`]), else this checkout's.
+pub fn resolve_anywhere(paths: &Paths, repo: &Path, path: &str) -> Option<BriefRecord> {
+    match home_elsewhere(paths, repo, path) {
+        Some((home, there)) => resolve(paths, &home, &there),
+        None => resolve(paths, repo, path),
+    }
 }
 
 /// Find the record of the brief at `path`, without minting one: by the
@@ -498,11 +583,17 @@ pub fn resolve(paths: &Paths, repo: &Path, path: &str) -> Option<BriefRecord> {
 /// [`resolve`], and the path the record held before when it moved.
 fn resolve_moving(paths: &Paths, repo: &Path, path: &str) -> Option<(BriefRecord, Option<String>)> {
     let rel = relative_path(repo, path).ok()?;
+    let record = look(paths, repo, &rel)?;
+    Some(moved_if_new(record, &rel, &project_dir_of(repo)))
+}
+
+/// The record of the brief at `rel`, as [`resolve`] finds it, as it is stored:
+/// a record found at a new path still holds the old one. Writes nothing.
+fn look(paths: &Paths, repo: &Path, rel: &str) -> Option<BriefRecord> {
     let root = main_repo_root(repo);
-    let file = root.join(&rel);
+    let file = root.join(rel);
     let text = fs::read_to_string(&file).ok();
     let carried = text.as_deref().and_then(id_line);
-    let here = project_dir_of(repo);
 
     if let Some(id) = carried {
         // Only this checkout's store answers an id line: one copied from
@@ -511,14 +602,14 @@ fn resolve_moving(paths: &Paths, repo: &Path, path: &str) -> Option<(BriefRecord
             // The original still in its place makes this file a copy, with
             // a record of its own.
             if record.path == rel || !still_holds(&root, &record.path, id) {
-                return Some(moved_if_new(record, &rel, &here));
+                return Some(record);
             }
         }
     }
 
     let records = briefs(paths, repo);
     if let Some(record) = records.iter().find(|r| r.path == rel) {
-        return Some((record.clone(), None));
+        return Some(record.clone());
     }
 
     text.as_ref()?;
@@ -537,23 +628,27 @@ fn resolve_moving(paths: &Paths, repo: &Path, path: &str) -> Option<(BriefRecord
         .min();
     let froms: Vec<&str> = candidates.iter().map(|r| r.path.as_str()).collect();
     let followed = follow_renames(&root, &froms, since);
-    let record = candidates
+    candidates
         .iter()
         .zip(followed)
-        .find(|(r, to)| to.as_deref() == Some(rel.as_str()) && carried.is_none_or(|id| id == r.id))
-        .map(|(r, _)| (*r).clone())?;
-    Some(moved_if_new(record, &rel, &here))
+        .find(|(r, to)| to.as_deref() == Some(rel) && carried.is_none_or(|id| id == r.id))
+        .map(|(r, _)| (*r).clone())
 }
 
-/// `record` found at `rel`: when that is not its path, the file at its path
-/// is no longer its own, and it belongs to this checkout, the move is written
-/// and the old path returned beside it. A record whose file is still in its
-/// place has not moved: the file at `rel` is a copy.
+/// Whether `record`, found at `rel` in the checkout `here`, has moved there:
+/// that is not its path, the file at its path is no longer its own, and it
+/// belongs to this checkout. A record whose file is still in its place has
+/// not moved: the file at `rel` is a copy.
+fn has_moved(record: &BriefRecord, rel: &str, here: &str) -> bool {
+    record.path != rel
+        && record.project_dir == here
+        && !still_holds(Path::new(&record.project_dir), &record.path, &record.id)
+}
+
+/// `record` found at `rel`: when it moved there ([`has_moved`]), the move is
+/// written and the old path returned beside it.
 fn moved_if_new(record: BriefRecord, rel: &str, here: &str) -> (BriefRecord, Option<String>) {
-    if record.path == rel || record.project_dir != here {
-        return (record, None);
-    }
-    if still_holds(Path::new(&record.project_dir), &record.path, &record.id) {
+    if !has_moved(&record, rel, here) {
         return (record, None);
     }
     let from = record.path.clone();
@@ -639,7 +734,30 @@ pub fn follow_rename(root: &Path, from: &str) -> Option<String> {
 /// name a brief that has since been deleted, or an arc's own brief after its
 /// join. `written_by` is set only when the record is minted, and never for a
 /// private session.
+///
+/// A brief that lies in another checkout is found or minted in that
+/// checkout's store, never this one's, and must be there. The outcome names
+/// the checkout.
 pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOutcome, ArcError> {
+    ensure_as(paths, repo, path, by, None)
+}
+
+/// [`ensure`], minting a new record under `id` when one is given, no store
+/// holds it, and the file carries no id of its own to adopt.
+pub(crate) fn ensure_as(
+    paths: &Paths,
+    repo: &Path,
+    path: &str,
+    by: &By,
+    id: Option<&str>,
+) -> Result<BriefOutcome, ArcError> {
+    if let Some((home, there)) = brief_elsewhere(repo, path)? {
+        let found = ensure_as(paths, &home, &there, by, id)?;
+        return Ok(BriefOutcome {
+            project: Some(project_dir_of(&home)),
+            ..found
+        });
+    }
     let rel = relative_path(repo, path)?;
     crate::log::refuse_unredirected_temp_repo(paths, repo);
     let store = brief_root(paths, repo);
@@ -685,38 +803,15 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
             BriefOutcome {
                 id,
                 path: record.path,
+                project: None,
                 minted: false,
                 moved_from,
                 id_line_written: false,
             }
         }
         None => {
-            let carried = text
-                .as_deref()
-                .and_then(id_line)
-                .filter(|id| find_brief(paths, id).is_empty())
-                .map(str::to_string);
-            let id = carried.unwrap_or_else(|| mint_id(paths));
-            let now = now_iso8601();
-            let record = BriefRecord {
-                version: BASE_VERSION,
-                extra: Extra::new(),
-                id: id.clone(),
-                created: now.clone(),
-                project_dir: project_dir_of(repo),
-                path: rel.clone(),
-                paths: vec![BriefPath {
-                    path: rel.clone(),
-                    at: now,
-                }],
-                title,
-                sketches: Vec::new(),
-                written_by: by.public_session().map(str::to_owned),
-                versions: Vec::new(),
-                settled: None,
-                exit,
-                dir: store.join(&id),
-            };
+            let record = new_record(paths, repo, &rel, text.as_deref(), by, id);
+            let id = record.id.clone();
             write_record(&record)?;
             log_line(
                 paths,
@@ -729,6 +824,7 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
             BriefOutcome {
                 id,
                 path: rel,
+                project: None,
                 minted: true,
                 moved_from: None,
                 id_line_written: false,
@@ -739,9 +835,100 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
     Ok(outcome)
 }
 
+/// A new record for the brief at `rel` whose text is `text`, not yet written:
+/// it adopts the id the text carries when no store holds it, else takes `id`
+/// on the same terms, else a fresh one.
+fn new_record(
+    paths: &Paths,
+    repo: &Path,
+    rel: &str,
+    text: Option<&str>,
+    by: &By,
+    id: Option<&str>,
+) -> BriefRecord {
+    let id = [text.and_then(id_line), id]
+        .into_iter()
+        .flatten()
+        .find(|id| find_brief(paths, id).is_empty())
+        .map_or_else(|| mint_id(paths), str::to_string);
+    let now = now_iso8601();
+    BriefRecord {
+        version: BASE_VERSION,
+        extra: Extra::new(),
+        created: now.clone(),
+        project_dir: project_dir_of(repo),
+        path: rel.to_string(),
+        paths: vec![BriefPath {
+            path: rel.to_string(),
+            at: now,
+        }],
+        title: text.and_then(first_heading),
+        sketches: Vec::new(),
+        written_by: by.public_session().map(str::to_owned),
+        versions: Vec::new(),
+        settled: None,
+        exit: text.map(read_exit),
+        dir: brief_root(paths, repo).join(&id),
+        id,
+    }
+}
+
+/// The record [`ensure`] would leave for the brief at `path`, writing
+/// nothing, so a caller can settle every refusal against it first. A brief
+/// with no record is given the id it would be minted under; hand that id to
+/// [`ensure_as`] or [`record_as`] to have it kept.
+pub(crate) fn foresee(
+    paths: &Paths,
+    repo: &Path,
+    path: &str,
+    by: &By,
+) -> Result<BriefRecord, ArcError> {
+    if let Some((home, there)) = brief_elsewhere(repo, path)? {
+        return foresee(paths, &home, &there, by);
+    }
+    let rel = relative_path(repo, path)?;
+    let text = fs::read_to_string(main_repo_root(repo).join(&rel)).ok();
+    let Some(mut record) = look(paths, repo, &rel) else {
+        return Ok(new_record(paths, repo, &rel, text.as_deref(), by, None));
+    };
+    refuse_newer("brief", &record.id, record.version)?;
+    let here = project_dir_of(repo);
+    if has_moved(&record, &rel, &here) {
+        record.path = rel;
+    }
+    if let Some(text) = text.filter(|_| record.project_dir == here) {
+        record.title = first_heading(&text);
+        record.exit = Some(read_exit(&text));
+    }
+    Ok(record)
+}
+
+/// Refuse what [`record`] refuses: no brief at `path` that can be read, or a
+/// name in `sketches` that is no sketch id. Returns the brief's path as the
+/// record keeps it, or an absolute one for a brief in another checkout.
+pub(crate) fn recordable(repo: &Path, path: &str, sketches: &[String]) -> Result<String, ArcError> {
+    let rel = relative_path(repo, path)?;
+    let file = main_repo_root(repo).join(&rel);
+    if !file.is_file() {
+        return Err(ArcError::Refused(format!("no brief at {rel}")));
+    }
+    fs::read_to_string(&file).map_err(|e| ArcError::io("could not read the brief", &file, e))?;
+    for sketch in sketches {
+        if !valid_id(sketch) {
+            return Err(ArcError::Refused(format!(
+                "{sketch} is not a sketch id: eight lowercase hex characters"
+            )));
+        }
+    }
+    Ok(rel)
+}
+
 /// Record the brief at `path`: [`ensure`] its record, write the id line into
 /// the file when it has none, and add `sketches` to the ones it came from.
 /// Refused when there is no file at the path.
+///
+/// A brief in another checkout is recorded in that checkout, as [`ensure`]
+/// finds it there.
 ///
 /// This is the one writer of the id line, and the brief skill's verb is the
 /// one caller that should reach it.
@@ -752,19 +939,28 @@ pub fn record(
     sketches: &[String],
     by: &By,
 ) -> Result<BriefOutcome, ArcError> {
-    let rel = relative_path(repo, path)?;
+    record_as(paths, repo, path, sketches, by, None)
+}
+
+/// [`record`], minting under `id` as [`ensure_as`] does.
+pub(crate) fn record_as(
+    paths: &Paths,
+    repo: &Path,
+    path: &str,
+    sketches: &[String],
+    by: &By,
+    id: Option<&str>,
+) -> Result<BriefOutcome, ArcError> {
+    if let Some((home, there)) = brief_elsewhere(repo, path)? {
+        let done = record_as(paths, &home, &there, sketches, by, id)?;
+        return Ok(BriefOutcome {
+            project: Some(project_dir_of(&home)),
+            ..done
+        });
+    }
+    let rel = recordable(repo, path, sketches)?;
     let file = main_repo_root(repo).join(&rel);
-    if !file.is_file() {
-        return Err(ArcError::Refused(format!("no brief at {rel}")));
-    }
-    for sketch in sketches {
-        if !valid_id(sketch) {
-            return Err(ArcError::Refused(format!(
-                "{sketch} is not a sketch id: eight lowercase hex characters"
-            )));
-        }
-    }
-    let mut outcome = ensure(paths, repo, &rel, by)?;
+    let mut outcome = ensure_as(paths, repo, &rel, by, id)?;
     let found = find_brief(paths, &outcome.id);
     let dir = found
         .into_iter()
@@ -903,23 +1099,27 @@ pub struct Standing {
     pub derived: bool,
 }
 
-/// How `record` stands, read against `cycles` and the arc log text `log` of
-/// its checkout. A settlement is the user's word and wins. Without one, a
+/// How `record` stands, read against `cycles`. A settlement is the user's
+/// word and wins. Without one, a
 /// brief some cycle entry holds reads done when at least one entry holding
 /// it joined, every entry holding it is settled, and no piece it promised is
 /// still a stub ([`crate::cycle::add_stubs`]), so a brief being run again
 /// is open until the new run lands; any other brief reads open.
 ///
-/// `cycles` are the checkout's cycles, each beside its entries' states as
-/// [`crate::cycle::entry_states_with`] reads them, and `spikes` are its
-/// spikes. A brief one of them was written up in stands as that spike does:
-/// done when it is answered, wontfix when it was given up.
-pub fn standing(
+/// `cycles` are every cycle that may hold the brief, whichever checkout each
+/// is in, beside its entries' states as [`crate::cycle::entry_states_with`]
+/// reads them; [`crate::waits::OutsideReader::standing`] gathers them.
+/// `spikes` are the brief's checkout's. A brief one of them was written up in
+/// stands as that spike does: done when it is answered, wontfix when it was
+/// given up.
+pub(crate) fn standing<'a>(
     record: &BriefRecord,
-    cycles: &[(
-        crate::cycle::CycleRecord,
-        Vec<(u32, crate::cycle::EntryState)>,
-    )],
+    cycles: impl IntoIterator<
+        Item = &'a (
+            crate::cycle::CycleRecord,
+            Vec<(u32, crate::cycle::EntryState)>,
+        ),
+    >,
     spikes: &[SpikeRecord],
 ) -> Standing {
     if let Some(s) = &record.settled {
@@ -930,11 +1130,7 @@ pub fn standing(
     }
     let mut joined = false;
     let mut unsettled = false;
-    for c in cycles
-        .iter()
-        .filter(|(c, _)| c.project_dir == record.project_dir)
-    {
-        let (c, states) = c;
+    for (c, states) in cycles {
         for (e, &(_, state)) in c.entries.iter().zip(states) {
             // Work it promised that no brief carries yet is still a stub.
             if e.dropped.is_none() && e.stub.as_ref().is_some_and(|p| p.brief_id == record.id) {
@@ -963,13 +1159,13 @@ pub fn standing(
 }
 
 /// How each of `records`, this checkout's, stands, in their order: one read
-/// of the checkout's cycles and arc log for all of them.
+/// of the machine's cycles for all of them.
 pub fn standings(paths: &Paths, repo: &Path, records: &[BriefRecord]) -> Vec<Standing> {
     let reader = crate::waits::OutsideReader::for_checkout(paths, repo);
     let spikes = crate::spike_record::spikes(paths, repo);
     records
         .iter()
-        .map(|r| standing(r, reader.landed(), &spikes))
+        .map(|r| reader.standing(r, &spikes))
         .collect()
 }
 
@@ -1003,7 +1199,9 @@ pub fn unrecorded(paths: &Paths, repo: &Path, dir: &Path) -> Vec<String> {
             .ok()
             .and_then(|t| id_line(&t).map(str::to_string));
         let held = carried.is_some_and(|id| store.join(&id).join(BRIEF_JSON).is_file())
-            || records.iter().any(|r| r.path == rel);
+            || records.iter().any(|r| r.path == rel)
+            // A briefs directory in another checkout keeps its records there.
+            || (Path::new(&rel).is_absolute() && resolve_anywhere(paths, repo, &rel).is_some());
         if !held {
             left.push(rel);
         }
@@ -1165,6 +1363,12 @@ fn add_versions(record: &mut BriefRecord, versions: &[BriefVersion]) -> bool {
 /// the record it went into.
 pub fn find_brief(paths: &Paths, id: &str) -> Vec<(PathBuf, BriefRecord)> {
     record_store::find_in_projects(paths, "briefs", id, read_following)
+}
+
+/// Brief `id`, from this checkout's store when it is there, else from
+/// whichever holds it.
+pub(crate) fn brief_anywhere(paths: &Paths, repo: &Path, id: &str) -> Option<BriefRecord> {
+    brief_here(paths, repo, id).or_else(|| find_brief(paths, id).into_iter().next().map(|(_, r)| r))
 }
 
 /// Brief `id` when this checkout's store holds it, following a merge.
@@ -1658,19 +1862,35 @@ pub fn rename(
     })
 }
 
-/// Relink every entry and cycle sketch of `repo`'s cycles, and every spike,
-/// that links brief `stray` to `kept`, each record under its own lock, none
-/// moved.
+/// Relink every entry, cycle sketch and spike that links brief `stray` to
+/// `kept`, each record under its own lock, none moved: `repo`'s, and those of
+/// every other checkout whose cycles hold the brief.
 fn relink_cycles(
     paths: &Paths,
     repo: &Path,
     stray: &str,
     kept: &BriefRecord,
 ) -> Result<Vec<Relinked>, ArcError> {
-    for spike in crate::spike_record::spikes(paths, repo) {
+    let here = project_dir_of(repo);
+    let elsewhere: Vec<_> = crate::cycle::all_cycles(paths)
+        .into_iter()
+        .filter(|c| c.project_dir != here)
+        .collect();
+    let mut stores: Vec<PathBuf> = vec![repo.to_path_buf()];
+    for c in &elsewhere {
+        let project = PathBuf::from(&c.project_dir);
+        if !stores.contains(&project) {
+            stores.push(project);
+        }
+    }
+    for spike in stores
+        .iter()
+        .flat_map(|project| crate::spike_record::spikes(paths, project))
+    {
         if spike.brief_id.as_deref() == Some(stray) {
+            let kept_path = kept.path_from(&spike.project_dir);
             crate::spike_record::change_spike(paths, &spike.id, |s, _| {
-                let (id, path) = (Some(kept.id.clone()), Some(kept.path.clone()));
+                let (id, path) = (Some(kept.id.clone()), Some(kept_path));
                 let changed = s.brief_id != id || s.brief != path;
                 (s.brief_id, s.brief) = (id, path);
                 Ok(changed)
@@ -1678,13 +1898,19 @@ fn relink_cycles(
         }
     }
     let mut relinked = Vec::new();
-    for found in crate::cycle::cycles(paths, repo) {
+    let all = crate::cycle::cycles(paths, repo)
+        .into_iter()
+        .chain(elsewhere);
+    for found in all {
+        let project = PathBuf::from(&found.project_dir);
+        let repo = project.as_path();
+        let kept_path = kept.path_from(&found.project_dir);
         let stale_entry = |e: &crate::cycle::CycleEntry| {
             e.brief_id == stray && (e.brief_id != kept.id || e.brief != kept.path)
         };
         let stale_sketch = |s: &crate::cycle::CycleSketch| {
             s.brief_id.as_deref() == Some(stray)
-                && (stray != kept.id || s.brief.as_deref() != Some(kept.path.as_str()))
+                && (stray != kept.id || s.brief.as_deref() != Some(kept_path.as_str()))
         };
         // A taken-off mark carries the id alone, so only a merge moves it.
         let stale_mark =
@@ -1713,7 +1939,7 @@ fn relink_cycles(
         }
         for s in record.sketches.iter_mut().filter(|s| stale_sketch(s)) {
             s.brief_id = Some(kept.id.clone());
-            s.brief = Some(kept.path.clone());
+            s.brief = Some(kept_path.clone());
             changed = true;
             relinked.push(Relinked {
                 cycle: record.id.clone(),

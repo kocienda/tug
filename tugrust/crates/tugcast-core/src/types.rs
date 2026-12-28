@@ -1619,9 +1619,13 @@ pub struct CycleEntryWire {
     /// dropped and that the user has not said to keep.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suggested: Vec<u32>,
-    /// The brief's path as the record holds it, relative to the project;
+    /// The brief's path as the record holds it, relative to its project;
     /// empty on a spike or a checklist, which has none.
     pub brief: String,
+    /// The project the brief is in and its arc runs in, when it is not the
+    /// cycle's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// The brief's absolute path, present only when the file is on disk —
     /// the deck has no filesystem, so a surface that names the brief cannot
     /// open it.

@@ -12,6 +12,8 @@ import {
   cycleArcStubRows,
   cycleArcStandsWords,
   cycleBriefCommand,
+  cycleStartCommand,
+  cycleStartsIn,
   cycleArcsInHand,
   cycleCardKeeps,
   cycleCardDrawn,
@@ -352,6 +354,46 @@ describe("cycleArcStandsWords", () => {
 
   test("a joined entry with no arc to ask by does not wait for a record", () => {
     expect(cycleArcStandsWords(entry(1, "joined"), 0, undefined)).toBe("This arc kept no step list.");
+  });
+});
+
+describe("Start", () => {
+  const own = entry(1, "ready", { name: "home", brief: "briefs/home-brief.md" });
+  const there = entry(2, "ready", { brief: "briefs/site-brief.md", project: "/work/tug-site" });
+  const read = { projectDir: "/work/tug", entries: [own, there] };
+
+  test("opens the entry's project, with a command whose brief is a path there", () => {
+    expect(cycleStartCommand(read, own)).toEqual({
+      name: "arc",
+      args: "home @briefs/home-brief.md",
+      projectDir: "/work/tug",
+    });
+    expect(cycleStartCommand(read, there)).toEqual({
+      name: "arc",
+      args: "site @briefs/site-brief.md",
+      projectDir: "/work/tug-site",
+    });
+    expect(cycleStartCommand({ projectDir: "" }, own).projectDir).toBeUndefined();
+  });
+
+  test("a session takes it in its own prompt only where it would run", () => {
+    expect(cycleStartsIn(read, own, "/work/tug")).toBe(true);
+    expect(cycleStartsIn(read, there, "/work/tug")).toBe(false);
+    // The session running the other project's entry shows this cycle too.
+    expect(cycleStartsIn(read, there, "/work/tug-site")).toBe(true);
+    expect(cycleStartsIn(read, own, "/work/tug-site")).toBe(false);
+    const carried = { entries: [own, entry(3, "running", { arcProject: "/work/other" })] };
+    expect(cycleStartsIn(carried, own, "/work/other")).toBe(false);
+    // A directory the cycle knows nothing of, as a second checkout is, is taken for its own.
+    expect(cycleStartsIn(read, own, "/work/tug-2")).toBe(true);
+    expect(cycleStartsIn(read, own, undefined)).toBe(true);
+    expect(cycleStartsIn(read, there, undefined)).toBe(false);
+  });
+
+  test("a ready entry of another project says where it starts", () => {
+    expect(cycleArcStandsWords(there, 0, undefined)).toBe(
+      "Ready to start in tug-site: everything it waits on has landed.",
+    );
   });
 });
 

@@ -543,7 +543,13 @@
 .cycle-arc-brief {
   display: flex;
   align-items: center;
+  gap: var(--tug-space-xs);
   min-width: 0;
+}
+
+/* The project the work is in: said whole, so the brief's name is what gives way. */
+.cycle-arc-brief-project {
+  flex: none;
 }
 
 .cycle-arc-brief-name.tug-label {

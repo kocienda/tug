@@ -246,6 +246,12 @@ function RowContent({
           }}
         />
       );
+    case "Project":
+      return (
+        <TugTooltip content={row.dir}>
+          <span className="cycles-card-mark-words">{row.text}</span>
+        </TugTooltip>
+      );
     case "Arc":
       return (
         <span className="cycles-card-mark-atoms">

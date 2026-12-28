@@ -121,8 +121,10 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
   cycleDropName,
+  cycleEntryElsewhere,
   cycleKindLead,
   cycleMayDrop,
+  cycleProjectName,
   cycleTileState,
   type CycleRead,
   type CycleReadEntry,
@@ -730,7 +732,7 @@ function CycleArcWorkOpen({
             promised.length > 0 ? (
               <CycleArcStub entry={entry} read={read} rows={promised} />
             ) : (
-            <CycleArcBrief brief={atoms.brief} />
+            <CycleArcBrief brief={atoms.brief} elsewhere={cycleEntryElsewhere(entry)} />
             )
           )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
@@ -751,9 +753,16 @@ function CycleArcWorkOpen({
 /**
  * The brief, alone and bare: the arc and its session are named above it, so
  * it is a size smaller, and cut in the middle so its `-brief.md` end stays in
- * view.
+ * view. After it stands the project the work is in, when that is not the
+ * cycle's own.
  */
-function CycleArcBrief({ brief }: { brief: { path: string } | { name: string } }): React.ReactElement {
+function CycleArcBrief({
+  brief,
+  elsewhere,
+}: {
+  brief: { path: string } | { name: string };
+  elsewhere?: string | undefined;
+}): React.ReactElement {
   return (
     <div className="cycle-arc-brief" data-slot="cycle-arc-brief">
       {"path" in brief ? (
@@ -770,6 +779,13 @@ function CycleArcBrief({ brief }: { brief: { path: string } | { name: string } }
         // A brief no longer on disk is named, and is not a link.
         <span className="cycle-surface-quiet">{brief.name}</span>
       )}
+      {elsewhere !== undefined ? (
+        <TugTooltip content={elsewhere}>
+          <span className="cycle-surface-quiet cycle-arc-brief-project" data-slot="cycle-arc-project">
+            in {cycleProjectName(elsewhere)}
+          </span>
+        </TugTooltip>
+      ) : null}
     </div>
   );
 }

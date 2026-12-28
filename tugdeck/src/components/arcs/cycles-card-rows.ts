@@ -14,6 +14,8 @@
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleArcStandsWords, cycleSketchRelated } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
+  cycleEntryElsewhere,
+  cycleProjectName,
   cycleReadyWords,
   type CycleRead,
   type CycleReadEntry,
@@ -35,6 +37,8 @@ export type CycleBriefFile = { path: string } | { name: string };
 /** One named row of an opened entry. */
 export type CycleEntryRow =
   | { name: "Cycle" }
+  /** The project its work is in, when that is not the cycle's own. */
+  | { name: "Project"; text: string; dir: string }
   | {
       name: "Arc";
       arc?: string;
@@ -71,6 +75,8 @@ export function cycleEntryRows(
   entry: CycleReadEntry,
 ): CycleEntryRow[] {
   const rows: CycleEntryRow[] = [{ name: "Cycle" }];
+  const elsewhere = cycleEntryElsewhere(entry);
+  if (elsewhere !== undefined) rows.push({ name: "Project", text: cycleProjectName(elsewhere), dir: elsewhere });
   if (entry.arc !== undefined || entry.session !== undefined) {
     rows.push({
       name: "Arc",

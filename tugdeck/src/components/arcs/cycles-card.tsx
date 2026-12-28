@@ -84,8 +84,8 @@ import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-
 import { laneHue } from "@/lib/arc-lane";
 import { revealWhole } from "@/components/tugways/cycle-surface/cycle-map-reveal";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
-import { CycleRailEmblem, CycleRailHeading, cycleProjectName } from "@/components/tugways/cycle-surface/cycle-rail";
-import { cycleArcLookup, cycleWhenText, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
+import { CycleRailEmblem, CycleRailHeading } from "@/components/tugways/cycle-surface/cycle-rail";
+import { cycleArcLookup, cycleProjectName, cycleWhenText, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext, useTrackFollowedCard } from "@/components/tugways/followed-card";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";

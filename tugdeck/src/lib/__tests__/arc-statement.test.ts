@@ -287,6 +287,15 @@ describe("briefHolder", () => {
     expect(briefHolder(arc, [cycle([on("briefs/x.md", { n: 1, state: "ready" })])])).toBeNull();
   });
 
+  test("a brief in another project is held by its absolute path, never by a relative one", () => {
+    const far = on("briefs/x.md", { n: 1, state: "ready", name: "alpha", project: "/work/webbo" });
+    expect(briefHolder(arc, [cycle([far])])).toBeNull();
+    expect(briefHolder({ name: "beta", brief: "/work/webbo/briefs/x.md" }, [cycle([far])])).toBe(far);
+    const near = on("briefs/x.md", { n: 2, state: "ready", name: "alpha", brief_path: "/work/arthur/briefs/x.md" });
+    expect(briefHolder({ name: "beta", brief: "/work/arthur/briefs/x.md" }, [cycle([near])])).toBe(near);
+    expect(briefHolder({ name: "beta", brief: "/work/webbo/briefs/x.md" }, [cycle([near])])).toBeNull();
+  });
+
   test("an entry on another brief holds nothing", () => {
     expect(briefHolder(arc, [cycle([on("briefs/y.md", { n: 1, state: "ready", name: "alpha" })])])).toBeNull();
   });

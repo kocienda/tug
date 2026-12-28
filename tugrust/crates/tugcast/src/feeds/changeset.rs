@@ -2585,9 +2585,10 @@ fn cycle_wire(
             // The record answers for the brief's path, so a renamed brief
             // travels under its new one; the entry's cached path stands in
             // when no record answers.
-            let brief = brief_of(stores, &view.project_dir, &entry.entry.brief_id)
+            let brief_project = entry.entry.project.as_ref().unwrap_or(&view.project_dir);
+            let brief = brief_of(stores, brief_project, &entry.entry.brief_id)
                 .unwrap_or_else(|| entry.entry.brief.clone());
-            let brief_file = project.join(&brief);
+            let brief_file = Path::new(brief_project).join(&brief);
             let (brief_path, brief_title) = if brief_file.is_file() {
                 let title = std::fs::read_to_string(&brief_file)
                     .ok()
@@ -2637,6 +2638,7 @@ fn cycle_wire(
                 suggested: entry.suggested,
                 open_waits: entry.open_waits,
                 brief,
+                project: entry.entry.project,
                 brief_path,
                 brief_title,
                 brief_id: Some(entry.entry.brief_id).filter(|id| !id.is_empty()),
@@ -2874,8 +2876,9 @@ fn written_name(written: tugarc_core::sketch::Written) -> &'static str {
     }
 }
 
-/// The current path of brief record `id`, relative to its checkout: the
-/// record in `project_dir` when there is one, else the first that answers.
+/// The current path of brief record `id` as the checkout at `project_dir`
+/// names it: relative when that checkout's store holds the record, else
+/// absolute, in the first that answers.
 fn brief_of(stores: &RecordStores, project_dir: &str, id: &str) -> Option<String> {
     if id.is_empty() {
         return None;
@@ -2885,7 +2888,12 @@ fn brief_of(stores: &RecordStores, project_dir: &str, id: &str) -> Option<String
         .iter()
         .position(|(_, r)| r.project_dir == project_dir)
         .unwrap_or(0);
-    (!found.is_empty()).then(|| found.swap_remove(at).1.path)
+    let record = (!found.is_empty()).then(|| found.swap_remove(at).1)?;
+    if record.project_dir == project_dir {
+        return Some(record.path);
+    }
+    let file = Path::new(&record.project_dir).join(&record.path);
+    Some(file.to_string_lossy().into_owned())
 }
 
 /// Base paths a live session **other than this arc's own** is working, mapped
@@ -7027,6 +7035,88 @@ Some context.
             Some(site.to_string_lossy().as_ref())
         );
         assert_eq!(entry.owner_id, None, "a landed entry names no live card");
+    }
+
+    /// An entry whose brief is in another project travels with that project,
+    /// and its path and title are read there, though this project has a brief
+    /// at the same path. The landing in that project, written to its own arc
+    /// log, is what makes the entry waiting on it ready here.
+    #[test]
+    fn an_entry_of_another_project_reads_its_brief_there_and_clears_a_wait_here() {
+        use tugarc_core::cycle::{
+            NewEntry, PlaceArc, add_entry, add_sketch, create_cycle, place_arc,
+        };
+        use tugcast_core::types::CycleEntryWire;
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_home_dir, home) = init_repo();
+        let (_site_dir, site) = init_repo();
+        let by = tugarc_core::work_log::By::none();
+        let id = create_cycle(&paths, &home, "Both", None).unwrap().id;
+        let sketch = tugarc_core::sketch::record_free_sketch(
+            &paths,
+            &home,
+            "# Sketch\n\nWork in both.\n\nSource: session s, turns 1–1\n",
+            None,
+            &by,
+            tugarc_core::sketch::Written::AtTheTime,
+        )
+        .unwrap()
+        .id;
+        add_sketch(&paths, &home, &id, &sketch, None).unwrap();
+        for (root, title) in [(&home, "# Here\n"), (&site, "# There\n")] {
+            std::fs::create_dir_all(root.join("briefs")).unwrap();
+            std::fs::write(root.join("briefs/work.md"), title).unwrap();
+        }
+        let there = site.join("briefs/work.md").to_string_lossy().into_owned();
+        for (brief, waits) in [(there.as_str(), vec![]), ("briefs/work.md", vec![1])] {
+            let entry = NewEntry {
+                brief: brief.into(),
+                from: vec!["A".into()],
+                waits,
+                ..NewEntry::default()
+            };
+            add_entry(&paths, &home, &id, entry).unwrap();
+        }
+
+        let none = HashMap::new();
+        let read = || {
+            cycle_lists_in(&paths, &home, &none, &none)
+                .open
+                .remove(0)
+                .entries
+        };
+        let entries = read();
+        let site_dir = site.to_string_lossy();
+        assert_eq!(entries[0].brief, "briefs/work.md");
+        assert_eq!(entries[0].project.as_deref(), Some(site_dir.as_ref()));
+        assert_eq!(entries[0].brief_path.as_deref(), Some(there.as_str()));
+        assert_eq!(entries[0].brief_title.as_deref(), Some("There"));
+        assert_eq!(entries[1].project, None);
+        assert_eq!(entries[1].brief_title.as_deref(), Some("Here"));
+        let states = |entries: &[CycleEntryWire]| {
+            let of = |e: &CycleEntryWire| e.state.clone();
+            entries.iter().map(of).collect::<Vec<_>>()
+        };
+        assert_eq!(states(&entries), ["ready", "waiting"]);
+
+        tugarc_core::append_arc_start(&paths, &site, "ss", ".tug/arcs/ss/brief.md").unwrap();
+        let placed = place_arc(
+            &paths,
+            &site,
+            PlaceArc {
+                arc: "ss",
+                brief: "briefs/work.md",
+                sketch: None,
+                name: None,
+                by: &by,
+            },
+        )
+        .unwrap();
+        assert_eq!((placed.cycle, placed.n), (id, Some(1)));
+        assert_eq!(states(&read()), ["running", "waiting"]);
+        tugarc_core::append_arc_log(&paths, &site, "ss", "02e09cd", "joined via card").unwrap();
+        assert_eq!(states(&read()), ["joined", "ready"]);
     }
 
     /// A cycle whose work is finished stays in the list until the user files
