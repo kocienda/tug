@@ -5,11 +5,15 @@
  * that picks between them is here rather than inline in the pointer handler so
  * it can be tested as what it is: a pure reading of the gesture record.
  *
- * The record — never the raw event. `gesture-interpreter.ts` classifies the
+ * The record, where there is one. `gesture-interpreter.ts` classifies the
  * pointerdown once and publishes the modifiers it was held with; a surface that
  * re-read them off its own React event would be a second source for the same
  * fact, and the two disagree the moment a gesture is synthesized (the host's
  * activation click has modifiers by definition absent).
+ *
+ * A body page has no interpreter and so no record: `currentGesture()` is null
+ * there for every press, and most lists are in bodies. The caller passes
+ * `currentGesture() ?? event`, or every modified click reads as a plain pick.
  *
  * ⌘ wins over ⇧ when both are held, matching Finder: the toggle is the more
  * specific gesture, and a ⌘⇧-click that silently ranged would be a destructive

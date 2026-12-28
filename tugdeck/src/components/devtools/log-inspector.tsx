@@ -1,8 +1,11 @@
 /**
  * `LogInspector` — second inspector tab. Renders the in-app log
  * buffer surfaced by `tugDevLogStore` with level / source / free-text
- * filters, a clear affordance, and "Copy filtered log as JSON / text"
- * actions.
+ * filters, a clear affordance, and "Copy JSON / Copy text" actions.
+ *
+ * The copy actions take the selected rows when there are any and the whole
+ * filtered log when there are none. Rows are selected by click, ⌘-click and
+ * ⇧-click; the rules are in `log-selection.ts`.
  *
  * Auto-scroll-to-head: when the user is at the top of the list
  * (`scrollTop <= 8px`), new appends keep the head pinned to 0. When
@@ -67,8 +70,16 @@ import type { TugPopupMenuItem } from "@/components/tugways/tug-popup-menu";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 
+import { multiSelectIntentFor } from "@/components/tugways/list-multi-select";
+import { currentGesture, targetRefusesFocus } from "@/gesture-interpreter";
+
 import { copyAsJson } from "./copy-as-json";
 import { LogRow } from "./log-row";
+import {
+  EMPTY_LOG_SELECTION,
+  clickLogEntry,
+  selectedEntries,
+} from "./log-selection";
 
 /** Sentinel id meaning "show all sources." */
 const ALL_SOURCES_ID = "__tugdevlog_all_sources__";
@@ -106,6 +117,33 @@ export const LogInspector: React.FC = () => {
     // changes. The reducer only allocates new references on actual
     // changes (see reducer.ts), so the memo is tight.
     [snapshot.entries, snapshot.filters],
+  );
+
+  // ── Row selection ─────────────────────────────────────────────────────
+  const [selection, setSelection] = useState(EMPTY_LOG_SELECTION);
+  const selected = useMemo(
+    () => selectedEntries(visible, selection),
+    [visible, selection],
+  );
+  /** What the copy buttons copy. */
+  const copyable = selected.length > 0 ? selected : visible;
+
+  // One handler on the list, so the memoized rows take no callback. It acts on
+  // pointerdown, as `TugListView` does: an append between press and release
+  // can move another row under the pointer.
+  const handleListPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || !(e.target instanceof Element)) return;
+      // The disclosure button opens a row's data; it does not select the row.
+      if (targetRefusesFocus(e.target) || e.target.closest("button")) return;
+      const row = e.target.closest<HTMLElement>("[data-entry-id]");
+      if (row === null) return;
+      const id = Number(row.dataset.entryId);
+      // A body page classifies no gesture, so there the event is the record.
+      const intent = multiSelectIntentFor(currentGesture() ?? e);
+      setSelection((prev) => clickLogEntry(prev, id, intent, visible));
+    },
+    [visible],
   );
 
   // Sources for the source-filter popup. Derived from the FULL buffer
@@ -287,6 +325,7 @@ export const LogInspector: React.FC = () => {
 
   const handleClear = useCallback(() => {
     tugDevLogStore.clear();
+    setSelection(EMPTY_LOG_SELECTION);
     setCleared(true);
     if (clearedTimerRef.current !== null) {
       window.clearTimeout(clearedTimerRef.current);
@@ -309,7 +348,7 @@ export const LogInspector: React.FC = () => {
   }, []);
 
   const handleCopyJson = useCallback(async () => {
-    const ok = await copyAsJson(visible);
+    const ok = await copyAsJson(copyable);
     if (!ok) return;
     setCopiedJson(true);
     if (copiedJsonTimerRef.current !== null) {
@@ -319,7 +358,7 @@ export const LogInspector: React.FC = () => {
       setCopiedJson(false);
       copiedJsonTimerRef.current = null;
     }, 1500);
-  }, [visible]);
+  }, [copyable]);
 
   const [copiedText, setCopiedText] = useState(false);
   const copiedTextTimerRef = useRef<number | null>(null);
@@ -333,7 +372,7 @@ export const LogInspector: React.FC = () => {
   }, []);
 
   const handleCopyText = useCallback(async () => {
-    const text = visible.map(formatEntryForText).join("\n");
+    const text = copyable.map(formatEntryForText).join("\n");
     try {
       if (typeof navigator === "undefined" || !navigator.clipboard) return;
       await navigator.clipboard.writeText(text);
@@ -349,7 +388,7 @@ export const LogInspector: React.FC = () => {
       setCopiedText(false);
       copiedTextTimerRef.current = null;
     }, 1500);
-  }, [visible]);
+  }, [copyable]);
 
   // Render in the user-selected direction. The buffer is always
   // oldest-first internally — passthrough when oldest-first display
@@ -441,6 +480,15 @@ export const LogInspector: React.FC = () => {
             />
           </div>
           <div className="devlog-toolbar-actions">
+            {selected.length > 0 ? (
+              <TugLabel
+                size="3xs"
+                volume="calm"
+                className="devlog-selected-count"
+              >
+                {`${selected.length} selected`}
+              </TugLabel>
+            ) : null}
             <TugPushButton
               size="xs"
               emphasis="outlined"
@@ -489,6 +537,7 @@ export const LogInspector: React.FC = () => {
         <div
           ref={scrollRef}
           className="devlog-list"
+          onPointerDown={handleListPointerDown}
           data-empty={visibleOrdered.length === 0 ? "true" : "false"}
         >
           {visibleOrdered.length === 0 ? (
@@ -503,7 +552,11 @@ export const LogInspector: React.FC = () => {
             </TugLabel>
           ) : (
             visibleOrdered.map((entry) => (
-              <LogRow key={entry.id} entry={entry} />
+              <LogRow
+                key={entry.id}
+                entry={entry}
+                selected={selection.ids.has(entry.id)}
+              />
             ))
           )}
         </div>
