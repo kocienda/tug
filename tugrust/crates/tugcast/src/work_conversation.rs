@@ -1,5 +1,5 @@
-//! How an arc or a sketch came about, and the talk while it was worked, read
-//! from the histories of the sessions its records name.
+//! How an arc or a sketch came about, and the talk while it was worked: an
+//! excerpt of it, from the histories of the sessions its records name.
 //!
 //! **The caller names a record, never a session or a file.** It asks for one
 //! entry of a cycle or for one sketch, and the sessions, the turns and the
@@ -19,19 +19,30 @@
 //! names as its source, on through the turn that laid the arc out. *The work*
 //! is each line of work that took the arc, from the instant it began it to the
 //! landing, or to now. A turn in the first half is left out of the second.
+//!
+//! **What is sent is an excerpt, and it says what it leaves out.** Each half
+//! shows the turns kept for it ([`tugarc_core::excerpt`]), or while nobody has
+//! chosen any, the ones its records name. Every omission is a mark with its
+//! count, and [`read_left_out`] answers with what one stands for. A kept turn
+//! whose history is gone is sent from its copy.
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::StatusCode;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
 use axum::response::{IntoResponse, Response};
 use base64::Engine as _;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tugarc_core::cycle::{LinkStatus, link_log, link_status};
+use tugarc_core::excerpt::{
+    Checked, Choice, Half, Heard, HeardTurn, Pick as KeptPick, PickSubject, ShownHalf, ShownItem,
+    ShownTurn, TurnAddress, ended_arc, entry_pick, left_out_items, shown_items, sketch_pick,
+};
 use tugcore::instance::Paths;
 use tugcore::session_transcript::conversation::{
     Conversation, ConversationItem, ConversationTurn, Picture, PictureRef, conversation_str,
@@ -71,12 +82,10 @@ pub(crate) struct PartSession {
     pub project_dir: String,
 }
 
-/// One turn, and which segment of the line holds it: what a link to the turn
-/// and a request for one of its pictures both name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// One turn, and which segment of the line holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PartTurn {
     pub session_id: String,
-    #[serde(flatten)]
     pub turn: ConversationTurn,
 }
 
@@ -87,22 +96,18 @@ pub(crate) struct KeptWords {
     pub words: String,
 }
 
-/// One line of work's share of the conversation.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+/// One line of work's share of the conversation, whole.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Part {
     /// Absent when no session may be named.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<PartSession>,
     pub turns: Vec<PartTurn>,
     /// Set when the part, or one of the segments it runs over, could not be
     /// read. The turns that could be are still here.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub unreadable: Option<Unreadable>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<KeptWords>,
     /// The line is taking a turn on the arc now. The turn is not here: it is
     /// told whole when it has ended.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub working: bool,
 }
 
@@ -115,8 +120,8 @@ impl Part {
     }
 }
 
-/// The whole answer.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+/// The whole conversation, which an excerpt is taken from and never sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorkConversation {
     pub came_about: Vec<Part>,
     /// One part per line that worked the arc, in the order each began. Empty
@@ -139,6 +144,10 @@ struct Records {
     /// The session, and its turn, that stated the arc.
     stated: Option<(String, Option<u32>)>,
     arc: Option<ArcRecordRead>,
+    /// What was chosen to be shown.
+    pick: Option<KeptPick>,
+    /// The pick was made after the arc's present ending, so its work is whole.
+    work_picked: bool,
 }
 
 #[derive(Debug)]
@@ -159,11 +168,12 @@ fn records_of(paths: &Paths, subject: &Subject) -> Option<Records> {
         Subject::Sketch { id } => {
             let mut records = Records::default();
             add_sources(paths, id, &mut records.sources).then_some(())?;
+            records.pick = sketch_pick(paths, id);
             return Some(records);
         }
         Subject::Entry { cycle, n } => (cycle, *n),
     };
-    let (_, record) = tugarc_core::cycle::find_cycle(paths, cycle)
+    let (state, record) = tugarc_core::cycle::find_cycle(paths, cycle)
         .into_iter()
         .next()?;
     let entry = record.entry(n)?;
@@ -172,6 +182,7 @@ fn records_of(paths: &Paths, subject: &Subject) -> Option<Records> {
             .stated_by
             .as_ref()
             .map(|by| (by.session.clone(), by.turn)),
+        pick: entry_pick(&state, &record.id, n),
         ..Records::default()
     };
     for letter in &entry.from {
@@ -182,6 +193,12 @@ fn records_of(paths: &Paths, subject: &Subject) -> Option<Records> {
     if let Some(link) = &entry.arc {
         let log_path = tugtool_core::paths::arc_log_path_at(paths, Path::new(&record.project_dir));
         let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+        let ended = ended_arc(log.as_str(), &record, &PickSubject::Entry { n });
+        records.work_picked = ended.is_some()
+            && records
+                .pick
+                .as_ref()
+                .is_some_and(|p| p.made_from.ended == ended);
         let lines = link_log(&log, link);
         let began = link.created.clone();
         // An undone join is an arc that is running again.
@@ -214,21 +231,8 @@ fn add_sources(paths: &Paths, id: &str, into: &mut Vec<Source>) -> bool {
     else {
         return false;
     };
-    let mut named: Vec<(String, u32, Option<String>)> = sketch
-        .sources
-        .iter()
-        .flatten()
-        .map(|s| (s.session.clone(), s.turn, s.words.clone()))
-        .collect();
-    if named.is_empty()
-        && let Ok(text) = tugarc_core::sketch::read_version(&sketch, None)
-    {
-        let line = tugarc_core::sketch::parse_source_line(&text);
-        if let Some(session) = line.session {
-            named.extend(line.turns.iter().map(|t| (session.clone(), *t, None)));
-        }
-    }
-    for (session, turn, words) in named {
+    for named in tugarc_core::sketch::source_turns(&sketch) {
+        let (session, turn, words) = (named.session, named.turn, named.words);
         let at = into.iter().position(|s| s.session == session);
         let source = match at {
             Some(at) => &mut into[at],
@@ -385,8 +389,12 @@ pub(crate) fn read_work(
     subject: &Subject,
 ) -> Option<WorkConversation> {
     let records = records_of(paths, subject)?;
-    let mut histories = Histories::new(ledger);
-    let came_about = came_about(&mut histories, &records);
+    Some(tell(&mut Histories::new(ledger), &records))
+}
+
+/// The conversation `records` lead to.
+fn tell(histories: &mut Histories, records: &Records) -> WorkConversation {
+    let came_about = came_about(histories, records);
     let told: HashSet<(String, usize)> = came_about
         .iter()
         .flat_map(|p| &p.turns)
@@ -400,7 +408,7 @@ pub(crate) fn read_work(
     let mut work = records
         .arc
         .as_ref()
-        .map(|arc| work_of(&mut histories, arc))
+        .map(|arc| work_of(histories, arc))
         .unwrap_or_default();
     for part in &mut work {
         part.turns.retain(|t| {
@@ -412,7 +420,7 @@ pub(crate) fn read_work(
                     .is_some_and(|r| told_records.contains(r))
         });
     }
-    Some(WorkConversation { came_about, work })
+    WorkConversation { came_about, work }
 }
 
 fn came_about(histories: &mut Histories, records: &Records) -> Vec<Part> {
@@ -792,6 +800,748 @@ pub(crate) fn read_work_picture(
     read_picture(&seen.path, picture)
 }
 
+// ── The excerpt ──────────────────────────────────────────────────────────────
+
+/// The turns between two shown ones that are not shown.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct Gap {
+    /// How many there are.
+    pub turns: usize,
+    /// How many of them are in a history that is no longer on disk.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub gone: usize,
+    /// Where the rest are: what [`read_left_out`] is asked for, in order.
+    pub spans: Vec<Span>,
+}
+
+/// Turns `first` to `last` of one session, all of them in the gap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Span {
+    pub session_id: String,
+    pub first: usize,
+    pub last: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+impl Gap {
+    fn add(&mut self, turn: &PartTurn) {
+        let number = turn.turn.number;
+        self.turns += 1;
+        match self.spans.last_mut() {
+            Some(span) if span.session_id == turn.session_id && span.last + 1 == number => {
+                span.last = number;
+            }
+            _ => self.spans.push(Span {
+                session_id: turn.session_id.clone(),
+                first: number,
+                last: number,
+            }),
+        }
+    }
+
+    fn add_gone(&mut self, turns: usize) {
+        self.turns += turns;
+        self.gone += turns;
+    }
+
+    /// The gap gathered so far, leaving none.
+    fn take(&mut self) -> Option<Gap> {
+        let gap = std::mem::take(self);
+        (gap.turns > 0).then_some(gap)
+    }
+}
+
+/// A turn as it is shown: the user's words and the answer, with a mark
+/// wherever anything between was left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct ExcerptTurn {
+    /// The segment that holds it: what a link to the turn and a request for
+    /// one of its pictures both name.
+    pub session_id: String,
+    pub number: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left_out_before: Option<Gap>,
+    /// Its history is no longer on disk and this is the copy that was kept,
+    /// so nothing its marks stand for can be read.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
+    pub items: Vec<ShownItem>,
+}
+
+impl ExcerptTurn {
+    fn of(turn: &PartTurn, items: Vec<ShownItem>) -> Self {
+        ExcerptTurn {
+            session_id: turn.session_id.clone(),
+            number: turn.turn.number,
+            record: turn.turn.record.clone(),
+            opened_at: turn.turn.opened_at.clone(),
+            last_at: turn.turn.last_at.clone(),
+            model: turn.turn.model.clone(),
+            left_out_before: None,
+            gone: false,
+            items,
+        }
+    }
+}
+
+/// What is shown of one line of work's share: a [`Part`], with gaps.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct ExcerptPart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<PartSession>,
+    pub turns: Vec<ExcerptTurn>,
+    /// What is not shown after the last shown turn, or of the whole part when
+    /// none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left_out_after: Option<Gap>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<Unreadable>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<KeptWords>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub working: bool,
+}
+
+/// One picture, and the turn it was shown in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct ExcerptPicture {
+    pub half: Half,
+    pub session_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub callsign: Option<String>,
+    pub number: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opened_at: Option<String>,
+    /// Always a [`ConversationItem::Picture`].
+    pub picture: ConversationItem,
+}
+
+/// The whole answer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct Excerpt {
+    pub came_about: Vec<ExcerptPart>,
+    /// When the turns kept for how it came about were chosen, while they are
+    /// what is shown: how the page tells a newer choice from more said, and
+    /// leaves what is being read alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub came_about_picked: Option<String>,
+    pub work: Vec<ExcerptPart>,
+    /// Every picture of the conversation, those in turns not shown included:
+    /// the recap shows the work's, whichever turns were chosen.
+    pub pictures: Vec<ExcerptPicture>,
+}
+
+/// Read the excerpt of `subject`'s conversation, or `None` when no such
+/// record exists.
+pub(crate) fn read_excerpt(
+    paths: &Paths,
+    ledger: &SessionLedger,
+    subject: &Subject,
+) -> Option<Excerpt> {
+    let records = records_of(paths, subject)?;
+    Some(choose(&mut Histories::new(ledger), &records).lay_out())
+}
+
+/// A turn by its session and its number there.
+type TurnKey = (String, usize);
+
+fn key(turn: &PartTurn) -> TurnKey {
+    (turn.session_id.clone(), turn.turn.number)
+}
+
+/// How many turns once stood unshown in a half and are gone from disk.
+#[derive(Debug, Default)]
+struct Swept {
+    before: HashMap<TurnKey, usize>,
+    after: usize,
+}
+
+/// The conversation, and which turns of it are shown.
+struct Chosen {
+    /// The conversation as its histories tell it, with the copy of each kept
+    /// turn whose history is gone put back in its place.
+    told: WorkConversation,
+    /// What those copies show.
+    copies: HashMap<TurnKey, Vec<ShownItem>>,
+    checked: Checked,
+    came_about_picked: Option<String>,
+    came_about_swept: Swept,
+    work_swept: Swept,
+}
+
+/// Choose what is shown: the turns kept for each half, or where none are, the
+/// ones the records name.
+///
+/// **No model has a part in the second.** They are the turn that laid the arc
+/// out, the sketch's sources, and the first turn of each session that worked
+/// the arc. Work that has gone on since a pick was made is always shown so,
+/// and a running arc's with it. Either way the turns the recap quotes come
+/// first, the last answer among them, so a link from the recap always lands.
+fn choose(histories: &mut Histories, records: &Records) -> Chosen {
+    let mut told = tell(histories, records);
+    let mut copies = HashMap::new();
+    let pick = records.pick.as_ref();
+    let mut kept = |half, parts: &mut Vec<Part>, kept: Option<&ShownHalf>| {
+        let Some(kept) = kept else {
+            return (Vec::new(), Swept::default());
+        };
+        let found = find_kept(histories, half, parts, kept, &mut copies);
+        let swept = swept(parts, kept, &found);
+        (found.into_iter().flatten().collect(), swept)
+    };
+    let (mut chosen, came_about_swept) = kept(
+        Half::CameAbout,
+        &mut told.came_about,
+        pick.map(|p| &p.came_about),
+    );
+    let (mut work, work_swept) = kept(
+        Half::Work,
+        &mut told.work,
+        pick.filter(|_| records.work_picked).map(|p| &p.work),
+    );
+    let came_about_picked = pick.filter(|_| !chosen.is_empty()).map(|p| p.at.clone());
+    if chosen.is_empty() {
+        chosen = named_turns(histories, records);
+    }
+    if work.is_empty() {
+        work = first_turns(&told.work);
+    }
+    chosen.extend(work);
+    let checked = Choice {
+        heard: &heard(&told),
+        always: &always_shown(&told),
+        chosen: &chosen,
+        reasons: &[],
+        stands: &[],
+    }
+    .check();
+    Chosen {
+        told,
+        copies,
+        checked,
+        came_about_picked,
+        came_about_swept,
+        work_swept,
+    }
+}
+
+/// Where each turn of `kept` stands in `parts` now. One whose history is gone
+/// is put back from its copy. `None` for one that may not be shown: its
+/// session is private now, or not on record, or its history no longer tells it.
+fn find_kept(
+    histories: &mut Histories,
+    half: Half,
+    parts: &mut Vec<Part>,
+    kept: &ShownHalf,
+    copies: &mut HashMap<TurnKey, Vec<ShownItem>>,
+) -> Vec<Option<TurnAddress>> {
+    let mut found = Vec::new();
+    for one in &kept.turns {
+        // By its record too: a fork's history tells its parent's turns.
+        let here = parts.iter().flat_map(|part| &part.turns).find(|turn| {
+            (turn.session_id == one.session && turn.turn.number == one.turn)
+                || (one.record.is_some() && turn.turn.record == one.record)
+        });
+        if let Some(turn) = here {
+            found.push(Some(address(half, turn)));
+            continue;
+        }
+        let gone = histories
+            .see(&one.session)
+            .ok()
+            .filter(|seen| histories.read(seen).is_none());
+        found.push(gone.map(|seen| {
+            let turn = copied_turn(&seen, one);
+            let at = address(half, &turn);
+            copies.insert(key(&turn), one.items.clone());
+            put_back(histories, parts, seen, turn);
+            at
+        }));
+    }
+    found
+}
+
+/// A kept turn as its history told it, but for what was left out.
+fn copied_turn(seen: &Seen, kept: &ShownTurn) -> PartTurn {
+    let items = kept.items.iter().filter_map(|item| {
+        Some(match item.clone() {
+            ShownItem::Said { text } => ConversationItem::Said { text },
+            ShownItem::Stage { stage, arc, step } => ConversationItem::Stage { stage, arc, step },
+            ShownItem::Landing { text } => ConversationItem::Landing { text },
+            ShownItem::Prose { text } => ConversationItem::Prose { text },
+            ShownItem::Picture {
+                picture,
+                media_type,
+                pasted,
+            } => ConversationItem::Picture {
+                picture,
+                media_type,
+                pasted,
+            },
+            ShownItem::LeftOut { .. } => return None,
+        })
+    });
+    PartTurn {
+        session_id: seen.session.session_id.clone(),
+        turn: ConversationTurn {
+            number: kept.turn,
+            record: kept.record.clone(),
+            opened_at: kept.opened_at.clone(),
+            last_at: kept.last_at.clone(),
+            model: kept.model.clone(),
+            items: items.collect(),
+        },
+    }
+}
+
+/// Put `turn` where it stood in its line's part, by its segment and number.
+fn put_back(histories: &Histories, parts: &mut Vec<Part>, seen: Seen, turn: PartTurn) {
+    let on_line = |part: &Part| {
+        let session = part.session.as_ref().map(|s| &s.session_id);
+        session.is_some_and(|id| histories.see(id).is_ok_and(|s| s.line == seen.line))
+    };
+    // A line may have several parts, and the one it is gone from says so.
+    let at = parts
+        .iter()
+        .position(|part| part.unreadable.is_some() && on_line(part))
+        .or_else(|| parts.iter().position(on_line));
+    let part = match at {
+        Some(at) => &mut parts[at],
+        None => {
+            parts.push(Part {
+                session: Some(seen.session.clone()),
+                ..Part::unreadable(Unreadable::Missing)
+            });
+            parts.last_mut().expect("just pushed")
+        }
+    };
+    let segments = histories.segments(&seen.line);
+    let place = |turn: &PartTurn| {
+        let segment = segments.iter().position(|(id, _)| *id == turn.session_id);
+        (segment, turn.turn.number)
+    };
+    let after = part.turns.partition_point(|one| place(one) < place(&turn));
+    // The sketch's words of a turn are not shown beside the turn itself.
+    part.kept.retain(|kept| {
+        kept.turn as usize != turn.turn.number
+            || !turn.turn.items.iter().any(|item| {
+                matches!(item, ConversationItem::Said { text } if text.contains(kept.words.trim()))
+            })
+    });
+    part.turns.insert(after, turn);
+}
+
+/// How many of the turns that stood between those of `kept` are no longer
+/// told. Nothing is said of it unless a history is gone, nor while a session
+/// of this half may not be spoken of, since the missing may be its turns.
+fn swept(parts: &[Part], kept: &ShownHalf, found: &[Option<TurnAddress>]) -> Swept {
+    let mut out = Swept::default();
+    let why = |why| parts.iter().any(|part| part.unreadable == Some(why));
+    if !why(Unreadable::Missing) || why(Unreadable::Private) || why(Unreadable::Unrecorded) {
+        return out;
+    }
+    let told: Vec<TurnKey> = parts.iter().flat_map(|p| &p.turns).map(key).collect();
+    // The place after the last kept turn; `None` past one that is not found.
+    let mut from = Some(0);
+    for (one, address) in kept.turns.iter().zip(found) {
+        let at = address.as_ref().and_then(|address| {
+            told.iter()
+                .position(|(session, turn)| *session == address.session && *turn == address.turn)
+        });
+        if let (Some(from), Some(at)) = (from, at)
+            && let Some(still) = at.checked_sub(from)
+        {
+            let gone = one.left_out_before.saturating_sub(still);
+            out.before.insert(told[at].clone(), gone);
+        }
+        from = at.map(|at| at + 1);
+    }
+    if let Some(from) = from {
+        out.after = kept.left_out_after.saturating_sub(told.len() - from);
+    }
+    out
+}
+
+impl Chosen {
+    fn lay_out(self) -> Excerpt {
+        let pictures = [
+            (Half::CameAbout, &self.told.came_about),
+            (Half::Work, &self.told.work),
+        ]
+        .into_iter()
+        .flat_map(|(half, parts)| parts.iter().map(move |part| (half, part)))
+        .flat_map(|(half, part)| part.turns.iter().map(move |turn| (half, part, turn)))
+        // A copy only names its pictures, and their bytes went with the history.
+        .filter(|(_, _, turn)| !self.copies.contains_key(&key(turn)))
+        .flat_map(|(half, part, turn)| {
+            turn.turn
+                .items
+                .iter()
+                .filter(|item| matches!(item, ConversationItem::Picture { .. }))
+                .map(move |item| ExcerptPicture {
+                    half,
+                    session_id: turn.session_id.clone(),
+                    callsign: part.session.as_ref().and_then(|s| s.callsign.clone()),
+                    number: turn.turn.number,
+                    record: turn.turn.record.clone(),
+                    opened_at: turn.turn.opened_at.clone(),
+                    picture: item.clone(),
+                })
+        })
+        .collect();
+        let Checked {
+            came_about, work, ..
+        } = self.checked;
+        Excerpt {
+            came_about_picked: self.came_about_picked,
+            came_about: lay_out_half(
+                self.told.came_about,
+                came_about,
+                &self.copies,
+                self.came_about_swept,
+            ),
+            work: lay_out_half(self.told.work, work, &self.copies, self.work_swept),
+            pictures,
+        }
+    }
+}
+
+/// Each part with the turns of it that are shown, and a gap for the rest.
+fn lay_out_half(
+    parts: Vec<Part>,
+    shown: ShownHalf,
+    copies: &HashMap<TurnKey, Vec<ShownItem>>,
+    swept: Swept,
+) -> Vec<ExcerptPart> {
+    let mut shown: HashMap<TurnKey, Vec<ShownItem>> = shown
+        .turns
+        .into_iter()
+        .map(|turn| ((turn.session, turn.turn), turn.items))
+        .collect();
+    let last = parts.len().saturating_sub(1);
+    parts
+        .into_iter()
+        .enumerate()
+        .map(|(i, part)| {
+            let mut gap = Gap::default();
+            let mut turns = Vec::new();
+            for turn in &part.turns {
+                let key = key(turn);
+                gap.add_gone(swept.before.get(&key).copied().unwrap_or(0));
+                let copy = copies.get(&key);
+                match shown.remove(&key) {
+                    Some(items) => turns.push(ExcerptTurn {
+                        left_out_before: gap.take(),
+                        gone: copy.is_some(),
+                        ..ExcerptTurn::of(turn, copy.cloned().unwrap_or(items))
+                    }),
+                    None if copy.is_some() => gap.add_gone(1),
+                    None => gap.add(turn),
+                }
+            }
+            if i == last {
+                gap.add_gone(swept.after);
+            }
+            ExcerptPart {
+                session: part.session,
+                turns,
+                left_out_after: gap.take(),
+                unreadable: part.unreadable,
+                kept: part.kept,
+                working: part.working,
+            }
+        })
+        .collect()
+}
+
+/// What one mark stands for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum LeftOut {
+    /// The turns of one span of a gap, each as a shown turn is.
+    Turns { turns: Vec<ExcerptTurn> },
+    /// The passages and the calls left out at a mark inside a turn.
+    Items { items: Vec<ConversationItem> },
+    /// It can no longer be read here: its history is gone, or its session was
+    /// made private. Which of them is not said, since the caller names the
+    /// session.
+    Gone,
+}
+
+/// Read what a mark in `subject`'s conversation stands for: the turns of
+/// `span`, or the mark numbered `mark` in its first turn. Only turns the
+/// conversation holds are answered with, whatever is asked for. `None` when
+/// no such record exists.
+pub(crate) fn read_left_out(
+    paths: &Paths,
+    ledger: &SessionLedger,
+    subject: &Subject,
+    span: &Span,
+    mark: Option<usize>,
+) -> Option<LeftOut> {
+    let told = read_work(paths, ledger, subject)?;
+    let mut turns = told
+        .came_about
+        .iter()
+        .chain(&told.work)
+        .flat_map(|part| &part.turns)
+        .filter(|turn| turn.session_id == span.session_id)
+        .filter(|turn| (span.first..=span.last).contains(&turn.turn.number));
+    if let Some(mark) = mark {
+        let items = turns.next().and_then(|t| left_out_items(&t.turn, mark));
+        return Some(items.map_or(LeftOut::Gone, |items| LeftOut::Items { items }));
+    }
+    let turns: Vec<ExcerptTurn> = turns
+        .map(|turn| ExcerptTurn::of(turn, shown_items(&turn.turn)))
+        .collect();
+    Some(if turns.is_empty() {
+        LeftOut::Gone
+    } else {
+        LeftOut::Turns { turns }
+    })
+}
+
+/// The conversation of one entry or sketch, put before whoever is to choose
+/// from it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Offer {
+    /// Every turn that may be chosen, each still to be marked unread by a
+    /// reader that is not shown it.
+    pub heard: Heard,
+    /// The turns shown whoever chooses.
+    pub always: Vec<TurnAddress>,
+    /// The turns the records name, which would be shown if nobody chose: what
+    /// a reader with room for only some of them reads first.
+    pub named: Vec<TurnAddress>,
+    /// The halves that are not offered, since a history their kept turns came
+    /// from is gone and what was kept is all there will be.
+    pub stands: Vec<Half>,
+    /// A session the records name has no row in this ledger. Records are
+    /// shared by every Tug on the machine and ledgers are not, so another one
+    /// may hold it.
+    pub unknown_here: bool,
+}
+
+/// What there is to choose from for `subject`, or `None` when no such record
+/// exists. The work of an arc that is still running is not offered: it is
+/// chosen from once, when it is whole.
+pub(crate) fn offer(paths: &Paths, ledger: &SessionLedger, subject: &Subject) -> Option<Offer> {
+    let records = records_of(paths, subject)?;
+    let histories = &mut Histories::new(ledger);
+    let sources = records.sources.iter().map(|s| &s.session);
+    let stated = records.stated.iter().map(|(session, _)| session);
+    let stages = records.arc.iter().flat_map(|arc| &arc.stages);
+    let unknown_here = sources
+        .chain(stated)
+        .chain(stages.map(|(session, _)| session))
+        .any(|session| matches!(histories.see(session), Err(Unreadable::Unrecorded)));
+    let mut told = tell(histories, &records);
+    if records.arc.as_ref().is_some_and(|arc| arc.ended.is_none()) {
+        told.work.clear();
+    }
+    let mut stands = Vec::new();
+    if let Some(pick) = &records.pick {
+        let halves = [
+            (Half::CameAbout, &pick.came_about, &mut told.came_about),
+            (Half::Work, &pick.work, &mut told.work),
+        ];
+        for (half, kept, parts) in halves {
+            let gone = kept.turns.iter().any(|turn| {
+                histories
+                    .see(&turn.session)
+                    .is_ok_and(|seen| histories.read(&seen).is_none())
+            });
+            if gone {
+                stands.push(half);
+                parts.clear();
+            }
+        }
+    }
+    let mut named = if stands.contains(&Half::CameAbout) {
+        Vec::new()
+    } else {
+        named_turns(histories, &records)
+    };
+    named.extend(first_turns(&told.work));
+    Some(Offer {
+        heard: heard(&told),
+        always: always_shown(&told),
+        named,
+        stands,
+        unknown_here,
+    })
+}
+
+/// `told` as what a choice is made from, all of it open to be chosen.
+fn heard(told: &WorkConversation) -> Heard {
+    let half = |parts: &[Part]| {
+        parts
+            .iter()
+            .flat_map(|part| &part.turns)
+            .map(|turn| HeardTurn {
+                session: turn.session_id.clone(),
+                turn: turn.turn.clone(),
+                read: true,
+            })
+            .collect()
+    };
+    Heard {
+        came_about: half(&told.came_about),
+        work: half(&told.work),
+        private: Vec::new(),
+    }
+}
+
+fn address(half: Half, turn: &PartTurn) -> TurnAddress {
+    TurnAddress {
+        half,
+        session: turn.session_id.clone(),
+        turn: turn.turn.number,
+    }
+}
+
+/// The turns the records name for how the work came about: the one that laid
+/// the arc out, which every other led to, then the sketch's sources.
+fn named_turns(histories: &mut Histories, records: &Records) -> Vec<TurnAddress> {
+    let laid_out = laid_out(histories, records)
+        .and_then(|(session, turn)| Some((session, turn?)))
+        .into_iter();
+    let sources = records.sources.iter().flat_map(|source| {
+        // The id its row wears, as the told turns have it.
+        let session = histories
+            .see(&source.session)
+            .map_or(source.session.clone(), |s| s.session.session_id);
+        source
+            .turns
+            .iter()
+            .map(move |(turn, _)| (session.clone(), *turn as usize))
+    });
+    let mut named: Vec<TurnAddress> = Vec::new();
+    for (session, turn) in laid_out.chain(sources) {
+        let one = TurnAddress {
+            half: Half::CameAbout,
+            session,
+            turn,
+        };
+        if !named.contains(&one) {
+            named.push(one);
+        }
+    }
+    named
+}
+
+/// The first turn of each session that worked the arc, passing over one that
+/// holds no words to show.
+fn first_turns(work: &[Part]) -> Vec<TurnAddress> {
+    let mut sessions: HashSet<&str> = HashSet::new();
+    work.iter()
+        .flat_map(|part| &part.turns)
+        .filter(|turn| {
+            turn.turn.items.iter().any(|item| {
+                matches!(
+                    item,
+                    ConversationItem::Said { .. } | ConversationItem::Prose { .. }
+                )
+            })
+        })
+        .filter(|turn| sessions.insert(&turn.session_id))
+        .map(|turn| address(Half::Work, turn))
+        .collect()
+}
+
+/// The turns shown whoever chooses: the first thing the user said on the way
+/// to the work, and the last answer on it. They are the turns the page's recap
+/// quotes (`arc-recap.ts`), which links to each where it stands, so the two
+/// rules are held to one fixture, `recap-turns.json`.
+fn always_shown(told: &WorkConversation) -> Vec<TurnAddress> {
+    let wanted = first_said(&told.came_about).map(|turn| address(Half::CameAbout, turn));
+    let last = last_answer(&told.work).map(|turn| address(Half::Work, turn));
+    wanted.into_iter().chain(last).collect()
+}
+
+/// A command that carries no words of the user's: `/compact`, or
+/// `/arc live-list @briefs/live-list-brief.md`.
+static BARE_COMMAND: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^/\S+(\s+[A-Za-z0-9_-]+)?(\s+@\S+)*$").expect("the pattern is well formed")
+});
+
+/// The turn that holds the first words of the user's own. `None` as well when
+/// those are words a sketch kept, which stand in no turn.
+fn first_said(came_about: &[Part]) -> Option<&PartTurn> {
+    let quotable = |text: &str| !BARE_COMMAND.is_match(text.trim()) && has_unfenced(text);
+    for part in came_about {
+        if part.unreadable == Some(Unreadable::Private) {
+            continue;
+        }
+        if part.kept.iter().any(|kept| quotable(&kept.words)) {
+            return None;
+        }
+        let said = part.turns.iter().find(|turn| {
+            turn.turn
+                .items
+                .iter()
+                .any(|item| matches!(item, ConversationItem::Said { text } if quotable(text)))
+        });
+        if said.is_some() {
+            return said;
+        }
+    }
+    None
+}
+
+/// Whether `text` has a line outside its fenced blocks, which is all the
+/// recap quotes from.
+fn has_unfenced(text: &str) -> bool {
+    let mut open: Option<&str> = None;
+    for line in text.split('\n') {
+        let line = line.trim();
+        let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'));
+        let run = mark.map_or(0, |mark| line.chars().take_while(|c| *c == mark).count());
+        let fence = (run >= 3).then(|| &line[..run]);
+        match (open, fence) {
+            (Some(opened), Some(fence)) if fence == line && fence.starts_with(opened) => {
+                open = None;
+            }
+            (Some(_), _) => {}
+            (None, Some(_)) => open = fence,
+            (None, None) if !line.is_empty() => return true,
+            (None, None) => {}
+        }
+    }
+    false
+}
+
+/// The newest turn in which the model said something. Lines that worked an arc
+/// side by side are parts one after another, so the last in order need not be
+/// the newest; one with no time holds its place after those before it.
+fn last_answer(work: &[Part]) -> Option<&PartTurn> {
+    let opened = |turn: &PartTurn| millis(turn.turn.opened_at.as_deref());
+    work.iter()
+        .flat_map(|part| &part.turns)
+        .filter(|turn| {
+            turn.turn.items.iter().any(
+                |item| matches!(item, ConversationItem::Prose { text } if !text.trim().is_empty()),
+            )
+        })
+        .reduce(|best, one| match (opened(best), opened(one)) {
+            (Some(newest), Some(at)) if at < newest => best,
+            _ => one,
+        })
+}
+
 // ── The routes ───────────────────────────────────────────────────────────────
 
 /// `?cycle=<id>&entry=<n>` or `?sketch=<id>`.
@@ -822,7 +1572,20 @@ pub(crate) struct PictureQuery {
     picture: PictureRef,
 }
 
-/// `GET /api/conversation`: the conversation, as JSON. `404` when no record
+/// The subject again, with the turns of one session that a mark stands for,
+/// or a turn and which of its own marks.
+#[derive(Debug, Deserialize)]
+pub(crate) struct LeftOutQuery {
+    cycle: Option<String>,
+    entry: Option<u32>,
+    sketch: Option<String>,
+    session: String,
+    first: usize,
+    last: usize,
+    mark: Option<usize>,
+}
+
+/// `GET /api/conversation`: the excerpt, as JSON. `404` when no record
 /// answers to the subject; a session that cannot be read is an answer.
 pub(crate) async fn get_conversation(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -833,9 +1596,48 @@ pub(crate) async fn get_conversation(
         Ok(admitted) => admitted,
         Err((status, error)) => return refused(status, error),
     };
-    let read = move || read_work(&Paths::from_env(), &ledger, &subject);
+    answer(move || read_excerpt(&Paths::from_env(), &ledger, &subject)).await
+}
+
+/// `GET /api/conversation/left-out`: what one mark of the excerpt stands for.
+/// What can no longer be read is an answer too.
+pub(crate) async fn get_left_out(
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    State(router): State<FeedRouter>,
+    Query(query): Query<LeftOutQuery>,
+) -> Response {
+    let LeftOutQuery {
+        cycle,
+        entry,
+        sketch,
+        session,
+        first,
+        last,
+        mark,
+    } = query;
+    let subject = SubjectQuery {
+        cycle,
+        entry,
+        sketch,
+    };
+    let (ledger, subject) = match admitted(addr, &router, subject) {
+        Ok(admitted) => admitted,
+        Err((status, error)) => return refused(status, error),
+    };
+    let span = Span {
+        session_id: session,
+        first,
+        last,
+    };
+    answer(move || read_left_out(&Paths::from_env(), &ledger, &subject, &span, mark)).await
+}
+
+/// What `read` finds, as JSON that nothing keeps, read off the runtime.
+async fn answer<T: Serialize + Send + 'static>(
+    read: impl FnOnce() -> Option<T> + Send + 'static,
+) -> Response {
     match tokio::task::spawn_blocking(read).await {
-        Ok(Some(work)) => ([(CACHE_CONTROL, "no-store")], axum::Json(work)).into_response(),
+        Ok(Some(found)) => ([(CACHE_CONTROL, "no-store")], axum::Json(found)).into_response(),
         Ok(None) => refused(StatusCode::NOT_FOUND, "not_found"),
         Err(_) => refused(StatusCode::INTERNAL_SERVER_ERROR, "internal"),
     }

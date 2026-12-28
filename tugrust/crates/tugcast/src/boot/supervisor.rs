@@ -1102,6 +1102,7 @@ pub(crate) async fn supervisor(
                     enabled: keeper_enabled,
                     paths: Arc::new(Paths::from_env()),
                     rounds: None,
+                    failed_picks: Arc::default(),
                 }),
                 open_roots: Arc::new(move || {
                     keeper_registry

@@ -4,12 +4,16 @@
  *
  *   1. The arc opens to why it began, in the session it was talked over in,
  *      and to what was done, in the one that worked it: the words and a
- *      picture a tool gave back.
+ *      picture a tool gave back. What was said on the way is counted where it
+ *      was, and not shown.
  *   2. Reading starts nothing. No session of the arc's has a process or is
  *      open in the ledger afterwards, and no history has changed.
  *   3. An arc and a sketch whose session is private say so in a line, and none
  *      of its words reach the page, from the history or from the sketch.
- *   4. A turn's number is the way to the real session: a press on it opens
+ *   4. A sketch whose session's history has been swept still shows the turns
+ *      kept of it, word for word, once each. What stood between them, and
+ *      inside them, is counted, said to be gone, and is no press.
+ *   5. A turn's number is the way to the real session: a press on it opens
  *      that one session, and it is the first thing here that starts anything.
  *
  * @covers tugdeck/src/components/arcs/arc-recap.ts
@@ -19,13 +23,14 @@
  * @covers tugdeck/src/lib/work-conversation.ts
  * @covers tugdeck/src/lib/work-conversation-store.ts
  * @covers tugrust/crates/tugcast/src/work_conversation.rs
+ * @covers tugrust/crates/tugarc-core/src/excerpt.rs
  * @covers tugrust/crates/tugcore/src/session_transcript/conversation.rs
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { copyFileSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
@@ -55,6 +60,8 @@ const TALK = "a7c0d1ea-0000-4000-8000-000000011036";
 const WORK = "a7c0d1ea-0000-4000-8000-000000021036";
 const SECRET = "a7c0d1ea-0000-4000-8000-000000031036";
 const CLOSED = [TALK, WORK, SECRET];
+/** Its history is gone from disk, and two of its turns were kept. */
+const SWEPT = "a7c0d1ea-0000-4000-8000-000000041036";
 const LANDED_ARC = "at1036-list";
 const SECRET_ARC = "at1036-quiet";
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -65,6 +72,13 @@ const AGREED = "Yes, one socket. Start it.";
 const PURPOSE = "The list shows every live connection.";
 const LAST = "The list is live. It empties when the server stops.";
 const HIDDEN = ["marzipan", "quicksilver", "tamarind"];
+const ON_THE_WAY = "I will look at it.";
+const KEPT = {
+  asked: "Put a meter in the corner, please.",
+  offered: "A meter can read frames or seconds.",
+  chose: "Frames, since seconds lie.",
+  agreed: "Then it reads **whole** frames.",
+};
 
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
@@ -73,6 +87,37 @@ let histories: { path: string; was: string }[] = [];
 
 const run = (args: string[], stdin?: string): string =>
   tugtool(args, { cwd: scratch?.repo ?? "", binaryRoot: scratch?.cli.binaryRoot, env: scratch?.cli.env, stdin }).trim();
+
+/** Keep turns 1 and 3 of the five the swept session held, as the keeper keeps a pick. */
+function keepSwept(sketch: string, at: number): void {
+  const turn = (number: number, before: number, items: object[]): object => ({
+    session: SWEPT,
+    turn: number,
+    opened_at: new Date(at + number * 1000).toISOString(),
+    last_at: new Date(at + number * 1000 + 500).toISOString(),
+    model: "claude-opus-4-8",
+    left_out_before: before,
+    items,
+  });
+  const pick = {
+    subject: { on: "sketch", id: sketch },
+    rules: 1,
+    at: new Date(at).toISOString(),
+    came_about: {
+      turns: [
+        turn(1, 0, [{ kind: "said", text: KEPT.asked }, { kind: "prose", text: KEPT.offered }]),
+        turn(3, 1, [
+          { kind: "said", text: KEPT.chose },
+          { kind: "left_out", passages: 2, calls: 3 },
+          { kind: "prose", text: KEPT.agreed },
+        ]),
+      ],
+      left_out_after: 2,
+    },
+  };
+  const dir = join(dirname(arcLogPath(scratch!.dataRoot)), "cycles", cycle);
+  writeFileSync(join(dir, "excerpts.json"), JSON.stringify({ version: 1, picks: [pick] }));
+}
 
 beforeAll(() => {
   if (!SHOULD_RUN) return;
@@ -104,11 +149,24 @@ beforeAll(() => {
   writeHistory(fixtureDir, TALK, talked);
   writeHistory(fixtureDir, SECRET, hushed);
 
-  const sketch = (words: string, session: string): string =>
-    run(["sketch", "record"], `# Sketch\n\n${words}\n\nSource: session ${session}, turn 1\n`).split(/\s+/)[1] ?? "";
+  const swept = historyOf(SWEPT, repo);
+  const sweptPath = writeHistory(
+    fixtureDir,
+    SWEPT,
+    [KEPT.asked, "Go on.", KEPT.chose, "Good.", "Thanks."].flatMap((words, i) => [
+      swept.sent(opened - 50_000 + i * 1000, text(words)),
+      swept.answered(opened - 49_500 + i * 1000, text("Yes.")),
+    ]),
+  );
+
+  const sketch = (words: string, session: string, turns = "turn 1"): string =>
+    run(["sketch", "record"], `# Sketch\n\n${words}\n\nSource: session ${session}, ${turns}\n`).split(/\s+/)[1] ?? "";
   cycle = run(["cycle", "create", "--name", "at1036"]);
   run(["cycle", "add-sketch", cycle, sketch("A live list.", TALK)]);
   run(["cycle", "add-sketch", cycle, sketch("A quiet thing.", SECRET)]);
+  const meter = sketch("A meter.", SWEPT, "turns 1-5");
+  run(["cycle", "add-sketch", cycle, meter]);
+  unlinkSync(sweptPath);
   run(["cycle", "add-entry", cycle, "--brief", "briefs/list.md", "--from", "A"]);
   run(["cycle", "add-entry", cycle, "--brief", "briefs/quiet.md", "--from", "B"]);
 
@@ -136,13 +194,14 @@ beforeAll(() => {
   writeHistory(fixtureDir, TALK, [...talked, talk.answered(at, text("It is started."))]);
   writeHistory(fixtureDir, WORK, [
     work.sent(at, stagePrompt(LANDED_ARC, WORK, list)),
-    work.answered(at + 1, text("I will look at it."), call("toolu_1")),
+    work.answered(at + 1, text(ON_THE_WAY), call("toolu_1")),
     work.returned(at + 2, result("toolu_1", [picture()])),
     work.answered(at + 3, text(LAST)),
   ]);
   writeFileSync(join(list, "list.txt"), "live\n");
   commitRound(repo, LANDED_ARC, "Add the list", cli);
   run(["arc", "join", LANDED_ARC, "--unaudited", "--message", "Add the list"]);
+  keepSwept(meter, opened - 50_000);
 
   histories = CLOSED.map((session) => {
     const path = join(fixtureDir, `${session}.jsonl`);
@@ -206,7 +265,14 @@ function standing(instance: string): Record<string, string> {
 
 interface Read {
   blocks: Record<string, string>;
-  halves: { title: string; sessions: number; rows: [string, string][]; unreadable: string[] }[];
+  halves: {
+    title: string;
+    sessions: number;
+    rows: [string, string][];
+    unreadable: string[];
+    /** What each mark says, in order, and whether it can be pressed. */
+    marks: [string, boolean][];
+  }[];
   text: string;
 }
 
@@ -221,6 +287,7 @@ const READ = `(() => {
       sessions: all('[data-slot="work-conversation-session"]', half).length,
       rows: all('.tug-transcript-entry', half).map((el) => [el.dataset.participant, text(el)]),
       unreadable: all('[data-slot="work-conversation-unreadable"]', half).map(text),
+      marks: all('[data-slot="work-conversation-gap"], [data-slot="work-conversation-mark"]', half).map((el) => [text(el), el.matches("button, [role=button]") || el.querySelector("button, [role=button]") !== null]),
     })),
     text: text(d),
   };
@@ -243,7 +310,7 @@ describe.skipIf(!SHOULD_RUN)("AT1036: a landed arc whose sessions are closed", (
         });
         const repo = scratch?.repo ?? "";
         app.seedLedger({
-          sessions: CLOSED.map((session_id) => ({
+          sessions: [...CLOSED, SWEPT].map((session_id) => ({
             session_id,
             workspace_key: repo,
             project_dir: repo,
@@ -311,8 +378,11 @@ describe.skipIf(!SHOULD_RUN)("AT1036: a landed arc whose sessions are closed", (
         expect(work!.title).toBe("The work");
         expect(work!.sessions).toBe(1);
         expect(work!.unreadable).toEqual([]);
-        expect(work!.rows[0]![1]).toContain("Implement Step 1");
+        expect(work!.rows[0]![1]).toMatch(/implement step 1/i);
         expect(work!.rows.map(([, words]) => words).join("\n")).toContain(LAST);
+        expect(came!.marks, "nothing was left out of how it began").toEqual([]);
+        expect(work!.marks).toEqual([["… 1 passage, 1 tool call", true]]);
+        expect(landed.text).not.toContain(ON_THE_WAY);
 
         const placed = `${DETAIL} .tug-transcript-entry [data-slot="work-conversation-picture"]`;
         await show(placed);
@@ -347,6 +417,22 @@ describe.skipIf(!SHOULD_RUN)("AT1036: a landed arc whose sessions are closed", (
         for (const word of HIDDEN) {
           for (const place of [answer.body, quiet.text, sketch.text]) expect(place.toLowerCase()).not.toContain(word);
         }
+
+        // The swept session: the kept turns stand, and what is gone is said to be.
+        const meter = await open("sC", 1);
+        const stood = meter.halves[0]!;
+        expect(stood.unreadable).toEqual(["Some of this session's history is no longer on this Mac."]);
+        expect(stood.sessions).toBe(1);
+        expect(stood.rows.map(([who]) => who)).toEqual(["user", "assistant", "user", "assistant"]);
+        [KEPT.asked, KEPT.offered, KEPT.chose, "Then it reads whole frames."].forEach((words, i) => expect(stood.rows[i]![1]).toContain(words));
+        expect(stood.marks).toEqual([
+          ["… 1 turn, no longer on this Mac", false],
+          ["… 2 passages, 3 tool calls, no longer on this Mac", false],
+          ["… 2 turns, no longer on this Mac", false],
+        ]);
+        const sweptShot = join(tmpdir(), "at1036-swept.png");
+        copyFileSync((await card.screenshot()).path, sweptShot);
+        note(`screenshot: ${sweptShot}`);
 
         // All of that was reading.
         expect(bridges(), "no session was started").toEqual(before);

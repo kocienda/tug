@@ -1,0 +1,62 @@
+{
+  "about": "One answer of each kind that tugcast gives about a conversation, with every shape in it. The server's test (work_conversation_tests.rs) writes exactly this, and the page's (work-conversation.test.ts) reads it.",
+  "excerpt": {
+    "came_about": [
+      {
+        "session": { "session_id": "s1", "callsign": "calm-kiln", "project_dir": "/work" },
+        "turns": [
+          {
+            "session_id": "s1",
+            "number": 2,
+            "record": "r",
+            "opened_at": "2026-12-20T10:01:00.000Z",
+            "last_at": "2026-12-20T10:02:00.000Z",
+            "model": "claude-opus-4-8",
+            "items": [
+              { "kind": "landing", "text": "committed" },
+              { "kind": "said", "text": "Show me." },
+              { "kind": "left_out", "passages": 2, "calls": 4 },
+              { "kind": "picture", "picture": "u:0", "media_type": "image/png", "pasted": false },
+              { "kind": "prose", "text": "Yes." }
+            ]
+          },
+          {
+            "session_id": "s1",
+            "number": 7,
+            "left_out_before": {
+              "turns": 5,
+              "gone": 1,
+              "spans": [
+                { "session_id": "s1", "first": 3, "last": 5 },
+                { "session_id": "s2", "first": 1, "last": 1 }
+              ]
+            },
+            "gone": true,
+            "items": [{ "kind": "stage", "stage": "implement", "arc": "a", "step": 1 }]
+          }
+        ],
+        "left_out_after": { "turns": 1, "spans": [{ "session_id": "s1", "first": 8, "last": 8 }] },
+        "working": true
+      },
+      { "turns": [], "unreadable": "missing", "kept": [{ "turn": 1, "words": "Kept." }] }
+    ],
+    "came_about_picked": "2026-12-20T10:03:00.000Z",
+    "work": [{ "turns": [], "unreadable": "private" }],
+    "pictures": [
+      {
+        "half": "came_about",
+        "session_id": "s1",
+        "callsign": "calm-kiln",
+        "number": 2,
+        "record": "r",
+        "opened_at": "2026-12-20T10:01:00.000Z",
+        "picture": { "kind": "picture", "picture": "u:0", "media_type": "image/png", "pasted": false }
+      }
+    ]
+  },
+  "left_out": [
+    { "kind": "turns", "turns": [{ "session_id": "s1", "number": 3, "items": [{ "kind": "said", "text": "And?" }] }] },
+    { "kind": "items", "items": [{ "kind": "prose", "text": "Looking." }, { "kind": "tools", "count": 4 }] },
+    { "kind": "gone" }
+  ]
+}

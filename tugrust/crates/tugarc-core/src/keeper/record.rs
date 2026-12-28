@@ -392,22 +392,24 @@ pub fn unanswered_keeps(paths: &Paths, repo: &Path, subject: &Subject) -> Vec<Ke
         return Vec::new();
     };
     let answered = read_settled_file(&settled_path(paths, repo, subject)).answered;
+    // The log is append-only, so the requests after the answered one are
+    // the ones still open; an answered id the log no longer holds answers none.
+    let mut keeps = keeps_of(paths, repo, id);
+    let after = keeps
+        .iter()
+        .position(|keep| keep.id == answered)
+        .map_or(0, |at| at + 1);
+    keeps.split_off(after)
+}
+
+/// Every request to keep cycle `id`, answered or not, oldest first.
+pub fn keeps_of(paths: &Paths, repo: &Path, id: &str) -> Vec<KeepRequest> {
     let path = crate::work_log::work_log_path(paths, repo);
     let text = fs::read_to_string(&path).unwrap_or_default();
-    let keeps: Vec<crate::work_log::WorkLine> = crate::work_log::read_lines(&text)
+    crate::work_log::read_lines(&text)
         .into_iter()
         .filter(|l| l.kind == crate::work_log::WorkKind::CycleKeep)
         .filter(|l| matches!(&l.object, crate::work_log::WorkObject::Cycle { cycle, .. } if cycle == id))
-        .collect();
-    // The log is append-only, so the requests after the answered one are
-    // the ones still open; an answered id the log no longer holds answers none.
-    let after = keeps
-        .iter()
-        .position(|l| l.id == answered)
-        .map_or(0, |at| at + 1);
-    keeps
-        .into_iter()
-        .skip(after)
         .map(|l| KeepRequest {
             note: l
                 .detail

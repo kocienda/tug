@@ -2732,6 +2732,10 @@ pub(crate) fn build_app(
             get(crate::work_conversation::get_conversation),
         )
         .route(
+            "/api/conversation/left-out",
+            get(crate::work_conversation::get_left_out),
+        )
+        .route(
             "/api/conversation/picture",
             get(crate::work_conversation::get_conversation_picture),
         )

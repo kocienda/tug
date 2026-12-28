@@ -6,26 +6,41 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  conversationPartRows,
   conversationPictures,
   conversationPictureUrl,
   conversationRows,
   conversationUrl,
   entrySubject,
+  gapWords,
+  leftOutUrl,
+  leftOutWords,
   mergeConversation,
+  readLeftOut,
   readWorkConversation,
   stageWords,
   toolCallsWords,
   unreadableWords,
   type ConversationItem,
+  type ConversationPicture,
+  type ConversationPictureShown,
   type ConversationRow,
   type ConversationTurn,
 } from "@/lib/work-conversation";
 import { HeldReads } from "@/lib/work-conversation-store";
 
+import wire from "./fixtures/work-conversation.json";
+
 const said = (text: string): ConversationItem => ({ kind: "said", text });
 const prose = (text: string): ConversationItem => ({ kind: "prose", text });
-const tools = (count: number): ConversationItem => ({ kind: "tools", count });
-const picture = (ref: string, pasted = false): ConversationItem => ({ kind: "picture", picture: ref, media_type: "image/png", pasted });
+const leftOut = (passages: number, calls: number): ConversationItem => ({ kind: "left_out", passages, calls });
+const picture = (ref: string, pasted = false): ConversationPicture => ({ kind: "picture", picture: ref, media_type: "image/png", pasted });
+const shot = (half: ConversationPictureShown["half"], session_id: string, number: number, ref: string): ConversationPictureShown => ({
+  half,
+  session_id,
+  number,
+  picture: picture(ref),
+});
 const turn = (number: number, ...items: ConversationItem[]): ConversationTurn => ({ session_id: "s1", number, items });
 
 describe("where it is asked for", () => {
@@ -38,44 +53,57 @@ describe("where it is asked for", () => {
     expect(conversationPictureUrl({ sketch: "cc" }, "s1", "u:0.1")).toBe(
       "/api/conversation/picture?sketch=cc&session=s1&picture=u%3A0.1",
     );
+    const span = { session_id: "s1", first: 3, last: 5 };
+    expect(leftOutUrl({ cycle: "0011aabb", entry: 3 }, span)).toBe(
+      "/api/conversation/left-out?cycle=0011aabb&entry=3&session=s1&first=3&last=5",
+    );
+    expect(leftOutUrl({ sketch: "cc" }, { ...span, last: 3 }, 0)).toBe(
+      "/api/conversation/left-out?sketch=cc&session=s1&first=3&last=3&mark=0",
+    );
   });
 });
 
 describe("readWorkConversation", () => {
-  const whole = {
-    came_about: [
-      {
-        session: { session_id: "s1", callsign: "calm-kiln", project_dir: "/work" },
-        turns: [
-          turn(2, said("Show me."), prose("Yes."), tools(4), picture("u:0")),
-          { ...turn(3, { kind: "stage", stage: "implement", arc: "a", step: 1 }, { kind: "landing", text: "committed" }), opened_at: "x", record: "r" },
-        ],
-      },
-      { turns: [], unreadable: "missing", kept: [{ turn: 1, words: "Kept." }] },
-    ],
-    work: [{ turns: [], unreadable: "private" }, { turns: [], working: true }],
-  };
-
-  it("takes a whole answer as it came", () => {
-    const read = readWorkConversation(JSON.parse(JSON.stringify(whole)));
-    expect(JSON.parse(JSON.stringify(read))).toEqual(JSON.parse(JSON.stringify(whole)));
+  // The server's test writes this file's answers, so the two cannot drift apart.
+  it("takes a whole answer as the server writes it", () => {
+    const read: unknown = readWorkConversation(wire.excerpt);
+    expect(read).toEqual(wire.excerpt);
   });
 
   it("takes none of an answer with a piece it does not know", () => {
-    const with_ = (item: unknown): unknown => ({ came_about: [{ turns: [{ session_id: "s", number: 1, items: [item] }] }], work: [] });
+    const none = { came_about: [], work: [], pictures: [] };
+    const of = (more: object): unknown => ({ ...none, came_about: [{ turns: [{ session_id: "s", number: 1, items: [], ...more }] }] });
+    const with_ = (item: unknown): unknown => of({ items: [item] });
     expect(readWorkConversation(with_({ kind: "prose", text: "Yes." }))).not.toBeNull();
     expect(readWorkConversation(with_({ kind: "thought", text: "Hm." }))).toBeNull();
     expect(readWorkConversation(with_({ kind: "tools" }))).toBeNull();
-    expect(readWorkConversation({ came_about: [], work: [{ turns: [], unreadable: "shy" }] })).toBeNull();
-    expect(readWorkConversation({ came_about: [] })).toBeNull();
+    expect(readWorkConversation(with_({ kind: "left_out", calls: 2 }))).toBeNull();
+    // An omission it cannot count must not pass for none.
+    expect(readWorkConversation(of({ left_out_before: { turns: 2 } }))).toBeNull();
+    expect(readWorkConversation(of({ left_out_before: { turns: 2, spans: [{ session_id: "s", first: 1 }] } }))).toBeNull();
+    expect(readWorkConversation({ ...none, work: [{ turns: [], unreadable: "shy" }] })).toBeNull();
+    expect(readWorkConversation({ ...none, work: [{ turns: [], left_out_after: 3 }] })).toBeNull();
+    expect(readWorkConversation({ ...none, pictures: [{ half: "work", session_id: "s", number: 1, picture: said("No.") }] })).toBeNull();
+    expect(readWorkConversation({ came_about: [], work: [] })).toBeNull();
     expect(readWorkConversation(null)).toBeNull();
+  });
+});
+
+describe("readLeftOut", () => {
+  it("takes each answer as the server writes it, and nothing else", () => {
+    const read: unknown[] = wire.left_out.map(readLeftOut);
+    expect(read).toEqual(wire.left_out);
+    expect(readLeftOut({ kind: "turns" })).toBeNull();
+    expect(readLeftOut({ kind: "items", items: [{ kind: "thought" }] })).toBeNull();
+    expect(readLeftOut({ kind: "shy" })).toBeNull();
+    expect(readLeftOut(null)).toBeNull();
   });
 });
 
 describe("mergeConversation", () => {
   const part = (...turns: ConversationTurn[]) => ({ session: { session_id: "s1", project_dir: "/w" }, turns });
   const again = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-  const was = { came_about: [part(turn(1, said("Go.")))], work: [part(turn(2, prose("One."))), part(turn(5, prose("Side.")))] };
+  const was = { came_about: [part(turn(1, said("Go.")))], work: [part(turn(2, prose("One."))), part(turn(5, prose("Side.")))], pictures: [] };
 
   it("is what there was when nothing is new", () => {
     expect(mergeConversation(was, again(was))).toBe(was);
@@ -91,6 +119,22 @@ describe("mergeConversation", () => {
     expect(merged.work[1]).toBe(was.work[1]);
   });
 
+  it("puts a newer answer in the place of the last, with the gap before it", () => {
+    const now = again(was);
+    const gap = { turns: 1, spans: [{ session_id: "s1", first: 2, last: 2 }] };
+    now.work[0].turns = [{ ...turn(3, prose("Two.")), left_out_before: gap }];
+    const merged = mergeConversation(was, now);
+    expect(merged).toEqual(now);
+    expect(merged.work[1]).toBe(was.work[1]);
+  });
+
+  it("takes a new picture though no shown turn has changed", () => {
+    const now = { ...again(was), pictures: [shot("work", "s1", 3, "p")] };
+    const merged = mergeConversation(was, now);
+    expect(merged.pictures).toEqual(now.pictures);
+    expect(merged.work).toBe(was.work);
+  });
+
   it("takes a turn that went on, and a part that says something else of itself", () => {
     const now = again(was);
     now.work[0].turns[0].items = [prose("One."), prose("More.")];
@@ -99,8 +143,50 @@ describe("mergeConversation", () => {
     expect(merged).toEqual(working);
     expect(merged.work[1].turns).toBe(was.work[1].turns);
     // Made private since: nothing of what was read stays.
-    const hidden = { came_about: [], work: [{ turns: [], unreadable: "private" as const }] };
+    const hidden = { came_about: [], work: [{ turns: [], unreadable: "private" as const }], pictures: [] };
     expect(mergeConversation(was, hidden)).toEqual(hidden);
+  });
+
+  it("leaves turns chosen anew for the next opening, and still takes the newest answer", () => {
+    const now = { ...again(was), came_about: [part(turn(4, said("Why.")))], came_about_picked: "t2" };
+    now.work[0].turns.push(turn(3, prose("Two.")));
+    for (const before of [was, { ...was, came_about_picked: "t1" }]) {
+      const merged = mergeConversation(before, now);
+      expect(merged).toEqual({ ...before, work: now.work });
+      expect(merged.came_about).toBe(was.came_about);
+      // And again at the turn after, since it still stands on the earlier choice.
+      expect(mergeConversation(merged, again(now))).toBe(merged);
+    }
+    // The same choice, with more said.
+    const same = { ...now, came_about: [part(turn(1, said("Go.")), turn(4, said("Why.")))] };
+    expect(mergeConversation({ ...was, came_about_picked: "t2" }, same)).toEqual(same);
+    // A half made private since does not wait.
+    const hidden = { ...now, came_about: [...now.came_about, { turns: [], unreadable: "private" as const }] };
+    expect(mergeConversation(was, hidden)).toEqual(hidden);
+  });
+});
+
+describe("conversationPartRows", () => {
+  const gap = (first: number, last: number) => ({ turns: last - first + 1, spans: [{ session_id: "s1", first, last }] });
+  const keys = (part: Parameters<typeof conversationPartRows>[0]) =>
+    conversationPartRows(part, (session, n) => `${session}#${n}`).map((row) => [row.key, row.gap?.turns ?? null]);
+
+  it("puts each gap where it is, before the first turn and after the last as well", () => {
+    expect(keys({ turns: [{ ...turn(3), left_out_before: gap(1, 2) }, turn(4)], left_out_after: gap(5, 5) })).toEqual([
+      ["after ", 2],
+      ["s1#3", null],
+      ["s1#4", null],
+      ["after s1#4", 1],
+    ]);
+    expect(keys({ turns: [], left_out_after: gap(1, 3) })).toEqual([["after ", 3]]);
+  });
+
+  it("keeps a gap the same one when a newer answer takes the place of the turn after it", () => {
+    const at = (last: number) => keys({ turns: [turn(1), { ...turn(last), left_out_before: gap(2, last - 1) }] })[1];
+    expect([at(4), at(5)]).toEqual([
+      ["after s1#1", 2],
+      ["after s1#1", 3],
+    ]);
   });
 });
 
@@ -110,11 +196,11 @@ describe("conversationRows", () => {
 
   it("gathers what each speaker did, in order, and a pasted picture is the user's", () => {
     const rows = conversationRows([
-      turn(1, said("Look."), picture("p", true), prose("I see."), tools(3), picture("t"), prose("Done."), said("And?"), prose("Yes.")),
+      turn(1, said("Look."), picture("p", true), prose("I see."), leftOut(1, 3), picture("t"), prose("Done."), said("And?"), prose("Yes.")),
     ]);
     expect(drawn(rows)).toEqual([
       ["you", true, ["said", "picture"]],
-      ["model", false, ["prose", "tools", "picture", "prose"]],
+      ["model", false, ["prose", "left_out", "picture", "prose"]],
       ["you", false, ["said"]],
       ["model", false, ["prose"]],
     ]);
@@ -148,12 +234,28 @@ describe("what is said of it", () => {
     expect(unreadableWords({ turns: [turn(1, said("Hi."))] })).toBeNull();
     expect(unreadableWords({ turns: [], unreadable: "private" })).toBe("This was in a private session.");
     expect(unreadableWords({ turns: [turn(1, said("Hi."))], unreadable: "private" })).toBe("Some of this was in a private session.");
+    const rest = { turns: 2, spans: [{ session_id: "s1", first: 1, last: 2 }] };
+    expect(unreadableWords({ turns: [], left_out_after: rest, unreadable: "missing" })).toBe(
+      "Some of this session's history is no longer on this Mac.",
+    );
+  });
+
+  it("counts what a mark stands for, and says when it can no longer be read", () => {
+    expect([leftOutWords({ passages: 1, calls: 0 }), leftOutWords({ passages: 0, calls: 1 }), leftOutWords({ passages: 3, calls: 12 })]).toEqual([
+      "… 1 passage",
+      "… 1 tool call",
+      "… 3 passages, 12 tool calls",
+    ]);
+    expect([gapWords({ turns: 1, spans: [] }), gapWords({ turns: 4, spans: [] })]).toEqual(["… 1 turn", "… 4 turns"]);
+    expect(gapWords({ turns: 4, gone: 1, spans: [] })).toBe("… 4 turns, 1 no longer on this Mac");
+    expect(gapWords({ turns: 4, gone: 4, spans: [] })).toBe("… 4 turns, no longer on this Mac");
   });
 
   it("lists every picture of both halves in order, each under a key of its own", () => {
     const pictures = conversationPictures({
-      came_about: [{ turns: [turn(1, picture("p", true))] }],
-      work: [{ turns: [{ ...turn(1, picture("p"), prose("And"), picture("q")), session_id: "s2" }] }],
+      came_about: [],
+      work: [],
+      pictures: [shot("came_about", "s1", 1, "p"), shot("work", "s2", 1, "p"), shot("work", "s2", 1, "q")],
     });
     expect(pictures.map((one) => [one.key, one.turn])).toEqual([
       ["s1:p", 1],

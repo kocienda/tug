@@ -190,6 +190,35 @@ fn each_arc_of_a_day_is_given_a_brief_of_its_own() {
     assert_eq!(briefs.restate(&project, answer).unwrap(), text);
 }
 
+/// The turns shown for an arc are chosen once, at the end of the day, and only
+/// for an arc an expectation speaks of; an answer that names none it was shown
+/// is a miss.
+#[tokio::test]
+async fn an_arc_an_expectation_speaks_of_has_its_turns_chosen() {
+    let (_t, project, scratch) = fixture();
+    let script: Script = serde_json::from_value(serde_json::json!({
+        "project": project,
+        "moments": [
+            {"do": "brief", "path": "briefs/a.md", "session": "sess-a", "sketch": "from-brief", "name": "One brief"},
+            {"do": "open", "arc": "aa", "brief": "briefs/a.md", "session": "sess-a"}
+        ],
+        "expect": {"must": [{"excerpt": "aa", "excerpt_turns": [1, 6]}]}
+    }))
+    .unwrap();
+    let fake = FakeSpawner::always(Ok(r#"{"changes": []}"#.to_string()));
+    let (code, lines) = play(&script, &scratch, &fake).await;
+    // The session has no history here, so there is nothing to choose from.
+    assert!(
+        lines.contains(&"  chose for arc aa: Nothing".to_owned()),
+        "{lines:#?}"
+    );
+    assert!(
+        lines.contains(&"fail must:excerpt-aa".to_owned()),
+        "{lines:#?}"
+    );
+    assert_eq!(code, 1);
+}
+
 /// The shipped day reads as a script, and every moment in it is one the
 /// replay acts out.
 #[test]
@@ -205,7 +234,7 @@ fn the_shipped_liven_day_is_a_script_the_replay_knows() {
             .iter()
             .all(|v| ["brief", "state", "open", "join", "keep"].contains(v))
     );
-    assert_eq!(script.expect.must.len(), 3);
+    assert_eq!(script.expect.must.len(), 5);
     assert!(script.expect.must.iter().all(|e| e.label() != "empty"));
     assert!(script.expect.reading.iter().all(|e| e.label() != "empty"));
 }

@@ -591,13 +591,8 @@
      `lib/transcript-settings-store.ts`). [L06 / L24] */
   --transcript-zoom: 1;
   zoom: var(--transcript-zoom, 1);
-
-  /* Transcript root font-size. Em-relative descendants (markdown
-     body, paragraph margins, heading rhythm, icon overrides below)
-     anchor to this nominal 14px; the per-card `zoom` above scales the
-     whole subtree on top of that. View › Zoom In / Out, a transform on
-     the deck root, still scales the entire page uniformly. */
-  font-size: 14px;
+  /* The type is `.session-transcript-type`'s, on the same root; the zoom
+     scales the whole subtree on top of it. */
 }
 
 /* ---- The transcript's OWN scroller, by its own class ----
@@ -611,7 +606,7 @@
    them. The reserved scrollbar track and the replay paint gate are the list's
    own props (`scrollbar`, `concealed`). */
 .session-card-transcript-list {
-  --tugx-list-view-row-gap: 24px;
+  --tugx-list-view-row-gap: var(--session-transcript-row-gap);
   --tugx-list-view-padding-block: var(--tug-space-md);
   /* Start side ZEROED: the permanent Z0 row is the list's leading content,
      and it must sit flush at the very top of the scroll content — exactly
@@ -646,34 +641,6 @@
    absence onto the transcript root as `data-no-z0` ([L06]). */
 .session-card-transcript[data-no-z0] .session-card-transcript-list {
   --tugx-list-view-padding-block-start: var(--tug-space-md);
-}
-
-/* The transcript's scale, set through the knobs `TugTranscriptEntry` offers
-   rather than by restyling its parts. Sizes are `em` against the
-   `.session-card-transcript` nominal 14px root, and each resolves at the part
-   that reads it:
-     - identifier 0.95em ≈ 13.3px, a hair under body text; the 600 weight
-       and the larger glyph do the landmark work.
-     - timestamp and turn address 0.85em ≈ 11.9px, a clear step below the
-       identifier and still readable without squinting.
-     - glyph 1.2em ≈ 16.8px on a 2.5em gutter, nudged 1px down so its optical
-       centre meets the identifier's after the 0.95em / 1.2em proportion.
-       1px rather than em because the nudge corrects the font's leading, not
-       the content's scale.
-     - controls hugging the body (`2xs`): the row's controls are a small
-       ghost icon button, and `--tugx-list-view-row-gap` puts the saved space
-       back between entries instead of inside one.
-   Set on the transcript root, not on an entry, because the surfaces at the
-   transcript's live edge (an arc-note quiet line, the landing progress row)
-   sum the same gutter to line up with the body column. */
-.session-card-transcript {
-  --tugx-transcript-identifier-font-size: 0.95em;
-  --tugx-transcript-timestamp-font-size: 0.85em;
-  --tugx-transcript-sequence-font-size: 0.85em;
-  --tugx-transcript-icon-column-width: 2.5em;
-  --tugx-transcript-icon-size: 1.2em;
-  --tugx-transcript-icon-nudge: 1px;
-  --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
 }
 
 /* ---- The text column in bullseye ----
@@ -776,19 +743,6 @@ html[data-bullseye-column] .session-card-transcript .session-boundary:not([data-
   font-size: 1em;
 }
 
-/* User-row body — a submitted prompt rendered through `TugMarkdownBlock`
-   with its inline atom chips grafted back in (`AtomMarkdownBody`).
-   The inner markdown block carries `.session-card-transcript-code-body`, so
-   its padding cancel, full width, and `1em` block typography match the
-   assistant body exactly. This wrapper only fills the row column and
-   provides the menu-anchor element; the markdown block owns
-   paragraph/list/heading spacing via the shared `--tugx-md-*` rhythm —
-   the same compact spacing the assistant uses, replacing the old
-   pre-wrap body where a blank source line cost a full line-height. */
-.session-card-transcript-user-markdown {
-  width: 100%;
-}
-
 /* The compaction point is a [SessionBoundary] and carries its own seat, rule
    and tone — see `session-boundary.css`. The wrapper, the bar's re-tone and
    the adjacency pins that used to live here moved there with it, so that all
@@ -863,29 +817,6 @@ html[data-bullseye-column] .session-card-transcript .session-boundary:not([data-
    boundary between two stages, so its rule runs across the row: soft and
    unaccented, because an arc's stages are the ordinary shape of a run rather
    than an intrusion worth an accent. */
-
-/* Code-row body — `TugMarkdownBlock`. Width-100% so streaming text
-   wraps inside the row column. The default `--tugx-md-block-padding-x`
-   is `1rem` (a soft default for stand-alone consumers); inside a
-   transcript code row the body should align flush with the
-   identifier line — the `TugTranscriptEntry` icon column already
-   provides the gutter, so we cancel the block's horizontal padding
-   here per the [L20] cascade-override pattern. */
-.session-card-transcript-code-body {
-  width: 100%;
-  --tugx-md-block-padding-x: 0;
-}
-
-/* Markdown content typography. Body text uses 1em so it anchors to
-   the transcript root. Heading sizes are intentionally NOT overridden
-   here: the transcript uses the one global compressed heading scale
-   ([P04], `styles/tugx-md.css`) so it stays identical to every other
-   markdown surface (the gallery, etc.). A local override here is what
-   made the transcript's headings — and their em-based margins — larger
-   than the gallery's; removing it is what makes the two consistent. */
-.session-card-transcript-code-body .tugx-md-block {
-  font-size: 1em;
-}
 
 /* Trailing interrupted indicator on a committed code row whose
    `result === "interrupted"`. Mirrors Claude Code's terminal layout

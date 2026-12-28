@@ -362,6 +362,7 @@ import { compactionOutcome, compactionProgressStore } from "@/lib/compaction-pro
 import { compactThenReturnLine, compactThenStore, type CompactThenEntry } from "@/lib/compact-then-store";
 import { useCompactionRun } from "./session-compaction-run";
 import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
+import "./session-transcript-type.css";
 import "./session-card.css";
 
 // ---------------------------------------------------------------------------

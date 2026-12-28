@@ -294,7 +294,7 @@ function EntryBody({
         <div className="cycles-card-mark-standing">{none}</div>
       ) : null}
       <CycleKeeperBlocks read={read} on={entry.key} />
-      {talk !== undefined && !reading ? <WorkConversationView read={talk} retry={retry} arc={entry.arc} /> : null}
+      {talk !== undefined && !reading ? <WorkConversationView read={talk} retry={retry} /> : null}
     </div>
   );
   return subject !== undefined ? (

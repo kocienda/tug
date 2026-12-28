@@ -1,4 +1,5 @@
-//! The follower that turns every open project's work log into facts.
+//! The follower that turns every open project's work log into facts, and that
+//! has the keeper look over a project's cycles when the project opens.
 //!
 //! The record writers in `tugarc-core` append one JSON line per change to
 //! `<data>/projects/<state>/work-log.jsonl`: a sketch recorded, a brief
@@ -37,7 +38,7 @@ use tracing::{debug, error, info, warn};
 use tugarc_core::work_log::{WorkKind, WorkLine, WorkObject};
 use tugcore::instance::Paths;
 
-use super::keeper::{KeeperQueue, KeeperWake, wakes_keeper};
+use super::keeper::{KeeperQueue, KeeperWake, excerpt::wakes_picks};
 use super::workspace_registry::WorkspaceRegistry;
 use crate::session_ledger::SessionLedger;
 
@@ -82,8 +83,10 @@ pub async fn run_work_log_follower(ctx: WorkLogContext) {
     let root = logs_root();
     let (wake_tx, mut wake_rx) = tokio::sync::mpsc::channel::<()>(1);
     // A project opened after boot is read at once, not when its log next
-    // changes: the registry wakes the same sweep.
-    ctx.registry.set_work_log_open_signal(wake_tx.clone());
+    // changes: the registry wakes the same sweep, on a channel of its own
+    // because an opening also has the keeper look for what its cycles lack.
+    let (open_tx, mut open_rx) = tokio::sync::mpsc::channel::<()>(1);
+    ctx.registry.set_work_log_open_signal(open_tx);
     // The callback runs on notify's own thread and must not block. `try_send`
     // on a depth-1 channel coalesces a burst into one pending wake.
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -109,28 +112,37 @@ pub async fn run_work_log_follower(ctx: WorkLogContext) {
     let mut cursors: HashMap<PathBuf, u64> = HashMap::new();
     // One sweep before the first wake: lines written while this process was
     // down are history too.
-    cursors = sweep_off_thread(&ctx, cursors).await;
+    cursors = sweep_off_thread(&ctx, cursors, true).await;
     loop {
-        tokio::select! {
+        let opened = tokio::select! {
             _ = ctx.cancel.cancelled() => {
                 debug!("work-log follower shutting down");
                 return;
+            }
+            received = open_rx.recv() => {
+                if received.is_none() {
+                    return;
+                }
+                true
             }
             received = wake_rx.recv() => {
                 if received.is_none() {
                     return;
                 }
+                false
             }
-        }
-        cursors = sweep_off_thread(&ctx, cursors).await;
+        };
+        cursors = sweep_off_thread(&ctx, cursors, opened).await;
     }
 }
 
 /// Run one [`sweep`] on a blocking thread: it reads files and writes the
-/// ledger, neither of which belongs on the async runtime.
+/// ledger, neither of which belongs on the async runtime. `opened` says a
+/// project opened since the last one, or that this is the first.
 async fn sweep_off_thread(
     ctx: &WorkLogContext,
     cursors: HashMap<PathBuf, u64>,
+    opened: bool,
 ) -> HashMap<PathBuf, u64> {
     let roots: Vec<PathBuf> = ctx
         .registry
@@ -143,16 +155,9 @@ async fn sweep_off_thread(
     let keeper = ctx.keeper.clone();
     let swept = tokio::task::spawn_blocking(move || {
         let mut cursors = cursors;
-        let mut wakes = Vec::new();
         let paths = Paths::from_env();
-        sweep(&ledger, &paths, &roots, &mut cursors, &mut wakes);
-        // The subjects are read here, off the runtime, and added to the
-        // queue each once; the queue turns nothing away.
-        if let Some(keeper) = &keeper {
-            for wake in &wakes {
-                keeper.wake(&paths, wake);
-            }
-        }
+        let keeper = keeper.as_deref();
+        sweep_and_wake(&ledger, &paths, &roots, &mut cursors, keeper, opened);
         cursors
     })
     .await;
@@ -165,9 +170,35 @@ async fn sweep_off_thread(
     }
 }
 
+/// Run one [`sweep`] and hand the keeper what it found. The subjects are read
+/// here, off the runtime, and added to the queue each once; the queue turns
+/// nothing away. When a project has opened, whatever the open projects' cycles
+/// hold with no turns chosen for it follows, behind those wakes.
+fn sweep_and_wake(
+    ledger: &SessionLedger,
+    paths: &Paths,
+    roots: &[PathBuf],
+    cursors: &mut HashMap<PathBuf, u64>,
+    keeper: Option<&KeeperQueue>,
+    opened: bool,
+) {
+    let mut wakes = Vec::new();
+    sweep(ledger, paths, roots, cursors, &mut wakes);
+    let Some(keeper) = keeper else {
+        return;
+    };
+    for wake in &wakes {
+        keeper.wake(paths, wake);
+    }
+    if opened {
+        keeper.backfill(paths, roots);
+    }
+}
+
 /// Read what each project's log has grown by and record a fact per line,
 /// adding to `wakes` each line recorded for the first time whose kind wakes
-/// the keeper. Returns how many facts were recorded.
+/// the keeper, or its choosing of turns alone. Returns how many facts were
+/// recorded.
 fn sweep(
     ledger: &SessionLedger,
     paths: &Paths,
@@ -196,7 +227,7 @@ fn sweep(
             match ledger.record_fact(&fact) {
                 Ok(Some(_)) => {
                     recorded += 1;
-                    if wakes_keeper(line.kind) {
+                    if wakes_picks(line.kind) {
                         wakes.push(KeeperWake {
                             root: root.clone(),
                             line: line.clone(),
@@ -496,7 +527,7 @@ mod tests {
             WorkKind::SketchConfirmed,
             WorkKind::SketchDeclined,
         ] {
-            assert!(!wakes_keeper(kind), "{} wakes nobody", kind.as_str());
+            assert!(!wakes_picks(kind), "{} wakes nobody", kind.as_str());
         }
     }
 
@@ -657,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sweep_wakes_the_keeper_for_its_five_kinds_once() {
+    fn a_sweep_wakes_the_keeper_for_its_five_kinds_and_a_recorded_sketch_once() {
         let data = tempfile::tempdir().unwrap();
         let paths = Paths::under(data.path());
         let repo = tempfile::tempdir().unwrap();
@@ -712,15 +743,52 @@ mod tests {
                 "arc.joined",
                 "arcs.stated",
                 "brief.committed",
-                "cycle.keep"
+                "cycle.keep",
+                "sketch.recorded"
             ]
         );
+        // The recorded sketch is there for the choosing of turns alone.
+        let tends = |w: &&KeeperWake| crate::feeds::keeper::wakes_keeper(w.line.kind);
+        assert_eq!(wakes.iter().filter(tends).count(), 5);
         assert!(wakes.iter().all(|w| w.root == root));
 
         // Read again from its start: every fact is already recorded.
         let mut again = Vec::new();
         sweep(&ledger, &paths, &roots, &mut HashMap::new(), &mut again);
         assert!(again.is_empty(), "a line already recorded wakes nothing");
+    }
+
+    /// Opening a project has the keeper choose for work that was there before
+    /// it; a sweep for a changed log does not look the project over again.
+    #[test]
+    fn an_opened_project_is_looked_over_and_a_changed_log_is_not() {
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let repo = tempfile::tempdir().unwrap();
+        let root = tugcore::pathform::resolve_to_claude_form(repo.path());
+        let ledger = ledger_with(&[]);
+        let sketch = tugarc_core::sketch::record_free_sketch(
+            &paths,
+            &root,
+            "# Sketch\n\nA look.\n",
+            None,
+            &By::none(),
+            tugarc_core::sketch::Written::AtTheTime,
+        )
+        .unwrap();
+        let cycle = tugarc_core::cycle::create_cycle(&paths, &root, "Run", None).unwrap();
+        tugarc_core::cycle::add_sketch(&paths, &root, &cycle.id, &sketch.id, None).unwrap();
+        let queue = KeeperQueue::default();
+        let mut cursors = HashMap::new();
+        let mut run = |keeper, opened| {
+            let roots = [root.clone()];
+            sweep_and_wake(&ledger, &paths, &roots, &mut cursors, keeper, opened);
+            queue.picks_waiting()
+        };
+        // The lines it left are read, and wake nobody here.
+        run(None, true);
+        assert_eq!(run(Some(&queue), false), 0);
+        assert_eq!(run(Some(&queue), true), 1);
     }
 
     #[test]

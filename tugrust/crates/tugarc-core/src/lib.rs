@@ -19,6 +19,9 @@ pub mod sketch;
 /// The cycle record: a container of related arcs, briefs and sketches.
 pub mod cycle;
 
+/// The turns of the conversation kept for each entry and sketch of a cycle.
+pub mod excerpt;
+
 /// The cycle keeper's records: its log on a cycle, its pins, and the
 /// concerns it has already settled.
 pub mod keeper;

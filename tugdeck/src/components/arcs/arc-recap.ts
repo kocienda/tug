@@ -156,8 +156,9 @@ function lastBlock(entry: CycleReadEntry, conversation: WorkConversation | undef
 }
 
 function picturesBlock(conversation: WorkConversation | undefined): RecapBlock | null {
-  const pictures = turnsOf(conversation?.work).flatMap(({ turn, from }) =>
-    turn.items.flatMap((item) => (item.kind === "picture" ? [{ picture: item, from }] : [])),
+  // Every one of the work's, whichever of its turns are shown beneath.
+  const pictures = (conversation?.pictures ?? []).flatMap((one) =>
+    one.half === "work" ? [{ picture: one.picture, from: fromOf(one.callsign, one) }] : [],
   );
   return pictures.length > 0 ? { kind: "pictures", pictures } : null;
 }
@@ -178,13 +179,13 @@ function nextBlock(read: Pick<CycleRead, "entries">, entry: CycleReadEntry): Rec
 const QUOTE_LENGTH = 480;
 
 function turnsOf(parts: readonly ConversationPart[] | undefined): { turn: ConversationTurn; from: RecapTurn }[] {
-  return (parts ?? []).flatMap((part) => part.turns.map((turn) => ({ turn, from: fromOf(part, turn) })));
+  return (parts ?? []).flatMap((part) => part.turns.map((turn) => ({ turn, from: fromOf(part.session?.callsign, turn) })));
 }
 
-function fromOf(part: ConversationPart, turn: ConversationTurn): RecapTurn {
+function fromOf(callsign: string | undefined, turn: Pick<ConversationTurn, "session_id" | "number" | "record" | "opened_at">): RecapTurn {
   return {
     session: turn.session_id,
-    ...(part.session?.callsign !== undefined ? { callsign: part.session.callsign } : {}),
+    ...(callsign !== undefined ? { callsign } : {}),
     turn: turn.number,
     ...(turn.record !== undefined ? { record: turn.record } : {}),
     ...(turn.opened_at !== undefined ? { at: turn.opened_at } : {}),

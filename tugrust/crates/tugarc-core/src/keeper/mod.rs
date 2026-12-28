@@ -982,6 +982,62 @@ mod tests {
     }
 
     #[test]
+    fn adopt_takes_the_kept_turns_along() {
+        use crate::excerpt::{
+            Choice, Half, Heard, HeardTurn, MadeFrom, PickSubject, TurnAddress, keep_pick,
+            read_excerpts,
+        };
+        let (_t, repo, paths, id, side) = elsewhere_project(LATER);
+        let was = record(&paths, &repo, &side);
+        let sketch = PickSubject::Sketch {
+            id: was.sketches[0].id.clone(),
+        };
+        let old = PickSubject::Entry {
+            n: was.entries[0].n,
+        };
+        let turn = serde_json::from_value(serde_json::json!({
+            "number": 1, "items": [{"kind": "said", "text": "By a file."}],
+        }));
+        let heard = Heard {
+            came_about: vec![HeardTurn {
+                session: S1.into(),
+                turn: turn.unwrap(),
+                read: true,
+            }],
+            ..Heard::default()
+        };
+        let chosen = [TurnAddress {
+            half: Half::CameAbout,
+            session: S1.into(),
+            turn: 1,
+        }];
+        for on in [&old, &sketch] {
+            let choice = Choice {
+                heard: &heard,
+                always: &[],
+                chosen: &chosen,
+                reasons: &[],
+                stands: &[],
+            };
+            keep_pick(&paths, &repo, &side, on, MadeFrom::default(), choice).unwrap();
+        }
+        let before = read_excerpts(&paths, &repo, &side);
+
+        let out = apply_cycle(&paths, &repo, &id, vec![adopt_from(&side)]);
+        assert!(out[0].outcome.is_ok());
+        let new = PickSubject::Entry {
+            n: entry_named(&record(&paths, &repo, &id), "side").n,
+        };
+        assert_ne!(new, old, "it has a number of its own there");
+        let after = read_excerpts(&paths, &repo, &id);
+        for (was, now) in [(&old, &new), (&sketch, &sketch)] {
+            let (was, now) = (before.of(was).unwrap(), after.of(now).unwrap());
+            assert_eq!(now.came_about, was.came_about);
+            assert_eq!(now.made_from, was.made_from);
+        }
+    }
+
+    #[test]
     fn adopt_puts_a_running_or_joined_arc_where_it_landed() {
         for joined in [false, true] {
             let (_t, repo, paths, id, side) = elsewhere_project(LATER);

@@ -7,8 +7,10 @@
 //! store, acts each moment out through the core functions the door, the brief
 //! skill and the statement follower call, and after each one tends the
 //! subjects its work-log lines name through the same `tend` the feed calls.
-//! Then it prints the cycle the day produced and scores it against the
-//! script's expectations.
+//! At the end of the day it chooses the turns shown for each arc an
+//! expectation speaks of, and for no other, since each is a model turn. Then
+//! it prints the cycle the day produced and scores it against the script's
+//! expectations.
 //!
 //! Nothing outside `--scratch` is written. The briefs are copied in, the
 //! transcripts are read where they lie, and the machine's session index is
@@ -32,13 +34,16 @@ use parking_lot::Mutex;
 
 use serde::Deserialize;
 use tugarc_core::cycle::{CycleView, PlaceArc, PlaceBrief, cycles, place_arc, place_brief};
+use tugarc_core::excerpt::{PickSubject, entry_pick};
 use tugarc_core::keeper::Subject;
 use tugarc_core::sketch::{Written, find_sketch, record_arc_sketch, record_free_sketch};
 use tugarc_core::statement::{read_answer, state_arcs};
 use tugarc_core::work_log::{self, By, Privacy, WorkKind, WorkObject};
 use tugcore::claude_home::ClaudeHome;
 use tugcore::instance::Paths;
+use tugcore::transcript_source::{SCANNED_ENGINES, history_path};
 
+use super::keeper::excerpt::PickFor;
 use super::keeper::{KeeperPipeline, Tended, subjects_for, wakes_keeper};
 use super::{keeper_agent, operator};
 use crate::cli::KeeperReplayArgs;
@@ -140,6 +145,12 @@ pub struct Expectation {
     pub queue: Option<Vec<String>>,
     /// Arcs the run's stale note names.
     pub stale_names: Option<Vec<String>>,
+    /// The arc the excerpt fields speak of, on whichever cycle holds it: turns
+    /// were chosen for how it came about.
+    pub excerpt: Option<String>,
+    /// The fewest and the most turns chosen, inclusive.
+    pub excerpt_turns: Option<[usize; 2]>,
+    pub excerpt_turns_include: Option<Vec<usize>>,
 }
 
 impl Expectation {
@@ -152,6 +163,13 @@ impl Expectation {
                 format!("sketch-{letter}-turns")
             } else {
                 format!("sketch-{letter}-grounded")
+            };
+        }
+        if let Some(arc) = &self.excerpt {
+            return if self.excerpt_turns_include.is_some() {
+                format!("excerpt-{arc}-turns")
+            } else {
+                format!("excerpt-{arc}")
             };
         }
         if self.unlisted_on_run.is_some() {
@@ -290,7 +308,31 @@ pub async fn replay(
         paths: Arc::new(paths.clone()),
         rounds: show_rounds
             .then(|| Arc::new(move |line: &str| sink.lock().push(line.to_owned())) as _),
+        failed_picks: Arc::default(),
     };
+    // Turns are chosen only from sessions the ledger has on record, so the
+    // scratch one is given the day's.
+    for session in script.sessions() {
+        let project = script.project.to_string_lossy();
+        // The script names a session and no engine: it is the one that holds
+        // the session's history. With none on disk either will do, since
+        // there is nothing to read.
+        let engine = SCANNED_ENGINES
+            .iter()
+            .copied()
+            .find(|&engine| {
+                history_path(engine, ledger.history_roots(), &project, session).is_file()
+            })
+            .unwrap_or_default();
+        if let Err(e) = ledger.record_spawn(
+            engine, session, "replay", &project, session, 0, session, None,
+        ) {
+            say(&format!(
+                "error setup: session {session} was not put on record: {e}"
+            ));
+            return 1;
+        }
+    }
 
     let mut all_ran = true;
     let mut read = 0;
@@ -334,6 +376,25 @@ pub async fn replay(
         read = lines.len();
     }
 
+    let named = script.expect.must.iter().chain(&script.expect.reading);
+    let mut arcs: Vec<&String> = Vec::new();
+    for arc in named.filter_map(|e| e.excerpt.as_ref()) {
+        if !arcs.contains(&arc) {
+            arcs.push(arc);
+        }
+    }
+    for arc in arcs {
+        let Some(pick) = pick_of(&paths, &project, arc) else {
+            say(&format!("  no entry of arc {arc} to choose turns for"));
+            continue;
+        };
+        let picked = pipeline.pick(&project, &pick).await;
+        say(&format!("  chose for arc {arc}: {picked:?}"));
+        for line in rounds.lock().drain(..) {
+            say(&format!("    {line}"));
+        }
+    }
+
     let records = cycles(&paths, &project);
     let reader = tugarc_core::waits::CycleViews::for_checkout(&paths, &project);
     let views: Vec<CycleView> = records.iter().map(|r| reader.view(r)).collect();
@@ -367,6 +428,19 @@ pub async fn replay(
         script.expect.reading.len()
     ));
     i32::from(!(all_ran && held == must))
+}
+
+/// The entry of arc `arc`, on whichever cycle has it.
+fn pick_of(paths: &Paths, project: &Path, arc: &str) -> Option<PickFor> {
+    cycles(paths, project).iter().find_map(|record| {
+        let entry = record.entries.iter().find(|e| {
+            e.arc.as_ref().is_some_and(|a| a.name == arc) || e.arc_name.as_deref() == Some(arc)
+        })?;
+        Some(PickFor {
+            cycle: record.id.clone(),
+            on: PickSubject::Entry { n: entry.n },
+        })
+    })
 }
 
 /// The session a moment is acted by.
@@ -778,6 +852,24 @@ fn check(paths: &Paths, run: &CycleView, all: &[CycleView], expectation: &Expect
             })
             .unwrap_or_default();
         holds &= names.iter().all(|n| landed.contains(n));
+    }
+    if let Some(arc) = &expectation.excerpt {
+        let held = all.iter().find_map(|view| {
+            let mut entries = view.entries.iter();
+            let entry = entries.find(|e| arc_of(e).as_deref() == Some(arc.as_str()))?;
+            Some((view, entry.entry.n))
+        });
+        let state = tugtool_core::paths::project_state_dir_at(paths, Path::new(&run.project_dir));
+        let Some(pick) = held.and_then(|(view, n)| entry_pick(&state, &view.id, n)) else {
+            return false;
+        };
+        let turns: Vec<usize> = pick.came_about.turns.iter().map(|t| t.turn).collect();
+        if let Some([least, most]) = expectation.excerpt_turns {
+            holds &= (least..=most).contains(&turns.len());
+        }
+        if let Some(wanted) = &expectation.excerpt_turns_include {
+            holds &= wanted.iter().all(|t| turns.contains(t));
+        }
     }
     holds
 }

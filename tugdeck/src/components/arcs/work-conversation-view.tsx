@@ -2,10 +2,17 @@
  * work-conversation-view — the conversation behind an arc or a sketch, under
  * the mark that opened it: how the work came about, then the work.
  *
- * Each half is one part per line of work, headed by its session. A part is the
- * user's words and the model's prose, whole and in order, in the Session
- * card's own row and its own markdown, charts and diagrams included. A run of
- * tool calls is one quiet count, a stage's prompt a heading, a landing a line.
+ * Each half is one part per line of work, headed by its session. A part is an
+ * excerpt: whole turns, each the user's words and the model's answer verbatim.
+ * They are drawn by the Session card's own row, type and markdown, charts and
+ * diagrams included, so that what was said looks as it did when it was said.
+ * A stage's prompt is its act alone, and a landing is a line.
+ *
+ * What is left out, between turns or inside one, is a count where it was, and
+ * a press shows it there. One whose history is gone says so and is no press.
+ * A message taller than most of the card is folded to its opening. Nothing
+ * here scrolls by itself: the card is the one scroller.
+ *
  * A part that could not be read says why in a line, and any words the sketch
  * kept of it stand there.
  *
@@ -17,55 +24,74 @@
  * view, and open at full size in the app's one preview, which steps through
  * every picture of the conversation.
  *
- * Laws: [L02] the session's standing and the workspace are read through their
- *       hooks; [L16] pairings declared; [L19] component authoring guide;
+ * Laws: [L02] the session's standing, the workspace and what a mark stands for
+ *       are read through their hooks; [L03] a message is measured before it is
+ *       painted; [L06] a message's fold is on the DOM; [L16] pairings declared; [L19] component authoring guide;
  *       [L20] the row, the markdown and the atoms keep their own tokens;
- *       [L31] a picture that cannot be read says so.
+ *       [L26] a gap that grows is the same gap; [L31] a picture that cannot
+ *       be read says so; [L44] only a press makes any of it shorter.
  *
  * @module components/arcs/work-conversation-view
  */
 
+import "@/components/tugways/cards/session-transcript-type.css";
 import "./work-conversation-view.css";
 
-import React, { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
+import { AtomMarkdownBody } from "@/components/tugways/cards/atom-markdown-body";
 import { PREVIEW_KEY_ATTR, previewThumbnailOf } from "@/components/tugways/cards/open-app-preview";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
+import { SessionWheelTurn } from "@/components/tugways/cards/session-wheel-turn";
 import { formatTranscriptTimestamp } from "@/components/tugways/cards/transcript-host-helpers";
-import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
+import { revealWhole } from "@/components/tugways/cycle-surface/cycle-map-reveal";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
-import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
+import { formatTurnAddress, TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import { NO_SLASH_COMMANDS, useAnnotationContextFor } from "@/components/tugways/use-annotation-context";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
+import { useMeasure } from "@/components/tugways/use-measure";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { acquireWorkspace, getWorkspace, subscribeWorkspaces } from "@/lib/default-workspace-store";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { formatModelLabel } from "@/lib/model-label";
 import { requestPreview, type PreviewItem } from "@/lib/preview-request";
 import { useCitedSession } from "@/lib/session-citation-store";
 import { momentOf } from "@/lib/session-moment";
 import { performSessionOpenAct, sessionOpenAct } from "@/lib/session-open";
+import type { AtomSegment } from "@/lib/tug-atom-img";
+import type { WheelAct, WheelStage, WheelTurn } from "@/lib/wheel-turn";
 import {
+  conversationPartRows,
   conversationPictures,
   conversationPictureUrl,
   conversationRows,
+  gapWords,
+  leftOutUrl,
+  leftOutWords,
   shownPicture,
   stageWords,
   toolCallsWords,
   unreadableWords,
   type ConversationEntry,
+  type ConversationGap,
+  type ConversationLeftOut,
   type ConversationPart,
   type ConversationRow,
+  type ConversationSpan,
+  type ConversationStage,
   type ConversationSubject,
   type ConversationTurn,
+  type LeftOut,
   type ShownPicture,
   type WorkConversation,
 } from "@/lib/work-conversation";
-import type { HeldRead } from "@/lib/work-conversation-store";
+import { leftOuts, useHeldRead, type HeldRead } from "@/lib/work-conversation-store";
 
 // ── What its parts share ─────────────────────────────────────────────────────
 
@@ -239,41 +265,23 @@ function Thumbnail({
 // ── The conversation ─────────────────────────────────────────────────────────
 
 /** A turn as a session's own rows number it: `#u3` for the user's side, `#a3` for the model's. */
-export const turnName = (who: ConversationEntry["who"], turn: number): string => `#${who === "you" ? "u" : "a"}${turn}`;
+export const turnName = (who: ConversationEntry["who"], turn: number): string =>
+  formatTurnAddress({ speaker: who === "you" ? "user" : "assistant", turn });
 
 /** What finds a turn's rows in the conversation: the segment that holds it, and its number there. */
 export const turnKey = (session: string, turn: number): string => `${session}:${turn}`;
-
-const WHO = {
-  you: { participant: "user", identifier: "You" },
-  model: { participant: "assistant", identifier: "Code" },
-} as const;
 
 /** Both halves, or the one line that says why there are none yet. */
 export function WorkConversationView({
   read,
   retry,
-  arc,
 }: {
   read: HeldRead<WorkConversation>;
   retry: () => void;
-  /** The opened arc's name: a stage of any other says whose it is. */
-  arc?: string;
 }): React.ReactElement | null {
   if (read.status === "reading") return <WorkConversationReading />;
-  if (read.status === "failed") {
-    return (
-      <div className="work-conversation-failed" data-slot="work-conversation-failed">
-        <TugStateLine kind="error" align="start">
-          The conversation couldn’t be read.
-        </TugStateLine>
-        <TugPushButton size="xs" emphasis="outlined" onClick={retry}>
-          Try Again
-        </TugPushButton>
-      </div>
-    );
-  }
-  return <Halves conversation={read.value} arc={arc} />;
+  if (read.status === "failed") return <Failed what="The conversation" retry={retry} />;
+  return <Halves conversation={read.value} />;
 }
 
 export function WorkConversationReading({ what = "conversation" }: { what?: "conversation" | "brief" }): React.ReactElement {
@@ -284,38 +292,43 @@ export function WorkConversationReading({ what = "conversation" }: { what?: "con
   );
 }
 
+function Failed({ what, retry }: { what: string; retry: () => void }): React.ReactElement {
+  return (
+    <div className="work-conversation-failed" data-slot="work-conversation-failed">
+      <TugStateLine kind="error" align="start">
+        {`${what} couldn’t be read.`}
+      </TugStateLine>
+      <TugPushButton size="xs" emphasis="outlined" onClick={retry}>
+        Try Again
+      </TugPushButton>
+    </div>
+  );
+}
+
 /** Kept from drawing again while the conversation is the same one: the card draws on every frame of the cycle. */
-const Halves = React.memo(function Halves({ conversation, arc }: { conversation: WorkConversation; arc: string | undefined }) {
+const Halves = React.memo(function Halves({ conversation }: { conversation: WorkConversation }) {
   return (
     <>
-      <Half title="How it came about" parts={conversation.came_about} arc={arc} />
-      <Half title="The work" parts={conversation.work} arc={arc} />
+      <Half title="How it came about" parts={conversation.came_about} />
+      <Half title="The work" parts={conversation.work} />
     </>
   );
 });
 
-function Half({
-  title,
-  parts,
-  arc,
-}: {
-  title: string;
-  parts: readonly ConversationPart[];
-  arc: string | undefined;
-}): React.ReactElement | null {
+function Half({ title, parts }: { title: string; parts: readonly ConversationPart[] }): React.ReactElement | null {
   if (parts.length === 0) return null;
   return (
-    <section className="work-conversation-half" data-slot="work-conversation-half" aria-label={title}>
+    <section className="work-conversation-half session-transcript-type" data-slot="work-conversation-half" aria-label={title}>
       <div className="work-conversation-title">{title}</div>
       {parts.map((part, i) => (
         // Two parts may be of one session, and one may name none; their order never changes.
-        <Part key={i} part={part} arc={arc} />
+        <Part key={i} part={part} />
       ))}
     </section>
   );
 }
 
-function Part({ part, arc }: { part: ConversationPart; arc: string | undefined }): React.ReactElement {
+function Part({ part }: { part: ConversationPart }): React.ReactElement {
   const { session, turns, kept } = part;
   const unreadable = unreadableWords(part);
   const body = (
@@ -334,23 +347,23 @@ function Part({ part, arc }: { part: ConversationPart; arc: string | undefined }
         <p className="work-conversation-line" data-slot="work-conversation-unreadable">
           {unreadable}
         </p>
-      ) : turns.length === 0 && part.working !== true ? (
+      ) : turns.length === 0 && part.left_out_after === undefined && part.working !== true ? (
         <p className="work-conversation-line">Nothing has been said yet.</p>
       ) : null}
       {(kept ?? []).map(({ turn, words }) => (
         <TugTranscriptEntry
           key={`kept ${turn}`}
-          density="compact"
           pinHeader={false}
-          {...WHO.you}
+          participant="user"
+          identifier="You"
           timestamp="Kept by the sketch"
-          headerTrailing={<span className="work-conversation-quiet">{turnName("you", turn)}</span>}
-          body={<Prose text={words} />}
+          address={{ speaker: "user", turn }}
+          body={<Words who="you" text={words} />}
         />
       ))}
-      {turns.map((turn) => (
-        <Turn key={turnKey(turn.session_id, turn.number)} turn={turn} arc={arc} />
-      ))}
+      {conversationPartRows(part, turnKey).map(({ key, gap, turn }) =>
+        gap !== undefined ? <Gap key={key} gap={gap} /> : turn !== undefined ? <Turn key={key} turn={turn} /> : null,
+      )}
       {part.working === true ? (
         <p className="work-conversation-line" data-slot="work-conversation-working">
           Working on a turn now. It’s shown here when it ends.
@@ -365,55 +378,55 @@ function Part({ part, arc }: { part: ConversationPart; arc: string | undefined }
   );
 }
 
-const timeOf = (turn: ConversationTurn): string | undefined => {
-  const at = momentOf(turn.opened_at);
+const timeOf = (stamp: string | undefined): string | undefined => {
+  const at = momentOf(stamp);
   return at !== null ? formatTranscriptTimestamp(at) : undefined;
 };
 
 /** Kept from drawing again while the turn is the same one, so a turn that arrives draws only itself. */
-const Turn = React.memo(function Turn({ turn, arc }: { turn: ConversationTurn; arc: string | undefined }) {
+const Turn = React.memo(function Turn({ turn }: { turn: ConversationTurn }) {
   return (
     <>
       {conversationRows([turn]).map((row, i) => (
-        <Row key={i} row={row} arc={arc} />
+        <Row key={i} row={row} />
       ))}
     </>
   );
 });
 
-function Row({ row, arc }: { row: ConversationRow; arc: string | undefined }): React.ReactElement {
+function Row({ row }: { row: ConversationRow }): React.ReactElement {
   const { turn } = row;
   if (row.kind === "landing") return <p className="work-conversation-line">{row.text}</p>;
-  const link = (who: ConversationEntry["who"]): React.ReactElement => (
-    <SessionTurnLink session={turn.session_id} at={turn.opened_at}>
-      {turnName(who, turn.number)}
-    </SessionTurnLink>
+  // Where the Session card has the turn's address, and set as it is, but it goes to the turn.
+  const address = (who: ConversationEntry["who"]): React.ReactElement => (
+    <span className="work-conversation-address">
+      <SessionTurnLink session={turn.session_id} at={turn.opened_at}>
+        {turnName(who, turn.number)}
+      </SessionTurnLink>
+    </span>
   );
   if (row.kind === "stage") {
+    const began = stageTurn(row.stage);
     return (
       <TugTranscriptEntry
-        density="compact"
         pinHeader={false}
         participant="wheel"
-        identifier={
-          <span className="work-conversation-stage">
-            {stageWords(row.stage)}
-            {row.stage.arc !== arc ? <TugArcSigil name={row.stage.arc} /> : null}
-          </span>
-        }
-        timestamp={timeOf(turn)}
-        headerTrailing={link("you")}
-        body={null}
+        identifier="Wheel"
+        timestamp={timeOf(turn.opened_at)}
+        headerTrailing={address("you")}
+        body={began !== null ? <SessionWheelTurn turn={began} facts={false} /> : stageWords(row.stage)}
       />
     );
   }
+  const you = row.who === "you";
   return (
     <TugTranscriptEntry
-      density="compact"
       pinHeader={false}
-      {...WHO[row.who]}
-      timestamp={row.opens ? timeOf(turn) : undefined}
-      headerTrailing={link(row.who)}
+      participant={you ? "user" : "assistant"}
+      identifier={you ? "You" : turn.model !== undefined ? formatModelLabel(turn.model) : "Code"}
+      // The user's words by when they were sent, a reply by when it ended, as on the Session card.
+      timestamp={you ? (row.opens ? timeOf(turn.opened_at) : undefined) : timeOf(turn.last_at)}
+      headerTrailing={address(row.who)}
       data-turn={turnKey(turn.session_id, turn.number)}
       data-who={row.who}
       body={<EntryItems entry={row} />}
@@ -421,9 +434,37 @@ function Row({ row, arc }: { row: ConversationRow; arc: string | undefined }): R
   );
 }
 
+/** A stage's prompt as the Session card reads one back, of which only the act is known here. Null for a stage it does not draw. */
+function stageTurn({ stage, arc, step }: ConversationStage): WheelTurn | null {
+  const of = (known: WheelStage, act: WheelAct): WheelTurn => ({
+    command: `/tugplug:arc-${known}`,
+    stage: known,
+    arc,
+    act,
+    remainder: null,
+    place: null,
+    reaudit: null,
+    citations: [],
+    commits: [],
+    stop: null,
+    dirty: null,
+  });
+  switch (stage) {
+    case "devise":
+      return of(stage, { kind: "devise", brief: "" });
+    case "review":
+    case "audit":
+      return of(stage, { kind: stage });
+    case "implement":
+      return of(stage, step !== undefined ? { kind: "step", step } : { kind: "one-step" });
+    default:
+      return null;
+  }
+}
+
 /** What one speaker did, in order, with pictures shown one after another side by side. */
 function EntryItems({ entry }: { entry: ConversationEntry }): React.ReactElement {
-  const { items, turn } = entry;
+  const { items, turn, who } = entry;
   const drawn: React.ReactElement[] = [];
   let run: ShownPicture[] = [];
   const flush = (): void => {
@@ -438,14 +479,195 @@ function EntryItems({ entry }: { entry: ConversationEntry }): React.ReactElement
     flush();
     drawn.push(
       item.kind === "tools" ? (
-        <div key={i} className="work-conversation-quiet" data-slot="work-conversation-tools">
-          {toolCallsWords(item.count)}
-        </div>
+        <Calls key={i} count={item.count} />
+      ) : item.kind === "left_out" ? (
+        <Mark key={i} turn={turn} item={item} />
       ) : (
-        <Prose key={i} text={item.text} />
+        <Words key={`${i} ${item.text}`} who={who} text={item.text} />
       ),
     );
   });
   flush();
-  return <div className="work-conversation-items">{drawn}</div>;
+  return <>{drawn}</>;
+}
+
+const Calls = ({ count }: { count: number }): React.ReactElement => (
+  <div className="work-conversation-quiet" data-slot="work-conversation-tools">
+    {toolCallsWords(count)}
+  </div>
+);
+
+// ── Words ────────────────────────────────────────────────────────────────────
+
+/** The tallest a message stands before it is folded, in px: about a screen of the card. */
+const FOLD_HEIGHT = 480;
+
+/**
+ * One message, set as the Session card sets it. One taller than
+ * {@link FOLD_HEIGHT} stands folded to that height with a press under it for
+ * the rest. It is held to the height from its first frame, so a figure that
+ * is drawn late is folded where it comes and nothing on show is taken back.
+ * Whether it is open is the reader's glance and lives on the DOM.
+ */
+function Words({ who, text }: { who: ConversationEntry["who"]; text: string }): React.ReactElement {
+  // The markdown is the fold's first child and nothing stands between, which
+  // is how the row knows a body that opens with a heading.
+  const foldRef = useRef<HTMLDivElement | null>(null);
+  const wholeRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    foldRef.current?.style.setProperty("--work-conversation-fold", `${FOLD_HEIGHT}px`);
+    wholeRef.current = foldRef.current?.firstElementChild as HTMLElement | null;
+  }, []);
+  useMeasure(wholeRef, (whole) => foldRef.current?.toggleAttribute("data-tall", whole.offsetHeight > FOLD_HEIGHT), []);
+  const onOpenChange = (open: boolean): void => {
+    const fold = foldRef.current;
+    if (fold === null) return;
+    fold.toggleAttribute("data-open", open);
+    // Its foot is where the press was, and has gone up past the reader.
+    if (!open) revealWhole(fold);
+  };
+  return (
+    <>
+      {who === "you" ? (
+        <AtomMarkdownBody
+          ref={foldRef}
+          className="session-card-transcript-user-markdown work-conversation-words"
+          text={text}
+          atoms={NO_ATOMS}
+        />
+      ) : (
+        <Reply foldRef={foldRef} text={text} />
+      )}
+      <TugFoldHeader
+        className="work-conversation-press work-conversation-rest"
+        data-slot="work-conversation-rest"
+        chevron="none"
+        onOpenChange={onOpenChange}
+      >
+        <span className="work-conversation-rest-more">Show the rest</span>
+        <span className="work-conversation-rest-less">Show less</span>
+      </TugFoldHeader>
+    </>
+  );
+}
+
+const NO_ATOMS: readonly AtomSegment[] = [];
+
+function Reply({ foldRef, text }: { foldRef: React.Ref<HTMLDivElement>; text: string }): React.ReactElement {
+  const { onAnnotated, portals } = useAnnotationPortals();
+  return (
+    <div ref={foldRef} className="work-conversation-words" data-passage="">
+      <TugMarkdownBlock className="session-card-transcript-code-body" initialText={text} onAnnotated={onAnnotated} />
+      {portals}
+    </div>
+  );
+}
+
+// ── What is left out ─────────────────────────────────────────────────────────
+
+/** A mark's words, and under them what it stands for once it is pressed. */
+function LeftOutFold({ words, slot, children }: { words: string; slot: string; children: () => React.ReactNode }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <TugFoldHeader
+        className="work-conversation-press"
+        data-slot={slot}
+        open={open}
+        chevron="trailing"
+        chevronSize="2xs"
+        chevronClassName="work-conversation-chevron"
+        onOpenChange={setOpen}
+      >
+        {words}
+      </TugFoldHeader>
+      {open ? children() : null}
+    </>
+  );
+}
+
+/** The turns not shown at a place. With none of them on disk there is nothing to press. */
+function Gap({ gap }: { gap: ConversationGap }): React.ReactElement {
+  const words = gapWords(gap);
+  const { spans } = gap;
+  if (spans.length === 0) {
+    return (
+      <p className="work-conversation-line" data-slot="work-conversation-gap">
+        {words}
+      </p>
+    );
+  }
+  return (
+    <LeftOutFold words={words} slot="work-conversation-gap">
+      {() => spans.map((span) => <LeftOutAt key={turnKey(span.session_id, span.first)} span={span} />)}
+    </LeftOutFold>
+  );
+}
+
+/** What a shown turn leaves out at a place inside it. */
+function Mark({ turn, item }: { turn: ConversationTurn; item: ConversationLeftOut }): React.ReactElement {
+  if (turn.gone === true) {
+    return (
+      <div className="work-conversation-quiet" data-slot="work-conversation-mark">
+        {`${leftOutWords(item)}, no longer on this Mac`}
+      </div>
+    );
+  }
+  const mark = turn.items.filter((one) => one.kind === "left_out").indexOf(item);
+  const span = { session_id: turn.session_id, first: turn.number, last: turn.number };
+  return (
+    <LeftOutFold words={leftOutWords(item)} slot="work-conversation-mark">
+      {() => <LeftOutAt span={span} mark={mark} />}
+    </LeftOutFold>
+  );
+}
+
+/** One span of a gap, or one mark of a turn, read while it is open. */
+function LeftOutAt({ span, mark }: { span: ConversationSpan; mark?: number }): React.ReactElement | null {
+  const shown = useContext(ShownContext);
+  const url = shown !== null ? leftOutUrl(shown.subject, span, mark) : undefined;
+  const read = useHeldRead(leftOuts, url);
+  // A gap that grows is read from another address, and what stood for it stays until that answers.
+  const [was, setWas] = useState<LeftOut | null>(null);
+  const now = read?.status === "read" ? read.value : null;
+  if (now !== null && now !== was) setWas(now);
+  const leftOut = now ?? was;
+  if (url === undefined || read === undefined) return null;
+  if (leftOut === null) {
+    return read.status === "failed" ? (
+      <Failed what="This" retry={() => leftOuts.retry(url)} />
+    ) : (
+      <TugStateLine kind="busy" align="start">
+        Reading what was left out…
+      </TugStateLine>
+    );
+  }
+  switch (leftOut.kind) {
+    case "gone":
+      return (
+        <p className="work-conversation-line" data-slot="work-conversation-gone">
+          This can no longer be read.
+        </p>
+      );
+    case "turns":
+      return (
+        <>
+          {leftOut.turns.map((turn) => (
+            <Turn key={turnKey(turn.session_id, turn.number)} turn={turn} />
+          ))}
+        </>
+      );
+    case "items":
+      return (
+        <>
+          {leftOut.items.map((item, i) =>
+            item.kind === "prose" ? (
+              <Words key={i} who="model" text={item.text} />
+            ) : item.kind === "tools" ? (
+              <Calls key={i} count={item.count} />
+            ) : null,
+          )}
+        </>
+      );
+  }
 }

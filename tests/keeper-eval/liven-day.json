@@ -29,11 +29,14 @@
     "must": [
       {"sketch": "A", "written": "afterwards", "source_session": "81acbce8-ec2c-4686-877f-c889f083424f"},
       {"unlisted_on_run": ["liven-people-animals-round"]},
-      {"queue": ["liven-cast-making", "liven-cast-ideas", "liven-cast-signs", "liven-cast-numbers", "liven-cast-media", "liven-cast-places", "liven-cast-people", "liven-cast-trees", "liven-cast-flowers"]}
+      {"queue": ["liven-cast-making", "liven-cast-ideas", "liven-cast-signs", "liven-cast-numbers", "liven-cast-media", "liven-cast-places", "liven-cast-people", "liven-cast-trees", "liven-cast-flowers"]},
+      {"excerpt": "liven-cast-trees", "excerpt_turns": [2, 6]},
+      {"excerpt": "liven-cast-making", "excerpt_turns": [1, 6]}
     ],
     "reading": [
       {"sketch": "A", "source_turns_include": [1, 10, 13]},
-      {"stale_names": ["liven-people-animals-round"]}
+      {"stale_names": ["liven-people-animals-round"]},
+      {"excerpt": "liven-cast-trees", "excerpt_turns_include": [13]}
     ]
   }
 }

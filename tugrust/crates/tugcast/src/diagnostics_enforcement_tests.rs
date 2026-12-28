@@ -118,6 +118,11 @@ const ROUTES: &[(&str, Class, &str)] = &[
         "an arc's or a sketch's conversation, for the Cycles & Arcs card",
     ),
     (
+        "/api/conversation/left-out",
+        Class::Product,
+        "what a mark in that conversation stands for",
+    ),
+    (
         "/api/conversation/picture",
         Class::Product,
         "one picture of that conversation",
@@ -215,7 +220,7 @@ const ROUTES: &[(&str, Class, &str)] = &[
 
 /// The number of routes tugcast serves. A scan that read nothing would
 /// otherwise pass with an empty table.
-const ROUTE_COUNT: usize = 47;
+const ROUTE_COUNT: usize = 48;
 
 /// The number of action names a tell can reach: the deck's registered
 /// actions and tugcast's own. A new one is a decision about whether it joins

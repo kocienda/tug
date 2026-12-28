@@ -1,6 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 use tugarc_core::cycle::{NewEntry, PlaceArc};
+use tugarc_core::excerpt::{keep_pick, made_from, stamp_nothing};
 use tugarc_core::work_log::By;
 use tugcore::claude_home::ClaudeHome;
 use tugcore::engine::Engine;
@@ -453,7 +454,7 @@ fn a_private_line_gives_its_reason_and_nothing_else_and_the_other_half_stands() 
     w.ledger.set_session_private("door", true).unwrap();
     let read = w.read(&subject);
     assert_eq!(read.came_about, [Part::unreadable(Unreadable::Private)]);
-    let sent = serde_json::to_string(&read).unwrap();
+    let sent = serde_json::to_string(&w.sent(&subject)).unwrap();
     assert!(
         !sent.contains("door") && !sent.contains("talk-callsign"),
         "{sent}"
@@ -702,4 +703,690 @@ fn a_request_names_one_entry_or_one_sketch() {
     ] {
         assert_eq!(ask(wrong), None, "{wrong}");
     }
+}
+
+// ── The excerpt made by rule ─────────────────────────────────────────────────
+
+/// A half as the sessions and turn numbers it shows, each with how many were
+/// left out before it, and how many after the last.
+fn shows(half: &ShownHalf) -> (Vec<(&str, usize, usize)>, usize) {
+    let turns = half
+        .turns
+        .iter()
+        .map(|t| (t.session.as_str(), t.turn, t.left_out_before))
+        .collect();
+    (turns, half.left_out_after)
+}
+
+impl World {
+    fn excerpt(&self, subject: &Subject) -> Checked {
+        let records = records_of(&self.paths, subject).expect("the record is there");
+        choose(&mut Histories::new(&self.ledger), &records).checked
+    }
+
+    fn sent(&self, subject: &Subject) -> Excerpt {
+        read_excerpt(&self.paths, &self.ledger, subject).expect("the record is there")
+    }
+
+    /// Keep `turns` for `subject`, chosen from its conversation as it is now.
+    fn keep(&self, subject: &Subject, turns: &[(Half, &str, usize)]) {
+        let (on, made) = self.pick_of(subject);
+        let chosen: Vec<TurnAddress> = turns
+            .iter()
+            .map(|(half, session, turn)| TurnAddress {
+                half: *half,
+                session: (*session).into(),
+                turn: *turn,
+            })
+            .collect();
+        let choice = Choice {
+            heard: &heard(&self.read(subject)),
+            always: &[],
+            chosen: &chosen,
+            reasons: &[],
+            stands: &[],
+        };
+        let kept = keep_pick(&self.paths, &self.repo, &self.cycle, &on, made, choice).unwrap();
+        assert_eq!(kept.dropped, []);
+    }
+
+    fn pick_of(&self, subject: &Subject) -> (PickSubject, tugarc_core::excerpt::MadeFrom) {
+        let on = match subject {
+            Subject::Entry { n, .. } => PickSubject::Entry { n: *n },
+            Subject::Sketch { id } => PickSubject::Sketch { id: id.clone() },
+        };
+        let (_, record) = tugarc_core::cycle::find_cycle(&self.paths, &self.cycle).remove(0);
+        let made = made_from(&self.paths, self.log.as_str(), &record, &on);
+        (on, made)
+    }
+
+    fn left_out(
+        &self,
+        subject: &Subject,
+        (session, first, last): (&str, usize, usize),
+        mark: Option<usize>,
+    ) -> LeftOut {
+        let span = span(session, first, last);
+        read_left_out(&self.paths, &self.ledger, subject, &span, mark).expect("the record is there")
+    }
+
+    fn sweep(&self, session: &str) {
+        std::fs::remove_file(self.ledger.segment_history(session, "/proj").unwrap()).unwrap();
+    }
+}
+
+fn span(session: &str, first: usize, last: usize) -> Span {
+    Span {
+        session_id: session.into(),
+        first,
+        last,
+    }
+}
+
+/// A part as what it shows in order: `#n` a turn, `#n*` one from its copy, and
+/// a gap as its count, less those that are gone.
+fn laid(part: &ExcerptPart) -> String {
+    let gap = |gap: &Option<Gap>| {
+        gap.as_ref().map(|gap| match gap.gone {
+            0 => format!("…{}", gap.turns),
+            gone => format!("…{}-{gone}", gap.turns),
+        })
+    };
+    part.turns
+        .iter()
+        .flat_map(|turn| {
+            let copy = if turn.gone { "*" } else { "" };
+            [
+                gap(&turn.left_out_before),
+                Some(format!("{}#{}{copy}", turn.session_id, turn.number)),
+            ]
+        })
+        .chain([gap(&part.left_out_after)])
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Turns `from` to `to`, one a minute, each a question and its answer.
+fn talk(from: u32, to: u32) -> Vec<[Value; 2]> {
+    (from..=to)
+        .map(|n| turn(n, &format!("ask {n}"), text(&format!("answer {n}"))))
+        .collect()
+}
+
+#[test]
+fn an_arc_nobody_chose_for_shows_what_its_records_name_and_the_last_answer() {
+    let (w, subject) = landed();
+    let excerpt = w.excerpt(&subject);
+    assert_eq!(
+        shows(&excerpt.came_about),
+        (vec![("door", 2, 0), ("door", 3, 0), ("door", 4, 0)], 0)
+    );
+    // The first turn of `impl` holds a stage, a call and a picture and no
+    // words, so there is nothing of that session to show.
+    assert_eq!(
+        shows(&excerpt.work),
+        (vec![("audit", 1, 1), ("audit", 2, 0)], 0)
+    );
+}
+
+#[test]
+fn a_long_talk_keeps_its_first_words_and_the_turn_that_laid_the_arc_out() {
+    let mut w = World::new();
+    w.session("door", "talk", 0, &talk(1, 12));
+    w.log(12, "sorted", "arc-start", "brief.md");
+    let subject = w.entry("session door, turns 1–10", Some("sorted"));
+    assert_eq!(
+        shows(&w.excerpt(&subject).came_about),
+        (
+            vec![
+                ("door", 1, 0),
+                ("door", 2, 0),
+                ("door", 3, 0),
+                ("door", 4, 0),
+                ("door", 5, 0),
+                ("door", 12, 6),
+            ],
+            0
+        )
+    );
+}
+
+#[test]
+fn a_long_work_shows_where_each_session_began_and_how_it_ended() {
+    let mut w = World::new();
+    w.log(1, "sorted", "arc-start", "brief.md");
+    for (i, session) in ["a", "b", "c", "d", "e"].into_iter().enumerate() {
+        let minute = 2 + 3 * i as u32;
+        w.session(session, "work", minute, &talk(minute, minute + 2));
+        w.log(
+            minute,
+            "sorted",
+            "arc-stage",
+            &format!("implement {session} opus"),
+        );
+    }
+    let subject = w.entry("brief briefs/a.md", Some("sorted"));
+    assert_eq!(
+        shows(&w.excerpt(&subject).work),
+        (vec![("a", 1, 0), ("b", 1, 2), ("c", 1, 2), ("e", 3, 7)], 0),
+        "the last answer takes its place before the sessions do"
+    );
+}
+
+#[test]
+fn a_running_arc_shows_its_newest_answer_once_that_turn_has_ended() {
+    let mut w = World::new();
+    let stage = stage_prompt("page", 1);
+    let mut first = turn(6, &stage, text("Step 1 closed."));
+    first[1]["message"]["stop_reason"] = "end_turn".into();
+    let taking = turn(9, "And the footer?", text("Looking."));
+    w.session("s", "work", 0, &[first, taking]);
+    w.log(5, "page", "arc-start", "brief.md");
+    w.log(5, "page", "arc-stage", "implement s opus");
+    let subject = w.entry("brief briefs/a.md", Some("page"));
+
+    w.ledger.set_turn_latch("s", latch(true));
+    let work = w.excerpt(&subject).work;
+    assert_eq!(shows(&work), (vec![("s", 1, 0)], 0));
+
+    w.ledger.set_turn_latch("s", latch(false));
+    let work = w.excerpt(&subject).work;
+    assert_eq!(shows(&work), (vec![("s", 1, 0), ("s", 2, 0)], 0));
+    assert_eq!(
+        work.turns[1].items,
+        [
+            ShownItem::Said {
+                text: "And the footer?".into()
+            },
+            ShownItem::Prose {
+                text: "Looking.".into()
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_turn_a_rewind_took_back_is_neither_shown_nor_counted() {
+    let w = World::new();
+    w.seat("s", "line", 0);
+    let mut kept = turn(3, "by date", text("ok"));
+    kept[0]["parentUuid"] = json!("a-1");
+    let mut undone = turn(2, "by name", text("ok"));
+    undone[0]["parentUuid"] = json!("a-1");
+    let lines: String = [turn(1, "a sort", text("ok")), undone, kept]
+        .iter()
+        .flatten()
+        .map(|r| format!("{r}\n"))
+        .collect();
+    w.write("s", &lines);
+    let id = w.sketch("session s, turns 1–3");
+    let excerpt = w.excerpt(&Subject::Sketch { id });
+    assert_eq!(
+        shows(&excerpt.came_about),
+        (vec![("s", 1, 0), ("s", 3, 0)], 0)
+    );
+    assert_eq!(shows(&excerpt.work), (vec![], 0));
+}
+
+#[test]
+fn a_private_talk_shows_nothing_and_the_work_still_stands() {
+    let (w, subject) = landed();
+    w.ledger.set_session_private("door", true).unwrap();
+    let excerpt = w.excerpt(&subject);
+    assert_eq!(shows(&excerpt.came_about), (vec![], 0));
+    assert_eq!(excerpt.work.turns.len(), 2);
+}
+
+/// The conversations and the turns the recap quotes from each, which the
+/// page's own test of its recap reads too.
+const RECAP_TURNS: &str =
+    include_str!("../../../../tugdeck/src/components/arcs/__tests__/fixtures/recap-turns.json");
+
+fn parts_in(half: &Value) -> Vec<Part> {
+    let part = |part: &Value| Part {
+        turns: part["turns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|turn| PartTurn {
+                session_id: turn["session_id"].as_str().unwrap().into(),
+                turn: serde_json::from_value(turn.clone()).unwrap(),
+            })
+            .collect(),
+        kept: part["kept"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|kept| KeptWords {
+                turn: kept["turn"].as_u64().unwrap() as u32,
+                words: kept["words"].as_str().unwrap().into(),
+            })
+            .collect(),
+        unreadable: part["unreadable"].as_str().map(|why| match why {
+            "private" => Unreadable::Private,
+            "missing" => Unreadable::Missing,
+            other => panic!("the fixture does not use {other}"),
+        }),
+        ..Part::default()
+    };
+    half.as_array().unwrap().iter().map(part).collect()
+}
+
+#[test]
+fn every_turn_the_recap_quotes_is_always_shown() {
+    let fixture: Value = serde_json::from_str(RECAP_TURNS).unwrap();
+    let addresses = |value: &Value| -> Vec<TurnAddress> {
+        serde_json::from_value(value.clone()).expect("a list of turns")
+    };
+    for case in fixture["cases"].as_array().unwrap() {
+        let name = &case["name"];
+        let told = WorkConversation {
+            came_about: parts_in(&case["conversation"]["came_about"]),
+            work: parts_in(&case["conversation"]["work"]),
+        };
+        let always = always_shown(&told);
+        assert_eq!(always, addresses(&case["always"]), "{name}");
+        for quoted in addresses(&case["quoted"]) {
+            assert!(always.contains(&quoted), "{name}: {quoted:?}");
+        }
+    }
+}
+
+// ── What is sent ─────────────────────────────────────────────────────────────
+
+#[test]
+fn what_was_chosen_is_sent_with_a_gap_for_every_turn_that_was_not() {
+    let w = World::new();
+    w.session("s", "talk", 0, &talk(1, 12));
+    let subject = w.entry("session s, turns 1–12", None);
+    w.keep(
+        &subject,
+        &[(Half::CameAbout, "s", 9), (Half::CameAbout, "s", 4)],
+    );
+    let sent = w.sent(&subject);
+    let [came] = &sent.came_about[..] else {
+        panic!("one part: {sent:#?}");
+    };
+    // The first words are shown whoever chooses, since the recap quotes them.
+    assert_eq!(laid(came), "s#1 …2 s#4 …4 s#9 …3");
+    let gap = came.turns[2].left_out_before.as_ref().unwrap();
+    assert_eq!(gap.spans, [span("s", 5, 8)]);
+
+    let LeftOut::Turns { turns } = w.left_out(&subject, ("s", 5, 8), None) else {
+        panic!("the turns are there");
+    };
+    let numbers: Vec<_> = turns.iter().map(|t| t.number).collect();
+    assert_eq!(numbers, [5, 6, 7, 8]);
+    let words = |text: &str| text.to_string();
+    assert_eq!(
+        turns[0].items,
+        [
+            ShownItem::Said {
+                text: words("ask 5")
+            },
+            ShownItem::Prose {
+                text: words("answer 5")
+            },
+        ]
+    );
+}
+
+#[test]
+fn what_was_chosen_for_a_sketch_is_found_on_the_cycle_that_holds_it() {
+    let w = World::new();
+    w.session("s", "talk", 0, &talk(1, 9));
+    w.entry("session s, turns 1–9", None);
+    let (_, record) = tugarc_core::cycle::find_cycle(&w.paths, &w.cycle).remove(0);
+    let subject = Subject::Sketch {
+        id: record.sketches[0].id.clone(),
+    };
+    assert_eq!(
+        laid(&w.sent(&subject).came_about[0]),
+        "s#1 s#2 s#3 s#4 s#5 s#6 …3"
+    );
+    assert_eq!(w.sent(&subject).came_about_picked, None, "a rule chose");
+    w.keep(&subject, &[(Half::CameAbout, "s", 8)]);
+    assert_eq!(laid(&w.sent(&subject).came_about[0]), "s#1 …6 s#8 …1");
+    assert!(w.sent(&subject).came_about_picked.is_some());
+}
+
+#[test]
+fn a_mark_inside_a_turn_is_answered_with_what_was_left_out_there() {
+    let w = World::new();
+    w.seat("s", "talk", 0);
+    let [ask, answer] = turn(1, "a sort", text("Looking."));
+    let mut lines = format!("{ask}\n{answer}\n");
+    let mut parent = "a-1".to_string();
+    for (i, reply) in [
+        json!({ "type": "tool_use", "id": "t", "name": "Bash", "input": {} }),
+        text("Sorted."),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let uuid = format!("b-{i}");
+        let record = json!({
+            "type": "assistant", "uuid": uuid, "parentUuid": parent, "timestamp": at(2),
+            "message": { "content": [reply] },
+        });
+        lines.push_str(&format!("{record}\n"));
+        parent = uuid;
+    }
+    w.write("s", &lines);
+    let id = w.sketch("session s, turn 1");
+    let subject = Subject::Sketch { id };
+    let shown = &w.sent(&subject).came_about[0].turns[0].items;
+    assert_eq!(
+        shown[1],
+        ShownItem::LeftOut {
+            passages: 1,
+            calls: 1
+        }
+    );
+    assert_eq!(
+        w.left_out(&subject, ("s", 1, 1), Some(0)),
+        LeftOut::Items {
+            items: vec![
+                ConversationItem::Prose {
+                    text: "Looking.".into()
+                },
+                ConversationItem::Tools { count: 1 },
+            ]
+        }
+    );
+    assert_eq!(
+        w.left_out(&subject, ("s", 1, 1), Some(1)),
+        LeftOut::Gone,
+        "the turn has one mark"
+    );
+}
+
+#[test]
+fn a_swept_history_leaves_the_kept_turns_and_says_how_many_are_gone() {
+    let w = World::new();
+    w.session("one", "talk", 0, &talk(1, 5));
+    w.session("two", "talk", 6, &talk(7, 10));
+    let subject = w.entry("session one, turns 1–5", None);
+    let records = |w: &World| {
+        let mut records = records_of(&w.paths, &subject).unwrap();
+        records.stated = Some(("two".into(), Some(4)));
+        records
+    };
+    let parts = |w: &World| {
+        let sent = choose(&mut Histories::new(&w.ledger), &records(w)).lay_out();
+        sent.came_about
+    };
+    // Kept while both could be read.
+    let told = tell(&mut Histories::new(&w.ledger), &records(&w));
+    let (on, made) = w.pick_of(&subject);
+    let chosen = [("one", 1), ("one", 4), ("two", 3)].map(|(session, turn)| TurnAddress {
+        half: Half::CameAbout,
+        session: session.into(),
+        turn,
+    });
+    let choice = Choice {
+        heard: &heard(&told),
+        always: &[],
+        chosen: &chosen,
+        reasons: &[],
+        stands: &[],
+    };
+    keep_pick(&w.paths, &w.repo, &w.cycle, &on, made, choice).unwrap();
+    let whole = parts(&w);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(laid(&whole[0]), "one#1 …2 one#4 …3 two#3 …1");
+
+    w.sweep("one");
+    let swept = parts(&w);
+    assert_eq!(swept.len(), 1);
+    assert_eq!(swept[0].unreadable, Some(Unreadable::Missing));
+    assert_eq!(laid(&swept[0]), "one#1* …2-2 one#4* …3-1 two#3 …1");
+    assert_eq!(swept[0].turns[1].items, whole[0].turns[1].items);
+    let gap = swept[0].turns[2].left_out_before.as_ref().unwrap();
+    assert_eq!(gap.spans, [span("two", 1, 2)], "what can still be read");
+    assert_eq!(w.left_out(&subject, ("one", 2, 3), None), LeftOut::Gone);
+}
+
+#[test]
+fn a_kept_turn_of_a_session_now_private_is_never_sent() {
+    for sweep in [false, true] {
+        let (w, subject) = landed();
+        w.keep(
+            &subject,
+            &[(Half::CameAbout, "door", 3), (Half::Work, "audit", 1)],
+        );
+        if sweep {
+            w.sweep("door");
+            assert!(
+                w.sent(&subject).came_about[0].turns.iter().any(|t| t.gone),
+                "its copy stands until then"
+            );
+        }
+        w.ledger.set_session_private("door", true).unwrap();
+        let sent = w.sent(&subject);
+        assert_eq!(
+            sent.came_about,
+            [ExcerptPart {
+                unreadable: Some(Unreadable::Private),
+                ..ExcerptPart::default()
+            }]
+        );
+        let json = serde_json::to_string(&sent).unwrap();
+        assert!(
+            !json.contains("door") && !json.contains("by name"),
+            "{json}"
+        );
+        assert_eq!(w.left_out(&subject, ("door", 2, 4), None), LeftOut::Gone);
+        assert_eq!(laid(&sent.work[0]), "…1 audit#1 audit#2");
+    }
+}
+
+#[test]
+fn a_mark_is_answered_only_out_of_the_conversation_it_is_in() {
+    let (w, subject) = landed();
+    assert_eq!(
+        w.left_out(&subject, ("door", 5, 5), None),
+        LeftOut::Gone,
+        "a turn after the arc was opened"
+    );
+    let LeftOut::Turns { turns } = w.left_out(&subject, ("door", 1, 99), None) else {
+        panic!("some of them are its own");
+    };
+    assert_eq!(
+        turns.iter().map(|t| t.number).collect::<Vec<_>>(),
+        [2, 3, 4]
+    );
+    let id = w.sketch("session door, turn 2");
+    assert_eq!(
+        w.left_out(&Subject::Sketch { id }, ("impl", 1, 1), None),
+        LeftOut::Gone
+    );
+}
+
+#[test]
+fn a_running_arc_keeps_what_was_chosen_and_shows_its_newest_answer_last() {
+    let mut w = World::new();
+    w.session("door", "talk", 0, &talk(1, 4));
+    w.log(5, "page", "arc-start", "brief.md");
+    let subject = w.entry("session door, turns 1–4", Some("page"));
+    w.keep(&subject, &[(Half::CameAbout, "door", 3)]);
+    w.log(5, "page", "arc-stage", "implement s opus");
+    let mut turns = vec![turn(6, &stage_prompt("page", 1), text("Step 1 closed."))];
+    let mut shows = |more: [Value; 2]| {
+        turns.push(more);
+        w.session("s", "work", 0, &turns);
+        let sent = w.sent(&subject);
+        (laid(&sent.came_about[0]), laid(&sent.work[0]))
+    };
+    let came = "door#1 …1 door#3 …1".to_string();
+    assert_eq!(
+        shows(turn(7, "And the footer?", text("Added."))),
+        (came.clone(), "s#1 s#2".into())
+    );
+    assert_eq!(
+        shows(turn(8, "Bigger.", text("Done."))),
+        (came, "s#1 …1 s#3".into())
+    );
+}
+
+#[test]
+fn work_chosen_before_the_arc_ended_again_is_shown_by_rule() {
+    let (mut w, subject) = landed();
+    w.keep(&subject, &[(Half::Work, "audit", 2)]);
+    assert_eq!(laid(&w.sent(&subject).work[0]), "…2 audit#2");
+    w.log(16, "sorted", "undone", "reversed join (operation 1)");
+    w.log(18, "sorted", "9ac1e0f2aa", "joined via card");
+    assert_eq!(laid(&w.sent(&subject).work[0]), "…1 audit#1 audit#2");
+}
+
+#[test]
+fn a_stamp_that_there_was_nothing_to_choose_leaves_the_rule_to_choose() {
+    let (w, subject) = landed();
+    let by_rule = w.sent(&subject);
+    let (on, made) = w.pick_of(&subject);
+    stamp_nothing(&w.paths, &w.repo, &w.cycle, &on, made).unwrap();
+    assert_eq!(w.sent(&subject), by_rule);
+}
+
+#[test]
+fn every_picture_is_named_whether_or_not_its_turn_is_shown() {
+    let (w, subject) = landed();
+    let sent = w.sent(&subject);
+    assert!(sent.work[0].turns.iter().all(|t| t.session_id != "impl"));
+    let [picture] = &sent.pictures[..] else {
+        panic!("one picture: {sent:#?}");
+    };
+    assert_eq!(
+        (picture.half, picture.session_id.as_str(), picture.number),
+        (Half::Work, "impl", 1)
+    );
+    assert_eq!(picture.callsign.as_deref(), Some("work-callsign"));
+}
+
+/// An answer with every shape in it, which the page's own test of its reader
+/// reads too.
+const WIRE: &str =
+    include_str!("../../../../tugdeck/src/lib/__tests__/fixtures/work-conversation.json");
+
+#[test]
+fn an_answer_is_written_as_the_page_reads_it() {
+    let said = |text: &str| ShownItem::Said { text: text.into() };
+    let prose = |text: &str| ShownItem::Prose { text: text.into() };
+    let turn = |number, items| ExcerptTurn {
+        session_id: "s1".into(),
+        number,
+        record: None,
+        opened_at: None,
+        last_at: None,
+        model: None,
+        left_out_before: None,
+        gone: false,
+        items,
+    };
+    let shot = ConversationItem::Picture {
+        picture: PictureRef("u:0".into()),
+        media_type: "image/png".into(),
+        pasted: false,
+    };
+    let excerpt = Excerpt {
+        came_about: vec![
+            ExcerptPart {
+                session: Some(PartSession {
+                    session_id: "s1".into(),
+                    callsign: Some("calm-kiln".into()),
+                    project_dir: "/work".into(),
+                }),
+                turns: vec![
+                    ExcerptTurn {
+                        record: Some("r".into()),
+                        opened_at: Some(at(1)),
+                        last_at: Some(at(2)),
+                        model: Some("claude-opus-4-8".into()),
+                        ..turn(
+                            2,
+                            vec![
+                                ShownItem::Landing {
+                                    text: "committed".into(),
+                                },
+                                said("Show me."),
+                                ShownItem::LeftOut {
+                                    passages: 2,
+                                    calls: 4,
+                                },
+                                ShownItem::Picture {
+                                    picture: PictureRef("u:0".into()),
+                                    media_type: "image/png".into(),
+                                    pasted: false,
+                                },
+                                prose("Yes."),
+                            ],
+                        )
+                    },
+                    ExcerptTurn {
+                        left_out_before: Some(Gap {
+                            turns: 5,
+                            gone: 1,
+                            spans: vec![span("s1", 3, 5), span("s2", 1, 1)],
+                        }),
+                        gone: true,
+                        ..turn(
+                            7,
+                            vec![ShownItem::Stage {
+                                stage: "implement".into(),
+                                arc: "a".into(),
+                                step: Some(1),
+                            }],
+                        )
+                    },
+                ],
+                left_out_after: Some(Gap {
+                    turns: 1,
+                    gone: 0,
+                    spans: vec![span("s1", 8, 8)],
+                }),
+                working: true,
+                ..ExcerptPart::default()
+            },
+            ExcerptPart {
+                unreadable: Some(Unreadable::Missing),
+                kept: vec![KeptWords {
+                    turn: 1,
+                    words: "Kept.".into(),
+                }],
+                ..ExcerptPart::default()
+            },
+        ],
+        came_about_picked: Some("2026-12-20T10:03:00.000Z".into()),
+        work: vec![ExcerptPart {
+            unreadable: Some(Unreadable::Private),
+            ..ExcerptPart::default()
+        }],
+        pictures: vec![ExcerptPicture {
+            half: Half::CameAbout,
+            session_id: "s1".into(),
+            callsign: Some("calm-kiln".into()),
+            number: 2,
+            record: Some("r".into()),
+            opened_at: Some(at(1)),
+            picture: shot,
+        }],
+    };
+    let left_out = [
+        LeftOut::Turns {
+            turns: vec![turn(3, vec![said("And?")])],
+        },
+        LeftOut::Items {
+            items: vec![
+                ConversationItem::Prose {
+                    text: "Looking.".into(),
+                },
+                ConversationItem::Tools { count: 4 },
+            ],
+        },
+        LeftOut::Gone,
+    ];
+    let wire: Value = serde_json::from_str(WIRE).unwrap();
+    assert_eq!(json!(excerpt), wire["excerpt"]);
+    assert_eq!(json!(left_out), wire["left_out"]);
 }

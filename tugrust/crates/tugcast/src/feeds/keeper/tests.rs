@@ -13,12 +13,15 @@ use tugarc_core::cycle::{
     CYCLE_JSON, NewEntry, PlaceArc, StatedBy, add_entry, add_sketch, attach, create_cycle,
     place_arc,
 };
+use tugarc_core::excerpt::PickSubject;
 use tugarc_core::sketch::{Written, record_free_sketch};
 use tugarc_core::statement::{Source, StatedArc, Statement, state_arcs};
 use tugarc_core::work_log::{By, Privacy};
 use tugcore::claude_home::ClaudeHome;
 
 use super::super::keeper_agent::KEEPER_AGENT_JOBS;
+
+mod excerpt;
 
 const S1: &str = "11111111-1111-4111-8111-111111111111";
 const S2: &str = "22222222-2222-4222-8222-222222222222";
@@ -163,6 +166,7 @@ fn pipeline(f: &Fixture, fake: &Arc<FakeSpawner>, enabled: bool) -> KeeperPipeli
         enabled: Arc::new(move || enabled),
         paths: Arc::clone(&f.paths),
         rounds: None,
+        failed_picks: Arc::default(),
     }
 }
 
@@ -1099,9 +1103,24 @@ fn wakes_coalesce_by_subject_on_the_sending_side() {
     for _ in 0..200 {
         queue.wake(&f.paths, &keep_wake(&f));
     }
-    let (key, _) = queue.take().expect("one subject waits");
-    assert_eq!(key, (f.repo.clone(), subject(&f)));
-    assert!(queue.take().is_none(), "and only one");
+    let work: Vec<Work> = std::iter::from_fn(|| queue.take()).collect();
+    let sketch = record(&f, &f.cycle).sketches[0].id.clone();
+    let pick = |on| {
+        let cycle = f.cycle.clone();
+        Work::Pick(f.repo.clone(), PickFor { cycle, on })
+    };
+    let [Work::Tend(root, tended, _), picks @ ..] = &work[..] else {
+        panic!("the subject goes first, and once: {work:?}");
+    };
+    assert_eq!((root, tended), (&f.repo, &subject(&f)));
+    assert_eq!(
+        picks,
+        [
+            pick(PickSubject::Sketch { id: sketch }),
+            pick(PickSubject::Entry { n: 1 })
+        ],
+        "then each thing on the cycle, once"
+    );
 }
 
 #[tokio::test]

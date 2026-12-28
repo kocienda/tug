@@ -12,7 +12,8 @@
 //! placement lock, then a cycle record's lock, then the sketch store's
 //! minting lock, then one sketch record's lock, then the brief store's
 //! minting lock, then one brief record's lock, then one spike's or one
-//! checklist's record lock, then the work log's. A placement holds the first
+//! checklist's record lock, then the work log's. A cycle's excerpts have a
+//! lock of their own, under which no other is taken. A placement holds the first
 //! for the length of its decision and its write, because it decides from
 //! every cycle of the checkout. The keeper writes a sketch
 //! while it holds the cycle the sketch is on, and a sketch's version reaches

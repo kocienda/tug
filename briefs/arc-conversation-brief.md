@@ -49,7 +49,7 @@ Three versions were mocked: a recap assembled from records (A), the recap with t
 
 **[B01] An arc opens across the full-size card, under its own row.** The 300 to 340 px an opened mark gets today is too narrow to read a conversation in. It holds, in order: the arc's facts, the recap, its steps folded to a count, and the conversation. The verbs it has today stay. Several opened arcs each carry their own. The sidebar card and the cycle shade do not change.
 
-**[B02] The recap is assembled from what was said and recorded, never written by a model.** The user's reason: a changed transcript "would add another level of indirection and could merely act to increase confusion rather than reduce it." Every block quotes its source word for word and links to it. A block with nothing to quote is absent.
+**[B02] The recap is assembled from what was said and recorded, never written by a model.** The user's reason: a changed transcript "would add another level of indirection and could merely act to increase confusion rather than reduce it." Every block quotes its source word for word and links to it. A block with nothing to quote is absent. *Narrowed, 2026-12-28, by [B05] of `briefs/conversation-excerpt-brief.md`: the recap is unchanged, but a model now chooses which turns of the conversation under it are shown. It writes none of their words, so what the user objected to, a changed transcript, is still ruled out.*
 
 **[B03] The recap answers five questions, in this order:**
 
@@ -65,7 +65,7 @@ How it ended is an excerpt because the whole message stands at the foot of the c
 
 **[B04] The conversation has two parts, and how it came about is first.** *How it came about* is the talk the arc's sketch names as its source, through the turn that laid the arc out ([F03]). *The work* is the talk on the arc itself, from the instant its line began it ([F09]) through every stage to the landing. Each part is headed by the session it was in. This goes past the mockup, because of [F02]: without the first part, the surface would not say why. When one session holds both, no turn appears twice.
 
-**[B05] The conversation is the user's words and the model's prose, whole and in order.** Nothing is shortened or reworded. A run of tool calls becomes one quiet line with its count, such as "41 tool calls", which does not open. The link on the turn goes to that turn in the real session, where the calls are. Prose is drawn as the Session card draws it, charts and diagrams included.
+**[B05] The conversation is the user's words and the model's prose, whole and in order.** *Reversed, 2026-12-28, by [B01] to [B04] of `briefs/conversation-excerpt-brief.md`: what is shown is an excerpt of whole turns, word for word, with a mark wherever something was left out that a press opens. Having used the whole of it, the user found it far too much to find anything in. That nothing is reworded still holds.* As first decided: Nothing is shortened or reworded. A run of tool calls becomes one quiet line with its count, such as "41 tool calls", which does not open. The link on the turn goes to that turn in the real session, where the calls are. Prose is drawn as the Session card draws it, charts and diagrams included.
 
 **[B06] Pictures are kept.** An image pasted by the user or returned by a tool call shows small at its place in the conversation and opens at full size. The reading names the pictures, and their bytes are fetched only when shown.
 
@@ -77,7 +77,7 @@ How it ended is an excerpt because the whole message stands at the foot of the c
 
 **[B10] The server decides what may be read.** The deck asks for an arc's or a sketch's conversation, never for a file or an arbitrary session, and the server answers from the sessions that record names. A private session is refused there, not hidden by the deck. A part that cannot be read, because its session is private, missing or unrecorded, says so in one line, and the other part still shows. Where a sketch kept the user's words from its source, those are still quoted unless the session is private.
 
-**[B11] The card stays the one scroller.** The conversation scrolls with the map and brings no second bar. At the sizes in [F05] it can be laid out whole, so it needs neither paging nor a windowed list.
+**[B11] The card stays the one scroller.** The conversation scrolls with the map and brings no second bar. At the sizes in [F05] it can be laid out whole, so it needs neither paging nor a windowed list. *Reversed in part, 2026-12-28, by [B01] and [B12] of `briefs/conversation-excerpt-brief.md`: it is no longer laid out whole, because laying it out whole was possible and still too much to read. An excerpt is shown, and a very long message is folded. The card is still the one scroller, with no pages and no windowed list.*
 
 **[B12] An arc that is running follows its work.** A finished turn appears when the history changes, by watching the file and never by a timer. It does not stream word by word: the Session card is the place to watch work.
 

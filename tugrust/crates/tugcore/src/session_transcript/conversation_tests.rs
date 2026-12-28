@@ -354,3 +354,33 @@ fn a_missing_history_is_an_empty_conversation() {
     assert_eq!(read_conversation(nowhere, &[]), Conversation::default());
     assert_eq!(read_picture(nowhere, &PictureRef("u:0".into())), None);
 }
+
+#[test]
+fn a_turn_names_the_model_that_answered_last_and_never_the_programs_own_text() {
+    let reply = |model: &str| {
+        serde_json::json!({
+            "type": "assistant",
+            "message": { "model": model, "content": [{ "type": "text", "text": "Yes." }] },
+        })
+        .to_string()
+    };
+    let asked = |text: &str| {
+        serde_json::json!({
+            "type": "user", "permissionMode": "default",
+            "message": { "content": [{ "type": "text", "text": text }] },
+        })
+        .to_string()
+    };
+    let text = [
+        asked("One?"),
+        reply("claude-opus-4-8"),
+        reply("claude-sonnet-4-6"),
+        reply("<synthetic>"),
+        asked("Two?"),
+        reply("<synthetic>"),
+    ]
+    .join("\n");
+    let read = conversation_str(&text, &[]);
+    let models: Vec<_> = read.turns.iter().map(|t| t.model.as_deref()).collect();
+    assert_eq!(models, [Some("claude-sonnet-4-6"), None]);
+}

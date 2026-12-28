@@ -318,10 +318,16 @@ export interface SessionWheelTurnProps
   extends Omit<React.ComponentPropsWithoutRef<"dl">, "children"> {
   /** The prompt, read back into its clauses. */
   turn: WheelTurn;
+  /**
+   * Whether the facts stand under the act. `false` is for a reader that knows
+   * which stage began and has none of its prompt's other clauses.
+   * @default true
+   */
+  facts?: boolean;
 }
 
 export const SessionWheelTurn = React.forwardRef<HTMLDListElement, SessionWheelTurnProps>(
-  function SessionWheelTurn({ turn, className, ...rest }, ref) {
+  function SessionWheelTurn({ turn, facts = true, className, ...rest }, ref) {
     const root = turn.place?.path ?? null;
     return (
       <dl
@@ -332,7 +338,7 @@ export const SessionWheelTurn = React.forwardRef<HTMLDListElement, SessionWheelT
         {...rest}
       >
         <ActRow turn={turn} />
-        {wheelTurnFacts(turn).map((fact) => (
+        {(facts ? wheelTurnFacts(turn) : []).map((fact) => (
           <FactRow key={fact.key} fact={fact} root={root} />
         ))}
       </dl>

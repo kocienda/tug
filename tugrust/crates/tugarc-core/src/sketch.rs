@@ -789,6 +789,19 @@ fn sources_of(parsed: &ParsedSource, by: &By, words: &Words) -> Vec<SketchSource
     })
 }
 
+/// The turns `sketch` came from: those its record keeps, or where it keeps
+/// none, as when nobody could vouch for the session, the ones the `Source:`
+/// line of its newest version names, with no words.
+pub fn source_turns(sketch: &SketchRecord) -> Vec<SketchSource> {
+    let kept = sketch.sources.clone().unwrap_or_default();
+    if !kept.is_empty() {
+        return kept;
+    }
+    read_version(sketch, None)
+        .map(|text| turns_named(&parse_source_line(&text), &|_, _| None))
+        .unwrap_or_default()
+}
+
 /// Each turn a parsed `Source:` line names, with the words `words` gives.
 fn turns_named(
     parsed: &ParsedSource,

@@ -8,8 +8,8 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .work-conversation-half (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .work-conversation-title, -quiet, -line (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .work-conversation-half, .work-conversation-press:hover (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .work-conversation-title, -quiet, -line, -address, -press (color) |
  * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .work-conversation-half, .work-conversation-picture (border-color) |
  */
 
@@ -19,7 +19,8 @@
    Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
    row, the markdown and the atoms keep their own tokens. */
 
-/* The transcript's root size, which its rows and its markdown are set against. */
+/* Its rows, their type and the space between them are `.session-transcript-type`'s,
+   which the half wears beside this class. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .work-conversation-half {
   display: flex;
@@ -29,7 +30,6 @@
   margin-block-start: var(--tug-space-xs);
   padding-block-start: var(--tug-space-md);
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  font-size: var(--tug-font-size-md);
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
@@ -40,11 +40,10 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.work-conversation-part,
-.work-conversation-items {
+.work-conversation-part {
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-sm);
+  gap: var(--session-transcript-row-gap);
   min-inline-size: 0;
 }
 
@@ -52,14 +51,7 @@
   display: flex;
 }
 
-.work-conversation-stage {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-}
-
-/* A column of its own, so a wide table or a long line of code scrolls inside
+/* The recap's words, in the recap's own type. A column of its own, so a wide table or a long line of code scrolls inside
    its block and never widens the card. */
 .work-conversation-prose {
   --tugx-md-block-padding-x: 0;
@@ -80,6 +72,78 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
   color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The turn's address, set as the Session card sets it. It goes to the turn, so
+   it is underlined when it is pointed at. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.work-conversation-address {
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.work-conversation-address .work-conversation-quiet {
+  font-size: inherit;
+}
+
+.work-conversation-address .cycles-card-mark-link:not(:hover) {
+  text-decoration-color: transparent;
+}
+
+/* ---- Words --------------------------------------------------------------- */
+
+/* Clipped and never a scroller, so the card stays the only one, and a code
+   block's sticky header still pins to it. */
+.work-conversation-words {
+  min-inline-size: 0;
+}
+
+.work-conversation-words:not([data-open]) {
+  max-block-size: var(--work-conversation-fold);
+  overflow: clip;
+}
+
+/* The last lines fade, so words cut through read as going on. */
+.work-conversation-words[data-tall]:not([data-open]) {
+  mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
+}
+
+/* One thing after another in a row's body. */
+.work-conversation-words ~ .work-conversation-words,
+.work-conversation-words ~ .work-conversation-pictures,
+.work-conversation-words ~ .work-conversation-quiet,
+.work-conversation-words ~ .work-conversation-press,
+.work-conversation-pictures ~ *,
+.work-conversation-press ~ *,
+.work-conversation-quiet ~ * {
+  margin-block-start: var(--tug-space-sm);
+}
+
+/* ---- What is pressed for more -------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.work-conversation-press {
+  display: block;
+  inline-size: fit-content;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.work-conversation-press:hover {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.work-conversation-chevron {
+  margin-inline-start: 3px;
+}
+
+.work-conversation-words:not([data-tall]) + .work-conversation-rest,
+.work-conversation-rest[aria-expanded="true"] .work-conversation-rest-more,
+.work-conversation-rest[aria-expanded="false"] .work-conversation-rest-less {
+  display: none;
 }
 
 .work-conversation-failed {

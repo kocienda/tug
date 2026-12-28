@@ -1,0 +1,126 @@
+{
+  "about": "Which turns an opened arc's recap quotes, and so which turns its excerpt always shows. The recap is composed on the page (arc-recap.ts) and the excerpt on the server (work_conversation.rs); the tests of both read this file. `quoted` is what the recap links to where it stands; `always` is what the server shows whoever chooses, which holds every quoted turn and may hold a last answer with nothing in it to quote.",
+  "cases": [
+    {
+      "name": "the first words said and the last answer",
+      "conversation": {
+        "came_about": [
+          { "turns": [
+            { "session_id": "talk", "number": 2, "opened_at": "2026-12-28T10:02:00Z", "items": [{ "kind": "said", "text": "Show me who is connected." }, { "kind": "prose", "text": "Yes." }] },
+            { "session_id": "talk", "number": 3, "opened_at": "2026-12-28T10:03:00Z", "items": [{ "kind": "said", "text": "As a list." }] }
+          ] }
+        ],
+        "work": [
+          { "turns": [
+            { "session_id": "work", "number": 3, "opened_at": "2026-12-28T10:10:00Z", "items": [{ "kind": "stage", "stage": "implement", "arc": "list", "step": 1 }, { "kind": "prose", "text": "Rows are in." }] },
+            { "session_id": "work", "number": 5, "opened_at": "2026-12-28T10:12:00Z", "items": [{ "kind": "prose", "text": "Looking." }, { "kind": "tools", "count": 4 }, { "kind": "prose", "text": "The list works." }] },
+            { "session_id": "work", "number": 6, "opened_at": "2026-12-28T10:13:00Z", "items": [{ "kind": "said", "text": "Thanks" }, { "kind": "tools", "count": 1 }] }
+          ] }
+        ]
+      },
+      "quoted": [{ "half": "came_about", "session": "talk", "turn": 2 }, { "half": "work", "session": "work", "turn": 5 }],
+      "always": [{ "half": "came_about", "session": "talk", "turn": 2 }, { "half": "work", "session": "work", "turn": 5 }]
+    },
+    {
+      "name": "commands that carry no words are passed over, and one that carries some is not",
+      "conversation": {
+        "came_about": [
+          { "turns": [
+            { "session_id": "talk", "number": 1, "items": [{ "kind": "said", "text": "/compact" }] },
+            { "session_id": "talk", "number": 2, "items": [{ "kind": "said", "text": "/arc list @briefs/list.md @src/a.ts" }] },
+            { "session_id": "talk", "number": 3, "items": [{ "kind": "said", "text": "/arc show me who is connected" }] }
+          ] }
+        ],
+        "work": []
+      },
+      "quoted": [{ "half": "came_about", "session": "talk", "turn": 3 }],
+      "always": [{ "half": "came_about", "session": "talk", "turn": 3 }]
+    },
+    {
+      "name": "words that are only a fenced block are not quoted",
+      "conversation": {
+        "came_about": [
+          { "turns": [
+            { "session_id": "talk", "number": 1, "items": [{ "kind": "said", "text": "````\nlog\n```\nmore\n````" }] },
+            { "session_id": "talk", "number": 2, "items": [{ "kind": "said", "text": "~~~text\nnever closed\n```\n\nstill inside" }] },
+            { "session_id": "talk", "number": 3, "items": [{ "kind": "said", "text": "```\nlog\n```\nWhat does this mean?" }] }
+          ] }
+        ],
+        "work": []
+      },
+      "quoted": [{ "half": "came_about", "session": "talk", "turn": 3 }],
+      "always": [{ "half": "came_about", "session": "talk", "turn": 3 }]
+    },
+    {
+      "name": "words the sketch kept stand in no turn",
+      "conversation": {
+        "came_about": [
+          { "unreadable": "missing", "kept": [{ "turn": 4, "words": "Show me who is connected." }], "turns": [
+            { "session_id": "talk", "number": 7, "items": [{ "kind": "said", "text": "As a list." }] }
+          ] }
+        ],
+        "work": []
+      },
+      "quoted": [],
+      "always": []
+    },
+    {
+      "name": "a private part is passed over",
+      "conversation": {
+        "came_about": [
+          { "unreadable": "private", "turns": [] },
+          { "turns": [{ "session_id": "talk", "number": 1, "items": [{ "kind": "said", "text": "A list." }] }] }
+        ],
+        "work": []
+      },
+      "quoted": [{ "half": "came_about", "session": "talk", "turn": 1 }],
+      "always": [{ "half": "came_about", "session": "talk", "turn": 1 }]
+    },
+    {
+      "name": "the newest answer is in the first of two lines that worked side by side",
+      "conversation": {
+        "came_about": [],
+        "work": [
+          { "turns": [
+            { "session_id": "one", "number": 1, "opened_at": "2026-12-28T10:01:00Z", "items": [{ "kind": "prose", "text": "Begun." }] },
+            { "session_id": "one", "number": 2, "opened_at": "2026-12-28T10:09:00.500Z", "items": [{ "kind": "prose", "text": "Finished." }] }
+          ] },
+          { "turns": [
+            { "session_id": "two", "number": 1, "opened_at": "2026-12-28T10:09:00.250Z", "items": [{ "kind": "prose", "text": "Checked." }] }
+          ] }
+        ]
+      },
+      "quoted": [{ "half": "work", "session": "one", "turn": 2 }],
+      "always": [{ "half": "work", "session": "one", "turn": 2 }]
+    },
+    {
+      "name": "of answers with no time or the same time, the later in order",
+      "conversation": {
+        "came_about": [],
+        "work": [
+          { "turns": [
+            { "session_id": "one", "number": 1, "opened_at": "2026-12-28T10:09:00Z", "items": [{ "kind": "prose", "text": "First." }] },
+            { "session_id": "one", "number": 2, "opened_at": "2026-12-28T10:09:00Z", "items": [{ "kind": "prose", "text": "Second." }] },
+            { "session_id": "one", "number": 3, "items": [{ "kind": "prose", "text": "Third." }] }
+          ] }
+        ]
+      },
+      "quoted": [{ "half": "work", "session": "one", "turn": 3 }],
+      "always": [{ "half": "work", "session": "one", "turn": 3 }]
+    },
+    {
+      "name": "a last answer that is only a figure is shown and not quoted",
+      "conversation": {
+        "came_about": [],
+        "work": [
+          { "turns": [
+            { "session_id": "one", "number": 1, "opened_at": "2026-12-28T10:01:00Z", "items": [{ "kind": "prose", "text": "The list works." }] },
+            { "session_id": "one", "number": 2, "opened_at": "2026-12-28T10:02:00Z", "items": [{ "kind": "prose", "text": "```tugchart\n{}\n```" }] }
+          ] }
+        ]
+      },
+      "quoted": [],
+      "always": [{ "half": "work", "session": "one", "turn": 2 }]
+    }
+  ]
+}

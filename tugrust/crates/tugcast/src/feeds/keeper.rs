@@ -18,7 +18,9 @@
 //! go to `tugarc_core::keeper::apply`, which checks each against the records
 //! under their locks.
 
-use std::collections::BTreeSet;
+pub mod excerpt;
+
+use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,6 +38,7 @@ use tugarc_core::statement::{StatementRecord, statements};
 use tugarc_core::work_log::{WorkKind, WorkLine, WorkObject};
 use tugcore::instance::Paths;
 
+use self::excerpt::{FailedPicks, PickFor, due_picks, picks_after, picks_for};
 use super::keeper_agent::{Decision, KEEPER_VERBS, parse_decision};
 use super::operator::{
     MAX_RETRIEVAL_ROUNDS, MAX_VERBS_PER_ROUND, OperatorContext, VerbRequest, log_verb, parse_verbs,
@@ -56,6 +59,8 @@ pub struct KeeperPipeline {
     /// Told each job's raw answer and each verb's outcome, one line apiece,
     /// for an instrument that prints the rounds; the feed passes `None`.
     pub rounds: Option<Arc<RoundSink>>,
+    /// The asks for turns to show that failed, kept until this process ends.
+    pub failed_picks: Arc<FailedPicks>,
 }
 
 /// A request to keep a cycle: the note given with `tugtool cycle keep`, and
@@ -646,6 +651,33 @@ impl KeeperPipeline {
         Arc::new(move |session: &str| ledger.is_session_private(session).unwrap_or(true))
     }
 
+    /// Hold `subject`'s tend lock, waiting out a run of it in another
+    /// instance. One that holds it past the deadline fails this run; the
+    /// waiting thread then takes the lock when it frees and lets it go at
+    /// once.
+    async fn hold(
+        &self,
+        root: &Path,
+        subject: &Subject,
+    ) -> Result<tugarc_core::record_lock::Held, String> {
+        let stem = subject.file_stem();
+        let (paths, repo, subject) = (Arc::clone(&self.paths), root.to_path_buf(), subject.clone());
+        match tokio::time::timeout(
+            TEND_LOCK_DEADLINE,
+            tokio::task::spawn_blocking(move || hold_tend(&paths, &repo, &subject)),
+        )
+        .await
+        {
+            Ok(Ok(Ok(held))) => Ok(held),
+            Ok(Ok(Err(e))) => Err(format!("could not hold {stem}: {e}")),
+            Ok(Err(e)) => Err(format!("the tend lock task failed: {e}")),
+            Err(_) => Err(format!(
+                "{stem} was held by another run for more than {}s",
+                TEND_LOCK_DEADLINE.as_secs()
+            )),
+        }
+    }
+
     /// The verb context of one run: the Operator's, with the cycle's project
     /// as the one a verb means when it names no session, and no query
     /// expansion, which would spend a turn of another pool.
@@ -720,27 +752,12 @@ impl KeeperPipeline {
         rejected: &mut Vec<keeper::RejectedChange>,
     ) -> Tended {
         let stem = subject.file_stem();
-        let (paths, repo, held_subject) =
-            (Arc::clone(&self.paths), root.to_path_buf(), subject.clone());
-        // Held until this function returns, across every await below. A run
-        // in another instance that holds it past the deadline fails this
-        // one, and the request it carried stays open in the work log; the
-        // waiting thread takes the lock when it frees and lets it go at once.
-        let _tend = match tokio::time::timeout(
-            TEND_LOCK_DEADLINE,
-            tokio::task::spawn_blocking(move || hold_tend(&paths, &repo, &held_subject)),
-        )
-        .await
-        {
-            Ok(Ok(Ok(held))) => held,
-            Ok(Ok(Err(e))) => return Tended::Failed(format!("could not hold {stem}: {e}")),
-            Ok(Err(e)) => return Tended::Failed(format!("the tend lock task failed: {e}")),
-            Err(_) => {
-                return Tended::Failed(format!(
-                    "{stem} was held by another run for more than {}s",
-                    TEND_LOCK_DEADLINE.as_secs()
-                ));
-            }
+        // Held until this function returns, across every await below. The
+        // request a run that could not hold it carried stays open in the work
+        // log.
+        let _tend = match self.hold(root, subject).await {
+            Ok(held) => held,
+            Err(e) => return Tended::Failed(e),
         };
         let canon = self.canon();
         let private = self.private();
@@ -1060,15 +1077,16 @@ impl KeeperPipeline {
 }
 
 /// One work-log line the follower recorded as a new fact, of a kind that
-/// wakes the keeper, and the project whose log it is in.
+/// wakes the keeper or its choosing of turns
+/// ([`excerpt::wakes_picks`]), and the project whose log it is in.
 #[derive(Debug, Clone)]
 pub struct KeeperWake {
     pub root: PathBuf,
     pub line: WorkLine,
 }
 
-/// Whether a line of `kind` wakes the keeper: a stated list, a committed
-/// brief, a joined or discarded arc, or a request to keep.
+/// Whether a line of `kind` has the keeper tend its subjects: a stated list,
+/// a committed brief, a joined or discarded arc, or a request to keep.
 pub fn wakes_keeper(kind: WorkKind) -> bool {
     matches!(
         kind,
@@ -1156,10 +1174,27 @@ pub fn subjects_for(paths: &Paths, root: &Path, line: &WorkLine) -> Vec<(Subject
     out
 }
 
-/// The subjects waiting to be tended, oldest first, each once.
+/// What the worker does next.
+#[derive(Debug, PartialEq, Eq)]
+enum Work {
+    /// Tend a subject, with the request to keep it carries.
+    Tend(PathBuf, Subject, Option<Asked>),
+    /// Choose the turns shown for an entry or a sketch.
+    Pick(PathBuf, PickFor),
+}
+
+/// The subjects waiting to be tended and the entries and sketches waiting to
+/// be chosen for, each oldest first and each once. Tending goes first: it can
+/// change which turns a sketch names, which is what is chosen from. What was
+/// found due when a project opened goes last, behind everything a line in a
+/// work log asked for.
 #[derive(Debug, Default)]
 struct Pending {
     order: Vec<((PathBuf, Subject), Option<Asked>)>,
+    picks: VecDeque<(PathBuf, PickFor)>,
+    /// What an opened project's cycles were found to lack, each with when its
+    /// cycle last changed, the latest first whichever project it is in.
+    backfill: VecDeque<(String, PathBuf, PickFor)>,
 }
 
 impl Pending {
@@ -1175,8 +1210,38 @@ impl Pending {
         }
     }
 
-    fn take(&mut self) -> Option<((PathBuf, Subject), Option<Asked>)> {
-        (!self.order.is_empty()).then(|| self.order.remove(0))
+    /// Add an entry or a sketch, unless it is waiting already. One waiting
+    /// in the backfill moves up.
+    fn add_pick(&mut self, root: &Path, pick: PickFor) {
+        self.backfill.retain(|(_, r, p)| r != root || *p != pick);
+        if !self.picks.iter().any(|(r, p)| r == root && *p == pick) {
+            self.picks.push_back((root.to_path_buf(), pick));
+        }
+    }
+
+    /// Add an entry or a sketch found due, unless it is waiting already.
+    fn add_backfill(&mut self, root: &Path, updated: String, pick: PickFor) {
+        let picks = self.picks.iter().map(|(r, p)| (r, p));
+        let mut waiting = picks.chain(self.backfill.iter().map(|(_, r, p)| (r, p)));
+        if waiting.any(|(r, p)| r == root && *p == pick) {
+            return;
+        }
+        let at = self.backfill.partition_point(|(u, ..)| *u >= updated);
+        self.backfill
+            .insert(at, (updated, root.to_path_buf(), pick));
+    }
+
+    fn take(&mut self) -> Option<Work> {
+        if self.order.is_empty() {
+            let backfill = &mut self.backfill;
+            let (root, pick) = self
+                .picks
+                .pop_front()
+                .or_else(|| backfill.pop_front().map(|(_, root, pick)| (root, pick)))?;
+            return Some(Work::Pick(root, pick));
+        }
+        let ((root, subject), asked) = self.order.remove(0);
+        Some(Work::Tend(root, subject, asked))
     }
 }
 
@@ -1196,17 +1261,56 @@ pub struct KeeperQueue {
 }
 
 impl KeeperQueue {
-    /// Add the subjects `wake`'s line names. Reads the records, so it is
+    /// Add the subjects `wake`'s line names, and the entries and sketches it
+    /// may have left without a current pick. Reads the records, so it is
     /// called off the async runtime, as the follower's sweep is.
     pub fn wake(&self, paths: &Paths, wake: &KeeperWake) {
         let subjects = subjects_for(paths, &wake.root, &wake.line);
-        if subjects.is_empty() {
+        let picks = picks_for(paths, &wake.root, &wake.line);
+        if subjects.is_empty() && picks.is_empty() {
             return;
         }
         {
             let mut pending = self.pending.lock();
             for (subject, asked) in subjects {
                 pending.add((wake.root.clone(), subject), asked);
+            }
+        }
+        self.add_picks(&wake.root, picks);
+    }
+
+    /// Add what the open projects at `roots` hold with no current pick,
+    /// behind everything a wake asked for. Called when a project opens, and
+    /// off the async runtime, since it reads every cycle's records.
+    pub fn backfill(&self, paths: &Paths, roots: &[PathBuf]) {
+        for root in roots {
+            let due = due_picks(paths, root);
+            if due.is_empty() {
+                continue;
+            }
+            info!(root = %root.display(), due = due.len(), "cycle keeper: turns to choose for work already here");
+            {
+                let mut pending = self.pending.lock();
+                for (updated, pick) in due {
+                    pending.add_backfill(root, updated, pick);
+                }
+            }
+            self.ready.notify_one();
+        }
+    }
+
+    /// How many entries and sketches are waiting to be chosen for.
+    #[cfg(test)]
+    pub fn picks_waiting(&self) -> usize {
+        let pending = self.pending.lock();
+        pending.picks.len() + pending.backfill.len()
+    }
+
+    fn add_picks(&self, root: &Path, picks: Vec<PickFor>) {
+        {
+            let mut pending = self.pending.lock();
+            for pick in picks {
+                pending.add_pick(root, pick);
             }
         }
         self.ready.notify_one();
@@ -1220,7 +1324,7 @@ impl KeeperQueue {
         self.ready.notify_one();
     }
 
-    fn take(&self) -> Option<((PathBuf, Subject), Option<Asked>)> {
+    fn take(&self) -> Option<Work> {
         self.pending.lock().take()
     }
 
@@ -1237,14 +1341,15 @@ pub struct KeeperContext {
     pub cancel: CancellationToken,
 }
 
-/// The keeper's one worker: tend the oldest subject waiting, and repeat; with
-/// nothing waiting, wait for the next wake. A wake for a subject already
-/// waiting adds nothing, so a burst of wakes while one run is in flight is one
-/// run after it. A subject of a project this instance does not hold open is
-/// passed over. It never sleeps and holds no interval.
+/// The keeper's one worker: tend the oldest subject waiting, or with none
+/// waiting choose the turns of one entry or sketch, and repeat; with nothing
+/// waiting, wait for the next wake. A wake for what is already waiting adds
+/// nothing, so a burst of wakes while one run is in flight is one run after
+/// it. Work in a project this instance does not hold open is passed over. It
+/// never sleeps and holds no interval.
 pub async fn run_keeper(ctx: KeeperContext, queue: Arc<KeeperQueue>) {
     loop {
-        let Some(((root, subject), asked)) = queue.take() else {
+        let Some(work) = queue.take() else {
             if queue.is_closed() {
                 return;
             }
@@ -1254,17 +1359,39 @@ pub async fn run_keeper(ctx: KeeperContext, queue: Arc<KeeperQueue>) {
             }
             continue;
         };
+        let (Work::Tend(root, ..) | Work::Pick(root, _)) = &work;
         let roots = (ctx.open_roots)();
-        if !super::work_log::is_open(&ctx.pipeline.paths, &roots, &root) {
+        if !super::work_log::is_open(&ctx.pipeline.paths, &roots, root) {
             debug!(root = %root.display(), "cycle keeper: a wake for a project not open here");
             continue;
         }
         tokio::select! {
             _ = ctx.cancel.cancelled() => return,
-            tended = ctx.pipeline.tend(&root, &subject, asked.as_ref()) => {
-                debug!(subject = %subject.file_stem(), tended = ?tended, "cycle keeper tended");
-            }
+            _ = work_once(&ctx.pipeline, &queue, work) => {}
         }
+    }
+}
+
+/// Do one piece of work. A run that changed a cycle's records may have left
+/// something on it with no current pick, so what it holds joins the queue.
+async fn work_once(pipeline: &KeeperPipeline, queue: &KeeperQueue, work: Work) {
+    let (root, subject, asked) = match work {
+        Work::Tend(root, subject, asked) => (root, subject, asked),
+        Work::Pick(root, pick) => {
+            let picked = pipeline.pick(&root, &pick).await;
+            debug!(cycle = %pick.cycle, on = ?pick.on, picked = ?picked, "cycle keeper picked");
+            return;
+        }
+    };
+    let tended = pipeline.tend(&root, &subject, asked.as_ref()).await;
+    debug!(subject = %subject.file_stem(), tended = ?tended, "cycle keeper tended");
+    if !matches!(tended, Tended::Ran { applied: 1.., .. }) {
+        return;
+    }
+    let (paths, repo) = (Arc::clone(&pipeline.paths), root.clone());
+    match tokio::task::spawn_blocking(move || picks_after(&paths, &repo, &subject)).await {
+        Ok(picks) => queue.add_picks(&root, picks),
+        Err(e) => warn!(error = %e, "cycle keeper: could not read what a run left to choose for"),
     }
 }
 

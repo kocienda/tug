@@ -9,7 +9,9 @@ import { arcRecap, briefPurpose, opening, recapBrief, type RecapBlock, type Reca
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleReadEntry, CycleReadStub } from "@/components/tugways/cycle-surface/cycle-read";
 import type { ArcChangesetEntry, ArcRunState } from "@/lib/changeset-types";
-import type { ConversationItem, ConversationPart, ConversationTurn } from "@/lib/work-conversation";
+import type { ConversationItem, ConversationPart, ConversationTurn, WorkConversation } from "@/lib/work-conversation";
+
+import recapTurns from "./fixtures/recap-turns.json";
 
 function entry(n: number, state: CycleReadEntry["state"], more: Partial<CycleReadEntry> = {}): CycleReadEntry {
   return {
@@ -61,6 +63,22 @@ const part = (session: string, ...turns: ConversationTurn[]): ConversationPart =
 
 const BRIEF = "<!-- tug-brief: 0011aabb -->\n# A List\n\n**Purpose:** The list shows who is\nconnected.\n\n---\n\n## Purpose\n\nMore.";
 
+type Halves = Omit<WorkConversation, "pictures">;
+
+/** A conversation with every turn shown, its pictures listed as the server lists them. */
+const whole = (halves: Halves): WorkConversation => ({
+  ...halves,
+  pictures: (["came_about", "work"] as const).flatMap((half) =>
+    halves[half].flatMap(({ session, turns }) =>
+      turns.flatMap(({ session_id, number, record, opened_at, items }) =>
+        items.flatMap((item) =>
+          item.kind === "picture" ? [{ half, session_id, callsign: session?.callsign, number, record, opened_at, picture: item }] : [],
+        ),
+      ),
+    ),
+  ),
+});
+
 const recap = (one: CycleReadEntry, more: Partial<RecapSources> = {}, others: CycleReadEntry[] = []): RecapBlock[] =>
   arcRecap({ read: { entries: [one, ...others] }, entry: one, ...more });
 const block = <K extends RecapBlock["kind"]>(blocks: RecapBlock[], kind: K) =>
@@ -78,7 +96,7 @@ const WORK = [
 describe("arcRecap", () => {
   it("recaps a landed arc in order, each block with its source", () => {
     const next = entry(2, "ready", { waits: [1] });
-    expect(recap(entry(1, "joined"), { conversation: { came_about: CAME_ABOUT, work: WORK }, brief: BRIEF }, [next])).toEqual([
+    expect(recap(entry(1, "joined"), { conversation: whole({ came_about: CAME_ABOUT, work: WORK }), brief: BRIEF }, [next])).toEqual([
       {
         kind: "wanted",
         said: { quote: { text: "Show me who is connected.", cut: false }, from: from("talk", 2) },
@@ -97,7 +115,7 @@ describe("arcRecap", () => {
   });
 
   it("says a running arc's last words are only the last, and what waits on it", () => {
-    const blocks = recap(running({ stage: "implement" }), { conversation: { came_about: [], work: WORK } }, [
+    const blocks = recap(running({ stage: "implement" }), { conversation: whole({ came_about: [], work: WORK }) }, [
       entry(2, "waiting", { waits: [1], openWaits: [1] }),
       entry(3, "ready"),
     ]);
@@ -108,7 +126,7 @@ describe("arcRecap", () => {
 
   it("puts the question first when the arc is stopped on one, linked to the turn that asked", () => {
     const asked = running({ stage: "implement", stopped: "needs a decision", question: "One row or two?" });
-    const blocks = recap(asked, { conversation: { came_about: CAME_ABOUT, work: WORK } });
+    const blocks = recap(asked, { conversation: whole({ came_about: CAME_ABOUT, work: WORK }) });
     expect(blocks[0]).toEqual({ kind: "waiting", question: "One row or two?", from: from("work", 5) });
   });
 
@@ -124,9 +142,9 @@ describe("arcRecap", () => {
   });
 
   it("wants what the user said when the brief has no Purpose line, and the Purpose when nothing was said", () => {
-    const conversation = { came_about: CAME_ABOUT, work: [] };
+    const conversation = whole({ came_about: CAME_ABOUT, work: [] });
     expect(block(recap(entry(1, "ready"), { conversation, brief: "# A List\n\nText." }), "wanted")).not.toHaveProperty("purpose");
-    const none = { came_about: [{ turns: [], unreadable: "unrecorded" as const }], work: [] };
+    const none = whole({ came_about: [{ turns: [], unreadable: "unrecorded" as const }], work: [] });
     const wanted = block(recap(entry(1, "ready", { briefPath: undefined }), { conversation: none, brief: BRIEF }), "wanted");
     expect(wanted).toEqual({
       kind: "wanted",
@@ -136,13 +154,13 @@ describe("arcRecap", () => {
 
   it("is empty when no record has anything to quote", () => {
     expect(recap(entry(1, "ready"))).toEqual([]);
-    expect(recap(entry(1, "joined"), { conversation: { came_about: [], work: [] }, brief: "" })).toEqual([]);
+    expect(recap(entry(1, "joined"), { conversation: whole({ came_about: [], work: [] }), brief: "" })).toEqual([]);
   });
 
   it("quotes the first words that are the user's own, past a command that carries none", () => {
     const wanted = (...texts: string[]) => {
       const came_about = [part("talk", ...texts.map((text, i) => turn("talk", i + 1, [said(text)])))];
-      return block(recap(entry(1, "ready"), { conversation: { came_about, work: [] } }), "wanted")?.said?.quote.text;
+      return block(recap(entry(1, "ready"), { conversation: whole({ came_about, work: [] }) }), "wanted")?.said?.quote.text;
     };
     expect(wanted("/compact", "/arc list @briefs/list.md", "Show the list.")).toBe("Show the list.");
     expect(wanted("/arc show me who is connected")).toBe("/arc show me who is connected");
@@ -152,14 +170,14 @@ describe("arcRecap", () => {
   it("quotes kept words when their session is gone, and nothing of a private one", () => {
     const kept = [{ turn: 4, words: "Kept words." }];
     const wanted = (unreadable: "missing" | "private") =>
-      block(recap(entry(1, "ready"), { conversation: { came_about: [{ turns: [], unreadable, kept }], work: [] } }), "wanted");
+      block(recap(entry(1, "ready"), { conversation: whole({ came_about: [{ turns: [], unreadable, kept }], work: [] }) }), "wanted");
     expect(wanted("missing")).toEqual({ kind: "wanted", said: { quote: { text: "Kept words.", cut: false } } });
     expect(wanted("private")).toBeUndefined();
   });
 
   it("takes the newest message when two lines worked side by side", () => {
     const work = [part("a", turn("a", 9, [prose("Later.")])), part("b", turn("b", 4, [prose("Earlier.")]))];
-    expect(block(recap(entry(1, "joined"), { conversation: { came_about: [], work } }), "last")?.quote.text).toBe("Later.");
+    expect(block(recap(entry(1, "joined"), { conversation: whole({ came_about: [], work }) }), "last")?.quote.text).toBe("Later.");
   });
 });
 
@@ -222,4 +240,20 @@ describe("briefPurpose", () => {
     expect(briefPurpose("```\n**Purpose:** no\n```\n\n**Purpose:** Yes,\nall of it.\n\nNo more.")).toBe("Yes,\nall of it.");
     expect(briefPurpose("## Purpose\n\nText.")).toBeNull();
   });
+});
+
+// The server shows these turns whoever chooses the excerpt, so that a recap's
+// link always lands; its test of that rule reads the same file.
+describe("the turns a recap quotes", () => {
+  for (const { name, conversation, quoted } of recapTurns.cases) {
+    it(name, () => {
+      const blocks = recap(entry(1, "joined"), { conversation: whole(conversation as Halves) });
+      const address = (half: string, at: { session: string; turn?: number } | undefined) =>
+        at !== undefined ? [{ half, session: at.session, turn: at.turn }] : [];
+      expect([
+        ...address("came_about", block(blocks, "wanted")?.said?.from),
+        ...address("work", block(blocks, "last")?.from),
+      ]).toEqual(quoted as { half: string; session: string; turn: number }[]);
+    });
+  }
 });

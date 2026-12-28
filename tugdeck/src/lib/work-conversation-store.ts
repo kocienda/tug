@@ -30,7 +30,15 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import { conversationWatch } from "@/lib/conversation-watch-client";
 import { readFileFromDisk } from "@/lib/file-io";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { conversationUrl, mergeConversation, readWorkConversation, type ConversationSubject, type WorkConversation } from "@/lib/work-conversation";
+import {
+  conversationUrl,
+  mergeConversation,
+  readLeftOut,
+  readWorkConversation,
+  type ConversationSubject,
+  type LeftOut,
+  type WorkConversation,
+} from "@/lib/work-conversation";
 
 export type HeldRead<T> =
   /** `again`: it was read once and failed, so what stood for that failure is what is being replaced. */
@@ -137,6 +145,14 @@ export const workConversations = new HeldReads<WorkConversation>(async (url, sig
   if (conversation === null) throw new Error(`no conversation at ${url}: ${answer.status}`);
   return conversation;
 }, mergeConversation);
+
+/** What each opened mark stands for, keyed by the address that answers. */
+export const leftOuts = new HeldReads<LeftOut>(async (url, signal) => {
+  const answer = await fetch(url, { signal });
+  const leftOut = answer.ok ? readLeftOut(await answer.json()) : null;
+  if (leftOut === null) throw new Error(`nothing left out at ${url}: ${answer.status}`);
+  return leftOut;
+});
 
 /** Keyed by the file's path. */
 export const briefTexts = new HeldReads<string>(async (path) => {

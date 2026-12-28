@@ -79,6 +79,10 @@ pub struct ConversationTurn {
     /// turn that was running at an instant from one that had already ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_at: Option<String>,
+    /// The model that answered, by the id the history gives it: the last of
+    /// them, should the turn have had more than one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Never empty.
     pub items: Vec<ConversationItem>,
 }
@@ -343,6 +347,7 @@ impl Reader {
                 .and_then(Value::as_str)
                 .map(str::to_owned),
             last_at: None,
+            model: None,
             items: Vec::new(),
         });
         self.ended = false;
@@ -424,8 +429,12 @@ impl Reader {
         // Claude Code's own text standing where a reply would: a usage limit,
         // or "No response requested." The model said none of it.
         let model = record.get("message").and_then(|m| m.get("model"));
-        if model.and_then(Value::as_str) == Some("<synthetic>") {
+        let model = model.and_then(Value::as_str);
+        if model == Some("<synthetic>") {
             return;
+        }
+        if let (Some(turn), Some(model)) = (self.turns.last_mut(), model) {
+            turn.model = Some(model.to_owned());
         }
         for block in blocks(record).into_iter().flatten() {
             match kind(block) {

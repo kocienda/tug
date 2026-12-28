@@ -3734,7 +3734,7 @@ export const SessionTranscriptHost = forwardRef<
     // carrying restore progress (modal) over the region until reveal.
     <div
       ref={rootRef}
-      className="session-card-transcript"
+      className="session-card-transcript session-transcript-type"
       data-slot="session-card-transcript"
       data-testid="session-card-transcript"
       data-replaying={(isReplaying && !loadingPrevious) || undefined}
@@ -3951,7 +3951,7 @@ export function SessionShareTranscript({
   }
   return (
     <ReportContext.Provider value={codeSessionStore.reports}>
-      <div className="session-card-transcript session-share-transcript" data-slot="session-share-transcript">
+      <div className="session-card-transcript session-transcript-type session-share-transcript" data-slot="session-share-transcript">
         {rows}
       </div>
     </ReportContext.Provider>

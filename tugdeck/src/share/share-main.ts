@@ -58,6 +58,7 @@
 
 import "../css-imports";
 import "../../styles/tugx-md.css";
+import "../components/tugways/cards/session-transcript-type.css";
 import "../components/tugways/cards/session-card.css";
 import "./share-page.css";
 

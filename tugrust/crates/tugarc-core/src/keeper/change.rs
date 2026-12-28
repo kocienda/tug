@@ -15,6 +15,7 @@ use crate::cycle::{
     next_number, one_sentence, propose_held, queue_arc, remove_entry, save, wait_loop,
 };
 use crate::error::ArcError;
+use crate::excerpt::{PickSubject, carry_picks};
 use crate::log::validate_arc_name;
 use crate::record_lock::Held;
 use crate::sketch::{SketchSource, Words, brief_sourced, record_grounded, shape_problems};
@@ -326,6 +327,12 @@ pub fn apply(
             log_lineage(paths, repo, &record, letter, kind, &By::none());
         }
         for (other, mut source) in emptied {
+            // Read before it is emptied, for which entry and sketches moved.
+            if let Ok(was) = load(paths, repo, &other) {
+                if let Err(e) = carry_picks(paths, repo, &other, &id, &moved_onto(&record, &was)) {
+                    eprintln!("could not carry the turns kept on cycle {other}: {e}");
+                }
+            }
             if let Err(e) = save(&mut source) {
                 eprintln!("could not take the adopted entry off cycle {other}: {e}");
             }
@@ -344,6 +351,27 @@ pub fn apply(
     }
     drop(locks);
     out
+}
+
+/// What of `was`, a cycle whose one entry `record` adopted, turns are kept
+/// for, each with what it is on `record`.
+fn moved_onto(record: &CycleRecord, was: &CycleRecord) -> Vec<(PickSubject, PickSubject)> {
+    let adopted = |e: &&CycleEntry| e.adopted_from.as_ref() == Some(&was.id);
+    let entry = was
+        .entries
+        .first()
+        .zip(record.entries.iter().rfind(adopted));
+    let entry = entry.map(|(old, new)| {
+        (
+            PickSubject::Entry { n: old.n },
+            PickSubject::Entry { n: new.n },
+        )
+    });
+    let sketches = was.sketches.iter().map(|s| {
+        let on = PickSubject::Sketch { id: s.id.clone() };
+        (on.clone(), on)
+    });
+    entry.into_iter().chain(sketches).collect()
 }
 
 /// A sketch version a `ground-sketch` writes once its cycle is saved.

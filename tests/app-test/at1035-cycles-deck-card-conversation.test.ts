@@ -4,15 +4,19 @@
  *
  *   1. The recap quotes what the user asked for, the brief's Purpose, the last
  *      thing said on the arc, its picture, and what waits on it.
- *   2. Under it stand the conversation that launched the arc and the one that
- *      worked it, whole and in order: a stage's prompt is a heading, a run of
- *      tool calls a count, and an offered command can be copied and not run.
+ *   2. Under it stands an excerpt of the conversation that launched the arc
+ *      and the one that worked it. A shown turn is the user's words and the
+ *      answer, whole, in the type a Session card shows them in; a stage's
+ *      prompt is its act alone, and an offered command can be copied and not
+ *      run. What was left out inside a turn is a count, and a press shows it.
  *   3. A quotation's source scrolls the card to the words in their place, and
  *      the card is the only scroller. The text selects.
  *   4. A picture is read when it is shown, and a press opens it at full size.
  *   5. The opening is taller than the card, and Discard still asks in view.
  *   6. A turn that ends while the arc is open is added to the conversation and
- *      the recap, and what is being read does not move.
+ *      the recap, and what is being read does not move. The next one takes the
+ *      place of the last, with a gap where that was, and a press shows it.
+ *      An answer taller than most of the card is folded until it is pressed.
  *   7. The sketch the arc came from opens to its own text, and under it the
  *      conversation it came from and nothing of the work.
  *
@@ -67,6 +71,7 @@ const ASKED = "Show me who is connected, the moment they connect.";
 const PURPOSE = "The list shows every live connection.";
 const LAST = "The list is live. It empties when the server stops.";
 const LATER = "The list now says when it was last read.";
+const LONG_END = "And that is the whole of it.";
 
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
@@ -74,8 +79,8 @@ let fixtureDir = "";
 const run = (args: string[], stdin?: string): string =>
   tugtool(args, { cwd: scratch?.repo ?? "", binaryRoot: scratch?.cli.binaryRoot, env: scratch?.cli.env, stdin }).trim();
 
-/** The session's history: a turn that asks, a minute before the arc began, and the arc's own turn after it. The answer adds one more. */
-function seedHistory(dir: string, repo: string, worktree: string, began: number): () => void {
+/** The session's history: a turn that asks, a minute before the arc began, and the arc's own turn after it. What is returned adds one more each time, the second with a long answer. */
+function seedHistory(dir: string, repo: string, worktree: string, began: number): (() => void)[] {
   const paragraphs = Array.from({ length: 24 }, (_, i) => `Paragraph ${i + 1} of what was found on the way.`).join("\n\n");
   const talk = historyOf(SID, repo);
   const path = writeHistory(dir, SID, [
@@ -88,17 +93,17 @@ function seedHistory(dir: string, repo: string, worktree: string, began: number)
     talk.returned(began + 5000, result("toolu_2", [picture()])),
     talk.answered(began + 6000, text(`${LAST}\n\n\`\`\`tugrun\nnpm test\n\`\`\``)),
   ]);
-  return () => {
+  const adds = (asked: string, answer: string) => (): void => {
     const now = Date.now();
-    const more = [
-      talk.sent(now, text("Say when it was read.")),
-      talk.answered(now + 10, text([LATER, "It is one line.", "It is quiet.", "It is on every list."].join("\n\n"))),
-    ];
-    appendFileSync(path, historyLines(more));
+    appendFileSync(path, historyLines([talk.sent(now, text(asked)), talk.answered(now + 10, text(answer))]));
   };
+  return [
+    adds("Say when it was read.", [LATER, "It is one line.", "It is quiet.", "It is on every list."].join("\n\n")),
+    adds("Tell me all of it.", `${paragraphs}\n\n${paragraphs}\n\n${LONG_END}`),
+  ];
 }
 
-let addTurn = (): void => {};
+let addTurn: (() => void)[] = [];
 
 beforeAll(() => {
   if (!SHOULD_RUN) return;
@@ -163,7 +168,7 @@ const READ = `(() => {
       title: half.getAttribute("aria-label"),
       rows: all('.tug-transcript-entry', half).map((el) => [el.dataset.participant, text(el)]),
     })),
-    tools: all('[data-slot="work-conversation-tools"]').map(text),
+    marks: all('[data-slot="work-conversation-mark"]').map(text),
     links: all('[data-slot="work-conversation-turn-link"]').map(text),
     play: all('.tugx-md-run-play').map((el) => getComputedStyle(el).display),
     pictures: all('[data-slot="work-conversation-picture"]').length,
@@ -176,7 +181,7 @@ const READ = `(() => {
 interface Read {
   blocks: Record<string, string>;
   halves: { title: string; rows: [string, string][] }[];
-  tools: string[];
+  marks: string[];
   links: string[];
   play: string[];
   pictures: number;
@@ -216,13 +221,18 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
           if (was === undefined || was.at !== at) window.__at1035 = { at, since: performance.now() };
           return was !== undefined && was.at === at && performance.now() - was.since > 250;
         })()`;
+        // Whatever stood before the last press is no reading of what came of it.
+        const settle = async (): Promise<void> => {
+          await card.evalJS<boolean>(`(() => { delete window.__at1035; return true; })()`);
+          await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        };
         const seal = `[data-slot="cycles-card"] button[data-key="sA"]`;
         await card.waitForCondition<boolean>(`document.querySelector('${seal}') !== null`, { timeoutMs: 15_000 });
         await card.nativeClickAtElement(seal);
         await card.waitForCondition<boolean>(`document.querySelector('${DETAIL} [data-slot="work-conversation-half"]') !== null`, {
           timeoutMs: 10_000,
         });
-        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await settle();
         const sketch = await card.evalJS<{ text: string; halves: string[]; rows: string[]; under: boolean }>(`(() => {
           const d = document.querySelector('${DETAIL}');
           const halves = Array.from(d.querySelectorAll('[data-slot="work-conversation-half"]'));
@@ -249,7 +259,7 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         await card.waitForCondition<boolean>(`document.querySelectorAll('${DETAIL} [data-slot="work-conversation-half"]').length === 2`, {
           timeoutMs: 10_000,
         });
-        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await settle();
         await keep("at1035-opened");
         const read = await card.evalJS<Read>(READ);
         note("at1035 read", JSON.stringify(read));
@@ -271,16 +281,61 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         expect(came!.rows[1]![1]).toContain("I can do that with one socket.");
         expect(work!.title).toBe("The work");
         expect(work!.rows.map(([who]) => who)).toEqual(["wheel", "assistant"]);
-        expect(work!.rows[0]![1]).toContain("Implement Step 1");
+        expect(work!.rows[0]![1]).toContain("Wheel");
+        expect(work!.rows[0]![1]).toMatch(/implement step 1/i);
         expect(work!.rows[0]![1], "the prompt Tug wrote is not shown").not.toContain("worktree");
-        expect(work!.rows[1]![1]).toContain("Paragraph 24");
+        expect(work!.rows[1]![1], "named as the Session card names it").toContain("Opus 4.8");
+        expect(work!.rows[1]![1], "said before the last call").not.toContain("Paragraph 24");
         expect(work!.rows[1]![1]).toContain(LAST);
-        expect(read.tools).toEqual(["2 tool calls"]);
+        expect(read.marks).toEqual(["… 1 passage, 2 tool calls"]);
         expect(read.links).toEqual(["#u1", "#a1", "#u2", "#a2"]);
         expect(read.play, "an offer has no Play").toEqual(["none"]);
         expect(read.pictures, "in the recap and in its place").toBe(2);
         expect(read.scrollers, "the card is the one scroller").toEqual([]);
         expect(read.wide).toBeLessThanOrEqual(0);
+
+        // The same turn on the Session card, set the same way.
+        const SET = (turn: string, body: string): string => `(() => {
+          const rows = Array.from(document.querySelectorAll('.tug-transcript-entry[data-participant="assistant"]'));
+          const row = rows.find((el) => el.textContent.includes(${JSON.stringify(turn)}));
+          const of = (sel) => {
+            const el = row.querySelector(sel);
+            const s = getComputedStyle(el);
+            return [sel, s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.color, s.marginTop].join(" | ");
+          };
+          const icon = row.querySelector(".tug-transcript-entry__icon > svg").getBoundingClientRect();
+          const p = Array.from(row.querySelectorAll("${body} p")).find((el) => el.textContent.includes(${JSON.stringify(turn)}));
+          const left = (el) => Math.round(el.getBoundingClientRect().left - row.getBoundingClientRect().left);
+          return {
+            density: row.dataset.density ?? null,
+            set: [of(".tug-transcript-entry__identifier"), of(".tug-transcript-entry__timestamp"), of(".tug-transcript-entry__body"), of("${body} p")],
+            icon: Math.round(icon.width * 10),
+            column: left(p),
+          };
+        })()`;
+        const words = ".tugx-md-block";
+        const there = await app.body("A").evalJS<unknown>(SET(LAST, words));
+        const here = await card.evalJS<unknown>(SET(LAST, words));
+        note("at1035 set", JSON.stringify({ there, here }));
+        copyFileSync((await app.body("A").screenshot()).path, join(tmpdir(), "at1035-session.png"));
+        expect(here).toEqual(there);
+
+        // What was left out of the turn is shown where it was, and put away again.
+        const mark = `${DETAIL} [data-slot="work-conversation-mark"]`;
+        await card.evalJS<boolean>(`(() => { document.querySelector('${mark}').scrollIntoView({ block: "center" }); return true; })()`);
+        await card.nativeClickAtElement(mark);
+        await card.waitForCondition<boolean>(`document.querySelector('${DETAIL}').innerText.includes("Paragraph 24 of what was found on the way.")`, {
+          timeoutMs: 5000,
+        });
+        await settle();
+        await keep("at1035-mark");
+        expect(await card.evalJS<string[]>(`Array.from(document.querySelectorAll('${DETAIL} [data-slot="work-conversation-tools"]')).map((el) => el.innerText)`)).toEqual([
+          "2 tool calls",
+        ]);
+        await card.nativeClickAtElement(mark);
+        await card.waitForCondition<boolean>(`!document.querySelector('${DETAIL}').innerText.includes("Paragraph 24")`, { timeoutMs: 5000 });
+        await card.evalJS<boolean>(`(() => { document.querySelector('[data-slot="cycles-card-scroll"]').scrollTop = 0; return true; })()`);
+        await settle();
 
         // Discard asks where it can be seen.
         const CONFIRM = '[data-slot="tug-confirm-popover"]';
@@ -302,7 +357,7 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
 
         // The last words' source goes to them.
         await card.nativeClickAtElement(`${DETAIL} [data-block="last"] [data-slot="arc-recap-in-place"]`);
-        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await settle();
         const shown = await card.evalJS<{ top: number; bottom: number; port: [number, number]; selected: string }>(`(() => {
           const passages = document.querySelectorAll('[data-who="model"][data-turn="${SID}:2"] [data-passage]');
           const last = passages[passages.length - 1];
@@ -328,11 +383,11 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         })()`;
         const scrolled = `document.querySelector('[data-slot="cycles-card-scroll"]').scrollTop`;
         const before = { top: await card.evalJS<number>(reading), scrolled: await card.evalJS<number>(scrolled) };
-        addTurn();
+        addTurn[0]!();
         await card.waitForCondition<boolean>(`document.querySelector('${DETAIL} [data-who="model"][data-turn="${SID}:3"]') !== null`, {
           timeoutMs: 10_000,
         });
-        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await settle();
         const after = { top: await card.evalJS<number>(reading), scrolled: await card.evalJS<number>(scrolled) };
         note("at1035 a turn arrived", JSON.stringify({ before, after }));
         const latest = await card.evalJS<string>(`document.querySelector('${DETAIL} [data-block="last"]').innerText`);
@@ -340,10 +395,55 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         expect(after.scrolled, "the recap above grew").toBeGreaterThan(before.scrolled);
         expect(Math.abs(after.top - before.top), "what is being read did not move").toBeLessThanOrEqual(1);
 
+        // The next takes the last one's place, and the gap where that was shows it.
+        addTurn[1]!();
+        const LONG = `${DETAIL} [data-who="model"][data-turn="${SID}:4"]`;
+        const gap = `${DETAIL} [data-slot="work-conversation-gap"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${LONG}') !== null`, { timeoutMs: 10_000 });
+        await settle();
+        const third = `document.querySelector('${DETAIL} [data-who="model"][data-turn="${SID}:3"]')`;
+        expect(await card.evalJS<[string, boolean]>(`[document.querySelector('${gap}').innerText.trim(), ${third} === null]`)).toEqual(["… 1 turn", true]);
+        await card.evalJS<boolean>(`(() => { document.querySelector('${gap}').scrollIntoView({ block: "center" }); return true; })()`);
+        await card.nativeClickAtElement(gap);
+        await card.waitForCondition<boolean>(`${third}?.innerText.includes(${JSON.stringify(LATER)}) === true`, { timeoutMs: 5000 });
+        await settle();
+        await keep("at1035-gap");
+
+        // A long answer stands folded, and a press shows the rest of it in the one scroller.
+        const fold = `(() => {
+          const words = document.querySelector('${LONG} [data-passage]');
+          const rest = document.querySelector('${LONG} [data-slot="work-conversation-rest"]');
+          const d = document.querySelector('${DETAIL}');
+          return {
+            height: Math.round(words.getBoundingClientRect().height),
+            whole: Math.round(words.firstElementChild.getBoundingClientRect().height),
+            press: rest.innerText.trim(),
+            scrollers: Array.from(d.querySelectorAll("*")).filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).length,
+          };
+        })()`;
+        interface Fold {
+          height: number;
+          whole: number;
+          press: string;
+          scrollers: number;
+        }
+        const folded = await card.evalJS<Fold>(fold);
+        const REST = `${LONG} [data-slot="work-conversation-rest"]`;
+        await card.evalJS<boolean>(`(() => { document.querySelector('${REST}').scrollIntoView({ block: "center" }); return true; })()`);
+        await settle();
+        await keep("at1035-folded");
+        await card.nativeClickAtElement(REST);
+        await settle();
+        const whole = await card.evalJS<Fold>(fold);
+        note("at1035 fold", JSON.stringify({ folded, whole }));
+        expect(folded).toMatchObject({ height: 480, press: "Show the rest", scrollers: 0 });
+        expect(folded.whole).toBeGreaterThan(480);
+        expect(whole).toMatchObject({ height: folded.whole, press: "Show less", scrollers: 0 });
+
         // A picture in its place opens at full size.
         const placed = `${DETAIL} .tug-transcript-entry [data-slot="work-conversation-picture"]`;
         await card.evalJS<boolean>(`(() => { document.querySelector('${placed}').scrollIntoView({ block: "center" }); return true; })()`);
-        await card.waitForCondition<boolean>(settled, { timeoutMs: 5000 });
+        await settle();
         await card.nativeClickAtElement(placed);
         const overlay = app.body("deck-overlay");
         await overlay.waitForCondition<boolean>(
