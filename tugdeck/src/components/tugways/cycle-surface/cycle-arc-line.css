@@ -446,6 +446,12 @@
   min-width: 0;
 }
 
+.cycle-arc-named > .cycle-arc-named-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-2xs);
+}
+
 /* ---- The shade: the line is the arc's lane, its lockup and its track -------
 
    Its number is the arc's lane in a disc the size of the cycle's emblem disc

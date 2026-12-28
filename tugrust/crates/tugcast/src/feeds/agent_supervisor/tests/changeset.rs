@@ -1963,6 +1963,7 @@ fn draft_session_snapshot(
             document_arcs: vec![],
             cycles: vec![],
             closed_cycles: vec![],
+            landed_arcs: vec![],
             closed_more: 0,
             spikes: vec![],
             checklists: vec![],

@@ -21,6 +21,8 @@ import { CYCLE_BRIEFING, cycleEntryElsewhere, cycleProjectName, cycleReadyWords 
 import type {
   CycleRead,
   CycleReadEntry,
+  CycleStartedFrom,
+  CycleWorkedBy,
   CycleReadKeeper,
   CycleReadShelf,
   CycleReadSketch,
@@ -562,21 +564,27 @@ export function cycleArcStandsWords(
 /**
  * The atoms at the leading edge of an opened arc's foot: the arc that carries
  * the entry, the session running it, and its brief. The brief is a file to
- * open while it is on disk, and a name when it is not.
+ * open while it is on disk, and a name when it is not. A landed arc has no
+ * session running it: `workedBy` names the ones that did the work, and
+ * `startedFrom` the one that queued it.
  */
 export interface CycleArcFootAtoms {
   arc?: string;
   session?: string;
+  workedBy?: readonly CycleWorkedBy[];
+  startedFrom?: CycleStartedFrom;
   brief: { path: string } | { name: string };
 }
 
 export function cycleArcFootAtoms(
-  entry: Pick<CycleReadEntry, "state" | "arc" | "session" | "brief" | "briefPath">,
+  entry: Pick<CycleReadEntry, "state" | "arc" | "session" | "workedBy" | "startedFrom" | "brief" | "briefPath">,
 ): CycleArcFootAtoms {
   const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
   return {
     ...(carried ? { arc: entry.arc } : {}),
     ...(entry.state === "running" && entry.session !== undefined ? { session: entry.session } : {}),
+    ...(entry.state === "joined" && entry.workedBy !== undefined ? { workedBy: entry.workedBy } : {}),
+    ...(entry.startedFrom !== undefined ? { startedFrom: entry.startedFrom } : {}),
     brief: entry.briefPath !== undefined ? { path: entry.briefPath } : { name: entry.brief },
   };
 }

@@ -19,8 +19,8 @@ use tugcore::instance::Paths;
 use tugarc_core::work_state::WorkRecord;
 use tugcast_core::types::{
     ArcStep, ChangesetDraft, ChangesetEntry, ChangesetFile, ChangesetSnapshot, ChecklistWire,
-    CycleWire, DocumentArcEntry, OrphanReason, OrphanedFile, SharedOwner, SpikeWire,
-    UnattributedFile,
+    CycleWire, CycleWorkedByWire, DocumentArcEntry, LandedArcWire, OrphanReason, OrphanedFile,
+    SharedOwner, SpikeWire, UnattributedFile,
 };
 use tugchanges_core::{OwnerPlace, owner_place};
 
@@ -2147,6 +2147,8 @@ pub(crate) struct CycleLists {
     pub closed: Vec<CycleWire>,
     /// How many closed cycles the cap left out of `closed`.
     pub closed_more: u32,
+    /// The newest arc each open line landed here, one per line.
+    pub landed: Vec<LandedArcWire>,
     /// The checkout's own open spikes and checklists, on no cycle.
     pub spikes: Vec<SpikeWire>,
     pub checklists: Vec<ChecklistWire>,
@@ -2195,6 +2197,9 @@ pub(crate) async fn cycle_entries(
         .and_then(|l| l.open_line_emblems().ok())
         .unwrap_or_default();
     let book = ledger.map(|l| l.cycle_emblems());
+    let open_lines = ledger
+        .and_then(|l| l.open_public_lines().ok())
+        .unwrap_or_default();
     let mut lists = tokio::task::spawn_blocking(move || {
         let paths = Paths::from_env();
         let mut lists = cycle_lists_in(&paths, &root, &bound_by_arc, &callsign_by_arc);
@@ -2207,11 +2212,14 @@ pub(crate) async fn cycle_entries(
                 &mut book.lock(),
             );
         }
+        lists.landed = landed_arcs_in(&paths, &root, &open_lines);
         lists
     })
     .await
     .unwrap_or_default();
     mark_briefing(ledger, &mut lists.open);
+    name_public_sessions(ledger, &mut lists.open);
+    name_public_sessions(ledger, &mut lists.closed);
     lists
 }
 
@@ -2235,6 +2243,89 @@ fn mark_briefing(ledger: Option<&crate::session_ledger::SessionLedger>, cycles: 
         stub.taken_callsign = ledger.get(&live).ok().flatten().and_then(|row| row.tag);
         stub.taken_by = Some(live);
     }
+}
+
+/// Leave on each entry only the sessions it may name: those that worked a
+/// landed arc, one per line of work, and the one that queued it.
+///
+/// A session's privacy is asked now, not when the record was written, so one
+/// made private since is named no more. One this ledger holds no row for is
+/// left out too: its privacy is unknown, and unknown counts as private, which
+/// is the work log's rule. With no ledger nothing is known, so nothing is
+/// named.
+fn name_public_sessions(
+    ledger: Option<&crate::session_ledger::SessionLedger>,
+    cycles: &mut [CycleWire],
+) {
+    // One session states a whole run and works many arcs of it, so each is
+    // asked of the ledger once.
+    let mut asked: HashMap<String, Option<crate::session_ledger::PublicLine>> = HashMap::new();
+    let mut line_of = |session: &str| {
+        asked
+            .entry(session.to_owned())
+            .or_insert_with(|| ledger.and_then(|l| l.public_line_of(session)))
+            .clone()
+    };
+    for entry in cycles.iter_mut().flat_map(|c| c.entries.iter_mut()) {
+        let mut worked: Vec<(String, CycleWorkedByWire)> = Vec::new();
+        for stage in std::mem::take(&mut entry.worked_by) {
+            let Some(line) = line_of(&stage.session_id) else {
+                continue;
+            };
+            match worked.iter_mut().find(|(id, _)| *id == line.line_id) {
+                // A later stage of a line already named: the line is listed
+                // once, by where it got to.
+                Some((_, by)) => by.session_id = stage.session_id,
+                None => worked.push((
+                    line.line_id,
+                    CycleWorkedByWire {
+                        callsign: line.tag,
+                        ..stage
+                    },
+                )),
+            }
+        }
+        entry.worked_by = worked.into_iter().map(|(_, by)| by).collect();
+        entry.stated_by = entry
+            .stated_by
+            .take()
+            .filter(|by| line_of(&by.session).is_some());
+    }
+}
+
+/// The newest arc each of `open_lines` landed in this checkout, by the arc
+/// log: what a session's title goes on saying once its arc has joined.
+/// `open_lines` maps the ids of the open public lines' segments to their
+/// lines, so a line that is private or that no card is on is never here.
+fn landed_arcs_in(
+    paths: &Paths,
+    root: &Path,
+    open_lines: &HashMap<String, String>,
+) -> Vec<LandedArcWire> {
+    if open_lines.is_empty() {
+        return Vec::new();
+    }
+    let log = std::fs::read_to_string(tugtool_core::paths::arc_log_path_at(paths, root))
+        .unwrap_or_default();
+    let mut landed: Vec<LandedArcWire> = Vec::new();
+    for arc in tugarc_core::cycle::landed_arcs(&log, |s| open_lines.contains_key(s)) {
+        for session in arc.sessions.iter().rev() {
+            let Some(line) = open_lines.get(session) else {
+                continue;
+            };
+            // Newest landing first, so a line already here has its answer.
+            if landed.iter().any(|l| l.line_id == *line) {
+                continue;
+            }
+            landed.push(LandedArcWire {
+                name: arc.name.clone(),
+                line_id: line.clone(),
+                session_id: session.clone(),
+                landed_at: arc.landed_at.clone(),
+            });
+        }
+    }
+    landed
 }
 
 /// Give each of `root`'s open cycles that has no emblem its emblem ([B11]),
@@ -2374,6 +2465,7 @@ fn cycle_lists_in(
             .map(wire)
             .collect(),
         closed_more,
+        landed: Vec::new(),
         spikes,
         checklists,
     }
@@ -2397,10 +2489,12 @@ fn newest_closed_first(
 /// `offset` in the frame's order, newest closed first, and how many follow
 /// the page. It is the read behind the card's "Show more", so a project with
 /// hundreds of closed cycles never sends them all in every frame. A closed
-/// cycle names no live session, so the page carries none.
+/// cycle names no live session, only those that worked it, by the rule the
+/// frame names them by ([`name_public_sessions`]).
 pub(crate) fn closed_cycles_page(
     paths: &Paths,
     root: &Path,
+    ledger: Option<&crate::session_ledger::SessionLedger>,
     offset: usize,
     limit: usize,
 ) -> (Vec<CycleWire>, u32) {
@@ -2419,12 +2513,13 @@ pub(crate) fn closed_cycles_page(
     let total = closed.len();
     let none = HashMap::new();
     let stores = RecordStores::list(paths);
-    let page: Vec<CycleWire> = closed
+    let mut page: Vec<CycleWire> = closed
         .into_iter()
         .skip(offset)
         .take(limit)
         .map(|view| cycle_wire(paths, root, &stores, view, &none, &none))
         .collect();
+    name_public_sessions(ledger, &mut page);
     let after = total.saturating_sub(offset.saturating_add(page.len())) as u32;
     (page, after)
 }
@@ -2533,7 +2628,9 @@ fn checklist_wire(list: tugarc_core::checklist::ChecklistRecord) -> ChecklistWir
 /// session and its callsign — is filled only for an entry whose arc is
 /// running, which is to say whose linked generation is the arc's open one; an
 /// entry whose arc joined names no live card, and carries no stages, since its
-/// generation is no longer the one the arc record holds.
+/// generation is no longer the one the arc record holds. What it carries is
+/// `worked_by`, here one per stage and unfiltered: a caller that sends the
+/// wire passes it through [`name_public_sessions`] first.
 ///
 /// A sketch carries its words, read from the sketch store's newest version
 /// here because the deck has no filesystem ([D138]) and composes nothing; a
@@ -2564,6 +2661,19 @@ fn cycle_wire(
         .entries
         .into_iter()
         .map(|entry| {
+            // The arc's own start stands for its first stage, which the line
+            // that opened the arc ran.
+            let began = entry.entry.arc.as_ref().and_then(|a| a.created.clone());
+            let worked_by = entry
+                .worked
+                .into_iter()
+                .enumerate()
+                .map(|(i, line)| CycleWorkedByWire {
+                    session_id: line.session_id,
+                    callsign: None,
+                    at: began.clone().filter(|_| i == 0).unwrap_or(line.at),
+                })
+                .collect();
             let owner_id = entry
                 .entry
                 .arc
@@ -2675,6 +2785,7 @@ fn cycle_wire(
                 owner_id,
                 bound_session,
                 bound_callsign,
+                worked_by,
                 listed_as: entry.entry.listed_as,
                 adopted_from: entry.entry.adopted_from,
             }
@@ -6724,6 +6835,237 @@ Some context.
         assert_eq!((cycle.run_landed, cycle.run_total), (1, 5));
     }
 
+    /// Spawn session `id` on line `line` of `ledger`, named `tag`.
+    fn seat(ledger: &SessionLedger, id: &str, line: &str, tag: Option<&str>) {
+        ledger
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                "ws",
+                "/proj",
+                &format!("card-{line}"),
+                1,
+                line,
+                tag,
+            )
+            .unwrap();
+    }
+
+    /// A project with one cycle: its first entry's arc `aa` landed, worked by
+    /// each of `stages` in turn, and its second's runs. Returns the lists as
+    /// the aggregate sends them, and what the first entry's session list and
+    /// the titles say.
+    fn landed_by(ledger: &SessionLedger, stages: &[&str]) -> (CycleLists, Vec<LandedArcWire>) {
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        std::fs::create_dir_all(root.join("briefs")).unwrap();
+        let id = tugarc_core::cycle::create_cycle(&paths, &root, "Cycle", None)
+            .unwrap()
+            .id;
+        let sketch = tugarc_core::sketch::record_free_sketch(
+            &paths,
+            &root,
+            "# Sketch\n\nLand it.\n\nSource: session s, turns 1–1\n",
+            None,
+            &tugarc_core::work_log::By::none(),
+            tugarc_core::sketch::Written::AtTheTime,
+        )
+        .unwrap()
+        .id;
+        tugarc_core::cycle::add_sketch(&paths, &root, &id, &sketch, None).unwrap();
+        for (n, arc) in [(1, "aa"), (2, "bb")] {
+            let entry = tugarc_core::cycle::NewEntry {
+                brief: format!("briefs/{arc}.md"),
+                from: vec!["A".into()],
+                ..Default::default()
+            };
+            tugarc_core::cycle::add_entry(&paths, &root, &id, entry).unwrap();
+            tugarc_core::append_arc_start(&paths, &root, arc, "brief.md").unwrap();
+            tugarc_core::cycle::attach(&paths, &root, &id, n, arc).unwrap();
+        }
+        for session in stages {
+            let stage = tugarc_core::ArcStage::Implement;
+            tugarc_core::append_arc_stage(&paths, &root, "aa", stage, session, None).unwrap();
+        }
+        let stage = tugarc_core::ArcStage::Implement;
+        tugarc_core::append_arc_stage(&paths, &root, "bb", stage, "sess-live", None).unwrap();
+        tugarc_core::append_arc_log(&paths, &root, "aa", "302d43b5d1", "joined via card").unwrap();
+        let bound: HashMap<String, String> = [(
+            tugarc_core::ops::arc_owner_key(&root, "bb"),
+            "sess-live".to_owned(),
+        )]
+        .into();
+        let mut lists = cycle_lists_in(&paths, &root, &bound, &HashMap::new());
+        name_public_sessions(Some(ledger), &mut lists.open);
+        let landed = landed_arcs_in(&paths, &root, &ledger.open_public_lines().unwrap());
+        (lists, landed)
+    }
+
+    /// A landed arc names the session that worked it in a field of its own,
+    /// from the arc's start, and binds nothing; the arc still running names
+    /// its session as bound and is no landing.
+    #[test]
+    fn a_landed_arc_names_its_session_and_a_running_one_is_bound() {
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        seat(&ledger, "sess-a", "line-a", Some("summer-spout"));
+        seat(&ledger, "sess-live", "line-live", None);
+        let (lists, landed) = landed_by(&ledger, &["sess-a"]);
+
+        let [joined, running] = &lists.open[0].entries[..] else {
+            panic!("two entries");
+        };
+        assert_eq!(joined.state, "joined");
+        assert!(joined.bound_session.is_none() && joined.stages.is_empty());
+        assert_eq!(joined.worked_by.len(), 1);
+        assert_eq!(joined.worked_by[0].session_id, "sess-a");
+        assert_eq!(
+            joined.worked_by[0].callsign.as_deref(),
+            Some("summer-spout")
+        );
+        assert_eq!(
+            Some(&joined.worked_by[0].at),
+            joined.arc.as_ref().unwrap().created.as_ref(),
+            "the line that opened the arc is taken to the arc's start"
+        );
+
+        assert_eq!(running.state, "running");
+        assert_eq!(running.bound_session.as_deref(), Some("sess-live"));
+        assert!(running.worked_by.is_empty(), "nothing has landed there");
+
+        assert_eq!(landed.len(), 1, "the running arc is no landing");
+        assert_eq!(
+            (landed[0].name.as_str(), landed[0].line_id.as_str()),
+            ("aa", "line-a")
+        );
+    }
+
+    /// Each stage of an arc can be a session of its own on one line of work.
+    /// The line is named once, by its last segment; a second line is named
+    /// after it.
+    #[test]
+    fn a_landed_arcs_stage_sessions_are_one_per_line() {
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        for id in ["sess-1", "sess-2", "sess-3"] {
+            seat(&ledger, id, "line-a", Some("summer-spout"));
+        }
+        seat(&ledger, "sess-other", "line-b", Some("odd-kiln"));
+        let (lists, landed) = landed_by(&ledger, &["sess-1", "sess-2", "sess-other", "sess-3"]);
+        let worked: Vec<_> = lists.open[0].entries[0]
+            .worked_by
+            .iter()
+            .map(|by| (by.session_id.as_str(), by.callsign.as_deref()))
+            .collect();
+        assert_eq!(
+            worked,
+            [
+                ("sess-3", Some("summer-spout")),
+                ("sess-other", Some("odd-kiln"))
+            ]
+        );
+        let mut lines: Vec<_> = landed.iter().map(|l| l.line_id.as_str()).collect();
+        lines.sort_unstable();
+        assert_eq!(lines, ["line-a", "line-b"]);
+    }
+
+    /// A private session is named nowhere, and one private segment hides its
+    /// whole line, since the line is what a chip names. A session with no
+    /// row here is one whose privacy is unknown, which counts as private.
+    #[test]
+    fn a_private_or_unknown_session_is_never_named_on_a_landed_arc() {
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        seat(&ledger, "sess-1", "line-a", Some("summer-spout"));
+        seat(&ledger, "sess-2", "line-a", Some("summer-spout"));
+        seat(&ledger, "sess-b", "line-b", Some("odd-kiln"));
+        ledger.set_session_private("sess-2", true).unwrap();
+        let (lists, landed) = landed_by(&ledger, &["sess-1", "sess-unknown", "sess-b"]);
+        let worked = &lists.open[0].entries[0].worked_by;
+        assert_eq!(worked.len(), 1);
+        assert_eq!(worked[0].session_id, "sess-b");
+        assert_ne!(
+            Some(&worked[0].at),
+            lists.open[0].entries[0]
+                .arc
+                .as_ref()
+                .unwrap()
+                .created
+                .as_ref(),
+            "the arc's start was the private line's, and is not given to another"
+        );
+        let lines: Vec<_> = landed.iter().map(|l| l.line_id.as_str()).collect();
+        assert_eq!(lines, ["line-b"]);
+
+        // With no ledger, nothing's privacy is known.
+        let mut lists = lists;
+        name_public_sessions(None, &mut lists.open);
+        assert!(lists.open[0].entries[0].worked_by.is_empty());
+    }
+
+    /// An arc from before stages named a session lands with none, and its
+    /// entry sends no field at all.
+    #[test]
+    fn a_landed_arc_with_no_recorded_session_names_none() {
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        seat(&ledger, "sess-a", "line-a", None);
+        let (lists, landed) = landed_by(&ledger, &[]);
+        let joined = &lists.open[0].entries[0];
+        assert_eq!(joined.state, "joined");
+        assert!(joined.worked_by.is_empty());
+        assert!(
+            serde_json::to_value(joined)
+                .unwrap()
+                .get("worked_by")
+                .is_none()
+        );
+        assert!(landed.is_empty());
+    }
+
+    /// The session that queued an entry is named only while it is public, by
+    /// the same rule, though the record itself keeps it.
+    #[test]
+    fn the_session_that_queued_an_entry_is_named_only_while_it_is_public() {
+        use tugarc_core::work_log::{By, Privacy};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let id = scratch_cycle(&paths, &root);
+        let by = By {
+            session: Some("sess-q".into()),
+            turn: Some(3),
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        };
+        let queued = tugarc_core::cycle::queue_arc(
+            &paths,
+            &root,
+            tugarc_core::cycle::QueueArc {
+                arc: "cc",
+                brief: "briefs/e.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: vec!["A".into()],
+                by: &by,
+            },
+        )
+        .unwrap();
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        let stated = |ledger: &SessionLedger| {
+            let mut open = cycle_entries_in(&paths, &root, &HashMap::new(), &HashMap::new());
+            name_public_sessions(Some(ledger), &mut open);
+            let entry = open[0].entries.iter().find(|e| Some(e.n) == queued.n);
+            entry
+                .and_then(|e| e.stated_by.clone())
+                .map(|by| (by.session, by.turn))
+        };
+        assert_eq!(stated(&ledger), None, "unknown counts as private");
+        seat(&ledger, "sess-q", "line-q", None);
+        assert_eq!(stated(&ledger), Some(("sess-q".to_owned(), Some(3))));
+        ledger.set_session_private("sess-q", true).unwrap();
+        assert_eq!(stated(&ledger), None);
+    }
+
     /// A stub travels with its state, its group and what it holds,
     /// whose promising brief is read on the server for its path and title;
     /// it is counted beside the run rather than in it.
@@ -6918,7 +7260,7 @@ Some context.
         assert_eq!(lists.closed_more, 2, "and the rest are counted");
 
         // A page past the frame's twenty reads on in the same order.
-        let (page, more) = closed_cycles_page(&paths, &root, 20, 20);
+        let (page, more) = closed_cycles_page(&paths, &root, None, 20, 20);
         assert_eq!(page.len(), 2, "the page holds the two the frame left out");
         assert_eq!(more, 0, "and nothing follows it");
         let last = lists.closed.last().unwrap().closed_at.clone();
@@ -6926,7 +7268,7 @@ Some context.
             page.iter().all(|c| c.closed_at <= last),
             "older than every cycle the frame sent"
         );
-        let (page, more) = closed_cycles_page(&paths, &root, 0, 5);
+        let (page, more) = closed_cycles_page(&paths, &root, None, 0, 5);
         assert_eq!(
             page.iter().map(|c| c.id.clone()).collect::<Vec<_>>(),
             lists

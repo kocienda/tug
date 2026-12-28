@@ -1,6 +1,7 @@
 /* @tug-pairings {
  * --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
  * --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | informational
+ * --tug7-element-chart-fill-normal-good-rest | --tug7-surface-global-primary-normal-default-rest | informational
  * } */
 
 /**
@@ -9,6 +10,7 @@
  * |------------------------------------------------|--------------------------------------------------|-------------|-------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest| content     | both tiers (color)                        |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest| informational | the missing chip, the arc marker (color) |
+ * | --tug7-element-chart-fill-normal-good-rest     | --tug7-surface-global-primary-normal-default-rest| informational | a landed arc's check (color)              |
  *
  * The theme's session-color tokens are deliberately absent: the atom paints in
  * text ink and the dot is its only color channel. The dot's own tones come from
@@ -114,6 +116,18 @@ body {
 
 .tug-session-identity-arc-sigil {
   flex: none;
+}
+
+/* A landed arc's check: said whole, whatever the name gives up. It stands on
+   the run's middle, since a glyph has no baseline of its own. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-session-identity-arc-landed {
+  flex: none;
+  align-self: center;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-start: 0.3em;
+  color: var(--tug7-element-chart-fill-normal-good-rest);
 }
 
 /* No width ceiling. A run elides when the container is out of room and never

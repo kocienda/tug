@@ -412,6 +412,15 @@ describe("cycleArcFootAtoms", () => {
     expect(cycleArcFootAtoms(joined)).toEqual({ arc: "search-index", brief: { path: "/p/b.md" } });
   });
 
+  test("a joined arc names who worked it and who queued it, apart from any live session", () => {
+    const workedBy = [{ session: "s-1", at: "2026-12-20T10:00:00Z" }];
+    const startedFrom = { session: "s-q", turn: 3 };
+    const more = { arc: "search-index", session: "s-1", briefPath: "/p/b.md", workedBy, startedFrom };
+    const brief = { path: "/p/b.md" };
+    expect(cycleArcFootAtoms(entry(1, "joined", more))).toEqual({ arc: "search-index", workedBy, startedFrom, brief });
+    expect(cycleArcFootAtoms(entry(1, "running", more))).toEqual({ arc: "search-index", session: "s-1", startedFrom, brief });
+  });
+
   test("an entry that has not started has only its brief", () => {
     expect(cycleArcFootAtoms(entry(3, "ready", { briefPath: "/p/b.md" }))).toEqual({ brief: { path: "/p/b.md" } });
   });

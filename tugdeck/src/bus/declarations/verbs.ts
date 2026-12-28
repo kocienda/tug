@@ -267,6 +267,16 @@ export const cardSeedPrompt = defineAction({
   codec: obj({ text: str }),
 });
 
+/**
+ * A moment for the Session card to show, in epoch ms: its transcript goes to
+ * the turn that was going on then, once it is on screen (`session-moment.ts`).
+ */
+export const cardRevealMoment = defineAction({
+  id: "card.revealMoment",
+  owner: "card",
+  codec: obj({ at: num }),
+});
+
 function isColumns(value: unknown): value is [number, number] {
   return Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number");
 }

@@ -92,6 +92,46 @@ const goldenWith = (rewrite: (e: CycleEntryWire) => CycleEntryWire, over: Partia
   ...over,
 });
 
+describe("the sessions of an entry", () => {
+  const at = "2026-12-20T10:00:00Z";
+  const arc = { name: "a", created: at };
+  const only = (e: CycleEntryWire) => readCycle(cycle([e]), away()).entries[0]!;
+
+  test("a running arc has its live session and no record of who worked it", () => {
+    const read = only(entry(1, "running", { arc, bound_session: "s-live", worked_by: [{ session_id: "s-old", at }] }));
+    expect(read.session).toBe("s-live");
+    expect(read.workedBy).toBeUndefined();
+  });
+
+  test("a landed arc names each session that worked it, and none as live", () => {
+    const read = only(
+      entry(1, "joined", {
+        arc,
+        worked_by: [
+          { session_id: "s-1", callsign: "able-ant", at },
+          { session_id: "s-2", at },
+        ],
+      }),
+    );
+    expect(read.session).toBeUndefined();
+    expect(read.workedBy).toEqual([
+      { session: "s-1", callsign: "able-ant", at },
+      { session: "s-2", at },
+    ]);
+  });
+
+  test("a landed arc whose sessions are private or were never recorded names none", () => {
+    expect(only(entry(1, "joined", { arc })).workedBy).toBeUndefined();
+    expect(only(entry(1, "joined", { arc, worked_by: [] })).workedBy).toBeUndefined();
+  });
+
+  test("the session that queued it is named with its turn when there is one", () => {
+    expect(only(entry(1, "ready", { stated_by: { session: "s-q", turn: 3 } })).startedFrom).toEqual({ session: "s-q", turn: 3 });
+    expect(only(entry(1, "ready", { stated_by: { session: "s-q" } })).startedFrom).toEqual({ session: "s-q" });
+    expect(only(entry(1, "ready")).startedFrom).toBeUndefined();
+  });
+});
+
 describe("here and elsewhere", () => {
   const running = (c: CycleReadContext) => readCycle(GOLDEN, c).entries[1]!;
 

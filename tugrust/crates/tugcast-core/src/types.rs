@@ -1704,6 +1704,12 @@ pub struct CycleEntryWire {
     /// or when the ledger has not named the line yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bound_callsign: Option<String>,
+    /// The sessions that worked a landed arc, one per line of work, in the
+    /// order each began. It is a record and never a binding: `bound_session`
+    /// alone says a session is on the arc now. A session that is private, or
+    /// whose privacy this ledger cannot answer for, is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worked_by: Vec<CycleWorkedByWire>,
     /// The name the arc was listed under, when it opened under another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listed_as: Option<String>,
@@ -1881,6 +1887,31 @@ pub struct CycleArcWire {
     pub project: Option<String>,
 }
 
+/// One line of work that ran stages of an arc that has landed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleWorkedByWire {
+    /// The segment of the line its last stage ran in.
+    pub session_id: String,
+    /// The line's callsign; absent when the ledger has not named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callsign: Option<String>,
+    /// When the line's work on the arc began: the arc's own start for the
+    /// line that opened it, else the line's first stage rotation.
+    pub at: String,
+}
+
+/// The newest arc a line of work landed, for the title of a session whose
+/// line is open. It says nothing about what the session is bound to.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LandedArcWire {
+    pub name: String,
+    /// The line that worked it, the key every segment of it resolves to.
+    pub line_id: String,
+    /// The segment of the line its last stage ran in.
+    pub session_id: String,
+    pub landed_at: String,
+}
+
 /// One stage rotation of an entry's arc. The session id travels bare; the
 /// deck's session identity stores resolve it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -2029,6 +2060,11 @@ pub struct ProjectChangeset {
     /// past its cap; omitted when none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub closed_more: u32,
+    /// The newest arc each open line landed in this repository, one per
+    /// line, with no private line among them. Listed by the project that
+    /// lists `cycles`, and omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub landed_arcs: Vec<LandedArcWire>,
     /// The repository's own open spikes, on no cycle, most recently changed
     /// first. Listed by the project that lists `cycles`, and omitted when
     /// empty.
@@ -3150,6 +3186,7 @@ mod tests {
             document_arcs: vec![],
             cycles: vec![],
             closed_cycles: vec![],
+            landed_arcs: vec![],
             closed_more: 0,
             spikes: vec![],
             checklists: vec![],

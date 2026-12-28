@@ -79,6 +79,19 @@ import { documentArcTrackModel } from "@/lib/document-arc-entry";
 export type CycleReadWhere = "here" | "elsewhere" | "unbound";
 
 /** One entry of a cycle, as its row, its tile and the footer read it. */
+/** A session that worked a landed arc, and when it first did. */
+export interface CycleWorkedBy {
+  session: string;
+  callsign?: string;
+  at: string;
+}
+
+/** The session that queued an entry, and the turn it said so in. */
+export interface CycleStartedFrom {
+  session: string;
+  turn?: number;
+}
+
 export interface CycleReadEntry {
   n: number;
   /** The key its tile and its row share: `entryKey(n)`. */
@@ -131,6 +144,10 @@ export interface CycleReadEntry {
   session?: string;
   /** That session's callsign, when the ledger has named it. */
   callsign?: string;
+  /** The sessions that worked its landed arc, one per line. Never a live one: that is `session`. */
+  workedBy?: readonly CycleWorkedBy[];
+  /** The session that queued it, when one stated it and may be named. */
+  startedFrom?: CycleStartedFrom;
   note?: string;
   /** True for work that landed in the run without any list having named it. */
   unlisted?: boolean;
@@ -580,6 +597,17 @@ function readEntry(
     where,
     ...(entry.bound_session !== undefined ? { session: entry.bound_session } : {}),
     ...(entry.bound_callsign !== undefined ? { callsign: entry.bound_callsign } : {}),
+    ...(entry.state === "joined" && entry.worked_by !== undefined && entry.worked_by.length > 0
+      ? { workedBy: entry.worked_by.map(({ session_id, ...rest }) => ({ session: session_id, ...rest })) }
+      : {}),
+    ...(entry.stated_by !== undefined
+      ? {
+          startedFrom: {
+            session: entry.stated_by.session,
+            ...(entry.stated_by.turn !== undefined ? { turn: entry.stated_by.turn } : {}),
+          },
+        }
+      : {}),
     ...(entry.note !== undefined ? { note: entry.note } : {}),
     ...(entry.listed === false ? { unlisted: true } : {}),
     sentence: sentenceOf(entry, where, openWaits),

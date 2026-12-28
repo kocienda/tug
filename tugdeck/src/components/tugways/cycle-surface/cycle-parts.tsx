@@ -18,12 +18,14 @@ import React from "react";
 import { TugLabel } from "../tug-label";
 
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
-import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
+import { SessionCitation, SessionIdentityView } from "@/components/tugways/cards/session-identity";
 import type {
   CycleRead,
   CycleReadEntry,
   CycleReadSource,
   CycleReadVersion,
+  CycleStartedFrom,
+  CycleWorkedBy,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { useSessionIdentity } from "@/lib/session-identity";
@@ -64,6 +66,37 @@ export function CycleSessionChip({ session }: { session: string }): React.ReactE
       tooltip="truncated"
       {...(onOpenSession !== undefined ? { onOpen: () => onOpenSession(session) } : {})}
     />
+  );
+}
+
+/**
+ * The sessions that worked a landed arc. Such a session may have no card, so
+ * each is a citation: a press raises its card or resumes it, and opens it
+ * where the arc began for it.
+ */
+export function CycleWorkedByChips({ sessions }: { sessions: readonly CycleWorkedBy[] }): React.ReactElement {
+  return (
+    <>
+      {sessions.map((worked) => (
+        <SessionCitation
+          key={worked.session}
+          citedId={worked.session}
+          recordedTag={worked.callsign ?? null}
+          arc={false}
+          openAt={worked.at}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The session that queued an entry, and the turn it did so in. */
+export function CycleStartedFromLine({ from }: { from: CycleStartedFrom }): React.ReactElement {
+  return (
+    <span className="cycle-surface-line">
+      <SessionCitation citedId={from.session} arc={false} />
+      {from.turn !== undefined ? <span className="cycle-surface-quiet">{`#a${from.turn}`}</span> : null}
+    </span>
   );
 }
 

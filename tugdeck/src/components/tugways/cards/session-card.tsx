@@ -259,6 +259,7 @@ import { ShadeRaiseOnShadeRefusalController } from "./shade-raise-on-shade-refus
 import { SessionArcShade } from "./session-arc-shade";
 import { SessionArcShadeContent } from "./session-arc-shade-content";
 import { deriveColdRestoreActive } from "@/lib/session-card-restore-gate";
+import { useRevealMoment } from "@/lib/session-moment";
 import { REPLAY_SOFT_BUDGET_MS } from "@/lib/code-session-store";
 import { questionHoldsTurn } from "@/lib/code-session-store/types";
 import { PromptHistoryStore } from "@/lib/prompt-history-store";
@@ -3339,6 +3340,8 @@ export function SessionCardBody({
       animated: true,
     });
   }, []);
+  // A press on a landed arc's session opens it where the arc began.
+  useRevealMoment(cardId, codeSessionStore, handleScrollToRow);
 
   // Card-content responder scope for key-card-routed keyboard
   // shortcuts. Registers a `kind: "card-content"` node under the

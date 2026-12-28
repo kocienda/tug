@@ -20,6 +20,7 @@ import {
   cardElementRect,
   cardFlash,
   cardRefuseHold,
+  cardRevealMoment,
   cardSeedCommand,
   cardSeedPrompt,
   cardsShrink,
@@ -49,6 +50,7 @@ import { pendingAskStore } from "../lib/pending-ask-store";
 import { CARDS_CARD_ID } from "../lib/cards-card-id";
 import { getJotsStore } from "../lib/jots-store";
 import { requestSettingsReveal } from "../lib/settings-reveal";
+import { sessionMomentStore } from "../lib/session-moment";
 import { SETTINGS_SECTION_IDS, type SettingsSectionId } from "../lib/settings-sections-pref";
 import { getOpenCard } from "../lib/open-card-registry";
 import { scrollOpenHelpCard } from "../lib/open-help-in-card";
@@ -123,6 +125,11 @@ export function answerBodyVerbs(bus: PageBus, host: BodyVerbHost): () => void {
     // holds the card's session, so the draft is placed here.
     cardSeedPrompt.on(bus).handle(({ text }) => {
       seedPromptHere(cardId, text);
+    }),
+    // The moment a press elsewhere asked this card's session to open at: this
+    // page holds the transcript, and shows it once that is on screen.
+    cardRevealMoment.on(bus).handle(({ at }) => {
+      sessionMomentStore.ask(cardId, at);
     }),
     // The shell rang this card's pane, or rang another subject: the ring is
     // drawn on this page's frame, which stands opaque over the shell's.

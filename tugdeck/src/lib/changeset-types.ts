@@ -1129,6 +1129,19 @@ export function isChangesetSnapshot(
  * project dir is not a git working tree: the snapshot fields are empty/zero
  * and the card renders an "Initialize git" affordance.
  */
+/**
+ * The newest arc of this project an open line has landed, for the session's
+ * title. A record and never a binding, so it is no part of the arc's own row.
+ */
+export interface LandedArcWire {
+  name: string;
+  /** The line that landed it, which a continued session keeps. */
+  line_id: string;
+  /** The segment of that line that worked it last. */
+  session_id: string;
+  landed_at: string;
+}
+
 export interface ProjectChangeset extends ChangesetSnapshot {
   /** Absolute checkout root; also the base for the card's clickable links. */
   project_dir: string;
@@ -1157,6 +1170,8 @@ export interface ProjectChangeset extends ChangesetSnapshot {
   closed_cycles?: CycleWire[];
   /** How many closed cycles `closed_cycles` left out past its cap; absent when none. */
   closed_more?: number;
+  /** What the open, public sessions have landed here, at most one per line; absent when none. */
+  landed_arcs?: LandedArcWire[];
   /**
    * The repository's own open spikes, on no cycle, most recently changed
    * first. Listed by the project that lists `cycles`; absent when none.
@@ -1422,6 +1437,18 @@ export interface ChecklistItemWire {
   sketch?: string;
 }
 
+/**
+ * A session that worked a landed arc: one per line, however many of its
+ * segments ran a stage. Only a public session the ledger knows is named.
+ */
+export interface CycleWorkedByWire {
+  session_id: string;
+  /** Its callsign, when the ledger has named it. */
+  callsign?: string;
+  /** When it first worked the arc; for the session that opened it, when the arc began. */
+  at: string;
+}
+
 /** One entry of a cycle: a brief, the arc it is tied to, and its state. */
 export interface CycleEntryWire {
   /** The entry's number, from 1, in the order added. */
@@ -1492,6 +1519,12 @@ export interface CycleEntryWire {
   bound_callsign?: string;
   /** The name the arc was listed under, when it opened under another. */
   listed_as?: string;
+  /**
+   * The sessions that worked the arc, present only once it has joined. A
+   * record of who did the work and never a binding: nothing is running there,
+   * so nothing that asks what is live reads it.
+   */
+  worked_by?: CycleWorkedByWire[];
   /** The cycle the entry was adopted from, by id. */
   adopted_from?: string;
 }
@@ -1801,6 +1834,15 @@ function isCycleStageWire(value: unknown): value is CycleStageWire {
   );
 }
 
+function isCycleWorkedByWire(value: unknown): value is CycleWorkedByWire {
+  return (
+    isRecord(value) &&
+    typeof value.session_id === "string" &&
+    isOptionalString(value.callsign) &&
+    typeof value.at === "string"
+  );
+}
+
 export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
   return (
     isRecord(value) &&
@@ -1847,6 +1889,8 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
     isOptionalString(value.owner_id) &&
     isOptionalString(value.bound_session) &&
     isOptionalString(value.bound_callsign) &&
+    (value.worked_by === undefined ||
+      (Array.isArray(value.worked_by) && value.worked_by.every(isCycleWorkedByWire))) &&
     isOptionalString(value.listed_as) &&
     isOptionalString(value.adopted_from) &&
     isOptionalString(value.joined_as)

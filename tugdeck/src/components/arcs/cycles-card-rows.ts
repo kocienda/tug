@@ -21,6 +21,8 @@ import {
   type CycleReadEntry,
   type CycleReadSketch,
   type CycleReadSource,
+  type CycleStartedFrom,
+  type CycleWorkedBy,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import type { ArcRecord } from "@/lib/arc-read-store";
 
@@ -49,6 +51,10 @@ export type CycleEntryRow =
       /** The checkout whose arc log and commits hold it. */
       root: string;
     }
+  /** The sessions that worked a landed arc, one per line. */
+  | { name: "Session"; sessions: readonly CycleWorkedBy[] }
+  /** The session that queued it. */
+  | { name: "Started from"; from: CycleStartedFrom }
   | { name: "Brief" | "Promised by"; brief: CycleBriefFile }
   | { name: "From"; sketches: readonly CycleReadSketch[] }
   | { name: "Group" | "Gate"; text: string }
@@ -86,6 +92,8 @@ export function cycleEntryRows(
       root: entry.arcProject ?? read.projectDir,
     });
   }
+  if (entry.state === "joined" && entry.workedBy !== undefined) rows.push({ name: "Session", sessions: entry.workedBy });
+  if (entry.startedFrom !== undefined) rows.push({ name: "Started from", from: entry.startedFrom });
   if (entry.stub !== undefined) {
     rows.push({ name: "Promised by", brief: fileOf(entry.stub.briefPath, entry.stub.brief) });
   } else if (entry.kind === undefined) {

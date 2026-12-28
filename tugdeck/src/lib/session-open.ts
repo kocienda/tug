@@ -30,6 +30,7 @@ import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import type { SectionOpener } from "@/components/tugways/tug-accordion-press";
 import { cardIdForSession } from "@/lib/card-session-binding-store";
 import { sessionCitationStore } from "@/lib/session-citation-store";
+import { momentOf } from "@/lib/session-moment";
 import { isSessionResumable } from "@/lib/session-resume";
 
 /** The act a press on a cited session performs. */
@@ -59,13 +60,18 @@ export function sessionOpenAct(sessionId: string): SessionOpenAct | null {
  * the funnel every "go to that card" gesture dispatches through ([L30]); the
  * resume is the shell's command, because the deck work lives in
  * `action-dispatch.ts`.
+ *
+ * With `openAt`, an ISO instant, the session opens at the turn that was going
+ * on then, when its transcript holds that turn (`session-moment.ts`).
  */
-export function performSessionOpenAct(act: SessionOpenAct): void {
+export function performSessionOpenAct(act: SessionOpenAct, openAt?: string): void {
+  const at = momentOf(openAt);
+  const reveal = at !== null ? { revealAt: at } : {};
   if (act.kind === "raise") {
-    dispatchCommand("focus-session-card", { cardId: act.cardId });
+    dispatchCommand("focus-session-card", { cardId: act.cardId, ...reveal });
     return;
   }
-  dispatchCommand(TUG_ACTIONS.RESUME_SESSION, { sessionId: act.sessionId, projectDir: act.projectDir });
+  dispatchCommand(TUG_ACTIONS.RESUME_SESSION, { sessionId: act.sessionId, projectDir: act.projectDir, ...reveal });
 }
 
 /** Front or seat the session `sessionId` names, or do nothing when neither is possible. */

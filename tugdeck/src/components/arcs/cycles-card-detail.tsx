@@ -56,7 +56,7 @@ import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
 import { CYCLE_WORK_GONE, CycleArcVerbs, spikePlaceOf } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine } from "@/components/tugways/cycle-surface/cycle-parts";
+import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips } from "@/components/tugways/cycle-surface/cycle-parts";
 import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
 import { CYCLE_SKETCH_DROPPED, CycleSketchDrop, CycleSketchVersions, CycleSketchWant } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
@@ -272,6 +272,18 @@ function RowContent({
           ) : null}
           {row.session !== undefined ? <CycleSessionChip session={row.session} /> : null}
           {row.commit !== undefined ? <CommitAtom root={row.root} sha={row.commit} /> : null}
+        </span>
+      );
+    case "Session":
+      return (
+        <span className="cycles-card-mark-atoms">
+          <CycleWorkedByChips sessions={row.sessions} />
+        </span>
+      );
+    case "Started from":
+      return (
+        <span className="cycles-card-mark-atoms">
+          <CycleStartedFromLine from={row.from} />
         </span>
       );
     case "Brief":

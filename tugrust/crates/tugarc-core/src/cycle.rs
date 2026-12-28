@@ -39,7 +39,7 @@ use tugcore::instance::Paths;
 use tugtool_core::paths::project_state_dir_at;
 use tugtool_core::session::now_iso8601;
 
-use crate::arc::{ArcStageLine, read_arc_in};
+use crate::arc::{ArcStageLine, generation_stages, read_arc_in};
 use crate::error::ArcError;
 use crate::keeper::{KeeperAct, KeeperPin, KeeperRun, StaleNote, TakenOff};
 use crate::log::{
@@ -4378,6 +4378,67 @@ pub fn link_join_commit<'a, L: ArcLogLines + ?Sized>(
         .flatten()
 }
 
+/// An arc that landed, and the sessions its stages ran in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LandedArc {
+    pub name: String,
+    /// When the generation that landed began.
+    pub created: String,
+    /// When it landed.
+    pub landed_at: String,
+    /// The session of each stage rotation, oldest first.
+    pub sessions: Vec<String>,
+}
+
+/// Every landed arc in `log_text` that a session `is_wanted` accepts worked,
+/// newest landing first. A join that was undone is not a landing
+/// ([`link_status`]), and neither is an arc still open under the same name.
+pub fn landed_arcs(log_text: &str, is_wanted: impl Fn(&str) -> bool) -> Vec<LandedArc> {
+    // Most arcs of a long log were worked by no wanted session, so only the
+    // names that were are split out and read whole.
+    let wanted: BTreeSet<&str> = log_text
+        .lines()
+        .filter_map(split_log_line)
+        .filter(|(_, _, marker, note)| {
+            *marker == "arc-stage" && note.split_whitespace().nth(1).is_some_and(&is_wanted)
+        })
+        .map(|(_, name, _, _)| name)
+        .collect();
+    let mut lines: std::collections::BTreeMap<&str, String> =
+        wanted.iter().map(|name| (*name, String::new())).collect();
+    for line in log_text.lines() {
+        if let Some(text) = split_log_line(line).and_then(|(_, name, _, _)| lines.get_mut(name)) {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let mut landed: Vec<LandedArc> = Vec::new();
+    for (name, text) in &lines {
+        for generation in crate::log::arc_generations(text, name) {
+            let link = CycleArc {
+                name: (*name).to_owned(),
+                created: Some(generation.started_at.clone()),
+                ..CycleArc::default()
+            };
+            let reading = link_reading(text.as_str(), &link);
+            let (LinkStatus::Joined, Some(at)) = (reading.status, reading.at) else {
+                continue;
+            };
+            landed.push(LandedArc {
+                name: (*name).to_owned(),
+                landed_at: at.to_owned(),
+                sessions: generation_stages(text, name, Some(&generation.started_at))
+                    .into_iter()
+                    .map(|line| line.session_id)
+                    .collect(),
+                created: generation.started_at,
+            });
+        }
+    }
+    landed.sort_by(|a, b| b.landed_at.cmp(&a.landed_at));
+    landed
+}
+
 /// How a link's generation ended, read from its log ([`link_reading`]).
 struct LinkReading<'a> {
     status: LinkStatus,
@@ -4757,6 +4818,12 @@ pub struct EntryView {
     pub joined_as: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ArcStageLine>,
+    /// The stage rotations of a joined entry's arc, oldest first, read from
+    /// the generation that landed: who did the work, never who is doing it.
+    /// Left out of what the CLI prints, because a session is named only
+    /// through a reader that knows whether it is private.
+    #[serde(skip)]
+    pub worked: Vec<ArcStageLine>,
     /// The record behind an entry that is a spike or a checklist of its own
     /// (`entry.work`), when it is in the store.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4935,6 +5002,14 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
                 .and_then(|link| read_arc_in(link_log(log, link), &link.name))
                 .map(|arc| arc.stages)
                 .unwrap_or_default();
+            let worked = entry
+                .arc
+                .as_ref()
+                .filter(|_| state == EntryState::Joined)
+                .map(|link| {
+                    generation_stages(link_log(log, link), &link.name, link.created.as_deref())
+                })
+                .unwrap_or_default();
             EntryView {
                 entry: entry.clone(),
                 state,
@@ -4944,6 +5019,7 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
                     .and_then(|link| link_join_commit(log, link))
                     .map(str::to_string),
                 stages,
+                worked,
                 record: outside.work.get(&entry.n).cloned(),
                 suggested: match outside.work.get(&entry.n) {
                     Some(WorkRecord::Spike(s)) => suggested_drops(s, &states),
@@ -5322,6 +5398,45 @@ mod tests {
     use crate::ops::documents_dir;
     use crate::record_version::RECORD_VERSION;
     use tempfile::TempDir;
+
+    /// Landed arcs come newest first, one per generation that landed, with
+    /// the sessions of that generation alone. An undone join, a discard and
+    /// an arc still open are no landing.
+    #[test]
+    fn landed_arcs_are_the_joins_that_stand() {
+        let log = "\
+2026-11-01T00:00:00Z  old  arc-start  brief.md
+2026-11-01T00:01:00Z  old  arc-stage  implement s1 -
+2026-11-01T00:02:00Z  old  302d43b5d1  joined via card
+2026-11-02T00:00:00Z  old  arc-start  brief.md
+2026-11-02T00:01:00Z  old  arc-stage  implement s2 opus
+2026-11-02T00:02:00Z  old  9ac1e0f2aa  joined
+2026-11-02T00:03:00Z  taken-back  arc-start  brief.md
+2026-11-02T00:04:00Z  taken-back  arc-stage  implement s1 -
+2026-11-02T00:05:00Z  taken-back  302d43b5d2  joined
+2026-11-02T00:06:00Z  taken-back  undone  reversed join (operation 1)
+2026-11-03T00:00:00Z  gone  arc-start  brief.md
+2026-11-03T00:01:00Z  gone  arc-stage  implement s1 -
+2026-11-03T00:02:00Z  gone  discarded  -
+2026-11-04T00:00:00Z  open  arc-start  brief.md
+2026-11-04T00:01:00Z  open  arc-stage  implement s1 -
+2026-11-05T00:00:00Z  other  arc-start  brief.md
+2026-11-05T00:01:00Z  other  arc-stage  implement s9 -
+2026-11-05T00:02:00Z  other  302d43b5d3  joined
+";
+        let landed = landed_arcs(log, |s| s == "s1" || s == "s2");
+        let read: Vec<_> = landed
+            .iter()
+            .map(|a| (a.name.as_str(), a.landed_at.as_str(), a.sessions.join(",")))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("old", "2026-11-02T00:02:00Z", "s2".to_owned()),
+                ("old", "2026-11-01T00:02:00Z", "s1".to_owned()),
+            ]
+        );
+    }
 
     fn scratch() -> (TempDir, PathBuf, Paths) {
         let temp = TempDir::new().unwrap();

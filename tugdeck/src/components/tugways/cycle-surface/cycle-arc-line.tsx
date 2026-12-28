@@ -113,11 +113,14 @@ import {
   cycleLineShortTitle,
   cycleLineTitle,
   type CycleLinesHost,
+  type CycleArcFootAtoms,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
   CycleHostPartsContext,
   CycleKeeperBlocks,
   CycleSessionArcLockup,
+  CycleStartedFromLine,
+  CycleWorkedByChips,
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
   cycleDropName,
@@ -729,6 +732,9 @@ function CycleArcWorkOpen({
       {shows.links || shows.verbs ? (
         <div className="cycle-arc-foot" data-slot="cycle-arc-foot">
           {!shows.links ? null : (
+            <CycleArcSessions atoms={atoms} />
+          )}
+          {!shows.links ? null : (
             promised.length > 0 ? (
               <CycleArcStub entry={entry} read={read} rows={promised} />
             ) : (
@@ -747,6 +753,34 @@ function CycleArcWorkOpen({
         </span>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Who worked a landed arc, and who queued it, as named rows. Nothing when
+ * neither is known: an arc from before sessions were recorded, or a private one.
+ */
+function CycleArcSessions({ atoms }: { atoms: CycleArcFootAtoms }): React.ReactElement | null {
+  if (atoms.workedBy === undefined && atoms.startedFrom === undefined) return null;
+  return (
+    <dl className="cycle-arc-named" data-slot="cycle-arc-sessions">
+      {atoms.workedBy !== undefined ? (
+        <>
+          <dt>Session</dt>
+          <dd className="cycle-arc-named-chips">
+            <CycleWorkedByChips sessions={atoms.workedBy} />
+          </dd>
+        </>
+      ) : null}
+      {atoms.startedFrom !== undefined ? (
+        <>
+          <dt>Started from</dt>
+          <dd>
+            <CycleStartedFromLine from={atoms.startedFrom} />
+          </dd>
+        </>
+      ) : null}
+    </dl>
   );
 }
 
