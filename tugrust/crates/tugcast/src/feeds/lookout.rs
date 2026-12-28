@@ -178,6 +178,9 @@ pub struct LookoutCheck {
     pub run_id: Option<i64>,
     /// Where the check's own page is.
     pub url: Option<String>,
+    /// Why it failed, in the service's words, when there is no job log to say:
+    /// a GitLab pipeline that failed before making a job.
+    pub reason: Option<String>,
 }
 
 /// One open pull request.
@@ -586,6 +589,7 @@ fn check_of(node: &Value) -> Option<LookoutCheck> {
             job_id: node["databaseId"].as_i64(),
             run_id: node["checkSuite"]["workflowRun"]["databaseId"].as_i64(),
             url: node["detailsUrl"].as_str().map(str::to_string),
+            reason: None,
         }),
         "StatusContext" => Some(LookoutCheck {
             name: node["context"].as_str()?.to_string(),
@@ -594,6 +598,7 @@ fn check_of(node: &Value) -> Option<LookoutCheck> {
             job_id: None,
             run_id: None,
             url: node["targetUrl"].as_str().map(str::to_string),
+            reason: None,
         }),
         _ => None,
     }
@@ -2274,6 +2279,7 @@ mod tests {
                         "https://github.com/octo/tug/actions/runs/25025522958/job/73295670771"
                             .into()
                     ),
+                    reason: None,
                 },
                 LookoutCheck {
                     name: "format".into(),
@@ -2285,6 +2291,7 @@ mod tests {
                         "https://github.com/octo/tug/actions/runs/25025522958/job/73295670768"
                             .into()
                     ),
+                    reason: None,
                 },
                 LookoutCheck {
                     name: "clippy".into(),
@@ -2296,6 +2303,7 @@ mod tests {
                         "https://github.com/octo/tug/actions/runs/25025522958/job/73295670805"
                             .into()
                     ),
+                    reason: None,
                 },
                 LookoutCheck {
                     name: "ci/legacy".into(),
@@ -2304,6 +2312,7 @@ mod tests {
                     job_id: None,
                     run_id: None,
                     url: Some("https://ci.example.com/build/7".into()),
+                    reason: None,
                 },
             ]
         );
@@ -2672,6 +2681,7 @@ mod tests {
             job_id: None,
             run_id: None,
             url: None,
+            reason: None,
         }
     }
 

@@ -224,6 +224,7 @@ function pr(number: number, outcomes: CheckOutcome[], over: Partial<LookoutPr> =
       jobId: i + 1,
       runId: 1,
       url: null,
+      reason: null,
     })),
     projects: [],
     session: null,

@@ -41,7 +41,8 @@ const MRS_PER_PROJECT: u32 = 20;
 /// The fields a merge request is read with.
 const MR_BODY: &str = "count nodes { iid title webUrl draft sourceBranch targetBranch diffHeadSha \
     updatedAt conflicts detailedMergeStatus approved approvalsRequired \
-    headPipeline { status jobs(retried: false, first: 100) { count nodes { \
+    headPipeline { status failureReason yamlErrorMessages \
+    jobs(retried: false, first: 100) { count nodes { \
     id name status allowFailure webPath stage { name } } } } }";
 
 /// A project on a host that may be a GitLab.
@@ -162,6 +163,16 @@ fn rollup(status: &str) -> &'static str {
     }
 }
 
+/// Why a pipeline failed, in GitLab's words. A broken CI file's own errors say
+/// more than the general reason GitLab gives beside them.
+fn pipeline_reason(pipeline: &Value) -> Option<String> {
+    ["yamlErrorMessages", "failureReason"]
+        .iter()
+        .filter_map(|key| pipeline[*key].as_str().map(str::trim))
+        .find(|said| !said.is_empty())
+        .map(str::to_string)
+}
+
 /// One merge request node, read for `repo`.
 fn mr_of(node: &Value, repo: &LookoutRepo) -> Option<LookoutPr> {
     // GitLab answers `iid` as a string.
@@ -196,6 +207,7 @@ fn mr_of(node: &Value, repo: &LookoutRepo) -> Option<LookoutPr> {
                 url: job["webPath"]
                     .as_str()
                     .map(|path| format!("https://{}{path}", repo.host)),
+                reason: None,
             })
         })
         .collect();
@@ -210,6 +222,7 @@ fn mr_of(node: &Value, repo: &LookoutRepo) -> Option<LookoutPr> {
             job_id: None,
             run_id: None,
             url: None,
+            reason: pipeline_reason(pipeline),
         });
     }
     let needs_approval = node["approvalsRequired"].as_i64().unwrap_or(0) > 0;
@@ -579,6 +592,35 @@ mod tests {
         let pr = mr_of(&node, &repo()).expect("mr");
         assert_eq!(pr.checks[0].outcome, CheckOutcome::Failed);
         assert_eq!(pr.checks[0].job_id, None);
+        assert_eq!(pr.checks[0].reason, None);
+    }
+
+    #[test]
+    fn a_pipeline_that_made_no_job_says_why_and_a_job_does_not() {
+        let reason = |pipeline: Value| {
+            let node = json!({ "iid": "1", "headPipeline": pipeline });
+            mr_of(&node, &repo()).expect("mr").checks[0].reason.clone()
+        };
+        let unverified = "The pipeline failed due to the user not being verified.";
+        assert_eq!(
+            reason(json!({ "status": "FAILED", "failureReason": unverified,
+                "yamlErrorMessages": null })),
+            Some(unverified.to_string())
+        );
+        assert_eq!(
+            reason(
+                json!({ "status": "FAILED", "failureReason": "A general reason.",
+                "yamlErrorMessages": "jobs:unit config should contain a script" })
+            ),
+            Some("jobs:unit config should contain a script".to_string())
+        );
+        assert_eq!(
+            reason(
+                json!({ "status": "FAILED", "failureReason": "A general reason.",
+                "jobs": { "count": 1, "nodes": [{ "name": "unit", "status": "FAILED" }] } })
+            ),
+            None
+        );
     }
 
     #[test]

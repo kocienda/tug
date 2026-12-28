@@ -113,6 +113,11 @@ describe("parseLookoutFrame", () => {
     // A frame from before the field names github.com.
     expect(parseLookoutFrame(WIRE)?.prs[0]?.host).toBe("github.com");
     expect(gitlab?.notices).toEqual(["Couldn't read git.acme.test"]);
+    // A check's reason is read when one is given, and is null in a frame without it.
+    const why = { name: "pipeline", outcome: "failed", reason: "The user is not verified." };
+    const failed = parseLookoutFrame({ ...WIRE, prs: [{ ...wirePr, checks: [why] }] });
+    expect(failed?.prs[0]?.checks[0]?.reason).toBe("The user is not verified.");
+    expect(parseLookoutFrame(WIRE)?.prs[0]?.checks[0]?.reason).toBeNull();
     const snap = parseLookoutFrame({ ...WIRE, prsHidden: 7, prs: [{ ...wirePr, checksHidden: 129 }] });
     expect(snap?.prsHidden).toBe(7);
     expect(snap?.prs[0].checksHidden).toBe(129);

@@ -42,7 +42,7 @@ import {
 } from "../lookout-model";
 
 function check(name: string, outcome: LookoutCheck["outcome"]): LookoutCheck {
-  return { name, workflow: "CI", outcome, jobId: 1, runId: 2, url: null };
+  return { name, workflow: "CI", outcome, jobId: 1, runId: 2, url: null, reason: null };
 }
 
 function pr(repo: string, number: number, over: Partial<LookoutPr> = {}): LookoutPr {
@@ -341,7 +341,7 @@ describe("hand to session", () => {
     projects: ["/work/rocket", "/work/rocket-wt"],
     session: { sessionId: "s-1", lineId: "line-1", callsign: "mighty-cabin", name: null, via: "created" },
   });
-  const failed: LookoutCheck = { name: "build", workflow: "CI", outcome: "failed", jobId: 73295670771, runId: 9, url: null };
+  const failed: LookoutCheck = { name: "build", workflow: "CI", outcome: "failed", jobId: 73295670771, runId: 9, url: null, reason: null };
 
   test("only a failure with a job to read can be handed", () => {
     expect(canHand(failed)).toBe(true);

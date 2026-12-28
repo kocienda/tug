@@ -23,6 +23,7 @@
  * | --tug7-element-global-text-normal-danger-rest    | --tug7-surface-global-primary-normal-sunken-rest  | status        | .lookout-check-glyph, .lookout-strip-icon, .lookout-stop-disc (color) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-sunken-rest  | status        | .lookout-strip-icon, .lookout-stop-disc (color) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-sunken-rest  | content       | .lookout-command-text, .lookout-strip-text (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-sunken-rest  | informational | .lookout-check-reason (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .lookout-tile, .lookout-command (border-color) |
  */
 
@@ -271,8 +272,15 @@
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-.lookout-check-name {
+.lookout-check-words {
   flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lookout-check-name {
   min-width: 0;
   font-family: var(--tug-font-family-mono);
   font-size: 12px;
@@ -280,6 +288,14 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+/* The service's own words, whole: they are the only account of the failure. */
+.lookout-check-reason {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  overflow-wrap: anywhere;
 }
 
 .lookout-foot {

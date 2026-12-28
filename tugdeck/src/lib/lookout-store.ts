@@ -40,6 +40,8 @@ export interface LookoutCheck {
   jobId: number | null;
   runId: number | null;
   url: string | null;
+  /** Why it failed, in the service's words, when there is no job log to say. */
+  reason: string | null;
 }
 
 export interface LookoutPr {
@@ -189,6 +191,7 @@ function parseCheck(v: unknown): LookoutCheck | null {
     jobId: num(v.jobId),
     runId: num(v.runId),
     url: str(v.url),
+    reason: str(v.reason),
   };
 }
 

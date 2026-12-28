@@ -213,7 +213,14 @@ function PrTile({ pr }: { pr: LookoutPr }): React.ReactElement {
           data-outcome={check.outcome}
         >
           <CircleX size={14} className="lookout-check-glyph" aria-hidden="true" />
-          <span className="lookout-check-name">{check.name}</span>
+          <span className="lookout-check-words">
+            <span className="lookout-check-name">{check.name}</span>
+            {check.reason !== null ? (
+              <span className="lookout-check-reason" data-slot="lookout-check-reason">
+                {check.reason}
+              </span>
+            ) : null}
+          </span>
           {canHand(check) ? (
             <TugPushButton
               size="xs"
