@@ -612,11 +612,18 @@ export class SessionEngine {
       }
       case "job_progress": {
         // A background job's newest progress line, read from its output by
-        // tugcast. Taken only while the call's job runs, so a reading that
-        // crossed the job's end on the wire cannot put its bar back.
+        // tugcast. The last one follows the job's end on the wire: tugcast
+        // reads the output once more when the job has gone.
         const id = frame.tool_use_id;
-        if (this.state.jobs.some((j) => j.toolUseId === id && j.status === "running")) {
-          this.progress({ op: "job-progress", toolUseId: id, reading: frame.reading });
+        const jobs = this.state.jobs.filter((j) => j.toolUseId === id);
+        if (jobs.length > 0) {
+          this.progress({
+            op: "job-progress",
+            toolUseId: id,
+            reading: frame.reading,
+            nowMs: Date.now(),
+            runningJob: jobs.some((j) => j.status === "running"),
+          });
         }
         return true;
       }

@@ -58,6 +58,7 @@
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-surface-toggle-primary-normal-active-rest     | --tug7-surface-global-primary-normal-default-rest | decorative
   --tug7-surface-control-primary-normal-selected-rest  | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-element-tone-icon-normal-danger-rest          | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-element-tone-icon-normal-caution-rest         | --tug7-surface-global-primary-normal-default-rest | informational
 } */
@@ -70,6 +71,7 @@
  * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="done"] (background)             |
  * | --tug7-surface-toggle-primary-normal-active-rest    | --tug7-surface-global-primary-normal-default-rest | decorative    | .tug-arc-track-tick[data-state="active"] (background)           |
  * | --tug7-surface-control-primary-normal-selected-rest | --tug7-surface-global-primary-normal-default-rest | decorative    | the join cell, active (background)                              |
+ * | --tug7-element-global-text-normal-default-rest      | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="paused"] (background)           |
  * | --tug7-element-tone-icon-normal-danger-rest         | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="stopped"] (background)          |
  * | --tug7-element-tone-icon-normal-caution-rest        | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="asked"] (background)            |
  */
@@ -166,6 +168,12 @@
 
 .tug-arc-track-cell[data-phase="join"][data-state="active"] {
   background: var(--tug7-surface-control-primary-normal-selected-rest);
+}
+
+/* A stop of the user's own is no fault: the cell is lit in ordinary ink. */
+.tug-arc-track-cell[data-state="paused"],
+.tug-arc-track-tick[data-state="paused"] {
+  background: var(--tug7-element-global-text-normal-default-rest);
 }
 
 .tug-arc-track-cell[data-state="stopped"],

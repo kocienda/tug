@@ -1379,6 +1379,12 @@ struct SessionApiRequest {
     /// `report`: the run the report belongs to, as its reporter minted it.
     #[serde(default)]
     run_id: Option<String>,
+    /// `report`: how long a wait may take in all, in ms.
+    #[serde(default)]
+    limit_ms: Option<u64>,
+    /// `report`: one counter of a loop inside loops, and where it is now.
+    #[serde(default)]
+    level: Option<crate::feeds::report_levels::LevelReport>,
     /// `spawn_headless` / `trash_headless`: the background owner — the card
     /// id becomes `background:<owner>`, which is also how `trash_headless`
     /// finds every session the owner spawned. A lab puts its run id in it.
@@ -1736,6 +1742,8 @@ async fn session_handler(
             under_unit: req.under_unit.clone().filter(|u| !u.is_empty()),
             finished: req.finished.unwrap_or(false),
             run_id: req.run_id.clone().filter(|id| !id.is_empty()),
+            limit_ms: req.limit_ms,
+            level: req.level.clone().filter(|level| !level.name.is_empty()),
         };
         let Some((on_block, attached)) = supervisor.publish_report(&live, report).await else {
             return err(StatusCode::NOT_FOUND, "unknown_session");

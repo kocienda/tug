@@ -3204,11 +3204,19 @@ struct ConfigPayload {
     implement_yield_share: Option<f64>,
     implement_backstop_share: Option<f64>,
     idle_settle_secs: Option<u64>,
+    /// Tables the project still declares that nothing reads any more, each
+    /// with what replaced it.
+    ignored: Vec<String>,
 }
 
 impl ConfigPayload {
-    fn from_arc(arc: tugtool_core::config::ArcConfig) -> Self {
+    fn of(config: tugtool_core::config::TugConfig) -> Self {
+        let ignored = config.retired_spikes.map(|_| {
+            "[tugtool.spikes] is retired and ignored: a spike is a record now (`tugtool spike list`), so the table can be deleted".to_string()
+        });
+        let arc = config.arc;
         ConfigPayload {
+            ignored: ignored.into_iter().collect(),
             surfaces: arc
                 .surfaces
                 .into_iter()
@@ -3245,7 +3253,7 @@ fn run_config(json: bool, quiet: bool) -> Result<(), AppError> {
     let root = tugtool_core::config::find_project_root().map_err(|e| e.to_string())?;
     let config =
         tugtool_core::config::Config::load_from_project(&root).map_err(|e| e.to_string())?;
-    let payload = ConfigPayload::from_arc(config.tugtool.arc);
+    let payload = ConfigPayload::of(config.tugtool);
 
     if json {
         print_ok("arc config", &payload);
@@ -3350,6 +3358,9 @@ fn run_config(json: bool, quiet: bool) -> Result<(), AppError> {
                 undeclared,
                 tugtool_core::config::IDLE_SETTLE_SECS_DEFAULT
             ),
+        }
+        for line in &payload.ignored {
+            println!("ignored:      {line}");
         }
     }
     Ok(())
@@ -4262,7 +4273,7 @@ mod tests {
     fn the_config_payload_reports_every_stage_key_as_null_when_undeclared() {
         // A project that declares none must still report all four, so a
         // consumer reads the same shape whatever the project says.
-        let payload = ConfigPayload::from_arc(tugtool_core::config::ArcConfig::default());
+        let payload = ConfigPayload::of(tugtool_core::config::TugConfig::default());
         let value = serde_json::to_value(&payload).expect("serialize");
         for key in [
             "devise_model",
@@ -4289,13 +4300,28 @@ mod tests {
     }
 
     #[test]
+    fn a_retired_spikes_table_loads_and_is_named_as_ignored() {
+        let config: tugtool_core::config::Config =
+            toml::from_str("[tugtool.spikes]\nfiles = \"spikes/*/spike.toml\"\n").expect("parse");
+        config
+            .tugtool
+            .validate()
+            .expect("the project goes on working");
+        let value = serde_json::to_value(ConfigPayload::of(config.tugtool)).expect("serialize");
+        let ignored = value["ignored"][0].as_str().expect("one line");
+        assert!(
+            ignored.starts_with("[tugtool.spikes] is retired"),
+            "{ignored}"
+        );
+    }
+
+    #[test]
     fn the_config_payload_reports_doctrine_and_laws() {
         // Undeclared, both are empty lists rather than absent, so a stage
         // reads one shape whether or not the project wrote a supplement.
-        let silent = serde_json::to_value(ConfigPayload::from_arc(
-            tugtool_core::config::ArcConfig::default(),
-        ))
-        .expect("serialize");
+        let silent =
+            serde_json::to_value(ConfigPayload::of(tugtool_core::config::TugConfig::default()))
+                .expect("serialize");
         assert_eq!(silent["doctrine"], serde_json::json!([]));
         assert_eq!(silent["laws"], serde_json::json!([]));
 
@@ -4303,8 +4329,7 @@ mod tests {
             "[tugtool.arc]\ndoctrine = [\"doc/arc.md\"]\nlaws = [\"doc/laws.md\", \"doc/decisions.md\"]\n",
         )
         .expect("parse");
-        let declared =
-            serde_json::to_value(ConfigPayload::from_arc(config.tugtool.arc)).expect("serialize");
+        let declared = serde_json::to_value(ConfigPayload::of(config.tugtool)).expect("serialize");
         assert_eq!(declared["doctrine"], serde_json::json!(["doc/arc.md"]));
         assert_eq!(
             declared["laws"],

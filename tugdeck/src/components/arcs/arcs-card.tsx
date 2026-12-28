@@ -3,9 +3,11 @@
  * every open project, in every state, always on.
  *
  * The card is one accordion. Its sections, in order: each open cycle, Arcs
- * (the arcs no cycle names and the waiting plans, with a count), Shelved,
+ * (the arcs no cycle names and the waiting plans, with a count), Open
+ * Questions and Checklists (the project's own, on no cycle), Shelved,
  * Completed and Dropped. Inside a cycle stand its map and an accordion of its
- * arc lines; inside Arcs, an accordion of arc rows and plan rows; inside
+ * arc lines; inside Arcs, an accordion of arc rows and plan rows; inside Open
+ * Questions and Checklists, an accordion of rows (`own-work`); inside
  * Completed and Dropped, an accordion of closed cycles, each the same cycle
  * read-only. Every header is drawn alike: a leading chevron, the line, and
  * its live parts; a row with nothing to open keeps its chevron, dimmed, so
@@ -122,6 +124,7 @@ import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { bringSessionForward, openCitedSession } from "@/lib/session-open";
 import { requestCycleCard } from "@/lib/open-cycles-in-card";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
+import { OwnWorkSection } from "@/components/arcs/own-work";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
 import { ArcJoinRegisterView } from "@/components/arcs/arc-join-register";
@@ -158,8 +161,10 @@ import {
   closedSet,
   cycleArcsSet,
   cycleSection,
+  LIST_ROWS,
   outerOpen,
   parseArcsOpen,
+  QUESTION_ROWS,
   sectionMoves,
   movedSection,
   setOf,
@@ -761,24 +766,25 @@ function useCycleCardDoors(cycle: { id: string; name: string; dir: string }): {
 }
 
 /**
- * The head of the card's accordion: one section for each open cycle, and the
- * Arcs section, in the order the user set them down (`order`, which holds
- * only these). Each is carried by its header (`onMovePointerDown`).
+ * The head of the card's accordion: one section for each open cycle, then
+ * Arcs, Open Questions and Checklists, in the order the user set them down
+ * (`order`, which holds only these). Each is carried by its header
+ * (`onMovePointerDown`).
  */
 function ArcsHead({
   cycles,
   rows,
   port,
   order,
-  loose,
+  others,
   onMovePointerDown,
 }: {
   cycles: readonly CycleRead[];
   rows: CycleEntryRows;
   port: ArcsOpenPort;
   order: readonly string[];
-  /** The Arcs section, drawn where `order` names it. */
-  loose: React.ReactNode;
+  /** The sections that are no cycle, by section, each drawn where `order` names it. */
+  others: Readonly<Record<string, React.ReactNode>>;
   onMovePointerDown: (section: string, event: React.PointerEvent<HTMLDivElement>) => void;
 }): React.ReactElement {
   const hosting = useCycleHosting(rows);
@@ -786,9 +792,8 @@ function ArcsHead({
   return (
     <>
       {order.map((section) => {
-        if (section === ARCS_SECTION.arcs) return <React.Fragment key={section}>{loose}</React.Fragment>;
         const read = bySection.get(section);
-        if (read === undefined) return null;
+        if (read === undefined) return <React.Fragment key={section}>{others[section]}</React.Fragment>;
         const arcsSender = cycleArcsSet(read.id);
         const hold: CycleRailHold = {
           section,
@@ -894,7 +899,7 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
     projectDir: cycle.dir,
     landed: cycle.landed,
     total: cycle.total,
-    unbriefed: cycle.unbriefed,
+    stubs: cycle.stubs,
     landedText: cycle.landedText,
     ...(cycle.emblem !== undefined ? { emblem: cycle.emblem } : {}),
     ...(cycle.tint !== undefined ? { tint: cycle.tint } : {}),
@@ -1024,7 +1029,7 @@ function ArcsClosedLedger({
  * The header's live parts are the cycle's name and a `…` menu holding the
  * map items, Open in Card and, on a Completed row, Move Back first: it clears the move and
  * the cycle returns to the open cycles, where its band offers the move
- * again. A Dropped row has no Move Back, since nothing landed on it and it
+ * again. A Dropped row has no Move Back, since all of it was dropped and it
  * would close again at once; it is reopened only by new work, and nothing
  * undrops. A refused Move Back is said under the row in the writer's words.
  */
@@ -1226,17 +1231,21 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   );
   const items = useMemo(() => listArcsCard(projection), [projection]);
   const listed = items.length > 0;
+  const asks = projection.questions.length > 0;
+  const lists = projection.lists.length > 0;
   const cycleIds = useMemo(() => projection.cycles.map((read) => read.id), [projection.cycles]);
   // The outer sections drawn now, in order.
   const sections = useMemo(
     () => [
       ...cycleIds.map(cycleSection),
       ...(listed ? [ARCS_SECTION.arcs] : []),
+      ...(asks ? [ARCS_SECTION.questions] : []),
+      ...(lists ? [ARCS_SECTION.lists] : []),
       ...(projection.shelved.length > 0 ? [ARCS_SECTION.shelved] : []),
       ...(projection.completed.length > 0 ? [ARCS_SECTION.completed] : []),
       ...(projection.dropped.length > 0 ? [ARCS_SECTION.dropped] : []),
     ],
-    [cycleIds, listed, projection.shelved.length, projection.completed.length, projection.dropped.length],
+    [cycleIds, listed, asks, lists, projection.shelved.length, projection.completed.length, projection.dropped.length],
   );
 
   // The card's one scroller, which the fit reads and every press's subject
@@ -1266,7 +1275,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   const contentRef = useRef<HTMLDivElement | null>(null);
   useAnnotationClicks(contentRef, {});
 
-  // The open cycles and Arcs are carried by their headers and set down in any
+  // The sections above the foot are carried by their headers and set down in any
   // order among themselves; the drop is one write of the saved order, which
   // the card draws from at once. The foot never moves.
   const caretRef = useRef<HTMLDivElement | null>(null);
@@ -1354,7 +1363,31 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
                   rows={projection.rows}
                   port={port}
                   order={movable}
-                  loose={listed ? <ArcsLoose items={items} port={port} onMovePointerDown={onMovePointerDown} /> : null}
+                  others={{
+                    [ARCS_SECTION.arcs]: <ArcsLoose items={items} port={port} onMovePointerDown={onMovePointerDown} />,
+                    [ARCS_SECTION.questions]: (
+                      <OwnWorkSection
+                        section={ARCS_SECTION.questions}
+                        header={<SectionTitle slot="questions" title="Open Questions" count={projection.questions.length} />}
+                        rows={projection.questions}
+                        sender={QUESTION_ROWS}
+                        open={setOf(port.open, QUESTION_ROWS)}
+                        focusGroup={ARCS_FOCUS_GROUP}
+                        onPointerDown={(event) => onMovePointerDown(ARCS_SECTION.questions, event)}
+                      />
+                    ),
+                    [ARCS_SECTION.lists]: (
+                      <OwnWorkSection
+                        section={ARCS_SECTION.lists}
+                        header={<SectionTitle slot="lists" title="Checklists" count={projection.lists.length} />}
+                        rows={projection.lists}
+                        sender={LIST_ROWS}
+                        open={setOf(port.open, LIST_ROWS)}
+                        focusGroup={ARCS_FOCUS_GROUP}
+                        onPointerDown={(event) => onMovePointerDown(ARCS_SECTION.lists, event)}
+                      />
+                    ),
+                  }}
                   onMovePointerDown={onMovePointerDown}
                 />
                 {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} open={port.outer.includes(ARCS_SECTION.shelved)} /> : null}

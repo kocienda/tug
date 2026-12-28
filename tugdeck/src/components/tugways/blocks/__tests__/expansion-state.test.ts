@@ -29,6 +29,17 @@ describe("ToolBlockExpansionState", () => {
     expect(state.size).toBe(0);
   });
 
+  test("remembers a block opened while its call ran until it is folded, and never persists it", () => {
+    const state = new ToolBlockExpansionState();
+    expect(state.isOpenedRunning("t1")).toBe(false);
+    state.setOpenedRunning("t1", true);
+    expect(state.isOpenedRunning("t1")).toBe(true);
+    expect(state.isOpenedRunning("t2")).toBe(false);
+    expect(state.toPersisted()).toBeUndefined();
+    state.setOpenedRunning("t1", false);
+    expect(state.isOpenedRunning("t1")).toBe(false);
+  });
+
   test("persists nothing when no overrides exist", () => {
     const state = new ToolBlockExpansionState();
     expect(state.toPersisted()).toBeUndefined();

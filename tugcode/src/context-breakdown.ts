@@ -24,7 +24,7 @@
 // fresh-session display.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { ClaudeHome } from "./claude-home.ts";
 
 import { countTokens } from "./tokenizer.ts";
@@ -105,6 +105,46 @@ export function tokenizeFileCached(
   const tokens = countTokens(text);
   cache.set(absPath, { mtimeMs: stat.mtimeMs, tokens });
   return tokens;
+}
+
+/** How many hops of `@path` imports Claude Code follows out of a memory file. */
+const MEMORY_IMPORT_HOPS = 4;
+
+/**
+ * The files a memory file imports: each `@path` outside a code span or a
+ * fenced block, against the importing file's own directory. A `~/` path is
+ * left as written, so it reads as missing and counts nothing.
+ */
+function memoryImports(absPath: string, text: string): string[] {
+  const prose = text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").replace(/`[^`\n]*`/g, "");
+  return [...prose.matchAll(/(?:^|\s)@([^\s@]+)/g)].map((m) => resolve(dirname(absPath), m[1]!));
+}
+
+/**
+ * A memory file's tokens with those of everything it imports, each file
+ * counted once. A project may keep its rules in `AGENTS.md` and leave a
+ * `CLAUDE.md` that imports it, where the file alone is a line or two.
+ */
+export function tokenizeMemoryFileCached(
+  absPath: string,
+  cache: Map<string, CacheEntry>,
+  hops: number = MEMORY_IMPORT_HOPS,
+  seen: Set<string> = new Set(),
+): number {
+  if (seen.has(absPath)) return 0;
+  seen.add(absPath);
+  let total = tokenizeFileCached(absPath, cache);
+  if (total === 0 || hops === 0) return total;
+  let text: string;
+  try {
+    text = readFileSync(absPath, "utf-8");
+  } catch {
+    return total;
+  }
+  for (const imported of memoryImports(absPath, text)) {
+    total += tokenizeMemoryFileCached(imported, cache, hops - 1, seen);
+  }
+  return total;
 }
 
 /**
@@ -272,8 +312,9 @@ export interface ComputeStaticCategoriesOptions {
  *   project plugin's `{agents,skills}/` — name + description, the part
  *   Claude Code loads into the system prompt. Bodies are on-demand
  *   and excluded.
- * - `memory_files`: the user `~/.claude/CLAUDE.md`, the project
- *   `cwd/CLAUDE.md`, and the auto-memory index `MEMORY.md` — the three
+ * - `memory_files`: the user `~/.claude/CLAUDE.md`, the project's
+ *   `CLAUDE.md` in `cwd` (its `AGENTS.md` when it has none), each with
+ *   the files it imports, and the auto-memory index `MEMORY.md` — the
  *   files resident in full. Per-entry memory `*.md` files are
  *   on-demand recall and excluded.
  */
@@ -294,8 +335,12 @@ export function computeStaticCategories(
     tokenizeAgentDirCached(join(pluginDir, "agents"), cache);
 
   let memory_files = 0;
-  memory_files += tokenizeFileCached(claudeHome.memoryPath(), cache);
-  memory_files += tokenizeFileCached(join(cwd, "CLAUDE.md"), cache);
+  memory_files += tokenizeMemoryFileCached(claudeHome.memoryPath(), cache);
+  // Claude Code reads a project's `AGENTS.md` by itself only when there is
+  // no `CLAUDE.md`; beside one, it is read only if imported.
+  memory_files +=
+    tokenizeMemoryFileCached(join(cwd, "CLAUDE.md"), cache) ||
+    tokenizeMemoryFileCached(join(cwd, "AGENTS.md"), cache);
   // The auto-memory index. Only the index is resident — the per-entry
   // `*.md` files beside it load on demand, so the directory is NOT
   // walked.

@@ -162,7 +162,8 @@ export function useListViewCellCallbacks(
       //
       // Selection is list state and commits whether or not the focus engine
       // is running; only the cursor / key-view half below is engine state.
-      const intent = multiSelectIntentFor(currentGesture());
+      // A body page classifies no gesture, so there the event is the record.
+      const intent = multiSelectIntentFor(currentGesture() ?? e);
       if (!e.defaultPrevented) {
         deferredSelectIndexRef.current = null;
         // A modifier gesture is a selection edit and stops there: no

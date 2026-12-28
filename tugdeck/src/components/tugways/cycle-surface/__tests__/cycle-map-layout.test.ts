@@ -3,7 +3,7 @@
  * map, and how big the map is drawn.
  *
  * The layout was reviewed rendered on an eight-entry cycle, so that cycle is
- * pinned first, exactly as it was measured when the layout left the spike it
+ * pinned first, exactly as it was measured when the layout left the mockup it
  * was drawn in. The rest pin the guarantees every host relies on: implied
  * waits are not drawn, a wire never runs through a tile it does not join, a
  * sketch's seal stands beside the entries it heads, bad input never hangs,
@@ -55,6 +55,7 @@ import {
   fitCycleMap,
   layoutCycleMap,
   measuresOf,
+  placeCycleWork,
   reducedWaits,
   sealCycleMap,
   sketchKey,
@@ -876,7 +877,7 @@ describe("cycle-map-layout — the fold", () => {
     }
   });
 
-  /** Research bench (`a65e30f4`) as recorded on 2026-12-15, less its unbriefed entries. */
+  /** Research bench (`a65e30f4`) as recorded on 2026-12-15, less its stubs. */
   const bench: CycleMapSource[] = [
     [1, []], [2, [1]], [3, [2]], [4, []], [5, [3, 4]], [6, [3, 4]], [7, [3, 4]], [8, [3, 4]], [9, []], [10, []],
     [11, []], [12, []], [13, []], [14, [13]], [15, [8, 10]], [16, [8, 9]], [17, [8, 11, 12]], [18, [8, 14]],
@@ -1091,7 +1092,7 @@ describe("cycle-map-layout — the fold", () => {
   /**
    * Native drawing layer (`d26e2d9d`) as recorded when the map's fold was
    * measured: seven sketches, six of which follow another, and eleven briefed
-   * entries, its unbriefed ones left out.
+   * entries, its stubs left out.
    */
   const NATIVE: CycleMapSource[] = (
     [
@@ -2140,6 +2141,29 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     expect(drawn.slice(1).every((w) => w !== null)).toBe(true);
     // Each drawn wire is still its own stroke's, read back by index.
     drawn.slice(1).forEach((w, k) => expect(w!.origin.slice(0, 2)).toEqual([...g.strokes[k + 1]!.points[0]!]));
+  });
+});
+
+describe("where a spike or a checklist stands", () => {
+  const arc = (n: number, waits: number[] = []) => ({ n, waits, gate: false, informs: false });
+  const gate = (n: number, waits: number[] = [], informs = false) => ({ n, waits, gate: true, informs });
+
+  it("is beside the work only when nothing waits on it", () => {
+    expect(placeCycleWork([gate(5), gate(1), arc(2, [1]), arc(3), gate(4, [3])]).beside).toEqual([4, 5]);
+  });
+
+  it("stays in the graph for another gate that waits on it", () => {
+    expect(placeCycleWork([gate(1), gate(2, [1])]).beside).toEqual([2]);
+  });
+
+  it("gives a wait on one that informs way to its own waits, through several, each once", () => {
+    const placed = placeCycleWork([arc(1), gate(2), gate(3, [1, 2], true), gate(4, [3, 1], true), arc(5, [4, 1])]);
+    expect(placed.waits.get(5)).toEqual([1, 2]);
+    expect(placed.beside).toEqual([3, 4]);
+  });
+
+  it("ends on a loop of ones that inform", () => {
+    expect(placeCycleWork([gate(1, [2], true), gate(2, [1], true), arc(3, [1])]).waits.get(3)).toEqual([]);
   });
 });
 

@@ -16,6 +16,7 @@
 
 import { type App, type BodyApp } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
+import { holdModifier } from "./_harness/client";
 
 /** The page holding the Cards card's DOM. */
 const cardsPage = (app: App): BodyApp => kindBody(app, "cards");
@@ -207,8 +208,9 @@ export async function focusCardsList(app: App): Promise<void> {
 }
 
 /** Click the Cards row whose text contains `title`, on its title text — never
- *  on a close box or a slot button, which act on the row rather than pick it. */
-export async function clickRowTitled(app: App, title: string): Promise<boolean> {
+ *  on a close box or a slot button, which act on the row rather than pick it.
+ *  `modifier` is held for the press, as ⇧ and ⌘ are to build a set. */
+export async function clickRowTitled(app: App, title: string, modifier?: "shift" | "cmd"): Promise<boolean> {
   const page: BodyApp = cardsPage(app);
   const box = await page.evalJS<{ x: number; y: number } | null>(
     `(function () {
@@ -223,7 +225,13 @@ export async function clickRowTitled(app: App, title: string): Promise<boolean> 
     })()`,
   );
   if (box === null) return false;
-  await page.nativeClick(box, { activateFirst: false });
+  if (modifier === undefined) {
+    await page.nativeClick(box, { activateFirst: false });
+  } else {
+    await holdModifier(page, [modifier], async (inner) => {
+      await inner.rpcCall<void>("nativeClick", { viewportPoint: box });
+    });
+  }
   return true;
 }
 

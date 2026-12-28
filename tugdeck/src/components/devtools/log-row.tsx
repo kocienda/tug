@@ -13,7 +13,7 @@
  * @module components/devtools/log-row
  */
 
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
 
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
@@ -28,6 +28,8 @@ import type { TugDevLogEntry, TugDevLogLevel } from "@/lib/tug-dev-log-store/typ
 
 export interface LogRowProps {
   entry: TugDevLogEntry;
+  /** The row is one the copy buttons act on. */
+  selected: boolean;
 }
 
 /** The level chip's tone: quiet for debug, louder as the level rises. */
@@ -59,7 +61,7 @@ function formatData(data: unknown): string {
   }
 }
 
-export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
+export const LogRow = memo(function LogRow({ entry, selected }: LogRowProps) {
   // Expandable data pane is per-row local state — the data is the same
   // entry reference across renders, so collapse/expand only affects
   // this row's DOM, not the store. Cleared on unmount when the entry
@@ -71,6 +73,8 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
   return (
     <div
       className="devlog-row"
+      data-entry-id={entry.id}
+      data-selected={selected ? "true" : undefined}
       data-level={entry.level}
       data-expanded={expanded ? "true" : "false"}
     >
@@ -119,5 +123,5 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
       ) : null}
     </div>
   );
-};
+});
 LogRow.displayName = "LogRow";

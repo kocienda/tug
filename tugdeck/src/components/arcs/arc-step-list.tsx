@@ -94,6 +94,7 @@ export function ArcStepItems({
                 <TugInlineMarkdown text={step.title} />
               </>
             }
+            tooltip={<TugInlineMarkdown text={step.title} />}
           />
         </TugPopupListItem>
       ))}

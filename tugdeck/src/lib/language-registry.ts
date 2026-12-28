@@ -291,6 +291,14 @@ const LOADERS: Record<string, LanguageLoader> = {
     const m = await import("@codemirror/legacy-modes/mode/clike");
     return { mode: m.cpp };
   }),
+  m: legacy(async () => {
+    const m = await import("@codemirror/legacy-modes/mode/clike");
+    return { mode: m.objectiveC };
+  }),
+  mm: legacy(async () => {
+    const m = await import("@codemirror/legacy-modes/mode/clike");
+    return { mode: m.objectiveCpp };
+  }),
 };
 
 /**
@@ -328,6 +336,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   c: "C",
   h: "C",
   cpp: "C++",
+  m: "Objective-C",
+  mm: "Objective-C++",
 };
 
 /** The file type a new, untitled Text File card starts on. */
@@ -385,16 +395,31 @@ export const SELECTABLE_LANGUAGES: readonly SelectableLanguage[] = [
   { id: "yaml", label: "YAML", ext: "yaml" },
   { id: "c", label: "C", ext: "c" },
   { id: "cpp", label: "C++", ext: "cpp" },
+  { id: "m", label: "Objective-C", ext: "m" },
+  { id: "mm", label: "Objective-C++", ext: "mm" },
 ];
+
+/**
+ * A line only an Objective-C header has. `@class` and `@protocol` count only
+ * as forward declarations, with their semicolon, because Doxygen comments in
+ * plain C headers use the same words as commands.
+ */
+const OBJC_HEADER_LINE =
+  /^[ \t]*(?:#[ \t]*import\b|@import\s+[\w.]+\s*;|@(?:class|protocol)\s+\w[\w\s,]*;|@end[ \t]*(?:$|\/[/*])|NS_ASSUME_NONNULL_BEGIN\b)/m;
 
 /**
  * The selectable-language id that matches `path`'s extension, else "text".
  * An untitled buffer (no path yet) starts on Markdown.
+ *
+ * A `.h` file is C, C++ or Objective-C by its contents alone, so a caller that
+ * holds the file's text passes it, and a header written in Objective-C reads
+ * as that.
  */
-export function languageIdForPath(path: string | null): string {
+export function languageIdForPath(path: string | null, content: string | null = null): string {
   if (path === null) return UNTITLED_LANGUAGE_ID;
   const ext = fileExtension(path);
   if (ext === null) return "text";
+  if (ext === "h" && content !== null && OBJC_HEADER_LINE.test(content)) return "m";
   const match = SELECTABLE_LANGUAGES.find((l) => l.ext === ext);
   if (match !== undefined) return match.id;
   // A grammar exists for the ext but it aliases another entry's label
@@ -476,6 +501,14 @@ const LANG_ID_ALIASES: Record<string, string> = {
   zsh: "sh",
   "c++": "cpp",
   cxx: "cpp",
+  objc: "m",
+  "obj-c": "m",
+  objectivec: "m",
+  "objective-c": "m",
+  objcpp: "mm",
+  "objc++": "mm",
+  "objective-c++": "mm",
+  "objective-cpp": "mm",
   yml: "yaml",
   markdown: "md",
   docker: "dockerfile",

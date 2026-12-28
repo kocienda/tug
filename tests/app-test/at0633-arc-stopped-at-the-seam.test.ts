@@ -18,7 +18,7 @@
  * surfaces make of it:
  *
  *  - the Arcs row's strip lights `implement`, the cell the stop names, and
- *    the note is the stop alone: `Stopped · stopped by user`;
+ *    the note is the stop alone: `You stopped it`;
  *  - the row's join register reads `unaudited`, in the caution pulse, and
  *    its sentence names the seam — `stopped before its audit` — rather than
  *    an audit that never began; `Ready to join` stands nowhere on the row;
@@ -209,7 +209,7 @@ const readRow = (app: App): Promise<RowReading> =>
     `(() => {
        const row = document.querySelector(${JSON.stringify(ROW)});
        const track = row.querySelector('[data-slot="tug-arc-track"]');
-       const lit = track.querySelector('[data-slot="tug-arc-track-cell"][data-state="stopped"]');
+       const lit = track.querySelector('[data-slot="tug-arc-track-cell"][data-state="paused"]');
        const register = row.querySelector('[data-slot="arc-join-register"]');
        return {
          phase: track.getAttribute("data-phase"),
@@ -270,7 +270,7 @@ function baseTip(): string {
 
 describe.skipIf(!SHOULD_RUN)("AT0633: a stop at the seam is not an offer", () => {
   test(
-    "the row reads `Stopped · stopped by user` in implement with the word `unaudited`, the shade never raises itself, and /arc-join still lands the branch unaudited",
+    "the row reads `You stopped it` in implement with the word `unaudited`, the shade never raises itself, and /arc-join still lands the branch unaudited",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -300,7 +300,7 @@ describe.skipIf(!SHOULD_RUN)("AT0633: a stop at the seam is not an offer", () =>
         // button runs, from the card's own shell so the calling session is
         // the bound one. The receipt is the wait: the card was told, in
         // words, on the surface the user is watching.
-        await shellUntil(app, `${tugtoolPath(CHECKOUT)} arc stop ${ARC_NAME}`, "you stopped it");
+        await shellUntil(app, `${tugtoolPath(CHECKOUT)} arc stop ${ARC_NAME}`, "You stopped it");
 
         await app.dispatchControlAction("toggle-arcs");
         // The row, with the stop folded into it: `data-stopped` on the strip
@@ -322,7 +322,7 @@ describe.skipIf(!SHOULD_RUN)("AT0633: a stop at the seam is not an offer", () =>
         expect(row.phase).toBe("implement");
         expect(row.stopped).toBe("true");
         expect(row.litCell).toBe("implement");
-        expect(row.note).toBe("Stopped · stopped by user");
+        expect(row.note).toBe("You stopped it");
 
         // ── The offer is not made, and the register says why ─────────────
         // `join_ready` is shut over every stop on a wheel-driven arc now, so

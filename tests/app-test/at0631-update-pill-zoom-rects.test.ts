@@ -20,7 +20,7 @@
  *    monotonically from the pill's rect toward the panel's, and the reverse
  *    holds on Close; the first frame is the source's own box and the last is
  *    the destination's, both ways. The surface rides the run, as the Zoom
- *    Rects spike settled on 2026-12-09: the panel comes up while the run's
+ *    Rects mockup settled on 2026-12-09: the panel comes up while the run's
  *    last rectangles are still lit, and none stand long after it is up; on
  *    Close the panel is still there, fading, when the first rectangle lights,
  *    and the pill comes back while the last are lit.

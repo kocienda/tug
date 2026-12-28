@@ -4,7 +4,7 @@
  * A commit used to wear the generic read-only skin ({@link TugAtomRef}: glyph,
  * label, resting underline) that a `file_path` in a tool header wears, so a
  * transcript paragraph naming one arc, one file and four commits read as six
- * undifferentiated blue runs. The spike drew four looks against five surfaces
+ * undifferentiated blue runs. The mockup drew four looks against five surfaces
  * and the **Node pill** settled it: a commit is a named object like the arc and
  * the session standing beside it, and it wears their box. Rail, Slab and Ink
  * are retired — the design-decision entry records them so they are not
@@ -127,7 +127,7 @@ export interface TugCommitAtomProps
   /**
    * Print the leading `commit:` word. @default true
    *
-   * **This is not the spike's retired word-off axis**, which asked whether the
+   * **This is not the mockup's retired word-off axis**, which asked whether the
    * mark should carry the word at all and was settled: it does. This is the
    * narrower, older rule about PROSE — a mention whose sentence already said
    * the word right before it (`Commit ` `86af912c`) yields, because two of the

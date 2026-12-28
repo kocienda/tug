@@ -719,6 +719,8 @@ async fn compose_files(
             cycles: Vec::new(),
             closed_cycles: Vec::new(),
             closed_more: 0,
+            spikes: Vec::new(),
+            checklists: Vec::new(),
         },
         no_repo,
         composed,
@@ -814,6 +816,8 @@ async fn attach_arcs_per_repo(
         composed.project.cycles = lists.open;
         composed.project.closed_cycles = lists.closed;
         composed.project.closed_more = lists.closed_more;
+        composed.project.spikes = lists.spikes;
+        composed.project.checklists = lists.checklists;
     }
 }
 
@@ -1085,6 +1089,8 @@ mod tests {
             cycles: Vec::new(),
             closed_cycles: Vec::new(),
             closed_more: 0,
+            spikes: Vec::new(),
+            checklists: Vec::new(),
         }
     }
 

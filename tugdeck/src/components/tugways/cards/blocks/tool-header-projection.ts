@@ -155,9 +155,9 @@ interface HeaderProjection {
 }
 
 /**
- * Bash reshapes its whole header for a commit receipt: the name becomes
- * "Git Commit" and `CommitHeaderTarget` — unmarked — replaces the command
- * row. Mirrors the wrapper's own routing via the same helpers it uses.
+ * Bash takes the name "Git Commit" for a commit and keeps its command row; the
+ * receipt line at the block's foot is unmarked. Mirrors the wrapper's own
+ * routing via the same helpers it uses.
  */
 function bashHeader(message: ToolUseMessage): HeaderProjection {
   const command = narrowBashInput(message.input).command;
@@ -172,7 +172,7 @@ function bashHeader(message: ToolUseMessage): HeaderProjection {
     /\bgit\b[\s\S]*\bcommit\b/.test(command) &&
     parseGitCommit(command, terminal.stdout ?? "") !== null
   ) {
-    return { name: "Git Commit" };
+    return { name: "Git Commit", target: command };
   }
   return {
     name: message.toolName,

@@ -23,8 +23,10 @@ import { cycleWhenText } from "@/components/tugways/cycle-surface/cycle-read";
 import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleProposalAction, cycleProposalParams } from "@/lib/cycle-proposal";
 import type {
+  ChecklistWire,
   CycleEntryWire,
   CycleWire,
+  SpikeWire,
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 import {
@@ -32,6 +34,7 @@ import {
   cycleEntryRows,
   documentArcRowsFromSnapshot,
   listArcsCard,
+  ownDropWords,
   projectArcsCard,
   type ArcsCardSession,
 } from "../arcs-projection";
@@ -90,6 +93,8 @@ describe("projectArcsCard — no cycles", () => {
       rows: { arcs: new Map(), plans: new Map() },
       arcs: [],
       plans: [],
+      questions: [],
+      lists: [],
       shelved: [],
       completed: [],
       dropped: [],
@@ -171,7 +176,7 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const read = cycleOf(DATA);
     expect(read.id).toBe("3f9a1c2e");
     expect(read.name).toBe("Arc hardening");
-    expect(read.landedText).toBe("1 of 4 landed");
+    expect(read.landedText).toBe("1/4 landed");
     expect(read.entries.map((e) => e.state)).toEqual(["joined", "running", "ready", "waiting"]);
   });
 
@@ -220,10 +225,13 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
         name: "Arc hardening",
         project: DATA.projects[0]!.display_name,
         dir: GOLDEN_CYCLE.project_dir,
-        landedText: "1 of 4 landed",
+        landedText: "1/4 landed",
         landed: 1,
         total: 4,
-        unbriefed: 0,
+        questions: 0,
+        checked: 0,
+        items: 0,
+        stubs: 0,
         // An arc is running on it, so Drop All has nothing to drop yet.
         drops: null,
       },
@@ -242,16 +250,16 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     expect(projection.empty).toBe(false);
   });
 
-  test("a shelved cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+  test("a shelved cycle's row counts the scoped work, and its stubs beside it", () => {
     const promised = {
       ...GOLDEN_CYCLE,
       shelved: "2026-11-30T09:00:00Z",
       entries: [
         ...GOLDEN_CYCLE.entries,
-        { ...GOLDEN_CYCLE.entries[3]!, n: 9, state: "unbriefed" as const, promise: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } },
+        { ...GOLDEN_CYCLE.entries[3]!, n: 9, state: "stub" as const, stub: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } },
       ],
     };
-    expect(projectArcsCard(withCycles([promised]), NOBODY).shelved[0]!.landedText).toBe("1 of 4 landed, 1 to brief");
+    expect(projectArcsCard(withCycles([promised]), NOBODY).shelved[0]!.landedText).toBe("1/4 landed · 1 stub");
   });
 });
 
@@ -281,7 +289,7 @@ describe("projectArcsCard — closed cycles", () => {
       name: "Share Turns",
       project: DATA.projects[0]!.display_name,
       dir: GOLDEN_CYCLE.project_dir,
-      landedText: `1 of ${GOLDEN_CYCLE.entries.length} landed`,
+      landedText: `1/${GOLDEN_CYCLE.entries.length} landed`,
       closedAt: "2026-11-20T10:00:00Z",
       cycle: partly,
     });
@@ -291,15 +299,29 @@ describe("projectArcsCard — closed cycles", () => {
     );
   });
 
-  test("a closed cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+  test("a cycle whose only finished work is an answered question is Completed", () => {
+    const base = closedCycle("0000c002", "Which Reader", 0, "2026-11-22T10:00:00Z");
+    const answered: CycleWire = {
+      ...base,
+      entries: [
+        { ...base.entries[0]!, state: "dropped" },
+        { ...base.entries[1]!, state: "done", kind: "spike" },
+      ],
+    };
+    const projection = projectArcsCard(withClosed([answered]), NOBODY);
+    expect(projection.completed.map((c) => c.id)).toEqual(["0000c002"]);
+    expect(projection.dropped).toEqual([]);
+  });
+
+  test("a closed cycle's row counts the scoped work, and its stubs beside it", () => {
     const base = closedCycle("0000c001", "Share Turns", 1, "2026-11-20T10:00:00Z");
     const promised: CycleWire = {
       ...base,
-      entries: [...base.entries, { ...base.entries[3]!, n: 9, state: "unbriefed" }],
-      unbriefed: 1,
+      entries: [...base.entries, { ...base.entries[3]!, n: 9, state: "stub" }],
+      stubs: 1,
     };
     const projection = projectArcsCard(withClosed([promised]), NOBODY);
-    expect(projection.completed[0]!.landedText).toBe(`1 of ${GOLDEN_CYCLE.entries.length} landed, 1 to brief`);
+    expect(projection.completed[0]!.landedText).toBe(`1/${GOLDEN_CYCLE.entries.length} landed · 1 stub`);
   });
 
   test("both folds are newest closed first", () => {
@@ -484,7 +506,7 @@ describe("projectArcsCard — a cycle of one", () => {
     const read = cycleOf(withCycles([solo]));
     expect(read.id).toBe(GOLDEN_CYCLE.id);
     expect(read.name).toBe(GOLDEN_CYCLE.name);
-    expect(read.landedText).toBe("0 of 1 landed");
+    expect(read.landedText).toBe("0/1 landed");
     expect(read.tiles.map((t) => t.n)).toEqual([GOLDEN_CYCLE.entries[1]!.n]);
     expect(read.sketches.length).toBe(GOLDEN_CYCLE.sketches?.length ?? 0);
     expect(read.seals.length).toBe(read.sketches.length);
@@ -498,7 +520,7 @@ describe("projectArcsCard — a cycle of one", () => {
 
   test("a second entry makes it a cycle of two, in the same shape", () => {
     const two = cycleWith(GOLDEN_CYCLE.entries.slice(0, 2));
-    expect(cycleOf(withCycles([two])).landedText).toBe("1 of 2 landed");
+    expect(cycleOf(withCycles([two])).landedText).toBe("1/2 landed");
   });
 
   test("a cycle with no entry draws nothing", () => {
@@ -553,6 +575,75 @@ describe("listArcsCard — the rows the arrows walk", () => {
     expect(items.map((i): string => i.kind)).toEqual([
       ...bare.arcs.map(() => "arc"),
       ...bare.plans.map(() => "plan"),
+    ]);
+  });
+});
+
+describe("projectArcsCard — the project's own questions and lists", () => {
+  const AT = "2026-12-20T00:00:00Z";
+  const spike = (id: string, options: string[]): SpikeWire => ({
+    id,
+    title: `Question ${id}`,
+    question: `Question ${id}`,
+    state: "open",
+    effect: "blocks",
+    options: options.map((label, i) => ({ n: i + 1, label })),
+    created: AT,
+    updated: AT,
+  });
+  const list = (id: string, state: ChecklistWire["state"], items: ChecklistWire["items"][number]["state"][]): ChecklistWire => ({
+    id,
+    name: `List ${id}`,
+    state,
+    ordered: false,
+    items: items.map((s, i) => ({ n: i + 1, text: `Item ${i + 1}`, state: s })),
+    created: AT,
+    updated: AT,
+  });
+  const project = { ...DATA.projects[0]!, cycles: [], closed_cycles: [], changesets: [], document_arcs: [], display_name: "one" };
+  const snapshot: WorkspacesChangesetSnapshot = {
+    projects: [
+      {
+        ...project,
+        project_dir: "/one",
+        spikes: [spike("s1", ["A", "B"]), spike("s2", [])],
+        checklists: [list("bugs", "standing", ["open", "done", "open"]), list("l1", "open", ["open"])],
+      },
+      // The same repository under another spelling, and a list of its own.
+      {
+        ...project,
+        project_dir: "/two",
+        display_name: "two",
+        spikes: [spike("s1", ["A", "B"])],
+        checklists: [list("empty", "standing", [])],
+      },
+    ],
+  };
+  const projection = projectArcsCard(snapshot, NOBODY);
+
+  test("each is one row, in frame order, naming its project and how it stands", () => {
+    expect(projection.questions.map((q) => [q.id, q.title, q.note, q.dir])).toEqual([
+      ["s1", "Question s1", "one · 2 options", "/one"],
+      ["s2", "Question s2", "one · no options yet", "/one"],
+    ]);
+    expect(projection.lists.map((l) => [l.id, l.title, l.note, l.dir])).toEqual([
+      ["bugs", "List bugs", "one · standing · 2 open", "/one"],
+      ["l1", "List l1", "one · 1 open", "/one"],
+      ["empty", "List empty", "two · standing · nothing open", "/two"],
+    ]);
+  });
+
+  test("a card with nothing else is not empty, and neither is a row of the arcs", () => {
+    expect(projection.empty).toBe(false);
+    expect(listArcsCard(projection)).toEqual([]);
+  });
+
+  test("a drop says what goes with it", () => {
+    expect(ownDropWords(projection.questions[0]!)).toBe("Drop this question without an answer? Nothing undrops.");
+    expect(projection.lists.map(ownDropWords)).toEqual([
+      "Drop this list and its 2 open items? Nothing undrops.",
+      "Drop this list and its open item? Nothing undrops.",
+      "Drop this list? Nothing undrops.",
     ]);
   });
 });

@@ -1,0 +1,176 @@
+/* ============================================================================
+   Cycle Completion Mockup
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .mk-done-band-words (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-done-chevron, .mk-done-fold-head, .mk-done-fold-count, .mk-done-why (color) |
+ * | --tug7-element-chart-fill-normal-good-rest       | --tug7-surface-global-primary-normal-content-rest | informational | .mk-done-check, .mk-done-finished (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-done-card, .mk-done-cycle, .mk-done-fold, .mk-done-fold-row, .mk-done-band (border-color) |
+ */
+
+/* The card at a sidebar's width, on its content ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-card {
+  box-sizing: border-box;
+  inline-size: 380px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  overflow: hidden;
+}
+
+/* One cycle, a hairline from the next. */
+.mk-done-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px;
+}
+
+.mk-done-cycle + .mk-done-cycle,
+.mk-done-cycle + .mk-done-fold {
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-done-stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mk-done-head-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-finished {
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+/* The map, on the card's well. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.mk-done-well {
+  border-radius: 6px;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+}
+
+/* The column-gap section: the sliders, then the map at the width they set. */
+.mk-done-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mk-done-gap-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 16px;
+}
+
+.mk-done-gap-well {
+  inline-size: var(--mk-done-gap-w);
+}
+
+/* A's band under the map: the words, then the button. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-band {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-band-words {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-check {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+/* The band's verb, at its lower right. */
+.mk-done-band > .tug-push-button {
+  align-self: flex-end;
+}
+
+/* The Completed fold at the card's foot. */
+.mk-done-fold {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-fold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 6px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-fold-count {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-done-fold-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* Why a cycle offers no move yet. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-done-why {
+  padding-inline-start: 22px;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-done-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  inline-size: 380px;
+}

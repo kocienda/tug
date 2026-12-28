@@ -1752,7 +1752,10 @@ fn record_shell_facts(
     if !facts_library::shell_call_ran(output) {
         return;
     }
-    let session = tug_session_id.as_str();
+    // The row's id, because these keys are what stops a replay recording a
+    // call twice, and a relaunch replays a Codex session under its row's id.
+    let row_id = ledger.row_id_of(tug_session_id.as_str());
+    let session = row_id.as_str();
     let key = facts_library::shell_key(session, tool_use_id);
     record_fact_best_effort(
         ledger,
@@ -2821,6 +2824,25 @@ async fn relay_session_io_tracked(
                                 })
                                 .await;
                             }
+                            // An engine that mints its own ids leaves the
+                            // card's address with no row, so the ledger is
+                            // told which row it stands for.
+                            if record_id != tug_session_id.as_str()
+                                && let Some(ledger) = session_ledger
+                            {
+                                let alias = tug_session_id.to_string();
+                                let row_id = record_id.to_owned();
+                                if let Err(err) = ledger
+                                    .run(move |l| l.note_session_alias(&alias, &row_id))
+                                    .await
+                                {
+                                    warn!(
+                                        session = %tug_session_id,
+                                        error = %err,
+                                        "note_session_alias failed; what this session records will not reach its row"
+                                    );
+                                }
+                            }
                             // The latch belongs to the entry's current
                             // segment only. A prompt queued while this
                             // segment spawned (a rotation's stage prompt)
@@ -2852,10 +2874,11 @@ async fn relay_session_io_tracked(
                             //
                             // Sent after `record`, so the ordering W2 settled
                             // is untouched: the row push, then `bind_arc_ok`,
-                            // then this. Only for an id that *changed* — the
-                            // first `session_init` of a card seats nothing the
-                            // spawn ack did not already say — and never for a
-                            // `/new`, which births a line and has
+                            // then this. Only for an id the deck has not been
+                            // told: one that *changed*, or a first one that is
+                            // not the address the spawn ack named, which is
+                            // every fresh Codex thread. Never for a `/new`,
+                            // which births a line and has
                             // `session_line_rebound` for exactly this job.
                             if let (Some(tx), Some(card), Some(line), Some(current)) = (
                                 control_tx,
@@ -2865,7 +2888,8 @@ async fn relay_session_io_tracked(
                             ) && rebound.is_none()
                                 && previous_claude_id
                                     .as_deref()
-                                    .is_some_and(|previous| previous != current)
+                                    .unwrap_or_else(|| tug_session_id.as_str())
+                                    != current
                             {
                                 let _ = tx.send(
                                     crate::feeds::agent_supervisor::build_session_line_seated_frame(
@@ -5786,6 +5810,41 @@ mod tests {
             Some("line-1"),
             "an unannounced id change still joins the card's line"
         );
+    }
+
+    #[tokio::test]
+    async fn a_first_init_on_another_id_seats_the_card_and_names_the_row() {
+        // What a fresh Codex thread is: the card is addressed by the Tug id
+        // and the engine answers with an id of its own.
+        let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+        let (_, control) = drive_segments(
+            sessions.clone(),
+            "tug-1",
+            Some("line-1"),
+            &[&init_line("thread-1")],
+        )
+        .await;
+        assert_eq!(sessions.row_id_of("tug-1"), "thread-1");
+        let seated: Vec<_> = control
+            .iter()
+            .filter(|f| f["action"] == "session_line_seated")
+            .collect();
+        assert_eq!(seated.len(), 1, "{control:?}");
+        assert_eq!(seated[0]["session_id"], "thread-1");
+    }
+
+    #[tokio::test]
+    async fn a_first_init_on_the_cards_own_id_seats_nothing() {
+        let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+        let (_, control) = drive_segments(
+            sessions.clone(),
+            "root",
+            Some("line-1"),
+            &[&init_line("root")],
+        )
+        .await;
+        assert_eq!(sessions.row_id_of("root"), "root");
+        assert!(control.iter().all(|f| f["action"] != "session_line_seated"));
     }
 
     #[tokio::test]

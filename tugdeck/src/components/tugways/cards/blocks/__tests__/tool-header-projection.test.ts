@@ -55,7 +55,7 @@ describe("toolHeaderParts — per-wrapper header text", () => {
     ).toEqual(["Bash", "just app-test"]);
   });
 
-  test("a git-commit receipt projects its composed name and no target", () => {
+  test("a git-commit receipt projects its composed name and the command it keeps", () => {
     expect(
       toolHeaderParts(
         call({
@@ -64,7 +64,7 @@ describe("toolHeaderParts — per-wrapper header text", () => {
           result: "[main abc1234] land it\n 1 file changed",
         }),
       ),
-    ).toEqual(["Git Commit"]);
+    ).toEqual(["Git Commit", 'git commit -m "land it"']);
   });
 
   test("file tools project the basename their TugAtomRef displays", () => {

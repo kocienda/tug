@@ -238,13 +238,13 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         expect(landed?.id, "for the cycle whose arc landed").toBe(landedId);
         expect(landed?.name, "with its name").toBe(LANDED_NAME);
         expect(landed?.project.length ?? 0, "its project").toBeGreaterThan(0);
-        expect(landed?.landed, "how much landed").toBe("1 of 1 landed");
+        expect(landed?.landed, "how much landed").toBe("1/1 landed");
         expect(landed?.when, "and when it closed").toMatch(/^closed \S/);
         expect(landed?.buttons, "and no control of its own but its `…` menu, for the map").toBe(1);
         const dropped = listed.dropped?.rows[0];
         expect(listed.dropped?.rows.length, "Dropped has one row").toBe(1);
         expect(dropped?.id, "for the cycle where nothing landed").toBe(droppedId);
-        expect(dropped?.landed).toBe("0 of 1 landed");
+        expect(dropped?.landed).toBe("0/1 landed");
 
         // ── A pressed row opens the whole ledger, read-only ───────────────
         await rail.click(`${RAIL} [data-slot="arcs-completed"] [data-cycle="${landedId}"] [data-slot="arcs-closed-row"]`);

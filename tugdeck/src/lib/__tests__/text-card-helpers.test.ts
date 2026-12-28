@@ -93,6 +93,19 @@ describe("language identification", () => {
     expect(languageIdForPath(null)).toBe("md"); // untitled starts on Markdown
   });
 
+  test("Objective-C is named by extension, and in a header by its contents", () => {
+    expect(languageIdForPath("/x/foo.m")).toBe("m");
+    expect(languageIdForPath("/x/foo.mm")).toBe("mm");
+    expect(languageLabelFor("/x/foo.m")).toBe("Objective-C");
+    const h = "/x/foo.h";
+    expect(languageIdForPath(h)).toBe("c");
+    expect(languageIdForPath(h, "#include <stdio.h>\nint f(void);\n")).toBe("c");
+    expect(languageIdForPath(h, "/**\n@class Foo\n@interface Foo\n*/\nint f(void);\n")).toBe("c");
+    expect(languageIdForPath(h, "#import <AppKit/AppKit.h>\n")).toBe("m");
+    expect(languageIdForPath(h, "@class A, B;\n")).toBe("m");
+    expect(languageIdForPath(h, "@interface A : NSObject\n@end\n")).toBe("m");
+  });
+
   test("extensionForLanguageId round-trips selectable ids", () => {
     expect(extensionForLanguageId("ts")).toBe("ts");
     expect(extensionForLanguageId("text")).toBeNull();

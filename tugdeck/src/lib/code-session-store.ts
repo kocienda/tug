@@ -350,7 +350,10 @@ function cycleAtomVerdict(
   projectDir?: string;
   landed?: number;
   entries?: number;
-  unbriefed?: number;
+  questions?: number;
+  checked?: number;
+  items?: number;
+  stubs?: number;
   state?: CycleRefStateWord;
 } {
   const answer = cycleCitationStore.getAnswer(atom.value);
@@ -365,7 +368,10 @@ function cycleAtomVerdict(
     projectDir: answer.projectDir,
     landed: answer.landed,
     entries: answer.entries,
-    unbriefed: answer.unbriefed,
+    questions: answer.questions,
+    checked: answer.checked,
+    items: answer.items,
+    stubs: answer.stubs,
     state: answer.state,
   };
 }
@@ -720,7 +726,7 @@ export class CodeSessionStore extends Subscribable {
     this._lifecycleUnsubs.push(
       this.lifecycle.observeConnectionDidClose(() => {
         if (this._disposed) return;
-        this.reports.clear();
+        this.reports.transportClosed();
         this.dispatch({ type: "transport_close" });
       }),
     );
@@ -965,6 +971,7 @@ export class CodeSessionStore extends Subscribable {
       // (`max_tokens`). Set per-turn, cleared at the boundary ([L02]).
       outputTruncated: this.state.outputTruncated,
       compacting: this.state.compacting,
+      compactingSince: this.state.compacting ? this.state.compactingSince : null,
       // Most recent forward-incompatible `unknown_event` (or null). The
       // reducer assigns a fresh object only on an `unknown_event` frame,
       // so the reference is `Object.is`-stable across quiescent rebuilds
@@ -2526,7 +2533,7 @@ export class CodeSessionStore extends Subscribable {
         return;
       case "job-progress": {
         const reading = narrowJobProgressReading(op.reading);
-        if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading);
+        if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading, op.nowMs, op.runningJob);
         return;
       }
       case "output":
@@ -2534,9 +2541,6 @@ export class CodeSessionStore extends Subscribable {
         return;
       case "close":
         this.reports.close(op.toolUseId);
-        return;
-      case "clear":
-        this.reports.clear();
         return;
     }
   }

@@ -4,7 +4,7 @@
  *
  *   1. A new card is on All Open and Titled: it draws both of the project's
  *      cycles, each with its whole map under a head naming it, every mark
- *      saying its words. A promise says them too, on a shelf within the card.
+ *      saying its words. A stub says them too, on a shelf within the card.
  *   2. Choosing one cycle leaves the card on it alone, with no head, since the
  *      card is then that cycle. Its map is no wider than the card.
  *      Choosing Discs draws the same marks with no words.
@@ -90,8 +90,8 @@ beforeAll(() => {
   run(["cycle", "add-entry", chosenId, "--brief", "briefs/second.md", "--wait", "1", "--from", "A"]);
   otherId = cycle("at1004-other", "# Sketch\n\nA cycle of one.\n");
   run(["cycle", "add-entry", otherId, "--brief", "briefs/other.md", "--from", "A"]);
-  const promised = ["the motion pass", "the docs pass", "the last pass", "the pass after it"];
-  run(["brief", "promise", "briefs/other.md", ...promised]);
+  const stubs = ["the motion pass", "the docs pass", "the last pass", "the pass after it"];
+  run(["brief", "stub", "briefs/other.md", ...stubs]);
 });
 
 afterAll(() => {
@@ -223,7 +223,7 @@ describe.skipIf(!SHOULD_RUN)("AT1004: a full-size Cycles & Arcs card keeps the c
             expect(other?.words.slice().sort()).toEqual(
               ["A cycle of one.", "Other brief", "the docs pass", "the last pass", "the motion pass", "the pass after it"].sort(),
             );
-            expect(other?.shelved, "a promise stands where the card shows it").toBe(true);
+            expect(other?.shelved, "a stub stands where the card shows it").toBe(true);
 
             await choose(card, "at1004-chosen");
             const one = await until(card, `r.cycles.length === 1`);

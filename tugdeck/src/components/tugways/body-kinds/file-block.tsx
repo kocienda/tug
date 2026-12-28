@@ -318,6 +318,8 @@ const EXT_TO_LANG: Readonly<Record<string, string>> = Object.freeze({
   cc: "cpp",
   hpp: "cpp",
   hxx: "cpp",
+  m: "objective-c",
+  mm: "objective-cpp",
   cs: "csharp",
   fs: "fsharp",
   ml: "ocaml",

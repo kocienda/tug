@@ -2089,10 +2089,15 @@ export interface ResolvedCycle {
   projectDir: string;
   /** How many of its entries have joined. */
   landed: number;
-  /** How many entries it has, unbriefed ones left out. */
+  /** How many entries it has, stubs, spikes and checklists left out. */
   entries: number;
-  /** How many entries are unbriefed, counted beside `entries`. */
-  unbriefed: number;
+  /** How many entries are stubs, counted beside `entries`. */
+  stubs: number;
+  /** How many of its spikes are still to be answered. */
+  questions: number;
+  /** How many items of its checklists are settled, of `items`. */
+  checked: number;
+  items: number;
   state: CycleRefState;
 }
 
@@ -2362,14 +2367,17 @@ export function decodeResolveCyclesOk(payload: unknown): ResolveCyclesOk | null 
       // A cycle id is eight lowercase hex characters, as a sketch's is.
       if (!isSketchId(e.id)) continue;
       if (typeof e.project_dir !== "string" || e.project_dir.length === 0) continue;
-      if (e.state !== "open" && e.state !== "closed" && e.state !== "shelved") continue;
+      if (e.state !== "open" && e.state !== "finished" && e.state !== "closed" && e.state !== "shelved") continue;
       found.push({
         id: e.id,
         name: typeof e.name === "string" ? e.name : "",
         projectDir: e.project_dir,
         landed: typeof e.landed === "number" ? e.landed : 0,
         entries: typeof e.entries === "number" ? e.entries : 0,
-        unbriefed: typeof e.unbriefed === "number" ? e.unbriefed : 0,
+        stubs: typeof e.stubs === "number" ? e.stubs : 0,
+        questions: typeof e.questions === "number" ? e.questions : 0,
+        checked: typeof e.checked === "number" ? e.checked : 0,
+        items: typeof e.items === "number" ? e.items : 0,
         state: e.state,
       });
     }

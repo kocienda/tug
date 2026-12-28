@@ -379,9 +379,16 @@ fn compose_entries(m: &Material<'_>, record: &CycleRecord, shown: &mut Shown, ou
         if let Some(label) = &e.label {
             let _ = write!(out, ", label \"{label}\"");
         }
-        let _ = write!(out, ", brief {}", e.brief);
-        if let Some(title) = brief_title(m.repo, &e.brief) {
-            let _ = write!(out, " \"{title}\"");
+        if e.work.is_some() {
+            let _ = write!(out, ", {}", e.kind().as_str());
+            if let Some(work) = &entry.record {
+                let _ = write!(out, " \"{}\"", work.title());
+            }
+        } else {
+            let _ = write!(out, ", brief {}", e.brief);
+            if let Some(title) = brief_title(m.repo, &e.brief) {
+                let _ = write!(out, " \"{title}\"");
+            }
         }
         if let Some(by) = tugarc_core::brief::find_brief(m.paths, &e.brief_id)
             .into_iter()
@@ -1099,7 +1106,7 @@ pub fn subjects_for(paths: &Paths, root: &Path, line: &WorkLine) -> Vec<(Subject
         (WorkKind::BriefCommitted, WorkObject::Brief { brief }) => all
             .iter()
             .filter(|r| {
-                r.entries.iter().any(|e| &e.brief_id == brief)
+                r.entries.iter().any(|e| e.of_brief(brief))
                     || r.sketches
                         .iter()
                         .any(|s| s.brief_id.as_ref() == Some(brief))

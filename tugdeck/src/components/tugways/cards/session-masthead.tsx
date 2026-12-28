@@ -137,7 +137,10 @@ import {
 } from "@/lib/directory-grant";
 import { PermissionRulesStore } from "@/lib/permission-rules-store";
 import type { PermissionsSnapshot } from "@/lib/permission-rules";
-import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
+import {
+  cardSessionBindingStore,
+  useLedgerSegmentForCard,
+} from "@/lib/card-session-binding-store";
 import { sessionRenameModeStore } from "@/lib/session-rename-mode-store";
 import { useSessionBranch } from "@/lib/changeset-all-store";
 import { useOverview } from "@/lib/overview-store";
@@ -843,6 +846,8 @@ export const SessionMasthead = React.memo(function SessionMasthead({
   }, [cardId]);
   // The last few beats for this session — shown in the activity line's popover.
   const history = linesForScope(digest.lines, sessionId, BEAT_HISTORY_COUNT);
+  // The segment this card is seated on, which is the id a post names.
+  const seatedId = useLedgerSegmentForCard(cardId ?? "", sessionId);
   // …and the Observer posts they group under ([B08]). Newest-first, to match
   // the lines, and filtered to this session's own — the channel also carries
   // the user's questions and the Operator's answers, and neither is a heading
@@ -851,11 +856,13 @@ export const SessionMasthead = React.memo(function SessionMasthead({
     () =>
       overview.posts
         .filter(
-          (post) => post.author === "observer" && post.sessionId === sessionId,
+          (post) =>
+            post.author === "observer" &&
+            (post.sessionId === sessionId || post.sessionId === seatedId),
         )
         .map((post) => ({ atMs: post.atMs, text: post.body }))
         .reverse(),
-    [overview.posts, sessionId],
+    [overview.posts, sessionId, seatedId],
   );
   // Right-click the SUMMARY panel's citation → Copy that flat string alone.
   // The row's own menu offers the atom's whole flavor set; this one writes

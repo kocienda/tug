@@ -38,11 +38,17 @@
  * entries it heads. Inside the layout a seal is a negative number, so it
  * never meets an entry's; no caller sees that number.
  *
- * An entry that has no brief yet stands outside the graph, on a shelf under
+ * A stub stands outside the graph, on a shelf under
  * it (`cycleMapShelves`): the graph's first column means "can start now",
  * which is false of such an entry. Each group of them is one shelf, the fan
  * block's frame with a heading, holding its marks in number order with no
  * wire in or out. The fan rule above applies to briefed entries only.
+ *
+ * A spike or a checklist is in the graph when an entry waits on it, wired as
+ * any entry is, and stands on a shelf of its own when none does
+ * (`placeCycleWork`). So where the mark stands says whether it holds work up.
+ * Only the recorded waits decide it, never how the entry stands, so answering
+ * a question or settling a list moves no mark.
  *
  * A mark may open where it stands (`spreadCycleMap`, `spreadCycleMapShelf`):
  * the plane is laid out a second time with the mark open, in the same columns
@@ -1389,7 +1395,7 @@ export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>
 
 /**
  * What a layout or a geometry is measured at: one of the map's sizes, or a
- * size's measures given whole, which is how a spike draws a proposed tile
+ * size's measures given whole, which is how a mockup draws a proposed tile
  * before it is one of the sizes.
  */
 export type CycleMapScale = CycleMapSize | CycleMapMeasures;
@@ -2316,6 +2322,52 @@ export function drawCycleMapWires(
 // ---------------------------------------------------------------------------
 // Shelves
 // ---------------------------------------------------------------------------
+
+/** What the placement reads of an entry: its waits, and whether it is a spike or a checklist. */
+export interface CycleWorkSource {
+  n: number;
+  waits: readonly number[];
+  /** A spike or a checklist, which is in the graph only when it is waited on. */
+  gate: boolean;
+  /** A spike that informs: a wait on it gives way to its own waits. */
+  informs: boolean;
+}
+
+/** Where a cycle's spikes and checklists stand, and the waits the map draws. */
+export interface CycleWorkPlaced {
+  /** Each entry's waits, one on a spike that informs replaced by that spike's own. */
+  waits: ReadonlyMap<number, readonly number[]>;
+  /** The spikes and checklists nothing waits on, in number order: the shelf beside the work. */
+  beside: readonly number[];
+}
+
+/**
+ * Place a cycle's spikes and checklists: in the graph when any entry waits on
+ * one, else beside the work. A wait on a spike that informs is no wait on it,
+ * so such a spike is always beside the work.
+ */
+export function placeCycleWork(sources: readonly CycleWorkSource[]): CycleWorkPlaced {
+  const byN = new Map(sources.map((s) => [s.n, s]));
+  const waits = new Map(
+    sources.map((s): [number, readonly number[]] => {
+      const out = new Set<number>();
+      const passed = new Set<number>();
+      const take = (n: number): void => {
+        const on = byN.get(n);
+        if (on?.informs !== true) out.add(n);
+        else if (!passed.has(n)) {
+          passed.add(n);
+          on.waits.forEach(take);
+        }
+      };
+      s.waits.forEach(take);
+      return [s.n, [...out]];
+    }),
+  );
+  const waitedOn = new Set([...waits.values()].flat());
+  const beside = sources.filter((s) => s.gate && !waitedOn.has(s.n)).map((s) => s.n);
+  return { waits, beside: beside.sort((a, b) => a - b) };
+}
 
 /** What the shelves read of an entry with no brief: its number, its waits and its group. */
 export interface CycleMapShelfSource {

@@ -25,7 +25,7 @@ describe("the waiting mark", () => {
   });
 
   test("only a running entry reads its session", () => {
-    const states: CycleMapTileState[] = ["joined", "running", "dropped", "ready", "waiting", "unbriefed"];
+    const states: CycleMapTileState[] = ["joined", "running", "dropped", "ready", "waiting", "stub"];
     expect(states.filter((s) => cycleBadgeSession(s, "sess-1") !== "")).toEqual(["running"]);
     expect(cycleBadgeSession("running", undefined)).toBe("");
   });

@@ -30,16 +30,21 @@
  * say, from the runs' `unit` and `under`; the store merges nothing.
  *
  * A run that names its **unit** (`file`, `test`, `phase`) carries its unit
- * rows, and the block draws a call with such a run as report panels rather
- * than a line. The entry's own line fields are the latest frame's, for the
- * one-line readers.
+ * rows. Every run is drawn as a progress figure, with a unit or without one.
  *
- * When such a call closes, its entry is kept as the call's **settled** runs,
+ * A background job's download, which tugcast reads from the job's output, is
+ * a run of its call too, unless the command had already reported one of its
+ * own: a command's own report is what it says it is doing.
+ *
+ * A dropped connection takes nothing away: the turn is held through it, and
+ * the call goes on where it runs ({@link ReportStore.transportClosed}).
+ *
+ * When a call that reported closes, its entry is kept as its **settled** runs,
  * so the block can show how they ended. tugcast records them too, when the
  * call ends, and gives them back on replay after the line that carried the
  * call's `tool_result` ({@link ReportStore.restoreSettled}), so a reloaded
- * card draws the finished panel it drew live. Nothing evicts a settled
- * entry: the page holds every call it has drawn a panel for, and the ledger
+ * card draws the figures it drew live. Nothing evicts a settled
+ * entry: the page holds every call it has drawn a figure for, and the ledger
  * keeps them as long as their session. A block restored from a transcript
  * with no recorded runs renders its output as it always did.
  */
@@ -48,7 +53,7 @@ import { isDecodeError } from "@tugproto/decode";
 import { appendLiveOutput } from "@tugproto/outbound";
 import { decodeOutbound, type ReportFrame as WireReportFrame } from "@tugproto/outbound-decoders";
 
-import type { JobProgressReading } from "./job-progress-model";
+import { jobRun, narrowJobProgressReading, type JobProgressReading } from "./job-progress-model";
 
 /**
  * Where a unit of a run stands. `unreported` is never read from the wire: it
@@ -99,6 +104,25 @@ export interface RunUnit {
   history?: string;
 }
 
+/** One counter of a loop inside loops, as tugcast's fold holds it. */
+export interface RunLevel {
+  /** What it counts, singular (`movie`). */
+  name: string;
+  /** The one in hand, counting from 1; 0 when none has begun in this pass. */
+  n: number;
+  total: number;
+  /** What the one in hand is called. */
+  item?: string;
+  /**
+   * How many times it has been started over. Within a pass a place that landed
+   * stays landed; a counter back at its first place is in a later pass, and
+   * its earlier marks were another walk's.
+   */
+  pass: number;
+  /** The places of this pass that failed, or held something that did. */
+  failed: readonly number[];
+}
+
 /** One run's latest snapshot. */
 export interface Run {
   /** The run's id; `label:<label>` for a reporter that minted none. */
@@ -108,7 +132,7 @@ export interface Run {
   done?: number;
   total?: number;
   failures?: number;
-  /** What the run counts; present when the run is a report panel's. */
+  /** What the run counts, singular; a run without one counts plain items. */
   unit?: string;
   /** How many units run at once. */
   jobs?: number;
@@ -122,6 +146,12 @@ export interface Run {
    * never green.
    */
   finished?: boolean;
+  /** How long a wait may take in all, in ms. */
+  limitMs?: number;
+  /** The counters of a loop inside loops, outermost first; never empty. */
+  levels?: readonly RunLevel[];
+  /** A background job's download, read from its output and not reported. */
+  job?: true;
   /** The parent run and the slot of the unit this run ran under. */
   under?: { runId: string; slot: number };
   /** Its place among the call's runs, by first report, as tugcast numbered it. */
@@ -139,13 +169,6 @@ export interface Report {
   toolUseId: string | null;
   /** Every run the call has reported, ordered by `ord`, then by first arrival. */
   runs: readonly Run[];
-  /** The latest report's line fields, for the one-line readers. */
-  label?: string;
-  text?: string;
-  done?: number;
-  total?: number;
-  failures?: number;
-  unit?: string;
   /** When the latest report arrived (local ms). */
   reportAtMs?: number;
   /**
@@ -213,6 +236,24 @@ export function narrowRunUnits(raw: unknown): RunUnit[] | undefined {
   return out;
 }
 
+/** The counters a frame carries; `undefined` when it carries none that reads as one. */
+function narrowRunLevels(raw: unknown): RunLevel[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: RunLevel[] = [];
+  for (const r of raw) {
+    if (typeof r !== "object" || r === null) continue;
+    const row = r as Record<string, unknown>;
+    const name = str(row.name);
+    const n = num(row.n);
+    const total = num(row.total);
+    if (name === undefined || n === undefined || total === undefined) continue;
+    const item = str(row.item);
+    const failed = Array.isArray(row.failed) ? row.failed.filter((f) => num(f) !== undefined) : [];
+    out.push({ name, n, total, ...(item !== undefined ? { item } : {}), pass: num(row.pass) ?? 0, failed });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /** How many calls are tracked at once; the least recently updated goes. */
 export const REPORT_CAP = 64;
 /** How many closed ids are remembered, to ignore their late frames. */
@@ -233,27 +274,25 @@ export interface LiveOutput {
   readonly text: string;
   /** Every character printed so far, those no longer held included. */
   readonly total: number;
+  /** Every line printed so far, the one still being written included. */
+  readonly lines: number;
 }
 
 export class ReportStore {
   /** Insertion order is update order: an update deletes and re-sets. */
   private readonly entries = new Map<string, Report>();
   private readonly closed = new Set<string>();
-  /** A closed call's last unit report, kept so its block can show the end. */
+  /** A closed call's last report, kept so its block can show the end. */
   private readonly settled = new Map<string, Report>();
   private readonly listeners = new Map<string, Set<() => void>>();
-  /**
-   * A running background job's newest progress line, by the call that started
-   * it. Held apart from the reports: a job's output is read by tugcast, not
-   * reported by the command, and the call's own `tool_result` does not end it.
-   */
-  private readonly jobProgress = new Map<string, JobProgressReading>();
   /**
    * What a running call has printed so far, by call, from an engine that
    * streams it (`tool_output_delta`). Held apart from the reports, and
    * dropped when the call's result closes it.
    */
   private readonly liveOutput = new Map<string, LiveOutput>();
+  /** Calls whose output a reconnect sends again from the start. */
+  private readonly resent = new Set<string>();
 
   /** Record the engine's heartbeat for a running call. */
   applyHeartbeat(toolUseId: string, elapsedSeconds: number, nowMs: number): void {
@@ -269,11 +308,12 @@ export class ReportStore {
   /**
    * Record a report. A `null` id lands in the card slot. A report for a
    * closed call is ignored unless `isRunningJob` says the call is a
-   * background job still running. The frame replaces its own run whole,
+   * background job still running, which goes on from the runs its launch
+   * settled with. The frame replaces its own run whole,
    * keeping when it first arrived, and leaves every other run as it was.
    * A frame whose `seq` is not above the one its run already holds is
-   * older than what the store has, and is dropped whole: its run, and the
-   * entry's line fields, stay as they were. A frame with no `seq` is applied.
+   * older than what the store has, and is dropped whole. A frame with no
+   * `seq` is applied.
    */
   applyReport(
     frame: ReportFrame,
@@ -283,21 +323,13 @@ export class ReportStore {
     const id = frame.tool_use_id;
     if (id !== null && this.closed.has(id) && !isRunningJob(id)) return;
     const key = keyOf(id);
-    const prev = this.entries.get(key);
+    const prev = this.entries.get(key) ?? this.settled.get(key);
     const run = runOfFrame(frame, nowMs);
     const held = prev?.runs.find((r) => r.runId === run.runId);
     if (run.seq !== undefined && held?.seq !== undefined && run.seq <= held.seq) return;
-    const runs = withRun(prev?.runs ?? [], run);
-    const unit = str(frame.unit);
     this.put(key, {
       toolUseId: id,
-      runs,
-      label: frame.label,
-      text: frame.text,
-      done: frame.done,
-      total: frame.total,
-      failures: frame.failures,
-      ...(unit !== undefined ? { unit } : {}),
+      runs: withRun(prev?.runs ?? [], run),
       ...(id === null && str(frame.unattached) !== undefined ? { unattached: str(frame.unattached) } : {}),
       reportAtMs: nowMs,
       engineElapsedMs: prev?.engineElapsedMs,
@@ -306,26 +338,27 @@ export class ReportStore {
   }
 
   /**
-   * Record a running background job's newest progress line. The caller
-   * passes only readings for a job it knows is running, so a late reading
-   * cannot bring back a bar its job's end took down.
+   * Record a background job's newest progress line as its call's download.
+   * `running` is whether the job still runs: the reading that follows its end
+   * goes to the settled entry. A call whose command reported first has no
+   * download; one drawn before the command reported stays beside its runs.
    */
-  applyJobProgress(toolUseId: string, reading: JobProgressReading): void {
-    this.jobProgress.delete(toolUseId);
-    this.jobProgress.set(toolUseId, reading);
-    if (this.jobProgress.size > REPORT_CAP) {
-      const oldest = this.jobProgress.keys().next().value;
-      if (oldest !== undefined) {
-        this.jobProgress.delete(oldest);
-        this.notify(oldest);
-      }
+  applyJobProgress(toolUseId: string, reading: JobProgressReading, nowMs: number, running: boolean): void {
+    const prev = this.entries.get(toolUseId) ?? this.settled.get(toolUseId);
+    const held = prev?.runs.find((r) => r.job === true);
+    if (prev !== undefined && prev.runs.length > 0 && held === undefined) return;
+    const run = jobRun(reading, held?.firstAtMs ?? nowMs, nowMs);
+    const entry: Report = {
+      ...(prev ?? { toolUseId }),
+      runs: withRun(prev?.runs ?? [], run),
+      reportAtMs: nowMs,
+    };
+    if (running) {
+      this.put(toolUseId, entry);
+      return;
     }
+    this.settled.set(toolUseId, entry);
     this.notify(toolUseId);
-  }
-
-  /** A running job's newest progress line, or `null`. */
-  getJobProgress(toolUseId: string): JobProgressReading | null {
-    return this.jobProgress.get(toolUseId) ?? null;
   }
 
   /**
@@ -335,11 +368,21 @@ export class ReportStore {
    */
   applyOutput(toolUseId: string, delta: string): void {
     if (delta.length === 0 || this.closed.has(toolUseId)) return;
-    const held = this.liveOutput.get(toolUseId);
+    // What a reconnect sends again is the whole of what is still held, so it
+    // takes the held text's place; the counts of what was printed stand.
+    const again = this.resent.delete(toolUseId) ? this.liveOutput.get(toolUseId) : undefined;
+    const held = again === undefined ? this.liveOutput.get(toolUseId) : undefined;
+    // A line is begun by its first character, so one that ended on a newline
+    // is followed by none until more comes.
+    const begun = held === undefined || held.text.endsWith("\n") ? 1 : 0;
     this.liveOutput.delete(toolUseId);
     this.liveOutput.set(toolUseId, {
       text: appendLiveOutput(held?.text ?? "", delta),
-      total: (held?.total ?? 0) + delta.length,
+      total: Math.max(again?.total ?? 0, (held?.total ?? 0) + delta.length),
+      lines: Math.max(
+        again?.lines ?? 0,
+        (held?.lines ?? 0) + begun + delta.split("\n").length - 1 - (delta.endsWith("\n") ? 1 : 0),
+      ),
     });
     if (this.liveOutput.size > REPORT_CAP) {
       const oldest = this.liveOutput.keys().next().value;
@@ -358,7 +401,7 @@ export class ReportStore {
 
   /**
    * The call's `tool_result` arrived: forget it, and ignore its late frames.
-   * A call any of whose runs named a unit settles — its runs are kept for
+   * A call that reported anything settles — its runs are kept for
    * {@link getSettled}.
    */
   close(toolUseId: string): void {
@@ -368,51 +411,45 @@ export class ReportStore {
       if (oldest !== undefined) this.closed.delete(oldest);
     }
     const entry = this.entries.get(toolUseId);
-    if (entry !== undefined && entry.runs.some((r) => r.unit !== undefined)) {
+    if (entry !== undefined && entry.runs.length > 0) {
       this.settled.delete(toolUseId);
       this.settled.set(toolUseId, entry);
     }
-    // A job's bar goes with its job: a bar left at its last reading would
-    // read as a download that stalled, and a replayed block has no reading
-    // to draw, so the live block ends where the replayed one starts.
-    const hadProgress = this.jobProgress.delete(toolUseId);
+    this.resent.delete(toolUseId);
     const hadOutput = this.liveOutput.delete(toolUseId);
-    if (this.entries.delete(toolUseId) || hadProgress || hadOutput) this.notify(toolUseId);
+    if (this.entries.delete(toolUseId) || hadOutput) this.notify(toolUseId);
   }
 
   /**
    * A replayed call's runs as tugcast recorded them when it ended: each body
-   * is narrowed exactly as a live `report` frame is, and the call's settled
-   * entry is built from them. A settled entry the page already holds is the
-   * one it drew live, and stays. The call's subscribers hear it, so a block
-   * that rendered its output a moment earlier redraws as its panel.
+   * is narrowed exactly as a live `report` frame is, a download's reading as
+   * a live `job_progress` one is, and the call's settled entry is built from
+   * them. A settled entry the page already holds is the one it drew live, and
+   * stays, unless the call went on while the page was cut off from it: then
+   * the record is the newer. The call's subscribers hear it, so a block that
+   * rendered its output a moment earlier draws its figures.
    */
   restoreSettled(toolUseId: string, runBodies: readonly unknown[], nowMs: number): void {
-    if (this.settled.has(toolUseId)) return;
     let runs: Run[] = [];
-    let last: WireReportFrame | undefined;
     for (const body of runBodies) {
       if (typeof body !== "object" || body === null || Array.isArray(body)) continue;
+      const recorded = body as { job_reading?: unknown; first_at_ms?: unknown; at_ms?: unknown };
+      const reading = narrowJobProgressReading(recorded.job_reading);
+      if (reading !== null) {
+        const at = num(recorded.at_ms) ?? nowMs;
+        runs = withRun(runs, jobRun(reading, num(recorded.first_at_ms) ?? at, at));
+        continue;
+      }
       const frame = decodeOutbound("report", { ...body, type: "report", tool_use_id: toolUseId });
       if (isDecodeError(frame)) continue;
       // The run's last report is tugcast's `at_ms`, not this page's clock:
       // a child's wall time reads from its first report to its last.
       runs = withRun(runs, { ...runOfFrame(frame, nowMs), reportAtMs: num(frame.at_ms) ?? nowMs });
-      last = frame;
     }
-    if (last === undefined || !runs.some((r) => r.unit !== undefined)) return;
-    const unit = str(last.unit);
-    this.settled.set(toolUseId, {
-      toolUseId,
-      runs,
-      label: last.label,
-      text: last.text,
-      done: last.done,
-      total: last.total,
-      failures: last.failures,
-      ...(unit !== undefined ? { unit } : {}),
-      reportAtMs: nowMs,
-    });
+    if (runs.length === 0) return;
+    const held = this.settled.get(toolUseId);
+    if (held !== undefined && !runs.some((run) => isNewer(run, held.runs))) return;
+    this.settled.set(toolUseId, { toolUseId, runs, reportAtMs: nowMs });
     this.notify(toolUseId);
   }
 
@@ -421,15 +458,15 @@ export class ReportStore {
     return this.settled.get(toolUseId) ?? null;
   }
 
-  /** The transport closed or the session reset: nothing is running now. */
-  clear(): void {
-    const keys = [...this.entries.keys()];
-    this.entries.clear();
-    const jobs = [...this.jobProgress.keys()];
-    this.jobProgress.clear();
-    const outputs = [...this.liveOutput.keys()];
-    this.liveOutput.clear();
-    for (const key of new Set([...keys, ...jobs, ...outputs])) this.notify(key);
+  /**
+   * The transport closed. Its calls go on without this page, so what they had
+   * reported and printed stays as it was. A reconnect to the same server goes
+   * on from there: later reports carry a higher `seq`, and the turn's
+   * snapshot sends each running call's output again, which takes the place of
+   * what is held here.
+   */
+  transportClosed(): void {
+    for (const key of this.liveOutput.keys()) this.resent.add(key);
   }
 
   /** Subscribe to one call's entry (or the card slot, with `null`). */
@@ -458,10 +495,12 @@ export class ReportStore {
     this.entries.delete(key);
     this.entries.set(key, entry);
     if (this.entries.size > REPORT_CAP) {
-      const oldest = this.entries.keys().next().value;
+      const oldest = this.entries.entries().next().value;
       if (oldest !== undefined) {
-        this.entries.delete(oldest);
-        this.notify(oldest);
+        // A call whose result never came still has its figures on its block.
+        if (oldest[1].runs.length > 0) this.settled.set(oldest[0], oldest[1]);
+        this.entries.delete(oldest[0]);
+        this.notify(oldest[0]);
       }
     }
     this.notify(key);
@@ -487,6 +526,7 @@ export function runKeyOf(frame: Pick<ReportFrame, "run_id" | "label">): string {
 function runOfFrame(frame: ReportFrame, nowMs: number): Run {
   const unit = str(frame.unit);
   const units = unit === undefined ? undefined : narrowRunUnits(frame.units);
+  const levels = narrowRunLevels(frame.levels);
   const under = frame.under;
   const ord = num(frame.run_ord);
   const seq = num(frame.seq);
@@ -502,7 +542,9 @@ function runOfFrame(frame: ReportFrame, nowMs: number): Run {
     ...(unit !== undefined && num(frame.jobs) !== undefined ? { jobs: num(frame.jobs) } : {}),
     ...(units !== undefined ? { units } : {}),
     ...(unit !== undefined && frame.nests === true ? { nests: true } : {}),
-    ...(unit !== undefined && frame.finished === true ? { finished: true } : {}),
+    ...(frame.finished === true ? { finished: true } : {}),
+    ...(num(frame.limit_ms) !== undefined ? { limitMs: num(frame.limit_ms) } : {}),
+    ...(levels !== undefined ? { levels } : {}),
     ...(under !== undefined && str(under.run_id) !== undefined && num(under.slot) !== undefined
       ? { under: { runId: under.run_id, slot: under.slot } }
       : {}),
@@ -511,6 +553,15 @@ function runOfFrame(frame: ReportFrame, nowMs: number): Run {
     firstAtMs: firstAtMs ?? nowMs,
     reportAtMs: nowMs,
   };
+}
+
+/** Whether a recorded run says more than the page's own runs do. */
+function isNewer(run: Run, held: readonly Run[]): boolean {
+  const mine = held.find((r) => r.runId === run.runId);
+  if (mine === undefined) return true;
+  // Only a download has no `seq`, and its clock is the machine's own.
+  if (run.job === true) return (run.reportAtMs ?? 0) > (mine.reportAtMs ?? 0);
+  return run.seq !== undefined && mine.seq !== undefined && run.seq > mine.seq;
 }
 
 /**
@@ -530,22 +581,6 @@ function withRun(runs: readonly Run[], run: Run): Run[] {
     .map(({ r }) => r);
 }
 
-/**
- * The one line a report reads as: `label · done/total · N fail · text`, each
- * part omitted when absent (`done` alone without a total; no failure part at
- * zero). A total known only from history arrives in `text` already marked
- * `~` by the reporter, never in `total`, which is always exact.
- */
-export function formatReportLine(p: Report): string {
-  const parts: string[] = [];
-  if (p.label !== undefined && p.label.length > 0) parts.push(p.label);
-  if (p.done !== undefined) {
-    parts.push(p.total !== undefined ? `${p.done}/${p.total}` : `${p.done}`);
-  }
-  if (p.failures !== undefined && p.failures > 0) parts.push(`${p.failures} fail`);
-  if (p.text !== undefined && p.text.length > 0) parts.push(p.text);
-  return parts.join(" · ");
-}
 
 /**
  * The running call's elapsed time: the engine's own reading carried forward

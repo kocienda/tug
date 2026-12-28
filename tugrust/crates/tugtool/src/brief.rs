@@ -76,14 +76,14 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             };
             ("brief record", run_record(&paths, req, json))
         }
-        BriefCommands::Promise {
+        BriefCommands::Stub {
             brief,
             pieces,
             cycle,
             group,
         } => (
-            "brief promise",
-            run_promise(
+            "brief stub",
+            run_stub(
                 &paths,
                 &brief,
                 &pieces,
@@ -155,6 +155,9 @@ struct RecordRequest<'a> {
 struct RecordPayload {
     brief: BriefOutcome,
     placed: Option<Placed>,
+    /// The spike the brief makes, when its Exit is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spike: Option<String>,
 }
 
 /// Record the brief, then, when it came from a sketch or a brief, put it on
@@ -194,12 +197,15 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
     if let Some(placed) = &placed {
         crate::cycle::add_record_waits(paths, &repo, placed, &records)?;
     }
+    // A question put on no cycle yet is recorded all the same.
+    let spike = tugarc_core::spike_brief::record(paths, &repo, &outcome.id, &by)?.map(|s| s.id);
     if json {
         print_ok(
             "brief record",
             RecordPayload {
                 brief: outcome,
                 placed,
+                spike,
             },
         );
     } else {
@@ -334,9 +340,9 @@ fn standing_text(standing: Standing) -> String {
     }
 }
 
-/// Record the work a brief promised as unbriefed entries on its cycle, and
+/// Record the work a brief promised as stubs on its cycle, and
 /// say where each one is.
-fn run_promise(
+fn run_stub(
     paths: &Paths,
     brief: &str,
     pieces: &[String],
@@ -350,23 +356,23 @@ fn run_promise(
     } else {
         crate::cycle::brief_path(&repo, brief)
     };
-    let placed = cycle::promise(paths, &repo, &brief, pieces, cycle, group)?;
+    let placed = cycle::add_stubs(paths, &repo, &brief, pieces, cycle, group)?;
     if json {
-        print_ok("brief promise", &placed);
+        print_ok("brief stub", &placed);
         return Ok(());
     }
     for (p, piece) in placed.iter().zip(pieces) {
         let n = p.n.unwrap_or_default();
         let how = match p.outcome {
-            cycle::Outcome::Already => "already unbriefed",
-            _ => "unbriefed",
+            cycle::Outcome::Already => "already a stub",
+            _ => "stub",
         };
         println!("{}  entry {n}  {how}: {}", p.cycle, piece.trim());
     }
     Ok(())
 }
 
-/// Take up an unbriefed entry for the calling session, and print what it
+/// Take up a stub for the calling session, and print what it
 /// holds.
 fn run_take(
     paths: &Paths,
@@ -393,7 +399,7 @@ fn run_take(
                 "no session — pass --session or set TUG_SESSION_ID".to_string(),
             )
         })?;
-    let up = cycle::take_promise(paths, &repo, cycle_id, n, &session_id)?;
+    let up = cycle::take_stub(paths, &repo, cycle_id, n, &session_id)?;
     if json {
         print_ok("brief take", &up);
         return Ok(());
@@ -481,7 +487,7 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
         .into_iter()
         .filter(|c| c.project_dir == found.project_dir)
     {
-        for e in c.entries.iter().filter(|e| e.brief_id == found.id) {
+        for e in c.entries.iter().filter(|e| e.of_brief(&found.id)) {
             placements.push(Placement {
                 cycle: c.id.clone(),
                 n: Some(e.n),

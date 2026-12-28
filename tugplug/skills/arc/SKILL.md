@@ -73,7 +73,7 @@ Invoked bare with nothing in flight, ask what to work on. That is the whole of t
 
 ### 2. Sharpen
 
-Converse until the work is concrete. This is a conversation, not an intake form: a few sharp questions beat a checklist, and an already-specific instruction passes straight through without a single question. **An idea is already specific when this session already holds its design** — a spike card the user had you read, a brief or plan they pointed at, a thread of decisions made in this conversation. The invocation then names what to do with that design, and nothing about it is asked again.
+Converse until the work is concrete. This is a conversation, not an intake form: a few sharp questions beat a checklist, and an already-specific instruction passes straight through without a single question. **An idea is already specific when this session already holds its design** — a mockup the user had you read, a brief or plan they pointed at, a thread of decisions made in this conversation. The invocation then names what to do with that design, and nothing about it is asked again.
 
 What is worth asking is bounded by the doctrine's *What never gets asked* list: design questions, never process ones, and nothing with a conventional default. **A question the code can answer is not a question for the user** — a wire field that is missing, a hook that skips a case, a component with no remaining mount. Read the code and write the answer into the brief as a `[B##]` decision or an `[F##]` finding; a dialog that asks the user to choose between two readings of the codebase is the brief's work handed back to them.
 
@@ -261,6 +261,6 @@ Then, in a few sentences:
 
 ## When to reach for something else
 
-Something the user mostly wants to *look at* — a layout, a treatment, a shape whose answer is visual — belongs at the project's own `/spike-card`, where the project has one.
+Something the user mostly wants to *look at* — a layout, a treatment, a shape whose answer is visual — belongs at the project's own `/mockup-card`, where the project has one.
 
 **The stage skills are not among the alternatives.** `arc-devise`, `arc-review`, `arc-implement`, and `arc-audit` are stages of an arc, and each refuses to run outside one — they are internal machinery rather than doors, and there is no one-stage arc for a typed invocation to land in. A plan that exists and wants reviewing, or a ledger that exists and wants walking, is an arc that is resumed with `tugtool arc run <name>`.

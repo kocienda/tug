@@ -13,11 +13,12 @@
  * Pure. Three readers share it: the Wheel row (`session-wheel-turn.tsx`),
  * which draws the clauses as a headline and a grid of labelled facts; the
  * transcript's search index, which projects the same row as Find units
- * ({@link wheelTurnFindUnits}); and the Wheel Turns spike. The row and the
+ * ({@link wheelTurnFindUnits}); and the Wheel Turns mockup. The row and the
  * index both go through {@link readWheelRow}, so they cannot disagree about
  * which rows are drawn this way.
  */
 
+import { arcStopReading, type ArcStopReading } from "@/lib/arc-stop-reading";
 import { basename } from "@/lib/display-path";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-char";
 
@@ -311,6 +312,8 @@ export function wheelHeadlineText({ verb, object, flag }: WheelHeadline): string
 /** What a fact's value is made of. The row draws it; the index reads it. */
 export type WheelFactValue =
   | { kind: "text"; text: string }
+  /** A stop, now past: the state's word, then where it happened. */
+  | { kind: "stop"; stop: ArcStopReading }
   | { kind: "steps"; inHand: number; through: number }
   | { kind: "path"; path: string }
   | { kind: "session"; id: string }
@@ -364,7 +367,17 @@ export function wheelTurnFacts(turn: WheelTurn): WheelFact[] {
 
   if (place?.handOff != null) text("hand-off", "Hand-off", place.handOff);
   if (reaudit !== null) text("why", "Why", reaudit, "caution");
-  if (stop !== null) text("stopped", "Stopped", `in ${stop.stage} — ${stop.reason}`, "caution");
+  if (stop !== null) {
+    // The stop is over, so the label says what is happening now, and an ask
+    // says where it was put rather than that it waits.
+    const reading = arcStopReading({ stopped: stop.reason, stage: stop.stage });
+    facts.push({
+      key: "stopped",
+      label: "Resuming",
+      exception: true,
+      value: { kind: "stop", stop: { ...reading, why: `in ${stop.stage}` } },
+    });
+  }
   if (stop?.answer != null) text("answer", "You said", stop.answer);
   if (dirty !== null) {
     facts.push({
@@ -413,6 +426,9 @@ export function wheelTurnFindUnits(turn: WheelTurn): string[] {
     switch (value.kind) {
       case "text":
         units.push(value.text);
+        break;
+      case "stop":
+        units.push(value.stop.word, value.stop.why);
         break;
       case "steps":
         break;

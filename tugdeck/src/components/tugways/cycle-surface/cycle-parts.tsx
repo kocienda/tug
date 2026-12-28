@@ -61,7 +61,7 @@ export function CycleSessionChip({ session }: { session: string }): React.ReactE
       identity={identity}
       tier="chip"
       arc={false}
-      tooltip={false}
+      tooltip="truncated"
       {...(onOpenSession !== undefined ? { onOpen: () => onOpenSession(session) } : {})}
     />
   );

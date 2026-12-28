@@ -32,9 +32,26 @@
  *     stays neutral — the dot is the only red. Consumers pass a `notice`
  *     (tone `error`) so the failure is readable WITHOUT expanding.
  *
+ * ## Progress slot — how far the work has got
+ *
+ * Directly under the header the chrome renders the `progress` slot: the
+ * figure of a call that says how far it has got. It stands outside the
+ * collapse guard and stays when the call ends, so a wrapper puts there only
+ * what it will keep. There is no slot for content that exists only while a
+ * call runs: taking it away would shorten the block, and only the user's
+ * press does that.
+ *
+ * ## Output box — a running call's output, behind the fold
+ *
+ * A block whose body is what its call printed passes `holdsOutput`. Its body
+ * opens while the call runs, in a box of one height that scrolls, and a block
+ * opened then keeps that box when the result replaces the stream, with the
+ * reader's place in it. The header counts the lines as they come. A block
+ * opened after its call has ended shows its body whole.
+ *
  * ## Notice band — collapse-independent explanation
  *
- * Between the header and the body the chrome renders an optional
+ * Beneath the progress slot the chrome renders an optional
  * {@link BlockNoticeBand} from the `notice` prop. Unlike the body it
  * sits OUTSIDE the collapse guard, so a one-to-three-line explanation
  * (a failed command's first error line, a warning, an info note) stays
@@ -103,6 +120,7 @@ import { ToolBlockCollapseContext, ToolUseIdContext } from "./collapse-context";
 import { BlockHeader } from "./block-header";
 import type { BlockAltitude } from "./block-strip";
 import { BlockNoticeBand, type BlockNotice } from "./block-notice";
+import { FOLLOWS_END_ATTRIBUTE, OUTPUT_BOX_ATTRIBUTE } from "./output-box";
 import type { ToolResultSummary } from "./tool-result-summary";
 import type { CautionFlag, ToolBlockStatus } from "./types";
 import { heldResizeObserver } from "@/lib/gesture-scope";
@@ -279,15 +297,20 @@ export interface BlockChromeProps {
    */
   notice?: BlockNotice;
   /**
-   * Optional live band — what a running block is doing right now, rendered
-   * where the notice band renders (between header and body, outside the
-   * collapse guard, so a collapsed running block still shows it). Rendered
-   * only when `notice` is undefined: a notice explains a finished block, the
-   * live band narrates a running one, and a block is never both. The node
-   * may render `null` — `BashToolBlock`'s band does until its command first
-   * reports — and then nothing shows.
+   * How far the call's work has got, directly under the header and outside the
+   * collapse guard, so a collapsed block shows it. It is mounted once and stays
+   * when the call ends: pass what the block will keep, drawn at one height
+   * running and ended. A notice, which comes late, is drawn beneath it.
    */
-  liveBand?: React.ReactNode;
+  progress?: React.ReactNode;
+  /**
+   * The body is what the call printed. While the call runs the block can be
+   * opened to a box of one height, which it keeps when the result replaces the
+   * stream, and the header counts the lines as they come. Standing alone, with
+   * nothing to fold it, a running call's output is not drawn.
+   * @default false
+   */
+  holdsOutput?: boolean;
   /**
    * Optional figures — what the block's result drew, rendered beneath the
    * body and footer, outside the collapse guard, so a collapsed block still
@@ -368,7 +391,8 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   caution,
   footerBadges,
   notice,
-  liveBand,
+  progress,
+  holdsOutput = false,
   figures,
   variant = "tool",
   altitude = "leaf",
@@ -385,6 +409,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
 }) => {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const headerRef = React.useRef<HTMLDivElement | null>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
   // History-collapse handle ([P02]). Non-null when a
   // `ToolBlockHistoryCollapse` wraps this block — which the transcript now
   // does for EVERY tool, so every block is collapsible. While
@@ -504,9 +529,24 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   // present — e.g. an errored Edit whose body is `null`, its message carried
   // by the always-visible notice — the whole-block chevron has nothing to
   // show, so it renders disabled (visible, non-interactive).
-  const hasBody =
+  // An output box stands for as long as its block is open, whatever the call
+  // came to, and a running call's output is drawn nowhere but behind a fold.
+  const outputBox = holdsOutput && !forceExpanded && blockCollapse?.openedRunning === true;
+  const hasChildren =
     children !== null && children !== undefined && children !== false;
+  const hasBody =
+    outputBox || (hasChildren && !(holdsOutput && status === "streaming" && blockCollapse === null));
   const hasExpandableContent = hasBody || footerBadges !== undefined;
+
+  // The result replaces the stream inside the box, which keeps its own scroll
+  // position; a view that was following the end is put back at it [L23].
+  React.useLayoutEffect(() => {
+    const box = bodyRef.current;
+    if (box === null || !box.hasAttribute(FOLLOWS_END_ATTRIBUTE)) return;
+    box.removeAttribute(FOLLOWS_END_ATTRIBUTE);
+    box.scrollTop = box.scrollHeight;
+  }, [status]);
+
   const disclosure =
     blockCollapse !== null
       ? {
@@ -558,6 +598,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         accessory={headerAccessory}
         target={target}
         summary={resultSummary}
+        liveLinesOf={holdsOutput && status === "streaming" ? toolUseId : undefined}
         caution={caution}
         // The header owns Copy in both states. Prefer a wrapper's tailored
         // `copyText` (body-bits wrappers compute a formatted payload); fall
@@ -569,6 +610,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         actionsTrailing={headerActionsTrailing}
         actionsSlotRef={setActionsTarget}
       />
+      {progress}
       {/* The notice band sits OUTSIDE the collapse guard — between the header
           and the body — so a short explanation stays readable while
           collapsed. The full detail lives in the body below. */}
@@ -580,16 +622,20 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
           tone={phase === "steered" && notice.tone === "error" ? "info" : notice.tone}
         />
       ) : null}
-      {notice === undefined ? liveBand : null}
       {blockCollapsed ? null : (
         <BlockFoldSuppressedContext.Provider value={blockCollapse !== null}>
           {/* Mounted only when a body exists — an empty region under the
               header would still claim the header's bottom divider and
               paint a stray hairline (see [data-empty-body] in the CSS). */}
           {hasBody ? (
-            <div className="tool-block-chrome-body" data-slot="tool-block-body">
+            <div
+              ref={bodyRef}
+              className="tool-block-chrome-body"
+              data-slot="tool-block-body"
+              {...(outputBox ? { [OUTPUT_BOX_ATTRIBUTE]: "" } : {})}
+            >
               <ChromeActionsTargetContext.Provider value={actionsTarget}>
-                {children}
+                {hasChildren ? children : <p className="tool-block-chrome-no-output">No output</p>}
               </ChromeActionsTargetContext.Provider>
             </div>
           ) : null}

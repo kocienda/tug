@@ -11,6 +11,7 @@
 use serde::Serialize;
 use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
+use tugarc_core::checklist::change_checklist;
 use tugarc_core::sketch::{self, SketchArc, SketchRecord, SketchVersion, Written};
 use tugcore::instance::Paths;
 
@@ -29,13 +30,14 @@ pub fn dispatch(cmd: SketchCommands, json: bool) -> ExitCode {
             arc,
             id,
             afterwards,
+            item,
         } => {
             let written = if afterwards {
                 Written::Afterwards
             } else {
                 Written::AtTheTime
             };
-            match run_record(&paths, arc, id, written, json) {
+            match run_record(&paths, arc, id, written, item, json) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => e.report("sketch record", json),
             }
@@ -75,11 +77,19 @@ fn run_record(
     arc: Option<String>,
     id: Option<String>,
     written: Written,
+    item: Option<String>,
     json: bool,
 ) -> Result<(), AppError> {
     let repo = tugtool_core::find_repo_root()
         .map_err(|e| AppError::Exit1("not_a_repository", e.to_string()))?;
     let by = crate::session_identity::work_by(None);
+    // An item that cannot take the sketch is refused before one is written.
+    // A new sketch on stdin has no id yet, and an arc's is not read here.
+    let item = item.as_deref().map(crate::checklist::item_of).transpose()?;
+    if let Some((list, n)) = &item {
+        let sketch = id.as_deref().or(arc.is_none().then_some("00000000"));
+        crate::checklist::held(paths, list)?.takes_sketch(*n, sketch)?;
+    }
     let out = match arc {
         Some(arc) => sketch::record_arc_sketch(paths, &repo, &arc, &by, written)?,
         None => {
@@ -99,6 +109,9 @@ fn run_record(
             sketch::record_free_sketch(paths, &repo, &text, id.as_deref(), &by, written)?
         }
     };
+    if let Some((list, n)) = &item {
+        change_checklist(paths, list, |l, at| l.make_sketch(*n, &out.id, at))?;
+    }
     if json {
         print_ok("sketch record", &out);
         return Ok(());
@@ -110,7 +123,10 @@ fn run_record(
     } else {
         ""
     };
-    println!("sketch {} v{}{tail}", out.id, out.version);
+    let settled = item.map_or(String::new(), |(list, n)| {
+        format!("  settles item {n} of checklist {list}")
+    });
+    println!("sketch {} v{}{tail}{settled}", out.id, out.version);
     Ok(())
 }
 

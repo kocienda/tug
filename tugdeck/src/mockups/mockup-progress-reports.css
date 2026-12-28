@@ -1,0 +1,395 @@
+/* ============================================================================
+   Progress Reports Mockup
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                          | Role          | Context |
+ * |-------------------------------------------------|--------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest | content       | .mk-pr-name, .mk-pr-count, .mk-pr-stream, .mk-pr-column (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest | informational | .mk-pr-time, .mk-pr-now, .mk-pr-level-name, .mk-pr-level-now (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .mk-pr-failed (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mk-pr-when, .mk-pr-writes, .mk-pr-reading (color) |
+ * | --tug7-element-global-text-normal-caution-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .mk-pr-proposed (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-default-rest | content       | .mk-pr-rules (color) |
+ */
+
+.mk-pr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mk-pr-slider {
+  flex: 1 1 240px;
+  max-inline-size: 360px;
+}
+
+/* ---- A specimen: today beside the one figure ---------------------------- */
+
+.mk-pr-specimen {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+}
+
+.mk-pr-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-pr-when {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-pr-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@container (min-width: 720px) {
+  .mk-pr-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mk-pr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mk-pr-today,
+.mk-pr-plate {
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow: hidden;
+}
+
+.mk-pr-plate {
+  padding: 10px 12px;
+}
+
+/* What Codex's own output looks like beneath the panel while a call runs. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-stream {
+  margin: 0;
+  padding: 6px 12px;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-pr-writes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-pr-writes code {
+  font-family: var(--tug-font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-pr-proposed {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* ---- The figure --------------------------------------------------------- */
+
+.mk-pr-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mk-pr-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* Words in the text face; the digits hold their columns as they climb. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-count {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-failed {
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-now {
+  min-height: 1.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The track: one height for every shape ------------------------------ */
+
+.mk-pr-track {
+  position: relative;
+  display: flex;
+  inline-size: 100%;
+  min-width: 0;
+  height: 8px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.mk-pr-track[data-kind="band"],
+.mk-pr-track[data-kind="amount"],
+.mk-pr-track[data-kind="wait"],
+.mk-pr-track[data-kind="open"],
+.mk-pr-stage,
+.mk-pr-cell {
+  background-color: var(--tug7-surface-slider-primary-normal-track-rest);
+}
+
+.mk-pr-track[data-kind="cells"],
+.mk-pr-track[data-kind="stages"] {
+  gap: 2px;
+}
+
+.mk-pr-cell {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: var(--tug-radius-2xs);
+}
+
+.mk-pr-stage {
+  position: relative;
+  flex-basis: 0;
+  min-width: 6px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+/* Blue is work in hand. */
+.mk-pr-fill {
+  flex: none;
+  height: 100%;
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+.mk-pr-stage .mk-pr-fill {
+  display: block;
+}
+
+.mk-pr-cell[data-status="running"] {
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+/* Green and red are verdicts. */
+.mk-pr-cell[data-status="pass"],
+.mk-pr-fill[data-status="pass"],
+.mk-pr-stage[data-status="pass"] .mk-pr-fill,
+.mk-pr-track[data-outcome="passed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill {
+  background-color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.mk-pr-cell[data-status="fail"],
+.mk-pr-fill[data-status="fail"],
+.mk-pr-stage[data-status="fail"] .mk-pr-fill,
+.mk-pr-track[data-outcome="failed"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill {
+  background-color: var(--tug7-surface-control-primary-filled-danger-rest);
+}
+
+/* A run that was stopped keeps how far it came, in the quiet tone. */
+.mk-pr-track[data-outcome="stopped"]:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]) .mk-pr-fill,
+.mk-pr-track[data-outcome="stopped"] .mk-pr-stage[data-status="pending"] .mk-pr-fill {
+  background-color: var(--tug7-surface-control-primary-filled-caution-rest);
+}
+
+/* One failure in a thousand is still a mark. */
+.mk-pr-fill-red {
+  min-width: 3px;
+}
+
+/* A wait's tries, cut into the bar in the ground's own colour. */
+.mk-pr-try {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.mk-pr-open {
+  inline-size: 100%;
+}
+
+/* ---- Levels ------------------------------------------------------------- */
+
+.mk-pr-levels {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 12ch;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-level-name,
+.mk-pr-level-now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- One line ----------------------------------------------------------- */
+
+.mk-pr-line {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 11ch) minmax(40px, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: var(--tug-font-size-xs);
+}
+
+.mk-pr-sidebar {
+  inline-size: 380px;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+/* Every line's track is the same length in a list, so the eye can compare them. */
+.mk-pr-sidebar .mk-pr-line {
+  grid-template-columns: 10px 12ch minmax(40px, 1fr) 17ch;
+}
+
+/* ---- The dial ----------------------------------------------------------- */
+
+.mk-pr-dial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mk-pr-dial-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---- Settling: two short transcripts, held at their ends ---------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-pr-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-inline-size: 80ch;
+  margin: 0;
+  padding-inline-start: 2.2em;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-pr-settle-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-pr-reading {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The transcript follows its end, as the Session card does: what leaves the
+   foot drops everything above it. */
+.mk-pr-window {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  block-size: 440px;
+  overflow: hidden;
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-pr-column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-pr-column p {
+  margin: 0;
+}
+
+.mk-pr-kept {
+  padding: 10px 12px;
+}
+
+.mk-pr-stream-live {
+  max-height: 12lh;
+  overflow: hidden;
+}
+
+/* The same box running and ended, however many lines have come. */
+.mk-pr-stream-open {
+  block-size: 12lh;
+  overflow-y: auto;
+}

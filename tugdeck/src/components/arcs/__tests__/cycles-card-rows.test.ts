@@ -66,13 +66,34 @@ describe("cycleEntryRows", () => {
     });
   });
 
-  it("says who promised an unbriefed entry in place of a brief", () => {
-    const promised = entry(4, "unbriefed", { group: "Later", promise: { text: "the docs", brief: "briefs/e1.md" } });
+  it("says who promised a stub in place of a brief", () => {
+    const promised = entry(4, "stub", { group: "Later", stub: { text: "the docs", brief: "briefs/e1.md" } });
     expect(rowsOf(promised)).toEqual([
       { name: "Cycle" },
       { name: "Promised by", brief: { name: "briefs/e1.md" } },
       { name: "Group", text: "Later" },
     ]);
+  });
+
+  it("gives a spike a brief only when it was written up in one, and a checklist none", () => {
+    const spike = {
+      id: "4d5e6f70",
+      title: "Where?",
+      question: "Where?",
+      state: "open",
+      effect: "blocks",
+      options: [],
+      created: "",
+      updated: "",
+    } as const;
+    const wrote = { ...spike, options: [], brief: "briefs/where.md", brief_path: "/work/briefs/where.md" };
+    const bare = { brief: "", briefPath: undefined };
+    expect(names(rowsOf(entry(1, "ready", { ...bare, kind: "spike", spike: { ...spike, options: [] } })))).toEqual(["Cycle"]);
+    expect(rowsOf(entry(1, "ready", { ...bare, kind: "spike", spike: wrote }))[1]).toEqual({
+      name: "Brief",
+      brief: { path: "/work/briefs/where.md" },
+    });
+    expect(names(rowsOf(entry(1, "ready", { ...bare, kind: "checklist" })))).toEqual(["Cycle"]);
   });
 
   it("leaves out a wait on a number, and a sketch, the cycle does not hold", () => {
@@ -110,6 +131,7 @@ describe("cycleSketchRows", () => {
 describe("how an opened entry stands", () => {
   it("leaves a gate's words to the Gate row", () => {
     expect(cycleEntryStanding(entry(1, "ready", { note: "a gate", sentence: "a gate" }))).toBe("Ready to start");
+    expect(cycleEntryStanding(entry(1, "ready", { kind: "spike", note: "a gate", sentence: "a gate" }))).toBe("Waiting for an answer");
     expect(cycleEntryStanding(entry(1, "waiting", { note: "a gate", sentence: "a gate" }))).toBe("Not ready");
     expect(cycleEntryStanding(entry(1, "waiting", { note: "a gate", sentence: "Waits on 2" }))).toBe("Waits on 2");
   });
@@ -117,7 +139,7 @@ describe("how an opened entry stands", () => {
   it("says why a begun arc has no steps, and nothing of one that has not begun", () => {
     expect(cycleEntryNoSteps(entry(1, "running", { arc: "one" }), 0, undefined)).toContain("Devising");
     expect(cycleEntryNoSteps(entry(1, "running", { arc: "one" }), 3, undefined)).toBeNull();
-    for (const state of ["ready", "waiting", "unbriefed", "dropped"] as const) {
+    for (const state of ["ready", "waiting", "stub", "dropped"] as const) {
       expect(cycleEntryNoSteps(entry(1, state), 0, undefined)).toBeNull();
     }
   });

@@ -321,3 +321,55 @@
   padding-block: var(--tug-space-xs);
   padding-inline: var(--tug-space-md);
 }
+
+/* ── Open Questions and Checklists ──────────────────────────────────────────
+   The project's own, on no cycle. Each section is built as Arcs is. A row is
+   its whole title over its project and how it stands, and opens to the body a
+   cycle's map opens. */
+.arcs-own-item {
+  /* No gap for the trigger, which draws nothing here, so the title stands on
+     the body's own edge. */
+  --tugx-accordion-header-gap: 0px;
+  --tugx-accordion-header-padding-inline: var(--tug-space-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-own-row {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  padding-block: var(--tug-space-xs);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.arcs-own-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.arcs-own-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-own-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.arcs-own-body {
+  min-width: 0;
+  padding-block: var(--tug-space-xs) var(--tug-space-md);
+  padding-inline: var(--tug-space-md);
+}

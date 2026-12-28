@@ -2,7 +2,7 @@
  * ArcPhaseMark — where an arc is, as one glyph.
  *
  * One glyph per phase the track draws — brief · devise · review · implement ·
- * audit · join — and one more for a stop, which outranks all of them.
+ * audit · join — and one per kind of stop, which outranks all of them.
  *
  * It is keyed on the **lifecycle phase**, not on the git stage. An earlier
  * mark of this kind read `stage`, and an arc has no stage until `arc create`
@@ -31,19 +31,18 @@ import {
   FlaskConical,
   GitMerge,
   Hammer,
-  MessageCircleQuestion,
-  OctagonX,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
 import {
-  ARC_ASKED_WORD,
   arcAsked,
+  arcModelStop,
   arcReading,
   type ArcPhase,
   type ArcTrackModel,
 } from "../tugways/tug-arc-track";
+import { ARC_STOP_ICONS } from "./arc-stop-mark";
 
 /** One glyph per phase, in lifecycle order. */
 export const ARC_PHASE_ICONS: Record<ArcPhase, LucideIcon> = {
@@ -61,15 +60,12 @@ export const ARC_PHASE_ICONS: Record<ArcPhase, LucideIcon> = {
  * The line's own word, from {@link arcReading}, so the compact register and
  * the full one cannot say two different things about one arc. A stop names
  * its phase, which the line never has to: the line's track lights the cell it
- * stopped in, and here the glyph has become the stop's own octagon, so the
- * phase would otherwise be lost. An ask names its phase the same way, in
- * its own word: it is a question waiting, not a fault.
+ * stopped in, and here the glyph has become the stop's own, so the phase
+ * would otherwise be lost. An ask names its phase the same way.
  */
 export function arcPhaseWord(model: ArcTrackModel): string {
-  if (arcAsked(model)) return `${ARC_ASKED_WORD} in ${model.phase}`;
-  if (model.stopped !== null) {
-    return `Stopped in ${model.phase} · ${model.stopped}`;
-  }
+  const stop = arcModelStop(model);
+  if (stop !== null) return `${stop.word} · in ${model.phase}`;
   return arcReading(model).word;
 }
 
@@ -83,21 +79,17 @@ export function ArcPhaseMark({
   model,
   size = 12,
 }: ArcPhaseMarkProps): React.ReactElement {
-  const stopped = model.stopped !== null;
-  const asked = arcAsked(model);
-  const Glyph: LucideIcon = asked
-    ? MessageCircleQuestion
-    : stopped
-      ? OctagonX
-      : ARC_PHASE_ICONS[model.phase];
+  const stop = arcModelStop(model);
+  const Glyph: LucideIcon =
+    stop !== null ? ARC_STOP_ICONS[stop.kind] : ARC_PHASE_ICONS[model.phase];
   const word = arcPhaseWord(model);
   return (
     <span
       className="arc-phase-mark"
       data-slot="arc-phase-mark"
       data-phase={model.phase}
-      data-stopped={stopped ? "true" : undefined}
-      data-asked={asked ? "true" : undefined}
+      data-stopped={stop !== null ? "true" : undefined}
+      data-asked={arcAsked(model) ? "true" : undefined}
       aria-label={word}
     >
       <Glyph size={size} />

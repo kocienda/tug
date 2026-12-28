@@ -264,21 +264,21 @@ describe("a moved Bash call is a job", () => {
     const { store, conn } = makeStore();
     openCall(store, conn);
     report(conn, 1);
-    expect(store.reports.get(TOOL_USE_ID)?.done).toBe(1);
+    expect(store.reports.get(TOOL_USE_ID)?.runs[0]?.done).toBe(1);
     taskStarted(conn);
     movedResult(conn);
     turnComplete(conn);
 
     // The result did not close the call — the command is still running —
     // so the run its block shows is still the live one, not a settled one.
-    expect(store.reports.get(TOOL_USE_ID)?.done).toBe(1);
+    expect(store.reports.get(TOOL_USE_ID)?.runs[0]?.done).toBe(1);
     expect(store.reports.getSettled(TOOL_USE_ID)).toBeNull();
 
     // Its next reports land on the same live entry.
     report(conn, 2);
-    expect(store.reports.get(TOOL_USE_ID)?.done).toBe(2);
+    expect(store.reports.get(TOOL_USE_ID)?.runs[0]?.done).toBe(2);
     report(conn, 3);
-    expect(store.reports.get(TOOL_USE_ID)?.done).toBe(3);
+    expect(store.reports.get(TOOL_USE_ID)?.runs[0]?.done).toBe(3);
 
     // The job's end flips the row and settles the run on its last report.
     taskUpdatedCompleted(conn);
@@ -286,7 +286,7 @@ describe("a moved Bash call is a job", () => {
     expect(row.status).toBe("completed");
     expect(row.endedAtMs).toBe(END_TIME);
     expect(store.reports.get(TOOL_USE_ID)).toBeNull();
-    expect(store.reports.getSettled(TOOL_USE_ID)?.done).toBe(3);
+    expect(store.reports.getSettled(TOOL_USE_ID)?.runs[0]?.done).toBe(3);
 
     // The wake that follows carries the same outcome; nothing moves twice.
     wakeStarted(conn);
@@ -296,7 +296,7 @@ describe("a moved Bash call is a job", () => {
     // A report after the end is a late frame for a closed call.
     report(conn, 4);
     expect(store.reports.get(TOOL_USE_ID)).toBeNull();
-    expect(store.reports.getSettled(TOOL_USE_ID)?.done).toBe(3);
+    expect(store.reports.getSettled(TOOL_USE_ID)?.runs[0]?.done).toBe(3);
   });
 
   it("the wake alone ends the row when task_updated was missed", () => {

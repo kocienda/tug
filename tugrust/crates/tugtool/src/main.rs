@@ -6,6 +6,7 @@ mod arc_turn;
 mod brief;
 mod changes;
 mod chart;
+mod checklist;
 mod cli;
 mod commands;
 mod cycle;
@@ -23,10 +24,12 @@ mod runners;
 mod session;
 mod session_identity;
 mod sketch;
+mod spike;
 mod splash;
 mod test_ledger_cli;
 mod test_run;
 mod work;
+mod work_entry;
 
 use std::process::ExitCode;
 
@@ -187,6 +190,12 @@ fn main() -> ExitCode {
 
         // A sketch's record: keep a version, or read one back by id.
         Some(Commands::Sketch(cmd)) => sketch::dispatch(cmd, json),
+
+        // A spike's record: a question, what was tried, and its answer.
+        Some(Commands::Spike(cmd)) => spike::dispatch(cmd, json),
+
+        // A checklist's record: its items, checked, dropped or put back.
+        Some(Commands::Checklist(cmd)) => checklist::dispatch(cmd, json),
 
         // A cycle's record: related arcs, briefs and sketches, written and read.
         Some(Commands::Cycle(cmd)) => cycle::dispatch(cmd, json),
@@ -365,6 +374,33 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
 
+        // One counter of a loop inside loops moves. Telemetry: silent, always 0.
+        Some(Commands::Report(cli::ReportCommands::Level {
+            label,
+            level,
+            n,
+            total,
+            name,
+            failed,
+            title,
+            finished,
+            needles,
+        })) => {
+            let level = match (level, n, total) {
+                (Some(level), Some(n), Some(total)) => Some(report::LevelMove {
+                    name: level,
+                    n,
+                    total,
+                    item: name,
+                    failed,
+                    title,
+                }),
+                _ => None,
+            };
+            report::run_level(label, level, finished, needles);
+            ExitCode::SUCCESS
+        }
+
         // One item of a run moves. Telemetry: silent, always 0.
         Some(Commands::Report(cli::ReportCommands::Unit(call))) => {
             report_unit::run_unit(call.into_call());
@@ -402,6 +438,8 @@ fn main() -> ExitCode {
                 // Each count is a call of its own, so it has no run to name:
                 // tugcast keys it by its label.
                 run_id: None,
+                limit_ms: None,
+                level: None,
             });
             ExitCode::SUCCESS
         }

@@ -293,7 +293,7 @@ describe.skipIf(!SHOULD_RUN)("AT0483: the compact arc register", () => {
         // ── A stopped arc, written as the engine writes it ────────────────
         appendArcLogLine(logPath, BRIEF_ARC, "arc-start", briefPath);
         appendArcLogLine(logPath, BRIEF_ARC, "arc-stage", "devise claude-at0483 opus");
-        appendArcLogLine(logPath, BRIEF_ARC, "arc-stop", "devise you took the card back");
+        appendArcLogLine(logPath, BRIEF_ARC, "arc-stop", "devise card taken");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(MASTHEAD_MARK)})
              ?.getAttribute("data-stopped") === "true"`,
@@ -316,10 +316,11 @@ describe.skipIf(!SHOULD_RUN)("AT0483: the compact arc register", () => {
           // rAF and would report whatever frame it never drew.
           expect(reading.stopped).toBe("true");
           expect(reading.glyphStopped).toBe("true");
-          expect(reading.pillState).toBe("stopped");
+          // The user's own stop, so paused and not failed.
+          expect(reading.pillState).toBe("paused");
         }
         // The whole reading, in words, for a reader who cannot see the marks.
-        expect(stopped.label.startsWith(`${BRIEF_ARC} · Stopped in devise ·`)).toBe(true);
+        expect(stopped.label.startsWith(`${BRIEF_ARC} · You took the card back · in devise`)).toBe(true);
         note("at0483 masthead at the stopped reading", (await app.screenshot()).path);
 
         // ── Unbind takes both marks away ──────────────────────────────────

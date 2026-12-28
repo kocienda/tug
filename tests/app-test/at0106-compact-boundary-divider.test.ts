@@ -26,13 +26,16 @@
  * @covers tugdeck/src/lib/compaction-request.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.tsx
+ * @covers tugdeck/src/components/tugways/chrome/compacting-mark.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-mark.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-mark.css
  * @covers tugdeck/src/components/tugways/cards/session-boundary.tsx
  * @covers tugdeck/src/components/tugways/cards/session-compaction-entry.tsx
  * @covers tugcode/
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchTugApp, note } from "./_harness";
@@ -97,11 +100,14 @@ describe.skipIf(!SHOULD_RUN)(
             decoded: { type: "compaction_status", tug_session_id: TUG_SESSION_ID, active: true },
           });
           await app.body("A").waitForCondition<boolean>(
-            `(${compactingSaid}).row.includes("Compacting context…")`,
+            `(${compactingSaid}).row.includes("Compacting context, ")`,
             { timeoutMs: 6000 },
           );
           const during = await app.body("A").evalJS<{ row: string; state: string }>(compactingSaid);
           expect(during.state).toContain("Compacting");
+          const kept = join(tmpdir(), "at0106-compacting.png");
+          copyFileSync((await app.body("A").screenshot()).path, kept);
+          note(`screenshot: ${kept}`);
 
           // Inject a synthetic compact_boundary through the store's real
           // decode → dispatch path.

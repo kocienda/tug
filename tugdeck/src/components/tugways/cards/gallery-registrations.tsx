@@ -20,10 +20,10 @@
  *
  * ## What does not
  *
- * - A **design spike** — an exploratory surface, a layout idea, a settled
- *   reference that began as one. Those live in `tugdeck/src/spikes/`, which has
- *   its own registry, its own `sp-*` layout vocabulary, and its own door onto
- *   the deck. See `spikes/README.md`.
+ * - A **mockup** — an exploratory surface, a layout idea, a settled
+ *   reference that began as one. Those live in `tugdeck/src/mockups/`, which has
+ *   its own registry, its own `mk-*` layout vocabulary, and its own door onto
+ *   the deck. See `mockups/README.md`.
  * - An **app-test fixture** — a card whose only consumer is the test harness.
  *   Those live in `tugdeck/src/fixtures/`, are all `hidden`, and are reachable
  *   only through `seedDeckState`.
@@ -132,6 +132,8 @@ import { GalleryTugEdgePill } from "./gallery-tug-edge-pill";
 import { GalleryTugPath } from "./gallery-tug-path";
 import { GalleryTugPopupList } from "./gallery-tug-popup-list";
 import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
+import { GalleryTugStateMark } from "./gallery-tug-state-mark";
+import { GalleryTugProgressFigure } from "./gallery-tug-progress-figure";
 import { GalleryTugSectionLabel } from "./gallery-tug-section-label";
 import { GalleryTugSheetScaffold } from "./gallery-tug-sheet-scaffold";
 import { GalleryTugSheetActions } from "./gallery-tug-sheet-actions";
@@ -866,6 +868,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-wizard", title: "TugWizard", icon: "ListChecks", category: CATEGORIES.overlays, render: () => <GalleryTugWizard /> },
     { componentId: "gallery-tug-path", title: "TugPath", icon: "FolderTree", category: CATEGORIES.dataViews, render: () => <GalleryTugPath /> },
     { componentId: "gallery-tug-popup-list", title: "TugPopupList", icon: "ListCollapse", category: CATEGORIES.overlays, render: () => <GalleryTugPopupList /> },
+    { componentId: "gallery-tug-progress-figure", title: "TugProgressFigure", icon: "ChartNoAxesGantt", category: CATEGORIES.feedback, render: () => <GalleryTugProgressFigure /> },
     { componentId: "gallery-tug-quiet-line", title: "TugQuietLine", icon: "Minus", category: CATEGORIES.feedback, render: () => <GalleryTugQuietLine /> },
     { componentId: "gallery-tug-section-label", title: "TugSectionLabel", icon: "Heading", category: CATEGORIES.layout, render: () => <GalleryTugSectionLabel /> },
     { componentId: "gallery-tug-sheet-scaffold", title: "TugSheetScaffold", icon: "PanelTop", category: CATEGORIES.overlays, render: () => <GalleryTugSheetScaffold /> },
@@ -875,6 +878,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-slot-layout", title: "TugSlotLayout", icon: "LayoutPanelLeft", category: CATEGORIES.layout, render: () => <GalleryTugSlotLayout /> },
     { componentId: "gallery-tug-sparkline", title: "TugSparkline", icon: "ChartSpline", category: CATEGORIES.feedback, render: () => <GalleryTugSparkline /> },
     { componentId: "gallery-tug-sprite-icon", title: "TugSpriteIcon", icon: "Image", category: CATEGORIES.layout, render: () => <GalleryTugSpriteIcon /> },
+    { componentId: "gallery-tug-state-mark", title: "TugStateMark", icon: "CirclePause", category: CATEGORIES.feedback, render: () => <GalleryTugStateMark /> },
     { componentId: "gallery-tug-status-mark", title: "TugStatusMark", icon: "FileDiff", category: CATEGORIES.feedback, render: () => <GalleryTugStatusMark /> },
     { componentId: "gallery-tug-step-fraction", title: "TugStepFraction", icon: "Percent", category: CATEGORIES.feedback, render: () => <GalleryTugStepFraction /> },
     { componentId: "gallery-tug-step-row", title: "TugStepRow", icon: "ListChecks", category: CATEGORIES.feedback, render: () => <GalleryTugStepRow /> },

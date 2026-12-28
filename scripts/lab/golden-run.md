@@ -11,12 +11,12 @@ guest, and an honest note on what a VM run can and can't reach.
 
 `DEV_FORCE_*` flags are folded out of release builds, so in a golden run every
 state must come from a **real trigger**. We don't try to hit every [D105] node
-in the VM — that's the `gallery-configure-tug` spike's job (it simulates all of them
+in the VM — that's the Configure Tug mockup's job (it simulates all of them
 deterministically, no VM / account / network tricks). The VM validates the
 **real code paths**: the happy path plus the unhappy paths that genuinely depend
 on the environment.
 
-- **Spike** — exhaustive visual/UX coverage of every node.
+- **Mockup** — exhaustive visual/UX coverage of every node.
 - **Unit tests** — the pure pieces: `compareMacosVersion` / gate derivation
   (`macos-support.test.ts`), `subscriptionLabel` per tier
   (`configure-tug-copy.test.ts`), the banner spec (`dev-card-banner-spec.test.ts`).

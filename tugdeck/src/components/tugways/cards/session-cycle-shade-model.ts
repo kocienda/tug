@@ -31,6 +31,7 @@
 
 import { parseArcRecord } from "@/lib/arc-record-text";
 import type { ArcDocuments, CycleEntryWire, CycleSketchWire, CycleWire } from "@/lib/changeset-types";
+import { cycleBesideWords, type CycleCounts } from "@/lib/cycle-count-words";
 import { sessionLineStore } from "@/lib/session-line-store";
 
 // ---------------------------------------------------------------------------
@@ -176,12 +177,12 @@ export function sameSession(
 }
 
 /**
- * What an entry is called on every surface: an unbriefed entry's promised
+ * What an entry is called on every surface: a stub's promised
  * work, since it has no brief; else its brief's title, else the brief's file
  * name when the title is not on the wire. Never the arc's name.
  */
 export function cycleEntryHeadline(entry: CycleEntryWire): string {
-  if (entry.promise !== undefined) return entry.promise.text;
+  if (entry.stub !== undefined) return entry.stub.text;
   if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
   const cut = entry.brief.lastIndexOf("/");
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
@@ -191,32 +192,35 @@ export function cycleEntryHeadline(entry: CycleEntryWire): string {
 // The header and the footer
 // ---------------------------------------------------------------------------
 
-/** "2 of 5 landed". */
-export function cycleLandedText(landed: number, total: number): string {
-  return `${landed} of ${total} landed`;
+/**
+ * A cycle's counts, from the wire: how many joined, how many entries are
+ * arcs (every one but the stubs, spikes and checklists, a dropped arc
+ * included), and what is counted beside them and never in them: the open
+ * questions, the items checked, and the stubs.
+ */
+export function cycleWireCounts(
+  cycle: Pick<CycleWire, "entries" | "landed" | "stubs" | "questions" | "checked" | "items">,
+): CycleCounts {
+  const beside = cycle.entries.filter((e) => e.kind === "spike" || e.kind === "checklist").length;
+  const stubs = cycle.stubs ?? cycle.entries.filter((e) => e.state === "stub").length;
+  return {
+    landed: cycle.landed,
+    total: cycle.entries.length - stubs - beside,
+    questions: cycle.questions ?? 0,
+    checked: cycle.checked ?? 0,
+    items: cycle.items ?? 0,
+    stubs,
+  };
 }
 
 /**
- * A cycle's counts, from the wire: how many joined, how many entries are the
- * scoped work (every one but the unbriefed, a dropped one included), and how
- * many are unbriefed, counted beside it and never in it.
+ * "2/5 landed · 1 open question · 3/7 checked · 1 stub", each part after the
+ * first left out when there is none of it: the whole count, wherever it is
+ * spelled out, and what a narrow form that draws the fraction alone says on
+ * hover and to a screen reader.
  */
-export function cycleWireCounts(cycle: Pick<CycleWire, "entries" | "landed" | "unbriefed">): {
-  landed: number;
-  total: number;
-  unbriefed: number;
-} {
-  const unbriefed = cycle.unbriefed ?? cycle.entries.filter((e) => e.state === "unbriefed").length;
-  return { landed: cycle.landed, total: cycle.entries.length - unbriefed, unbriefed };
-}
-
-/**
- * "2 of 5 landed", and, when entries still need a brief, ", 14 to brief":
- * the words a row or a screen reader gives the count.
- */
-export function cycleCountText(counts: { landed: number; total: number; unbriefed: number }): string {
-  const landed = cycleLandedText(counts.landed, counts.total);
-  return counts.unbriefed > 0 ? `${landed}, ${counts.unbriefed} to brief` : landed;
+export function cycleCountText(counts: CycleCounts): string {
+  return [`${counts.landed}/${counts.total} landed`, ...cycleBesideWords(counts)].join(" · ");
 }
 
 // ---------------------------------------------------------------------------
@@ -234,6 +238,8 @@ export function cycleCountText(counts: { landed: number; total: number; unbriefe
 export interface CycleCellReading {
   text: string;
   label: string;
+  /** The whole count in words, which the fraction says on hover; absent on a shelved cycle. */
+  count?: string;
   /** The cycle is shelved: the cell reads its name, dimmed, and no fraction. */
   shelved?: true;
 }
@@ -242,7 +248,7 @@ export interface CycleCellReading {
  * The face the cell sizes the cycle's half of its box for: a fraction of one
  * digit each side. The cell's width is the Z2 budget's and nothing the cycle
  * reads may widen it, so the reading is the fraction alone and every other
- * word, the count still to brief included, rides the label.
+ * word, what stands beside the count included, rides the label.
  */
 export const CYCLE_CELL_WIDEST_FRACTION = "0/0";
 
@@ -256,8 +262,8 @@ export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 
 /**
  * The cycle's reading for the cycle a card shows, or null with no cycle: its
- * fraction of the scoped work (`3/3`, with `3 of 3 landed, 14 to brief` in
- * its label when entries still need a brief), or for a shelved cycle the
+ * fraction of its arcs landed (`3/3`, with the whole count,
+ * `3/3 landed · 14 stubs`, on hover and in its label), or for a shelved cycle the
  * word `Shelved`, its name riding the label: a name is the one reading that
  * can be any length, and the cell's width is the Z2 budget's.
  */
@@ -271,5 +277,6 @@ export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | nu
   return {
     text: fraction,
     label: `cycle ${cycle.name}, ${cycleCountText(counts)}`,
+    count: cycleCountText(counts),
   };
 }

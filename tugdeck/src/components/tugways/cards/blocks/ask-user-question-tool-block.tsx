@@ -436,6 +436,22 @@ export function isYetToAsk(
   return status === "streaming" && (isWaiting || phase !== "interrupted") && !hasSubmitted;
 }
 
+/**
+ * Whether an asked question's form stays drawn after the question is over.
+ * Answering it, replying to it, cancelling it or stopping its turn is a press,
+ * and the form gives way to its short record at that press. A question that
+ * ended by itself (its call came back while the form stood) was ended by
+ * nobody here, so its form stays, and the record is added under it.
+ */
+export function formOutlivesQuestion(p: {
+  asked: boolean;
+  pressed: boolean;
+  status: ToolBlockProps["status"];
+  phase: ToolBlockProps["phase"];
+}): boolean {
+  return p.asked && !p.pressed && p.status !== "streaming" && p.phase !== "interrupted";
+}
+
 /** Stable no-op `subscribe` for `useSyncExternalStore` when no session is
  *  threaded (the standalone gallery mount). Never notifies; the paired
  *  snapshot returns `null`. */
@@ -551,6 +567,16 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
   // and then morphs to the durable Q&A artifact once answered ([L26] — one
   // mounted chrome across the lifecycle).
   const isLive = session !== undefined && isQuestionLive(status, pendingQuestion, toolUseId);
+  // The question this block has asked, and whether a press here ended it.
+  const askedRef = React.useRef<{ request: ControlRequestForward; dismissed: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    if (isLive && askedRef.current?.request !== pendingQuestion) {
+      askedRef.current = { request: pendingQuestion, dismissed: false };
+    }
+  }, [isLive, pendingQuestion]);
+  const onDismiss = React.useCallback(() => {
+    if (askedRef.current !== null) askedRef.current.dismissed = true;
+  }, []);
   // The turn that asked may be over with the question still open, and a call
   // with no result in such a turn reads as interrupted.
   const phase = isLive ? "awaiting" : callPhase;
@@ -568,10 +594,13 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
         forceExpanded
       >
         <SessionQuestionWizard
+          key="form"
           request={pendingQuestion}
           session={session}
           onResolve={setSubmitted}
+          onDismiss={onDismiss}
         />
+        {null}
       </BlockChrome>
     );
   }
@@ -655,6 +684,34 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
   // really "errored" from the user's POV anymore.
   const chromeStatus =
     salvagedAnswers !== null || isSalvageable ? "ready" : status;
+
+  const asked = askedRef.current;
+  if (
+    session !== undefined &&
+    asked !== null &&
+    formOutlivesQuestion({
+      asked: true,
+      pressed: submission !== null || asked.dismissed,
+      status,
+      phase,
+    })
+  ) {
+    return (
+      <BlockChrome
+        rootSlot="ask-user-question-tool-block"
+        toolName={toolName}
+        resultSummary={resultSummary}
+        status={chromeStatus}
+        phase={phase}
+        caution={caution}
+        forceExpanded
+        notice={showErrorBand ? { tone: "error", text: textOutput } : undefined}
+      >
+        <SessionQuestionWizard key="form" request={asked.request} session={session} closed />
+        {body}
+      </BlockChrome>
+    );
+  }
 
   return (
     <BlockChrome

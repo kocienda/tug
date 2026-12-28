@@ -16,7 +16,13 @@
 //! names is looked up in the ledger of the instance that recorded it, read-only,
 //! before anything is acted out: a private session, or one no ledger here
 //! answers for, refuses the run, since nothing of a private session is replayed.
+//!
+//! A day recorded before every arc had a brief of its own names one brief for
+//! several arcs, which the records now refuse. The replay gives each arc after
+//! the first a copy of the brief under the arc's name ([`OwnBriefs`]), so the
+//! day is the one that would be recorded now.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -288,9 +294,17 @@ pub async fn replay(
 
     let mut all_ran = true;
     let mut read = 0;
+    let mut briefs = OwnBriefs::default();
     for (i, moment) in script.moments.iter().enumerate() {
         let label = format!("{}-{}", i + 1, moment.verb());
-        match act(&paths, &project, &script.project, &ledger, moment) {
+        match act(
+            &paths,
+            &project,
+            &script.project,
+            &ledger,
+            &mut briefs,
+            moment,
+        ) {
             Ok(note) => say(&format!("ok {label}{note}")),
             Err(e) => {
                 all_ran = false;
@@ -365,12 +379,69 @@ fn by(session: Option<&str>, turn: Option<u32>) -> By {
     }
 }
 
+/// The brief each arc of the day runs on, by the arc's name: the one it was
+/// recorded with, or a copy of it when an earlier arc has that one.
+#[derive(Default)]
+struct OwnBriefs(BTreeMap<String, String>);
+
+impl OwnBriefs {
+    /// The brief `arc` runs on, recorded as `brief`. A copy is written into
+    /// the scratch project the first time it is asked for, without the id
+    /// line that would make it the same brief.
+    fn of(&mut self, project: &Path, arc: &str, brief: &str) -> Result<String, String> {
+        if let Some(own) = self.0.get(arc) {
+            return Ok(own.clone());
+        }
+        let own = if self.0.values().any(|taken| taken == brief) {
+            let own = format!("briefs/{arc}-own-brief.md");
+            let text = fs::read_to_string(project.join(brief))
+                .map_err(|e| format!("could not read {brief}: {e}"))?;
+            let text: String = text
+                .split_inclusive('\n')
+                .filter(|line| !line.starts_with("<!-- tug-brief:"))
+                .collect();
+            fs::write(project.join(&own), text)
+                .map_err(|e| format!("could not write {own}: {e}"))?;
+            own
+        } else {
+            brief.to_owned()
+        };
+        self.0.insert(arc.to_owned(), own.clone());
+        Ok(own)
+    }
+
+    /// `text` with each `/arc <name> @<brief>` line naming the arc's own
+    /// brief.
+    fn restate(&mut self, project: &Path, text: &str) -> Result<String, String> {
+        let mut out = String::new();
+        for line in text.split_inclusive('\n') {
+            let mut words = line
+                .split_whitespace()
+                .map(|w| w.trim_matches('`'))
+                .skip_while(|w| *w != "/arc")
+                .skip(1);
+            let named = words
+                .next()
+                .zip(words.next().and_then(|b| b.strip_prefix('@')));
+            match named {
+                Some((arc, brief)) => {
+                    let own = self.of(project, arc, brief)?;
+                    out.push_str(&line.replace(&format!("@{brief}"), &format!("@{own}")));
+                }
+                None => out.push_str(line),
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// Act one moment out. `Ok` carries a note for the moment's line.
 fn act(
     paths: &Paths,
     project: &Path,
     source: &Path,
     ledger: &SessionLedger,
+    briefs: &mut OwnBriefs,
     moment: &Moment,
 ) -> Result<String, String> {
     match moment {
@@ -428,6 +499,7 @@ fn act(
                 .find(|t| t.number == *turn as usize)
                 .map(|t| t.assistant.join("\n\n"))
                 .ok_or_else(|| format!("session {session} has no turn {turn}"))?;
+            let text = briefs.restate(project, &text)?;
             let Some((statement, _)) = read_answer(&text) else {
                 return Ok(" (no statement)".into());
             };
@@ -443,6 +515,7 @@ fn act(
             name,
         } => {
             let by = by(session.as_deref(), None);
+            let brief = &briefs.of(project, arc, brief)?;
             tugarc_core::append_arc_start(
                 paths,
                 project,
@@ -578,11 +651,10 @@ fn tended_name(tended: &Tended) -> String {
 /// The run's cycle, its sketches' sources and its log, one line apiece.
 fn render(paths: &Paths, view: &CycleView) -> Vec<String> {
     let mut lines = vec![format!(
-        "  {}  {}  {}/{} landed{}",
+        "  {}  {}  {}{}",
         view.id,
         view.name,
-        view.landed,
-        view.entries.len(),
+        view.count_text(),
         if view.closed { "  closed" } else { "" }
     )];
     for sketch in &view.sketches {

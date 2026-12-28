@@ -2,7 +2,7 @@
 //!
 //! The event stream is GitHub's alone. GitLab merge requests
 //! ([`super::lookout_gitlab`]) have no listeners and are read by the timer,
-//! Refresh and the wakes ([D242]).
+//! Refresh and the wakes ([D243]).
 //!
 //! The user picks one of two from the card's `⋯` menu, and the choice is kept
 //! in tugbank as one value for the card:

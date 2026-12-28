@@ -157,7 +157,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     s.ok(&["cycle", "add-entry", &run, "--brief", &probe, "--from", "A"]);
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
     s.ok(&["cycle", "attach", &run, "1", "alpha"]);
-    s.ok(&["brief", "promise", &alpha, "the export"]);
+    s.ok(&["brief", "stub", &alpha, "the export"]);
 
     // A recorded brief no entry holds, and an arc no entry carries.
     let gamma_id = s.ok(&["brief", "record", &gamma]);
@@ -209,8 +209,8 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
         vec![
             row("entry", &alpha, "running"),
             row("entry", &beta, "waiting"),
-            row("entry", &probe, "waiting"),
-            row("unbriefed", "the export", "unbriefed"),
+            row("spike", "probe", "ready"),
+            row("stub", "the export", "stub"),
             row("brief", &gamma, "open"),
             row("unrecorded", "briefs/loose.md", "unrecorded"),
             row("arc", "solo", "running"),
@@ -228,10 +228,8 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
             "note: after briefs/gamma.md lands"
         ])
     );
-    assert_eq!(
-        items[2]["blocked_on"],
-        serde_json::json!(["waits on its spike, which nothing checked"])
-    );
+    assert_eq!(items[2]["blocked_on"], serde_json::json!([]));
+    assert_eq!(items[2]["detail"], "blocks");
     assert_eq!(
         items[3]["blocked_on"],
         serde_json::json!([
@@ -241,7 +239,6 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     );
     assert_eq!(items[7]["shelved"], true);
     assert_eq!(items[7]["cycle"], later.as_str());
-    assert_eq!(work["spikes_declared"], false);
 
     let doubts: Vec<(String, String)> = work["doubts"]
         .as_array()
@@ -259,7 +256,6 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
         doubts,
         vec![
             d("note", &format!("{run}/2")),
-            d("unchecked", &format!("{run}/3")),
             d("exit", &gamma),
             d("twice", &gamma),
         ],
@@ -277,7 +273,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     );
     assert!(text.contains("unrecorded  briefs/loose.md"), "{text}");
     assert!(
-        text.contains(&format!("{run}/4  unbriefed   the export\n")),
+        text.contains(&format!("{run}/4  stub        the export\n")),
         "{text}"
     );
     assert!(
@@ -326,38 +322,55 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
 }
 
 #[test]
-fn a_declared_reader_checks_spike_entries_and_lists_the_spikes_no_brief_names() {
+fn a_brief_whose_exit_is_a_spike_is_listed_as_its_spike_and_the_old_table_is_ignored() {
     let s = Scratch::new();
+    // A project that still declares the retired table goes on working, and
+    // nothing in it is read.
     s.write(
         ".tugtool/config.toml",
         "[tugtool.spikes]\nfiles = \"spikes/*/spike.toml\"\n",
     );
-    s.write("spikes/probe/spike.toml", "state = \"open\"\n");
-    s.write("spikes/stray/spike.toml", "state = \"open\"\n");
-    s.write("spikes/done/spike.toml", "state = \"closed\"\n");
-    let probe = s.brief("probe", "**A spike** in `spikes/probe`.");
-    let run = s.cycle("Run");
-    s.ok(&["cycle", "add-entry", &run, "--brief", &probe, "--from", "A"]);
-
-    let work = s.json(&["work", "open"]);
-    assert_eq!(work["spikes_declared"], true);
-    let items = work["items"].as_array().unwrap();
-    assert_eq!(items.len(), 2, "{work:#}");
-    assert_eq!(items[0]["what"], probe.as_str());
-    assert_eq!(
-        items[0]["blocked_on"],
-        serde_json::json!(["waits on its spike spikes/probe, open"])
-    );
-    assert_eq!(items[1]["kind"], "spike");
-    assert_eq!(items[1]["what"], "spikes/stray");
-    assert_eq!(work["doubts"], serde_json::json!([]), "{work:#}");
-
-    // Closing the spike lands the entry, and the cycle closes.
     s.write("spikes/probe/spike.toml", "state = \"closed\"\n");
+    s.write("spikes/stray/spike.toml", "state = \"open\"\n");
+    let config = s.json(&["arc", "config"]);
+    let ignored = config["ignored"][0].as_str().unwrap();
+    assert!(ignored.contains("[tugtool.spikes]"), "{ignored}");
+    assert!(s.ok(&["arc", "config"]).contains(ignored));
+
+    // On no cycle yet, the question is recorded and listed once.
+    let probe = s.brief("probe", "**A code spike** in `spikes/probe`.");
+    let spike = s.json(&["brief", "record", &probe])["spike"].clone();
     let work = s.json(&["work", "open"]);
     let items = work["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "{work:#}");
-    assert_eq!(items[0]["what"], "spikes/stray");
+    assert_eq!(items[0]["kind"], "spike");
+    assert_eq!(items[0]["what"], "probe");
+    assert_eq!(items[0]["record"], spike);
+
+    // Put on a cycle, its entry is that spike.
+    let run = s.cycle("Run");
+    s.ok(&["cycle", "add-entry", &run, "--brief", &probe, "--from", "A"]);
+    let work = s.json(&["work", "open"]);
+    let items = work["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{work:#}");
+    assert_eq!(items[0]["cycle"], run.as_str());
+    assert_eq!(items[0]["record"], spike);
+    assert_eq!(work["doubts"], serde_json::json!([]), "{work:#}");
+    let shown = s.json(&["brief", "show", &probe]);
+    assert_eq!(shown["placements"][0]["n"], 1, "{shown:#}");
+    let shown = s.ok(&["brief", "show", &probe]);
+    assert!(shown.contains("exit      spike"), "{shown}");
+    assert_eq!(s.json(&["brief", "list"])[0]["exit"], "spike");
+
+    // Answering it settles the entry and the brief.
+    let id = spike.as_str().unwrap();
+    s.ok(&["spike", "option", id, "Yes"]);
+    s.ok(&["spike", "choose", id, "1"]);
+    assert_eq!(s.ok(&["work", "open"]), "Nothing is open.");
+    assert_eq!(
+        s.json(&["brief", "show", &probe])["standing"]["outcome"],
+        "done"
+    );
 }
 
 #[test]

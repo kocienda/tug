@@ -814,8 +814,22 @@ body {
   border-top: 1px solid var(--tugx-block-strip-border);
 }
 .tugx-md-block .tugx-md-run-quiet-text {
+  display: grid;
   flex: 1 1 auto;
   min-width: 12ch;
+}
+/* The question, unseen, under whatever the row says: once the command prints
+   or ends by itself the words get shorter and the row does not. */
+.tugx-md-block .tugx-md-run-quiet-words,
+.tugx-md-block .tugx-md-run-quiet-text::after {
+  grid-area: 1 / 1;
+}
+.tugx-md-block .tugx-md-run-quiet-text::after {
+  content: attr(data-question);
+  visibility: hidden;
+}
+.tugx-md-block .tugx-md-run-quiet[data-over] .tugx-md-run-quiet-btn {
+  visibility: hidden;
 }
 
 /* The band's two buttons are raw `<button>`s wearing the ghost-action look

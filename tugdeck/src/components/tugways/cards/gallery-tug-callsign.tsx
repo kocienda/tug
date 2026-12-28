@@ -186,7 +186,7 @@ export function GalleryTugCallsign() {
                 <TugCallsign form="compact" size={size} callsign={callsign("anchor", 3)} badge={badge.ready} />
                 <TugCallsign form="compact" size={size} callsign={callsign("anchor", 4)} standing="waiting" />
                 <TugCallsign form="compact" size={size} callsign={callsign("anchor", 5)} standing="dropped" />
-                <TugCallsign form="compact" size={size} callsign={callsign("anchor", null)} standing="unbriefed" />
+                <TugCallsign form="compact" size={size} callsign={callsign("anchor", null)} standing="stub" />
                 <TugCallsign form="compact" size={size} callsign={callsign("anchor", 6)} selected />
                 <TugCallsign form="compact" size={size} callsign={callsign("anchor", 12)} badge={badge.joined} />
                 <TugCallsign form="compact" size={size} callsign={callsign(null, 7)} />

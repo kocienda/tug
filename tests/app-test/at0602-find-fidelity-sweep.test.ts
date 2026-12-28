@@ -180,7 +180,7 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
         expect(wheelRow.labels, "and every clause it carries is a labelled fact").toEqual([
           "Resume",
           "Hand-off",
-          "Stopped",
+          "Resuming",
           "You said",
           "Uncommitted",
           "Steps",

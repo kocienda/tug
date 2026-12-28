@@ -14,6 +14,8 @@
  * @module lib/run-liveness
  */
 
+import type { RunQuiet } from "./run-offer-store";
+
 /** A length of time as a running clock reads it: `8s`, `1m05s`, `1h02m`. */
 export function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -64,6 +66,17 @@ function silencePhrase(ms: number): string {
 /** The question a quiet command's band asks, for a silence of `quietMs`. */
 export function quietQuestion(quietMs: number): string {
   return `No output for ${silencePhrase(quietMs)}. This command might be stuck.`;
+}
+
+/**
+ * What a quiet command's row says. It asks while the silence lasts, and once
+ * the command has printed or ended by itself it says that in the same row.
+ */
+export function quietWords(quiet: RunQuiet): string {
+  if (quiet.over === undefined) return quietQuestion(quiet.quietMs);
+  return quiet.over.by === "output"
+    ? `Output resumed after ${silencePhrase(quiet.over.silentMs)}.`
+    : "The command ended without printing again.";
 }
 
 /** The label of the band's button that ends the command. */
@@ -124,6 +137,20 @@ export function writeLivenessReadings(root: ParentNode, nowMs: number): boolean 
   const readings = root.querySelectorAll<HTMLElement>(READING_SELECTOR);
   for (const reading of readings) writeReading(reading, nowMs);
   return readings.length > 0;
+}
+
+/**
+ * Write what a command that has ended says in the place of its clock: how
+ * long it ran and how much it printed. The reading stops being a clock's.
+ */
+export function setRanReading(reading: HTMLElement, duration: string, printed: string): void {
+  reading.removeAttribute(STARTED_ATTR);
+  reading.removeAttribute(LAST_OUTPUT_ATTR);
+  const ran = document.createElement("span");
+  ran.textContent = `Ran for ${duration}`;
+  const lines = document.createElement("span");
+  lines.textContent = printed;
+  reading.replaceChildren(ran, lines);
 }
 
 /** How often a running command's reading is rewritten. */

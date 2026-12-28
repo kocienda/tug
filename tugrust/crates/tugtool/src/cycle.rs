@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use tugarc_core::brief::StrayBrief;
 use tugarc_core::cycle::{
-    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, LineageRepair, NewEntry,
-    Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
+    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, EntryWork, LineageRepair,
+    NewEntry, Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
 };
 use tugarc_core::statement::{self, StatedArc};
 use tugarc_core::waits::{self, WaitName};
@@ -977,8 +977,15 @@ struct ListRow {
     updated: String,
     landed: usize,
     total: usize,
-    /// How many entries are unbriefed, counted beside `total`.
-    unbriefed: usize,
+    /// How many entries are stubs, counted beside `total`.
+    stubs: usize,
+    /// How many questions are open, and how many checklist items are settled
+    /// out of how many, counted beside `total` too.
+    questions: usize,
+    checked: usize,
+    items: usize,
+    #[serde(skip)]
+    beside: String,
     /// Whether every entry is settled and no sketch pending, moved to
     /// Completed or not.
     finished: bool,
@@ -999,8 +1006,12 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
         .map(|record| {
             let view = views.view(record);
             ListRow {
-                total: view.entries.len() - view.unbriefed,
-                unbriefed: view.unbriefed,
+                total: view.scoped(),
+                stubs: view.stubs,
+                questions: view.questions,
+                checked: view.checked,
+                items: view.items,
+                beside: beside(&view),
                 landed: view.landed,
                 finished: view.finished,
                 closed: view.closed,
@@ -1025,11 +1036,7 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
         };
         println!(
             "{}  {}/{}{}  {}{closed}{shelved}",
-            row.id,
-            row.landed,
-            row.total,
-            to_brief(row.unbriefed),
-            row.name
+            row.id, row.landed, row.total, row.beside, row.name
         );
     }
     Ok(())
@@ -1150,34 +1157,33 @@ fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
 fn state_word(state: EntryState) -> &'static str {
     match state {
         EntryState::Joined => "joined",
+        EntryState::Done => "done",
         EntryState::Running => "running",
         EntryState::Dropped => "dropped",
-        EntryState::Unbriefed => "unbriefed",
+        EntryState::Stub => "stub",
         EntryState::Waiting => "waiting",
         EntryState::Ready => "ready",
     }
 }
 
-/// `, <n> to brief` when entries are unbriefed, and nothing otherwise.
-fn to_brief(unbriefed: usize) -> String {
-    match unbriefed {
-        0 => String::new(),
-        n => format!(", {n} to brief"),
-    }
+/// What stands beside a cycle's landed count, each part after a comma.
+fn beside(view: &CycleView) -> String {
+    view.beside()
+        .iter()
+        .map(|part| format!(", {part}"))
+        .collect()
 }
 
 /// The plain-text form of `cycle show`.
 ///
-/// The head counts scoped work, `landed/total`, and the unbriefed entries
-/// beside it rather than in it.
+/// The head counts scoped work, `landed/total`, and the open questions, the
+/// items checked and the stubs beside it rather than in it.
 fn render(view: &CycleView) -> String {
     let mut out = format!(
-        "{}  {}  {}/{} landed{}{}{}\n",
+        "{}  {}  {}{}{}\n",
         view.id,
         view.name,
-        view.landed,
-        view.entries.len() - view.unbriefed,
-        to_brief(view.unbriefed),
+        view.count_text(),
         if view.closed {
             "  closed"
         } else if view.finished {
@@ -1203,25 +1209,20 @@ fn render(view: &CycleView) -> String {
         ));
     }
     for e in &view.entries {
-        // An unbriefed entry has no brief: it names the brief that promised
+        // A stub has no brief: it names the brief that promised
         // it, and what was promised.
-        let brief = match &e.entry.promise {
-            Some(p) => format!("promised by {}: {}", p.brief, p.text),
-            None => e.entry.brief.clone(),
+        // A spike or a checklist names its own record.
+        let brief = match (&e.entry.stub, &e.entry.work) {
+            (Some(p), _) => format!("promised by {}: {}", p.brief, p.text),
+            (None, Some(work)) => crate::work_entry::words(work, e.record.as_ref()),
+            (None, None) => e.entry.brief.clone(),
         };
-        let state = state_word(e.state);
-        // A spike entry reads its spike's own word, and names the spike.
-        let state = match &e.spike {
-            Some(s) if e.state != EntryState::Dropped => s.state.as_str(),
-            _ => state,
+        let state = match e.entry.work {
+            Some(EntryWork::Spike { .. }) if e.state == EntryState::Done => "answered",
+            Some(EntryWork::Checklist { .. }) if e.state == EntryState::Done => "settled",
+            _ => state_word(e.state),
         };
         let mut line = format!("  {}  {:<7}  {brief}", e.entry.n, state);
-        if let Some(s) = &e.spike {
-            match &s.spike {
-                Some(dir) => line.push_str(&format!("  spike {dir}")),
-                None => line.push_str("  spike"),
-            }
-        }
         if let Some(arc) = &e.entry.arc {
             line.push_str(&format!("  arc {}", arc.name));
             if let Some(project) = &arc.project {
@@ -1246,6 +1247,11 @@ fn render(view: &CycleView) -> String {
         }
         out.push_str(&line);
         out.push('\n');
+        for n in &e.suggested {
+            if let Some(work) = &e.entry.work {
+                out.push_str(&crate::work_entry::suggestion(&view.id, work.id(), *n));
+            }
+        }
         for stage in &e.stages {
             out.push_str(&format!(
                 "       {} session {}\n",

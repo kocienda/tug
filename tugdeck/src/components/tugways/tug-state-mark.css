@@ -1,0 +1,118 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-danger-rest    | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | informational
+} */
+
+/**
+ * tug-state-mark.css — a state as a glyph and a phrase.
+ *
+ * The words sit on one baseline; the glyph is centred on the line and gives
+ * the line none of its height, so a mark is never taller than the text it
+ * stands among. A band tints its ground from the one tone the glyph wears.
+ *
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .tug-state-mark-label; the default tone (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-state-mark-description (color) |
+ * | --tug7-element-tone-icon-normal-danger-rest    | --tug7-surface-global-primary-normal-content-rest | informational | the danger tone (color, box-shadow) |
+ * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | the caution tone (color, box-shadow) |
+ * | --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | informational | the active tone (color, box-shadow) |
+ */
+
+.tug-state-mark {
+  --tugx-state-mark-tone: var(--tug7-element-global-text-normal-default-rest);
+  --tugx-state-mark-glyph: 16px;
+
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  max-inline-size: 100%;
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-state-mark[data-tone="danger"] {
+  --tugx-state-mark-tone: var(--tug7-element-tone-icon-normal-danger-rest);
+}
+
+.tug-state-mark[data-tone="caution"] {
+  --tugx-state-mark-tone: var(--tug7-element-tone-icon-normal-caution-rest);
+}
+
+.tug-state-mark[data-tone="active"] {
+  --tugx-state-mark-tone: var(--tug7-element-tone-icon-normal-active-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-state-mark-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: center;
+  /* The glyph overhangs the line rather than growing it. */
+  margin-block: -4px;
+  color: var(--tugx-state-mark-tone);
+}
+
+.tug-state-mark-icon svg {
+  inline-size: var(--tugx-state-mark-glyph);
+  block-size: var(--tugx-state-mark-glyph);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-state-mark-label {
+  flex: 0 0 auto;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-state-mark-description {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The band -------------------------------------------------------------- */
+
+/* The ground carries the state, so the glyph stands a step smaller. */
+.tug-state-mark[data-layout="band"] {
+  --tugx-state-mark-glyph: 14px;
+
+  display: flex;
+  /* What is trailing may be taller than the words. */
+  align-items: center;
+  box-sizing: border-box;
+  padding: 3px 4px 3px 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tugx-state-mark-tone) 12%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--tugx-state-mark-tone);
+  line-height: 1.5;
+}
+
+.tug-state-mark-trailing {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: center;
+  margin-inline-start: auto;
+}
+
+/* ---- The run --------------------------------------------------------------- */
+
+/* A run is part of its host's sentence: the host's type, and the host's ink. */
+.tug-state-mark[data-layout="run"] {
+  font-size: inherit;
+}
+
+.tug-state-mark[data-layout="run"] .tug-state-mark-label,
+.tug-state-mark[data-layout="run"] .tug-state-mark-description {
+  color: inherit;
+}

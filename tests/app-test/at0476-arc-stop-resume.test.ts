@@ -209,7 +209,7 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
         await shellUntil(
           app,
           `${cli} arc run ${ARC_NAME} && ${cli} arc stop ${ARC_NAME}`,
-          "you stopped it",
+          "You stopped it",
         );
 
         // The record says it, in the closed vocabulary. Stable to re-read: a
@@ -222,7 +222,7 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
         // And the card says it, as a shell-exchange row ([D111]) under
         // `/arc-run` — which is what a restore replays too.
         const rows = await shellRowText(app);
-        const receipt = rows.find((t) => t.indexOf("you stopped it") !== -1) ?? "";
+        const receipt = rows.find((t) => t.indexOf("You stopped it") !== -1) ?? "";
         note("at0476 stop receipt", receipt);
         // **The header is a parse key, not display text.** The receipt's
         // first line — `arc stopped · <arc> · in <stage> — <reason>` — is

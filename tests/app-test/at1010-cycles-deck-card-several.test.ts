@@ -6,7 +6,7 @@
  *      the first, which stays open on every frame. Both are in view of the map,
  *      neither over the other nor over any mark, each at least 200 px wide and
  *      as tall as what it holds.
- *   2. A Shift-press on a promise, on its shelf, opens a third.
+ *   2. A Shift-press on a stub, on its shelf, opens a third.
  *   3. A press on one open mark's number shuts that one and leaves the rest,
  *      and a plain press on a shut mark shuts them all and opens it alone.
  *   4. Escape shuts every open mark, and the map is as it was.
@@ -73,7 +73,7 @@ beforeAll(() => {
   run(["cycle", "add-entry", id, "--brief", "briefs/one.md", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/two.md", "--wait", "1", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/three.md", "--wait", "2", "--from", "A"]);
-  run(["brief", "promise", "briefs/three.md", "the motion pass"]);
+  run(["brief", "stub", "briefs/three.md", "the motion pass"]);
 });
 
 afterAll(() => {
@@ -255,7 +255,7 @@ describe.skipIf(!SHOULD_RUN)("AT1010: several marks open on the full-size Cycles
 
         // 2. A third, on the shelf.
         await shiftPress("e4");
-        clear(await standing(card, ["e1", "e2", "e4"], "a promise opens beside them"), "three open");
+        clear(await standing(card, ["e1", "e2", "e4"], "a stub opens beside them"), "three open");
 
         // 3. One shuts alone; a plain press opens alone.
         await press("e1");

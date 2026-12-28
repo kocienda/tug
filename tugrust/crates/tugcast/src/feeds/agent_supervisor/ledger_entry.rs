@@ -742,8 +742,8 @@ impl LedgerEntry {
     }
 
     /// Whether `report` moved since the last report under its label — its
-    /// `done` count rose, or its unit rows changed — and record its state as
-    /// the label's last. A report that repeats its last state answers
+    /// `done` count rose, its unit rows changed, or its counter moved — and
+    /// record its state as the label's last. A report that repeats it answers
     /// `false`, so a waiting loop that re-posts one line credits nothing.
     pub fn report_advanced(&mut self, report: &Report) -> bool {
         let label = report.label.clone().unwrap_or_default();
@@ -751,6 +751,7 @@ impl LedgerEntry {
         let last_done = last.and_then(|m| m.done);
         let done_rose = report.done.unwrap_or(0) > last_done.unwrap_or(0);
         let units_moved = report.units.is_some() && last.map(|m| &m.units) != Some(&report.units);
+        let level_moved = report.level.is_some() && last.map(|m| &m.level) != Some(&report.level);
         if !self.report_marks.contains_key(&label) && self.report_marks.len() >= REPORT_MARKS_CAP {
             // A forgotten label costs at most one beat when it reports again.
             self.report_marks.clear();
@@ -762,9 +763,10 @@ impl LedgerEntry {
                 // the next rise from there is progress.
                 done: report.done.or(last_done),
                 units: report.units.clone(),
+                level: report.level.clone(),
             },
         );
-        done_rose || units_moved
+        done_rose || units_moved || level_moved
     }
 
     /// Which open run a progress report belongs to, by Spec S05's rules:

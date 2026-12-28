@@ -56,7 +56,7 @@
 /* ---- A rectangle ----
  *
  * A solid 1px pen in the text colour, for both kinds of run: chosen in the
- * Zoom Rects spike on 2026-12-09 over the classic's 2px stipple, which read
+ * Zoom Rects mockup on 2026-12-09 over the classic's 2px stipple, which read
  * coarse at a display's density. The strength each frame peaks at is the
  * run's, written by TugAnimator, so the trail fades toward the source.
  * `box-sizing: border-box` keeps the pen inside the measured box, so a

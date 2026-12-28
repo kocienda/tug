@@ -9,7 +9,7 @@
  * leads every surface that names the session, carries the lane, and a
  * cycle's own surfaces say the lane by its tile or disc, so a second copy
  * beside the name said the same thing twice (`tuglaws/cycles.md`). The
- * Session Emblems spike draws it to show the surface it replaced.
+ * Session Emblems mockup draws it to show the surface it replaced.
  *
  * The drawing is `TugCallsign`'s, in its atom form with no dot; this module
  * sizes it for a line of text. `ArcCallsign` is presentational: given the

@@ -2209,10 +2209,10 @@ impl SessionLedger {
             END;
 
             -- A Bash call's report runs as they ended: the JSON array of
-            -- run bodies the block's panels draw from, recorded when the
+            -- run bodies the block's figures draw from, recorded when the
             -- call's run closes and given back on replay after the line
             -- that carried its `tool_result`, so a reloaded card draws the
-            -- finished panel it drew live. Keyed by the globally unique
+            -- figures it drew live. Keyed by the globally unique
             -- `tool_use_id`, so a replay across a rotated line's segments
             -- finds every call's runs. Like `turn_telemetry`, it lives as
             -- long as its session and goes with it; nothing else evicts it.
@@ -2249,6 +2249,23 @@ impl SessionLedger {
                 started_at  INTEGER NOT NULL,
                 PRIMARY KEY (line_id, started_at, session_id)
             );
+
+            -- The `sessions` row an address with no row of its own stands
+            -- for. A card's Tug session id is the row's id only where the
+            -- engine takes the id Tug hands it; Codex mints its thread ids,
+            -- so everything addressed by the Tug id reaches the row through
+            -- here. One row per address, moved when the card's segment does.
+            CREATE TABLE IF NOT EXISTS session_aliases (
+                alias       TEXT PRIMARY KEY,
+                session_id  TEXT NOT NULL
+            );
+
+            CREATE TRIGGER IF NOT EXISTS session_aliases_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM session_aliases WHERE session_id = OLD.session_id;
+            END;
 
             -- The handover a switch owes its incoming segment: written in
             -- the transaction that writes the segment's run, and deleted
@@ -4454,7 +4471,7 @@ impl SessionLedger {
             let callsign = !full && !short && is_session_callsign(queried);
             let rows = if full {
                 exact
-                    .query_map(params![needle], row_from_query)?
+                    .query_map(params![row_id_in(&conn, &needle)], row_from_query)?
                     .collect::<Result<Vec<_>, _>>()?
             } else if short {
                 let by_segment = prefixed
@@ -4907,6 +4924,26 @@ impl SessionLedger {
         Ok(row)
     }
 
+    /// Record that `alias` — a card's Tug session id — stands for the
+    /// `sessions` row `session_id`. Writes nothing when the two are one id.
+    pub fn note_session_alias(&self, alias: &str, session_id: &str) -> Result<(), LedgerError> {
+        if alias == session_id {
+            return Ok(());
+        }
+        self.db.lock().execute(
+            "INSERT INTO session_aliases (alias, session_id) VALUES (?1, ?2)
+             ON CONFLICT(alias) DO UPDATE SET session_id = excluded.session_id",
+            params![alias, session_id],
+        )?;
+        Ok(())
+    }
+
+    /// The `sessions` row id `session_id` stands for: itself, unless it has no
+    /// row and an alias names one. See [`row_id_in`].
+    pub fn row_id_of(&self, session_id: &str) -> String {
+        row_id_in(&self.db.lock(), session_id)
+    }
+
     /// The line a session id belongs to, asked of every table that can answer.
     ///
     /// A segment answers first; then a scan row for a session nothing has
@@ -4949,6 +4986,7 @@ impl SessionLedger {
     /// closes the window.
     pub fn live_segment_of(&self, session_id: &str) -> Result<Option<String>, LedgerError> {
         let conn = self.db.lock();
+        let session_id = &row_id_in(&conn, session_id);
         // `sessions.line_id` is NOT NULL and keyed into `lines`, so the join
         // finds the caller's own row whenever that row is itself live — there
         // is no lineless case left to fall back for.
@@ -5916,6 +5954,7 @@ impl SessionLedger {
     /// silently here would be the wrong kind of surprise.
     pub fn set_session_private(&self, session_id: &str, private: bool) -> Result<(), LedgerError> {
         let conn = self.db.lock();
+        let session_id = &row_id_in(&conn, session_id);
         let affected = conn.execute(
             "UPDATE sessions SET private = ?2 WHERE session_id = ?1",
             params![session_id, i64::from(private)],
@@ -5933,6 +5972,7 @@ impl SessionLedger {
     /// the query-time exclusions are `NOT EXISTS` rather than joins.
     pub fn is_session_private(&self, session_id: &str) -> Result<bool, LedgerError> {
         let conn = self.db.lock();
+        let session_id = &row_id_in(&conn, session_id);
         let private: Option<i64> = conn
             .query_row(
                 "SELECT private FROM sessions WHERE session_id = ?1",
@@ -5954,7 +5994,13 @@ impl SessionLedger {
     /// public, which is the same reading `NOT EXISTS` takes.
     pub fn private_session_ids(&self) -> Result<Vec<String>, LedgerError> {
         let conn = self.db.lock();
-        let mut stmt = conn.prepare("SELECT session_id FROM sessions WHERE private = 1")?;
+        let mut stmt = conn.prepare(
+            "SELECT session_id FROM sessions WHERE private = 1
+             UNION
+             SELECT a.alias FROM session_aliases a
+             JOIN sessions s ON s.session_id = a.session_id
+             WHERE s.private = 1",
+        )?;
         let ids = stmt
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<Result<Vec<_>, _>>()?;
@@ -9550,10 +9596,13 @@ impl SessionLedger {
     /// the fact names a private session. Both are ordinary outcomes, never
     /// errors — a recorder is best-effort and rides someone else's hot path.
     pub fn record_fact_tx(conn: &Connection, fact: &NewFact) -> Result<Option<i64>, LedgerError> {
+        // Filed under the row the session is, whichever of its ids the
+        // recorder holds, so a reader asking by the row's id finds it.
+        let session_id = fact.session_id.as_deref().map(|id| row_id_in(conn, id));
         // Write-time privacy ([P05]), inside the same connection acquisition so
         // both the public and the `_tx` path enforce it. App-scoped facts (no
         // session) always record; a session with no row reads as public.
-        if let Some(session_id) = fact.session_id.as_deref() {
+        if let Some(session_id) = session_id.as_deref() {
             let private: Option<i64> = conn
                 .query_row(
                     "SELECT private FROM sessions WHERE session_id = ?1",
@@ -9572,7 +9621,7 @@ impl SessionLedger {
             params![
                 fact.at_ms,
                 fact.kind,
-                fact.session_id,
+                session_id,
                 fact.subject,
                 fact.text,
                 fact.payload,
@@ -10289,9 +10338,36 @@ fn line_of_in_sessions(conn: &Connection, session_id: &str) -> Option<String> {
     .filter(|line_id| !line_id.is_empty())
 }
 
+/// The `sessions` row id an address stands for.
+///
+/// A row answers for itself, so an id that has one is returned as it came and
+/// an alias is consulted only for an id that has none. That is every live
+/// Codex session's Tug id. An id nothing knows, or a lookup that fails, is
+/// returned unchanged: the caller is no worse off than before it asked.
+fn row_id_in(conn: &Connection, session_id: &str) -> String {
+    match conn
+        .query_row(
+            "SELECT session_id FROM session_aliases
+             WHERE alias = ?1
+               AND NOT EXISTS (SELECT 1 FROM sessions WHERE session_id = ?1)",
+            params![session_id],
+            |row| row.get(0),
+        )
+        .optional()
+    {
+        Ok(Some(row_id)) => row_id,
+        Ok(None) => session_id.to_owned(),
+        Err(err) => {
+            tracing::warn!(session_id = %session_id, error = %err, "session alias lookup failed");
+            session_id.to_owned()
+        }
+    }
+}
+
 /// [`SessionLedger::line_of`] against a connection the caller already holds,
 /// so a writer inside a transaction asks the same question the same way.
 fn line_of_in(conn: &Connection, session_id: &str) -> Option<String> {
+    let session_id = &row_id_in(conn, session_id);
     for sql in [
         "SELECT line_id FROM sessions WHERE session_id = ?1",
         "SELECT line_id FROM external_scan_cache WHERE session_id = ?1",
@@ -15042,6 +15118,59 @@ mod tests {
         let rows = stored_facts(&ledger);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].0, "session.spawned");
+    }
+
+    /// A Codex session is addressed by a Tug id that has no row: the thread id
+    /// Codex minted has it. Everything asked or recorded by the address has to
+    /// reach that row.
+    #[test]
+    fn an_address_with_no_row_answers_as_the_row_it_stands_for() {
+        const TUG: &str = "f2c32e30-8493-4fb7-8719-17bbb557ed5c";
+        const THREAD: &str = "01a2a519-36be-7b22-9059-c6c2daf5c357";
+        let ledger = fresh();
+        seed_live(&ledger, THREAD, WS_A, "card-1", millis(0));
+        assert_eq!(ledger.row_id_of(TUG), TUG, "nothing has named it yet");
+        assert_eq!(ledger.line_of(TUG), None);
+
+        ledger.note_session_alias(TUG, THREAD).expect("alias");
+        assert_eq!(ledger.row_id_of(TUG), THREAD);
+        assert_eq!(ledger.line_of(TUG), ledger.line_of(THREAD));
+        assert_eq!(
+            ledger.live_segment_of(TUG).unwrap().as_deref(),
+            Some(THREAD)
+        );
+        let resolved = ledger.resolve_session_ids(&[TUG.to_string()]).unwrap();
+        assert_eq!(resolved[0].0, TUG, "answered under the id that was asked");
+        assert_eq!(resolved[0].1.session_id, THREAD);
+
+        let mut prompt = fact(1_000, "prompt", "hello", "prompt: \"hello\"");
+        prompt.session_id = Some(TUG.to_string());
+        ledger.record_fact(&prompt).expect("record");
+        let facts = ledger
+            .list_facts_for_session_since(THREAD, Some("prompt"), None, 10)
+            .unwrap();
+        assert_eq!(facts.len(), 1, "the fact is filed under the row");
+
+        mark_private(&ledger, THREAD, true);
+        assert!(ledger.is_session_private(TUG).unwrap());
+        assert_eq!(ledger.record_fact(&prompt).unwrap(), None);
+        assert!(
+            ledger
+                .private_session_ids()
+                .unwrap()
+                .contains(&TUG.to_string())
+        );
+    }
+
+    /// An id with a row is that row, whatever its card has moved on to: a
+    /// rotated Claude session's first segment keeps its own facts.
+    #[test]
+    fn a_row_answers_for_itself_ahead_of_an_alias() {
+        let ledger = fresh();
+        seed_live(&ledger, "s1", WS_A, "card-1", millis(0));
+        seed_live(&ledger, "s2", WS_A, "card-1", millis(1));
+        ledger.note_session_alias("s1", "s2").expect("alias");
+        assert_eq!(ledger.row_id_of("s1"), "s1");
     }
 
     /// Set the flag the way the CONTROL verb will once it lands, so the

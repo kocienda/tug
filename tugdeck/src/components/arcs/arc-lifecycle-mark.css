@@ -63,12 +63,16 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .arc-lifecycle-mark[data-stopped="true"] .arc-lifecycle-mark-word {
-  color: var(--tug7-element-tone-icon-normal-danger-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-lifecycle-mark[data-asked="true"] .arc-lifecycle-mark-word {
-  color: var(--tug7-element-tone-icon-normal-caution-rest);
+/* A stop's glyph and pill take its tone, its word ordinary ink. */
+.arc-lifecycle-mark[data-stop="failed"] {
+  --tugx-arc-phase-mark-color: var(--tug7-element-tone-icon-normal-danger-rest);
+}
+
+.arc-lifecycle-mark[data-stop="asked"] {
+  --tugx-arc-phase-mark-color: var(--tug7-element-tone-icon-normal-caution-rest);
 }
 
 .arc-lifecycle-mark-pill {
@@ -88,6 +92,11 @@
 
 .arc-lifecycle-mark-pill[data-phase="join"] {
   background: var(--tug7-surface-control-primary-normal-selected-rest);
+}
+
+/* A stop of the user's own is no fault. */
+.arc-lifecycle-mark-pill[data-state="paused"] {
+  background: var(--tug7-element-global-text-normal-default-rest);
 }
 
 .arc-lifecycle-mark-pill[data-state="stopped"] {

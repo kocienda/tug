@@ -213,13 +213,27 @@ describe("RunOfferStore — a run that has gone quiet", () => {
     expect(heard).toBe(1);
   });
 
-  test("the next output answers the question", () => {
+  test("the next output ends the silence, and the record stays to say so", () => {
     const store = new RunOfferStore();
     started(store, "k", "sh-1");
     store.askQuiet("sh-1", { quietMs: 120_000, askedAtMs: 5 });
     store.append("sh-1", "awake\n", 6);
-    expect(store.get("k")?.quiet).toBeNull();
+    const over = { quietMs: 120_000, askedAtMs: 5, over: { by: "output", silentMs: 120_001 } } as const;
+    expect(store.get("k")?.quiet).toEqual(over);
     expect(store.get("k")?.lastOutputAtMs).toBe(6);
+    // Later output, a late Keep Waiting and the end itself leave it as it is.
+    store.append("sh-1", "more\n", 900);
+    store.answerQuiet("sh-1");
+    store.settle("sh-1", { output: "awake\nmore\n", exitCode: 0, settledAtMs: 950 });
+    expect(store.get("k")?.quiet).toEqual(over);
+  });
+
+  test("a run that ends in its silence keeps the record", () => {
+    const store = new RunOfferStore();
+    started(store, "k", "sh-1");
+    store.askQuiet("sh-1", { quietMs: 120_000, askedAtMs: 5 });
+    store.settle("sh-1", { output: "", exitCode: 0, settledAtMs: 9 });
+    expect(store.get("k")?.quiet?.over?.by).toBe("end");
   });
 
   test("keeping waiting answers it, and the run stays running", () => {
@@ -231,7 +245,7 @@ describe("RunOfferStore — a run that has gone quiet", () => {
     expect(store.get("k")?.status).toBe("running");
   });
 
-  test("the settle takes the question down, and a settled run is never asked about", () => {
+  test("stopping the run takes the question down, and a settled run is never asked about", () => {
     const store = new RunOfferStore();
     started(store, "k", "sh-1");
     store.askQuiet("sh-1", { quietMs: 120_000, askedAtMs: 5 });

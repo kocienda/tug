@@ -383,9 +383,9 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
     expect(shellHeard).toEqual([["deck.showSingletonCard", { componentId: "settings" }]]);
   },
   addCardToPane: async (d, { shellHeard, flush }) => {
-    d.addCardToPane(bodyPaneId(CARD), "spike-run-display");
+    d.addCardToPane(bodyPaneId(CARD), "mockup-run-display");
     await flush();
-    expect(shellHeard).toEqual([["card.addSibling", { componentId: "spike-run-display" }]]);
+    expect(shellHeard).toEqual([["card.addSibling", { componentId: "mockup-run-display" }]]);
   },
   removeCard: async (d, { shellHeard, flush }) => {
     d.removeCard(bodyPaneId(CARD), CARD);

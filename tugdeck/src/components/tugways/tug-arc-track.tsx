@@ -56,6 +56,7 @@ export {
   arcCellState,
   arcCellTip,
   arcCellWord,
+  arcModelStop,
   arcReading,
   arcSessionPurpose,
   arcTrackModel,

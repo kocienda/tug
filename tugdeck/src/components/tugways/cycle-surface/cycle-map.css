@@ -4,6 +4,7 @@
   --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest | decorative
   --tug7-element-tone-icon-normal-accent-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-icon-normal-success-rest         | --tug7-surface-global-primary-normal-raised-rest | informational
+  --tug7-element-tone-fill-normal-success-rest         | --tug7-surface-global-primary-normal-raised-rest | decorative
   --tug7-element-tone-border-normal-data-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-fill-normal-agent-rest           | --tug7-surface-card-primary-normal-well-rest     | decorative
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-card-primary-normal-well-rest     | informational
@@ -48,6 +49,9 @@
  * | Element                                        | Surface                                          | Role          | Context                                                         |
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile (color)                                     |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-work-number (color)                              |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-work[data-standing] number (color); .cycle-map-work-shape (border-color, wash) |
+ * | --tug7-element-tone-fill-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-work-fill (background)                           |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | [data-chosen] seal (outline)                                |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words (color); a titled mark's hover and press (background) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words[data-quiet] (color); a chosen titled mark and .cycle-map-opened (border-color, box-shadow) |
@@ -119,7 +123,7 @@
   pointer-events: none;
 }
 
-/* A shelf: the entries with no brief, under the graph. It stands as wide as
+/* A shelf: the entries the graph does not hold, under it. It stands as wide as
    the map, so its heading can run past its frame; the heading is one line,
    cut short with an ellipsis where the map is narrower still. */
 .cycle-map-shelf {
@@ -132,12 +136,18 @@
   right: 0;
   display: flex;
   align-items: center;
-  overflow: hidden;
   font-size: var(--tugx-cycle-map-shelf-head-size, var(--tug-font-size-xs));
-  line-height: 1;
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* The heading's one line, in a box of its own: a flex container's bare text
+   takes no ellipsis. */
+.cycle-map-shelf-words {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--tugx-block-text-color-muted);
 }
 
 /* Folded: one plane per band of the layout, one under another. An exit mark
@@ -331,7 +341,7 @@
 /* A tile: the press, the size and the place the layout gives it, holding the
    entry's compact callsign. It paints nothing of its own: the callsign's
    stadium is the tile's edge and ground, its badge says how the entry
-   stands, and its standing mutes a waiting, dropped or unbriefed one. */
+   stands, and its standing mutes a waiting or dropped one, and a stub. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-tile {
   position: absolute;
@@ -350,6 +360,135 @@
 .cycle-map-tile-callsign {
   flex: 1 1 auto;
   min-inline-size: 0;
+}
+
+/* ---- Spikes and checklists ------------------------------------------------- */
+
+/* A spike's diamond and a checklist's square, in the disc's place and at its
+   size, so a wire meets the diamond at its point and the square at its side.
+   Neither has a lane, so the edge is the muted ink and no hue. */
+.cycle-map-work {
+  --tugx-cycle-map-work-wash: 0%;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  user-select: none;
+}
+
+.cycle-map-work-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work-shape {
+  position: absolute;
+  inset: 1px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 6px;
+  background: color-mix(
+    in oklab,
+    var(--tug7-element-global-text-normal-muted-rest) var(--tugx-cycle-map-work-wash),
+    var(--tug7-surface-global-primary-normal-raised-rest)
+  );
+}
+
+/* A 20 px square on its corner is 28 px from point to point. */
+.cycle-map-work[data-kind="spike"] .cycle-map-work-shape {
+  inset: 4px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+.cycle-map-work[data-standing="waiting"] .cycle-map-work-shape {
+  border-width: 1px;
+}
+
+.cycle-map-work[data-standing="dropped"] .cycle-map-work-shape {
+  border-style: dashed;
+}
+
+/* How much of a checklist is settled, from the bottom up. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work-fill {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  background: var(--tug7-element-tone-fill-normal-success-rest);
+  opacity: 0.35;
+}
+
+/* The disc's own number, at its size and in its face. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work-number {
+  position: relative;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: 13px;
+  font-family: var(--tug-font-family-condensed);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--tug-font-weight-bold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work[data-standing] .cycle-map-work-number {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 15px;
+  block-size: 15px;
+  border-radius: 50%;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  pointer-events: none;
+}
+
+/* The disc's washes, in the muted ink: under the pointer, chosen, and
+   pressed. */
+button:hover .cycle-map-work[data-pressable],
+.cycle-map-work[data-copy] {
+  --tugx-cycle-map-work-wash: 12%;
+}
+
+.cycle-map-work[data-selected],
+button:hover .cycle-map-work[data-pressable][data-selected] {
+  --tugx-cycle-map-work-wash: 24%;
+}
+
+button:active .cycle-map-work[data-pressable],
+button:active .cycle-map-work[data-pressable][data-selected],
+.tug-callsign-held .cycle-map-work[data-copy] {
+  --tugx-cycle-map-work-wash: 36%;
+}
+
+/* The hover's copy: the mark at the head of a plate that holds its name. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-work[data-copy] {
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline-end: 10px;
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  font-size: 14px;
+}
+
+.cycle-map-copy:has(> .cycle-map-work) {
+  border-radius: 8px;
 }
 
 /* ---- The hover's copy ------------------------------------------------------ */
@@ -508,7 +647,7 @@
   border-style: dashed;
 }
 
-.cycle-map-tile.cycle-map-tile-titled[data-state="unbriefed"] {
+.cycle-map-tile.cycle-map-tile-titled[data-state="stub"] {
   border-style: dotted;
 }
 

@@ -182,7 +182,7 @@ export const WHEEL_PROMPT = [
   "where: worktree /tmp/fidelity/.tug/worktrees/element-seat · session 5e1e2e3e-0000-4000-8000-00000000e1e2 bound · stage implement · Step 2 in hand, through 4 · its hand-off: yield: the seat renders; the wedge is next",
   "citations: src/element.ts, src/seat.ts, notes/element-method.md, README.md",
   "what changed in those files since this document was written:\nabcdef123 element: seat the wedge\n123456def notes: describe the element",
-  "this arc was stopped in implement — stopped by you; the user answered: keep the element level; it is resuming",
+  "this arc was stopped in implement — stopped by user; the user answered: keep the element level; it is resuming",
   "the arc's worktree has uncommitted changes — they are this arc's own, from the step it was stopped in: src/element.ts, src/wedge.ts",
 ].join("\n\n");
 

@@ -34,6 +34,10 @@
  * word was "re-sign" and whose call succeeded signed; one whose call failed
  * failed there.
  *
+ * A download read from a job's output is another: nobody says it finished, so
+ * it passed when its last reading was the whole of it. One that never said how
+ * much there was passed when its job completed.
+ *
  * @module lib/report-panel-model
  */
 
@@ -122,6 +126,8 @@ export interface RunLane {
 export interface ReportPanelModel {
   /** The run this panel draws. */
   runId: string;
+  /** The run itself, as it was reported. */
+  run: Run;
   /** The run's latest line. */
   text: string | undefined;
   /** The unit word, singular (`file`). */
@@ -226,30 +232,11 @@ export function nextActFor(label: string, unit: string): string | null {
   return null;
 }
 
-/**
- * The in-flight rows as slots: what each row shows, given what it showed
- * last and what is running now. A row whose unit still runs keeps it; a
- * newly started unit takes the first row whose unit has landed, else a new
- * row at the end. A row is never emptied and never removed — a landed unit
- * stays on its row until another unit takes it — so the rows hold their
- * height between one unit and the next, and grow only to the most units
- * that ran at once.
- */
-export function laneSlots(prev: readonly string[], running: readonly string[]): string[] {
-  const live = new Set(running);
-  const slots = [...prev];
-  for (const name of running) {
-    if (slots.includes(name)) continue;
-    const free = slots.findIndex((s) => !live.has(s));
-    if (free >= 0) slots[free] = name;
-    else slots.push(name);
-  }
-  return slots;
-}
-
-/** The plural a fraction reads: `25 files`, `1 test`. */
+/** The plural a fraction reads: `25 files`, `1 test`, `6 passes`, `2 tries`. */
 export function unitWord(unit: string, n: number): string {
-  return n === 1 ? unit : `${unit}s`;
+  if (n === 1) return unit;
+  if (/[^aeiou]y$/.test(unit)) return `${unit.slice(0, -1)}ies`;
+  return /(ss|x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`;
 }
 
 /** `5s`, `2m 05s`. */
@@ -355,6 +342,8 @@ export function reportPanelModel(
   nowMs: number,
   opts: {
     callFailed?: boolean;
+    /** Whether the call's background job is known to have completed. */
+    jobCompleted?: boolean;
     /** The phase rows of the phase run this run is paired with. */
     phases?: readonly RunUnit[];
     /**
@@ -377,7 +366,8 @@ export function reportPanelModel(
   const count = (s: RunUnitStatus): number => units.filter((u) => u.status === s).length;
   const reds = units.filter((u) => isRed(u.status));
   const greens = units.filter((u) => u.status === "pass");
-  const full = total !== undefined && units.length === total;
+  // A run of nested counters has rows only for its reds, however many there are.
+  const full = p.levels === undefined && total !== undefined && units.length === total;
 
   // The fail count is the reporter's when it says one — a test run carries
   // only its first reds as rows, and the tally is the news past that.
@@ -444,16 +434,20 @@ export function reportPanelModel(
   // call), the call did not fail, nothing is red, and every unit landed: none
   // listed went unreported, and a run listing only some rows reached its total.
   // Phases end with their call, so the call's end lands a phased run's too.
+  // One still pending never began, and nothing lands it.
   const unreported = count("unreported");
   // A wait is over when its condition held, whatever size it had reached.
-  const allLanded =
-    phased || waiting || (full ? unreported === 0 : total === undefined || (p.done ?? 0) >= total);
+  const download = p.job === true;
+  const allLanded = phased
+    ? count("pending") === 0
+    : (waiting && !download) || (full ? unreported === 0 : total === undefined || (p.done ?? 0) >= total);
+  const ended = download ? total !== undefined || opts.jobCompleted === true : p.finished === true || phased;
   const verdict: ReportPanelModel["verdict"] =
     state === "running"
       ? "running"
       : red > 0 || callFailed
         ? "red"
-        : (p.finished === true || phased) && allLanded
+        : ended && allLanded
           ? "green"
           : "incomplete";
 
@@ -461,6 +455,7 @@ export function reportPanelModel(
 
   return {
     runId: p.runId,
+    run: p,
     text: p.text,
     unit: p.unit ?? "unit",
     label: p.label ?? "",
@@ -506,14 +501,16 @@ interface RunGroup {
  * first, a build before its files, else the one before — and rides it as its
  * phase band. A wait is never that partner: it has no units for phases to
  * precede, and a phase run beside one (`lab golden-gate` beside the `lab slot`
- * it waited in) is a run of its own whose rows the wait would hide. Every
- * other run is a group of its own.
+ * it waited in) is a run of its own whose rows the wait would hide. Nor is a
+ * job's download. Every other run is a group of its own.
  */
 function groupRuns(runs: readonly Run[]): RunGroup[] {
   const pairs = (phase: Run, other: Run | undefined): other is Run =>
     other !== undefined &&
+    other.unit !== undefined &&
     other.unit !== "phase" &&
-    !WAIT_UNITS.has(other.unit ?? "unit") &&
+    !WAIT_UNITS.has(other.unit) &&
+    other.job !== true &&
     other.label !== phase.label;
   const groups: RunGroup[] = [];
   const phasesFor = new Map<number, readonly RunUnit[]>();
@@ -547,7 +544,7 @@ function childPanels(
   runs: readonly Run[],
 ): ChildPanel[] {
   const mine = runs
-    .filter((r) => r.unit !== undefined && r.under?.runId === parent.runId)
+    .filter((r) => r.under?.runId === parent.runId)
     .map((r, order) => ({ r, order }))
     .sort((a, b) => (a.r.under?.slot ?? 0) - (b.r.under?.slot ?? 0) || a.order - b.order)
     .map(({ r }) => r);
@@ -599,13 +596,23 @@ export function reportPanels(
   nowMs: number,
   opts: { callFailed?: boolean } = {},
 ): ReportPanelModel[] {
-  const runs = entry.runs.filter((r) => r.unit !== undefined);
+  return groupedPanels(entry.runs.filter((r) => r.unit !== undefined), state, nowMs, opts);
+}
+
+/** {@link reportPanels} over the runs given, a run with no unit among them. */
+export function groupedPanels(
+  runs: readonly Run[],
+  state: ReportPanelState,
+  nowMs: number,
+  opts: { callFailed?: boolean; jobCompleted?: boolean } = {},
+): ReportPanelModel[] {
   const ids = new Set(runs.map((r) => r.runId));
   const top = runs.filter((r) => r.under === undefined || !ids.has(r.under.runId));
   const groups = groupRuns(top);
   return groups.map((group, i) =>
     reportPanelModel(group.run, state, nowMs, {
       callFailed: i === groups.length - 1 && opts.callFailed === true,
+      jobCompleted: opts.jobCompleted === true,
       ...(group.phases !== undefined ? { phases: group.phases } : {}),
       children: runs,
     }),

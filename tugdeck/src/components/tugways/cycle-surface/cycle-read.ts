@@ -22,12 +22,16 @@
  *     documents, so a devising arc has its track like any other.
  *   - **Waits.** A wait on an entry that has joined is met, and a wait on a
  *     number the cycle does not hold is not something to wait for.
+ *   - **Spikes and checklists.** One an entry waits on is in the map's graph;
+ *     one nothing waits on stands on a shelf beside the work. A tile's waits
+ *     are the ones the map draws: a wait on a spike that informs gives way to
+ *     that spike's own. An entry's `waits` stay as the record holds them.
  *   - **Sketches.** Every letter has a row and a seal: the ones the record
  *     names, then any an entry names that the record lacks.
  *   - **The headline.** An entry's own name is the label a person gave it,
  *     and its title is its brief's title, else its brief's file name. Neither
- *     is ever the arc's name. An unbriefed entry has no brief, so its title
- *     is the text of the promise it carries.
+ *     is ever the arc's name. A stub has no brief, so its title
+ *     is the work it holds, in a few words.
  *   - **Lineage and the keeper.** Filled only from what the wire carries. A
  *     field the wire lacks is absent from the read, never invented. A keeper
  *     act or a correction is held on the row its subject names; one whose
@@ -37,12 +41,13 @@
  * @module components/tugways/cycle-surface/cycle-read
  */
 
-import { cycleCountText, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
-import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { cycleCountText, cycleWireCounts, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
+import type { CycleMapSketch, CycleMapTile, CycleMapTileState } from "@/components/tugways/cycle-surface/cycle-map";
 import {
   cycleMapShelves,
   entryKey,
   headsOf,
+  placeCycleWork,
   sketchKey,
   type CycleMapShelfGroup,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
@@ -51,14 +56,17 @@ import { emblemTint } from "@/lib/emblems";
 import type {
   ArcChangesetEntry,
   ArcStep,
+  ChecklistWire,
   CycleActWire,
+  CycleEntryKind,
   CycleEntryState,
   CycleEntryWire,
-  CyclePromiseWire,
+  CycleStubWire,
   CycleSketchWire,
   CycleSubjectWire,
   CycleWire,
   DocumentArcEntry,
+  SpikeWire,
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
@@ -95,13 +103,21 @@ export interface CycleReadEntry {
   brief: string;
   /** Its brief's absolute path, present only while the file is on disk: what a file link opens. */
   briefPath?: string;
-  /** What a brief promised, present exactly on an unbriefed entry: the work and the brief that promised it. */
-  promise?: CycleReadPromise;
+  /** What an entry that is no arc is; absent on an arc's entry and on a stub. */
+  kind?: "spike" | "checklist";
+  /** The spike the entry is, whole; absent on one whose record is gone. */
+  spike?: SpikeWire;
+  /** The entries that spike's answer suggests dropping that can still be dropped. */
+  suggested?: readonly number[];
+  /** The checklist the entry is, whole; absent on one whose record is gone. */
+  checklist?: ChecklistWire;
+  /** What a brief promised, present exactly on a stub: the work and the brief that promised it. */
+  stub?: CycleReadStub;
   /** The group a person gave the entry, a short label. */
   group?: string;
   /** Every entry it waits on, by number, as the record holds them. */
   waits: readonly number[];
-  /** The waits still open: on an entry the cycle holds that has not joined. */
+  /** The waits still open: on an entry the cycle holds that has not met them. */
   openWaits: readonly number[];
   /** The letters of the sketches it came from. */
   from: readonly string[];
@@ -129,8 +145,8 @@ export interface CycleReadEntry {
   steps: readonly ArcStep[];
 }
 
-/** What a brief promised for an unbriefed entry. */
-export interface CycleReadPromise {
+/** What a brief promised for a stub. */
+export interface CycleReadStub {
   /** The promised work, in the promising brief's words. */
   text: string;
   /** The promising brief's path, relative to the project. */
@@ -255,10 +271,12 @@ export interface CycleReadKeeper {
   run?: CycleReadRun;
 }
 
-/** One shelf of entries with no brief, as the map draws it and its heading reads it. */
+/** One shelf under the map's graph, as the map draws it and its heading reads it. */
 export interface CycleReadShelf extends CycleMapShelfGroup {
-  /** The key the shelf is drawn under: its group, or the shelf of none. */
+  /** The key the shelf is drawn under: its group, the shelf of none, or the one beside the work. */
   key: string;
+  /** The shelf of the spikes and checklists nothing waits on; absent on one of stubs. */
+  beside?: true;
 }
 
 /** The one reading every cycle surface draws: the rows, the tiles and the seals. */
@@ -281,13 +299,18 @@ export interface CycleRead {
   /** How many entries have joined. */
   landed: number;
   /**
-   * How many entries there are, unbriefed ones left out: the scoped work. A
-   * dropped entry is one of them and never landed.
+   * How many arcs there are: the entries, less the stubs, spikes and
+   * checklists. A dropped arc is one of them and never landed.
    */
   total: number;
-  /** How many entries are unbriefed, counted beside `total`. */
-  unbriefed: number;
-  /** "2 of 5 landed", and ", 14 to brief" when entries still need a brief: the count's words. */
+  /** How many spikes are still to be answered, counted beside `total`. */
+  questions: number;
+  /** How many checklist items are settled, of `items`, counted beside `total`. */
+  checked: number;
+  items: number;
+  /** How many entries are stubs, counted beside `total`. */
+  stubs: number;
+  /** The whole count in words, "2/5 landed · 1 open question · 14 stubs" ({@link cycleCountText}). */
   landedText: string;
   /** Every entry is settled: joined or dropped. */
   atRest: boolean;
@@ -303,9 +326,10 @@ export interface CycleRead {
   /** The map's tiles: one per entry. */
   tiles: readonly CycleMapTile[];
   /**
-   * The shelves the entries with no brief stand on, under the map's graph:
-   * one per group and one for those with none, in the order of each shelf's
-   * first member. Empty when every entry has a brief.
+   * The shelves under the map's graph: first the spikes and checklists
+   * nothing waits on, on one shelf, then the stubs, one shelf per group and
+   * one for those with none, in the order of each shelf's first member. Empty
+   * when every entry is in the graph.
    */
   shelves: readonly CycleReadShelf[];
   /** The map's seals: one per sketch. */
@@ -326,7 +350,7 @@ export interface CycleRead {
   now: CycleReadEntry | null;
   /** The sessions other entries run in, each once, in entry order. */
   elsewhere: readonly { id: string; tag: string | null }[];
-  /** The first ready entry, or null. */
+  /** The first ready arc, else the first ready spike or checklist, or null. */
   next: CycleReadEntry | null;
   /** How many ready entries there are after the first. */
   nextMore: number;
@@ -397,11 +421,14 @@ export function cycleWhenText(iso: string): string {
 }
 
 /**
- * An entry's brief's title, else its brief's file name; an unbriefed entry's
- * promised work, since it has no brief. Never its arc's name.
+ * An entry's brief's title, else its brief's file name; a stub's
+ * promised work, since it has no brief. A spike or a checklist has its own
+ * title, or its kind when its record is gone. Never its arc's name.
  */
 function titleOf(entry: CycleEntryWire): string {
-  if (entry.promise !== undefined) return entry.promise.text;
+  if (entry.kind === "spike") return entry.spike?.title ?? "Spike";
+  if (entry.kind === "checklist") return entry.checklist?.name ?? "Checklist";
+  if (entry.stub !== undefined) return entry.stub.text;
   if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
   const cut = entry.brief.lastIndexOf("/");
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
@@ -416,12 +443,18 @@ function whereOf(entry: CycleEntryWire, ctx: CycleReadContext): CycleReadWhere |
   return "elsewhere";
 }
 
-/** What an unbriefed entry says while a live session is writing its brief. */
+/** What a stub says while a live session is writing its brief. */
 export const CYCLE_BRIEFING = "Briefing…";
 
-/** Whether a live session is writing an unbriefed entry's brief: it is offered Stop, and neither Brief nor Drop until then. */
-export function cycleEntryBriefing(entry: Pick<CycleReadEntry, "state" | "promise">): boolean {
-  return entry.state === "unbriefed" && entry.promise?.takenBy !== undefined;
+/** Whether a live session is writing a stub's brief: it is offered Stop, and neither Brief nor Drop until then. */
+export function cycleEntryBriefing(entry: Pick<CycleReadEntry, "state" | "stub">): boolean {
+  return entry.state === "stub" && entry.stub?.takenBy !== undefined;
+}
+
+/** How an entry stands once nothing it waits on is open, by what it is. */
+export function cycleReadyWords(kind: CycleEntryKind | undefined): string {
+  if (kind === "spike") return "Waiting for an answer";
+  return kind === "checklist" ? "Open" : "Ready to start";
 }
 
 function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWaits: readonly number[]): string {
@@ -431,23 +464,49 @@ function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWai
     case "running":
       if (where === "here") return "Running in this session";
       return where === "elsewhere" ? "Running in another session" : "Running";
+    case "done":
+      return entry.kind === "checklist" ? "All settled" : "Answered";
     case "dropped":
       return "Dropped";
     case "ready":
-      return entry.note ?? "Ready to start";
+      return entry.note ?? cycleReadyWords(entry.kind);
     case "waiting":
       return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Not ready");
-    case "unbriefed":
-      return entry.promise?.taken_by !== undefined ? CYCLE_BRIEFING : "Needs a brief";
+    case "stub":
+      return entry.stub?.taken_by !== undefined ? CYCLE_BRIEFING : "Stub";
   }
 }
+
+/** The state an entry's tile wears: a finished spike or checklist wears a landed arc's check. */
+export function cycleTileState(state: CycleEntryState): CycleMapTileState {
+  return state === "done" ? "joined" : state;
+}
+
+/** How much of a checklist is settled, from 0 to 1: how full its square is drawn. An empty list is not begun. */
+export function checklistFilled(list: Pick<ChecklistWire, "items">): number {
+  if (list.items.length === 0) return 0;
+  return list.items.filter((item) => item.state !== "open").length / list.items.length;
+}
+
+/** The shape an entry's tile wears in place of the disc: a spike's, or a checklist's and how full it is. */
+function workFaceOf(entry: CycleEntryWire): Pick<CycleMapTile, "kind" | "filled"> {
+  if (entry.kind === "spike") return { kind: "spike" };
+  if (entry.kind !== "checklist") return {};
+  return { kind: "checklist", filled: entry.checklist !== undefined ? checklistFilled(entry.checklist) : 0 };
+}
+
+/** What a tile's label opens with: the kind of an entry that is no arc, which its shape says to the eye. */
+const KIND_WORD: Partial<Record<CycleEntryKind, string>> = { spike: "Spike · ", checklist: "Checklist · " };
+
+/** The words before the name of an entry that is no arc, for a reader who cannot see its shape; empty for an arc. */
+export const cycleKindLead = (kind: CycleEntryKind | undefined): string => (kind !== undefined ? (KIND_WORD[kind] ?? "") : "");
 
 /** What an entry is called on a tile: its own name when it has one, then its brief's title. */
 function calledOf(entry: CycleReadEntry): string {
   return entry.label !== undefined ? `${entry.label} · ${entry.title}` : entry.title;
 }
 
-function readPromise(wire: CyclePromiseWire): CycleReadPromise {
+function readStub(wire: CycleStubWire): CycleReadStub {
   return {
     text: wire.text,
     brief: wire.brief,
@@ -465,7 +524,8 @@ function readEntry(
   ctx: CycleReadContext,
 ): CycleReadEntry {
   const where = whereOf(entry, ctx);
-  const openWaits = entry.waits.filter((n) => present.has(n) && !joined.has(n));
+  // What meets a wait depends on what is waited on, and the server says.
+  const openWaits = entry.open_waits ?? entry.waits.filter((n) => present.has(n) && !joined.has(n));
   const running = entry.state === "running";
   const arcEntry = entry.owner_id !== undefined ? (ctx.lookup.arcs.get(entry.owner_id) ?? null) : null;
   const planEntry = entry.owner_id !== undefined ? (ctx.lookup.plans.get(entry.owner_id) ?? null) : null;
@@ -482,7 +542,11 @@ function readEntry(
     ...(name !== undefined ? { name } : {}),
     brief: entry.brief,
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
-    ...(entry.promise !== undefined ? { promise: readPromise(entry.promise) } : {}),
+    ...(entry.kind === "spike" || entry.kind === "checklist" ? { kind: entry.kind } : {}),
+    ...(entry.spike !== undefined ? { spike: entry.spike } : {}),
+    ...(entry.suggested !== undefined ? { suggested: entry.suggested } : {}),
+    ...(entry.checklist !== undefined ? { checklist: entry.checklist } : {}),
+    ...(entry.stub !== undefined ? { stub: readStub(entry.stub) } : {}),
     ...(entry.group !== undefined && entry.group !== "" ? { group: entry.group } : {}),
     waits: entry.waits,
     openWaits,
@@ -555,20 +619,20 @@ function readSketch(
  * the deck. A row offers Drop by it, and Drop All names what it would drop by
  * it, so neither offers what the writer refuses.
  *
- * An entry may be dropped while it is ready, waiting or unbriefed. One that is running
+ * An entry may be dropped while it is ready, waiting or a stub. One that is running
  * is carried by an open arc, which is discarded instead; one that has joined
  * has landed; one already dropped, by hand or by its arc's discard, is
- * settled. An unbriefed entry a live session is writing the brief for is
+ * settled. A stub a live session is writing the brief for is
  * stopped first, by the Stop that stands in Brief's place; the writer cannot
  * tell a live session from a closed one, so this half of the rule is the
  * surface's. A sketch may be dropped while no entry names it and it has not
  * been dropped: an entry is how a sketch's work is dropped once it has one.
  */
 export function cycleMayDrop(
-  item: Pick<CycleReadEntry, "n" | "state" | "promise"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
+  item: Pick<CycleReadEntry, "n" | "state" | "stub"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
 ): boolean {
   if ("n" in item) {
-    return item.state === "ready" || item.state === "waiting" || (item.state === "unbriefed" && !cycleEntryBriefing(item));
+    return item.state === "ready" || item.state === "waiting" || (item.state === "stub" && !cycleEntryBriefing(item));
   }
   return item.dropped !== true && item.entries.length === 0;
 }
@@ -608,12 +672,20 @@ export const cycleMayShelve = (read: Pick<CycleRead, "entries" | "sketches">): b
 
 /**
  * The band a finished cycle wears under its map: "Finished: 8 landed, 1
- * dropped. Nothing is running, waiting or left to brief."
+ * dropped. Nothing is running or waiting, and no stubs are left." With
+ * spikes answered or items checked, it says how many of each too.
  */
-export function cycleFinishedWords(read: Pick<CycleRead, "entries">): string {
+export function cycleFinishedWords(read: Pick<CycleRead, "entries" | "checked" | "items">): string {
   const landed = read.entries.filter((e) => e.state === "joined").length;
+  const answered = read.entries.filter((e) => e.kind === "spike" && e.state === "done").length;
   const dropped = read.entries.filter((e) => e.state === "dropped").length;
-  return `Finished: ${landed} landed, ${dropped} dropped. Nothing is running, waiting or left to brief.`;
+  const held = [
+    `${landed} landed`,
+    ...(answered > 0 ? [`${answered} answered`] : []),
+    ...(read.items > 0 ? [`${read.checked}/${read.items} checked`] : []),
+    `${dropped} dropped`,
+  ];
+  return `Finished: ${held.join(", ")}. Nothing is running or waiting, and no stubs are left.`;
 }
 
 /** "2", "2 and 3", "2, 3 and 4". */
@@ -784,10 +856,17 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   }
   for (const letter of letters) place(letter);
 
-  const sources = entries.map((e) => ({ n: e.n, waits: e.waits, from: e.from }));
-  const landed = joined.size;
-  const unbriefed = entries.filter((e) => e.state === "unbriefed").length;
-  const total = entries.length - unbriefed;
+  const work = placeCycleWork(
+    wires.map((e) => ({
+      n: e.n,
+      waits: e.waits,
+      gate: e.kind === "spike" || e.kind === "checklist",
+      informs: e.spike?.effect === "informs",
+    })),
+  );
+  const wireOf = new Map(wires.map((e) => [e.n, e]));
+  const sources = entries.map((e) => ({ n: e.n, waits: work.waits.get(e.n)!, from: e.from }));
+  const counts = { ...cycleWireCounts(cycle), landed: joined.size };
   const ready = entries.filter((e) => e.state === "ready");
   const elsewhere: { id: string; tag: string | null }[] = [];
   for (const e of entries) {
@@ -802,38 +881,42 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     ...(cycle.tint !== undefined && emblemTint(cycle.tint) !== null ? { tint: cycle.tint } : {}),
     projectDir: cycle.project_dir,
     ...(ctx.project !== undefined && ctx.project !== "" ? { project: ctx.project } : {}),
-    landed,
-    total,
-    unbriefed,
-    landedText: cycleCountText({ landed, total, unbriefed }),
-    atRest: total > 0 && entries.every((e) => e.state === "joined" || e.state === "dropped"),
+    ...counts,
+    landedText: cycleCountText(counts),
+    atRest: entries.length > 0 && entries.every((e) => e.state === "joined" || e.state === "done" || e.state === "dropped"),
     finished: cycle.finished === true,
     entries,
     sketches,
     tiles: entries.map((e) => ({
       n: e.n,
-      waits: e.waits,
+      ...workFaceOf(wireOf.get(e.n)!),
+      waits: work.waits.get(e.n)!,
       from: e.from,
-      state: e.state,
-      label: `${calledOf(e)} · ${e.sentence}`,
+      state: cycleTileState(e.state),
+      label: `${cycleKindLead(e.kind)}${calledOf(e)} · ${e.sentence}`,
       title: calledOf(e),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),
       ...(e.callsign !== undefined ? { session: e.callsign } : {}),
       ...(e.session !== undefined ? { sessionId: e.session } : {}),
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
-    shelves: cycleMapShelves(
-      entries
-        .filter((e) => e.state === "unbriefed")
-        .map((e) => ({ n: e.n, openWaits: e.openWaits, ...(e.group !== undefined ? { group: e.group } : {}) })),
-    ).map((shelf) => ({ ...shelf, key: shelf.group === null ? "shelf:" : `shelf:${shelf.group}` })),
+    shelves: [
+      ...(work.beside.length > 0
+        ? [{ key: "beside", beside: true as const, group: null, members: work.beside, anyOrder: false }]
+        : []),
+      ...cycleMapShelves(
+        entries
+          .filter((e) => e.state === "stub")
+          .map((e) => ({ n: e.n, openWaits: e.openWaits, ...(e.group !== undefined ? { group: e.group } : {}) })),
+      ).map((shelf) => ({ ...shelf, key: shelf.group === null ? "shelf:" : `shelf:${shelf.group}` })),
+    ],
     keys,
     heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
     hues,
     chains,
     now: entries.find((e) => e.where === "here") ?? null,
     elsewhere,
-    next: ready[0] ?? null,
+    next: ready.find((e) => e.kind === undefined) ?? ready[0] ?? null,
     nextMore: Math.max(0, ready.length - 1),
     keeper: readKeeper(cycle, entries, sketches, whenOf),
   };

@@ -335,7 +335,7 @@ the output path: command results come back as `<local-command-stdout>` scaffoldi
 **Author a genuinely new command**: new commands are tugplug skills. Define one in
 `tugplug/skills/<name>/SKILL.md`, in Tug's own form, whose settings and
 placeholders are in
-[tugplug/CLAUDE.md](../tugplug/CLAUDE.md#the-source-and-the-plugin-made-from-it).
+[tugplug/AGENTS.md](../tugplug/AGENTS.md#the-source-and-the-plugin-made-from-it).
 That file is source: `scripts/tugplug-render.ts` produces the `SKILL.md` each
 engine loads when the app is built. After a rebuild `enumeratePluginCommands()` picks it
 up at the next spawn as `tugplug:<name>`, and the bare `/name` resolves via

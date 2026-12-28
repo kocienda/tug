@@ -9,7 +9,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use tugarc_core::{JoinStrategy, MarkStage};
 
@@ -320,7 +320,7 @@ pub enum Commands {
     Folio(FolioCommands),
 
     /// Tell the block this command runs under how far it has got — the
-    /// report that draws the Bash block's report panel.
+    /// report that draws the Bash block's progress figure.
     ///
     /// Silent and always exits 0: a report that cannot be delivered changes
     /// nothing about the command reporting it, and with no calling session
@@ -338,6 +338,16 @@ pub enum Commands {
     /// back by its id.
     #[command(subcommand)]
     Sketch(SketchCommands),
+
+    /// A spike: one question, what was tried to answer it, and the answer.
+    /// It stands on a cycle or on none.
+    #[command(subcommand)]
+    Spike(SpikeCommands),
+
+    /// A checklist: small things to do, none of them worth a brief. It stands
+    /// on a cycle, or belongs to the project.
+    #[command(subcommand)]
+    Checklist(ChecklistCommands),
 
     /// A cycle: related arcs, briefs and sketches kept as one record, each
     /// entry's state read from the arc log.
@@ -375,7 +385,7 @@ pub enum ReportCommands {
         #[arg(long)]
         failures: Option<u64>,
         /// What the run counts — `file`, `test`, `phase`. A report that
-        /// names its unit is drawn as a report panel rather than one line.
+        /// names none is drawn as a count of plain items.
         #[arg(long)]
         unit: Option<String>,
         /// How many units run at once.
@@ -449,6 +459,52 @@ pub enum ReportCommands {
         #[arg(long = "needle")]
         needles: Vec<String>,
     },
+    /// One counter of a loop inside loops moves:
+    /// `level <label> <level> <n> <total> <name>`. Each loop posts its own
+    /// counter at the top of its body, and the block draws a track for each,
+    /// outermost first:
+    ///
+    ///     m=0; for movie in $movies; do m=$((m+1))
+    ///       tugtool report level bench movie $m 28 "$movie"
+    ///       for r in 1 2 3; do
+    ///         tugtool report level bench run $r 3
+    ///         ./measure "$movie" || tugtool report level bench run $r 3 --failed
+    ///       done
+    ///     done
+    ///     tugtool report level bench --finished
+    ///
+    /// The counters are ordered by which reported first. When one moves on,
+    /// those inside it start over, which draws as a new pass. Nothing is kept
+    /// between calls. Silent, and always exits 0.
+    #[command(verbatim_doc_comment)]
+    Level {
+        /// The run's short name (`bench`).
+        label: String,
+        /// What this counter counts, singular (`movie`).
+        #[arg(requires = "total", required_unless_present = "finished")]
+        level: Option<String>,
+        /// The one that begins now, counting from 1; 0 declares the counter
+        /// before its first.
+        n: Option<u64>,
+        /// How many there are.
+        total: Option<u64>,
+        /// What this one is called; `<level> <n>` when left off.
+        name: Option<String>,
+        /// This one failed: it and every counter around it are marked.
+        #[arg(long, requires = "level")]
+        failed: bool,
+        /// Why it failed, in a line.
+        #[arg(long, requires = "failed")]
+        title: Option<String>,
+        /// The whole run is over: the one each counter is on has landed. A
+        /// run that never says so is not drawn green.
+        #[arg(long)]
+        finished: bool,
+        /// Text the running command contains, for matching the report to it
+        /// when the session has several calls open.
+        #[arg(long = "needle")]
+        needles: Vec<String>,
+    },
     /// Wait on a condition nothing will announce: run `--until` through
     /// `sh -c` every `--every` seconds until it exits 0, posting each probe
     /// to the block — how long it has waited, and the probe's last line of
@@ -490,7 +546,7 @@ pub enum ReportCommands {
         needles: Vec<String>,
     },
     /// One item of a run moves: a loop over files, tests or targets draws
-    /// the block's report panel one line per item, and builds no JSON.
+    /// the block's progress figure one line per item, and builds no JSON.
     ///
     /// `plan` declares the items, so they draw as pending; `start` and
     /// `done` move one; `amend` adds to one that ran; `finish` closes the
@@ -792,6 +848,10 @@ pub enum SketchCommands {
         /// left of it, rather than written while it went on.
         #[arg(long)]
         afterwards: bool,
+        /// The checklist item the sketch is for, as <checklist>/<n>: the item
+        /// is settled, and names the sketch.
+        #[arg(long, value_name = "CHECKLIST/N")]
+        item: Option<String>,
     },
     /// Print a sketch's text, verbatim, by its id.
     ///
@@ -830,10 +890,305 @@ pub enum SketchCommands {
 pub enum WorkCommands {
     /// Every open item of this checkout, in the order the waits give, each
     /// with what it is blocked on: entries on open cycles (a shelved cycle's
-    /// marked, and last), unbriefed entries, open briefs no entry holds,
-    /// unrecorded briefs, running arcs and open spikes; and under the list,
-    /// what the reading doubts. Read-only.
+    /// marked, and last), stubs, open briefs no entry holds,
+    /// unrecorded briefs, running arcs, open spikes and unfinished
+    /// checklists, the ones on no cycle too; and under the list, what the
+    /// reading doubts. Read-only.
     Open,
+}
+
+/// Where a spike or a checklist goes on a cycle.
+#[derive(Args)]
+pub struct PlaceArgs {
+    /// What it waits on: an entry number, or a record outside the cycle as
+    /// brief:<id or path>, <cycle>/<n> or sketch:<id>. Repeatable.
+    #[arg(long, requires = "cycle")]
+    pub wait: Vec<String>,
+    /// The letter of a sketch on the cycle it came from. Required on a
+    /// cycle, and repeatable.
+    #[arg(long, requires = "cycle")]
+    pub from: Vec<String>,
+    /// Free text shown with the entry.
+    #[arg(long, requires = "cycle")]
+    pub note: Option<String>,
+}
+
+/// What was tried, and where it is.
+#[derive(Args)]
+pub struct TriedArgs {
+    /// Tried by a mockup, of this name.
+    #[arg(long, value_name = "NAME", conflicts_with = "code")]
+    pub mockup: Option<String>,
+    /// Tried by a code test, of this name.
+    #[arg(long, value_name = "NAME")]
+    pub code: Option<String>,
+    /// The file it is in.
+    #[arg(long, conflicts_with_all = ["commit", "session"])]
+    pub file: Option<String>,
+    /// The commit it is in.
+    #[arg(long, conflicts_with = "session")]
+    pub commit: Option<String>,
+    /// The session it was run in.
+    #[arg(long)]
+    pub session: Option<String>,
+}
+
+#[derive(Subcommand)]
+pub enum SpikeCommands {
+    /// Record a question for this checkout, and print the spike.
+    ///
+    /// It blocks what waits on it unless `--informs` is passed. With
+    /// `--cycle` it is also put on that cycle, as an entry of its own.
+    Record {
+        /// The question, in one line.
+        question: String,
+        /// A few words to call it by, when the question is long.
+        #[arg(long)]
+        name: Option<String>,
+        #[command(flatten)]
+        tried: TriedArgs,
+        /// An answer the question could have. Repeatable; more can be added
+        /// as findings come in.
+        #[arg(long, value_name = "LABEL")]
+        option: Vec<String>,
+        /// It holds nothing back: a wait on it gives way to its own waits.
+        #[arg(long)]
+        informs: bool,
+        /// The cycle to put it on.
+        #[arg(long)]
+        cycle: Option<String>,
+        #[command(flatten)]
+        place: PlaceArgs,
+    },
+    /// Print a spike by its id: its question, what was tried, its options
+    /// with what was found, its answer, and where it stands on a cycle.
+    ///
+    /// Read-only, from any checkout on this machine. Exits 3 when the id is
+    /// not on it.
+    Show {
+        /// The spike's id: eight hex characters.
+        id: String,
+    },
+    /// List this checkout's spikes that match every filter given, the most
+    /// recently changed first.
+    Find {
+        /// Only the ones still to be answered.
+        #[arg(long)]
+        open: bool,
+        /// Only the ones on no cycle.
+        #[arg(long, conflicts_with = "cycle")]
+        loose: bool,
+        /// Only the ones on this cycle.
+        #[arg(long)]
+        cycle: Option<String>,
+        /// Only the ones this session recorded.
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// List every spike in this checkout, the most recently changed first.
+    List,
+    /// Put a spike that is on no cycle on one, and print its entry.
+    Place {
+        /// The spike's id.
+        id: String,
+        /// The cycle's id.
+        cycle: String,
+        #[command(flatten)]
+        place: PlaceArgs,
+    },
+    /// Say what is being tried, in place of what was said before.
+    Tried {
+        /// The spike's id.
+        id: String,
+        #[command(flatten)]
+        tried: TriedArgs,
+    },
+    /// Add an option to an open question.
+    Option {
+        /// The spike's id.
+        id: String,
+        /// The option, in one line.
+        label: String,
+        /// What was found about it.
+        #[arg(long)]
+        found: Option<String>,
+        /// The entries of its cycle this answer would make pointless, as
+        /// numbers.
+        #[arg(long, value_name = "N", value_delimiter = ',')]
+        drops: Vec<u32>,
+    },
+    /// Say what was found about an option, in place of what was said before.
+    Found {
+        /// The spike's id.
+        id: String,
+        /// The option's number.
+        option: u32,
+        /// What was found, in one line.
+        finding: String,
+    },
+    /// Set the entries an option would make pointless. Name none to clear
+    /// them. The answer suggests dropping them and drops nothing itself.
+    Drops {
+        /// The spike's id.
+        id: String,
+        /// The option's number.
+        option: u32,
+        /// Entries of the spike's cycle, by number.
+        entries: Vec<u32>,
+    },
+    /// Answer the question with an option. The answer is the user's: run
+    /// this only when they gave it.
+    Choose {
+        /// The spike's id.
+        id: String,
+        /// The option's number.
+        option: u32,
+    },
+    /// Keep an entry the answer suggested dropping, so it is not suggested
+    /// again. Dropping it is `cycle drop`. Run either only when the user
+    /// says so.
+    Keep {
+        /// The spike's id.
+        id: String,
+        /// The entry's number.
+        entry: u32,
+    },
+    /// Open an answered question again. What it blocks waits again, and what
+    /// was dropped stays dropped. Run it only when the user says so.
+    AskAgain {
+        /// The spike's id.
+        id: String,
+    },
+    /// Make it block what waits on it. Run it only when the user says so.
+    Blocks {
+        /// The spike's id.
+        id: String,
+    },
+    /// Make it only inform, holding nothing back. Run it only when the user
+    /// says so.
+    Informs {
+        /// The spike's id.
+        id: String,
+    },
+    /// Give the question up: what waits on it no longer does. Nothing
+    /// undrops. Run it only when the user says so.
+    Drop {
+        /// The spike's id.
+        id: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ChecklistCommands {
+    /// Record a checklist for this checkout, and print it.
+    ///
+    /// With `--cycle` it is also put on that cycle, as an entry of its own.
+    /// A `--standing` list belongs to the project: it takes items for as
+    /// long as it lives, never finishes, and goes on no cycle.
+    Record {
+        /// What to call it.
+        name: String,
+        /// Something to do. Repeatable; more can be added later.
+        #[arg(long, value_name = "TEXT")]
+        item: Vec<String>,
+        /// The items are done in order.
+        #[arg(long)]
+        ordered: bool,
+        /// The list belongs to the project and never finishes.
+        #[arg(long, conflicts_with = "cycle")]
+        standing: bool,
+        /// The cycle to put it on.
+        #[arg(long)]
+        cycle: Option<String>,
+        #[command(flatten)]
+        place: PlaceArgs,
+    },
+    /// Print a checklist by its id: its items, and where it stands on a
+    /// cycle.
+    ///
+    /// Read-only, from any checkout on this machine. Exits 3 when the id is
+    /// not on it.
+    Show {
+        /// The checklist's id: eight hex characters.
+        id: String,
+    },
+    /// List this checkout's checklists that match every filter given, the
+    /// most recently changed first.
+    Find {
+        /// Only the ones not finished or dropped.
+        #[arg(long)]
+        open: bool,
+        /// Only the ones that belong to the project and never finish.
+        #[arg(long)]
+        standing: bool,
+        /// Only the ones on no cycle.
+        #[arg(long, conflicts_with = "cycle")]
+        loose: bool,
+        /// Only the ones on this cycle.
+        #[arg(long)]
+        cycle: Option<String>,
+        /// Only the ones this session recorded.
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// List every checklist in this checkout, the most recently changed
+    /// first.
+    List,
+    /// Put a checklist that is on no cycle on one, and print its entry.
+    Place {
+        /// The checklist's id.
+        id: String,
+        /// The cycle's id.
+        cycle: String,
+        #[command(flatten)]
+        place: PlaceArgs,
+    },
+    /// Add items at the end.
+    Add {
+        /// The checklist's id.
+        id: String,
+        /// What to do, one line each.
+        #[arg(required = true)]
+        items: Vec<String>,
+    },
+    /// Check an item, once its work is done and seen working. In an ordered
+    /// list only the first open item can be checked.
+    Check {
+        /// The checklist's id.
+        id: String,
+        /// The item's number.
+        n: u32,
+    },
+    /// Drop an item, or with `--all` give the whole list up, which nothing
+    /// undoes. Run it only when the user says so.
+    Drop {
+        /// The checklist's id.
+        id: String,
+        /// The item's number.
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        n: Option<u32>,
+        /// Give the whole list up.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Put an item that was checked, dropped or made a sketch back on the
+    /// list as open.
+    PutBack {
+        /// The checklist's id.
+        id: String,
+        /// The item's number.
+        n: u32,
+    },
+    /// Have the items done in order.
+    Ordered {
+        /// The checklist's id.
+        id: String,
+    },
+    /// Let the items be done in any order.
+    Unordered {
+        /// The checklist's id.
+        id: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1140,7 +1495,7 @@ pub enum CycleCommands {
     /// stays with the open cycles until it is moved. Run this only when the
     /// user asks for the cycle to be moved: it is the user's gesture, never
     /// a session's tidy-up. Refused, naming why, while anything on the cycle
-    /// is still running, waiting, unbriefed or pending. Work added afterwards
+    /// is still running, waiting, a stub or pending. Work added afterwards
     /// opens the cycle again, and once that work lands it waits to be moved
     /// again.
     Complete {
@@ -1626,7 +1981,7 @@ pub enum BriefCommands {
         /// for a cycle's first sketch and for a sketch already proposed.
         #[arg(long, value_name = "REASON")]
         propose: Option<String>,
-        /// The unbriefed entry, by number, this brief is written for: the
+        /// The stub, by entry number, this brief is written for: the
         /// entry takes the brief and becomes an ordinary one. Name the cycle
         /// with `--cycle`, or the brief that promised the work with
         /// `--from-brief`.
@@ -1669,15 +2024,15 @@ pub enum BriefCommands {
         unrecorded: bool,
     },
     /// Record work a brief promised and no brief of its own carries yet,
-    /// each piece as an unbriefed entry on the brief's cycle.
+    /// each piece as a stub on the brief's cycle.
     ///
-    /// An unbriefed entry has no brief: it holds its cycle open, never reads
+    /// A stub is an entry with no brief yet: it holds its cycle open, never reads
     /// ready, and is counted beside the cycle's scoped work rather than in
     /// it. `/brief <cycle>/<n>` takes one up, and `brief record <path>
     /// --entry <n>` fills it when its brief is written. Drop one with `cycle
-    /// drop`. Work already promised is that entry again. Nothing reads the
+    /// drop`. Work already recorded is that stub again. Nothing reads the
     /// brief to guess what it promised, or how to group it: name each piece.
-    Promise {
+    Stub {
         /// The brief that promised the work: its id or its path.
         brief: String,
         /// Each piece of work, in a few words, as separate arguments.
@@ -1691,13 +2046,13 @@ pub enum BriefCommands {
         #[arg(long)]
         group: Option<String>,
     },
-    /// Take up an unbriefed entry: mark it as being briefed by this session,
+    /// Take up a stub: mark it as being briefed by this session,
     /// and print the work it holds and the brief that promised it.
     ///
     /// `/brief <cycle>/<n>` runs this first. A surface showing the cycle says
     /// the entry is being briefed, and offers no second Brief, while the
     /// session that took it up is live. Taking it up from another session
-    /// moves the mark there. Refused for an entry that is not unbriefed; the
+    /// moves the mark there. Refused for an entry that is not a stub; the
     /// mark goes when `brief record --entry` fills the entry.
     Take {
         /// The entry's address: `<cycle>/<n>`.

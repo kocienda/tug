@@ -7,25 +7,37 @@
  *   2. Its Discard asks first, and Cancel leaves the arc and the open mark.
  *   3. A `Needed by` link opens the entry it names, and a sketch's letter its
  *      sketch, and Escape still closes what a link opened.
- *   4. A promise says who promised it and offers Brief.
+ *   4. A stub says who promised it and offers Brief.
  *   5. A press on the brief's atom opens the brief in a card.
+ *   6. A step, the cycle's name and the arc's, cut short, each say themselves
+ *      whole on hover, as a shelf's heading does.
+ *   7. An arc stopped by the user says so in a band over the verbs, and the
+ *      band holds the entry's one Resume.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
  * @covers tugdeck/src/components/arcs/cycles-card-detail.css
  * @covers tugdeck/src/components/arcs/cycles-card-rows.ts
+ * @covers tugdeck/src/components/arcs/arc-step-list.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-stop-mark.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
  * @covers tugdeck/src/components/tugways/use-read-only-text-surface.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { copyFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
 import {
+  appendArcLogLine,
+  arcLogPath,
   createArc,
   makeArcScratchRepo,
   recordStampedPlan,
@@ -73,7 +85,7 @@ beforeAll(() => {
   run(["cycle", "add-sketch", id, recorded.split(/\s+/)[1] ?? ""]);
   run(["cycle", "add-entry", id, "--brief", "briefs/one.md", "--from", "A"]);
   run(["cycle", "add-entry", id, "--brief", "briefs/two.md", "--wait", "1", "--from", "A"]);
-  run(["brief", "promise", "briefs/two.md", "the docs pass"]);
+  run(["brief", "stub", "briefs/two.md", "the docs pass"]);
   const arc = createArc(scratch.repo, ARC, "at1006 first", scratch.cli);
   recordStampedPlan(scratch.repo, ARC, arc.worktree, { ...scratch.cli, rows: 3 });
   run(["cycle", "place", ARC, "--brief", "briefs/one.md"]);
@@ -239,6 +251,34 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await card.waitForCondition<boolean>(`window.getSelection().toString().includes("Steps")`, { timeoutMs: 3000 });
         await card.evalJS<boolean>(`(() => { window.getSelection().removeAllRanges(); return true; })()`);
 
+        // What is cut short says itself whole on hover. Each part is squeezed
+        // here, since how much room it has is the card's width to say.
+        const cut: [trigger: string, squeezed: string, whole: string][] = [
+          [`${DETAIL} [data-slot="arc-step"] .tug-popup-list-item-primary`, "", "The only step"],
+          [`${DETAIL} [data-slot="cycle-atom"] .cycle-atom-name`, "", "at1006"],
+          [`${DETAIL} [data-row="Arc"] .tug-arc-atom`, ".tug-session-identity-arc-name", ARC],
+          [`.cycle-map-shelf-words`, "", "1 stub"],
+        ];
+        for (const [trigger, squeezed, whole] of cut) {
+          await card.evalJS<boolean>(`(() => {
+            const el = document.querySelector(${JSON.stringify(trigger)});
+            const part = ${JSON.stringify(squeezed)} === "" ? el : el.querySelector(${JSON.stringify(squeezed)});
+            part.style.maxWidth = "20px";
+            el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+            return true;
+          })()`);
+          await card.waitForCondition<boolean>(
+            `(document.querySelector('.tug-tooltip-content')?.textContent ?? "").includes(${JSON.stringify(whole)})`,
+            { timeoutMs: 5000 },
+          );
+          await card.evalJS<boolean>(`(() => {
+            const el = document.querySelector(${JSON.stringify(trigger)});
+            const part = ${JSON.stringify(squeezed)} === "" ? el : el.querySelector(${JSON.stringify(squeezed)});
+            part.style.maxWidth = "";
+            return true;
+          })()`);
+        }
+
         // Discard asks, and Cancel leaves everything as it was.
         await card.nativeClickAtElement(`${DETAIL} [data-slot="arc-verb"][data-verb="discard"]`);
         await card.waitForCondition<boolean>(`document.querySelector('${CONFIRM}') !== null`, { timeoutMs: 5000 });
@@ -257,17 +297,43 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await app.nativeKey("Escape");
         await card.waitForCondition<boolean>(`document.querySelector('${DETAIL}') === null`, { timeoutMs: 5000 });
 
-        // A promise.
+        // A stub.
         await card.nativeClickAtElement(mark("e3"));
-        const promise = await opened(card, "e3");
-        expect(promise.title).toBe("the docs pass");
-        expect(promise.rows["Promised by"]).toBe("two.md");
-        expect(promise.rows.Brief).toBeUndefined();
-        expect(promise.verbs).toEqual(["Drop", "Brief"]);
+        const stub = await opened(card, "e3");
+        expect(stub.title).toBe("the docs pass");
+        expect(stub.rows["Promised by"]).toBe("two.md");
+        expect(stub.rows.Brief).toBeUndefined();
+        expect(stub.verbs).toEqual(["Drop", "Brief"]);
 
         await card.nativeClickAtElement(`[data-testid="cycles-card-tile"] [data-segment-value="discs"]`);
         await card.nativeClickAtElement(mark("e1"));
         await opened(card, "e1");
+
+        // The user stops the arc: a band says so and ends in the way back.
+        const log = arcLogPath(scratch?.dataRoot ?? "");
+        appendArcLogLine(log, ARC, "arc-start", "briefs/one.md");
+        appendArcLogLine(log, ARC, "arc-stage", "implement claude-at1006 opus");
+        appendArcLogLine(log, ARC, "arc-stop", "implement stopped by user");
+        const BAND = `${DETAIL} [data-slot="tug-state-mark"][data-layout="band"]`;
+        await card.waitForCondition<boolean>(`document.querySelector('${BAND}') !== null`, { timeoutMs: 15_000 });
+        const band = await card.evalJS<{ stop: string; text: string; standing: number; resumes: string[] }>(`(() => {
+          const el = document.querySelector('${BAND}');
+          return {
+            stop: el.dataset.stop,
+            text: el.textContent,
+            standing: document.querySelector('${DETAIL} [data-slot="cycles-card-mark-standing"]').getClientRects().length,
+            resumes: Array.from(document.querySelectorAll('${DETAIL} [data-verb="resume"]')).map((v) => el.contains(v) ? "band" : "row"),
+          };
+        })()`);
+        note("at1006 stopped", JSON.stringify(band));
+        const kept = join(tmpdir(), "at1006-stopped.png");
+        copyFileSync((await card.screenshot()).path, kept);
+        note(`screenshot: ${kept}`);
+        expect(band.stop).toBe("yours");
+        expect(band.text).toContain("You stopped it");
+        expect(band.text).toContain("in implement");
+        expect(band.standing, "nothing over the band still says it is running").toBe(0);
+        expect(band.resumes).toEqual(["band"]);
 
         // The brief's atom opens the brief.
         await card.nativeClickAtElement(`${DETAIL} [data-row="Brief"] [data-slot="tug-atom-ref"]`);

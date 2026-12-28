@@ -62,6 +62,7 @@ import { transportPendingWord } from "@/lib/arc-verbs";
 import { QuestionWizard } from "@/components/tugways/chrome/session-question-dialog";
 import { arcPressStore, type ArcPressActor } from "@/lib/arc-press-store";
 import {
+  ARC_ASK_STOP_WORD,
   arcAskAnswer,
   arcAskEvidenceLead,
   arcAskRoute,
@@ -74,6 +75,7 @@ import {
   type ArcAnswerLatch,
 } from "@/lib/arc-pending-question";
 import { arcStopOffer, type ArcStopOffer } from "@/lib/arc-stop-offer";
+import { arcStopKind } from "@/lib/arc-stop-reading";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { arcNoteParts } from "@/lib/arc-note-command";
 import { CardIdContext } from "@/lib/card-id-context";
@@ -117,7 +119,8 @@ export type { ArcReceiptStage, ParsedArcReceipt };
  *
  * An ask is not an error ([B10]): a stage that stopped to put a question is
  * waiting on the reader, which is the `awaiting` tone every other question in
- * the transcript wears.
+ * the transcript wears. Nor is a stop the user made: it is `idle`, since
+ * nothing went wrong.
  *
  * Pure and exported, so the tone is a table test rather than a rendering.
  */
@@ -127,17 +130,26 @@ export function arcReceiptPhase(
 ): "idle" | "error" | "success" | "awaiting" {
   if (demoted) return "idle";
   if (isArcAsk(parsed)) return "awaiting";
-  return parsed.outcome === "stopped" ? "error" : "success";
+  if (parsed.outcome !== "stopped") return "success";
+  return arcStopKind(receiptStopWord(parsed)) === "yours" ? "idle" : "error";
 }
 
 /**
- * The note the receipt's header line carries: `Asked · <stage>` for an ask
- * ([B10]), `Stopped · <why>` for every other stop. Pure and exported for the
- * same reason the phase is.
+ * The log word behind a receipt's stop. The receipt carries the word's
+ * sentence, and the two stops the user makes and the ask are the only ones a
+ * face reads as anything but a fault; every other is `stopped`, with its
+ * sentence as the why. Pure.
  */
-export function arcReceiptNote(parsed: ParsedArcReceipt): string {
-  if (isArcAsk(parsed)) return `Asked · ${parsed.stop?.stage ?? ""}`;
-  return `Stopped · ${parsed.stop?.reason ?? "stopped"}`;
+function receiptStopWord(parsed: ParsedArcReceipt): string {
+  if (isArcAsk(parsed)) return ARC_ASK_STOP_WORD;
+  switch (parsed.stop?.reason) {
+    case "you stopped it":
+      return "stopped by user";
+    case "you took the card back":
+      return "card taken";
+    default:
+      return "stopped";
+  }
 }
 
 /**
@@ -157,7 +169,11 @@ export function trackModelFor(parsed: ParsedArcReceipt): ReturnType<typeof arcTr
   if (parsed.outcome === "stopped") {
     return arcTrackModel({
       documents,
-      arc: { stage: parsed.stop?.stage ?? "review", stopped: parsed.stop?.reason },
+      arc: {
+        stage: parsed.stop?.stage ?? "review",
+        stopped: receiptStopWord(parsed),
+        stopped_why: parsed.stop?.reason,
+      },
     });
   }
   return finishedArcTrackModel(parsed.document, parsed.plan);
@@ -712,13 +728,6 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
   // A resume the server accepted answers it just as well, and seconds sooner.
   const answered = props.superseded === true || resumeAccepted;
   const demoted = answered && parsed.outcome === "stopped";
-  // The row's note, in the line's own grammar — the same vocabulary the strip
-  // beside it reads in ([B08]). It is an override rather than the line's own
-  // derivation because a receipt is a frozen record: its outcome is parsed
-  // from the text the server wrote, and no live model can be asked what an
-  // arc was doing weeks ago. Only a stop reaches here; every other outcome
-  // left above, as a quiet line.
-  const note = arcReceiptNote(parsed);
   const offer = arcStopOffer(parsed, answered);
   // The row whose question holds the card cannot be folded away, as a turn's
   // live question cannot: a held card always shows what holds it.
@@ -730,7 +739,6 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
         name={parsed.arc}
         worker={null}
         model={trackModelFor(parsed)}
-        note={note}
         layout="row"
       />
     </span>

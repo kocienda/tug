@@ -18,7 +18,7 @@
  * **The citations fold, and start open.** They are the same files on every
  * implement turn of an arc, so their label is a fold to their count; open,
  * they are one path to a line in the value column, directory dimmed.
- * (Chosen in the Wheel Turns spike as "Blend".)
+ * (Chosen in the Wheel Turns mockup as "Blend".)
  *
  * **A file is words.** Cited and uncommitted files are plain mono text that
  * opens on a press — no icon, no rule at rest — so twelve of them read as a
@@ -43,6 +43,7 @@
 import "./session-wheel-turn.css";
 
 import React from "react";
+import { ArcStopMark } from "@/components/arcs/arc-stop-mark";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugLabel } from "@/components/tugways/tug-label";
 
@@ -179,6 +180,14 @@ export function WheelTurnValue({
   switch (value.kind) {
     case "text":
       return <span {...FINDABLE}>{value.text}</span>;
+    case "stop":
+      return (
+        <ArcStopMark
+          stop={value.stop}
+          label={<span {...FINDABLE}>{value.stop.word}</span>}
+          description={<span {...FINDABLE}>{value.stop.why}</span>}
+        />
+      );
     case "steps":
       return <WheelTurnSteps inHand={value.inHand} through={value.through} />;
     case "path": {

@@ -1,0 +1,119 @@
+/* ============================================================================
+   Cycle Shelf Mockup
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .mk-shelf-confirm-words (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-shelf-head, .mk-shelf-head-count (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-shelf-card, .mk-shelf-row, .mk-shelf-confirm (border-color) |
+ */
+
+/* The section, open, at a sidebar card's width on its content ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-card {
+  box-sizing: border-box;
+  inline-size: 360px;
+  padding-block-end: 4px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 6px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-head-count {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A cycle on the shelf, a hairline from the next. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-shelf-row[data-style="quiet"] {
+  padding-block: 5px;
+}
+
+.mk-shelf-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* B's verbs, under the name, from the name's start. */
+.mk-shelf-verbs {
+  display: flex;
+  gap: 6px;
+  /* The disc's width and the line's gap, less a ghost button's own inset,
+     so the words stand under the name. */
+  padding-inline-start: 30px;
+}
+
+/* C: a project's eyebrow over its cycles. */
+.mk-shelf-group-head {
+  display: block;
+  padding: 10px 10px 2px;
+}
+
+/* D: the verbs at the row's end, under the pointer. */
+.mk-shelf-quiet-verbs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+
+.mk-shelf-row[data-style="quiet"]:hover .mk-shelf-quiet-verbs,
+.mk-shelf-row[data-style="quiet"]:focus-within .mk-shelf-quiet-verbs {
+  opacity: 1;
+}
+
+/* The drop's confirm, under its row. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-shelf-confirm-words {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+.mk-shelf-confirm-verbs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.mk-shelf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  inline-size: 360px;
+}

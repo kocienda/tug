@@ -126,10 +126,6 @@ import {
   thinkingCollapseKey,
 } from "@/components/tugways/chrome/session-thinking-block";
 import { SessionZ1B } from "@/components/tugways/cards/session-card-z1b";
-import {
-  useFootHeightReservation,
-  codeSessionDialogPresence,
-} from "@/components/tugways/cards/session-card-transcript-foot-reservation";
 import { copyAtomTextFrom, formatAtomTextForCopy } from "@/lib/atom-text";
 import { AtomMarkdownBody } from "@/components/tugways/cards/atom-markdown-body";
 import { SessionWheelTurn } from "@/components/tugways/cards/session-wheel-turn";
@@ -163,6 +159,7 @@ import {
   ToolUseIdContext,
   ToolCallMetaProvider,
 } from "@/components/tugways/blocks/collapse-context";
+import { revealInOutputBox } from "@/components/tugways/blocks/output-box";
 import { ReportContext } from "@/components/tugways/blocks/report-context";
 import { collapseDefaultForMessage } from "@/components/tugways/cards/blocks/tool-collapse-defaults";
 import {
@@ -2116,9 +2113,9 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   );
   // The bracket's last assistant run is the per-turn end-state / badge /
   // live-indicator anchor ([P02]): committed end-state chrome (Z1B), the
-  // in-flight indicator (Z1C), the pending-dialog slots, and the foot
-  // height reservation all ride this one row, so a merged turn shows
-  // them once (after the continuation), not per run.
+  // in-flight indicator (Z1C) and the pending-dialog slots all ride this one
+  // row, so a merged turn shows them once (after the continuation), not per
+  // run.
   const isLastAssistant = row.isLastAssistantOfTurn ?? false;
   // Full-turn markdown for the Z1B COPY affordance — every tool
   // call's input/output followed by the assistant prose. Serialized
@@ -2200,24 +2197,6 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   // lifecycle dot (see `awaitingToolUseId` below). Only the permission
   // forward still mounts a foot-slot dialog.
 
-  // Reserve the dismissed dialog's height as a `min-height` floor on
-  // the cell-entry wrapper so a PermissionDialog / QuestionDialog
-  // unmount can't collapse `scrollHeight`, clamp `scrollTop`, and jump
-  // the transcript backward. The floor wraps the WHOLE entry (body +
-  // inflight footer), so the thinking indicator stays directly after
-  // the content and the reserved gap sits below it. Driven by observing
-  // `codeSessionStore` directly [L22] — the floor is set in the
-  // synchronous store-notify callback while the dialog is still
-  // mounted. See `session-card-transcript-foot-reservation`.
-  const footPresence = useMemo(
-    () => codeSessionDialogPresence(codeSessionStore),
-    [codeSessionStore],
-  );
-  const { floorRef: footFloorRef } = useFootHeightReservation(
-    footPresence,
-    !isCommitted && isLastAssistant,
-  );
-
   // Reconstruct any selection in this row ([P03]), in the two forms a
   // rendered row copies in: plain text for Copy and ⌘C, markdown for Copy
   // as Markdown. The hook live-refs both so a copy always runs the latest
@@ -2291,143 +2270,138 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
     <ResponderScope>
       <AnnotationScope value={annotation}>
       <div {...cellProps} className="session-card-transcript-assistant-turn">
-        {/* Foot height-reservation floor [L22/L06/L23] — wraps the whole
-            entry so the inflight footer (thinking indicator) is held
-            inside the floor, not below the reserved gap. */}
-        <div ref={footFloorRef}>
-          <TugTranscriptEntry
-            participant="assistant"
-            pinHeader={!inSharePicture}
-            identifier={
-              modelName ? formatModelLabel(modelName) : ASSISTANT_DEFAULT_IDENTIFIER
-            }
-            timestamp={
-              timestamp === "" || timestamp === undefined ? undefined : timestamp
-            }
-            address={address}
-            mark={shareMark}
-            body={
-              // Body order — per [D07] sequence substrate, the wire's
-              // arrival order drives the visual order. The renderer
-              // iterates `messages` (committed or in-flight) and
-              // dispatches each kind to its inline surface:
-              //
-              //   - `assistant_thinking` → `SessionThinkingBlock`,
-              //     subscribed to the Message's per-Message streaming
-              //     path (`turn.${turnKey}.message.${messageKey}.text`).
-              //   - `tool_use` (top-level only — subagent children are
-              //     resolved inside their parent's `AgentTranscriptBlock`
-              //     via the `childToolCallsByParent` map) → tool block
-              //     resolved via `dispatchToolCallState`.
-              //   - `assistant_text` → `TugMarkdownBlock`, subscribed to
-              //     the same per-Message path shape.
-              //   - `user_message` is rendered by the separate user row;
-              //     skipped here.
-              //   - `system_note` lands in Step 8 (no instances yet).
-              //
-              // After the message list, the live-only permission slot
-              // and question slot sit at the body foot — at most one is
-              // ever non-null on the same render (the SDK only opens
-              // one `control_request_forward` at a time). Slot keys
-              // (`request.request_id`) are stable, so
-              // React-reconciliation mount identity ([L26]) is
-              // preserved across the dialog's pending → null
-              // transition without remount.
-              //
-              // Subagent nesting ([#step-17-5]): the iteration skips
-              // tool_use Messages whose `parentToolUseId` is set — they
-              // render inside their parent's `AgentTranscriptBlock`.
-              // `childToolCallsByParent` is the partition map threaded
-              // into every top-level tool dispatch.
-              <div ref={(el) => { bodyRef.current = el; }}>
-                <CodeRowBody
-                  messages={bodyMessages}
-                  turnKey={turnKey}
-                  streamingStore={streamingStore}
-                  session={codeSessionStore}
-                  annotation={annotation}
-                  awaitingToolUseId={
-                    // Id-join the live pending dialog to its tool row so
-                    // that row's lifecycle dot reads `awaiting` ([Q01]).
-                    // Permission and question forwards both carry
-                    // `tool_use_id`; whichever is live wins.
-                    pendingApproval?.tool_use_id ??
-                    pendingQuestion?.tool_use_id ??
-                    undefined
-                  }
-                  turnInterrupted={
-                    // A committed turn that didn't end `complete` (Stop,
-                    // error, transport-lost) left any still-`pending` tool
-                    // call without a result — its dot must read
-                    // `interrupted`, not stay stuck `in_flight` ([D03]).
-                    // The in-flight row (`turn === undefined`) is never
-                    // interrupted: it's genuinely still running.
-                    turn !== undefined && turn.turnEndReason !== "complete"
-                  }
-                  committed={isCommitted}
-                />
-                {permissionSlot}
-              </div>
-            }
-            inflightFooter={
-              // SessionZ1C — in-flight indicator zone per [D19]. Mounted
-              // only on the in-flight assistant row (`!isCommitted`); every
-              // other row passes `null` and the `inflightFooter` slot
-              // doesn't render. The component subscribes via
-              // `useSyncExternalStore` to phase + interruptInFlight;
-              // only this one row holds that subscription so other
-              // rows don't wake on each snapshot dispatch.
-              !isCommitted && isLastAssistant ? (
-                <SessionZ1C codeSessionStore={codeSessionStore} />
-              ) : null
-            }
-            trailing={
-              (() => {
-                // Z1B — committed-end-state aggregate per [D19].
-                // Rendered only when the turn has committed; the
-                // in-flight indicator (SessionZ1C) lives in the
-                // `inflightFooter` slot above this one and has its
-                // own lifecycle. Trailing chrome (placement-
-                // experiment renderer) still renders alongside Z1B
-                // for both phases.
-                const trailing =
-                  renderTurnTrailing !== undefined && row.turnKey !== undefined
-                    ? renderTurnTrailing({
-                        turnKey: row.turnKey,
-                        half: "assistant",
-                        turn: row.turn,
-                      })
-                    : null;
-                const hasTrailing = trailing !== null && trailing !== undefined;
-                // Z1B is the committed-turn end-state aggregate — it
-                // rides only the bracket's last assistant row ([P02]), so
-                // a merged turn shows it once (after the continuation).
-                const showZ1B = isCommitted && isLastAssistant;
-                if (!showZ1B && !hasTrailing) {
-                  // Nothing to render in the controls slot — return
-                  // `undefined` so the primitive doesn't even render
-                  // the wrapper (no margin-top consumed).
-                  return undefined;
+        <TugTranscriptEntry
+          participant="assistant"
+          pinHeader={!inSharePicture}
+          identifier={
+            modelName ? formatModelLabel(modelName) : ASSISTANT_DEFAULT_IDENTIFIER
+          }
+          timestamp={
+            timestamp === "" || timestamp === undefined ? undefined : timestamp
+          }
+          address={address}
+          mark={shareMark}
+          body={
+            // Body order — per [D07] sequence substrate, the wire's
+            // arrival order drives the visual order. The renderer
+            // iterates `messages` (committed or in-flight) and
+            // dispatches each kind to its inline surface:
+            //
+            //   - `assistant_thinking` → `SessionThinkingBlock`,
+            //     subscribed to the Message's per-Message streaming
+            //     path (`turn.${turnKey}.message.${messageKey}.text`).
+            //   - `tool_use` (top-level only — subagent children are
+            //     resolved inside their parent's `AgentTranscriptBlock`
+            //     via the `childToolCallsByParent` map) → tool block
+            //     resolved via `dispatchToolCallState`.
+            //   - `assistant_text` → `TugMarkdownBlock`, subscribed to
+            //     the same per-Message path shape.
+            //   - `user_message` is rendered by the separate user row;
+            //     skipped here.
+            //   - `system_note` lands in Step 8 (no instances yet).
+            //
+            // After the message list, the live-only permission slot
+            // and question slot sit at the body foot — at most one is
+            // ever non-null on the same render (the SDK only opens
+            // one `control_request_forward` at a time). Slot keys
+            // (`request.request_id`) are stable, so
+            // React-reconciliation mount identity ([L26]) is
+            // preserved across the dialog's pending → null
+            // transition without remount.
+            //
+            // Subagent nesting ([#step-17-5]): the iteration skips
+            // tool_use Messages whose `parentToolUseId` is set — they
+            // render inside their parent's `AgentTranscriptBlock`.
+            // `childToolCallsByParent` is the partition map threaded
+            // into every top-level tool dispatch.
+            <div ref={(el) => { bodyRef.current = el; }}>
+              <CodeRowBody
+                messages={bodyMessages}
+                turnKey={turnKey}
+                streamingStore={streamingStore}
+                session={codeSessionStore}
+                annotation={annotation}
+                awaitingToolUseId={
+                  // Id-join the live pending dialog to its tool row so
+                  // that row's lifecycle dot reads `awaiting` ([Q01]).
+                  // Permission and question forwards both carry
+                  // `tool_use_id`; whichever is live wins.
+                  pendingApproval?.tool_use_id ??
+                  pendingQuestion?.tool_use_id ??
+                  undefined
                 }
-                return (
-                  <>
-                    {showZ1B ? (
-                      <SessionZ1B
-                        participant="assistant"
-                        turn={turn}
-                        perTurnTokens={sharedTokens?.tokens ?? row.perTurnTokens}
-                        agentTokens={sharedTokens?.agentTokens ?? row.agentTokens}
-                        bodyText={copyMarkdown}
-                        shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
-                      />
-                    ) : null}
-                    {hasTrailing ? trailing : null}
-                  </>
-                );
-              })()
-            }
-          />
-        </div>
+                turnInterrupted={
+                  // A committed turn that didn't end `complete` (Stop,
+                  // error, transport-lost) left any still-`pending` tool
+                  // call without a result — its dot must read
+                  // `interrupted`, not stay stuck `in_flight` ([D03]).
+                  // The in-flight row (`turn === undefined`) is never
+                  // interrupted: it's genuinely still running.
+                  turn !== undefined && turn.turnEndReason !== "complete"
+                }
+                committed={isCommitted}
+              />
+              {permissionSlot}
+            </div>
+          }
+          inflightFooter={
+            // SessionZ1C — in-flight indicator zone per [D19]. Mounted
+            // only on the in-flight assistant row (`!isCommitted`); every
+            // other row passes `null` and the `inflightFooter` slot
+            // doesn't render. The component subscribes via
+            // `useSyncExternalStore` to phase + interruptInFlight;
+            // only this one row holds that subscription so other
+            // rows don't wake on each snapshot dispatch.
+            !isCommitted && isLastAssistant ? (
+              <SessionZ1C codeSessionStore={codeSessionStore} />
+            ) : null
+          }
+          trailing={
+            (() => {
+              // Z1B — committed-end-state aggregate per [D19].
+              // Rendered only when the turn has committed; the
+              // in-flight indicator (SessionZ1C) lives in the
+              // `inflightFooter` slot above this one and has its
+              // own lifecycle. Trailing chrome (placement-
+              // experiment renderer) still renders alongside Z1B
+              // for both phases.
+              const trailing =
+                renderTurnTrailing !== undefined && row.turnKey !== undefined
+                  ? renderTurnTrailing({
+                      turnKey: row.turnKey,
+                      half: "assistant",
+                      turn: row.turn,
+                    })
+                  : null;
+              const hasTrailing = trailing !== null && trailing !== undefined;
+              // Z1B is the committed-turn end-state aggregate — it
+              // rides only the bracket's last assistant row ([P02]), so
+              // a merged turn shows it once (after the continuation).
+              const showZ1B = isCommitted && isLastAssistant;
+              if (!showZ1B && !hasTrailing) {
+                // Nothing to render in the controls slot — return
+                // `undefined` so the primitive doesn't even render
+                // the wrapper (no margin-top consumed).
+                return undefined;
+              }
+              return (
+                <>
+                  {showZ1B ? (
+                    <SessionZ1B
+                      participant="assistant"
+                      turn={turn}
+                      perTurnTokens={sharedTokens?.tokens ?? row.perTurnTokens}
+                      agentTokens={sharedTokens?.agentTokens ?? row.agentTokens}
+                      bodyText={copyMarkdown}
+                      shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
+                    />
+                  ) : null}
+                  {hasTrailing ? trailing : null}
+                </>
+              );
+            })()
+          }
+        />
         {/* Below the footer, so the boundary reads between the turns rather
             than inside the one it closes. */}
         {closingBoundaryNote === null ? null : closingBoundaryNote.source === "relocation" ? (
@@ -3517,6 +3491,8 @@ export const SessionTranscriptHost = forwardRef<
           // has no rect until the fold opens; the unfold commits over the
           // following frames and arrives as a cell re-measurement.
           const key = match.segmentKey;
+          // So has one an open block's output box has scrolled away.
+          highlighter.withActiveRange(revealInOutputBox);
           if (highlighter.activeMatchRect() === null && key !== undefined) {
             findTargets.resolve(key)?.unfold();
           }

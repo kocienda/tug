@@ -6,7 +6,7 @@
  * user's own `gh` and of GitLab through their own `glab`, from the page's
  * {@link getLookoutStore}. With both in use, a segmented control narrows the
  * list to one, and the choice is saved with the card. It draws the design the
- * `lookout-look` spike settled:
+ * `lookout-look` mockup settled:
  *
  * - **the status header**: a dot and a word or two for how the card updates
  *   (the sentence behind them on hover), when it last read, and Refresh as an

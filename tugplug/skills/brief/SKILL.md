@@ -1,6 +1,6 @@
 ---
 name: brief
-description: Write the conversation's settled findings and decisions as a brief — the document that says what was found and what was decided before an implementable one exists. Triggered by "write a brief", "brief this", "make a brief of this", or `/brief <cycle>/<n>` to take up an unbriefed entry. Sharpens only when taking up an entry, and opens nothing.
+description: Write the conversation's settled findings and decisions as a brief — the document that says what was found and what was decided before an implementable one exists. Triggered by "write a brief", "brief this", "make a brief of this", or `/brief <cycle>/<n>` to brief a stub, an entry with no brief yet. Sharpens only when briefing a stub, and opens nothing.
 argument-hint: "[path | <cycle>/<n>]"
 started-by: user-or-model
 may: run-commands, read, write, search, ask-user
@@ -11,7 +11,7 @@ must-not: start-subagent, edit
 
 A **brief** is the first document of a piece of work: a formal statement of what was found and what was decided, written *before* an implementable document exists. It carries findings and decisions and no execution steps — the test of a brief is whether somebody could plan from it, not whether somebody could build from it.
 
-This skill does **one** thing: it writes the conversation you are already in as a brief, against the skeleton beside it, to one path, and ends. The sharpening — the back and forth that settled what the work is — already happened in this conversation, and it is not this skill's to do again. What is yours is the writing down. The one exception is an invocation that names an unbriefed entry by its address, where the conversation that settles the work has not happened yet: [Taking up an unbriefed entry](#taking-up-an-unbriefed-entry) is the only mode in which this skill sharpens.
+This skill does **one** thing: it writes the conversation you are already in as a brief, against the skeleton beside it, to one path, and ends. The sharpening — the back and forth that settled what the work is — already happened in this conversation, and it is not this skill's to do again. What is yours is the writing down. The one exception is an invocation that names a stub, an entry with no brief yet, by its address, where the conversation that settles the work has not happened yet: [Briefing a stub](#briefing-a-stub) is the only mode in which this skill sharpens.
 
 **Read the skeleton before writing.** It is `{{plugin-dir}}/skills/brief/brief-skeleton.md`, read with `{{tool:read}}`. It is the format contract, it says which sections may be omitted when they have nothing to say, and it is deliberately unlinted — nothing will catch a brief that ignores it, which is exactly why it gets read rather than remembered.
 
@@ -62,15 +62,15 @@ Every brief written is committed, in one commit carrying the briefs and nothing 
 
 ### Work a brief promises and does not write now
 
-A direction brief often promises more work than this conversation writes briefs for: a roadmap whose later stages are named and not yet settled. **Record each such piece as an unbriefed entry**, so the promise is on a record rather than only in the brief's prose, where nothing would ever find it:
+A direction brief often promises more work than this conversation writes briefs for: a roadmap whose later stages are named and not yet settled. **Record each such piece as a stub**, an entry on the cycle with no brief yet, so the promise is on a record rather than only in the brief's prose, where nothing would ever find it:
 
 ```bash
-tugtool brief promise <direction brief> "<piece, in a few words>" … [--group "<group>"] --json
+tugtool brief stub <direction brief> "<piece, in a few words>" … [--group "<group>"] --json
 ```
 
-Name each piece as its own argument, in the brief's words. Give `--group` the label the brief itself sorts the pieces under, a stage or a part of a roadmap, and record each group with its own call; give no group where the brief gives none. Never read a brief's roadmap to guess its pieces or its groups: record only what the brief names. An unbriefed entry holds its cycle open, never reads ready, and is counted beside the cycle's scoped work rather than in it.
+Name each piece as its own argument, in the brief's words. Give `--group` the label the brief itself sorts the pieces under, a stage or a part of a roadmap, and record each group with its own call; give no group where the brief gives none. Never read a brief's roadmap to guess its pieces or its groups: record only what the brief names. A stub holds its cycle open, never reads ready, and is counted beside the cycle's scoped work rather than in it.
 
-**The hand-off of a brief that promised work lists it.** After the briefs written now, list the unbriefed entries by group, each by its number on the cycle and its words; say where the brief leaves their order open, since nothing records an order it did not state; and print the command that takes one up, `/brief <cycle>/<n>`, as inline code on its own line. **Never present a cycle's count without them**: `3/3 landed` with fourteen entries unbriefed reads as finished work, so say `3/3 landed, 14 to brief`, as `tugtool cycle show` heads it.
+**The hand-off of a brief that promised work lists it.** After the briefs written now, list the stubs by group, each by its number on the cycle and its words; say where the brief leaves their order open, since nothing records an order it did not state; and print the command that takes one up, `/brief <cycle>/<n>`, as inline code on its own line. **Never present a cycle's count without them**: `3/3 landed` with fourteen stubs left reads as finished work, so say `3/3 landed, 14 stubs`, as `tugtool cycle show` heads it.
 
 ## Put it on a cycle
 
@@ -119,7 +119,18 @@ Give it what the conversation states and nothing more, and the verb chooses the 
 
 A cycle is found through the records the brief comes from, never through the session writing it: the named cycle, else the one holding the sketch, else the one holding the brief it was written from, else a new one. A brief written from one on no cycle, with no arc of its own, was written to be split into the briefs that follow it, and the verb records it on the sketch as their link rather than as an entry.
 
-Add a `--wait` for each earlier entry whose work must land before this one's, and a `--note` for a gate that is not an entry ("after you approve the spike"), **only when the conversation or the brief states it**. Never infer a wait from the files two briefs touch: a wait changes whether an entry reads as ready, and the order of the work is the user's statement to make.
+Add a `--wait` for each earlier entry whose work must land before this one's, and a `--note` for a gate that is neither an entry nor a question ("after the release"), **only when the conversation or the brief states it**. Never infer a wait from the files two briefs touch: a wait changes whether an entry reads as ready, and the order of the work is the user's statement to make.
+
+**A gate that is a question is recorded as a spike, and the brief waits on it.** When the conversation says this work waits on something the user must see, feel or measure, the question goes on the cycle as an entry of its own. Record it once the brief is placed, on the cycle and under the letter `data.placed` gave, then make the brief's entry wait on it:
+
+```bash
+tugtool spike record "<the question>" --cycle <cycle> --from <letter> [--mockup <name> | --code <name>] [--option "<answer>"]… --json
+tugtool cycle wait <cycle> <the brief's entry> <the spike's entry>
+```
+
+It blocks what waits on it until the user answers it. Record what was tried and what was found when the conversation holds it, and never choose an answer the user has not given.
+
+**A brief whose Exit is a spike becomes that spike.** `brief record` makes it, with the brief's title for its question and the brief kept as its paper, in place of an entry an arc could run on; `data.spike` is its id. Add each answer the brief names with `tugtool spike option <id> "<answer>"`.
 
 **A sketch you judge to be a want of its own is proposed, never declared.** When the conversation that produced this sketch set out to get something different from what the cycle's earlier sketches wanted, and not more of it, say so with `--propose "<reason>"`: one sentence on one line, at most 240 characters, in the user's words, saying what makes it a separate want. The proposal changes nothing about what the sketch follows. The user confirms it or keeps the sketch following, on the cycle's surface, and no verb of yours does either. Leave `--propose` off when you are unsure, since a sketch that follows is the ordinary case and costs the user nothing.
 
@@ -139,13 +150,13 @@ The verb refuses a proposal it cannot take, and refuses the whole call with it: 
 
 **Cycle writes are bookkeeping, and they never stop the work.** If `tugtool sketch record` or `tugtool brief record` refuses, say so in one sentence with its output and carry on: the brief is still committed and handed off. A brief without its cycle line can be put right by hand; a skill that stopped on one would lose the document the user asked for.
 
-## Taking up an unbriefed entry
+## Briefing a stub
 
-`/brief <cycle>/<n>` names an unbriefed entry by its cycle's id and its number, the address `brief record --wait` reads. It is the one mode in which this skill sharpens, because the conversation the brief needs has not happened yet, and it takes **two turns** with one stop between them.
+`/brief <cycle>/<n>` names a stub by its cycle's id and its number, the address `brief record --wait` reads. It is the one mode in which this skill sharpens, because the conversation the brief needs has not happened yet, and it takes **two turns** with one stop between them.
 
 The address may stand alone or inside a sentence: a Brief button leaves `/brief Write the brief for “Lists that change”, entry 18 of the Native drawing layer cycle (d26e2d9d/18).` for the user to read before sending. Either way the entry is the one `<cycle>/<n>` token in the arguments, eight hex characters, a slash and a number; the words around it are for the person, and the entry's own record, not the sentence, says what the work is.
 
-**The first turn writes no brief.** Its first act is to take the entry up, `tugtool brief take <cycle>/<n> --json`, which marks it as being briefed by this session and answers with the work it holds (`data.text`), its group, and the brief that promised it (`data.promised_by`). Every surface showing the cycle then says `Briefing…` for the entry and offers no second Brief, for as long as this session is live or until the user presses Stop there, which interrupts this session and lets the entry go. When the verb refuses, the entry is not unbriefed: read it with `tugtool cycle show <cycle>`, say in one sentence what state it is in, and stop, writing nothing. Otherwise read the brief that promised it. Then say what that brief already settles for this piece, in its findings and decisions, and what it leaves open, as the questions this piece's brief has to answer; and end the turn. The conversation that follows is the sharpening, and it is the user's to lead.
+**The first turn writes no brief.** Its first act is to take the stub up, `tugtool brief take <cycle>/<n> --json`, which marks it as being briefed by this session and answers with the work it holds (`data.text`), its group, and the brief that promised it (`data.promised_by`). Every surface showing the cycle then says `Briefing…` for the entry and offers no second Brief, for as long as this session is live or until the user presses Stop there, which interrupts this session and lets the entry go. When the verb refuses, the entry is not a stub: read it with `tugtool cycle show <cycle>`, say in one sentence what state it is in, and stop, writing nothing. Otherwise read the brief that promised it. Then say what that brief already settles for this piece, in its findings and decisions, and what it leaves open, as the questions this piece's brief has to answer; and end the turn. The conversation that follows is the sharpening, and it is the user's to lead.
 
 **The second turn writes the brief, on the user's go.** Write it by this skill's ordinary rules, against the skeleton, with its Exit naming its one arc, and record it with the entry it fills:
 
@@ -153,7 +164,7 @@ The address may stand alone or inside a sentence: a Brief button leaves `/brief 
 tugtool brief record <path> --entry <n> --cycle <cycle> --from-brief <promising brief> --name "<name by the rule>" --json
 ```
 
-The entry takes the brief and becomes an ordinary one, its promise text becoming its label, and the sketch the promising brief came from follows by the writer's own rule, so record no sketch of your own for it. Then land it and hand off exactly as below, ending on the `/arc` line. The verb refuses an entry that is not unbriefed, and nothing else is to be done about that refusal than to say so.
+The entry takes the brief and becomes an ordinary one, the stub's words becoming its label, and the sketch the promising brief came from follows by the writer's own rule, so record no sketch of your own for it. Then land it and hand off exactly as below, ending on the `/arc` line. The verb refuses an entry that is not a stub, and nothing else is to be done about that refusal than to say so.
 
 ## Land it
 
@@ -167,7 +178,7 @@ tugtool commit --paths <path> --message "briefs(<slug>): Add brief for <what it 
 
 where `<slug>` is the filename's stem with a trailing `-brief` removed — the same slug the hand-off command below prints. The subject is the whole message; `tugtool commit` adds the session trailers itself, and there is no body, no `Co-Authored-By`, and no mention of AI or agents. `--paths` is what keeps this honest: the user's own inflight edits in the tree are never swept into a brief's commit, and nothing here runs raw `git`.
 
-This works in **any** project, not only one that has arranged for it. The command is the bundle's own verb, the plugin's hook approves it, and an explicit `--paths` commit consults no session ledger — so a project with no `CLAUDE.md`, no settings, and no live session lands the brief exactly the same way. Nothing in a project's instructions is needed to permit it, and a project instruction saying the model never commits is about the project's code; the brief the user just asked for is the one file this skill is trusted to land.
+This works in **any** project, not only one that has arranged for it. The command is the bundle's own verb, the plugin's hook approves it, and an explicit `--paths` commit consults no session ledger — so a project with no `AGENTS.md` or `CLAUDE.md`, no settings, and no live session lands the brief exactly the same way. Nothing in a project's instructions is needed to permit it, and a project instruction saying the model never commits is about the project's code; the brief the user just asked for is the one file this skill is trusted to land.
 
 **Two cases skip the commit, and you say which in the report.** An arc's own brief (address 2) lives under `.tug/arcs/<name>/`, which is never tracked, so there is nothing to commit. And an explicit path that lies in no checkout at all has no repository to commit to. In every other case — the briefs directory, an explicit path inside the checkout, or one inside another project's checkout, which is committed there as *A brief for another project* says — the commit runs.
 
@@ -186,5 +197,7 @@ where `<path>` is the file you just wrote and `<slug>` is that filename's stem w
 **The backticks are load-bearing.** A command line inside them is one object — a thing to do, which a surface reading your reply can offer to run, copy, or hand somewhere else. The same characters in a fenced block are a sample of text being quoted, and the same characters bare are prose. Write one inline-code span holding the whole line and nothing else: no fence, no leading prompt character, no trailing punctuation inside the span.
 
 Printing a line is not running one. The command is text in your reply until somebody sends it, which is the same promise the rest of this skill makes: the brief is written and landed, and what becomes of it is still the user's call.
+
+**A brief that made a spike ends with no command line.** No arc runs on it. Name the spike by its question and its id, say whether it blocks and what waits on it, and say that the answer is the user's to give.
 
 **More than one brief ends with a fence in place of the line.** When the work was written as several briefs, name each brief and the entry it became, and end with one `tugarcs` fence listing every piece's arc in the order it is meant to run: the arc's name (its brief's slug, as above), its brief's path, and an `after` only where the conversation stated an order that differs from the list's. The fence is how the run reaches its cycle when your answer ends. Check it before you write it, with `tugtool cycle statement -` fed the fence's JSON on stdin, and write it only on `ok`: a fence naming one brief for two arcs, or a brief that already carries another arc, answers `not a valid arc statement`, and the fix is a brief of its own for the piece, never a second arc on one brief. A direction brief is never in the fence, since it has no arc of its own.

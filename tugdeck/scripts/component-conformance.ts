@@ -34,7 +34,7 @@
  * Rules:
  *
  *  - **T01 internal-import.** Outside the primitives and the exempt set
- *    (everything under `internal/`, `cards/gallery-*.tsx`, `src/spikes/`,
+ *    (everything under `internal/`, `cards/gallery-*.tsx`, `src/mockups/`,
  *    tests), no import resolves under `components/tugways/internal/`. The
  *    internal building blocks are reached through the public primitives.
  *  - **T02 library-reach.** Library code — every primitive, top-level or
@@ -376,12 +376,12 @@ function isTugTsx(file: string): boolean {
   return base.startsWith("tug-") && base.endsWith(".tsx") && !base.endsWith(".test.tsx");
 }
 
-/** Files T01 does not read: `internal/`, gallery cards, spikes and tests. */
+/** Files T01 does not read: `internal/`, gallery cards, mockups and tests. */
 export function isT01Exempt(file: string): boolean {
   const base = path.posix.basename(file);
   return (
     file.startsWith(`${INTERNAL}/`) ||
-    file.startsWith(`${SRC}/spikes/`) ||
+    file.startsWith(`${SRC}/mockups/`) ||
     (path.posix.dirname(file) === `${TUGWAYS}/cards` &&
       base.startsWith("gallery-") &&
       base.endsWith(".tsx")) ||

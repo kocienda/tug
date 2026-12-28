@@ -12,8 +12,9 @@
  * only remedy.
  *
  * This drives the remedy that replaced it, as one round trip against the real
- * app: the row's verb row carries Discard — the same word a live arc's
- * discard wears, on an arc that has nothing but documents to lose — the press
+ * app: the row's verb row carries Discard — the same verb a live arc's row
+ * wears, an icon whose word stands in its bubble ([D241]), on an arc that has
+ * nothing but documents to lose — the press
  * arms the card's one confirm rather than acting, the message is one short
  * question, and the confirm removes the
  * directory on disk while the arc beside it keeps its own.
@@ -187,8 +188,20 @@ describe.skipIf(!SHOULD_RUN)("AT0575: deleting a paperwork row's documents", () 
           label: string | null;
         };
         expect(controls.transports).toBe(1);
-        expect(controls.word).toBe("Discard");
+        expect(controls.word, "an icon, whose word stands in its bubble").toBe("");
         expect(controls.label).toBe(`Discard arc ${ARC_NAME}`);
+        await kindBody(app, "dashes").evalJS<null>(
+          `(() => {
+             const del = document.querySelector(${JSON.stringify(DELETE)});
+             del.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
+             del.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+             return null;
+           })()`,
+        );
+        await kindBody(app, "dashes").waitForCondition<boolean>(
+          `document.querySelector(".tug-tooltip-content")?.textContent.includes("Discard") === true`,
+          { timeoutMs: 5_000 },
+        );
 
         // ── The press arms the confirm; it does not delete ────────────────
         // The resumed card's restore gate claims every press until it has

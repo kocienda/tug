@@ -28,7 +28,8 @@ import "./arc-row-verbs.css";
 import React, { useCallback, useMemo } from "react";
 
 import { ArcJoinRegisterView } from "@/components/arcs/arc-join-register";
-import { ArcVerbRow, type ArcSurfaceVerbKind } from "@/components/arcs/arc-verb-row";
+import { ArcStopMark } from "@/components/arcs/arc-stop-mark";
+import { ArcResumeVerb, ArcVerbRow, type ArcSurfaceVerbKind } from "@/components/arcs/arc-verb-row";
 import {
   replayDisabledReason,
   useArcRowMenu,
@@ -40,6 +41,7 @@ import { arcJoinRegister, staleAuditFacts } from "@/lib/arc-join-register";
 import { openArcJoin, openArcRoom } from "@/lib/arc-room";
 import { arcBranchFacts } from "@/lib/arc-meta-facts";
 import type { FollowedCardFacts } from "@/lib/arc-transport";
+import { arcRunStop, type ArcStopReading } from "@/lib/arc-stop-reading";
 import { arcVerbs, discardConfirm, NO_JOIN_GATE, type ArcVerbSet } from "@/lib/arc-verbs";
 import {
   cardSessionBindingStore,
@@ -468,16 +470,26 @@ export function PlanVerbRow({
         return;
     }
   };
+  const voice = followed?.tugSessionId ?? bound;
+  if (inCycle) {
+    return (
+      <OpenEntryVerbs
+        arc={entry.display_name}
+        stop={arcRunStop(entry.arc)}
+        verbs={set}
+        voice={voice}
+        onVerb={onVerb}
+      />
+    );
+  }
   return (
     <span className="arcs-verb-row">
       <ArcVerbRow
         arc={entry.display_name}
         verbs={set}
-        voice={followed?.tugSessionId ?? bound}
+        voice={voice}
         onVerb={onVerb}
-        labels={inCycle ? "lead-only" : "on-hover"}
-        leadAt={inCycle ? "end" : "start"}
-        size={inCycle ? "xs" : "2xs"}
+        labels="on-hover"
       />
     </span>
   );
@@ -521,6 +533,53 @@ export function useArcJoinReading(row: ArcRow): ReturnType<typeof arcJoinRegiste
 // ---------------------------------------------------------------------------
 
 /**
+ * An open entry's verbs, under a band when its arc is stopped. The band says
+ * the state and ends in Resume, so the row under it draws the other verbs. A
+ * stop whose next step is something else, a join, leaves it in the row.
+ */
+function OpenEntryVerbs({
+  arc,
+  stop,
+  verbs,
+  voice,
+  onVerb,
+}: {
+  arc: string;
+  stop: ArcStopReading | null;
+  verbs: ArcVerbSet;
+  voice: string | null;
+  onVerb: (kind: ArcSurfaceVerbKind, anchor: HTMLElement | null) => void;
+}): React.ReactElement {
+  const resume = stop !== null && verbs.next?.kind === "resume" ? verbs.next : null;
+  return (
+    <>
+      {stop === null ? null : (
+        <ArcStopMark
+          stop={stop}
+          band={{
+            trailing:
+              resume === null ? null : (
+                <ArcResumeVerb verb={resume} arc={arc} voice={voice} size="xs" />
+              ),
+          }}
+        />
+      )}
+      <span className="arcs-verb-row">
+        <ArcVerbRow
+          arc={arc}
+          verbs={resume === null ? verbs : { ...verbs, next: null }}
+          voice={voice}
+          onVerb={onVerb}
+          labels="lead-only"
+          leadAt="end"
+          size="xs"
+        />
+      </span>
+    </>
+  );
+}
+
+/**
  * An entry whose arc is live: the verbs, the join register, what the wheel
  * waits on and the right-click menu the arc has as a loose row. The same
  * hooks and the same components, so the two rows cannot disagree.
@@ -537,17 +596,13 @@ function LiveEntryVerbs({ arc }: { arc: ArcRow }): React.ReactElement {
       data-arc={arc.entry.display_name}
       onContextMenu={verbs.onContextMenu}
     >
-      <span className="arcs-verb-row">
-        <ArcVerbRow
-          arc={arc.entry.display_name}
-          verbs={verbs.set}
-          voice={verbs.voice}
-          onVerb={verbs.onVerb}
-          labels="lead-only"
-          leadAt="end"
-          size="xs"
-        />
-      </span>
+      <OpenEntryVerbs
+        arc={arc.entry.display_name}
+        stop={arcRunStop(arc.entry.arc)}
+        verbs={verbs.set}
+        voice={verbs.voice}
+        onVerb={verbs.onVerb}
+      />
       {verbs.menu}
       <span className="arcs-register">
         <ArcJoinRegisterView register={register} altitude="section" />

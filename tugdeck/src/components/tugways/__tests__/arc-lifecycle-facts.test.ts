@@ -49,7 +49,7 @@ describe("a planned arc stopped in its audit", () => {
     expect(model.planned).toBe(true);
     expect(model.phase).toBe("audit");
     expect(arcReading(model)).toEqual({
-      word: "Stopped · audit did not mark",
+      word: "Audit did not mark",
       fraction: null,
     });
   });

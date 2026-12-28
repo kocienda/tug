@@ -35,6 +35,12 @@ export interface PersistedExpansionState {
 
 export class ToolBlockExpansionState extends Subscribable {
   private overrides = new Map<string, boolean>();
+  /**
+   * Blocks the user opened while their call ran, whose output box keeps the
+   * height it opened at. Held for the page's life and never persisted: a
+   * reloaded block has no box to keep.
+   */
+  private openedRunning = new Set<string>();
   private _version = 0;
 
   /**
@@ -69,6 +75,17 @@ export class ToolBlockExpansionState extends Subscribable {
       this._version += 1;
       this.notify();
     }
+  }
+
+  /** Whether a block is open since its call was running. */
+  isOpenedRunning(toolUseId: string): boolean {
+    return this.openedRunning.has(toolUseId);
+  }
+
+  /** Record whether a block was opened while its call ran; a fold ends it. */
+  setOpenedRunning(toolUseId: string, opened: boolean): void {
+    if (opened) this.openedRunning.add(toolUseId);
+    else this.openedRunning.delete(toolUseId);
   }
 
   /** Number of live overrides (test/diagnostic surface). */

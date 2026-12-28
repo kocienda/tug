@@ -103,7 +103,7 @@ export const DEFAULT_LAYOUT_ROLE: LayoutRole = "content";
  * held five.
  * MEASURED, not derived: `at0552` reads the built app's own numbers and fails
  * if Z2 overhangs the frame or leaves air under it, which is what caught the
- * plan's starting 160 — the spike's 159 was measured without the pane frame
+ * plan's starting 160 — the mockup's 159 was measured without the pane frame
  * around it — and what settled this number one pixel at a time.
  *
  * Pinned rather than a floor: it is BOTH `min.height` and `max.height` in a

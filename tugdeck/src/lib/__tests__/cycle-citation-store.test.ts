@@ -52,7 +52,10 @@ describe("cycle citation store", () => {
           project_dir: "/elsewhere",
           landed: 1,
           entries: 2,
-          unbriefed: 3,
+          stubs: 3,
+          questions: 1,
+          checked: 3,
+          items: 7,
           state: "closed",
         },
         // A row with no state it can read back is dropped by the decoder.
@@ -67,12 +70,22 @@ describe("cycle citation store", () => {
       projectDir: "/elsewhere",
       landed: 1,
       entries: 2,
-      unbriefed: 3,
+      questions: 1,
+      checked: 3,
+      items: 7,
+      stubs: 3,
       state: "closed",
     });
     expect(store.getAnswer("7a1b2c3e")).toEqual({ status: "pending" });
     expect(store.getAnswer("00ff00ff")).toEqual({ status: "missing" });
     expect(notified).toEqual([["7a1b2c3d", "00ff00ff"]]);
+    // A finished cycle waiting to be moved is an answer like any other.
+    const finished = decodeResolveCyclesOk({
+      action: "resolve_cycles_ok",
+      project_dir: "/repo",
+      found: [{ id: "7a1b2c3e", name: "x", project_dir: "/repo", state: "finished", questions: 1, checked: 3, items: 7 }],
+    });
+    expect(finished!.found[0]).toMatchObject({ state: "finished", questions: 1, checked: 3, items: 7 });
   });
 
   test("a cached miss is not asked again", async () => {

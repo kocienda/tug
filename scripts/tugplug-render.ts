@@ -64,11 +64,11 @@ export const VALUES = ["plugin-dir"] as const;
 const SETTINGS = ["name", "description", "argument-hint", "started-by", "stage", "may", "must-not"] as const;
 const REQUIRED = ["name", "description", "started-by"] as const;
 
-/** Repository guidance about the plugin: shipped as written, loaded by no session. */
-const VERBATIM = new Set(["CLAUDE.md"]);
+/** The repository's instructions about the plugin, for whoever changes it. Neither file ships. */
+export const REPO_GUIDANCE = ["AGENTS.md", "CLAUDE.md"];
 
-/** Directories of the source that are not part of the plugin. */
-const NOT_SHIPPED = new Set(["__tests__", "engines", "node_modules"]);
+/** What the source holds at its root that is not part of the plugin. */
+const NOT_SHIPPED = new Set(["__tests__", "engines", "node_modules", ...REPO_GUIDANCE]);
 
 export interface Engine {
   abilities: Record<string, string[]>;
@@ -335,26 +335,15 @@ export const ENGINES = {
 export type EngineName = keyof typeof ENGINES;
 export const ENGINE_NAMES = Object.keys(ENGINES) as EngineName[];
 
-/**
- * The part of the source each engine's plugin is made from: all of it, less the
- * repository's own guidance for Codex. What is one engine's alone, its prompt
- * files included, is in that engine's directory and not here.
- */
-function sourceFor(source: string, engineName: EngineName): Map<string, PluginFile> {
-  const files = readTree(source, NOT_SHIPPED);
-  if (engineName === "claude") return files;
-  return new Map([...files].filter(([path]) => !VERBATIM.has(path)));
-}
-
 /** The whole produced plugin, by path. Throws a `RenderError` naming every fault. */
 export function renderPlugin(source = SOURCE, engineName: EngineName = "claude"): Map<string, PluginFile> {
   const engineDir = join(source, "engines", engineName);
   const engine = readEngine(engineDir);
   const problems: Problem[] = [];
-  const files = sourceFor(source, engineName);
+  const files = readTree(source, NOT_SHIPPED);
   const entries: CodexSkill[] = [];
   for (const [path, file] of [...files]) {
-    if (!path.endsWith(".md") || VERBATIM.has(path)) continue;
+    if (!path.endsWith(".md")) continue;
     const skill = /^skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1];
     const text = file.bytes.toString("utf8");
     const shown = join(basename(source), path);
@@ -495,12 +484,9 @@ function main(argv: string[]): number {
   if (mode === "--compare" && value && (argv.length === 2 || (dirFlag === "--dir" && dir && argv.length === 4))) {
     const now = dir ? readTree(resolve(dir)) : renderPlugin();
     const found = comparePlugins(pluginAtRevision(value), now);
-    // CLAUDE.md documents the plugin for this repository and no session loads
-    // it, so it may change; it is still named, and never counted.
-    const counted = found.filter((line) => line !== "different: CLAUDE.md");
-    for (const line of found) console.log(counted.includes(line) ? line : `${line} (allowed)`);
-    console.log(`tugplug-render: ${now.size} files compared with ${value}, ${counted.length} differ`);
-    return counted.length === 0 ? 0 : 1;
+    for (const line of found) console.log(line);
+    console.log(`tugplug-render: ${now.size} files compared with ${value}, ${found.length} differ`);
+    return found.length === 0 ? 0 : 1;
   }
   console.error(usage);
   return 2;

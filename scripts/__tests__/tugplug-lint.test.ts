@@ -43,7 +43,9 @@ describe("tugplug-lint", () => {
   });
 
   test("Claude's own directory and the repo guidance may name Claude's things", () => {
-    expect(lint({ "CLAUDE.md": "Claude Code's Bash tool, at ${CLAUDE_PLUGIN_ROOT}, and `just ci`.\n" })).toEqual([]);
+    const guidance = "Claude Code's Bash tool, at ${CLAUDE_PLUGIN_ROOT}, and `just ci`.\n";
+    expect(lint({ "AGENTS.md": guidance, "CLAUDE.md": guidance })).toEqual([]);
+    expect(lint({ "doctrine/AGENTS.md": guidance })).not.toEqual([]);
   });
 
   test("a CLAUDE_ variable, a tool name and the engine's name are each refused", () => {

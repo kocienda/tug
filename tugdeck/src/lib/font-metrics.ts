@@ -29,14 +29,14 @@ function fontShorthand(style: CSSStyleDeclaration): string {
  *
  * Never rejects: a face that fails to load leaves the element on its
  * fallback, which is a legitimate thing to measure and better than a caller
- * that never runs at all.
+ * that never runs at all. A document with no font set at all is the same case.
  */
-export function whenFaceLoaded(el: HTMLElement, text: string): Promise<void> {
-  const shorthand = fontShorthand(window.getComputedStyle(el));
-  return document.fonts
-    .load(shorthand, text)
-    .then(() => undefined)
-    .catch(() => undefined);
+export async function whenFaceLoaded(el: HTMLElement, text: string): Promise<void> {
+  try {
+    await document.fonts.load(fontShorthand(window.getComputedStyle(el)), text);
+  } catch {
+    // The fallback is what there is to measure.
+  }
 }
 
 /**

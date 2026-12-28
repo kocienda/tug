@@ -352,6 +352,8 @@ fn report_of(
         nests: false,
         finished,
         run_id: None,
+        limit_ms: None,
+        level: None,
     }
 }
 
@@ -370,11 +372,18 @@ fn bun_filters_by_name(command: &[String]) -> bool {
     })
 }
 
-/// The test count in bun's answer to a pattern that matched nothing:
+/// The test count in bun's answer to a pattern that matched nothing, which
+/// comes in two shapes. Ordinarily it is
 /// `… matched 0 tests. Searched 732 files (skipping 10998 tests) [2.47s]`.
+/// When any file calls `expect()` outside a test, as a `describe` body can,
+/// bun prints its usual summary instead, with a `15442 filtered out` line.
 fn parse_bun_collected(output: &str) -> Option<u64> {
-    let tail = &output[output.find("(skipping ")? + "(skipping ".len()..];
-    tail[..tail.find(' ')?].parse().ok()
+    if let Some((_, tail)) = output.split_once("(skipping ") {
+        return tail.split(' ').next()?.parse().ok();
+    }
+    output
+        .lines()
+        .find_map(|l| l.trim().strip_suffix(" filtered out")?.parse().ok())
 }
 
 /// How many tests a bun command will run, from bun itself: the command with
@@ -2254,6 +2263,9 @@ mod tests {
     fn bun_says_how_many_tests_it_collected_when_none_matched() {
         let stderr = "bun test v1.3.9 (cf6cdbbb)\n\nerror: regex \"x\" matched 0 tests. Searched 732 files (skipping 10998 tests) [2.47s]\n";
         assert_eq!(parse_bun_collected(stderr), Some(10998));
+        // bun 1.3.9 when a file calls `expect()` outside any test.
+        let summary = "bun test v1.3.9 (cf6cdbbb)\n\n 0 pass\n 15442 filtered out\n 0 fail\n 1479 expect() calls\nRan 0 tests across 1096 files. [5.28s]\n";
+        assert_eq!(parse_bun_collected(summary), Some(15442));
         assert_eq!(parse_bun_collected("Ran 4 tests across 2 files."), None);
     }
 

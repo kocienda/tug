@@ -70,6 +70,7 @@ const ALLOW: readonly string[] = [
   "@/lib/commit-ref-block",
   "@/lib/compaction-request",
   "@/lib/cycle-ref-block",
+  "@/lib/cycle-count-words",
   "@/lib/dev-log-port",
   "@/lib/frame-period",
   "@/lib/frame-refused",

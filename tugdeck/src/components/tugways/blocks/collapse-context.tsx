@@ -132,6 +132,13 @@ export interface ToolBlockCollapseHandle {
   /** Toggle to `next`. Wired to the chrome's disclosure affordance. */
   toggle: (next: boolean) => void;
   /**
+   * The block is open, and was opened while its call ran. The chrome of a
+   * block that shows its call's output keeps the box that output opened in,
+   * so the call's end does not change the block's height. A fold ends it: the
+   * block opened again after its call has ended shows its body whole.
+   */
+  openedRunning: boolean;
+  /**
    * The block's stable tool-call id. The chrome stamps it as
    * `data-tool-use-id` on its root so tests (and the dev panel) can
    * address a specific block across windowed unmount/remount.
@@ -181,22 +188,33 @@ export const ToolBlockHistoryCollapse: React.FC<
   ToolBlockHistoryCollapseProps
 > = ({ toolUseId, defaultCollapsed = true, copyText, children }) => {
   const expansion = React.useContext(ToolBlockExpansionContext);
+  const running = React.useContext(ToolCallMetaContext)?.status === "pending";
   const [collapsed, setCollapsed] = React.useState<boolean>(() =>
     expansion !== null
       ? expansion.resolve(toolUseId, defaultCollapsed)
       : defaultCollapsed,
   );
+  const [openedRunning, setOpenedRunning] = React.useState<boolean>(
+    () => !collapsed && (running || expansion?.isOpenedRunning(toolUseId) === true),
+  );
+  // Written here rather than on the toggle alone, so a block that mounts open
+  // while its call runs is remembered when it is windowed out and back.
+  React.useLayoutEffect(() => {
+    expansion?.setOpenedRunning(toolUseId, openedRunning);
+  }, [expansion, toolUseId, openedRunning]);
   const handle = React.useMemo<ToolBlockCollapseHandle>(
     () => ({
       collapsed,
       toggle: (next: boolean) => {
         expansion?.set(toolUseId, next, defaultCollapsed);
         setCollapsed(next);
+        setOpenedRunning(!next && running);
       },
+      openedRunning,
       toolUseId,
       copyText,
     }),
-    [collapsed, expansion, toolUseId, defaultCollapsed, copyText],
+    [collapsed, openedRunning, running, expansion, toolUseId, defaultCollapsed, copyText],
   );
   return (
     <ToolBlockCollapseContext.Provider value={handle}>

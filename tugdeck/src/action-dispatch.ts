@@ -1523,7 +1523,7 @@ function wireActionDispatch(
 
   // show-card: Show a card by componentId. The Swift app menu sends
   // show-card for "settings" / "about" (app-level singletons), for
-  // "spike-home" (the Spikes index, a debug-build Maker item), and for
+  // "mockup-home" (the Mockups index, from the Maker or File menu), and for
   // "dev" (New Session Card, ⌘N). Singleton components reuse an existing
   // card of that type (raising it to z-top) instead of spawning a
   // duplicate; every other component — notably "dev" — adds a fresh
@@ -1531,13 +1531,13 @@ function wireActionDispatch(
   // invocation additionally carries the app's build identity (version,
   // build, commit, branch, profile, copyright), parked in appInfoStore
   // for the About card to read. A fresh card is placed from
-  // `originCardId` when the payload names one — the Spikes index sends its
-  // own id, so a spike opens beside the index rather than at the deck's
+  // `originCardId` when the payload names one — the Mockups index sends its
+  // own id, so a mockup opens beside the index rather than at the deck's
   // choice.
   //
-  // The Spikes index is a singleton for the same reason the others are: a
+  // The Mockups index is a singleton for the same reason the others are: a
   // second index onto the same list is never the thing anyone wanted.
-  const SINGLETON_CARDS = new Set(["about", "settings", "keyboard", "spike-home"]);
+  const SINGLETON_CARDS = new Set(["about", "settings", "keyboard", "mockup-home"]);
   registerAction("show-card", (payload) => {
     const component = payload.component;
     if (typeof component !== "string") {

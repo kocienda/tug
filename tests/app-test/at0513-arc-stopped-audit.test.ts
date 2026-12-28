@@ -32,6 +32,10 @@
  * @covers tugdeck/src/components/arcs/arc-lifecycle-line.css
  * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
  * @covers tugdeck/src/components/arcs/arc-phase-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-stop-mark.tsx
+ * @covers tugdeck/src/lib/arc-stop-reading.ts
+ * @covers tugdeck/src/components/tugways/tug-state-mark.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-mark.css
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugrust/crates/tugarc-core/src/log.rs
  */
@@ -148,6 +152,9 @@ interface RowReading {
   registerWord: string | null;
   registerLine: string;
   text: string;
+  /** The kind of stop the row marks, and what stands after its word. */
+  stop: string | null;
+  why: string;
 }
 
 /** The row, read whole from one beat: strip, note, register — in the Arcs card's body. */
@@ -165,6 +172,8 @@ const readRow = (app: App): Promise<RowReading> =>
            .map((el) => el.getAttribute("data-phase")),
          litCell: lit?.getAttribute("data-phase") ?? null,
          note: (row.querySelector('[data-slot="arc-lifecycle-note"]')?.textContent ?? "").trim(),
+         stop: row.querySelector('.tug-state-mark')?.getAttribute("data-stop") ?? null,
+         why: (row.querySelector(".tug-state-mark-description")?.textContent ?? "").trim(),
          phaseMarks: row.querySelectorAll('[data-slot="arc-phase-mark"]').length,
          markOverrides: row.querySelectorAll(".arc-lifecycle-mark-slot").length,
          registers: row.querySelectorAll('[data-slot="arc-join-register"]').length,
@@ -177,7 +186,7 @@ const readRow = (app: App): Promise<RowReading> =>
 
 describe.skipIf(!SHOULD_RUN)("AT0513: a stopped audit on the Arcs card", () => {
   test(
-    "the row reads `stopped · audit did not mark` with the word `unaudited`, no kind span, and no Ready to join",
+    "the row reads `Audit did not mark` with the word `unaudited`, no kind span, and no Ready to join",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -214,9 +223,11 @@ describe.skipIf(!SHOULD_RUN)("AT0513: a stopped audit on the Arcs card", () => {
         expect(row.phase).toBe("audit");
         expect(row.stopped).toBe("true");
         expect(row.litCell).toBe("audit");
-        // `Stopped` capitalised, then the reason word off the record
-        // unchanged — the log's own vocabulary, explained on hover ([B05]).
-        expect(row.note).toBe("Stopped · audit did not mark");
+        // The reason word off the record, capitalised, with where and why
+        // beside it: a fault, so its glyph is the one that says so.
+        expect(row.note).toBe("Audit did not mark");
+        expect(row.stop).toBe("failed");
+        expect(row.why).toStartWith("in audit");
         expect(row.text).not.toContain("check");
 
         // ── The kind is the cell set, and no word repeats it ──────────────

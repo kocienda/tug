@@ -3,13 +3,13 @@
  *
  * The Component Gallery accumulated three different kinds of thing wearing one
  * prefix: exemplary demos of established `Tug*` components (what the gallery is
- * for), app-test fixtures, and design spikes. This test is what stops that from
- * happening again — a fixture added to the gallery, or a spike registered under
+ * for), app-test fixtures, and mockups. This test is what stops that from
+ * happening again — a fixture added to the gallery, or a mockup registered under
  * the wrong family, fails here rather than being noticed by a reviewer some
  * months later.
  *
- * The prefix IS the taxonomy: `gallery-*` is an exemplary demo, `spike-*` is a
- * design spike, `fixture-*` is a card whose only consumer is the test harness.
+ * The prefix IS the taxonomy: `gallery-*` is an exemplary demo, `mockup-*` is a
+ * mockup, `fixture-*` is a card whose only consumer is the test harness.
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -20,14 +20,14 @@ import {
   type CardRegistration,
 } from "@/card-registry";
 import { registerGalleryCards } from "@/components/tugways/cards/gallery-registrations";
-import { registerSpikeCards, SPIKES } from "@/spikes/spike-registry";
+import { registerMockupCards, MOCKUPS } from "@/mockups/mockup-registry";
 import { registerFixtureCards } from "@/fixtures/fixture-registrations";
 
 // bun shares module state across test files, so register from scratch.
 beforeAll(() => {
   _resetForTest();
   registerGalleryCards();
-  registerSpikeCards();
+  registerMockupCards();
   registerFixtureCards();
 });
 
@@ -89,31 +89,31 @@ describe("card taxonomy", () => {
     expect(survivors).toEqual([]);
   });
 
-  test("every spike registers under the spike family", () => {
-    // The index card is always registered, so this holds with no spikes too.
-    const spikes = allRegistrations().filter((reg) =>
-      reg.componentId.startsWith("spike-"),
+  test("every mockup registers under the mockup family", () => {
+    // The index card is always registered, so this holds with no mockups too.
+    const mockups = allRegistrations().filter((reg) =>
+      reg.componentId.startsWith("mockup-"),
     );
-    expect(spikes.length).toBeGreaterThan(0);
-    for (const reg of spikes) {
-      expect(reg.family).toBe("spike");
-      expect(reg.acceptsFamilies).toEqual(["spike"]);
+    expect(mockups.length).toBeGreaterThan(0);
+    for (const reg of mockups) {
+      expect(reg.family).toBe("mockup");
+      expect(reg.acceptsFamilies).toEqual(["mockup"]);
     }
   });
 
-  test("the spikes index card is registered and mountable", () => {
+  test("the mockups index card is registered and mountable", () => {
     const home = allRegistrations().find(
-      (reg) => reg.componentId === "spike-home",
+      (reg) => reg.componentId === "mockup-home",
     );
     expect(home).toBeDefined();
     expect(home?.contentFactory).toBeTypeOf("function");
-    expect(home?.defaultMeta.title).toBe("Spikes");
+    expect(home?.defaultMeta.title).toBe("Mockups");
   });
 
-  test("the spikes index lists its spikes alphabetized by title", () => {
-    // Hunting down an unsorted list for the spike you want is the thing this
+  test("the mockups index lists its mockups alphabetized by title", () => {
+    // Hunting down an unsorted list for the mockup you want is the thing this
     // pins against; the registry sorts, so array position is never the order.
-    const titles = SPIKES.map((def) => def.title);
+    const titles = MOCKUPS.map((def) => def.title);
     expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
   });
 });

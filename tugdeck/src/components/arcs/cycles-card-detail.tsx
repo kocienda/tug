@@ -8,6 +8,9 @@
  * and the steps are the ones every cycle surface draws, so they do and look
  * what they do and look elsewhere.
  *
+ * A spike or a checklist holds the body every surface opens it to
+ * (`SpikeBody`, `ChecklistBody`) under its verbs, and its rows after it.
+ *
  * A sketch holds its full text, with a button that copies it, under its own
  * named rows; then what the sidebar's reading of it holds, from the same parts
  * (`cycle-sketch`): a waiting proposal and its answers, its earlier versions,
@@ -36,7 +39,7 @@
 
 import "./cycles-card-detail.css";
 
-import React, { useEffect, useRef } from "react";
+import React, { useContext, useEffect, useRef } from "react";
 
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import {
@@ -50,11 +53,13 @@ import {
 } from "@/components/arcs/cycles-card-rows";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
-import { CycleArcVerbs } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
+import { CYCLE_WORK_GONE, CycleArcVerbs, spikePlaceOf } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CycleKeeperBlocks, CycleSessionChip, CycleSourceLine } from "@/components/tugways/cycle-surface/cycle-parts";
+import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine } from "@/components/tugways/cycle-surface/cycle-parts";
 import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
 import { CYCLE_SKETCH_DROPPED, CycleSketchDrop, CycleSketchVersions, CycleSketchWant } from "@/components/tugways/cycle-surface/cycle-sketch";
+import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
 import { useCycleEntrySteps } from "@/components/tugways/cycle-surface/use-cycle-entry-steps";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
@@ -62,6 +67,7 @@ import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugSeal } from "@/components/tugways/tug-seal";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { dataAttributesForPayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -164,6 +170,8 @@ function EntryBody({
   const { steps, record, awaiting } = useCycleEntrySteps(entry, read, true);
   const refusal = useCycleDropRefusal(read.id, cycleDropName(entry));
   const none = cycleEntryNoSteps(entry, steps.length, record);
+  // A closed cycle's record has no Drop, and nothing on it acts.
+  const acts = useContext(CycleHostPartsContext).onDrop !== undefined;
   const waited = useRef(awaiting);
   useEffect(() => {
     if (waited.current && !awaiting) onSettled();
@@ -173,13 +181,26 @@ function EntryBody({
     <div className="cycles-card-mark" data-slot="cycles-card-mark" data-state={entry.state}>
       <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
         {cycleEntryStanding(entry)}
-        {entry.promise?.takenBy !== undefined ? <CycleSessionChip session={entry.promise.takenBy} /> : null}
+        {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
       </div>
       <CycleArcVerbs entry={entry} read={read} />
       {refusal !== null ? (
         <div className="cycles-card-mark-refused" data-slot="cycles-card-mark-refused" role="status">
           {refusal}
         </div>
+      ) : null}
+      {entry.spike !== undefined ? (
+        <SpikeBody
+          spike={entry.spike}
+          projectDir={read.projectDir}
+          place={spikePlaceOf(entry, read)}
+          titled={entry.title}
+          acts={acts}
+        />
+      ) : entry.checklist !== undefined ? (
+        <ChecklistBody list={entry.checklist} projectDir={read.projectDir} titled={entry.title} acts={acts} />
+      ) : entry.kind !== undefined ? (
+        <div className="cycles-card-mark-standing">{CYCLE_WORK_GONE}</div>
       ) : null}
       <MarkRows rows={cycleEntryRows(read, entry)} read={read} onMark={onMark} />
       {steps.length > 0 ? (
@@ -215,24 +236,33 @@ function RowContent({
           id={read.id}
           name={read.name}
           projectDir={read.projectDir}
-          atom={{ emblem: read.emblem, tint: read.tint, landed: read.landed, total: read.total, unbriefed: read.unbriefed }}
+          atom={{
+            emblem: read.emblem,
+            tint: read.tint,
+            landed: read.landed,
+            total: read.total,
+            stubs: read.stubs,
+            countText: read.landedText,
+          }}
         />
       );
     case "Arc":
       return (
         <span className="cycles-card-mark-atoms">
           {row.arc !== undefined ? (
-            <TugArcAtom
-              className={ANNOTATION_CLASS}
-              name={row.arc}
-              data-tug-annotation="arc"
-              {...dataAttributesForPayload({
-                kind: "arc",
-                name: row.arc,
-                root: row.root,
-                ...(row.commit !== undefined ? { joinSha: row.commit } : {}),
-              })}
-            />
+            <TugTooltip content={row.arc} truncated=".tug-session-identity-arc-name">
+              <TugArcAtom
+                className={ANNOTATION_CLASS}
+                name={row.arc}
+                data-tug-annotation="arc"
+                {...dataAttributesForPayload({
+                  kind: "arc",
+                  name: row.arc,
+                  root: row.root,
+                  ...(row.commit !== undefined ? { joinSha: row.commit } : {}),
+                })}
+              />
+            </TugTooltip>
           ) : null}
           {row.session !== undefined ? <CycleSessionChip session={row.session} /> : null}
           {row.commit !== undefined ? <CommitAtom root={row.root} sha={row.commit} /> : null}

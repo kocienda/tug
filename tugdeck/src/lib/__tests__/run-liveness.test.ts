@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatElapsed, quietQuestion, runLivenessText } from "../run-liveness";
+import { formatElapsed, quietQuestion, quietWords, runLivenessText } from "../run-liveness";
 
 describe("formatElapsed", () => {
   test("seconds, then minutes and seconds, then hours and minutes", () => {
@@ -30,6 +30,20 @@ describe("runLivenessText", () => {
       elapsed: "3s",
       lastOutput: "no output yet",
     });
+  });
+});
+
+describe("quietWords", () => {
+  const asked = { quietMs: 120_000, askedAtMs: 0 };
+
+  test("the row asks, then says how the silence ended", () => {
+    expect(quietWords(asked)).toBe(quietQuestion(120_000));
+    expect(quietWords({ ...asked, over: { by: "output", silentMs: 185_000 } })).toBe(
+      "Output resumed after 3 minutes.",
+    );
+    expect(quietWords({ ...asked, over: { by: "end", silentMs: 185_000 } })).toBe(
+      "The command ended without printing again.",
+    );
   });
 });
 

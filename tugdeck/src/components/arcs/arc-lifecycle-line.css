@@ -84,13 +84,7 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.arc-lifecycle-line[data-stopped="true"] .arc-lifecycle-note {
-  color: var(--tug7-element-tone-icon-normal-danger-rest);
-}
-
-/* An ask is a question waiting on the user, not a fault: `Asked` in the
-   attention tone, never the stop's danger. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-lifecycle-line[data-asked="true"] .arc-lifecycle-note {
-  color: var(--tug7-element-tone-icon-normal-caution-rest);
+/* A stop is a state mark, whose word is its own ink and never elides. */
+.arc-lifecycle-reading[data-stop] .arc-lifecycle-note {
+  color: inherit;
 }

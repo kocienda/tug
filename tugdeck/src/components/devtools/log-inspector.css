@@ -1,5 +1,6 @@
 /* @tug-pairings:
    - --tugx-devlog-fg                 | --tugx-devlog-row-bg          (row body text)
+   - --tugx-devlog-fg                 | --tugx-devlog-row-selected-bg (selected row body text)
    - --tugx-devlog-source-fg          | --tugx-devlog-row-bg          (source tag)
    - --tugx-devlog-time-fg            | --tugx-devlog-row-bg          (timestamp)
    - --tugx-devlog-data-fg            | --tugx-devlog-data-bg         (expanded data block)
@@ -28,6 +29,8 @@ body {
   /* Row chrome */
   --tugx-devlog-row-bg:           transparent;
   --tugx-devlog-row-hover-bg:     var(--tug7-surface-global-primary-normal-raised-rest);
+  --tugx-devlog-row-selected-bg:       var(--tug7-surface-selection-primary-normal-quiet-rest);
+  --tugx-devlog-row-selected-hover-bg: var(--tug7-surface-selection-primary-normal-quiet-hover);
   --tugx-devlog-fg:               var(--tug7-element-global-text-normal-default-rest);
 
   /* Subordinate text */
@@ -179,6 +182,19 @@ body {
 .devlog-row:hover {
   /* @tug-renders-on: --tugx-devlog-row-hover-bg */
   background-color: var(--tugx-devlog-row-hover-bg);
+  color: var(--tugx-devlog-fg);
+}
+
+/* A selected row: one the copy buttons act on. */
+.devlog-row[data-selected="true"] {
+  /* @tug-renders-on: --tugx-devlog-row-selected-bg */
+  background-color: var(--tugx-devlog-row-selected-bg);
+  color: var(--tugx-devlog-fg);
+}
+
+.devlog-row[data-selected="true"]:hover {
+  /* @tug-renders-on: --tugx-devlog-row-selected-hover-bg */
+  background-color: var(--tugx-devlog-row-selected-hover-bg);
   color: var(--tugx-devlog-fg);
 }
 

@@ -95,7 +95,7 @@ export { editorLineHeightFor, setAtomFont } from "@/lib/atom-font";
  */
 export const ATOM_RECESS = {
   hairlineOpacity: 0.32,
-  // A thin soft shade hugging the top edge — the SVG analogue of the spike's
+  // A thin soft shade hugging the top edge — the SVG analogue of the mockup's
   // `inset 0 1px 2px`, not a half-height band. Low peak opacity, fading out
   // within the top ~12% of the box.
   shadeOpacity: 0.14,

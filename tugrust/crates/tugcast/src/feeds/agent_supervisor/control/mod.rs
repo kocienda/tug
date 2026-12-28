@@ -10,6 +10,7 @@ mod rows;
 mod session;
 mod share;
 mod telemetry;
+mod work;
 
 #[cfg(test)]
 pub(super) use arc::{BindArcPayload, parse_bind_arc_payload};

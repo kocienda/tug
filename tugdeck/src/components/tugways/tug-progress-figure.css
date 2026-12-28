@@ -1,0 +1,327 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational
+  --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational
+} */
+
+/**
+ * tug-progress-figure.css — one figure for every kind of progress.
+ *
+ * Every line is one line that never wraps, the track is one height for every
+ * shape, and the last line holds its place when it is empty, so no state is
+ * taller than another. Colour is `data-state` on the figure and `data-status`
+ * on a cell or a stage.
+ *
+ * @tug-pairings
+ * | Element                                        | Surface                                          | Role          | Context |
+ * |------------------------------------------------|--------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-figure-label, .tug-progress-figure-count (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-figure-time, .tug-progress-figure-description, .tug-progress-figure-level-name, .tug-progress-figure-level-description (color) |
+ * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-figure-failed (color) |
+ */
+
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-progress-figure-label-width (inherits) — the line layout's name column, set once on a list so every row's track starts together
+ * @knob --tugx-progress-figure-count-width (inherits) — the line layout's count column, set once on a list so every row's track ends together
+ */
+
+body {
+  /* A pass is the pale success tone and a fail the filled danger one, so the
+     two hues stand at two lightnesses where they touch [D220]. */
+  --tugx-progress-figure-pass-fill:    var(--tug7-element-global-text-normal-success-rest);
+  --tugx-progress-figure-fail-fill:    var(--tug7-surface-control-primary-filled-danger-rest);
+  --tugx-progress-figure-caution-fill: var(--tug7-surface-control-primary-filled-caution-rest);
+  --tugx-progress-figure-running-fill: var(--tug7-surface-control-primary-filled-action-rest);
+  --tugx-progress-figure-empty-fill:   var(--tug7-surface-slider-primary-normal-track-rest);
+  --tugx-progress-figure-hatch:        var(--tug7-element-global-border-normal-muted-rest);
+  --tugx-progress-figure-ground:       var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.tug-progress-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+/* ---- The words ----------------------------------------------------------- */
+
+.tug-progress-figure-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tug-progress-figure-head > [data-slot="tug-progress-indicator"] {
+  flex: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-label {
+  flex: 0 1 auto;
+  min-width: 4ch;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Words in the text face; the digits hold their columns as they climb. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-failed {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-danger-rest);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* Where the row is narrow the time gives way whole before the words do. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-time {
+  flex: 0 10000 auto;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Always drawn, so the figure that ends is as tall as the one that ran. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-description {
+  block-size: 1.4em;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+}
+
+.tug-progress-figure-description-run {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line longer than its room gives up its middle: a test's name is told from
+   its neighbours by its end. The run holds the whole text and the cut one, and
+   `data-truncated` picks (`internal/middle-truncation.ts`). */
+.tug-progress-figure-description-cut {
+  display: none;
+}
+
+.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-cut {
+  display: inline;
+}
+
+/* Out of sight, still read aloud and still in a copy. */
+.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-full {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- The track: one height for every shape ------------------------------- */
+
+.tug-progress-figure-track {
+  position: relative;
+  display: flex;
+  inline-size: 100%;
+  min-width: 0;
+  height: 8px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.tug-progress-figure-track[data-kind="amount"],
+.tug-progress-figure-track[data-kind="wait"],
+.tug-progress-figure-stage,
+.tug-progress-figure-cell {
+  background-color: var(--tugx-progress-figure-empty-fill);
+}
+
+.tug-progress-figure-track[data-kind="items"]:not([data-band]),
+.tug-progress-figure-track[data-kind="stages"] {
+  /* The gaps take at most a quarter of the track, so however many marks a
+     short one holds there is always a mark to see. */
+  gap: min(2px, calc(25% / var(--tugx-progress-figure-marks, 1)));
+}
+
+.tug-progress-figure-cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tug-progress-figure-track:not([data-band]) > .tug-progress-figure-cell {
+  border-radius: var(--tug-radius-2xs);
+}
+
+.tug-progress-figure-stage {
+  flex: 1 1 0;
+  min-width: 6px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.tug-progress-figure-fill {
+  display: block;
+  flex: none;
+  height: 100%;
+  background-color: var(--tugx-progress-figure-running-fill);
+}
+
+/* The stage in hand shows, however little of it is done. */
+.tug-progress-figure-stage[data-status="running"] > .tug-progress-figure-fill {
+  min-width: 3px;
+}
+
+/* A wait's tries, cut into the bar in the ground's own colour. */
+.tug-progress-figure-try {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background-color: var(--tugx-progress-figure-ground);
+}
+
+/* ---- What a cell or a stage came to -------------------------------------- */
+
+.tug-progress-figure-cell[data-status="running"] {
+  background-color: var(--tugx-progress-figure-running-fill);
+}
+
+.tug-progress-figure-cell[data-status="pass"],
+.tug-progress-figure-stage[data-status="pass"] > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-pass-fill);
+}
+
+.tug-progress-figure-cell[data-status="fail"],
+.tug-progress-figure-stage[data-status="fail"] > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-fail-fill);
+}
+
+.tug-progress-figure-cell[data-status="stalled"],
+.tug-progress-figure-stage[data-status="stalled"] > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-caution-fill);
+}
+
+/* One red in a thousand is still a mark. */
+.tug-progress-figure-track[data-band] > .tug-progress-figure-cell:is([data-status="fail"], [data-status="stalled"]) {
+  min-width: 3px;
+}
+
+.tug-progress-figure-cell[data-status="skipped"],
+.tug-progress-figure-stage[data-status="skipped"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 2px,
+    var(--tugx-progress-figure-hatch) 2px 3px
+  );
+}
+
+/* Never heard from: an outline, so it reads apart from one still waiting. */
+.tug-progress-figure-cell[data-status="unreported"],
+.tug-progress-figure-stage[data-status="unreported"] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tugx-progress-figure-caution-fill);
+}
+
+/* ---- Work in hand breathes ------------------------------------------------ */
+
+/* Every mark that stands for work in hand pulses for as long as its run does,
+   and none does once the run has ended. The rise and fall is the pulsing dot's
+   and the arc track's. An `open` track moves by its own stripes. */
+/* @tug-motion-hold ./tug-progress-figure.tsx */
+@media (prefers-reduced-motion: no-preference) {
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-cell[data-status="running"],
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-stage[data-status="running"] > .tug-progress-figure-fill,
+  .tug-progress-figure[data-state="running"] .tug-progress-figure-track > .tug-progress-figure-fill {
+    animation: tug-progress-figure-breath calc(2000ms * var(--tug-timing, 1))
+      ease-in-out var(--tug-loop-iterations, infinite);
+  }
+}
+
+@keyframes tug-progress-figure-breath {
+  0% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
+/* ---- How the whole run ended --------------------------------------------- */
+
+.tug-progress-figure[data-state="passed"] .tug-progress-figure-track > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-pass-fill);
+}
+
+.tug-progress-figure[data-state="failed"] .tug-progress-figure-track > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-fail-fill);
+}
+
+/* A run that was stopped keeps how far it came, and nothing is in hand. */
+.tug-progress-figure[data-state="stopped"] .tug-progress-figure-track > .tug-progress-figure-fill,
+.tug-progress-figure[data-state="stopped"] .tug-progress-figure-cell[data-status="running"],
+.tug-progress-figure[data-state="stopped"] .tug-progress-figure-stage:is([data-status="pending"], [data-status="running"], [data-status="unreported"]) > .tug-progress-figure-fill {
+  background-color: var(--tugx-progress-figure-caution-fill);
+}
+
+/* ---- Levels -------------------------------------------------------------- */
+
+.tug-progress-figure-levels {
+  display: grid;
+  grid-template-columns: fit-content(12ch) minmax(0, 1fr) minmax(0, 12ch);
+  align-items: center;
+  gap: 5px 10px;
+  font-size: var(--tug-font-size-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-figure-level-name,
+.tug-progress-figure-level-description {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- One line ------------------------------------------------------------ */
+
+.tug-progress-figure[data-layout="line"] {
+  font-size: var(--tug-font-size-xs);
+}
+
+.tug-progress-figure[data-layout="line"] .tug-progress-figure-head {
+  display: grid;
+  grid-template-columns:
+    10px
+    minmax(0, var(--tugx-progress-figure-label-width, 12ch))
+    minmax(40px, 1fr)
+    minmax(0, var(--tugx-progress-figure-count-width, max-content));
+  min-block-size: 22px;
+}

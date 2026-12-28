@@ -48,7 +48,7 @@ The user's words: "We clearly need a better download interface for the transcrip
 
 **[B06] `report wait` gains `--watch <path> [--expect <size>]` for a download that prints no progress.** It samples the size of a file or directory, such as the Hugging Face cache, and reports bytes, rate and, with `--expect`, a bar and time left. It is the fallback rung, not the primary interface.
 
-**[B07] The prompt says so.** `tugplug/tool-calls.md` gains a short passage: a background command that downloads is its own progress surface, so the model starts it without silencing its output (a redirect to a log is fine; `-q` or `HF_HUB_DISABLE_PROGRESS_BARS` is not), and it does not set up a health-check wait to stand in for progress. A wait for readiness after the download is still fine. The passage ships in the plugin, so it holds on every project ([the standalone contract](../tugplug/CLAUDE.md#the-standalone-contract)).
+**[B07] The prompt says so.** `tugplug/tool-calls.md` gains a short passage: a background command that downloads is its own progress surface, so the model starts it without silencing its output (a redirect to a log is fine; `-q` or `HF_HUB_DISABLE_PROGRESS_BARS` is not), and it does not set up a health-check wait to stand in for progress. A wait for readiness after the download is still fine. The passage ships in the plugin, so it holds on every project ([the standalone contract](../tugplug/AGENTS.md#the-standalone-contract)).
 
 ---
 

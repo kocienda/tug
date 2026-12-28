@@ -683,7 +683,7 @@ describe("SessionMetadataStore catalog union (resumed card, stale system frame)"
     // Stored frame replayed at bind: the catalog as it was last run.
     feedStore.emit(FEED_ID, {
       type: "system_metadata",
-      slash_commands: ["init", "spike-card", "tugplug:brief"],
+      slash_commands: ["init", "mockup-card", "tugplug:brief"],
     });
     // Live handshake from this spawn: a skill added since, plus the metadata
     // the system emitter never carries.
@@ -692,7 +692,7 @@ describe("SessionMetadataStore catalog union (resumed card, stale system frame)"
       models: [],
       commands: [
         { name: "init" },
-        { name: "spike-card", argumentHint: "[what you want to explore]" },
+        { name: "mockup-card", argumentHint: "[what you want to explore]" },
         { name: "write-release-notes", description: "Draft the notes" },
       ],
     });
@@ -700,13 +700,13 @@ describe("SessionMetadataStore catalog union (resumed card, stale system frame)"
     const names = store.getSnapshot().slashCommands.map((c) => c.name);
     expect(names).toEqual([
       "init",
-      "spike-card",
+      "mockup-card",
       "tugplug:brief",
       "write-release-notes",
     ]);
     // The stored entry is still backfilled from the handshake by name.
     expect(
-      store.getSnapshot().slashCommands.find((c) => c.name === "spike-card")
+      store.getSnapshot().slashCommands.find((c) => c.name === "mockup-card")
         ?.argumentHint,
     ).toBe("[what you want to explore]");
 

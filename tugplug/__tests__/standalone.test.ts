@@ -2,7 +2,7 @@
  * standalone.test.ts — the plugin works from a bundle alone.
  *
  * A user's machine has Tug.app and nothing of ours: no source checkout, no
- * tuglaws/, no CLAUDE.md, no .tugtool/, no ~/.claude, no jq, no ~/.local/bin
+ * tuglaws/, no AGENTS.md or CLAUDE.md, no .tugtool/, no ~/.claude, no jq, no ~/.local/bin
  * symlinks. This drives the real hook script and the real `tugtool arc` verbs
  * under exactly those conditions — a bundle-shaped directory holding the built
  * tugtool and this plugin, a scratch git project, an empty PATH, and a fresh
@@ -122,7 +122,7 @@ afterAll(() => {
 
 describe("the lab is what a user's machine is", () => {
   test("the project carries none of this repository's files", () => {
-    for (const ours of ["tuglaws", "CLAUDE.md", ".tugtool", ".claude", "justfile"]) {
+    for (const ours of ["tuglaws", "AGENTS.md", "CLAUDE.md", ".tugtool", ".claude", "justfile"]) {
       expect(existsSync(join(project, ours))).toBe(false);
     }
     expect(existsSync(join(home, ".claude"))).toBe(false);
@@ -587,6 +587,23 @@ describe("the cycle verbs the brief skill and the door call, from the bundle alo
     const looked = data(["cycle", "show", cycle.id], writer);
     expect([looked.emblem, looked.tint]).toEqual(["crane", 5]);
     expect(tugtool(["cycle", "emblem", cycle.id, "nonesuch"], writer).code, "an id not among the hundred is refused").not.toBe(0);
+  });
+
+  test("the brief skill: a gate that is a question holds its brief until it is answered", () => {
+    const { id } = data(["cycle", "find", "--brief", "briefs/smoke-brief.md"], writer);
+    const third = data(["cycle", "add-entry", id, "--brief", "briefs/third-brief.md", "--from", "A"], writer).n;
+    const spike = data(
+      ["spike", "record", "Is the list fast enough?", "--cycle", id, "--from", "A", "--code", "list-bench", "--option", "Yes"],
+      writer,
+    );
+    type Shown = { entries: { n: number; state: string }[] };
+    const states = () => new Map((data(["cycle", "show", id], writer) as Shown).entries.map((e) => [e.n, e.state]));
+    const asked = Math.max(...states().keys());
+    data(["cycle", "wait", id, String(third), String(asked)], writer);
+    expect(states().get(third)).toBe("waiting");
+    data(["spike", "choose", spike.id, "1"], writer);
+    expect(states().get(asked)).toBe("done");
+    expect(states().get(third)).toBe("ready");
   });
 
   test("the door: a handed-in brief's entry found and attached, and a cycle of one", () => {

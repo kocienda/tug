@@ -1,0 +1,103 @@
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context                                   |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content | .mk-fold-caption-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .mk-fold-caption-note (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | content | .mk-fold-line-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | informational | .mk-fold-line-status (color) |
+ * | --tug7-element-global-border-normal-muted-rest (element-global-border-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | decorative | .mk-fold-host (border) |
+ */
+
+/* mockup-cycle-map-fold.css — the frames the widths are compared in, and the
+   arc lines under each map. The tiles, seals, ports and wires are
+   `cycle-map.css`'s own. */
+
+.mk-fold-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.mk-fold-frame {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.mk-fold-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-fold-caption-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-fold-caption-note {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The host: the sidebar's content ground, at the frame's width exactly, so
+   the map inside measures the width the caption names. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-fold-host {
+  box-sizing: content-box;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The 44 px tile as it was: 5 px inside either edge, 2 px to the mark, and
+   the port's pill at its own width, wider than a 36 px seat. */
+.mk-fold-host[data-before] .cycle-map[data-size="compact"] {
+  --tugx-cycle-map-tile-pad-start: 5px;
+  --tugx-cycle-map-tile-pad-end: 5px;
+  --tugx-cycle-map-tile-gap: 2px;
+  --tugx-cycle-map-port-pad-start: 6px;
+  --tugx-cycle-map-port-pad-end: 8px;
+  --tugx-cycle-map-port-gap: 3px;
+}
+
+/* Arc lines as the card and the shade's Arc tab lead them: the tile, the
+   arc's title, and how it stands. */
+.mk-fold-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.mk-fold-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  font-size: var(--tug-font-size-sm);
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-fold-line-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-fold-line-status {
+  flex: none;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}

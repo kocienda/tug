@@ -34,6 +34,7 @@ const idle = {
   interruptInFlight: false,
   stopStalled: false,
   compacting: false,
+  compactingSince: null,
   streamStalled: false,
   apiRetry: null,
   jobs: [],

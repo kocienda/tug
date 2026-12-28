@@ -313,7 +313,7 @@ describe.skipIf(!SHOULD_RUN)("AT0523: Stop on the Arcs card's row", () => {
         // that the row acts as a card rather than merely describing one.
         await app.body("A").waitForCondition<boolean>(
           `Array.from(document.querySelectorAll(${JSON.stringify(SHELL_ROWS)}))
-             .some((el) => (el.textContent || "").indexOf("you stopped it") !== -1)`,
+             .some((el) => (el.textContent || "").indexOf("You stopped it") !== -1)`,
           { timeoutMs: 30_000 },
         );
         note("at0523 card with the stop receipt", (await app.screenshot()).path);

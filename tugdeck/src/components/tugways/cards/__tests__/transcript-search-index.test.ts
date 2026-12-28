@@ -249,7 +249,7 @@ describe("buildTranscriptSearchRows — DOM-free projections", () => {
     expect(rows[0]).toEqual(["Bash", "git diff"]);
   });
 
-  test("a commit receipt projects its composed name (the command row is replaced)", () => {
+  test("a commit receipt projects its composed name and the command it keeps", () => {
     const rows = buildRows(
       [
         assistantRow([
@@ -261,7 +261,7 @@ describe("buildTranscriptSearchRows — DOM-free projections", () => {
       ],
       expandedTu1(),
     );
-    expect(rows[0]).toEqual(["Git Commit"]);
+    expect(rows[0]).toEqual(["Git Commit", 'git commit -m "msg"']);
   });
 
   test("an expanded Read call projects its file content as an editor segment", () => {

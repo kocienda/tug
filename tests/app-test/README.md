@@ -86,6 +86,32 @@ When the declarations name more than twenty tests, `just app-test-changed` runs 
 
 A few paths `@covers` cannot scope, because they run before any test's first assertion: `tests/app-test/_harness/`, `tugapp/Sources/TestHarness/`, `tugdeck/src/main.tsx`, `tugdeck/index.html`. The selector prints a **CORE TIER ADVISED** advisory when it sees one changed, and the answer is `just app-test` — the ~20-file core tier, which is what "did I break everything?" actually asks. The list is deliberately tiny: ordinary components, however widely used, are covered by name and do not trip it.
 
+A plan step's hand-named checkpoint list misses tests that `@covers` would have found. Take the union with `just app-test-select` whenever a step touches a file with wide reach (`cards-card.css`, `session-card.tsx`, a shared primitive, a theme token file). Among the candidates the cap cuts, read for tests that *enumerate* something the change adds to (a focus-order census, a stop count, a Tab-count loop). Those are the assertions a new always-live control breaks: `at0312` and `at0339` both landed red on `main` that way.
+
+Do **not** run `just app-test-all` on your own initiative. Run the full corpus only when:
+
+- the user explicitly asks for it, or
+- you changed something that runs before any test's first assertion (`tests/app-test/_harness/`, `tugapp/Sources/TestHarness/`, `tugdeck/src/main.tsx`, `tugdeck/index.html`) — no `@covers` line can scope those, so `app-test-changed` prints a **CORE TIER ADVISED** advisory. The answer to that advisory is the ~20-file core tier (`just app-test`), not the full corpus. Run it and move on; it is not a question for the user.
+
+### One run per step, and know its cost
+
+The general rule rides the implement skill (`tugplug/skills/arc-implement/SKILL.md`): a checkpoint is a verdict, not a probe, so the slow layer runs once, after the step's last edit, and never as the loop you iterate in. What is true of this checkout alone:
+
+- **Costs.** `just app-test-build` is a full `build-app` (~2 min). A per-gesture settle file (`at0696`–`at0706`) is one resume-and-settle, tens of seconds; a 20-file derived selection is 4–6 min. `tugtool apptest history <file>` carries the last recorded time, so say the number before you launch.
+- **The gate.** App-test invocations serialize machine-wide behind `tugtool host gate --name apptest`. Two arcs implementing at once each wait on the other's run, and the "batch contention" that sends a session back to re-run files alone is usually the neighbour's `build-app` and cargo build. A waiting invocation prints who holds the gate; read that line before deciding anything is flaky.
+- **Known reds leave the batch.** If the history shows a file red at the base and the step does not claim to fix it, run the rest and name it in the report. Carrying a known-red file into a 20-file batch spends its whole wall time on a verdict you already have.
+- **Core tier once per arc.** The CORE TIER ADVISED advisory fires on any touch under `_harness/`. Answer it on the first step that changes a harness file's existing behaviour; a step that only adds a matcher nobody imports yet does not re-run it.
+- **A file past its budget is stopped by the recipe.** Each file runs under a per-file budget, `TUG_APPTEST_FILE_BUDGET_SECS` (20 s unless set), enforced by `tests/app-test/scripts/run-capped.sh`; a file still running at it is stopped and recorded as `OVERTIME`, a red whose failure says where it was, and a green file that ran past the budget is `OVERTIME` too. The median of a file's recent recorded wall times (`tests/app-test/scripts/wedge-cap.ts`) is still read, for the report panel's time-left projection. The ledger skips a `STALLED` row (the old `WEDGED`) as neither a red nor a duration; the recipe writes one for each file that did not pass in a run it stopped because its GPU canary failed. When the GPU evidence makes the machine suspect, the run holds, tests it with a canary, repairs what it can and stops only if the canary still fails: [a suspected GPU stall](#a-suspected-gpu-stall-is-tested-and-only-a-failed-canary-stops-the-run). A run whose files all go `OVERTIME` far past their medians is a wedged machine, not a set of results: relaunch rather than debug the files. The 2026-10-05 core-tier run that took 91 minutes had three 5–7 s files at 17–19 min each, and this is what ends that shape.
+
+### What earns a file its place
+
+Every app-test that does not guard something Tug is for is a tax on every later change. So:
+
+- **Generic input-control behaviour is not Tug's subject.** Focus rings on buttons, list cursors, cut and paste in a textarea: no app-test for these.
+- **Two files doing the same work become one**, and a file whose premise the app no longer has is deleted, not repaired.
+- **A motion reading needs a card, not a conversation.** Never seed dozens of transcript turns so that a settle has something to carry.
+- **A run of many minutes is never a way to take a measurement.** If a reading can only be had that way, say so to the user instead of launching it.
+
 ### Three tiers: background, `@visible`, `@foreground`
 
 App-tests run in the **background**. The app launches as an accessory, keyboard events go to its process and mouse events through `NSApp.sendEvent` into its window, and you keep working while a run happens around you. The app believes itself active and its harness window is really key — `TugApplication` in `tugapp/Sources/main.swift`, under `AppDelegate.harnessPidMode`, answers `isActive` true and returns the window from `keyWindow` once `makeKey()` has made it so — and from there AppKit's own path runs: `-[NSApplication sendEvent:]` offers every ⌘ chord to the key window's views before the main menu, a nil-target Edit action resolves through `targetForAction`'s chain walk, and WebKit reports `document.hasFocus()` and paints the caret. Nothing is activated, so your keyboard and your frontmost app stay yours; `harness-smoke/smoke-native-key-window.test.ts` pins both every run, and `harness-smoke/smoke-native-session-tap.test.ts` posts a Shift to the session tap to prove the app never hears it. A test of a chord, a menu command, the pasteboard, responder promotion or focus runs here and asserts the effect in the page that should have received it. The one hop a background run does not simulate is WindowServer choosing the destination process — `postToPid` chooses it instead of frontmost — and a posted event enters `sendEvent` as the same `NSEvent` either way, which no in-process code can distinguish.
@@ -376,6 +402,10 @@ arc-UI one.
 
 Set `TUG_APPTEST_STREAM=1` to get the full raw output back — it is an environment variable rather than a flag because the recipe re-execs itself under the host gate and its arguments are files-only.
 
+If you do filter it, know what the filter costs: the pipeline's exit status becomes the filter's, so `just app-test X | grep -A 8 "Failures:"` on a **passing** run prints nothing and exits 1 — a green run that reads as a silent failure. A fixed `-A N` window also truncates the second failure and drops `Diagnostics:` entirely. Reading the report bare is simpler than working around either.
+
+A red run's failures are named by the report's `Failures:` section, never by running it again.
+
 To report a value from inside a test, import `note` from the harness:
 
 ```ts
@@ -540,6 +570,10 @@ in the change that makes its kind a body. `bun scripts/card-dom-codemod.ts
 shell half and a body half. A call that reads the shell's page on purpose — to
 show the shell's document did not take what a body did — carries a
 `// card-dom: shell` comment on its line or the line above.
+
+**After a resume, wait for the restore gate before any native click or key.** While a resumed card's replay reveals, the gate in the overlay page claims the whole window, so a press meant for the card is swallowed and typed keys only beep. `await restoreSettled(app, cardId)` from [`overlay-fixture.ts`](overlay-fixture.ts) waits for the card's own restore and then for the gate; the gate alone can be read before it has risen.
+
+**Seed a sidebar card on the window's rail or in the active workspace.** Loading a layout keeps only the active workspace's sidebar cards (`migrateToWindowRail` in `tugdeck/src/lib/window-rail.ts`), so one seeded in a parked workspace is gone, and a wait on it runs to the budget.
 
 ## Adding a new test
 

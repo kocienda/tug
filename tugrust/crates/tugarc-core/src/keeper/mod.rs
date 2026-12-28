@@ -978,7 +978,7 @@ mod tests {
     fn closed(paths: &Paths, repo: &Path, id: &str) -> bool {
         let r = record(paths, repo, id);
         let log = arc_log_text(paths, repo);
-        cycle_closed(&log, &r, &entry_states(&log, &r))
+        cycle_closed(&log, &r, &entry_states(&log, &r), &Default::default())
     }
 
     #[test]
@@ -1791,6 +1791,87 @@ mod tests {
             });
         });
         assert!(!unlisted(&paths, &repo, &id));
+    }
+
+    #[test]
+    fn the_keeper_passes_over_spikes_and_checklists() {
+        // One listed arc beside a question and a list is no run to adopt into,
+        // and neither is on a list or under a name.
+        let (_t, repo, paths, id) = project();
+        let (spike, list) = crate::work_state::add_question_and_list(&paths, &repo, &id, &[]);
+        let side = open_alone(&paths, &repo, "side", "z", LATER);
+        let found = cycle_keys(&paths, &repo, &id);
+        assert!(
+            found.iter().all(|k| k.starts_with("ungrounded-sketch")),
+            "{found:?}"
+        );
+        let r = record(&paths, &repo, &id);
+        let open: Vec<u32> = concerns::unopened_listed("", &r)
+            .iter()
+            .map(|e| e.n)
+            .collect();
+        assert_eq!(open, [1]);
+
+        // No change of the keeper's lands on either.
+        let before = bytes(&paths, &repo, &id);
+        let mut changes = vec![adopt_from(&side)];
+        for n in [spike, list] {
+            changes.push(Change::RemoveQueued {
+                n,
+                evidence: ev(S1, Some(1)),
+                why: None,
+            });
+            for (queued, carried) in [(n, 1), (1, n)] {
+                changes.push(Change::MatchEntry {
+                    queued,
+                    carried,
+                    evidence: ev(S1, Some(1)),
+                    why: None,
+                });
+            }
+        }
+        for applied in apply_cycle(&paths, &repo, &id, changes) {
+            assert!(applied.outcome.is_err(), "{:?} applied", applied.change);
+        }
+        assert_eq!(bytes(&paths, &repo, &id), before);
+    }
+
+    #[test]
+    fn a_match_keeps_the_waits_on_spikes_and_checklists() {
+        let (_t, repo, paths, id) = matched_project();
+        let (spike, list) = crate::work_state::add_question_and_list(&paths, &repo, &id, &[]);
+        let wait = |n: u32, on: String| {
+            crate::waits::add_waits(&paths, &repo, &id, n, &[on]).unwrap();
+        };
+        wait(2, spike.to_string());
+        wait(3, list.to_string());
+        let matched = Change::MatchEntry {
+            queued: 2,
+            carried: 3,
+            evidence: ev(S1, Some(4)),
+            why: None,
+        };
+        let out = apply_cycle(&paths, &repo, &id, vec![matched]);
+        assert!(out[0].outcome.is_ok(), "{out:?}");
+        let r = record(&paths, &repo, &id);
+        assert_eq!(r.entry(3).unwrap().waits, [1, spike, list]);
+    }
+
+    #[test]
+    fn a_finished_checklist_does_not_mark_a_brief_ahead_stale() {
+        let (_t, repo, paths, id) = project();
+        version(&paths, &repo, "x", "2026-11-03T00:00:00Z");
+        let (_, list) = crate::work_state::add_question_and_list(&paths, &repo, &id, &[]);
+        let r = record(&paths, &repo, &id);
+        let work = r.entry(list).unwrap().work.clone().unwrap();
+        crate::checklist::change_checklist(&paths, work.id(), |l, at| l.check(1, at)).unwrap();
+        rewrite(&paths, &repo, &id, |r| {
+            for e in r.entries.iter_mut().filter(|e| e.work.is_some()) {
+                e.listed = false;
+            }
+        });
+        assert!(!tend_stale(&paths, &repo, &id).unwrap());
+        assert_eq!(record(&paths, &repo, &id).stale, None);
     }
 
     /// Give brief `stem` one version, at `at`.

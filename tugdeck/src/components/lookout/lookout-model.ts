@@ -19,7 +19,7 @@
  *
  * The card renders what these return and decides nothing itself, so every
  * word it shows is tested here. The design is the one the `lookout-look`
- * spike settled.
+ * mockup settled.
  *
  * @module components/lookout/lookout-model
  */

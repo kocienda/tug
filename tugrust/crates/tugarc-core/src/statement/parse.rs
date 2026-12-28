@@ -292,11 +292,8 @@ pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Resul
         let Some(brief) = crate::brief::resolve(paths, repo, &arc.brief) else {
             continue;
         };
-        if crate::spike::is_spike(&brief) {
-            return Err(format!(
-                "arcs[{i}].brief: {}",
-                crate::spike::refusal(&arc.brief)
-            ));
+        if let Some(why) = crate::spike_brief::refusal(paths, repo, &brief) {
+            return Err(format!("arcs[{i}].brief: {why}"));
         }
         if let Some(first) = seen.get(&brief.id) {
             return Err(format!(

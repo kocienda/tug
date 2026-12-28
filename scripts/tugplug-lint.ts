@@ -10,13 +10,13 @@
  * an engine's variables, tools or name; a definition says `{{tool:read}}` and
  * the engine's own table supplies the word. Those rules read the source alone.
  *
- * Contract: tugplug/CLAUDE.md, "The standalone contract". That file is repo
- * guidance about the plugin rather than a skill the model runs, and it is the
- * one file here allowed to name what the rules forbid.
+ * Contract: tugplug/AGENTS.md, "The standalone contract". That file and the
+ * `CLAUDE.md` beside it are repo guidance about the plugin rather than part of
+ * it, and they are the two files here allowed to name what the rules forbid.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { directoriesIn, ENGINES, ENGINE_NAMES, readEngine, renderPlugin } from "./tugplug-render";
+import { directoriesIn, ENGINES, ENGINE_NAMES, readEngine, renderPlugin, REPO_GUIDANCE } from "./tugplug-render";
 
 const ROOT = join(import.meta.dir, "..");
 const CAPABILITIES = join(ROOT, "capabilities");
@@ -143,7 +143,7 @@ function lintEngineNames(files: Map<string, string>, tools: string[], exceptions
   const failures: string[] = [];
   const unused = new Set(exceptions);
   for (const [rel, original] of files) {
-    if (rel === "CLAUDE.md" || rel.startsWith("engines/")) continue;
+    if (REPO_GUIDANCE.includes(rel) || rel.startsWith("engines/")) continue;
     let text = original;
     for (const exception of exceptions) {
       if (exception.file !== rel || !text.includes(exception.text)) continue;
@@ -193,7 +193,7 @@ function stripShellComment(line: string, ext: string): string {
 function lintStandalone(files: Map<string, string>): string[] {
   const failures: string[] = [];
   for (const [rel, text] of files) {
-    if (rel === "CLAUDE.md") continue;
+    if (REPO_GUIDANCE.includes(rel)) continue;
     const ext = rel.slice(rel.lastIndexOf("."));
     const lines = text.split("\n");
     for (const rule of RULES) {

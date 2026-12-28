@@ -32,9 +32,9 @@
  * and the output of this unknown tool, clearly delineated."
  *
  * Streaming / error (Spec S03):
- *  - `status === "streaming"` → body is `null` (the header dot is the
- *    in-flight signal); the input is still arriving. On an engine that
- *    streams a call's output, the newest of it rides the live band.
+ *  - `status === "streaming"` → the body is what the call has printed so
+ *    far, behind the fold (`BlockChrome`'s `holdsOutput`); the input is
+ *    still arriving, and the header counts the lines.
  *  - `status === "error"` → the input section still renders (it is
  *    useful context — "this unknown tool was called with X and
  *    failed"); the chrome paints the error band from `textOutput`;
@@ -75,6 +75,7 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import { ToolLiveOutput } from "../../blocks/tool-live-output";
+import { outputLineSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
 // ---------------------------------------------------------------------------
@@ -134,13 +135,13 @@ export const DefaultToolBlock: React.FC<ToolBlockProps> = ({
 
   // Errored tools carry the failure message in `textOutput`; surface
   // it through the chrome's error band rather than the result section.
-  // Body. Streaming → placeholder. Otherwise the input section always
+  // Body. Streaming → the output so far. Otherwise the input section always
   // renders (it is the context for an unknown tool); the result
   // section is `ready`-only — on error the chrome's error band is the
   // output.
   let body: React.ReactNode;
   if (status === "streaming") {
-    body = null;
+    body = <ToolLiveOutput toolUseId={toolUseId} />;
   } else {
     const showResult = status === "ready" && outputBody.kind !== "none";
     body = (
@@ -187,7 +188,12 @@ export const DefaultToolBlock: React.FC<ToolBlockProps> = ({
       status={status}
       phase={phase}
       caution={caution}
-      liveBand={status === "streaming" ? <ToolLiveOutput toolUseId={toolUseId} /> : undefined}
+      holdsOutput
+      resultSummary={
+        status === "error" || (status === "ready" && outputBody.kind === "markdown")
+          ? outputLineSummary(textOutput)
+          : undefined
+      }
       notice={
         status === "error" && textOutput !== undefined && textOutput.length > 0
           ? { tone: "error", text: textOutput }

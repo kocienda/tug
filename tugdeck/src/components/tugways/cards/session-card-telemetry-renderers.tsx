@@ -139,6 +139,7 @@ import {
   arcCellWord,
 } from "@/components/tugways/tug-arc-track";
 import { useArcForSession } from "@/lib/arc-session-index";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { CYCLE_ARC_JOINER, CYCLE_CELL_WIDEST_FRACTION, cycleCellReading } from "./session-cycle-shade-model";
 import { useSessionCycle } from "./use-session-cycle";
 import { arcCellReadingWord, reauditCellReading } from "@/lib/reaudit-row";
@@ -1985,7 +1986,9 @@ export const SessionTelemetryStatusRow = React.forwardRef<
                 // reader can ask for either alone; with no arc its slot
                 // holds a dash.
                 <span className="session-telemetry-cycle-arc-pair">
-                  <span data-slot="session-telemetry-cycle-fraction">{cycleReading.text}</span>
+                  <TugTooltip content={cycleReading.count ?? cycleReading.label}>
+                    <span data-slot="session-telemetry-cycle-fraction">{cycleReading.text}</span>
+                  </TugTooltip>
                   <span className="session-telemetry-cycle-arc-colon" aria-hidden>
                     {CYCLE_ARC_JOINER}
                   </span>

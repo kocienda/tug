@@ -1,10 +1,10 @@
 /**
  * A running tool call's output, drawn as it arrives.
  *
- * On an engine that streams it, a tool block shows what its call has printed
- * so far under its header. The text is painted from the session's
- * `ReportStore`; the call's result drops the stream there, the view goes
- * with it, and the block's body shows the output the result carried.
+ * On an engine that streams it, a running tool block opened by the user shows
+ * what its call has printed so far. The text is painted from the session's
+ * `ReportStore`; the call's result drops the stream there, and the text
+ * stays drawn until the block puts the result's output in its place.
  */
 
 import { afterAll, describe, expect, test } from "bun:test";
@@ -65,13 +65,14 @@ const lines = (from: number, to: number) =>
   Array.from({ length: to - from }, (_, n) => `line ${from + n}\n`).join("");
 
 describe("ToolLiveOutput", () => {
-  test("draws nothing for a call that has streamed nothing", async () => {
+  test("says that nothing has come of a call that has streamed nothing", async () => {
     const view = await mounted(new ReportStore());
     expect(view.output()).toBeNull();
+    expect(document.body.textContent).toBe("No output yet");
     await view.unmount();
   });
 
-  test("draws the output as it grows, and goes when the call's result closes it", async () => {
+  test("draws the output as it grows, and keeps it when the call's result closes the stream", async () => {
     const store = new ReportStore();
     const view = await mounted(store);
     await view.act(async () => store.applyOutput("call-1", "one\n"));
@@ -80,7 +81,7 @@ describe("ToolLiveOutput", () => {
     await painted();
     expect(view.output()?.textContent).toBe("one\ntwo");
     await view.act(async () => store.close("call-1"));
-    expect(view.output()).toBeNull();
+    expect(view.output()?.textContent).toBe("one\ntwo");
     await view.unmount();
   });
 

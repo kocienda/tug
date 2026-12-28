@@ -4,8 +4,8 @@
    - --tugx-block-code-font                                             (shared mono family)
 */
 
-/* ShellLiveBand — a running `$`-route command's reading and, when the shell
- * has asked about it, the question. The reading is a `BlockNoticeBand`, so
+/* ShellLiveBand — a `$`-route command's reading and, when the shell has asked
+ * about it, the question. The reading is a `BlockNoticeBand`, so
  * its surface, rule and type are the notice band's; this file adds only the
  * clock's spacing and the question's row. */
 
@@ -33,6 +33,27 @@
 }
 
 .shell-quiet-text {
+  display: grid;
   flex: 1 1 auto;
   min-width: 12ch;
+}
+
+/* The question, unseen, under whatever the row says: once the command prints
+ * or ends by itself the words get shorter and the row does not. */
+.shell-quiet-words,
+.shell-quiet-text::after {
+  grid-area: 1 / 1;
+}
+.shell-quiet-text::after {
+  content: attr(data-question);
+  visibility: hidden;
+}
+
+.shell-quiet-actions {
+  display: inline-flex;
+  gap: var(--tug-space-sm);
+}
+
+.shell-quiet-band[data-over] .shell-quiet-actions {
+  visibility: hidden;
 }

@@ -1,17 +1,21 @@
 //! The version every work record carries, and the fields a binary does not
 //! know.
 //!
-//! `cycle.json`, `brief.json` and `sketch.json` are shared by every binary on
-//! the machine that reads the store: the app's `tugtool`, a debug build of
-//! another age, a tugcast. So each record says which version of its shape it
-//! was written in, and keeps whatever it does not recognise.
+//! `cycle.json`, `brief.json`, `sketch.json`, `spike.json` and
+//! `checklist.json` are shared by every binary on the machine that reads the
+//! store: the app's `tugtool`, a debug build of another age, a tugcast. So
+//! each record says which version of its shape it was written in, and keeps
+//! whatever it does not recognise.
 //!
 //! - A record with no version field is version 1, the shape before the field.
 //! - Version 2 is a cycle one of whose sketches holds a lineage field: the
 //!   letter it follows, a proposal, or a confirmation. A record takes a
 //!   newer version only when it first holds what that version added, so a
-//!   cycle with one sketch, a brief and a sketch are all still written as
-//!   version 1, and a binary of either age may save them.
+//!   cycle with one sketch, and a record of any other kind, is still written
+//!   as version 1, and a binary of either age may save it.
+//! - Version 3 is a cycle one of whose entries is a spike or a checklist. An
+//!   older binary reads such an entry as one with no brief, which is broken,
+//!   so it must not save the record.
 //! - A binary may read a record newer than it knows, and refuses to save one,
 //!   naming itself as the binary that is too old.
 //! - A field the binary does not know is read into the record's `extra` map
@@ -21,7 +25,7 @@
 use crate::error::ArcError;
 
 /// The newest record version this binary writes.
-pub const RECORD_VERSION: u32 = 2;
+pub const RECORD_VERSION: u32 = 3;
 
 /// The version a new record is written at: it holds nothing a later version
 /// added.

@@ -53,6 +53,7 @@ function baseSnap(
     refusalFallback: null,
     outputTruncated: false,
     compacting: false,
+    compactingSince: null,
     unknownEvent: null,
     permissionModeRefused: null,
     compactionSeed: null,

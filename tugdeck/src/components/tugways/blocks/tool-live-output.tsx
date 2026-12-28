@@ -3,13 +3,15 @@
  * (the `tool_output_stream` claim): the newest lines, followed as more
  * arrive.
  *
- * It rides a block's live band, so it is on screen whether or not the block
- * is collapsed. The text is painted from the session's `ReportStore` onto
- * its element, since output lands many times a second [L06]; only whether
- * there is any enters React [L02]. The call's result drops the stream from
- * the store, this goes with it, and the block's body shows the whole output
- * the result carried. With no stream it renders nothing, so a block on an
- * engine that sends none looks as it always has.
+ * It is the body of a running block that passes `BlockChrome` `holdsOutput`,
+ * so it is drawn only once the user opens the block, in the chrome's output
+ * box, which scrolls and keeps its height when the result's output takes this
+ * one's place. The text is painted from the session's `ReportStore` onto its
+ * element, since output lands many times a second [L06]; only whether there
+ * is any enters React [L02]. Until there is, and for the whole call on an
+ * engine that sends no stream, it says that nothing has come yet. The store
+ * drops the stream at the call's result, and what is drawn stays until the
+ * block replaces it, so the box is never empty between the two.
  *
  * The reader's scroll and selection are theirs [L23]. New output is appended
  * to the text already there rather than replacing it, so a selection stands;
@@ -25,7 +27,9 @@ import { LIVE_OUTPUT_CAP } from "@tugproto/outbound";
 
 import type { ReportStore } from "@/lib/report-store";
 
+import { FOLLOWS_END_ATTRIBUTE, OUTPUT_BOX_ATTRIBUTE } from "./output-box";
 import { useHasLiveOutput, useReportStore } from "./report-context";
+
 
 /** How much of a running call's output the live view opens on and is trimmed to: the newest. */
 export const LIVE_OUTPUT_SHOWN_CHARS = 16 * 1024;
@@ -36,12 +40,14 @@ const AT_END_PX = 4;
 export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
   const store = useReportStore();
   const shown = useHasLiveOutput(toolUseId);
+  const [begun, setBegun] = React.useState(shown);
+  if (shown && !begun) setBegun(true);
   const [pre, setPre] = React.useState<HTMLPreElement | null>(null);
   React.useLayoutEffect(() => {
     if (store === null || pre === null) return;
     return followOutput(store, toolUseId, pre);
   }, [store, pre, toolUseId]);
-  if (!shown) return null;
+  if (!begun) return <p className="tool-block-chrome-no-output">No output yet</p>;
   return (
     <pre
       ref={setPre}
@@ -57,6 +63,8 @@ export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) =
  * however many deltas a frame brings. Returns what stops it.
  */
 function followOutput(store: ReportStore, toolUseId: string, pre: HTMLPreElement): () => void {
+  // The chrome's box scrolls; standing alone, the text scrolls itself.
+  const box = pre.closest<HTMLElement>(`[${OUTPUT_BOX_ATTRIBUTE}]`) ?? pre;
   const node = pre.ownerDocument.createTextNode("");
   pre.replaceChildren(node);
   /** How much of all the call has printed is on screen or has been trimmed off it. */
@@ -85,8 +93,8 @@ function followOutput(store: ReportStore, toolUseId: string, pre: HTMLPreElement
     }
     drawn = end;
     trim();
-    if (following) pre.scrollTop = pre.scrollHeight;
-    top = pre.scrollTop;
+    if (following) box.scrollTop = box.scrollHeight;
+    top = box.scrollTop;
   };
 
   /**
@@ -99,15 +107,15 @@ function followOutput(store: ReportStore, toolUseId: string, pre: HTMLPreElement
     const inUse = !following || selectionIn(pre);
     if (inUse && node.length <= LIVE_OUTPUT_CAP) return;
     const keep = inUse ? LIVE_OUTPUT_CAP / 2 : LIVE_OUTPUT_SHOWN_CHARS;
-    const height = following ? 0 : pre.scrollHeight;
-    const at = pre.scrollTop;
+    const height = following ? 0 : box.scrollHeight;
+    const at = box.scrollTop;
     node.deleteData(0, tailStart(node.data, keep));
-    if (!following) pre.scrollTop = at - (height - pre.scrollHeight);
+    if (!following) box.scrollTop = at - (height - box.scrollHeight);
   };
 
   const onScroll = (): void => {
-    const now = pre.scrollTop;
-    const atEnd = pre.scrollHeight - now - pre.clientHeight <= AT_END_PX;
+    const now = box.scrollTop;
+    const atEnd = box.scrollHeight - now - box.clientHeight <= AT_END_PX;
     // Output that lands before this event is read also takes the view off
     // its end; only a view that moved up was moved by its reader.
     if (atEnd) following = true;
@@ -120,12 +128,13 @@ function followOutput(store: ReportStore, toolUseId: string, pre: HTMLPreElement
   };
 
   paint();
-  pre.addEventListener("scroll", onScroll, { passive: true });
+  box.addEventListener("scroll", onScroll, { passive: true });
   const unsubscribe = store.subscribe(toolUseId, schedule);
   return () => {
     unsubscribe();
-    pre.removeEventListener("scroll", onScroll);
+    box.removeEventListener("scroll", onScroll);
     if (frame !== null) cancelAnimationFrame(frame);
+    if (following) box.setAttribute(FOLLOWS_END_ATTRIBUTE, "");
   };
 }
 

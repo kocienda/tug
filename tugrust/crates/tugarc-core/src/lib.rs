@@ -30,8 +30,8 @@ pub mod brief;
 /// The one lock every work record is written under.
 pub mod record_lock;
 
-/// What the cycle, brief and sketch stores share: ids, finding, listing and
-/// the one spelling of a checkout a record persists.
+/// What the record stores share: ids, finding, listing and the one spelling
+/// of a checkout a record persists.
 pub(crate) mod record_store;
 pub use record_store::StoreIds;
 
@@ -43,9 +43,17 @@ pub mod record_version;
 /// or an arc, which tugcast reads into facts.
 pub mod work_log;
 
-/// Spike entries: an entry whose brief's Exit is a spike, read open or
-/// closed through the spike reader the project declares.
-pub mod spike;
+/// A brief whose Exit is a spike: the spike it makes, and the entries
+/// written before spikes were records.
+pub mod spike_brief;
+
+/// The spike record: one question, what was tried to answer it, its options
+/// with what was found about each, and the answer chosen.
+pub mod spike_record;
+pub mod work_state;
+
+/// The checklist record: small things to do, in order or in any order.
+pub mod checklist;
 
 /// Waits that name a record outside the cycle: a brief, another cycle's
 /// entry, or a sketch, each met when that record's work has landed.

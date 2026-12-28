@@ -26,7 +26,7 @@ export interface CycleEntrySteps {
 export function useCycleEntrySteps(entry: CycleReadEntry, read: CycleRead, wanted: boolean): CycleEntrySteps {
   const running = entry.state === "running";
   // The name an entry's arc is read by. Promised work with no brief has none.
-  const name = entry.state === "unbriefed" ? undefined : (entry.arc ?? entry.name);
+  const name = entry.state === "stub" ? undefined : (entry.arc ?? entry.name);
   const record = useArcRead(entry.arcProject ?? read.projectDir, name, entry.arcCreated, wanted && !running);
   return {
     steps: running ? entry.steps : (record?.steps ?? []),

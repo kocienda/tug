@@ -44,18 +44,6 @@ audit_model = "opus"
 # it is 300000.
 # implement_compact_tokens = 300000
 
-# Where this project's spikes live, for a project that keeps them. A cycle
-# entry whose brief's Exit is a spike reads open or closed from the spike its
-# Exit names, never ready, and a closed spike counts as landed. `files` is a
-# glob matching one TOML file per spike, whose directory is the spike; `state`
-# is the key whose value "closed" closes it. Tug keeps no spikes, so it
-# declares none, and a spike entry here is settled by `tugtool brief settle`.
-# Schema: SpikesConfig in tugtool-core/src/config.rs.
-#
-# [tugtool.spikes]
-# files = "spikes/*/spike.toml"
-# state = "state"
-
 # The commands the PreToolUse hook draws a report panel for, beside the runners
 # tugtool knows (`tugtool report runners` lists both). A row with a `kind` is
 # wrapped in `tugtool test run --kind <kind>`; a row with only a `unit` is a
@@ -345,7 +333,7 @@ check = [
   { run = "cd tugdeck && bunx vite build", reads = ["tugdeck/", "tugproto/"] },
   { run = "just test-ts-deck", reads = [
     ".bun-version", ".claude-plugin/", ".claude/", ".gitattributes", ".github/", ".gitignore",
-    ".shellcheckrc", ".tugtool/", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
+    ".shellcheckrc", ".tugtool/", "AGENTS.md", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
     "THIRD_PARTY_NOTICES.md", "capabilities/", "capabilities-codex/", "docs/", "products/", "release-notes/", "resources/",
     "scripts/", "tugapp/", "tugcode/", "tugdeck/", "tuglaws/", "tugplug/", "tugproto/", "tugrust/",
     "tests/app-test/_harness/", "tests/build-info/", "tests/codex-judge-eval/", "tests/keeper-eval/", "tests/model-eval/",
@@ -420,7 +408,7 @@ name  = "prose"
 # `version.sh` and embedded in the appcast. Nothing builds it, and the one
 # thing that could go wrong with it — saying something the release does not
 # do — is not a thing a command can check.
-paths = ["tuglaws/", "briefs/", "release-notes/", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
+paths = ["tuglaws/", "briefs/", "release-notes/", "AGENTS.md", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 check = []
 
 [[tugtool.arc.surface]]
@@ -430,7 +418,7 @@ check = []
 
 [[tugtool.arc.surface]]
 name  = "project"
-# `.claude/` is this project's own skills — `/spike-card` — which are Tug's
+# `.claude/` is this project's own skills — `/mockup-card` — which are Tug's
 # alone and never plugin material. Nothing builds them.
 # `tests/` is every scratch test directory beside the app-tests — shell
 # scripts and rehearsal tools nothing builds. The longer `tests/app-test/`

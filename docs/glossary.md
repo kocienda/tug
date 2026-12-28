@@ -12,7 +12,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Arcs (sidebar).** The *sidebar card* that lists every arc in every open project with its lifecycle strip and step progress, and the verbs to run, stop, join, replay or discard it.
 
-**Artifact ladder.** The rungs a piece of work climbs from a prompt to a document a stage can walk: *idea*, *sketch*, *brief*, *plan*. Only the first is required. Most work is only ever an idea, a sketch lives only in the transcript, and a *plain arc* stops at the brief and its *task list*.
+**Artifact ladder.** The rungs a piece of work climbs from a prompt to a document a stage can walk: *idea*, *sketch*, *stub*, *brief*, *plan*. Only the first is required. Most work is only ever an idea, a sketch lives only in the transcript, and a *plain arc* stops at the brief and its *task list*.
 
 **Atom.** The one mark a thing wears everywhere it appears. A file, a commit, a session, an arc or an image is the same atom in a prompt, a transcript, a sidebar row or a receipt. Each kind has one hover tip, one context menu and one copy form, and an atom pastes between Tug windows intact.
 
@@ -102,7 +102,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Hint.** What a shell command earns in the *ledger* when it names no files: a note of what git saw change while it ran. A hint never makes a session an owner of a change.
 
-**Idea.** The seed of work: a concept for an investigation, feature, change or fix, typed as a prompt. The bottom rung of the *artifact ladder*, which runs idea, *sketch*, *brief*, *plan*.
+**Idea.** The seed of work: a concept for an investigation, feature, change or fix, typed as a prompt. The bottom rung of the *artifact ladder*, which runs idea, *sketch*, *stub*, *brief*, *plan*.
 
 **Image card.** A card that shows a picture fit to the card, filling it, or at actual size. A click opens it full screen.
 
@@ -209,6 +209,8 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 **Step.** One unit of a *plan* or *task list*, walked by the *implement* stage one per turn and closed on its *checkpoint*. A checkpoint is the set of checks the plan names for the work that step did: the type checker, the tests that touch what moved, a real-app test when only the running program can show the change.
 
 **Stop.** An arc that has halted with a reason the receipt can explain, always with a Resume: `needs a decision`, `stalled`, `implement idle`, `stopped by user`, `card closed`, `card taken` and others. `tugtool arc run <name>` or the Resume button on the stop's receipt picks the work back up.
+
+**Stub.** One piece of work named and set aside, with a line or two in it, waiting to be written up as a *brief*. It is an entry on a *cycle* with no brief yet, drawn as a dotted tile on a shelf under the cycle's map and counted beside the rest, as in `3/3 landed, 14 stubs`. A stub comes from a brief that promises more work than it carries. Press its Brief button, or type `/brief <cycle>/<n>`, to brief it; it keeps its number and becomes an ordinary entry. Most work skips this rung.
 
 **Task list.** The step list a *plain arc* carries instead of a *plan*, written by the *door* beside the brief. Shorter, with no decisions and no checkpoints, and walked the same way.
 

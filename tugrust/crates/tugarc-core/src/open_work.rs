@@ -3,19 +3,19 @@
 //!
 //! The items are:
 //!
-//! - every unsettled entry of an open cycle, an unbriefed one included, in
+//! - every unsettled entry of an open cycle, a stub included, in
 //!   wait order; a shelved cycle's entries are marked and come after
 //!   everything else;
 //! - every recorded brief whose outcome is open that no entry holds;
 //! - every brief file in the briefs directory that no record holds;
 //! - every arc whose generation is open in the arc log that no entry carries;
-//! - every spike the declared reader finds open that no spike brief names.
+//! - every open question on no cycle, and every checklist on no cycle with
+//!   something left on it, a project's standing lists included.
 //!
 //! The doubts are what the reading cannot settle by itself: a note that names
 //! a brief or an entry its waits do not carry, a brief whose Exit kind is
-//! unknown or disagrees with its entry, a brief recorded twice, and a spike
-//! entry nothing checked because the project declares no reader. Read-only:
-//! nothing is minted, moved or written.
+//! unknown or disagrees with its entry, and a brief recorded twice.
+//! Read-only: nothing is minted, moved or written.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -24,9 +24,9 @@ use serde::Serialize;
 use tugcore::instance::Paths;
 
 use crate::brief::{self, BriefRecord, ExitKind, Outcome};
-use crate::cycle::{CycleArc, CycleEntry, CycleRecord, EntryState, LinkStatus};
-use crate::spike::{SpikeReader, SpikeState};
+use crate::cycle::{CycleArc, CycleEntry, CycleRecord, EntryState, EntryWork, LinkStatus};
 use crate::waits::{OutsideReader, Wait, WaitName};
+use crate::work_state::{WorkRecord, loose_work, wait_met};
 
 /// What an open item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -34,28 +34,31 @@ use crate::waits::{OutsideReader, Wait, WaitName};
 pub enum ItemKind {
     /// An entry of a cycle, holding a brief.
     Entry,
-    /// An entry of a cycle with no brief yet, holding work another brief
-    /// promised.
-    Unbriefed,
+    /// A stub: an entry of a cycle with no brief yet, holding work another
+    /// brief promised.
+    Stub,
     /// A recorded brief whose outcome is open, that no entry holds.
     Brief,
     /// A brief file no record holds.
     Unrecorded,
     /// An arc whose generation is open, that no entry carries.
     Arc,
-    /// A spike the declared reader finds open, that no spike brief names.
+    /// A question still to be answered, on a cycle or on none.
     Spike,
+    /// A checklist with something left on it, on a cycle or on none.
+    Checklist,
 }
 
 impl ItemKind {
     pub fn as_str(self) -> &'static str {
         match self {
             ItemKind::Entry => "entry",
-            ItemKind::Unbriefed => "unbriefed",
+            ItemKind::Stub => "stub",
             ItemKind::Brief => "brief",
             ItemKind::Unrecorded => "unrecorded",
             ItemKind::Arc => "arc",
             ItemKind::Spike => "spike",
+            ItemKind::Checklist => "checklist",
         }
     }
 }
@@ -65,8 +68,15 @@ impl ItemKind {
 pub struct OpenItem {
     pub kind: ItemKind,
     /// What it is, in a few words: a brief's path, promised work, an arc's
-    /// name or a spike's directory.
+    /// name, a spike's question, or a checklist's name.
     pub what: String,
+    /// What else to know of a spike or a checklist: whether it blocks, or how
+    /// much is left.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// The spike's or checklist's own id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
     /// How far it has got: an entry's state, or `open`, `unrecorded` or
     /// `running` for the others.
     pub state: String,
@@ -77,7 +87,7 @@ pub struct OpenItem {
     pub cycle_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub n: Option<u32>,
-    /// The brief record it is, or holds; for an unbriefed entry, the brief
+    /// The brief record it is, or holds; for a stub, the brief
     /// that promised it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
@@ -96,6 +106,8 @@ impl OpenItem {
         OpenItem {
             kind,
             what: what.into(),
+            detail: None,
+            record: None,
             state: state.to_string(),
             cycle: None,
             cycle_name: None,
@@ -126,8 +138,6 @@ pub enum DoubtKind {
     Exit,
     /// A brief is recorded twice.
     Twice,
-    /// A spike entry was not checked, for want of a reader.
-    Unchecked,
 }
 
 /// One line of doubt under the list.
@@ -144,15 +154,13 @@ pub struct Doubt {
 pub struct OpenWork {
     pub items: Vec<OpenItem>,
     pub doubts: Vec<Doubt>,
-    /// Whether the project declares a spike reader.
-    pub spikes_declared: bool,
 }
 
 /// Read every open item of the checkout at `repo`, whose brief files lie in
 /// `briefs_dir`.
 pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
     let reader = OutsideReader::for_checkout(paths, repo);
-    let spikes = SpikeReader::for_checkout(paths, repo);
+    let spikes = crate::spike_record::spikes(paths, repo);
     let log = crate::cycle::arc_log_text(paths, repo);
     let records = brief::briefs(paths, repo);
     let by_id: BTreeMap<&str, &BriefRecord> = records.iter().map(|r| (r.id.as_str(), r)).collect();
@@ -165,7 +173,8 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
     for record in &cycles {
         let outside = reader.outside(record);
         let states = crate::cycle::entry_states_with(&log, record, &outside);
-        if record.moved_to.is_some() || crate::cycle::cycle_closed(&log, record, &states) {
+        if record.moved_to.is_some() || crate::cycle::cycle_closed(&log, record, &states, &outside)
+        {
             continue;
         }
         let state_of: BTreeMap<u32, EntryState> = states.iter().copied().collect();
@@ -173,23 +182,33 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
             if state.is_settled() {
                 continue;
             }
-            let mut item = entry_item(record, e, state);
-            let reading = outside.spikes.get(&e.n).filter(|_| e.arc.is_none());
+            let mut item = entry_item(record, e, state, outside.work.get(&e.n));
             // Why it is not ready, when it is not.
             for w in &e.waits {
                 let s = state_of.get(w).copied();
-                if s != Some(EntryState::Joined) {
-                    let brief = record.entry(*w).map_or("", |x| x.brief.as_str());
+                let mut met = |w: &Wait| outside.met.contains(w);
+                if !wait_met(record, &states, &outside.work, *w, &mut met) {
                     let s = s.map_or("missing", EntryState::as_str);
+                    let what = match (record.entry(*w), outside.work.get(w)) {
+                        (_, Some(work)) => work.title(),
+                        (Some(x), None) => &x.brief,
+                        (None, None) => "",
+                    };
                     item.blocked_on
-                        .push(format!("waits on entry {w} {brief} ({s})"));
+                        .push(if outside.work.get(w).is_some_and(WorkRecord::informs) {
+                            format!(
+                                "waits on what entry {w} {what} waits on, since it only informs"
+                            )
+                        } else {
+                            format!("waits on entry {w} {what} ({s})")
+                        });
                 }
             }
             for w in e.waits_on.iter().filter(|w| !outside.met.contains(w)) {
                 item.blocked_on
                     .push(format!("waits on {}, not landed", wait_words(paths, w)));
             }
-            if let Some(p) = &e.promise {
+            if let Some(p) = &e.stub {
                 item.blocked_on.push(format!(
                     "promised by {}: no brief is written for it yet",
                     p.brief
@@ -197,40 +216,11 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on
                     .push(format!("brief it: /brief {}/{}", record.id, e.n));
             }
-            if let Some(r) = reading {
-                let at = r
-                    .spike
-                    .as_deref()
-                    .map(|d| format!(" {d}"))
-                    .unwrap_or_default();
-                match r.state {
-                    SpikeState::Open => item
-                        .blocked_on
-                        .push(format!("waits on its spike{at}, open")),
-                    SpikeState::Unchecked => {
-                        item.blocked_on
-                            .push("waits on its spike, which nothing checked".to_string());
-                        doubts.push(Doubt {
-                            kind: DoubtKind::Unchecked,
-                            subject: item.label(),
-                            text: format!(
-                                "spike entry {} {} was not checked: the project declares no spike reader ([tugtool.spikes])",
-                                item.label(),
-                                e.brief
-                            ),
-                        });
-                    }
-                    SpikeState::Closed | SpikeState::Dropped => {}
-                }
-            }
             if let Some(note) = e.note.as_deref() {
                 item.blocked_on.push(format!("note: {note}"));
                 note_doubts(paths, repo, record, e, note, &item.label(), &mut doubts);
             }
-            if let Some(b) = by_id
-                .get(e.brief_id.as_str())
-                .filter(|_| e.promise.is_none())
-            {
+            if let Some(b) = by_id.get(e.brief_id.as_str()).filter(|_| e.stub.is_none()) {
                 exit_doubt(repo, b, Some((&item.label(), e)), &mut doubts);
             }
             if record.shelved.is_some() {
@@ -249,6 +239,8 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
         .iter()
         .flat_map(|c| &c.entries)
         .map(|e| e.brief_id.as_str())
+        // A brief a spike was written up in is listed as the spike.
+        .chain(spikes.iter().filter_map(|s| s.brief_id.as_deref()))
         .collect();
     // A record made under an arc worktree's path is the same brief as its
     // twin, which stands for it; one with no twin is read at its real path.
@@ -269,7 +261,7 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
         if held.contains(r.id.as_str()) || twinned.contains(r.id.as_str()) || !listed.insert(path) {
             continue;
         }
-        if brief::standing(r, reader.landed()).outcome != Outcome::Open {
+        if brief::standing(r, reader.landed(), &spikes).outcome != Outcome::Open {
             continue;
         }
         let mut item = OpenItem::new(ItemKind::Brief, r.path.clone(), "open");
@@ -299,41 +291,81 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
         }
     }
 
-    // Spikes the reader finds open that no spike brief names.
-    if let Some(found) = spikes.spikes() {
-        let named: BTreeSet<String> = spikes
-            .briefs()
-            .filter_map(|b| crate::spike::reading(b, Some(found)).spike)
-            .collect();
-        for s in found
-            .iter()
-            .filter(|s| !s.closed && !named.contains(&s.dir))
-        {
-            let mut item = OpenItem::new(ItemKind::Spike, s.dir.clone(), "open");
-            item.blocked_on.push("no brief names it".to_string());
-            items.push(item);
-        }
-    }
-
+    items.extend(loose(paths, repo, &cycles));
     items.extend(in_wait_order(shelved, &cycles));
     twice_doubts(paths, repo, &records, &mut doubts);
-    OpenWork {
-        items,
-        doubts,
-        spikes_declared: spikes.declared(),
-    }
+    OpenWork { items, doubts }
 }
 
-fn entry_item(record: &CycleRecord, e: &CycleEntry, state: EntryState) -> OpenItem {
-    let (kind, what) = match &e.promise {
-        Some(p) => (ItemKind::Unbriefed, p.text.clone()),
+/// The open questions, and the checklists with something left, that are on no
+/// cycle of this checkout.
+fn loose(paths: &Paths, repo: &Path, cycles: &[&CycleRecord]) -> Vec<OpenItem> {
+    // A standing list with nothing open on it is wanted, and is not work.
+    let left = |w: &WorkRecord| match w {
+        WorkRecord::Checklist(l) => !l.standing || l.counts().0 < l.counts().1,
+        WorkRecord::Spike(_) => true,
+    };
+    loose_work(paths, repo, cycles.iter().copied())
+        .into_iter()
+        .filter(left)
+        .map(|w| {
+            let mut item = OpenItem::new(ItemKind::Spike, "", "open");
+            describe_work(&mut item, &w);
+            item
+        })
+        .collect()
+}
+
+/// Say on `item` which spike or checklist it is.
+fn describe_work(item: &mut OpenItem, work: &WorkRecord) {
+    item.what = work.title().to_string();
+    item.record = Some(work.id().to_string());
+    (item.kind, item.detail) = match work {
+        WorkRecord::Spike(s) => (ItemKind::Spike, Some(s.effect.as_str().to_string())),
+        WorkRecord::Checklist(l) => {
+            let (settled, total) = l.counts();
+            let left = match total - settled {
+                0 => "no items yet".to_string(),
+                n => format!("{n} left"),
+            };
+            let left = if l.standing {
+                format!("{left}, standing")
+            } else {
+                left
+            };
+            (ItemKind::Checklist, Some(left))
+        }
+    };
+}
+
+fn entry_item(
+    record: &CycleRecord,
+    e: &CycleEntry,
+    state: EntryState,
+    work: Option<&WorkRecord>,
+) -> OpenItem {
+    let (kind, what) = match &e.stub {
+        Some(p) => (ItemKind::Stub, p.text.clone()),
         None => (ItemKind::Entry, e.brief.clone()),
     };
     let mut item = OpenItem::new(kind, what, state.as_str());
+    match (work, &e.work) {
+        (Some(work), _) => describe_work(&mut item, work),
+        (None, Some(gone)) => {
+            let kind = gone.kind().as_str();
+            item.kind = match gone {
+                EntryWork::Spike { .. } => ItemKind::Spike,
+                EntryWork::Checklist { .. } => ItemKind::Checklist,
+            };
+            item.record = Some(gone.id().to_string());
+            item.what = format!("a {kind} whose record is gone");
+        }
+        (None, None) => {}
+    }
     item.cycle = Some(record.id.clone());
     item.cycle_name = Some(record.name.clone());
     item.n = Some(e.n);
-    item.brief_id = match &e.promise {
+    item.brief_id = match &e.stub {
         Some(p) => Some(p.brief_id.clone()),
         None => Some(e.brief_id.clone()).filter(|id| !id.is_empty()),
     };
@@ -478,18 +510,14 @@ fn note_doubts(
 }
 
 /// The doubt about `record`'s Exit, read beside the entry holding it when
-/// one does (its label and the entry). A record made before Exits were read
-/// has its Exit read from the file.
+/// one does (its label and the entry).
 fn exit_doubt(
     repo: &Path,
     record: &BriefRecord,
     entry: Option<(&str, &CycleEntry)>,
     doubts: &mut Vec<Doubt>,
 ) {
-    let exit = record.exit.clone().unwrap_or_else(|| {
-        let root = crate::ops::main_repo_root(repo);
-        brief::read_exit(&std::fs::read_to_string(root.join(&record.path)).unwrap_or_default())
-    });
+    let exit = brief::exit_in(repo, record);
     let kind = exit.kind;
     let text = match (kind, entry) {
         (ExitKind::Unknown, _) => {

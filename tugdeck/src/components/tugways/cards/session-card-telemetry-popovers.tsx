@@ -178,9 +178,12 @@ import type { ArcSessionFact } from "@/lib/arc-session-index";
 import { reauditViewFromWire } from "@/lib/reaudit-row";
 import { ReauditHeadline, ReauditProgress, ReauditRows } from "@/components/arcs/reaudit-rows";
 import {
-  formatReportLine,
+  type Report,
   type ReportStore,
 } from "@/lib/report-store";
+import { reportFigures } from "@/lib/report-figure-model";
+import type { ReportPanelState } from "@/lib/report-panel-model";
+import { TugProgressFigure } from "@/components/tugways/tug-progress-figure";
 import { useReportFrom } from "@/components/tugways/blocks/report-context";
 import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -2142,10 +2145,32 @@ function JobMetaSep(): React.ReactElement {
   );
 }
 
+/** One run as a line: the last of the runs that ran under no other. */
+function ReportLine({
+  entry,
+  state,
+}: {
+  entry: Report;
+  state: ReportPanelState;
+}): React.ReactElement | null {
+  const figures = reportFigures(entry, state, useLiveTick());
+  const figure = figures[figures.length - 1];
+  if (figure === undefined) return null;
+  return (
+    <TugProgressFigure
+      layout="line"
+      label={figure.label}
+      state={figure.state}
+      count={figure.count}
+      track={figure.track}
+    />
+  );
+}
+
 /**
- * A running job's latest progress report, appended to its row's meta line.
- * A component rather than a hook in the row, because only running rows
- * read it and a hook cannot be conditional.
+ * How far a running job has got, as a line beneath its row's meta line. A
+ * component rather than a hook in the row, because only running rows read it
+ * and a hook cannot be conditional.
  */
 function JobReportLine({
   store,
@@ -2155,17 +2180,11 @@ function JobReportLine({
   toolUseId: string;
 }): React.ReactElement | null {
   const progress = useReportFrom(store, toolUseId);
-  if (progress?.text === undefined) return null;
+  if (progress === null || progress.runs.length === 0) return null;
   return (
-    <>
-      <JobMetaSep />
-      <span
-        className="session-jobs-popover-report"
-        data-slot="session-jobs-popover-report"
-      >
-        {formatReportLine(progress)}
-      </span>
-    </>
+    <div data-slot="session-jobs-popover-report">
+      <ReportLine entry={progress} state="running" />
+    </div>
   );
 }
 
@@ -2187,9 +2206,11 @@ function LiveRunLine({
   store: ReportStore | undefined;
 }): React.ReactElement | null {
   const progress = useReportFrom(store, null);
+  // The one that spoke last: reports no call claimed share this one slot.
+  const run = progress?.runs.find((r) => r.reportAtMs === progress.reportAtMs);
   if (
-    progress?.text === undefined ||
-    progress.reportAtMs === undefined ||
+    progress?.reportAtMs === undefined ||
+    run === undefined ||
     Date.now() - progress.reportAtMs >= LIVE_RUN_FRESH_MS
   ) {
     return null;
@@ -2210,9 +2231,15 @@ function LiveRunLine({
       >
         unattached
       </span>
-      <span data-slot="session-jobs-popover-live-run-line">
-        {formatReportLine(progress)}
-      </span>
+      <div
+        className="session-jobs-popover-live-run-line"
+        data-slot="session-jobs-popover-live-run-line"
+      >
+        <ReportLine
+          entry={{ ...progress, runs: [run] }}
+          state={run.finished === true ? "finished" : "running"}
+        />
+      </div>
     </div>
   );
 }
@@ -2312,9 +2339,6 @@ function JobRow({
           </span>
         </>
       ) : null}
-      {job.status === "running" ? (
-        <JobReportLine store={reports} toolUseId={job.toolUseId} />
-      ) : null}
       {wakeBadge !== null ? (
         <TugBadge emphasis="tinted" role="danger" size="2xs">
           {wakeBadge}
@@ -2323,7 +2347,10 @@ function JobRow({
     </>
   );
   const textBlock = (
-    <TugPopupListItemText primary={<TugInlineMarkdown text={description} />} description={meta} />
+    <div className="session-jobs-popover-text">
+      <TugPopupListItemText primary={<TugInlineMarkdown text={description} />} description={meta} />
+      {job.status === "running" ? <JobReportLine store={reports} toolUseId={job.toolUseId} /> : null}
+    </div>
   );
   const action =
     job.status === "running" && onStopJob !== undefined ? (

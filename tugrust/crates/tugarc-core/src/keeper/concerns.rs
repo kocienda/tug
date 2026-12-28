@@ -180,13 +180,14 @@ fn following_sketches(record: &CycleRecord) -> Vec<Concern> {
         .collect()
 }
 
-/// The listed entries of `record` no arc has opened, with their states.
+/// The listed entries of `record` no arc has opened. A spike or a checklist
+/// is none of them: no arc opens on one, and no list states one.
 pub(super) fn unopened_listed<'a>(log: &str, record: &'a CycleRecord) -> Vec<&'a CycleEntry> {
     let states: BTreeMap<u32, EntryState> = entry_states(log, record).into_iter().collect();
     record
         .entries
         .iter()
-        .filter(|e| e.listed)
+        .filter(|e| e.listed && e.work.is_none())
         .filter(|e| {
             matches!(
                 states.get(&e.n),
@@ -275,7 +276,8 @@ fn unlisted_elsewhere(log: &str, record: &CycleRecord, all: &[CycleRecord]) -> V
 /// whole test, which the concern that offers an adopt and the adopt itself
 /// both run. `other` holds one entry, not moved away, stated by no list and
 /// carried by an arc that started after `record`'s run began, which is at
-/// least two listed entries; and the adopt is not pinned on the arc.
+/// least two listed entries, its spikes and checklists aside; and the adopt
+/// is not pinned on the arc.
 pub(super) fn adopt_candidate<'a>(
     log: &str,
     record: &CycleRecord,
@@ -301,7 +303,11 @@ pub(super) fn adopt_candidate<'a>(
             "the entry of cycle {from} is not carried by an arc"
         ));
     }
-    let listed: Vec<&CycleEntry> = record.entries.iter().filter(|e| e.listed).collect();
+    let listed: Vec<&CycleEntry> = record
+        .entries
+        .iter()
+        .filter(|e| e.listed && e.work.is_none())
+        .collect();
     let first = (listed.len() >= 2)
         .then(|| listed.iter().filter_map(|e| instant(&e.added)).min())
         .flatten();

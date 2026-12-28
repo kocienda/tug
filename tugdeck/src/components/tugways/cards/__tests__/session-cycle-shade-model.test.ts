@@ -19,6 +19,8 @@ import type { CycleEntryWire, CycleWire, WorkspacesChangesetSnapshot } from "@/l
 import {
   chooseCycle,
   cycleCellReading,
+  cycleCountText,
+  cycleWireCounts,
   clampCycleShadeFrac,
   cycleShadeHeightKey,
   cycleShadeForm,
@@ -202,7 +204,8 @@ describe("the cell's reading", () => {
   test("a cycle reads landed over its entries and names the cycle", () => {
     expect(cycleCellReading(GOLDEN)).toEqual({
       text: "1/4",
-      label: "cycle Arc hardening, 1 of 4 landed",
+      label: "cycle Arc hardening, 1/4 landed",
+      count: "1/4 landed",
     });
   });
 
@@ -215,15 +218,48 @@ describe("the cell's reading", () => {
     expect(cycleCellReading(null)).toBeNull();
   });
 
-  test("unbriefed entries are left out of the drawn fraction, and counted in the label", () => {
-    const promise = { text: "the CSS pass", brief: "briefs/direction.md" };
+  test("stubs are left out of the drawn fraction, and counted in the label", () => {
+    const stub = { text: "the CSS pass", brief: "briefs/direction.md" };
     const promised = cycle(
-      [entry(1, "joined"), entry(2, "unbriefed", { brief: "", promise }), entry(3, "unbriefed", { brief: "", promise })],
+      [entry(1, "joined"), entry(2, "stub", { brief: "", stub }), entry(3, "stub", { brief: "", stub })],
       { landed: 1 },
     );
     expect(cycleCellReading(promised)).toEqual({
       text: "1/1",
-      label: `cycle ${promised.name}, 1 of 1 landed, 2 to brief`,
+      label: `cycle ${promised.name}, 1/1 landed · 2 stubs`,
+      count: "1/1 landed · 2 stubs",
+    });
+  });
+});
+
+describe("the whole count", () => {
+  test("each part beside the arcs is said when there is any of it, and left out when there is none", () => {
+    const none = { landed: 2, total: 5, questions: 0, checked: 0, items: 0, stubs: 0 };
+    expect(cycleCountText(none)).toBe("2/5 landed");
+    expect(cycleCountText({ ...none, questions: 1, checked: 3, items: 7, stubs: 1 })).toBe(
+      "2/5 landed · 1 open question · 3/7 checked · 1 stub",
+    );
+    expect(cycleCountText({ ...none, questions: 2, stubs: 14 })).toBe("2/5 landed · 2 open questions · 14 stubs");
+    // A list with nothing checked still says what it holds.
+    expect(cycleCountText({ ...none, items: 4 })).toBe("2/5 landed · 0/4 checked");
+  });
+
+  test("spikes and checklists are left out of the arcs, and the drawn fraction with them", () => {
+    const mixed = cycle(
+      [
+        entry(1, "joined"),
+        entry(2, "dropped"),
+        entry(3, "ready", { kind: "spike", brief: "" }),
+        entry(4, "done", { kind: "checklist", brief: "" }),
+        entry(5, "stub", { brief: "", stub: { text: "the CSS pass", brief: "briefs/direction.md" } }),
+      ],
+      { landed: 1, questions: 1, checked: 2, items: 2 },
+    );
+    expect(cycleWireCounts(mixed)).toEqual({ landed: 1, total: 2, questions: 1, checked: 2, items: 2, stubs: 1 });
+    expect(cycleCellReading(mixed)).toEqual({
+      text: "1/2",
+      label: `cycle ${mixed.name}, 1/2 landed · 1 open question · 2/2 checked · 1 stub`,
+      count: "1/2 landed · 1 open question · 2/2 checked · 1 stub",
     });
   });
 });

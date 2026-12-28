@@ -12,10 +12,10 @@ const defaultConfig = {
   sessionId: null,
 };
 
-/** The prompt files one engine's rendering ships: its root's markdown, less the repository's guidance. */
+/** The prompt files one engine's rendering ships: its root's markdown. */
 const shipped = (engine: "claude" | "codex") => {
   const files = renderPlugin(undefined, engine);
-  const names = [...files.keys()].filter((path) => /^[^/]+\.md$/.test(path) && path !== "CLAUDE.md");
+  const names = [...files.keys()].filter((path) => /^[^/]+\.md$/.test(path));
   return new Map(names.map((name) => [name, files.get(name)!.bytes.toString("utf8")]));
 };
 

@@ -19,7 +19,7 @@ pub struct RunReport {
     pub total: Option<u64>,
     pub failures: Option<u64>,
     /// What the run counts (`file`, `test`, `phase`). A report that names
-    /// one is drawn as a report panel; one that does not is the one line.
+    /// none is drawn as a count of plain items.
     pub unit: Option<String>,
     /// How many units run at once.
     pub jobs: Option<u64>,
@@ -42,6 +42,32 @@ pub struct RunReport {
     /// runs, and a run's rows are its own: nothing another run reports can
     /// touch them.
     pub run_id: Option<String>,
+    /// How long a wait may take in all, in ms. It is what a wait's progress
+    /// is measured against, since its tries have no total.
+    pub limit_ms: Option<u64>,
+    /// One counter of a loop inside loops, and where it is now.
+    pub level: Option<LevelMove>,
+}
+
+/// One counter's report, as `tugtool report level` posts it. tugcast's fold
+/// holds the run's other counters.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct LevelMove {
+    /// What the counter counts, singular (`movie`).
+    pub name: String,
+    /// The one in hand, counting from 1; 0 before the first.
+    pub n: u64,
+    pub total: u64,
+    /// What the one in hand is called; `<name> <n>` when the caller has no
+    /// name for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    /// The one in hand failed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub failed: bool,
+    /// Why it failed, in a line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 /// A fresh run id: the clock, the process and a per-process count, so two
@@ -112,6 +138,7 @@ fn report_fields(
         ("total", report.total),
         ("failures", report.failures),
         ("jobs", report.jobs),
+        ("limit_ms", report.limit_ms),
     ] {
         if let Some(n) = value {
             fields.insert(key.into(), n.into());
@@ -122,6 +149,10 @@ fn report_fields(
     }
     if let Some(units) = &report.units {
         fields.insert("units".into(), units.clone());
+    }
+    if let Some(level) = &report.level {
+        let level = serde_json::to_value(level).expect("plain json");
+        fields.insert("level".into(), level);
     }
     if report.nests {
         fields.insert("nests".into(), true.into());
@@ -494,10 +525,11 @@ fn wait_text(elapsed: std::time::Duration, held: bool, last: &str) -> String {
 
 /// `tugtool report wait`: probe until the condition holds or the deadline
 /// passes, posting each probe as a report with no total — unit `probe`,
-/// `done` the probes run — so the block shows the wait as it goes and the
-/// call is not recorded as one that ran silent. A probe is never a pass or
-/// a fail: the panel draws a `probe` run as a wait, with no tally. The exit code is the
-/// wait's, not telemetry's: 0 when the probe exits 0, 1 at the deadline.
+/// `done` the probes run, `limit_ms` how long it may take — so the block
+/// shows the wait as it goes and the call is not recorded as one that ran
+/// silent. A probe is never a pass or a fail: a `probe` run is drawn as a
+/// wait, against its limit. The exit code is the wait's, not telemetry's: 0
+/// when the probe exits 0, 1 at the deadline.
 /// The reports themselves stay telemetry, made only with a calling session.
 ///
 /// With `watch`, each round also samples the size of that file or directory
@@ -563,6 +595,7 @@ pub fn run_wait(wait: WaitArgs) -> u8 {
                 needles: needles.clone(),
                 // The probe that held is the wait's last.
                 finished: held,
+                limit_ms: Some(limit.as_millis() as u64),
                 ..RunReport::default()
             });
         }
@@ -586,6 +619,36 @@ pub fn run(report: RunReport) {
         return;
     }
     let _ = post_report(&report);
+}
+
+/// `tugtool report level`: one counter of a loop inside loops moves, or with
+/// `finished` the whole run is over. Silent, and always `Ok`.
+pub fn run_level(label: String, level: Option<LevelMove>, finished: bool, needles: Vec<String>) {
+    let level = level.map(|mut level| {
+        level.item = match level.item {
+            Some(item) => Some(crate::report_unit::clip_title(&item)),
+            None if level.n > 0 => Some(format!("{} {}", level.name, level.n)),
+            None => None,
+        };
+        level.title = level.title.as_deref().map(crate::report_unit::clip_title);
+        level
+    });
+    let text = match &level {
+        Some(LevelMove {
+            item: Some(item), ..
+        }) => item.clone(),
+        _ if finished => "done".to_string(),
+        _ => String::new(),
+    };
+    run(RunReport {
+        label: Some(label),
+        text,
+        unit: Some("level".into()),
+        needles,
+        finished,
+        level,
+        ..RunReport::default()
+    });
 }
 
 /// A phased run, as `report phase` keeps it between a recipe's calls: the
@@ -700,6 +763,8 @@ impl PhaseRun {
             nests: false,
             finished: self.running() >= self.names.len(),
             run_id: Some(self.run_id.clone()),
+            limit_ms: None,
+            level: None,
         }
     }
 

@@ -890,6 +890,45 @@ fn the_session_that_wrote_a_brief_is_shown() {
     assert!(!shown.was_read(&identity, &ev));
 }
 
+/// A question on the cycle is named to the model as one, with no brief.
+#[test]
+fn a_spike_is_shown_as_a_spike() {
+    let f = fixture();
+    let new = tugarc_core::spike_record::NewSpike {
+        question: "One database, or a file each?".into(),
+        ..Default::default()
+    };
+    let spike =
+        tugarc_core::spike_record::create_spike(&f.paths, &f.repo, &new, &By::none()).unwrap();
+    add_entry(
+        &f.paths,
+        &f.repo,
+        &f.cycle,
+        NewEntry {
+            work: Some(tugarc_core::cycle::EntryWork::Spike { id: spike.id }),
+            from: vec!["A".into()],
+            ..NewEntry::default()
+        },
+    )
+    .unwrap();
+    let input = compose_input(
+        &Material {
+            paths: &f.paths,
+            repo: &f.repo,
+            subject: &subject(&f),
+            asked: &[],
+            concerns: &[],
+            private: &|_| false,
+            canon: &identity,
+        },
+        &mut Shown::default(),
+    );
+    assert!(
+        input.contains("- 2 ready, listed, spike \"One database, or a file each?\", from A\n"),
+        "{input}"
+    );
+}
+
 #[test]
 fn a_proposal_rests_only_on_a_turn_the_run_read() {
     let propose = |turn: Option<u32>| Change::Propose {
