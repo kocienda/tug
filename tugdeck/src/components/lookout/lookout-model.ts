@@ -193,11 +193,13 @@ export interface LookoutStatusLine {
  * cannot read says the card is not connected; then the mode: Manual, or in
  * Automatic the checks timer stopped at its horizon, the event stream off so
  * the timer runs alone, or live. Before the first frame says, the card reads
- * only as Manual does, so it says so.
+ * only as Manual does, so it says so. With the filter on GitLab, whose
+ * requests the timer alone reads, live is "Every 30 s".
  */
 export function statusLine(
   snapshot: LookoutSnapshot,
   clock: (ms: number) => string = formatClock,
+  filter: ForgeFilter = "all",
 ): LookoutStatusLine {
   const read = snapshot.readAtMs === null ? "" : `Updated ${clock(snapshot.readAtMs)}`;
   const line = (status: LookoutStatus, word: string, title: string): LookoutStatusLine => ({
@@ -220,9 +222,11 @@ export function statusLine(
       "The checks timer stopped after 6 hours of checks. Refresh starts it again.",
     );
   }
-  const polled = polledNames(snapshot);
+  // With one service in use the filter does not apply, as in `filterByForge`.
+  const gitlabOnly = filter === "gitlab" && showsForgeFilter(snapshot);
+  const polled = gitlabOnly ? ["GitLab"] : polledNames(snapshot);
   const sends = polled.length > 1 ? "send" : "sends";
-  if (polled.length > 0 && !usesDotCom(snapshot)) {
+  if (gitlabOnly || (polled.length > 0 && !usesDotCom(snapshot))) {
     return line(
       "polling",
       "Every 30 s",

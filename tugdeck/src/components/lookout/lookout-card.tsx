@@ -111,6 +111,7 @@ import {
   filteredEmpty,
   FORGE_FILTERS,
   forgeName,
+  formatClock,
   isPublicHost,
   prHostPrefix,
   prTitle,
@@ -425,7 +426,7 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
   const strips = troubleStrips(snapshot);
   const empty = emptyState(snapshot) ?? filteredEmpty(snapshot, forge);
   const hidden = hiddenPrsLine(snapshot);
-  const line = statusLine(snapshot);
+  const line = statusLine(snapshot, formatClock, forge);
   const refresh = (): void => store.refresh();
 
   // The pane's `⋯` menu: the update modes, the one that holds checked. The

@@ -453,6 +453,21 @@ describe("GitHub and GitLab together", () => {
     expect(emptyState(alone)).toBeNull();
   });
 
+  test("the header says how the filtered tiles are updated", () => {
+    const live = { ...both, mode: "automatic" as const };
+    const clock = (): string => "9:18";
+    expect(statusLine(live, clock, "all").word).toBe("Live");
+    expect(statusLine(live, clock, "github").word).toBe("Live");
+    expect(statusLine(live, clock, "gitlab")).toMatchObject({ status: "polling", word: "Every 30 s" });
+    expect(statusLine(live, clock, "gitlab").title).toStartWith("Automatic: GitLab sends no live events");
+    // What stops or holds every read still comes first.
+    expect(statusLine({ ...live, mode: "manual" }, clock, "gitlab").word).toBe("Manual");
+    expect(statusLine({ ...live, timer: "stopped" }, clock, "gitlab").word).toBe("Paused after 6 h");
+    // A saved filter with no control to undo it does not apply.
+    const alone = snap({ gh: SIGNED_IN, mode: "automatic", repos: [github], prs: [pr("a/one", 1)] });
+    expect(statusLine(alone, clock, "gitlab").word).toBe("Live");
+  });
+
   test("a failed job is handed over with the command that reads it on GitLab", () => {
     expect(handPrompt(mr, check("unit", "failed"))).toBe(
       'The job "unit" failed on g/sub/two!4, "Throttle" (https://git.acme.test/g/sub/two/-/merge_requests/4). ' +
