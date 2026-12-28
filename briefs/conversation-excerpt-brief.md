@@ -1,0 +1,104 @@
+<!-- tug-brief: 2e4602ab -->
+# An Excerpt of the Conversation, Under the Opened Arc
+
+**Purpose:** The conversation shown under an opened arc, sketch or brief on the full-size Cycles & Arcs card is the whole of what was said, and it is far too much. The reader wants a grounding in what the work was about, and has to dig through the whole conversation to find it.
+
+---
+
+## Purpose {#purpose}
+
+`briefs/arc-conversation-brief.md` put the conversation under an opened mark, whole and in order. Having used it, the user said:
+
+> The amount of material we include in the conversation when I click on a cycle brief in the standalone card *is far too much*. If we bury the user in a huge stream of conversation content, we're not helping them. They still have to dig through a huge amount of material to find what they're probably looking for.
+
+The reader this was built for asked for context about an arc without fishing for its session. The user's reading of that request: "he just wants a grounding in what the cycle and arc and brief were about". The user named the way to give it:
+
+> We could take an editorial approach where we drop unneeded parts of conversations, but the parts we include are *verbatim* as they appeared in the transcript. If we drop conversation rounds, we need some kind of `...` rendering to show that we have skipped content and that what is being shown is an excerpt.
+
+> In addition, this content *must use the same style it had in the transcript*. We can't reformat the content, since that will make it seem like (maybe) it's different than what appeared in the transcript.
+
+And how the parts are chosen:
+
+> I think we could run an *Observer-like* pass over the content when we create a sketch or brief or arc or cycle, to ensure we have the proper material to reference back to, and have it in a way that's cheap to access and show.
+
+---
+
+## Evidence {#evidence}
+
+**[F01] One opened arc shows thousands of words** — the session that launched the arc `arc-conversation` is 8 turns and about 4,100 words of the user's and the model's prose, as `tugtool session show` prints it; the session that audited it is 9 turns and about 2,300. Both stand under the one opened arc, beside the sessions that worked its steps. The earlier brief measured the three working sessions of `slak-menus` at 83 passages and about 24,000 characters ([F05] there). **(verified by count)**
+
+**[F02] The card redraws the conversation in a form of its own** — every row in `tugdeck/src/components/arcs/work-conversation-view.tsx` is a `TugTranscriptEntry` with `density="compact"`, where the Session card's rows are `regular`, and the half's type is set in `work-conversation-view.css` rather than taken from the transcript. So what is shown does not look like what was said. **(verified by reading)**
+
+**[F03] The keeper already wakes on these records and already reads these conversations** — it wakes on work-log lines of kind `arcs.stated`, `brief.committed`, `arc.joined`, `arc.discarded` and `cycle.keep` (`tugrust/crates/tugcast/src/feeds/work_log.rs`), with two jobs, `keeper-retrieve` and `keeper-decide` (`tugrust/crates/tugcast/src/feeds/keeper_agent.rs`). Its `ground-sketch` change reads the turns where the user settled the work, and every change it returns names its evidence as a session and a turn, which Rust checks before applying (`tugrust/crates/tugarc-core/src/keeper/`). **(verified by reading `tuglaws/cycles.md` and the code)**
+
+**[F04] The cycles law already rejected putting this kind of work in the Observer** — "*Rejected: living in the Observer, whose one model setting and one lane it would have shared.*" (`tuglaws/cycles.md`, The keeper). The Observer narrates running sessions and leaves an ended one alone ([D187]). **(verified by reading)**
+
+**[F05] The histories the card reads from are swept at 30 days** — `briefs/overview-historical-reach-brief.md` [F05]: Claude Code removes transcripts after 30 days by default, and no setting here changes that. So an arc opened a month after it landed has no conversation left to read, and [B07] of that brief chose, "for now", to copy nothing. **(verified there; not measured again)**
+
+**[F06] A turn is already addressable, and the reader is fast** — the conversation reader gives numbered turns, the user's words, the model's prose in passages around its tool calls, and pictures by name (`tugrust/crates/tugcore/src/session_transcript/conversation.rs`). It takes a 62 MB history in 0.06 s ([D244]). **(verified in the earlier arc)**
+
+**[F07] The recap links into the conversation rows** — the recap's in-place links scroll to rows marked `data-turn` and `data-who`, or `data-passage` (`tugdeck/src/components/arcs/arc-recap-view.tsx`). A turn the recap quotes and the excerpt leaves out would be a dead link. **(verified by reading)**
+
+**[F08] Tests pin the whole-text behaviour** — `tests/app-test/at1035-cycles-deck-card-conversation.test.ts` expects every paragraph of a long message, exact turn links and tool counts; `at1036-cycles-deck-card-closed-sessions.test.ts` and `tugdeck/src/lib/__tests__/work-conversation.test.ts` rest on the same shape. **(verified by reading)**
+
+---
+
+## Decisions {#decisions}
+
+**[B01] An opened mark shows an excerpt of the conversation, never the whole of it.** This holds for an arc, a sketch, a brief's entry and a stub alike. The reason is the user's: a stream of everything said makes the reader do the digging the card was meant to save. The two halves stay, *How it came about* and *The work*, and each is an excerpt.
+
+**[B02] What is shown is verbatim, and the unit is the turn.** A turn in the excerpt is the user's words whole and the model's answer whole, the answer being its prose after its last tool call. Nothing is reworded, summarised or shortened. The model's passages between tool calls and its tool counts are left out of a shown turn, and marked as left out ([B03]).
+
+**[B03] Everything left out is marked where it was.** Between two shown turns that are not neighbours stands a gap mark: `…` with how many turns it stands for. Inside a shown turn, the same mark stands where passages between tool calls were left out. The mark is what tells the reader this is an excerpt. Pressing one shows what it stands for, in place, read from the history; when the history is no longer on disk the mark says so and cannot be pressed.
+
+**[B04] A shown turn is drawn exactly as the Session card's transcript draws it.** The same row component at its regular density, the same type size and spacing, the same markdown rendering, the same "You" and engine attributions. The user's reason: restyled words may seem to be different words. The compact form and the half's own type size are removed. The transcript's row is reused, never copied, so a change to the transcript's look reaches the excerpt.
+
+**[B05] A model chooses which turns are shown, and writes none of them.** The pass answers with a session and turn numbers only, each with a short reason kept in the keeper's log, never shown as part of the excerpt. Rust checks each pick and takes the words from the history itself. So a model's output cannot alter a word the reader sees. This narrows [B02] of `briefs/arc-conversation-brief.md` and [D244], which said no model stands between the reader and what was said: a model now chooses, and still never writes.
+
+**[B06] The pass is a third job of the keeper, not part of the Observer.** The user asked for "an Observer-like pass"; the keeper is the agent of that kind that already wakes on these records, reads these conversations and has a checked writer ([F03]), and the law already ruled the Observer out for record work ([F04]). It wakes on what it wakes on today: a sketch or a list stated, a brief committed, an arc joined or discarded, and `tugtool cycle keep`. Nothing polls. A pick is a kept change like the keeper's others: logged on the cycle, refused where it names a private session or a turn the run did not read, and correctable by `tugtool cycle keep <id> --note`.
+
+**[B07] The excerpt has a budget, kept by the writer.** At most six turns for how the work came about and four for the work itself. Rust drops picks past the budget, in the order the model gave them. The last answer on the arc is always in *The work*, and every turn the recap quotes is always in its half ([F07]), whether or not the model picked them; these count against the budget first.
+
+**[B08] The picked words are copied onto the record, byte for byte, with where they came from.** Each kept turn carries its session, its turn number and the text of the user's words and the answer. This is what makes the excerpt cheap to show and keeps it readable after the history is swept ([F05]). It is a bounded step past [B07] of `briefs/overview-historical-reach-brief.md`: ten turns a record at most, never a transcript. Pictures are not copied; a shown turn names its pictures as now, and they are read from the history while it lasts.
+
+**[B09] Privacy is still asked at each read.** A kept turn whose session the ledger now holds as private, or holds no row for, is refused at the read exactly as [D244] says, and its copy is never sent. The page still names a record and never a session or a file, and opening still starts no session.
+
+**[B10] Until a pick exists, a rule makes the excerpt.** A running arc, a record made before this change, or the keeper switched off has no pick. Then the excerpt is the turns the records already name (a sketch's sources, an entry's `stated_by`, the first turn of each working session) and the last answer, within the same budget, read from the history. A running arc is still followed by its watch, and the newest answer replaces the last one shown.
+
+**[B11] A pick, once kept, changes only on a wake.** It is made when the sketch or the brief is recorded and made again when the arc joins, when *The work* is complete. Between wakes the excerpt does not move under the reader.
+
+**[B12] A very long answer is folded past a height.** One answer of several screens would undo the trim on its own. It is drawn to a fixed height in the transcript's own style, with "Show the rest" under it, and never cut by characters or re-flowed. The page keeps one scrollbar.
+
+**[B13] The recap stays as it is.** It is already short and already verbatim. Its in-place links keep working because the turns it quotes are always shown ([B07]).
+
+**[B14] This reverses "whole and in order", and the documents say so.** [B05] and [B11] of `briefs/arc-conversation-brief.md`, "It is what was said, whole and in order" in `tuglaws/cycles.md`, and the matching sentences of [D244] and `docs/features.md` are rewritten in the same arc. The tests of [F08] that assert the whole text are changed to assert the new guarantee in its place: every shown word is verbatim, every omission is marked, and a pressed mark shows what it stood for. The commit says the earlier decision is reversed.
+
+---
+
+## Open Questions {#open-questions}
+
+- **The budget's numbers.** Six and four are a first guess ([B07]). They want one look at real opened arcs once the excerpt draws, and are constants in one place.
+
+---
+
+## Non-goals {#non-goals}
+
+- **A summary written by a model.** Rejected in the earlier brief and still rejected: it puts another account between the reader and what was said.
+- **Shortening a message by characters, or quoting part of a sentence.** An excerpt leaves out whole turns and whole passages, and marks each.
+- **A second look for conversation rows.** The compact form is removed, not kept as an option.
+- **Running the pass in the Observer.** [F04].
+- **Copying whole transcripts, or pictures, onto records.** [B08] copies a bounded pick of text.
+- **A backfill pass over records that already exist.** They show the rule-made excerpt ([B10]); `tugtool cycle keep` asks for a pick on one cycle.
+- **Changing the recap, the card's header, the sidebar card or the cycle shade.**
+
+---
+
+## Exit {#exit}
+
+**An arc.** Its steps, in the order they must land:
+
+1. Keep an excerpt on a record: the kept turns with their addresses and text, the budget, and the writer's checks ([B07], [B08]).
+2. Make the rule-made excerpt in the server, and serve an excerpt in place of the whole conversation, with what each gap stands for and a read of one gap's turns ([B03], [B09], [B10]).
+3. Add the keeper's third job and its pick change, waking as [B06] says, and run `just keeper-eval`.
+4. Draw the excerpt with the transcript's own rows, the gap marks and the fold for a long answer, and remove the compact form ([B04], [B12]).
+5. Change the tests of [F08] to the new guarantee, add the app-test for a pressed gap and a swept history, and rewrite the documents of [B14].
