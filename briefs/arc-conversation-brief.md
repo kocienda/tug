@@ -104,7 +104,7 @@ How it ended is an excerpt because the whole message stands at the foot of the c
 
 ## Exit {#exit}
 
-**One arc**, `arc-transcript`. A sketch of its steps, in the order they rest on each other:
+**One arc**, `arc-conversation`. A sketch of its steps, in the order they rest on each other:
 
 1. The reader gains pictures, stage headings and a conversation-only form, tested over recorded histories from both engines.
 2. The server answers for an arc's or a sketch's conversation: which sessions, which turns, both parts, and what it refuses.
