@@ -56,13 +56,15 @@ afterEach(() => {
   fake = null;
 });
 
-/** Wait for `cond`, up to `timeoutMs`; the thread is real, so arrival is asynchronous. */
-async function until(cond: () => boolean, what: string, timeoutMs = 5_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!cond()) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await Bun.sleep(5);
-  }
+/**
+ * Wait for `cond`; the thread is real, so arrival is asynchronous. It keeps
+ * no deadline of its own: how long a Worker takes to load and handshake is a
+ * fact about the machine, and a 5 s limit here once failed a release run that
+ * passed on the next. A wait that never ends is ended by the recipe's hang
+ * guard, which names the test; `what` says in the source what it waited for.
+ */
+async function until(cond: () => boolean, _what: string): Promise<void> {
+  while (!cond()) await Bun.sleep(5);
 }
 
 function frameBytes(feedId: number, text: string): Uint8Array {
