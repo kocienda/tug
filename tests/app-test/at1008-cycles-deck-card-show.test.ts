@@ -263,6 +263,7 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
         await app.dispatchControlAction("focus-pane", { paneId: "p2" });
         await app.waitForCondition<boolean>(responder("B"), { timeoutMs: 5000 });
         await chooseCycleOption(rail, surface(firstId), "open-in-card");
+        // card-dom: shell — which card is active is the deck's record.
         await app.waitForCondition<boolean>(responder(alone.id), { timeoutMs: 5000 });
         expect((await fullCards(app)).length, "chosen again, the same card comes forward").toBe(2);
         // The first card was opened on the other cycle alone and holds two now.
@@ -301,20 +302,21 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
 
         // 7. A page with no width, as a card's is before the deck places it.
         const openHeight = `document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map-under"]').style.height`;
-        const was = await made.card.evalJS<string>(openHeight);
+        const page: BodyApp = made.card;
+        const was = await page.evalJS<string>(openHeight);
         // Six frames on, the map's observer and any new cut have run.
-        await made.card.evalJS<null>(`(() => {
+        await page.evalJS<null>(`(() => {
           document.querySelector('[data-slot="cycles-card"]').style.width = "0px";
           let left = 6;
           const step = () => { left -= 1; if (left > 0) requestAnimationFrame(step); else window.__at1008 = true; };
           requestAnimationFrame(step);
           return null;
         })()`);
-        await made.card.waitForCondition<boolean>(
+        await page.waitForCondition<boolean>(
           `window.__at1008 === true && document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map"]').clientWidth < 28`,
           { timeoutMs: 5000 },
         );
-        expect(await made.card.evalJS<string>(openHeight), "an open mark is not measured on a page with no width").toBe(was);
+        expect(await page.evalJS<string>(openHeight), "an open mark is not measured on a page with no width").toBe(was);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

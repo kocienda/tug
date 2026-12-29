@@ -33,7 +33,7 @@ export interface LogRowProps {
 }
 
 /** The level chip's tone: quiet for debug, louder as the level rises. */
-const LEVEL_BADGE: Record<TugDevLogLevel, { emphasis: TugBadgeEmphasis; role: TugBadgeRole }> = {
+export const LEVEL_BADGE: Record<TugDevLogLevel, { emphasis: TugBadgeEmphasis; role: TugBadgeRole }> = {
   debug: { emphasis: "ghost", role: "inherit" },
   info: { emphasis: "tinted", role: "data" },
   warn: { emphasis: "tinted", role: "caution" },
@@ -44,7 +44,7 @@ const LEVEL_BADGE: Record<TugDevLogLevel, { emphasis: TugBadgeEmphasis; role: Tu
  * Format a `Date.now()` timestamp as `HH:MM:SS.mmm` in the local
  * timezone. Stable width for column alignment.
  */
-function formatTimestamp(ts: number): string {
+export function formatTimestamp(ts: number): string {
   const d = new Date(ts);
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");

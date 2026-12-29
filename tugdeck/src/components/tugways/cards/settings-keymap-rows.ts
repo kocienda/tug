@@ -190,6 +190,16 @@ export function buildKeymapRows(
   return rows;
 }
 
+/** The whole list in two phrases: how many commands, and how many the user has changed. */
+export function keymapSummary(rows: readonly KeymapRow[]): { commands: string; changed: string } {
+  const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  const changed = rows.filter((row) => row.overridden).length;
+  return {
+    commands: count(rows.length, "command"),
+    changed: `${changed === 0 ? "No shortcuts" : count(changed, "shortcut")} changed`,
+  };
+}
+
 /**
  * The id of the chord-probe row.
  *

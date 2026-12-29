@@ -25,6 +25,9 @@
  * sidebar: the card takes the cycle in if it lacks it, opens the mark and
  * scrolls to it (`open-cycles-in-card`).
  *
+ * Folded, the card is a line of discs for each cycle, and neither choice
+ * (`cycles-card-folded`).
+ *
  * Each cycle is the one reading every surface draws (`readCycle`), and what a
  * press on it may do comes from the one set of host parts (`cycle-hosting`).
  *
@@ -58,6 +61,8 @@ import {
 } from "@/components/arcs/cycles-card-opened";
 import { projectArcsCard, type ClosedCycle } from "@/components/arcs/arcs-projection";
 import { CycleOpenedMark } from "@/components/arcs/cycles-card-detail";
+import { cycleAbsentWords, cyclesEmptyWords, foldedCycles, foldedDiscSlots } from "@/components/arcs/cycles-card-folded";
+import { CyclesCardFoldedFace } from "@/components/arcs/cycles-card-folded-face";
 import { cyclesCardHeader, CYCLES_CARD_TITLE } from "@/components/arcs/cycles-card-header";
 import { useCycleHosting } from "@/components/arcs/cycle-hosting";
 import {
@@ -96,6 +101,7 @@ import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control"
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
+import { useMeasure } from "@/components/tugways/use-measure";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { cardTitleStore } from "@/lib/card-title-store";
@@ -315,6 +321,14 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
     order: MAPS_ORDER + i * CYCLE_MAP_ORDER_ROOM,
   });
 
+  // The folded face. The card's own box is measured, which the fold leaves in
+  // layout, so the face is right before it is ever shown.
+  const folded = useMemo(() => foldedCycles(items), [items]);
+  const [slots, setSlots] = useState(0);
+  const named = folded.lines.some((line) => line.kind === "discs" && line.name !== null);
+  const more = folded.more > 0;
+  useMeasure(cardRef, (el) => setSlots(foldedDiscSlots(el.clientWidth, { named, more })), [named, more]);
+
   const hosting = useCycleHosting(source.rows);
   return (
     <ResponderScope>
@@ -326,6 +340,7 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
           (responderRef as (node: HTMLDivElement | null) => void)(el);
         }}
       >
+        <CyclesCardFoldedFace folded={folded} slots={slots} all={scope.all} />
         <BarScope>
           <div className="cycles-card-bar" data-slot="cycles-card-bar" ref={barRef as (el: HTMLDivElement | null) => void}>
             <div className="cycles-card-bar-choice">
@@ -368,7 +383,7 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
         <div className="cycles-card-scroll" data-slot="cycles-card-scroll" data-tug-scroll-key="cycles-card">
           {items.length === 0 ? (
             <TugStateLine layout="fill" data-slot="cycles-card-empty">
-              {scope.all ? "No open cycles" : "No cycle chosen"}
+              {cyclesEmptyWords(scope.all)}
             </TugStateLine>
           ) : (
             items.map((item, i) => (
@@ -406,15 +421,9 @@ function CyclesCardCycle({
     return <OpenCycle read={item.read} tile={tile} headed={headed} hosting={hosting} opening={opening} />;
   }
   if (item.kind === "closed") return <ClosedCycleRecord cycle={item.cycle} tile={tile} headed={headed} opening={opening} />;
-  const words =
-    item.kind === "shelved"
-      ? `${item.cycle.name} is shelved.`
-      : item.reading
-        ? `Reading ${item.name}…`
-        : `${item.name} is in no open project.`;
   return (
     <section className="cycles-card-cycle" data-slot="cycles-card-cycle" data-cycle={item.id} data-standing={item.kind}>
-      <TugStateLine align="start">{words}</TugStateLine>
+      <TugStateLine align="start">{cycleAbsentWords(item)}</TugStateLine>
     </section>
   );
 }

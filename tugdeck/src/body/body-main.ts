@@ -167,7 +167,7 @@ import { runCrossingSolve } from "./crossing-solve";
 import { drawnSignature, movedParts, saysStale, staleAfter, staleClass, type StaleClass } from "./body-staleness";
 import { paneChrome } from "../bus/declarations/pane";
 import { flushOwedReflows, reflowOwed } from "../lib/owed-reflow";
-import { readCrossingAnchor, readCrossingBand } from "../lib/crossing-band";
+import { noteCrossingFace, readCrossingAnchor, readCrossingBand } from "../lib/crossing-band";
 import { noteBodyCrossing } from "../lib/body-crossing-signal";
 import { deckTrace } from "../deck-trace";
 import { createBodyLand } from "./body-land";
@@ -1347,6 +1347,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     crossing?.end();
     crossing = null;
     if (next.phase !== "begin") return;
+    noteCrossingFace(document);
     const root = document.getElementById("deck-container") ?? document.body;
     bodyLand.begin();
     const episode = beginResizeEpisode(root, next.durationMs ?? 0);

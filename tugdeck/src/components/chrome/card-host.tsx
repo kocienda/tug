@@ -131,6 +131,7 @@ import { BodyStandIn } from "./body-stand-in";
 import { deckTrace, type SaveCallbackSource } from "../../deck-trace";
 import { applyBagFocus } from "../../focus-transfer";
 import { CardIdContext } from "@/lib/card-id-context";
+import { CardFoldedFaceSlot, CardFoldedFaceSlotContext } from "@/components/chrome/card-folded-face";
 import { holdFoldedBody } from "@/lib/folded-body";
 import { useSpaceLayerShownSource } from "./space-layer";
 
@@ -1924,6 +1925,10 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
   // the old one in one commit. L07.
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
 
+  // The slot a card's folded face is portaled into (`card-folded-face.tsx`).
+  // Set in the same commit as `rootEl`, so it costs no render of its own.
+  const [foldedFaceSlot, setFoldedFaceSlot] = useState<HTMLDivElement | null>(null);
+
   // Compose the card-root ref with `responderRef` (a callback ref the
   // responder chain uses for DOM anchoring) and the `rootEl` state
   // setter (driving the registration effect below). A stable
@@ -2063,6 +2068,9 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
           display: isActive ? "contents" : "none",
         }}
       >
+        {/* First, ahead of the body: its stylesheet hides what follows it. */}
+        <CardFoldedFaceSlot ref={setFoldedFaceSlot} />
+        <CardFoldedFaceSlotContext value={foldedFaceSlot}>
         <TugPaneFrameContext value={hostPaneFrameEl}>
         <TugPanePortalContext value={hostCardRootEl}>
           <CardIdContext value={cardId}>
@@ -2097,6 +2105,7 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
           </CardIdContext>
         </TugPanePortalContext>
         </TugPaneFrameContext>
+        </CardFoldedFaceSlotContext>
       </div>
     </CardPortal>
   );

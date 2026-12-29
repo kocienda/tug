@@ -16,7 +16,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { note } from "./_harness";
+import { note, type BodyApp } from "./_harness";
 import { openGroup, present, repositoryFolder } from "./configure-tug-fixture";
 import { folderReads, inSetup, startSession } from "./setup-folder-fixture";
 
@@ -45,7 +45,8 @@ describe.skipIf(!SHOULD_RUN)("at1014 — setup in one project", () => {
       note(`at1014 one project: ${JSON.stringify(read)}`);
       expect(await overlay.evalJS<boolean>(present(HOW_IT_OPENS)), "there is nothing to ask").toBe(false);
 
-      const { cardId, body } = await startSession(app, overlay);
+      const { cardId, body: started } = await startSession(app, overlay);
+      const body: BodyApp = started;
       await body.waitForCondition<boolean>(present(PROMPT_INPUT), { timeoutMs: 30_000 });
       expect(await body.evalJS<boolean>(present(PICKER_OPEN)), "no Choose Session").toBe(false);
       expect(

@@ -61,6 +61,7 @@ async function park(app: App): Promise<string> {
 }
 
 async function goBack(app: App, home: string): Promise<void> {
+  // card-dom: shell — the workspaces are the deck's.
   await app.evalJS<null>(`(window.tugdeck.lab.dispatch("activate-space", { spaceId: ${JSON.stringify(home)} }), null)`);
   await pollFor(() => app.evalJS<string>(ACTIVE_SPACE), (id) => id === home, 5_000);
 }

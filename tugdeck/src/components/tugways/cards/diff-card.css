@@ -15,3 +15,14 @@
   overflow: auto;
   padding: 0.75rem;
 }
+
+/* ---- Folded form ---- */
+
+/* The band is the file rows. The document's toolbar repeats the counts the
+   masthead carries, and its controls belong to the open card, so it leaves
+   layout once the fold has settled (`lib/folded-body.ts`), never on the fold's
+   first frame, where it would move the rows under the moving edge. The rule is
+   the card's rather than the document's: only a card folds. */
+[data-card-host][data-card-fold="settled"] .diff-card .diff-document-header {
+  display: none;
+}

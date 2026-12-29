@@ -19,6 +19,7 @@
 
 import { cardInspection } from "../bus/declarations/card";
 import { cardServicesStore } from "../lib/card-services-store";
+import { sessionTagStore } from "../lib/session-tag-store";
 import { relayableInspection } from "../lib/telemetry-inspection-store";
 
 /**
@@ -44,10 +45,13 @@ export function installInspectionPublisher(cardId: string): () => void {
     follow();
     publish();
   });
+  // The inspection carries the session's name, and a callsign can land late.
+  const releaseTags = sessionTagStore.subscribe(publish);
   follow();
   publish();
   return () => {
     releaseServices();
+    releaseTags();
     releaseSession?.();
     cardInspection.set(null);
   };

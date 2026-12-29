@@ -1,0 +1,24 @@
+/* card-folded-line.css — a folded face's one line, centred down the band. When
+   it runs out of room both halves clip, the title last.
+
+   Laws: [L20] placement only. */
+
+.card-folded-line {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  min-block-size: 0;
+  padding: 0 16px;
+}
+
+.card-folded-line-title {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.card-folded-line-detail {
+  flex: 0 9999 auto;
+  min-inline-size: 0;
+}

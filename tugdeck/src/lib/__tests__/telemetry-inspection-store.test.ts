@@ -14,6 +14,7 @@ import type { TugConnection } from "@/connection";
 import { ConnectionLifecycle } from "@/lib/connection-lifecycle";
 import { CodeSessionStore } from "@/lib/code-session-store";
 import { TestFrameChannel } from "@/lib/code-session-store/testing/mock-feed-store";
+import { sessionTagStore } from "@/lib/session-tag-store";
 import {
   INSPECTION_STATE_KEYS,
   isTelemetryInspection,
@@ -36,6 +37,7 @@ function makeStore(tugSessionId: string, displayLabel: string): CodeSessionStore
 function inspection(cardId: string, phase: TelemetryInspection["fields"]["phase"] = "idle"): TelemetryInspection {
   return {
     cardId,
+    name: "tug:one",
     fields: { phase, transcript: [], tugSessionId: "s-1", displayLabel: "One", transportState: "online" },
     state: pickInspectionState(makeStore("s-1", "One")._getInternalStateForDevPanel()),
   };
@@ -43,6 +45,17 @@ function inspection(cardId: string, phase: TelemetryInspection["fields"]["phase"
 
 afterEach(() => {
   telemetryInspectionStore._resetForTest();
+});
+
+describe("an inspection's name", () => {
+  test("is the session's callsign once it is known, and its short id until then", () => {
+    const id = "5e551011-0000-4000-8000-000000000001";
+    const store = makeStore(id, "One");
+    expect(relayableInspection("c9", store).name).toBe("5e551011");
+    sessionTagStore.setTag(id, "mighty-cabin");
+    expect(relayableInspection("c9", store).name).toBe("mighty-cabin");
+    sessionTagStore.setTag(id, null);
+  });
 });
 
 describe("telemetryInspectionStore", () => {

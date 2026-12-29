@@ -64,3 +64,15 @@
   font-size: 0.6875rem;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
+
+/* ---- Folded form ---- */
+
+/* The band has room for the name and the version, whole and centred. The icon
+   and the build lines leave layout once the fold has settled
+   (`lib/folded-body.ts`). */
+[data-card-host][data-card-fold="settled"] .about-card-icon,
+[data-card-host][data-card-fold="settled"] .about-card-icon-image,
+[data-card-host][data-card-fold="settled"] .about-card-detail,
+[data-card-host][data-card-fold="settled"] .about-card-copyright {
+  display: none;
+}

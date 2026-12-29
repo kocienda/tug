@@ -25,6 +25,7 @@ describe("mediaFailureText", () => {
   test("an unreadable file names its kind", () => {
     expect(mediaFailureText("unreadable", "image")).toBe("This image couldn’t be loaded.");
     expect(mediaFailureText("unreadable", "video")).toBe("This video couldn’t be played.");
+    expect(mediaFailureText("unreadable", "pdf")).toBe("This PDF couldn’t be opened.");
   });
 });
 

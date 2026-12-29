@@ -978,79 +978,82 @@ export function ChangesFileRow({
               {counts !== null ? (
                 <DiffSummaryBadges added={counts.added} removed={counts.removed} />
               ) : null}
-              {popOut !== null ? (
-                <PopOutDiffButton
-                  descriptor={popOut}
-                  label={`Open diff for ${file.path} in a card`}
+              {/* The row's buttons, as one group a host can take out whole. */}
+              <span className="changes-list-row-verbs">
+                {popOut !== null ? (
+                  <PopOutDiffButton
+                    descriptor={popOut}
+                    label={`Open diff for ${file.path} in a card`}
+                  />
+                ) : null}
+                <TugBlockFoldCue
+                  open={expanded}
+                  onOpenChange={(open) => onToggle(open)}
+                  collapsedLabel="Expand diff"
+                  collapsedAriaLabel={`Show diff for ${file.path}`}
+                  expandedAriaLabel={`Hide diff for ${file.path}`}
+                  size="2xs"
+                  subtype="icon"
+                  stabilizeScroll={false}
+                  data-slot="changes-list-fold"
                 />
-              ) : null}
-              <TugBlockFoldCue
-                open={expanded}
-                onOpenChange={(open) => onToggle(open)}
-                collapsedLabel="Expand diff"
-                collapsedAriaLabel={`Show diff for ${file.path}`}
-                expandedAriaLabel={`Hide diff for ${file.path}`}
-                size="2xs"
-                subtype="icon"
-                stabilizeScroll={false}
-                data-slot="changes-list-fold"
-              />
-              {onClaim !== undefined ? (
-                <TugTooltip
-                  content={
-                    claimPending
-                      ? "Claiming…"
-                      : claimKind === "release"
-                        ? "Release this file from its closed co-owners"
-                        : "Claim this file for this session"
-                  }
-                >
-                  <TugPushButton
-                    className="changes-list-claim"
-                    subtype="icon"
-                    icon={<CornerDownLeft size={12} />}
-                    size="2xs"
-                    emphasis="outlined"
-                    role="action"
-                    disabled={claimPending}
-                    aria-label={
-                      claimKind === "release"
-                        ? `Release ${file.path} from its closed co-owners`
-                        : `Claim ${file.path} for this session`
+                {onClaim !== undefined ? (
+                  <TugTooltip
+                    content={
+                      claimPending
+                        ? "Claiming…"
+                        : claimKind === "release"
+                          ? "Release this file from its closed co-owners"
+                          : "Claim this file for this session"
                     }
-                    data-testid="tug-changes-list-claim"
-                    onClick={(event) => {
-                      event?.stopPropagation();
-                      onClaim();
-                    }}
-                  />
-                </TugTooltip>
-              ) : null}
-              {onDisclaim !== undefined ? (
-                <TugTooltip
-                  content={
-                    disclaimPending
-                      ? "Disclaiming…"
-                      : "Disclaim this file from this session"
-                  }
-                >
-                  <TugPushButton
-                    className="changes-list-disclaim"
-                    subtype="icon"
-                    icon={<CornerUpRight size={12} />}
-                    size="2xs"
-                    emphasis="outlined"
-                    role="accent"
-                    disabled={disclaimPending}
-                    aria-label={`Disclaim ${file.path} from this session`}
-                    data-testid="tug-changes-list-disclaim"
-                    onClick={(event) => {
-                      event?.stopPropagation();
-                      onDisclaim();
-                    }}
-                  />
-                </TugTooltip>
-              ) : null}
+                  >
+                    <TugPushButton
+                      className="changes-list-claim"
+                      subtype="icon"
+                      icon={<CornerDownLeft size={12} />}
+                      size="2xs"
+                      emphasis="outlined"
+                      role="action"
+                      disabled={claimPending}
+                      aria-label={
+                        claimKind === "release"
+                          ? `Release ${file.path} from its closed co-owners`
+                          : `Claim ${file.path} for this session`
+                      }
+                      data-testid="tug-changes-list-claim"
+                      onClick={(event) => {
+                        event?.stopPropagation();
+                        onClaim();
+                      }}
+                    />
+                  </TugTooltip>
+                ) : null}
+                {onDisclaim !== undefined ? (
+                  <TugTooltip
+                    content={
+                      disclaimPending
+                        ? "Disclaiming…"
+                        : "Disclaim this file from this session"
+                    }
+                  >
+                    <TugPushButton
+                      className="changes-list-disclaim"
+                      subtype="icon"
+                      icon={<CornerUpRight size={12} />}
+                      size="2xs"
+                      emphasis="outlined"
+                      role="accent"
+                      disabled={disclaimPending}
+                      aria-label={`Disclaim ${file.path} from this session`}
+                      data-testid="tug-changes-list-disclaim"
+                      onClick={(event) => {
+                        event?.stopPropagation();
+                        onDisclaim();
+                      }}
+                    />
+                  </TugTooltip>
+                ) : null}
+              </span>
             </span>
           }
         >

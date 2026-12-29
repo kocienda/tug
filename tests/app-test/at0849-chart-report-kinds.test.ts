@@ -27,7 +27,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { note } from "./_harness";
+import { note, type BodyApp } from "./_harness";
 import { rmTempTugbank } from "./_harness/tugbank-helpers";
 import { SHOULD_RUN } from "./settle-frames-fixture";
 import { CARD, CHART, launchWithCharts } from "./tugchart-fixture";
@@ -126,7 +126,7 @@ const PANEL_JS = `(function(){
 })()`;
 
 /** Press bar `row` and wait for a panel of two rows of `kind`. */
-async function openSet(page: ReturnType<typeof pageOf>, row: number, kind: string): Promise<PanelFacts> {
+async function openSet(page: BodyApp, row: number, kind: string): Promise<PanelFacts> {
   const mark = `${CHART} .tgh[data-row="${row}"][data-tugx-ref-set]`;
   await page.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(mark)}) !== null`, {
     timeoutMs: READ_MS,

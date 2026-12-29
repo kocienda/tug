@@ -123,6 +123,7 @@ import type {
   TugListViewHandle,
 } from "../tug-list-view";
 import { useAttachedFilter } from "../attached-filter";
+import { CardFoldedLine } from "@/components/chrome/card-folded-line";
 import { useTugConfirm } from "../use-tug-confirm";
 import { TugBadge } from "../tug-badge";
 import { TugPushButton } from "../tug-push-button";
@@ -130,6 +131,7 @@ import { useChordCapture } from "./use-chord-capture";
 import {
   buildKeymapListItems,
   buildKeymapRows,
+  keymapSummary,
   NO_KEYMAP_FILTER,
   PROBE_ROW_ID,
   type KeymapFilter,
@@ -982,8 +984,15 @@ export function SettingsKeymapBody(): React.ReactElement {
     });
   }, [ask]);
 
+  const summary = keymapSummary(rows);
+
   return (
     <div className="settings-keymap" data-testid="settings-keymap">
+      <CardFoldedLine
+        icon={<Keyboard size={16} strokeWidth={2} />}
+        title={summary.commands}
+        detail={summary.changed}
+      />
       <div className="settings-keymap-toolbar">
         <TugFilterField size="sm"
           key={`filter-${filterEpoch}`}

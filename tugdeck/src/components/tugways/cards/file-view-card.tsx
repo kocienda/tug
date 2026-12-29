@@ -53,6 +53,8 @@ import {
 } from "@/lib/open-card-registry";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
+import { FileViewFoldedFace, ImageFoldedFace } from "@/components/tugways/cards/file-view-folded-face";
+import { useIsCardFolded } from "@/lib/card-fold";
 import { ImageBlock } from "@/components/tugways/body-kinds/image-block";
 import { PdfView, type PdfViewState } from "@/components/tugways/cards/pdf-view";
 import { VideoPlayer } from "@/components/tugways/cards/video-player";
@@ -221,6 +223,8 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
   // forbids outright.
   const image = useImageCardSettings(cardId);
   const pdf = usePdfCardSettings(cardId);
+  // For the video alone, which must stop when the card folds.
+  const folded = useIsCardFolded(cardId);
 
   // The file's size on disk, for the image info strip. A HEAD against the same
   // blob route the `<img>` is already pointed at: the response carries
@@ -344,6 +348,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
     return (
       <div className="file-view-card" data-slot="file-view-card">
         <TugStateLine layout="fill">No file open.</TugStateLine>
+        <FileViewFoldedFace words="No file open." />
       </div>
     );
   }
@@ -388,6 +393,12 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
               smoothing={image.settings.smoothing}
               onNaturalSize={setNaturalSize}
             />
+            <ImageFoldedFace
+              key={path}
+              path={path}
+              ground={image.settings.background}
+              smoothing={image.settings.smoothing}
+            />
             {image.settings.showInfo ? (
               <ImageInfoStrip
                 path={path}
@@ -414,18 +425,20 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
             invertInDark={pdf.settings.invertInDark}
             onStateChange={setView}
             onDocumentInfo={(info) => setPdfPages(info.pages)}
+            foldedFace
           />
         ) : kind === "video" ? (
           // The same player the preview's well draws. It opens paused on its
           // first frame and plays only when pressed; a click into it puts it
           // on the first-responder walk, so Space and the arrows are its own.
           <div className="file-view-card-video" data-slot="file-view-card-video">
-            <VideoPlayer key={path} path={path} label={name} />
+            <VideoPlayer key={path} path={path} label={name} folded={folded} />
           </div>
         ) : (
-          <TugStateLine layout="fill">
-            This file can&rsquo;t be displayed yet.
-          </TugStateLine>
+          <>
+            <TugStateLine layout="fill">This file can&rsquo;t be displayed yet.</TugStateLine>
+            <FileViewFoldedFace words="This file can’t be displayed yet." />
+          </>
         )}
         {renderSheet()}
       </div>

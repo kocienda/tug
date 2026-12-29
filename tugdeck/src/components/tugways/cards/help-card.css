@@ -31,3 +31,12 @@
   /* The document is read and copied from: `TugMarkdownBlock` carries the
      read-only text opt-in (`use-read-only-text-surface.css`) itself. */
 }
+
+/* ---- Folded form ---- */
+
+/* The band is the document. An open find bar leaves layout once the fold has
+   settled (`lib/folded-body.ts`), as the Text card's does: hidden rather than
+   unmounted, so it keeps its query. */
+[data-card-host][data-card-fold="settled"] .help-card-find-bar {
+  display: none;
+}

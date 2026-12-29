@@ -67,7 +67,10 @@ import React, {
 } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
+import { FOLDED_CARD_HEIGHT_PX } from "@/card-registry";
 import { blobUrl } from "@/lib/file-kinds";
+import { mediaFailureText, probeMediaFailure, type MediaFailure } from "@/lib/media-failure";
+import { drawThumbnail, FileViewFoldedFace, FOLDED_FILE_LOADING } from "./file-view-folded-face";
 import {
   clearDocumentMenuState,
   publishDocumentMenuState,
@@ -84,6 +87,7 @@ import {
   fitScale,
   layoutSpread,
   pageAnchorAt,
+  pageInView,
   PDF_SPACING,
   scrollTopForPageAnchor,
   spreadIndexOfPage,
@@ -171,6 +175,12 @@ export interface PdfViewProps {
     pages: number;
     firstPage?: { width: number; height: number };
   }) => void;
+  /**
+   * Draw the hosting card's folded face: the page the reader is on, as a
+   * thumbnail, and which page of how many it is. For a card whose whole body
+   * is this surface.
+   */
+  foldedFace?: boolean;
 }
 
 /** Pages kept mounted beyond the viewport, so a scroll lands on drawn ink. */
@@ -195,11 +205,14 @@ function PdfPageView({
   document: doc,
   box,
   scale,
+  onInk,
 }: {
   runtime: PdfRuntime;
   document: PdfDocument;
   box: PdfPageBox;
   scale: number;
+  /** Hears the page's canvas whenever it stands freshly drawn. */
+  onInk?: (canvas: HTMLCanvasElement) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
@@ -276,6 +289,10 @@ function PdfPageView({
     };
   }, [runtime, doc, box.page, scale, zoomFactor]);
 
+  useEffect(() => {
+    if (rendered && canvasRef.current !== null) onInk?.(canvasRef.current);
+  }, [rendered, onInk]);
+
   return (
     <div
       className="pdf-view-page"
@@ -326,6 +343,7 @@ export function PdfView({
   onDocumentInfo,
   pageGap,
   invertInDark = false,
+  foldedFace = false,
 }: PdfViewProps) {
   // The spacing every layout call reads. Memoized because it is an argument to
   // pure layout functions on every render, and a fresh object each time would
@@ -346,6 +364,8 @@ export function PdfView({
   const [document, setDocument] = useState<PdfDocument | null>(null);
   const [pageSizes, setPageSizes] = useState<readonly PdfPageSize[]>([]);
   const [status, setStatus] = useState<PdfViewStatus>("loading");
+  // Why the load failed, once the blob route has said; the folded face's words.
+  const [failure, setFailure] = useState<MediaFailure | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [scrollTop, setScrollTop] = useState(0);
   const [pageMode, setPageMode] = useState<PdfPageMode>(
@@ -369,6 +389,7 @@ export function PdfView({
     let loaded: PdfDocument | null = null;
 
     setStatus("loading");
+    setFailure(null);
     setDocument(null);
     setPageSizes([]);
 
@@ -405,7 +426,11 @@ export function PdfView({
         tugDevLogStore.error("pdf-view", `load failed: ${String(error)}`, {
           path,
         });
-        if (!cancelled) setStatus("error");
+        if (cancelled) return;
+        setStatus("error");
+        void probeMediaFailure(blobUrl(path)).then((why) => {
+          if (!cancelled) setFailure(why);
+        });
       }
     })();
 
@@ -435,14 +460,21 @@ export function PdfView({
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (scroller === null) return;
-    const observer = new ResizeObserver(() => {
-      setViewport({
-        width: scroller.clientWidth,
-        height: scroller.clientHeight,
-      });
-    });
+    // A folded card's band is not a height to fit pages to: under `fit-page`
+    // it would shrink the whole document, and the reader's place with it. So
+    // the open height stands until the card is open again. The size says so
+    // rather than the fold's flag, because the two reach this page in either
+    // order; no card stands open this short.
+    const measure = (): void => {
+      const { clientWidth: width, clientHeight: height } = scroller;
+      setViewport((open) => ({
+        width,
+        height: height < FOLDED_CARD_HEIGHT_PX && open.height > 0 ? open.height : height,
+      }));
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(scroller);
-    setViewport({ width: scroller.clientWidth, height: scroller.clientHeight });
+    measure();
     return () => {
       observer.disconnect();
     };
@@ -480,6 +512,17 @@ export function PdfView({
       ? visiblePages(layout, scrollTop, viewport.height, RENDER_MARGIN_PX)
       : layout.boxes.slice(0, 1).map((box) => box.page);
 
+  // ---- The folded card's thumbnail ----
+  //
+  // The page in view is already drawn, so the thumbnail is a copy of its
+  // canvas, taken when that page is drawn and when another becomes the one in
+  // view. Nothing is rendered twice.
+  const pageRead = foldedFace ? pageInView(layout, scrollTop, viewport.height) : null;
+  const thumbnailRef = useRef<HTMLCanvasElement | null>(null);
+  const drawPageRead = useCallback((page: HTMLCanvasElement) => {
+    if (thumbnailRef.current !== null) drawThumbnail(thumbnailRef.current, page, page.width, page.height);
+  }, []);
+
   // ---- Holding the reader's place across a card width change ----
   //
   // The generic element anchor the resize episode offers is wrong here. Every
@@ -490,12 +533,21 @@ export function PdfView({
   // what survive, so this scroller claims the episode and answers in those.
   const layoutRef = useRef<PdfLayout>(layout);
   const pageAnchorRef = useRef<PdfPageAnchor | null>(null);
+  // Where the episode began. A page anchor cannot name the margin above a
+  // page, so a layout that comes back unchanged, as across a fold, takes the
+  // offset itself.
+  const episodeStartRef = useRef<{ layout: PdfLayout; top: number } | null>(null);
 
   const relandPageAnchor = useCallback(() => {
     const anchor = pageAnchorRef.current;
     const scroller = scrollerRef.current;
     if (anchor === null || scroller === null) return;
-    const next = scrollTopForPageAnchor(layoutRef.current, anchor);
+    const start = episodeStartRef.current;
+    const now = layoutRef.current;
+    const next =
+      start !== null && start.layout.width === now.width && start.layout.height === now.height
+        ? start.top
+        : scrollTopForPageAnchor(now, anchor);
     if (next === null) return;
     if (Math.abs(scroller.scrollTop - next) > 0.5) {
       scroller.scrollTop = next;
@@ -516,6 +568,7 @@ export function PdfView({
       cancelTail = null;
       const anchor = pageAnchorAt(layoutRef.current, scroller.scrollTop);
       pageAnchorRef.current = anchor;
+      episodeStartRef.current = { layout: layoutRef.current, top: scroller.scrollTop };
       if (anchor === null) return;
       event.preventDefault();
     };
@@ -778,12 +831,35 @@ export function PdfView({
                       document={document}
                       box={box}
                       scale={scale}
+                      onInk={box.page === pageRead ? drawPageRead : undefined}
                     />
                   ))
               : null}
           </div>
         </div>
       </TugContextMenu>
+      {foldedFace ? (
+        <FileViewFoldedFace
+          words={
+            status === "error"
+              ? mediaFailureText(failure ?? "unreadable", "pdf")
+              : status === "loading"
+                ? FOLDED_FILE_LOADING
+                : null
+          }
+          caption={pageRead === null ? null : `Page ${pageRead} of ${pageSizes.length}`}
+          picture={
+            <canvas
+              // A page not drawn yet is a blank, never the last page's picture.
+              key={pageRead}
+              ref={thumbnailRef}
+              className="file-view-folded-canvas"
+              data-slot="file-view-folded-picture"
+              data-invert-in-dark={invertInDark ? "on" : "off"}
+            />
+          }
+        />
+      ) : null}
     </ResponderScope>
   );
 }

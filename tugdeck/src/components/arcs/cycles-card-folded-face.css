@@ -1,0 +1,48 @@
+/* cycles-card-folded-face.css — the folded Cycles & Arcs card's lines. The
+   discs, the labels and the words paint themselves.
+
+   Two 28px lines stand in a 73px band. A disc's badge stands 6px above it, so
+   the padding over the first line and the gap over the second each keep that.
+   `cycles-card-folded.ts` counts the discs from the measures here.
+
+   Laws: [L19] component authoring guide; [L20] placement only. */
+
+.cycles-card-folded {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-block-size: 0;
+  padding: 6px 16px 4px;
+}
+
+.cycles-card-folded-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  block-size: 28px;
+  white-space: nowrap;
+}
+
+/* One share of every line, so the discs of a card's cycles start together. */
+.cycles-card-folded-name {
+  flex: 0 0 calc(32% - 8px);
+  min-inline-size: 0;
+  /* The line does not wrap, and a clipped name needs to for its ellipsis. */
+  white-space: normal;
+}
+
+/* A disc's room, so a count stands where the disc it replaces would. */
+.cycles-card-folded-left {
+  flex: none;
+  min-inline-size: 28px;
+}
+
+.cycles-card-folded-more {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

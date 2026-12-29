@@ -139,7 +139,12 @@ function seedEvent(
 beforeAll(() => {
   if (!SHOULD_RUN) return;
   for (const file of [DISJOINT_FILE, SHARED_FILE]) {
-    originals.set(file, readFileSync(pathOf(file), "utf8"));
+    // A run stopped at the file budget never reaches `afterAll`, so any
+    // `at0335` line already there is a leftover, never the file's: stripped
+    // here, as `at0334` strips its own, so the restore puts back the file's
+    // own bytes.
+    const lines = readFileSync(pathOf(file), "utf8").split("\n");
+    originals.set(file, lines.filter((line) => !line.startsWith("<!-- at0335 ")).join("\n"));
     writeMarkers(file);
   }
 });

@@ -1965,6 +1965,18 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
 }
 
 /*
+ * And no scroller inside a folded card draws its bar: the body is a picture
+ * and nothing in it can scroll. Only the thumb goes. The bar keeps its lane,
+ * because taking it out would widen every scroller by 12px as the fold lands,
+ * re-wrap its text, and move the line the reader left at the top. Keyed on the
+ * settled mark (`lib/folded-body.ts`), like everything else that waits for the
+ * fold to land.
+ */
+[data-card-host][data-card-fold="settled"] *::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+/*
  * The picture, held by ONE declaration, for every card type and with no
  * opt-in: for the length of the crossing the card root has a definite pixel
  * height and every box inside it keeps the layout it had.

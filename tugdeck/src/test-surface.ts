@@ -35,6 +35,7 @@
  * coordinate with the in-app harness when the wire shape changes.
  */
 
+import { DEFAULT_LAYOUT_ROLE, getAllRegistrations, type LayoutRole } from "./card-registry";
 import type { DeckManager } from "./deck-manager";
 import type { UsageStore } from "./lib/usage-store";
 import { getLookoutStore } from "./lib/lookout-store";
@@ -756,8 +757,13 @@ import {
  * the host's clock for how long a parked page keeps painting, so a test can
  * see a parked page stop painting without waiting out the product's horizon.
  * Additive; major stays `2`.
+ *
+ * `2.80.0`: adds {@link TugTestSurface.getCardTypes}, on the shell: every
+ * registered card type with the facts a test picks types by, so a test about
+ * all of them reads the registry and not a list of its own. Additive; major
+ * stays `2`.
  */
-export const SURFACE_VERSION = "2.79.0" as const;
+export const SURFACE_VERSION = "2.80.0" as const;
 
 /** What this page's preview asks heard back, for `previewOutcomes`. */
 const previewOutcomesHeard: PreviewOutcome[] = [];
@@ -1276,6 +1282,16 @@ export interface TugTestSurface {
     /** The pane wears the folded form ([P01]). */
     folded: boolean;
   } | null;
+  /**
+   * Every registered card type, in registration order (SURFACE_VERSION
+   * 2.80.0).
+   */
+  getCardTypes(): {
+    componentId: string;
+    family: string;
+    layoutRole: LayoutRole;
+    ownsFoldedForm: boolean;
+  }[];
   getActiveCardId(): string | null;
   getFocusedCardId(): string | null;
   /**
@@ -3824,6 +3840,15 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
         widthPreset: pane.widthPreset ?? null,
         folded: pane.folded === true,
       };
+    },
+
+    getCardTypes() {
+      return Array.from(getAllRegistrations().values(), (registration) => ({
+        componentId: registration.componentId,
+        family: registration.family ?? "standard",
+        layoutRole: registration.layoutRole ?? DEFAULT_LAYOUT_ROLE,
+        ownsFoldedForm: registration.ownsFoldedForm === true,
+      }));
     },
 
     getActiveCardId(): string | null {

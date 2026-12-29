@@ -44,6 +44,12 @@
   gap: var(--tugx-list-row-trailing-gap);
 }
 
+/* The cluster's buttons, apart from its counts: a group a host can hide
+   whole, with no box of its own while it shows. */
+.changes-list-row-verbs {
+  display: contents;
+}
+
 /* The expanded diff well under a row. The embedded `DiffBlock` types itself
    with the shared block code tokens (`--tugx-block-code-*`), sized for
    transcript tool blocks; re-declaring them here steps the whole block —

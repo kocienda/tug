@@ -99,6 +99,7 @@ describe.skipIf(!SHOULD_RUN)("at1038 — what a new session opens with", () => {
       await app.awaitEngineReady(opened);
       expect(await body.evalJS<boolean>(present(PICKER_OPEN)), "no Choose Session").toBe(false);
       expect(
+        // card-dom: shell — a card's project is the deck's record.
         await app.evalJS<string>(`window.__tug.cardLineFacts(${JSON.stringify(opened)}).projectDir`),
         "the session is in the recent project",
       ).toBe(repo);

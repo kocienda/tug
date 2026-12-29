@@ -1,0 +1,66 @@
+/* file-view-folded-face.css — the folded viewer card: a thumbnail at the
+   band's height and a fact beside it. The label and the words paint
+   themselves.
+
+   Laws: [L06] the ground and the smoothing are attributes; [L19] component
+   authoring guide. */
+
+.file-view-folded {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-block-size: 0;
+  padding: 8px 16px;
+}
+
+.file-view-folded[data-words] {
+  justify-content: center;
+}
+
+.file-view-folded[data-words] > [data-slot="file-view-folded-picture"] {
+  display: none;
+}
+
+/* An image keeps its own size when that is smaller than the band. */
+.file-view-folded-image {
+  flex: none;
+  max-inline-size: 60%;
+  max-block-size: 100%;
+  image-orientation: from-image;
+}
+
+.file-view-folded-image[data-smoothing="off"] {
+  image-rendering: pixelated;
+}
+
+.file-view-folded-image[data-ground="checker"] {
+  background: repeating-conic-gradient(rgba(128, 128, 128, 0.28) 0% 25%, transparent 0% 50%) 50% / 8px 8px;
+}
+
+.file-view-folded-image[data-ground="black"] {
+  background: #000;
+}
+
+.file-view-folded-image[data-ground="white"] {
+  background: #fff;
+}
+
+/* A page or a frame is drawn larger than the band and always fills its height. */
+.file-view-folded-canvas {
+  flex: none;
+  block-size: 100%;
+  max-inline-size: 60%;
+  object-fit: contain;
+}
+
+/* As the open page is inverted, under a dark theme only (`pdf-view.css`). */
+:root[data-theme-mode="dark"] .file-view-folded-canvas[data-invert-in-dark="on"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.file-view-folded-caption {
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}

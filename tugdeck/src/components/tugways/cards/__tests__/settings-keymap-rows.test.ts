@@ -17,6 +17,7 @@ import {
   buildKeymapListItems,
   buildKeymapRows,
   groupForEntry,
+  keymapSummary,
   rowMatches,
   UNGROUPED,
 } from "../settings-keymap-rows";
@@ -331,5 +332,19 @@ describe("the shipped table", () => {
         `${entry.id} is internal and must not be listed`,
       ).toBeUndefined();
     }
+  });
+});
+
+describe("keymapSummary", () => {
+  test("counts the listed commands and the ones the user has changed", () => {
+    const rows = buildKeymapRows(new Set());
+    expect(keymapSummary(rows)).toEqual({ commands: `${rows.length} commands`, changed: "No shortcuts changed" });
+    const [one, two] = rows.map((row) => row.commandId);
+    expect(keymapSummary(buildKeymapRows(new Set([one!]))).changed).toBe("1 shortcut changed");
+    expect(keymapSummary(buildKeymapRows(new Set([one!, two!]))).changed).toBe("2 shortcuts changed");
+  });
+
+  test("a change to a command the list does not hold is not counted", () => {
+    expect(keymapSummary(buildKeymapRows(new Set(["no-such-command"]))).changed).toBe("No shortcuts changed");
   });
 });

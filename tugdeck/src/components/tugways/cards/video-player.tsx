@@ -48,6 +48,7 @@ import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { blobUrl } from "@/lib/file-kinds";
 import { mediaFailureText, probeMediaFailure, type MediaFailure } from "@/lib/media-failure";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
+import { drawThumbnail, FileViewFoldedFace, FOLDED_FILE_LOADING } from "./file-view-folded-face";
 
 /** How far ← and → move the play head, in seconds. */
 export const VIDEO_SEEK_STEP_SECS = 5;
@@ -67,6 +68,18 @@ export function seekTarget(current: number, delta: number, duration: number): nu
   return Math.min(Math.max(current + delta, 0), end);
 }
 
+/** A clip's length as a player writes it, `1:23` or `1:02:03`; `null` when it has none to give. */
+export function clipLength(seconds: number): string | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  // A clip under a second still has a length.
+  const whole = Math.max(1, Math.round(seconds));
+  const two = (n: number): string => String(n).padStart(2, "0");
+  const minutes = Math.floor(whole / 60);
+  return minutes < 60
+    ? `${minutes}:${two(whole % 60)}`
+    : `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(whole % 60)}`;
+}
+
 /** What the HUD and the stylesheet read: the player's playback state. */
 export type VideoPlayback = "paused" | "playing" | "ended";
 
@@ -79,10 +92,17 @@ export interface VideoPlayerProps {
   label: string;
   /** Hears the video's proportions once its metadata loads. */
   onAspect?: (width: number, height: number) => void;
+  /**
+   * Whether the hosting card is folded, given by a card whose whole body is
+   * the player. A fold pauses the video, which would otherwise go on playing
+   * unseen, and the unfold leaves it paused. Given at all, the player draws
+   * the card's folded face: the frame it stands at and the clip's length.
+   */
+  folded?: boolean;
 }
 
 /** A video, paused on its first frame under a play HUD, with standard controls. */
-export function VideoPlayer({ path, version, label, onAspect }: VideoPlayerProps): React.ReactElement {
+export function VideoPlayer({ path, version, label, onAspect, folded }: VideoPlayerProps): React.ReactElement {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   // Whether the one retry is spent. The host keys the player by its file, so
@@ -90,6 +110,24 @@ export function VideoPlayer({ path, version, label, onAspect }: VideoPlayerProps
   const retriedRef = React.useRef(false);
   // Why the load failed for good, once the blob route has said.
   const [failure, setFailure] = React.useState<MediaFailure | null>(null);
+  // The folded face's: the clip's length, and whether a frame has been drawn.
+  const [length, setLength] = React.useState<string | null>(null);
+  const [framed, setFramed] = React.useState(false);
+  const thumbnailRef = React.useRef<HTMLCanvasElement | null>(null);
+
+  const drawFrame = React.useCallback((): void => {
+    const video = videoRef.current;
+    const thumbnail = thumbnailRef.current;
+    if (video === null || thumbnail === null || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    drawThumbnail(thumbnail, video, video.videoWidth, video.videoHeight);
+    setFramed(true);
+  }, []);
+
+  React.useLayoutEffect(() => {
+    if (folded !== true) return;
+    videoRef.current?.pause();
+    drawFrame();
+  }, [folded, drawFrame]);
 
   const handleError = React.useCallback((): void => {
     const video = videoRef.current;
@@ -171,10 +209,16 @@ export function VideoPlayer({ path, version, label, onAspect }: VideoPlayerProps
             const video = event.currentTarget;
             rootRef.current?.setAttribute("data-status", "ready");
             if (video.videoWidth > 0 && video.videoHeight > 0) onAspect?.(video.videoWidth, video.videoHeight);
+            setLength(clipLength(video.duration));
           }}
+          onLoadedData={drawFrame}
+          onSeeked={drawFrame}
           onError={handleError}
           onPlay={() => showPlayback("playing")}
-          onPause={(event) => showPlayback(event.currentTarget.ended ? "ended" : "paused")}
+          onPause={(event) => {
+            showPlayback(event.currentTarget.ended ? "ended" : "paused");
+            drawFrame();
+          }}
           onEnded={() => showPlayback("ended")}
         />
         <TugPressable
@@ -197,6 +241,15 @@ export function VideoPlayer({ path, version, label, onAspect }: VideoPlayerProps
           </TugStateLine>
         ) : null}
       </div>
+      {folded !== undefined ? (
+        <FileViewFoldedFace
+          words={failure !== null ? mediaFailureText(failure, "video") : framed ? null : FOLDED_FILE_LOADING}
+          caption={length}
+          picture={
+            <canvas ref={thumbnailRef} className="file-view-folded-canvas" data-slot="file-view-folded-picture" />
+          }
+        />
+      ) : null}
     </ResponderScope>
   );
 }

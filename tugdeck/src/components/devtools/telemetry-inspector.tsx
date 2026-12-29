@@ -26,7 +26,11 @@ import { useLifecycleTick } from "@/lib/code-session-store/hooks/use-lifecycle-t
 import { telemetryInspectionStore } from "@/lib/telemetry-inspection-store";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 
+import { Activity } from "lucide-react";
+import { CardFoldedLine } from "@/components/chrome/card-folded-line";
+
 import { copyAsJson } from "./copy-as-json";
+import { foldedTelemetry } from "./devtools-card-folded";
 import { FieldRow } from "./field-row";
 import { FieldSection } from "./field-section";
 
@@ -104,6 +108,10 @@ export const TelemetryInspector: React.FC<TelemetryInspectorProps> = ({
 
   return (
     <div className="devpanel-inspector devpanel-inspector-telemetry">
+      <CardFoldedLine
+        icon={<Activity size={16} strokeWidth={2} />}
+        {...(foldedTelemetry(inspection) ?? { title: "No card selected." })}
+      />
       <div className="devpanel-inspector-toolbar">
         <BlockCopyButton
           size="xs"

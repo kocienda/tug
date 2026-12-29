@@ -500,7 +500,7 @@ const inspection = nullable(
   opaque(
     (v: unknown): v is TelemetryInspection =>
       isRecord(v) && typeof v.cardId === "string" && isRecord(v.fields) && isRecord(v.state),
-    { cardId: "", fields: {}, state: {} } as unknown as TelemetryInspection,
+    { cardId: "", name: "", fields: {}, state: {} } as unknown as TelemetryInspection,
   ),
 );
 

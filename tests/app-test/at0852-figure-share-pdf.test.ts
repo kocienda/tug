@@ -43,7 +43,7 @@ import { note } from "./_harness";
 import { decodePngFile } from "./_harness/png";
 import { rmTempTugbank } from "./_harness/tugbank-helpers";
 import { SHOULD_RUN } from "./settle-frames-fixture";
-import { CHART, launchWithCharts } from "./tugchart-fixture";
+import { CARD, CHART, launchWithCharts } from "./tugchart-fixture";
 
 const TEST_NAME = "at0852-figure-share-pdf";
 const TITLE = "Commits per day fell after the freeze";
@@ -97,7 +97,8 @@ describe.skipIf(!SHOULD_RUN)("at0852 — a chart shared as a PDF is one page at 
   test(
     "the PDF is one page at the figure's width, and Share opens the sheet",
     async () => {
-      const { app, tugbankPath, page } = await launchWithCharts(TEST_NAME, [SPEC]);
+      const { app, tugbankPath } = await launchWithCharts(TEST_NAME, [SPEC]);
+      const page = app.body(CARD);
       const paths: string[] = [];
       try {
         const scale = await page.evalJS<number>("window.devicePixelRatio");

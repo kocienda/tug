@@ -46,6 +46,8 @@ In the user's words:
 
 **[B02] The folded content is the card's own body, clipped — not a second rendering.** Under `data-folded` the card root fills the band, top-anchored, `inert`, with the pane's existing clip ([F03]) cutting it. Nothing unmounts ([L26]), so a Text card's autosave and disk sync keep running and its scroll position survives. It is the default for every card type with no per-card work, which is what makes "all content cards" true on the day it lands; a card whose top slice reads badly (an image, a PDF page) can author a better slit later without changing the rule.
 
+*Amended 2026-12-29:* a card may declare a folded face of its own, a small picture of what it holds that stands over the clipped body at the same tier. The body stays mounted beneath it, so everything this decision protects survives. Cycles & Arcs, the File viewer (image, PDF, video, and a file it cannot show), Settings, Keyboard Shortcuts and DevTools declare one, because their bodies open on controls or a margin and the slit showed none of their content. Every other card keeps the clipped body, and Diff, About, Help and Commit trim it as [B04] trims the Text card. The rule as it stands is [D185] in `tuglaws/design-decisions.md`.
+
 **[B03] The slit shows where the reader was.** A Text card's editor keeps its `scrollTop` across the fold, so the band shows the top lines of the viewport the reader left and the unfold lands in place. Head-of-file was the alternative and is rejected: it is steadier, and it is most often a licence block or imports.
 
 **[B04] A Text card's status strip is out of layout while folded.** Its cells are editing tools — line ending, syntax, caret, counts ([F08]) — not facts a reader who will not open the card wants, and at 33px it would leave room for two lines where the band holds about three and a half. The asset strip and the find bar leave with it, by the same reading: the band is the document's text.
@@ -74,7 +76,7 @@ In the user's words:
 
 ## Non-goals {#non-goals}
 
-- **A second rendering of the content for the folded form** — an excerpt component, a thumbnail, a summary line. Rejected by [B02]: the body clipped is true to the document, costs nothing per card, and keeps the reader's place.
+- **A second rendering of the content for the folded form** — an excerpt component, a thumbnail, a summary line. Rejected by [B02]: the body clipped is true to the document, costs nothing per card, and keeps the reader's place. *Reversed 2026-12-29 for the cards that declare a folded face, which [B02]'s amendment names; it stands for every other card.*
 - **Per-card folded heights.** A Text card standing at 72 + some number of whole lines would be tidier in isolation and would break the wall's one row height ([B01]).
 - **Moving the Session card's control to the title bar.** One seat everywhere is attractive and is not this work ([B08]); it would re-open [D185]'s Z2 seat, its Return-home wiring and `at0552`.
 - **Folding rails.** `setPaneFolded` refuses them and a rail's height is the allocator's ([F01]).

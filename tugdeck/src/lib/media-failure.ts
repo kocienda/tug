@@ -22,8 +22,9 @@ export function mediaFailureOf(status: number | null): MediaFailure {
 }
 
 /** The line the well shows for `failure` over a file of `kind`. */
-export function mediaFailureText(failure: MediaFailure, kind: "image" | "video"): string {
+export function mediaFailureText(failure: MediaFailure, kind: "image" | "video" | "pdf"): string {
   if (failure === "missing") return "This file is no longer on disk.";
+  if (kind === "pdf") return "This PDF couldn’t be opened.";
   return kind === "video" ? "This video couldn’t be played." : "This image couldn’t be loaded.";
 }
 

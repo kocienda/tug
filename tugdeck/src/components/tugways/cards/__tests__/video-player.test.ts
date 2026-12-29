@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { seekTarget, videoUrl } from "../video-player";
+import { clipLength, seekTarget, videoUrl } from "../video-player";
 
 describe("videoUrl", () => {
   test("the blob route, versioned, asking for the first frame in a fragment", () => {
@@ -13,6 +13,22 @@ describe("videoUrl", () => {
     expect(videoUrl("/p/clip.mp4", "tu-1")).toBe(
       `/api/fs/blob?path=${encodeURIComponent("/p/clip.mp4")}&v=tu-1#t=0.001`,
     );
+  });
+});
+
+describe("clipLength", () => {
+  test("minutes and seconds, and hours once there are any", () => {
+    expect(clipLength(83.4)).toBe("1:23");
+    expect(clipLength(5)).toBe("0:05");
+    expect(clipLength(59.7)).toBe("1:00");
+    expect(clipLength(3723)).toBe("1:02:03");
+  });
+
+  test("a clip under a second reads as one, and an unknown length as none", () => {
+    expect(clipLength(0.2)).toBe("0:01");
+    expect(clipLength(Number.NaN)).toBeNull();
+    expect(clipLength(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(clipLength(0)).toBeNull();
   });
 });
 

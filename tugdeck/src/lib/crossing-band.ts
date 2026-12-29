@@ -39,10 +39,20 @@
  * places: the head from the top, the bottom chrome from the moving edge,
  * and the live page's scroller centered between them, on its own ground.
  *
+ * A folded face (`chrome/card-folded-face.tsx`) is a form of its own, not a
+ * slit of the open one, so left at that it would snap in at a fold's land and
+ * stand over the open card for the length of an unfold. It rides the moving
+ * edge both ways instead. On a fold it is the band, resting at the open
+ * form's bottom edge, so the live face closes over the card from the first
+ * frame ({@link readCrossingBand}). On an unfold the picture splits at the
+ * face's top: the masthead stands, the open card shows under it at once, and
+ * the face's picture leaves by the opening edge ({@link readCrossingAnchor}).
+ *
  * @module lib/crossing-band
  */
 
 import { STILL_ANCHOR_ATTR } from "./fold-crossing";
+import { CARD_FOLD_ATTR } from "./folded-body";
 
 /** Marks the element that rides a folding card's bottom edge. */
 export const CROSSING_BAND_ATTR = "data-crossing-band";
@@ -121,6 +131,51 @@ export const CROSSING_PIN_ATTR = "data-crossing-pin";
 /** The band's distance from the viewport's bottom in the open form, CSS px. */
 export const CROSSING_BAND_REST_ATTR = "data-crossing-band-rest";
 
+/** Marks the slot a card's folded face stands in. */
+export const CROSSING_FACE_ATTR = "data-crossing-face";
+
+/**
+ * On the face's slot, from a crossing's begin to its solve: the face's top in
+ * the folded form, as a distance from the viewport's bottom, CSS px.
+ */
+export const CROSSING_FACE_FROM_ATTR = "data-crossing-face-from";
+
+/**
+ * The slot under `root` of a face that is drawn, or null. Read from the marks
+ * its stylesheet shows it by, never from its box: this is asked as every
+ * card's crossing begins, where a forced layout would hold the host up.
+ */
+function shownFace(root: ParentNode): HTMLElement | null {
+  const slot = root.querySelector<HTMLElement>(`[${CROSSING_FACE_ATTR}]`);
+  if (slot === null || slot.firstChild === null) return null;
+  return slot.parentElement?.getAttribute(CARD_FOLD_ATTR) === "settled" ? slot : null;
+}
+
+/**
+ * Note where the face under `root` stands, as a crossing begins. Read there
+ * and not at the unfold itself, because the host has given the page its open
+ * size by the time the card hears that it is unfolded. A card with no face up
+ * drops any note an earlier crossing left untaken.
+ */
+export function noteCrossingFace(root: ParentNode): void {
+  const slot = shownFace(root);
+  if (slot === null) {
+    takeCrossingFace(root);
+    return;
+  }
+  const from = window.innerHeight - slot.getBoundingClientRect().top;
+  slot.setAttribute(CROSSING_FACE_FROM_ATTR, String(Math.round(from * 100) / 100));
+}
+
+/** Take the unfold's note, which is one crossing's: a later one must not find it. */
+function takeCrossingFace(root: ParentNode): number | null {
+  const slot = root.querySelector<HTMLElement>(`[${CROSSING_FACE_FROM_ATTR}]`);
+  if (slot === null) return null;
+  const from = Number(slot.getAttribute(CROSSING_FACE_FROM_ATTR));
+  slot.removeAttribute(CROSSING_FACE_FROM_ATTR);
+  return from > 0 ? from : null;
+}
+
 /** The band as the host needs it to carry it, CSS px. */
 export interface CrossingBand {
   /** Its top's distance from the viewport's bottom in the open form. */
@@ -149,9 +204,16 @@ export function clearCrossingBandRest(band: HTMLElement): void {
 
 /**
  * The band under `root` in the folded form, or null when there is none, or
- * no open reading to carry it from.
+ * no open reading to carry it from. A folded face is a band whose open place
+ * is the bottom edge: as far from the bottom there as in the folded form.
  */
 export function readCrossingBand(root: ParentNode): CrossingBand | null {
+  const face = shownFace(root);
+  if (face !== null) {
+    const { top, height } = face.getBoundingClientRect();
+    const viewport = window.innerHeight;
+    return viewport > top ? { restFromBottom: viewport - top, top, height, viewport } : null;
+  }
   const band = root.querySelector<HTMLElement>(`[${CROSSING_BAND_ATTR}]`);
   const rest = Number(band?.getAttribute(CROSSING_BAND_REST_ATTR) ?? Number.NaN);
   if (band == null || !Number.isFinite(rest)) return null;
@@ -196,13 +258,17 @@ export interface CrossingCenter {
 /**
  * Where the picture under `root` splits, or null when the card names no
  * scroller. `groundOf` reads a centered scroller's background as sRGB bytes.
+ * A card leaving a folded face splits at that face's top, whatever it names:
+ * the picture is of the face, and its rows end at the opening edge.
  */
 export function readCrossingAnchor(
   root: ParentNode,
   groundOf: (el: HTMLElement) => number[] | null = () => null,
 ): CrossingAnchor | null {
-  const scroller = root.querySelector<HTMLElement>(`[${CROSSING_SCROLLER_ATTR}]`);
   const viewport = window.innerHeight;
+  const face = takeCrossingFace(root);
+  if (face !== null) return { splitTop: viewport, follows: false, viewport, center: null, splitFrom: face };
+  const scroller = root.querySelector<HTMLElement>(`[${CROSSING_SCROLLER_ATTR}]`);
   if (scroller == null || !(viewport > 0)) return null;
   if (scroller.getAttribute(CROSSING_SCROLLER_ATTR) === CROSSING_SCROLLER_CENTER) {
     const rect = scroller.getBoundingClientRect();

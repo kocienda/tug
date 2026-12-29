@@ -27,6 +27,8 @@ import type { CodeSessionState } from "./code-session-store/reducer";
 import type { TurnEntry } from "./code-session-store/types";
 import { selectSessionFields } from "./code-session-store/hooks/use-session-fields";
 import { cardServicesStore } from "./card-services-store";
+import { sessionIdentityLineFor } from "./session-identity";
+import { sessionTagStore } from "./session-tag-store";
 import { createSubscribable } from "./subscribable";
 
 /** The session snapshot fields the inspector shows. */
@@ -69,6 +71,8 @@ export type InspectionState = Pick<CodeSessionState, (typeof INSPECTION_STATE_KE
 /** A card's inspection: the fields and the state the inspector draws. */
 export interface TelemetryInspection {
   cardId: string;
+  /** The session as the app names it, `project:callsign`: only the page holding the card can say. */
+  name: string;
   fields: Pick<CodeSessionSnapshot, InspectionField>;
   state: InspectionState;
 }
@@ -98,6 +102,7 @@ export function relayableInspection(cardId: string, store: CodeSessionStore): Te
   const fields = selectSessionFields(snapshot, INSPECTION_FIELDS, undefined);
   return {
     cardId,
+    name: sessionIdentityLineFor(fields.tugSessionId),
     fields: { ...fields, transcript: fields.transcript.map(relayableTurn) },
     state: pickInspectionState(store._getInternalStateForDevPanel()),
   };
@@ -140,7 +145,8 @@ class TelemetryInspectionStore {
 
   /**
    * Hear every change to `cardId`'s inspection: its services appearing or
-   * going, its session store publishing, and a relay landing.
+   * going, its session store publishing, a callsign arriving, and a relay
+   * landing.
    */
   subscribe = (cardId: string, onChange: () => void): (() => void) => {
     let releaseSession: (() => void) | null = null;
@@ -157,10 +163,12 @@ class TelemetryInspectionStore {
       onChange();
     });
     const releaseRelay = this.listeners.subscribe(onChange);
+    const releaseTags = sessionTagStore.subscribe(onChange);
     follow();
     return () => {
       releaseServices();
       releaseRelay();
+      releaseTags();
       releaseSession?.();
     };
   };
@@ -178,8 +186,11 @@ class TelemetryInspectionStore {
     const previous = last !== null && last.cardId === cardId && last.store === store ? last : null;
     const fields = selectSessionFields(store.getSnapshot(), INSPECTION_FIELDS, previous?.fields);
     const state = store._getInternalStateForDevPanel();
-    if (previous !== null && previous.fields === fields && previous.state === state) return previous.value;
-    const value: TelemetryInspection = { cardId, fields, state: pickInspectionState(state) };
+    const name = sessionIdentityLineFor(fields.tugSessionId);
+    if (previous !== null && previous.fields === fields && previous.state === state && previous.value.name === name) {
+      return previous.value;
+    }
+    const value: TelemetryInspection = { cardId, name, fields, state: pickInspectionState(state) };
     this.last = { cardId, store, fields, state, value };
     return value;
   };

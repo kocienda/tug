@@ -117,7 +117,12 @@ function writeMarkers(which: "outer" | "all"): void {
 
 beforeAll(() => {
   if (!SHOULD_RUN) return;
-  original = readFileSync(dirtyPath, "utf8");
+  // Any `at0333` line already there is a stopped run's leftover, never the
+  // file's: stripped here, as `at0334` strips its own.
+  original = readFileSync(dirtyPath, "utf8")
+    .split("\n")
+    .filter((line) => !line.startsWith("<!-- at0333 "))
+    .join("\n");
   writeMarkers("outer");
 });
 

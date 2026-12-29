@@ -41,6 +41,7 @@ import React, { useCallback, useId, useLayoutEffect, useState } from "react";
 import { FileText, Gauge, Image, MessageSquareText, Settings2, Stethoscope } from "lucide-react";
 import { registerCard } from "@/card-registry";
 import { CONTENT_WIDTH_SLIM_PX } from "@/lib/layout-imposer";
+import { CardFoldedLine } from "@/components/chrome/card-folded-line";
 import { TugTabView, TugTabViewItem } from "../tug-tab-view";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -115,6 +116,7 @@ export function SettingsCardContent() {
   // own next pick clears it and persists.
   const [override, setOverride] = useState<SettingsSectionId | null>(null);
   const active = override ?? selected;
+  const section = SECTIONS.find((spec) => spec.id === active);
 
   const reveal = useCallback((section: SettingsSectionId) => {
     setOverride(section);
@@ -175,6 +177,9 @@ export function SettingsCardContent() {
             </TugTabViewItem>
           ))}
         </TugTabView>
+        {section !== undefined ? (
+          <CardFoldedLine icon={<section.Icon size={16} strokeWidth={2} />} title={section.label} />
+        ) : null}
       </div>
     </ResponderScope>
   );

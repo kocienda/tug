@@ -41,7 +41,7 @@ import { note } from "./_harness";
 import { decodePngFile } from "./_harness/png";
 import { rmTempTugbank } from "./_harness/tugbank-helpers";
 import { SHOULD_RUN } from "./settle-frames-fixture";
-import { CHART, launchWithCharts } from "./tugchart-fixture";
+import { CARD, CHART, launchWithCharts } from "./tugchart-fixture";
 
 const TEST_NAME = "at0851-figure-copy-picture";
 const TITLE = "A request is checked before it reaches the store";
@@ -98,7 +98,8 @@ describe.skipIf(!SHOULD_RUN)("at0851 — a diagram's Copy puts the picture on th
   test(
     "Copy renders a PNG and writes it with the spec as text",
     async () => {
-      const { app, tugbankPath, page } = await launchWithCharts(TEST_NAME, [SPEC], "tugdiagram");
+      const { app, tugbankPath } = await launchWithCharts(TEST_NAME, [SPEC], "tugdiagram");
+      const page = app.body(CARD);
       const dir = mkdtempSync(join(tmpdir(), "at0851-"));
       try {
         const labels = await page.evalJS<{ copy: string; share: string; busy: string }>(`(function(){

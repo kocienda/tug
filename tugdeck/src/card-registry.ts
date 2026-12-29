@@ -293,7 +293,8 @@ export interface CardRegistration {
    * Whether this card type authors its own folded form. Omitted, the card
    * host gives the card the generic one — its body, mounted, top-anchored and
    * `inert` under the pane's clip, settled at the fold crossing's end
-   * (`lib/folded-body.ts`). The Session card sets it: its Z2 band, its control
+   * (`lib/folded-body.ts`), or over that body the face the card draws for the
+   * band (`chrome/card-folded-face.tsx`). The Session card sets it: its Z2 band, its control
    * and its terminal-state effect are its own ([B08]).
    */
   ownsFoldedForm?: boolean;

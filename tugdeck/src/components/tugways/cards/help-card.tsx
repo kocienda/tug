@@ -19,7 +19,8 @@
  * any link in the deck does.
  *
  * Find: ⌘F opens the shared {@link TugFindBar} docked under the document, ⌘G
- * and ⇧⌘G step through the matches, and ⌘E searches for the selection. The
+ * and ⇧⌘G step through the matches, and ⌘E searches for the selection. A
+ * folded card opens before the bar does. The
  * engine searches the rendered document's own text
  * (`document-find-engine.ts`), and its session lives as long as the bar.
  *
@@ -39,6 +40,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 
 import { registerCard } from "@/card-registry";
 import type { CardIdentityFacts } from "@/card-registry";
+import { unfoldCardForBiddenSurface } from "@/lib/card-fold";
 import { parkedCardBag } from "@/lib/card-identity";
 import { cardTitleStore } from "@/lib/card-title-store";
 import { CONTENT_WIDTH_COMFY_PX } from "@/lib/layout-imposer";
@@ -176,6 +178,8 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
   }, []);
 
   const openFind = useCallback((seed: string | null) => {
+    // The bar is out of layout on a folded card, so the card opens first.
+    unfoldCardForBiddenSurface(cardId);
     const bar = findBarRef.current;
     if (bar !== null) {
       if (seed === null) bar.focusQuery();
@@ -185,7 +189,7 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
     findSeedRef.current = seed ?? "";
     heldTargetRef.current = null;
     setFindOpen(true);
-  }, []);
+  }, [cardId]);
 
   const closeFind = useCallback(() => setFindOpen(false), []);
 

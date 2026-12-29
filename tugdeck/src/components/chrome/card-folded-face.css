@@ -1,0 +1,32 @@
+/**
+ * card-folded-face.css — the folded face's slot, and the body it stands over.
+ *
+ * The slot is the card host's first child and is out of layout until the
+ * host's fold has settled (`lib/folded-body.ts`). An empty slot changes
+ * nothing, which is what keeps the clipped body the default for a card that
+ * draws no face.
+ */
+
+.card-folded-face {
+  display: none;
+}
+
+/* Over the content box, which is `position: relative`, and out of flow, so the
+   body beside it is laid out as if the face were not there. The surface is the
+   pane's own: a descendant of the body that sets `visibility: visible` for
+   itself would otherwise show through. */
+[data-card-host][data-card-fold="settled"] > .card-folded-face:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background-color: var(--tugx-ambient-surface);
+}
+
+/* `visibility` and not `display`: the body keeps its layout under the face,
+   and no scroller in it loses its offset. */
+[data-card-host][data-card-fold="settled"] > .card-folded-face:not(:empty) ~ * {
+  visibility: hidden;
+}

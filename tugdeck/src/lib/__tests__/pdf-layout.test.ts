@@ -10,6 +10,7 @@ import {
   spreadsFor,
   steppedScale,
   pageAnchorAt,
+  pageInView,
   scrollTopForPageAnchor,
   visiblePages,
   type PdfPageSize,
@@ -25,6 +26,27 @@ const SPACING: PdfSpacing = { gap: 10, padding: 20 };
 
 const letters = (count: number): PdfPageSize[] =>
   Array.from({ length: count }, () => ({ ...LETTER }));
+
+describe("pageInView", () => {
+  // Pages 792 high from y = 20, 10 apart: 20–812, 822–1614, 1624–2416.
+  const stack = layoutSpread(letters(3), [1, 2, 3], "continuous", 1, SPACING);
+
+  test("the page that fills most of the viewport, not the one at its top edge", () => {
+    expect(pageInView(stack, 0, 600)).toBe(1);
+    expect(pageInView(stack, 700, 600)).toBe(2);
+    expect(pageInView(stack, 400, 600)).toBe(1);
+  });
+
+  test("the first of pages shown equally", () => {
+    expect(pageInView(stack, 0, 5000)).toBe(1);
+    expect(pageInView(layoutSpread(letters(4), [3, 4], "two", 1, SPACING), 0, 600)).toBe(3);
+  });
+
+  test("a gap between pages still names a page, and no pages name none", () => {
+    expect(pageInView(stack, 813, 4)).not.toBeNull();
+    expect(pageInView({ boxes: [], width: 0, height: 0 }, 0, 600)).toBeNull();
+  });
+});
 
 describe("spreadsFor", () => {
   test("continuous scroll is one spread holding the whole document", () => {

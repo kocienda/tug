@@ -69,11 +69,11 @@ The fold was built for the Session card ([D185]) and then generalized to every c
 - **Keyboard Shortcuts** — how many commands there are and how many bindings the user has changed.
 - **DevTools** — on Log, the latest log lines; on Telemetry, a one-line summary of the followed card.
 
-**[B04] The near-misses are trims of the clipped body, not faces.** Diff drops its document toolbar under the fold, as the Text card drops its strips, so the band is file rows ([F05]). About shows its name and version, whole. Help hides its find bar under the fold ([F06]). These use the existing settled mark and add no mechanism.
+**[B04] The near-misses are trims of the clipped body, not faces.** Diff drops its document toolbar under the fold, as the Text card drops its strips, so the band is file rows ([F05]). About shows its name and version, whole. Help hides its find bar under the fold ([F06]). These use the existing settled mark and add no mechanism. **Settled while testing every type:** Commit takes a trim too. A commit with no message under its subject opens on its file rows, and each row drew a pop-out and an expand button in the band; the buttons go, and the mark, path and counts stay. [F06] read a commit that had a message.
 
 **[B05] No scrollbar is drawn on a folded card.** One shared rule under the folded host, not a rule per card ([F07]). The scroll position itself is kept, so the unfold lands where the reader was.
 
-**[B06] A test folds every registered content card type, so a new card cannot skip this.** It enumerates the registry rather than a hand-kept list, and fails on a folded card whose band shows a live control, a scrollbar, or nothing. The Session card's own tests stand as they are.
+**[B06] A test folds every registered content card type, so a new card cannot skip this.** It enumerates the registry rather than a hand-kept list, and fails on a folded card whose band shows a live control, a scrollbar, or nothing. The Session card's own tests stand as they are. **Settled while building it:** the test leaves out any type that declares `ownsFoldedForm`, which is the Session card alone, because its folded form carries controls by design. A Diff's file rows and hunk headings are buttons and are also the content, so they are not counted as controls.
 
 **[B07] The Session card is not touched.** Its folded form is [D185]'s settled ink and reads well ([F06]).
 
@@ -81,8 +81,8 @@ The fold was built for the Session card ([D185]) and then generalized to every c
 
 ## Open Questions {#open-questions}
 
-- **When does a face appear during the fold's motion?** The clipped body is held still through the crossing and the settled mark lands at its end. A face that swaps in at the settle would pop; one that swaps at the flip would re-lay-out the interior under the moving edge, which is what the settled mark exists to prevent. What settles it is seeing the two in the running app, on the Cycles & Arcs card first.
-- **Does the Cycles & Arcs face reuse an existing compact drawing?** The sidebar card and the Discs tile both draw a cycle small. Whether either fits a 73px band without a second layout was not read. Reading `cycle-surface/` settles it.
+- **When does a face appear during the fold's motion?** The clipped body is held still through the crossing and the settled mark lands at its end. A face that swaps in at the settle would pop; one that swaps at the flip would re-lay-out the interior under the moving edge, which is what the settled mark exists to prevent. What settles it is seeing the two in the running app, on the Cycles & Arcs card first. **Settled on that card:** neither. Swapped at the land, the old face stood over the opening map for the whole of an unfold and then popped. So the face rides the moving edge: up from the open card's bottom on a fold, and off the card on an unfold (`tugdeck/src/lib/crossing-band.ts`). The body is not laid out again under the edge, and every later face gets this from the shared slot.
+- **Does the Cycles & Arcs face reuse an existing compact drawing?** The sidebar card and the Discs tile both draw a cycle small. Whether either fits a 73px band without a second layout was not read. Reading `cycle-surface/` settles it. **Settled:** it reuses the map's own tile, `CycleMapTileFace`, over the same read as the Discs tile. Two lines fit the band; a cycle too long for its line counts what it leaves out at each end, around its first entry left to do.
 - **What does the unbound Session card show in a folded pane?** ([F08]) It is blank today and nothing in this conversation decided it. The conservative answer is a single line, "No session", and it is the user's call.
 - **Are the Maker-only cards in scope?** The gallery, mockup, fixture and Hello World cards fold by the default and were not surveyed. The default is to leave them on the clipped body and let [B05] and [B06] cover them.
 

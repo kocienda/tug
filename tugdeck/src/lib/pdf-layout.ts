@@ -255,6 +255,24 @@ export function visiblePages(
 }
 
 // ---------------------------------------------------------------------------
+// The page being read
+// ---------------------------------------------------------------------------
+
+/**
+ * The page the reader is on: the one that takes up most of the viewport, and
+ * the first of several that take up the same. `null` for an empty layout.
+ */
+export function pageInView(layout: PdfLayout, scrollTop: number, viewportHeight: number): number | null {
+  let best: { page: number; shown: number } | null = null;
+  for (const box of layout.boxes) {
+    const shown = Math.min(box.y + box.height, scrollTop + viewportHeight) - Math.max(box.y, scrollTop);
+    // A pixel's grace, so pages of one height at fractional offsets are even.
+    if (best === null || shown > best.shown + 1) best = { page: box.page, shown };
+  }
+  return best?.page ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // Holding the reader's place
 // ---------------------------------------------------------------------------
 

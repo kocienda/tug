@@ -1,0 +1,39 @@
+/* log-folded-face.css — the folded log's lines. Four of them stand in a 109px
+   band (`FOLDED_LOG_LINES`).
+
+   Laws: [L19] component authoring guide; [L20] placement only. */
+
+.devlog-folded {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-block-size: 0;
+  padding: 0 16px;
+}
+
+.devlog-folded-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  block-size: 20px;
+}
+
+/* Only the message gives way, and it ends in an ellipsis. */
+.devlog-folded-line > * {
+  flex: none;
+}
+
+/* The widest level's room, so the sources start together. */
+.devlog-folded-level {
+  justify-content: center;
+  min-inline-size: 44px;
+}
+
+.devlog-folded-line > .devlog-folded-message {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}

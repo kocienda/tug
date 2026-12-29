@@ -27,3 +27,13 @@
 .commit-card-body {
   min-width: 0;
 }
+
+/* ---- Folded form ---- */
+
+/* A commit with no message under its subject opens on its file rows. A row's
+   buttons belong to the open card, so they leave layout once the fold has
+   settled (`lib/folded-body.ts`), and the row keeps its mark, path and
+   counts. */
+[data-card-host][data-card-fold="settled"] .commit-card .changes-list-row-verbs {
+  display: none;
+}

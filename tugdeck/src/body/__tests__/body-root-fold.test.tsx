@@ -12,6 +12,8 @@
  * off, and hands the first responder's keyboard back to the card's content
  * once the host is no longer `inert` — the shell's hand-back cannot reach a
  * body's content.
+ * A face the card draws for its folded form stands in the host's slot, ahead
+ * of the body, which is what the stylesheet that swaps the two keys on.
  * And the fold puts that keyboard on the fold glyph the page's title bar
  * draws, the one live stop a folded card offers.
  *
@@ -19,6 +21,7 @@
  * @covers tugdeck/src/body/body-chrome-frame.tsx
  * @covers tugdeck/src/lib/folded-body.ts
  * @covers tugdeck/src/components/chrome/card-fold-glyph.tsx
+ * @covers tugdeck/src/components/chrome/card-folded-face.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -79,13 +82,21 @@ beforeAll(async () => {
   ({ applyCrossingMirror } = await import("../../lib/fold-crossing"));
   ({ getFocusManager } = await import("../../components/tugways/focus-manager"));
 
+  const { CardFoldedFace } = await import("../../components/chrome/card-folded-face");
   const kind = getRegistration(COMPONENT);
   restoreRegistration = () => {
     if (kind !== undefined) registerCard(kind);
   };
   registerCard({
     componentId: COMPONENT,
-    contentFactory: () => <div data-probe="fold">probe</div>,
+    contentFactory: () => (
+      <div data-probe="fold">
+        probe
+        <CardFoldedFace>
+          <span data-probe="face">face</span>
+        </CardFoldedFace>
+      </div>
+    ),
     defaultMeta: { title: "Fold probe", closable: true },
   });
   deck = createBodyCardDeck({
@@ -129,6 +140,13 @@ describe("a body card's fold", () => {
     expect(container.querySelector(".body-pane-frame")).toBeNull();
     expect(frame().hasAttribute("data-folded")).toBe(false);
     expect(landed()).toEqual({ fold: null, inert: false });
+  });
+
+  test("a face the card renders inside its body stands in the host's slot, ahead of the body", () => {
+    const slot = host().firstElementChild!;
+    expect(slot.getAttribute("data-slot")).toBe("card-folded-face");
+    expect(slot.querySelector('[data-probe="face"]')).not.toBeNull();
+    expect(host().querySelector('[data-probe="fold"] [data-probe="face"]')).toBeNull();
   });
 
   test("with motion off, the fold lands on the host at once and the unfold lifts it", async () => {

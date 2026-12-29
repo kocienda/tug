@@ -74,6 +74,8 @@ import { multiSelectIntentFor } from "@/components/tugways/list-multi-select";
 import { currentGesture, targetRefusesFocus } from "@/gesture-interpreter";
 
 import { copyAsJson } from "./copy-as-json";
+import { foldedLogLines } from "./devtools-card-folded";
+import { LogFoldedFace } from "./log-folded-face";
 import { LogRow } from "./log-row";
 import {
   EMPTY_LOG_SELECTION,
@@ -403,8 +405,12 @@ export const LogInspector: React.FC = () => {
     return out;
   }, [visible, snapshot.newestFirst]);
 
+  const emptyWords =
+    snapshot.entries.length === 0 ? "No log entries yet." : "No entries match the current filters.";
+
   return (
     <ResponderScope>
+      <LogFoldedFace lines={foldedLogLines(visible, snapshot.newestFirst)} emptyWords={emptyWords} />
       <div
         ref={responderRef as (el: HTMLDivElement | null) => void}
         className="devlog-inspector"
@@ -546,9 +552,7 @@ export const LogInspector: React.FC = () => {
               volume="calm"
               className="devlog-empty"
             >
-              {snapshot.entries.length === 0
-                ? "No log entries yet."
-                : "No entries match the current filters."}
+              {emptyWords}
             </TugLabel>
           ) : (
             visibleOrdered.map((entry) => (
