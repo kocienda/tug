@@ -132,11 +132,7 @@ final class SharePreviewSheet: NSObject {
         case .markdown:
             return .text(text)
         case .rtf:
-            guard let rich = try? NSAttributedString(
-                url: URL(fileURLWithPath: path),
-                options: [.documentType: NSAttributedString.DocumentType.rtf],
-                documentAttributes: nil
-            ) else { return nil }
+            guard let rich = ShareRenderOutput.readRichText(at: URL(fileURLWithPath: path)) else { return nil }
             return .richText(rich)
         case .pdf:
             guard let document = PDFDocument(url: URL(fileURLWithPath: path)),
@@ -203,7 +199,9 @@ final class SharePreviewSheet: NSObject {
 }
 
 /// A rendered share on the pasteboard: the file itself — `public.rtf` for
-/// Rich Text, `com.adobe.pdf` for a PDF, `public.png` for an image — with
+/// Rich Text, `com.adobe.pdf` for a PDF, `public.png` for an image.
+/// Rich Text that holds pictures goes as a web archive and as RTFD too, for
+/// Mail and TextEdit, with the RTF for an editor that takes neither. All have
 /// `text` as `public.utf8-plain-text`. What is pasted is the rendering as it
 /// was drawn, and an editor that takes no picture still gets the text.
 enum SharePasteboard {
@@ -211,13 +209,31 @@ enum SharePasteboard {
     /// pasteboard untouched, when the path is not a render's or the file
     /// cannot be read.
     static func write(path: String, text: String) -> Bool {
-        guard ShareRenderOutput.isRenderedArtifact(path: path),
-              let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty else { return false }
+        guard ShareRenderOutput.isRenderedArtifact(path: path) else { return false }
+        if path.hasSuffix(".rtfd") { return writePictured(path: path, text: text) }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty else { return false }
         let type: NSPasteboard.PasteboardType =
             path.hasSuffix(".pdf") ? .pdf : path.hasSuffix(".rtf") ? .rtf : .png
         let pasteboard = NSPasteboard.general
         pasteboard.declareTypes([type, .string], owner: nil)
         pasteboard.setData(data, forType: type)
+        pasteboard.setString(text, forType: .string)
+        return true
+    }
+
+    /// Write the RTFD package at `path` in every flavour that carries it,
+    /// the richest first.
+    private static func writePictured(path: String, text: String) -> Bool {
+        guard let rich = ShareRenderOutput.readRichText(at: URL(fileURLWithPath: path)),
+              let rtfd = ShareRenderOutput.data(rich, as: .rtfd),
+              let rtf = ShareRenderOutput.data(rich, as: .rtf) else { return false }
+        var flavours: [(NSPasteboard.PasteboardType, Data)] = [(.rtfd, rtfd), (.rtf, rtf)]
+        if let archive = ShareRenderOutput.sizedWebArchive(rich) {
+            flavours.insert((NSPasteboard.PasteboardType("com.apple.webarchive"), archive), at: 0)
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.declareTypes(flavours.map(\.0) + [.string], owner: nil)
+        for (type, data) in flavours { pasteboard.setData(data, forType: type) }
         pasteboard.setString(text, forType: .string)
         return true
     }

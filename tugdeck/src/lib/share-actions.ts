@@ -6,7 +6,8 @@
  * session's confirmation once per visit, slices the selected entries, sends every
  * string they show through tugcast's scrub (secrets out, `$HOME` to `~`), and
  * writes the Markdown with its header. For Rich Text the host converts that
- * Markdown, drawn as plain HTML, to RTF (`share-rich-text.ts`). For a PDF or
+ * Markdown, drawn as plain HTML, to RTF (`share-rich-text.ts`), with each
+ * chart and diagram rendered first as a picture. For a PDF or
  * an image it has the host render the scrubbed slice through the card's own
  * cells (`shareRender`): a PDF of one continuous page, or an image of the
  * whole selection, however tall.
@@ -42,6 +43,7 @@ import {
 } from "./chart/chart-share-state";
 import {
   applyShareStrings,
+  buildShareFigureDocument,
   buildShareRenderDocument,
   buildShareSlice,
   applyOfferRunStrings,
@@ -59,7 +61,7 @@ import type { RunOfferRun } from "./run-offer-store";
 import { resolveSessionIdentity } from "./session-identity";
 import { writeClipboardViaNative } from "./tug-native-clipboard";
 import { exportBaseName } from "./transcript-export";
-import { shareRichTextHtml } from "./share-rich-text";
+import { shareRichTextFigures, shareRichTextHtml } from "./share-rich-text";
 
 /** Where an action's outcome is said. */
 export type ShareNotify = (text: string, options: { tone: "caution" | "success" }) => void;
@@ -161,7 +163,14 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
       return artifact;
     }
     if (format === "rtf") {
-      const outcome = await shareRender("rtf", shareRichTextHtml(markdown));
+      const theme = getOnScreenTheme();
+      const pictures: (string | null)[] = [];
+      for (const figure of shareRichTextFigures(markdown)) {
+        const drawn = await shareRender("png", JSON.stringify(buildShareFigureDocument({ theme, ...figure })));
+        pictures.push(drawn.result === "ok" ? drawn.path : null);
+      }
+      if (!store.getSnapshot().active) return null;
+      const outcome = await shareRender("rtf", shareRichTextHtml(markdown, pictures));
       if (!store.getSnapshot().active) return null;
       if (outcome.result !== "ok") {
         ctx.notify()?.(RENDER_FAILED_TEXT, { tone: "caution" });

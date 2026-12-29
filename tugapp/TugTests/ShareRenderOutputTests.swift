@@ -54,7 +54,8 @@ final class ShareRenderOutputTests: XCTestCase {
         <style>code { font-family: Menlo, monospace; }</style></head>
         <body><h1>Title</h1><p>Some <strong>bold</strong> and <code>code</code>.</p></body></html>
         """
-        let data = try XCTUnwrap(ShareRenderOutput.richText(fromHTML: html))
+        let rich = try XCTUnwrap(ShareRenderOutput.richText(fromHTML: html))
+        let data = try XCTUnwrap(ShareRenderOutput.data(rich, as: .rtf))
         XCTAssertTrue(String(decoding: data.prefix(5), as: UTF8.self).hasPrefix("{\\rtf"))
         let text = try NSAttributedString(
             data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil
@@ -66,6 +67,44 @@ final class ShareRenderOutputTests: XCTestCase {
         let code = (text.string as NSString).range(of: "code")
         let codeFont = try XCTUnwrap(text.attribute(.font, at: code.location, effectiveRange: nil) as? NSFont)
         XCTAssertTrue(codeFont.familyName?.contains("Menlo") ?? false)
+    }
+
+    func testRichTextWithAPictureIsAnRtfdWhosePictureKeepsItsSizeInPoints() throws {
+        // 80 by 40 pixels at 144 dpi: 40 by 20 points, as a 2× render declares.
+        let rep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 80, pixelsHigh: 40, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        rep.size = NSSize(width: 40, height: 20)
+        let png = ShareRenderOutput.outputURL(id: "test-\(UUID().uuidString)", format: .png)
+        try FileManager.default.createDirectory(at: png.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: png)
+        defer { try? FileManager.default.removeItem(at: png) }
+
+        let html = "<!DOCTYPE html><html><body><p>Before</p><p><img src=\"\(png.absoluteString)\"></p><p>After</p><p><img src=\"file:///etc/hosts\"></p></body></html>"
+        let text = try XCTUnwrap(ShareRenderOutput.richText(fromHTML: html))
+        XCTAssertEqual(ShareRenderOutput.pictures(in: text).map(\.preferredFilename), ["figure-1.png"])
+
+        let url = try ShareRenderOutput.writeRichText(text, id: "test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertEqual(url.pathExtension, "rtfd")
+        XCTAssertTrue(ShareRenderOutput.isRenderedArtifact(path: url.path))
+
+        let read = try XCTUnwrap(ShareRenderOutput.readRichText(at: url))
+        XCTAssertTrue(read.string.contains("Before") && read.string.contains("After"))
+        let archive = try XCTUnwrap(ShareRenderOutput.sizedWebArchive(read))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: archive, format: nil) as? [String: Any])
+        let main = try XCTUnwrap(plist["WebMainResource"] as? [String: Any])
+        let body = String(decoding: try XCTUnwrap(main["WebResourceData"] as? Data), as: UTF8.self)
+        XCTAssertTrue(body.contains("<img src=\"file:///figure-1.png\" width=\"40\" height=\"20\""), body)
+        XCTAssertEqual((plist["WebSubresources"] as? [Any])?.count, 1)
+    }
+
+    func testRichTextWithNoPictureStaysRtf() throws {
+        let text = try XCTUnwrap(ShareRenderOutput.richText(fromHTML: "<p>Words</p>"))
+        let url = try ShareRenderOutput.writeRichText(text, id: "test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertEqual(url.pathExtension, "rtf")
     }
 
     func testAnImageKeepsTheDisplaysScaleUntilThePixelBudgetAndIsNeverRefused() {

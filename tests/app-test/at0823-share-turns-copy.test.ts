@@ -19,8 +19,9 @@
  *      AppKit's; the Escape that closes it is cleanup, not an assertion.
  *   D. Rich Text's Copy puts RTF on the pasteboard — the styled text Mail
  *      and TextEdit paste — with the Markdown as plain text. The file it
- *      copied is RTF, made from the Markdown, so it carries the prompt's
- *      words.
+ *      copied is made from the Markdown, so it carries the prompt's words.
+ *      The answer holds a chart, which goes as a picture: RTFD, and a web
+ *      archive whose picture says its size, for Mail.
  *
  * A Copy that completes lowers the shade, so each section enters share mode
  * again and selects the two entries.
@@ -60,7 +61,13 @@ const SID = "at0823-session";
 const PROMPT = "what is here?";
 
 const TURNS: SeedTurn[] = [
-  { prompt: PROMPT, reply: "A small project with a README." },
+  {
+    prompt: PROMPT,
+    reply: [
+      "A small project with a README.",
+      '```tugchart\n{"tugchart": 1, "form": "bar", "title": "Files", "categories": ["a", "b"], "series": [{"name": "n", "values": [1, 2]}]}\n```',
+    ].join("\n\n"),
+  },
   { prompt: "and the tests?", reply: "They live under `tests/`." },
 ];
 
@@ -84,6 +91,14 @@ function clipboardRtf(): string {
   const out = Bun.spawnSync(["osascript", "-e", "get the clipboard as «class RTF »"]).stdout.toString();
   const hex = /«data RTF ([0-9A-Fa-f]+)»/.exec(out)?.[1] ?? "";
   return Buffer.from(hex, "hex").toString("utf8");
+}
+
+/** The pasteboard's web archive as text, read from this process; `""` when it has none. */
+function clipboardWebArchive(): string {
+  const script =
+    "ObjC.import('AppKit'); const d = $.NSPasteboard.generalPasteboard.dataForType('com.apple.webarchive');" +
+    " d.isNil() ? '' : ObjC.unwrap($.NSString.alloc.initWithDataEncoding(d, $.NSISOLatin1StringEncoding))";
+  return Bun.spawnSync(["osascript", "-l", "JavaScript", "-e", script]).stdout.toString();
 }
 
 describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", () => {
@@ -211,6 +226,11 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
         const rtfBytes = clipboardRtf();
         expect(rtfBytes.startsWith("{\\rtf"), "the flavour is RTF").toBe(true);
         expect(rtfBytes, "the RTF carries the prompt").toContain(PROMPT);
+        expect(rtfBytes, "the chart's source is not in the text").not.toContain("tugchart");
+        const archive = clipboardWebArchive();
+        expect(archive, "the chart is a picture with its size").toMatch(
+          /<img src="file:\/\/\/figure-1\.png" width="\d+" height="\d+"/,
+        );
         await shadeLowered();
       } finally {
         await app.close();

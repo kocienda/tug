@@ -2619,7 +2619,11 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         let content: ExportChoice.Content = request.format == .markdown
             ? .text(request.text)
             : .file(URL(fileURLWithPath: request.path))
-        let choice = ExportChoice(title: request.format.title, ext: request.format.fileExtension, content: content)
+        // Rich Text with pictures was written as an `.rtfd` package, and is
+        // saved as one.
+        let ext = request.format == .rtf
+            ? (request.path as NSString).pathExtension : request.format.fileExtension
+        let choice = ExportChoice(title: request.format.title, ext: ext, content: content)
         presentExportPanel(baseName: request.baseName, choices: [choice],
                            title: ExportPanelConfig.shareSaveTitle, nameFieldLabel: "Save As:") { [weak self] outcome in
             let result: ShareDone.Result

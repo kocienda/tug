@@ -220,21 +220,17 @@ final class ShareRenderer: NSObject, WKNavigationDelegate {
     }
 
     /// Rich Text needs no page: the document is already the HTML to convert,
-    /// so it is written as RTF at once and answered.
+    /// so it is written at once and answered, as RTF or, with pictures, RTFD.
     private func writeRichText(id: String, html: String, replyTo requester: WKWebView) {
         guard let window else { return }
-        let url = ShareRenderOutput.outputURL(id: id, format: .rtf)
         let started = Date()
         do {
-            guard let data = ShareRenderOutput.richText(fromHTML: html) else {
+            guard let text = ShareRenderOutput.richText(fromHTML: html) else {
                 throw CocoaError(.fileWriteUnknown)
             }
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try data.write(to: url, options: .atomic)
+            let url = try ShareRenderOutput.writeRichText(text, id: id)
             TugLog.info("share", "rich text written", [
-                TugLog.field("id", id), TugLog.field("bytes", String(data.count)),
+                TugLog.field("id", id), TugLog.field("pictures", String(ShareRenderOutput.pictures(in: text).count)),
                 TugLog.field("elapsed_ms", Int(Date().timeIntervalSince(started) * 1000)),
             ])
             window.hostChannel.send(.shareRendered(ShareRendered(

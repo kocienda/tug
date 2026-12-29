@@ -167,23 +167,46 @@ enum ShareRenderOutput {
     }
 
     /// Whether `path` names a file a render of this process wrote: a `.pdf`,
-    /// `.png` or `.rtf` directly in its own directory, after `..` is resolved.
+    /// `.png`, `.rtf` or `.rtfd` directly in its own directory, after `..` is resolved.
     /// Save…, Copy and Share… are handed the path back by the page, and send
     /// only a rendered artifact — never any other file a page could name.
     static func isRenderedArtifact(path: String, pid: Int32 = ProcessInfo.processInfo.processIdentifier) -> Bool {
         guard path.hasPrefix("/") else { return false }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        guard ["pdf", "png", "rtf"].contains(url.pathExtension) else { return false }
+        guard ["pdf", "png", "rtf", "rtfd"].contains(url.pathExtension) else { return false }
         return url.deletingLastPathComponent().path == directory(pid: pid).standardizedFileURL.path
     }
 
-    /// `html`, a standalone document, as RTF: AppKit's own HTML importer read
-    /// into an attributed string and written out as the styled text Mail and
-    /// TextEdit read and write themselves. Nil when the HTML does not import
-    /// or imports empty. The importer runs WebKit, so this is main-thread only.
-    static func richText(fromHTML html: String) -> Data? {
-        guard let data = html.data(using: .utf8),
-              let text = try? NSAttributedString(
+    /// `html`, a standalone document, as the styled text a Rich Text share is,
+    /// read by AppKit's own HTML importer. An `<img>` naming a picture this
+    /// process rendered becomes that file, attached as `figure-1.png` and on,
+    /// in order. Nil when the HTML does not import or imports empty. The
+    /// importer runs WebKit, so this is main-thread only.
+    ///
+    /// The pictures never go through the importer, which can answer for a
+    /// file it has not loaded with a missing-image icon: a marker stands where
+    /// each goes, and the file is attached there after. A picture the importer
+    /// brought itself is taken out, for the same reason.
+    static func richText(fromHTML html: String) -> NSAttributedString? {
+        let marker = "tug-picture-\(UUID().uuidString)-"
+        var files: [Data] = []
+        var marked = ""
+        var rest = html[...]
+        while let tag = rest.range(of: "<img src=\"file://[^\"]*\">", options: .regularExpression) {
+            marked += rest[..<tag.lowerBound]
+            let source = rest[tag].dropFirst("<img src=\"".count).dropLast("\">".count)
+            if let url = URL(string: String(source)), isRenderedArtifact(path: url.path),
+               let bytes = try? Data(contentsOf: url) {
+                files.append(bytes)
+                marked += "\(marker)\(files.count)."
+            } else {
+                marked += rest[tag]
+            }
+            rest = rest[tag.upperBound...]
+        }
+        marked += rest
+        guard let data = marked.data(using: .utf8),
+              let imported = try? NSAttributedString(
                   data: data,
                   options: [
                       .documentType: NSAttributedString.DocumentType.html,
@@ -191,11 +214,97 @@ enum ShareRenderOutput {
                   ],
                   documentAttributes: nil
               ),
-              text.length > 0 else { return nil }
-        return try? text.data(
-            from: NSRange(location: 0, length: text.length),
-            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+              imported.length > 0 else { return nil }
+        let text = NSMutableAttributedString(attributedString: imported)
+        imported.enumerateAttribute(
+            .attachment, in: NSRange(location: 0, length: imported.length), options: .reverse
+        ) { value, range, _ in
+            if value != nil { text.deleteCharacters(in: range) }
+        }
+        for (index, bytes) in files.enumerated() {
+            let place = (text.string as NSString).range(of: "\(marker)\(index + 1).")
+            guard place.location != NSNotFound else { continue }
+            let file = FileWrapper(regularFileWithContents: bytes)
+            file.preferredFilename = "figure-\(index + 1).png"
+            text.replaceCharacters(in: place, with: "\u{FFFC}")
+            text.addAttribute(
+                .attachment, value: NSTextAttachment(fileWrapper: file),
+                range: NSRange(location: place.location, length: 1)
+            )
+        }
+        return text
+    }
+
+    /// The files attached to `text`, in order.
+    static func pictures(in text: NSAttributedString) -> [FileWrapper] {
+        var found: [FileWrapper] = []
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            if let file = (value as? NSTextAttachment)?.fileWrapper { found.append(file) }
+        }
+        return found
+    }
+
+    /// `text` as a document of `type`, or nil when it cannot be written.
+    static func data(_ text: NSAttributedString, as type: NSAttributedString.DocumentType) -> Data? {
+        try? text.data(
+            from: NSRange(location: 0, length: text.length), documentAttributes: [.documentType: type]
         )
+    }
+
+    /// Write `text` for the render `id`: an `.rtf` file, or an `.rtfd`
+    /// package when it holds pictures, which RTF has no place for.
+    static func writeRichText(_ text: NSAttributedString, id: String) throws -> URL {
+        let rtf = outputURL(id: id, format: .rtf)
+        try FileManager.default.createDirectory(
+            at: rtf.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        guard !pictures(in: text).isEmpty else {
+            guard let data = data(text, as: .rtf) else { throw CocoaError(.fileWriteUnknown) }
+            try data.write(to: rtf, options: .atomic)
+            return rtf
+        }
+        let package = rtf.deletingPathExtension().appendingPathExtension("rtfd")
+        try text.fileWrapper(
+            from: NSRange(location: 0, length: text.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd]
+        ).write(to: package, options: .atomic, originalContentsURL: nil)
+        return package
+    }
+
+    /// The styled text a render wrote at `url`, `.rtf` or `.rtfd`.
+    static func readRichText(at url: URL) -> NSAttributedString? {
+        try? NSAttributedString(
+            url: url,
+            options: [
+                .documentType: url.pathExtension == "rtfd"
+                    ? NSAttributedString.DocumentType.rtfd : NSAttributedString.DocumentType.rtf,
+            ],
+            documentAttributes: nil
+        )
+    }
+
+    /// `text` as a web archive whose pictures carry their size in points.
+    /// Mail's editor pastes an RTFD picture at one point a pixel, so a figure
+    /// rendered at 2× lands twice its size; in an archive the size is said.
+    /// The archive is AppKit's own, the same HTML that paste makes, with a
+    /// `width` and `height` written into each `<img>`. Nil when it cannot be
+    /// made, which leaves the RTFD.
+    static func sizedWebArchive(_ text: NSAttributedString) -> Data? {
+        guard let archive = data(text, as: .webArchive),
+              var plist = try? PropertyListSerialization.propertyList(from: archive, format: nil) as? [String: Any],
+              var main = plist["WebMainResource"] as? [String: Any],
+              let body = main["WebResourceData"] as? Data,
+              var html = String(data: body, encoding: .utf8) else { return nil }
+        for picture in pictures(in: text) {
+            guard let name = picture.preferredFilename, let bytes = picture.regularFileContents,
+                  let size = NSImage(data: bytes)?.size, size.width >= 1, size.height >= 1 else { continue }
+            let source = "<img src=\"file:///\(name)\""
+            let sized = "\(source) width=\"\(Int(size.width.rounded()))\" height=\"\(Int(size.height.rounded()))\""
+            html = html.replacingOccurrences(of: source, with: sized)
+        }
+        main["WebResourceData"] = Data(html.utf8)
+        plist["WebMainResource"] = main
+        return try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
     }
 
     /// Whether `id` may name a render: it becomes a file name and a query
