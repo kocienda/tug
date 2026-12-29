@@ -23,6 +23,8 @@ import "./configure-tug.css";
 
 import { useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
+import { Circle, CircleCheck } from "lucide-react";
+
 import { getConnection } from "@/lib/connection-singleton";
 import { TugBadge } from "../tugways/tug-badge";
 import { TugLabel } from "../tugways/tug-label";
@@ -185,7 +187,28 @@ const STATE_TONE: Record<SectionState, TugSheetIconTone> = {
   off: "muted",
 };
 
-/** A section, in the library's frame. Its icon's tone says where it stands. */
+/**
+ * Whether a section is ready: a green check in a circle, or an open ring. Both
+ * glyphs are one circle at one size, so becoming ready moves nothing.
+ */
+function ReadyMark({ ready }: { ready: boolean }): ReactElement {
+  const Glyph = ready ? CircleCheck : Circle;
+  return (
+    <Glyph
+      className="configure-tug-ready"
+      size={22}
+      data-slot="configure-tug-ready"
+      data-ready={ready}
+      role="img"
+      aria-label={ready ? "Ready" : "Not ready"}
+    />
+  );
+}
+
+/**
+ * A section, in the library's frame. Its icon's tone says where it stands, and
+ * the mark at the header's end says whether it is ready.
+ */
 export function SetupSection({
   standing,
   ...frame
@@ -203,13 +226,16 @@ export function SetupSection({
       iconTone={STATE_TONE[state]}
       dimmed={state === "off"}
       trailing={
-        <TugBadge
-          size="md"
-          emphasis={required ? "tinted" : "outlined"}
-          role={required ? "action" : "inherit"}
-        >
-          {required ? "Required" : "Optional"}
-        </TugBadge>
+        <span className="configure-tug-kind">
+          <TugBadge
+            size="md"
+            emphasis={required ? "tinted" : "outlined"}
+            role={required ? "action" : "inherit"}
+          >
+            {required ? "Required" : "Optional"}
+          </TugBadge>
+          <ReadyMark ready={state === "done"} />
+        </span>
       }
     />
   );

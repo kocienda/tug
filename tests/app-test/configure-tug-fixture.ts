@@ -402,6 +402,33 @@ export async function inPanel(
   }
 }
 
+/** The end of a section's header: whether its mark says ready, and where the badge and the mark stand. */
+export interface HeaderEnd {
+  ready: boolean;
+  /** Each box as left, top, width and height, measured from the section's own corner. */
+  badge: number[];
+  mark: number[];
+}
+
+export async function headerEnd(overlay: BodyApp, id: SectionId): Promise<HeaderEnd> {
+  return overlay.evalJS<HeaderEnd>(`(function () {
+    var section = document.querySelector(${JSON.stringify(section(id))});
+    var corner = section.getBoundingClientRect();
+    var mark = section.querySelector('[data-slot="configure-tug-ready"]');
+    var box = function (node) {
+      var r = node.getBoundingClientRect();
+      return [r.left - corner.left, r.top - corner.top, r.width, r.height].map(function (n) {
+        return Math.round(n * 10) / 10;
+      });
+    };
+    return {
+      ready: mark.getAttribute("data-ready") === "true",
+      badge: box(mark.previousElementSibling),
+      mark: box(mark),
+    };
+  })()`);
+}
+
 // ---- The room it keeps ----
 
 /** The least a section keeps between what it holds and its frame, in layout px. */

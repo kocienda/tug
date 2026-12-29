@@ -14,7 +14,8 @@
  * What is pinned:
  *   1. The real probe answers with a version, and Done can be pressed.
  *   2. With no git the section offers Install and nothing else, with the size
- *      of the download in its words, and keeps its room around them.
+ *      of the download in its words, and keeps its room around them. Its header's
+ *      check becomes an open ring, and neither it nor the badge moves.
  *   3. Done waits: it is disabled, the footer says for what, and a press on it
  *      leaves the panel up. The other groups still open.
  *   4. A git too old that Apple's installer would not replace offers Recheck.
@@ -37,6 +38,7 @@ import {
   answerOnce,
   DONE,
   expectRoom,
+  headerEnd,
   inPanel,
   NO_GIT,
   openGroup,
@@ -69,6 +71,11 @@ describe.skipIf(!SHOULD_RUN)("AT0441: the git section offers the tools it needs"
         await openGroup(overlay, "git");
         const real = await panelReads(overlay, READY, "the real probe finds this machine's git", 20_000);
         note(`at0441 real probe: ${JSON.stringify(real.sections.git)}`);
+        const settled = await headerEnd(overlay, "git");
+        note(`at0441 header end: ${JSON.stringify(settled)}`);
+        expect(settled.ready, "a git that is ready wears the check").toBe(true);
+        const [badgeLeft, , badgeWidth] = settled.badge;
+        expect(settled.mark[0], "the mark is right of the badge").toBeGreaterThan(badgeLeft! + badgeWidth!);
 
         // The shell and the overlay each ask for the real probe as they boot,
         // and tugcast tells every page each answer. Both have to be in before
@@ -95,6 +102,10 @@ describe.skipIf(!SHOULD_RUN)("AT0441: the git section offers the tools it needs"
         );
         note(`at0441 offer: ${JSON.stringify(offer.sections.git)}`);
         expectRoom(await sectionRooms(overlay), "the git offer");
+        expect(await headerEnd(overlay, "git"), "the open ring takes the check's exact place").toEqual({
+          ...settled,
+          ready: false,
+        });
 
         // ---- 3. Done waits ----
         await overlay.nativeClickAtElement(DONE);

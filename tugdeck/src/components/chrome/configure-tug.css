@@ -1,11 +1,14 @@
 /*
  * Configure Tug's own layout. The modal chrome is `TugModalPanel`'s, a group's
  * header is `TugSectionGroup`'s and a section's frame `TugSectionFrame`'s, and
- * every run of text is a `TugLabel`, so this file is spacing only. [L06]
+ * every run of text is a `TugLabel`, so this file is spacing, and the colour of
+ * the mark that says a section is ready. [L06]
  */
 
-/* @tug-pairings: none — layout only (no color-setting rules, so no
-   @tug-renders-on [L16]). */
+/* @tug-pairings {
+ * --tug7-element-tone-text-normal-success-rest | --tug7-surface-global-primary-normal-overlay-rest | informational
+ * --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-overlay-rest | informational
+ * } */
 
 /* The panel stops 16px short of the window's edges, and past that the groups
  * scroll while the header and the footer stand. The height is a percentage and
@@ -46,6 +49,28 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* ---- A section's header ---- */
+
+/* What kind of section it is, then whether it is ready. */
+.configure-tug-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+/* The open ring, and the green check that takes its place. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.configure-tug-ready {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.configure-tug-ready[data-ready="true"] {
+  color: var(--tug7-element-tone-text-normal-success-rest);
 }
 
 /* ---- One line of a section ---- */
