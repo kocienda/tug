@@ -57,8 +57,10 @@ export const LIST_ROWS = "list-rows";
 /** An open cycle's section in the outer accordion. */
 export const cycleSection = (id: string): string => `cycle:${id}`;
 
+const CYCLE_ARCS = "cycle-arcs:";
+
 /** A cycle's arc-line accordion, open or closed. */
-export const cycleArcsSet = (id: string): string => `cycle-arcs:${id}`;
+export const cycleArcsSet = (id: string): string => `${CYCLE_ARCS}${id}`;
 
 /** The closed cycles' accordion inside Completed or Dropped. */
 export const closedSet = (slot: "completed" | "dropped"): string => `closed:${slot}`;
@@ -180,10 +182,25 @@ export function withSet(open: ArcsOpen, sender: string, next: readonly string[])
   return { ...open, sets };
 }
 
-/** `open` with the maps of `ids` put away, or shown. */
+/**
+ * `open` with one arc open at most in each cycle whose map is shown, the last
+ * opened: the map picks one, and it opens in the one place under the map. With
+ * the map put away any number can be open.
+ */
+function onePerMap(open: ArcsOpen): ArcsOpen {
+  const over = Object.keys(open.sets).filter(
+    (sender) =>
+      sender.startsWith(CYCLE_ARCS) &&
+      !open.mapsHidden.includes(sender.slice(CYCLE_ARCS.length)) &&
+      (open.sets[sender]?.length ?? 0) > 1,
+  );
+  return over.reduce((at, sender) => withSet(at, sender, setOf(at, sender).slice(-1)), open);
+}
+
+/** `open` with the maps of `ids` put away, or shown. A map shown again leaves one of its cycle's arcs open. */
 export function withMapsHidden(open: ArcsOpen, ids: readonly string[], hidden: boolean): ArcsOpen {
   const kept = open.mapsHidden.filter((id) => !ids.includes(id));
-  return { ...open, mapsHidden: hidden ? [...kept, ...ids] : kept };
+  return onePerMap({ ...open, mapsHidden: hidden ? [...kept, ...ids] : kept });
 }
 
 /**
@@ -224,11 +241,12 @@ export function parseArcsOpen(raw: unknown): ArcsOpen {
       if (isCycleMapHeight(v)) mapHeights[k] = v;
     }
   }
-  return {
+  // What was saved before a shown map held one open arc may name several.
+  return onePerMap({
     flipped: isStrings(r.flipped) ? r.flipped : [],
     sets,
     mapsHidden: isStrings(r.mapsHidden) ? r.mapsHidden : [],
     mapHeights,
     order: isStrings(r.order) ? r.order : [],
-  };
+  });
 }

@@ -25,9 +25,8 @@
  * sections at once draws them at once instead, since the picture splits at
  * one row (`railFitHolds`).
  *
- * A part that opens by a motion of its own, an arc under its tile on a cycle's
- * map, is held, set at its end and split at in the same way, through what it
- * says of itself (`lib/rail-flux`).
+ * A press that opens one section in place of another says so (`swaps`), and
+ * the two are drawn at once in the same way.
  *
  * When the frame does not move — no room to grow, or the card already stands
  * at the height — the section's own animation is the one motion, and a
@@ -55,7 +54,6 @@ import { onBodyCrossing } from "@/lib/body-crossing-signal";
 import { SOLVE_GUARD_MS } from "@/lib/card-plan";
 import { CROSSING_SPLIT_AFTER_ATTR, CROSSING_SPLIT_BEFORE_ATTR, CROSSING_SPLIT_FROM_ATTR, noteSplitFrom } from "@/lib/crossing-band";
 import { layoutPxOf } from "@/lib/page-zoom-store";
-import { railFluxesIn, railFluxOf, type RailFlux } from "@/lib/rail-flux";
 import {
   railFitAsk,
   railFitHeight,
@@ -95,9 +93,10 @@ export interface RailFitPort {
    * press's frame. A press that opens a section not yet drawn (a tile that
    * opens its arc's line) names it by a function, read in that frame; where
    * that finds nothing, the fit reads from `instead`, which the press changed
-   * nothing of but its height.
+   * nothing of but its height. `swaps` says the press closed another section
+   * as it opened this one.
    */
-  press(item: HTMLElement | null | (() => HTMLElement | null), instead?: HTMLElement | null): void;
+  press(item: HTMLElement | null | (() => HTMLElement | null), instead?: HTMLElement | null, swaps?: boolean): void;
   /** Drop the card's ask and forget its chrome: the rail's division stands. */
   drop(): void;
 }
@@ -219,13 +218,6 @@ interface Fit {
   readonly to: number;
   /** The outermost section contents the press set in motion. */
   readonly contents: HTMLElement[];
-  /** The parts with a motion of their own that have not reached their ends. */
-  readonly fluxes: readonly { el: HTMLElement; flux: RailFlux }[];
-}
-
-/** The parts under `root` still opening or closing, but for any inside a section that is: that one's height counts them. */
-function fluxesUnder(root: HTMLElement, contents: readonly HTMLElement[]): { el: HTMLElement; flux: RailFlux }[] {
-  return railFluxesIn(root).filter(({ el }) => !contents.some((content) => content.contains(el)));
 }
 
 /** Read the fit for a press on `item`, against the room the shell published. */
@@ -239,10 +231,7 @@ function readFit(
   const scroller = host.scroller();
   if (scroller === null || !scroller.contains(item)) return null;
   const contents = contentsInFlux(scroller);
-  const fluxes = fluxesUnder(scroller, contents);
-  const content = Math.ceil(
-    contentEnd(scroller) + railFitPending([...contents.map(sectionOf), ...fluxes.map(({ flux }) => flux.span())]),
-  );
+  const content = Math.ceil(contentEnd(scroller) + railFitPending(contents.map(sectionOf)));
   const room = host.room();
   let height: number;
   let ask: number | null | undefined;
@@ -263,11 +252,9 @@ function readFit(
     moves = railFitMoves(room.now, ask ?? room.rest);
   }
   // What the press opened: the item, at the height it will stand at.
-  const ownContents = contentsInFlux(item);
-  const own = [...ownContents.map(sectionOf), ...fluxesUnder(item, ownContents).map(({ flux }) => flux.span())];
-  const at = layoutPxOf(item.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop;
-  const bottom = at + layoutPxOf(item.getBoundingClientRect().height) + railFitPending(own);
-  const top = at - (railFluxOf(item)?.lead() ?? 0);
+  const own = contentsInFlux(item).map(sectionOf);
+  const top = layoutPxOf(item.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop;
+  const bottom = top + layoutPxOf(item.getBoundingClientRect().height) + railFitPending(own);
   const to = railFitScroll({
     at: scroller.scrollTop,
     content,
@@ -276,7 +263,7 @@ function readFit(
     bottom,
     inset: stickyInset(item, scroller),
   });
-  return { scroller, ask, moves, to, contents, fluxes };
+  return { scroller, ask, moves, to, contents };
 }
 
 /** Set a hold's section at its end, and the scroll with it. */
@@ -287,12 +274,6 @@ function letGo(hold: Hold): void {
   if (hold.scrollTo !== null) hold.scroller.scrollTop = hold.scrollTo;
 }
 
-/** Tell the part set at its end that the card has landed. */
-function landFlux(ref: { current: RailFlux | null }): void {
-  const flux = ref.current;
-  ref.current = null;
-  flux?.land();
-}
 
 /** Take the split's mark off `el`, whichever row it names. */
 function unmarkSplit(el: HTMLElement | null): void {
@@ -314,13 +295,17 @@ interface Before {
  * Hold a section the press drew new — mounted open, with no animation of its
  * own — at no height, as it stood before the press: a clamp, not a motion,
  * since the host's move is the motion and the section only stands still under
- * it. Returns what undoes the clamp, restoring what the item had inline.
+ * it. `data-rail-held` says so to the list it is in, which takes back the room
+ * a list with nothing else in it would add around it. Returns what undoes the
+ * clamp, restoring what the item had inline.
  */
 function holdNew(item: HTMLElement): () => void {
   const { height, overflow } = item.style;
   item.style.height = "0px";
   item.style.overflow = "hidden";
+  item.setAttribute("data-rail-held", "");
   return () => {
+    item.removeAttribute("data-rail-held");
     item.style.height = height;
     item.style.overflow = overflow;
   };
@@ -331,9 +316,7 @@ export function useRailFit(host: RailFitHost): RailFitPort {
   const hostRef = useRef(host);
   const chromeRef = useRef<number | null>(null);
   const askedRef = useRef(false);
-  const itemRef = useRef<{ item: HTMLElement | (() => HTMLElement | null); instead: HTMLElement | null } | null>(null);
-  // The part set at its end under the cover, told once the card has landed.
-  const fluxRef = useRef<RailFlux | null>(null);
+  const itemRef = useRef<{ item: HTMLElement | (() => HTMLElement | null); instead: HTMLElement | null; swaps: boolean } | null>(null);
   const frameRef = useRef<number | null>(null);
   const holdRef = useRef<Hold | null>(null);
   // The item the picture splits at, kept marked from the hold to the land.
@@ -347,7 +330,6 @@ export function useRailFit(host: RailFitHost): RailFitPort {
     const unmark = (): void => {
       unmarkSplit(splitRef.current);
       splitRef.current = null;
-      landFlux(fluxRef);
     };
     // The split's row, and where its edge stands in the picture the cover is
     // about to take: the section is held at its start by now, so this is the
@@ -364,9 +346,9 @@ export function useRailFit(host: RailFitHost): RailFitPort {
       if (hold !== null) letGo(hold);
     };
     return {
-      press: (item, instead = null) => {
+      press: (item, instead = null, swaps = false) => {
         if (item === null) return;
-        itemRef.current = { item, instead };
+        itemRef.current = { item, instead, swaps };
         // The press is not drawn yet: a section it names is copied as it
         // stands, so a press that removes it can still show it to the cover.
         const parent = typeof item === "function" ? null : item.parentElement;
@@ -392,6 +374,10 @@ export function useRailFit(host: RailFitHost): RailFitPort {
           // stood below it, or the section that held it.
           const removed = before !== null && !before.item.isConnected && before.parent.isConnected ? before : null;
           const next = removed?.next?.parentElement === removed?.parent ? (removed?.next as HTMLElement | null) : null;
+          // The row the closing one is covered by: the next in its list, or,
+          // when it was the last there, the section after the one that holds it.
+          const below = next ?? (removed?.parent.closest(ITEM)?.nextElementSibling as HTMLElement | null | undefined) ?? null;
+          const swapped = pressed?.swaps === true;
           const subject =
             removed !== null
               ? next ?? removed.parent.closest<HTMLElement>(ITEM) ?? removed.parent
@@ -420,15 +406,14 @@ export function useRailFit(host: RailFitHost): RailFitPort {
                 }, HOLD_GUARD_MS),
               };
             };
-            const moving = fit.contents.length + fit.fluxes.length;
-            const held = fit.contents.length === 1 ? fit.contents[0].closest<HTMLElement>(ITEM) : null;
-            const part = fit.fluxes[0];
-            const drawnNew = drawn !== null && removed === null && moving === 0 && railFluxOf(drawn) === null;
-            if (railFitHolds(fit.moves, moving) && part !== undefined) {
-              part.flux.hold();
-              mark(part.el, CROSSING_SPLIT_AFTER_ATTR, fit.scroller);
-              fluxRef.current = part.flux;
-              hold([], () => part.flux.finish());
+            const moving = fit.contents.length;
+            const held = moving === 1 ? fit.contents[0].closest<HTMLElement>(ITEM) : null;
+            const drawnNew = drawn !== null && removed === null && moving === 0;
+            if (swapped) {
+              // Two sections changed: drawn at their ends now, under the frame
+              // that follows.
+              for (const a of sections) a.finish();
+              if (scrolls) fit.scroller.scrollTop = fit.to;
             } else if (railFitHolds(fit.moves, moving) && held !== null) {
               for (const a of sections) {
                 a.pause();
@@ -447,16 +432,12 @@ export function useRailFit(host: RailFitHost): RailFitPort {
               ghost.setAttribute("aria-hidden", "true");
               ghost.inert = true;
               removed.parent.insertBefore(ghost, next);
-              if (next !== null) mark(next, CROSSING_SPLIT_BEFORE_ATTR, fit.scroller);
+              if (below !== null) mark(below, CROSSING_SPLIT_BEFORE_ATTR, fit.scroller);
               hold([], () => ghost.remove());
             } else {
               // Several sections, or none animating: drawn at their end now,
               // under the frame that follows.
               for (const a of sections) a.finish();
-              for (const { flux } of fit.fluxes) {
-                flux.finish();
-                flux.land();
-              }
               if (scrolls) fit.scroller.scrollTop = fit.to;
             }
           } else if (scrolls) {
@@ -491,7 +472,6 @@ export function useRailFit(host: RailFitHost): RailFitPort {
         if (holdRef.current === null) {
           unmarkSplit(splitRef.current);
           splitRef.current = null;
-          landFlux(fluxRef);
         }
       }),
     [],

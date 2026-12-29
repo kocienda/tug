@@ -57,9 +57,8 @@
  * The shade mounts the line as a button of its own (`CycleArcLine`). The
  * sidebar card mounts it as a section of the cycle's arc accordion
  * (`CycleArcItem`): the same face is the section's header, and what the arc
- * opens to is its content, so a press toggles that arc and nothing else. While
- * the card shows the cycle's map, the arc opens there instead, under its tile
- * (`CycleArcOpening`), and the line only toggles it.
+ * opens to is its content, so the line is the arc's page, folded. That is so
+ * whether the cycle's map is shown over the lines or put away.
  *
  * Both cycle surfaces mount this one part, so a feature added to an arc's
  * line or to what it opens appears on both. Which arcs have a line, which is
@@ -427,35 +426,6 @@ function CycleArcHead({ entry, host }: { entry: CycleReadEntry; host: CycleLines
   );
 }
 
-/**
- * One arc open on the sidebar card's map, under its tile: what its line and
- * its line's section hold, from the same parts. The arc's record is asked for
- * while it is open.
- */
-export function CycleArcOpening({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const waits = useCycleSessionWaits(cycleTileState(entry), entry.session);
-  return (
-    <div
-      className="cycle-arc cycle-arc-opening"
-      data-slot="cycle-surface-asset"
-      data-host="rail"
-      data-asset={entry.key}
-      data-kind="entry"
-      data-entry-state={entry.state}
-      data-open
-      data-on-map
-      data-muted={cycleLineMuted(entry) || undefined}
-      role="group"
-      aria-label={cycleLineNamed(entry, waits)}
-    >
-      <div className="cycle-arc-opening-head" data-slot="cycle-arc-opening-head">
-        <span className="cycle-arc-number">{entry.n}</span>
-        <CycleArcHead entry={entry} host="rail" />
-      </div>
-      <CycleArcItemOpen entry={entry} read={read} />
-    </div>
-  );
-}
 
 /**
  * One arc on the sidebar card: a section of its cycle's arc accordion, whose
@@ -470,14 +440,11 @@ export function CycleArcItem({
   entry,
   read,
   open,
-  onMap = false,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
   /** Whether the section is open, so its tile is drawn chosen. */
   open: boolean;
-  /** The arc opens on the cycle's map (`CycleArcOpening`), so the line opens nothing under itself. */
-  onMap?: boolean;
 }): React.ReactElement {
   const waits = useCycleSessionWaits(cycleTileState(entry), entry.session);
   const follow = useFollowMark(entry.session, open);
@@ -485,7 +452,6 @@ export function CycleArcItem({
     <TugAccordionItem
       {...follow}
       value={entry.key}
-      elsewhere={onMap}
       className="cycle-arc"
       data-slot="cycle-surface-asset"
       data-host="rail"

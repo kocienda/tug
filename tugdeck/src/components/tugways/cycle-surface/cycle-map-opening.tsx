@@ -17,9 +17,7 @@
  * The wires are why each frame is written: a wire is one path from the diagram
  * pen, whose turns and head no transform can stretch. The clock is
  * TugAnimator's (`timelineMark`), and it lands the motion; the frame loop only
- * reads it. With motion off the mark goes straight to where it ends. A sidebar
- * card may hold a clock and land it, so the opening moves as one with the
- * card's height.
+ * reads it. With motion off the mark goes straight to where it ends.
  *
  * Laws: [L06] how far a mark has opened is appearance, held in a ref and
  *       written to the DOM; [L13] the animator owns the clock and the landing;
@@ -34,8 +32,6 @@ import React, { useLayoutEffect, useRef } from "react";
 import { timelineMark } from "@/components/tugways/tug-animator";
 import type { MapWirePath } from "@/lib/lazy/load-tuggraphics";
 import { getTugTiming, isTugMotionEnabled } from "@/lib/scale-timing";
-
-import { registerRailFlux } from "@/lib/rail-flux";
 
 import {
   cycleMapUnderDepth,
@@ -82,12 +78,6 @@ export interface CycleMapMotion {
   now: () => readonly MarkOpening[];
   /** Join the planes written on every frame. Returns the release. */
   join: (write: (openings: readonly MarkOpening[]) => void) => () => void;
-  /** Stop a mark where it is. It goes nowhere until {@link finish}. */
-  hold: (key: string) => void;
-  /** Stand a mark where it was going, saying nothing of it until {@link land}. */
-  finish: (key: string) => void;
-  /** Say where a mark that was {@link finish}ed has landed. */
-  land: (key: string) => void;
 }
 
 /** Ease in and out: how far along the motion is at a point of its time. */
@@ -140,21 +130,6 @@ export function useCycleMapMotion(
       join: (write) => {
         writers.add(write);
         return () => writers.delete(write);
-      },
-      hold: (key) => {
-        const run = state.runs.get(key);
-        if (run !== undefined) stopRun(run);
-      },
-      finish: (key) => {
-        const run = state.runs.get(key);
-        if (run === undefined || run.to === null) return;
-        stopRun(run);
-        run.grown = run.to;
-        motionRef.current?.writeAll();
-      },
-      land: (key) => {
-        const run = state.runs.get(key);
-        if (run !== undefined && run.clock === null && run.grown === run.to) sayRef.current(key);
       },
     };
   }
@@ -278,24 +253,20 @@ interface PlanePlaces {
 
 /** What a plane remembers of the marks open under its rows from one write to the next. */
 interface UnderMemory {
-  /** Each opening's element, by its mark's number there, and the release of its place in the card's fit. */
-  mounted: Map<number, { el: HTMLElement; frame: HTMLElement; release: () => void }>;
+  /** Each opening's element, by its mark's number there. */
+  mounted: Map<number, { el: HTMLElement; frame: HTMLElement }>;
   /** How tall what each holds stands, in px. */
   heights: Map<HTMLElement, number>;
-  /** How far above each opening its tile starts, in px. */
-  leads: Map<number, number>;
   watch: ResizeObserver | null;
   reread: () => void;
 }
 
 /**
  * Keeps one plane drawn with marks open under their rows. `placesOf`
- * works the plane out for how far each has opened, and `onGained` is told how
- * much taller the plane stands for them.
+ * works the plane out for how far each has opened.
  *
  * An opening is as wide as the map and as tall as what it holds, so opening
- * one changes no other's size. Each is offered to its card's fit
- * (`registerRailFlux`), so the opening and the card's height move as one.
+ * one changes no other's size.
  *
  * After every commit the plane is written again, since the commit may have
  * drawn it closed. One no mark has opened on is never written.
@@ -306,44 +277,34 @@ export function usePlaneUnder(
   {
     numberOf,
     placesOf,
-    onGained,
   }: {
     numberOf: (key: string) => number | undefined;
     placesOf: (openings: readonly CycleMapUnder[]) => { plane: PlanePlaces; plan: CycleMapUnderPlan };
-    onGained: (plane: HTMLElement, gained: number) => void;
   },
 ): void {
   const moved = useRef(false);
-  const gainedRef = useRef(onGained);
-  gainedRef.current = onGained;
   const memory = useRef<UnderMemory>({
     mounted: new Map(),
     heights: new Map(),
-    leads: new Map(),
     watch: null,
     reread: () => {},
   }).current;
 
   useLayoutEffect(() => {
-    const plane = planeRef.current;
     const watch = new ResizeObserver(() => memory.reread());
     memory.watch = watch;
     for (const { frame } of memory.mounted.values()) watch.observe(frame);
     return () => {
       watch.disconnect();
       memory.watch = null;
-      for (const { release } of memory.mounted.values()) release();
       memory.mounted.clear();
-      // A plane that goes with an arc open takes back the height it asked for:
-      // no other plane need be written after it.
-      if (plane !== null && moved.current) gainedRef.current(plane, 0);
     };
-  }, [memory, planeRef]);
+  }, [memory]);
 
   useLayoutEffect(() => {
     const plane = planeRef.current;
     if (plane === null) return;
-    const { mounted, heights, leads } = memory;
+    const { mounted, heights } = memory;
 
     const found = new Map<number, { el: HTMLElement; frame: HTMLElement }>();
     for (const el of plane.querySelectorAll<HTMLElement>('[data-slot="cycle-map-under"]')) {
@@ -353,7 +314,6 @@ export function usePlaneUnder(
     }
     for (const [n, one] of mounted) {
       if (found.get(n)?.el === one.el) continue;
-      one.release();
       memory.watch?.unobserve(one.frame);
       heights.delete(one.frame);
       mounted.delete(n);
@@ -361,19 +321,7 @@ export function usePlaneUnder(
     const depthOf = (frame: HTMLElement): number => cycleMapUnderDepth(heights.get(frame) ?? frame.offsetHeight);
     for (const [n, { el, frame }] of found) {
       if (mounted.has(n)) continue;
-      const key = el.dataset.key!;
-      const release = registerRailFlux(el, {
-        span: () => {
-          const run = motion.now().find((one) => one.key === key);
-          const depth = depthOf(frame);
-          return { now: (run?.grown ?? 0) * depth, target: run === undefined || run.closing ? 0 : depth };
-        },
-        lead: () => leads.get(n) ?? 0,
-        hold: () => motion.hold(key),
-        finish: () => motion.finish(key),
-        land: () => motion.land(key),
-      });
-      mounted.set(n, { el, frame, release });
+      mounted.set(n, { el, frame });
       memory.watch?.observe(frame);
     }
 
@@ -397,10 +345,7 @@ export function usePlaneUnder(
           line.style.top = `${join.top}px`;
           line.style.height = `${join.height}px`;
         }
-        const tile = places.boxes.find((box) => box.n === n);
-        if (tile !== undefined) leads.set(n, top - tile.top);
       }
-      onGained(plane, plan.gained);
     };
     const measure = (): boolean => {
       let changed = false;

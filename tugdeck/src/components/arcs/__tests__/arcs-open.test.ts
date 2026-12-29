@@ -22,6 +22,7 @@ import {
   withOrder,
   withOuterOpen,
   withSet,
+  cycleArcsSet,
 } from "../arcs-open";
 
 const a = cycleSection("a");
@@ -72,6 +73,16 @@ describe("the nested accordions", () => {
     expect(hidden.mapsHidden).toEqual(["a", "b"]);
     expect(withMapsHidden(hidden, ["a"], false).mapsHidden).toEqual(["b"]);
     expect(withMapsHidden(hidden, ["a"], true).mapsHidden).toEqual(["b", "a"]);
+  });
+
+  test("a shown map holds one open arc, the last opened; one put away holds any number", () => {
+    const [x, y] = [cycleArcsSet("a"), cycleArcsSet("b")];
+    const away = withSet(withSet(withMapsHidden(ARCS_OPEN_REST, ["a", "b"], true), x, ["e1", "e2"]), y, ["e3", "e4"]);
+    const shown = withMapsHidden(away, ["a"], false);
+    expect(setOf(shown, x)).toEqual(["e2"]);
+    expect(setOf(shown, y), "a map still away keeps every open arc").toEqual(["e3", "e4"]);
+    const saved = { ...away, mapsHidden: ["b"] };
+    expect(parseArcsOpen(saved).sets, "what was saved before the rule is read back by it").toEqual({ [x]: ["e2"], [y]: ["e3", "e4"] });
   });
 
   test("a map's height, set by hand per cycle, and put back to the whole map", () => {

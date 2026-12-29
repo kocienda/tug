@@ -2,8 +2,8 @@
  * at0915-cycles-card-press-frames.test.ts — a frame recording of three
  * kinds of press on the Cycles & Arcs card: one that grows the card into the
  * card below it, one that shrinks it back, and one with no room left to grow,
- * each made both by a map tile (which opens or closes its arc across the map
- * under the tile's row) and by
+ * each made both by a map tile (which opens or closes its arc on its line
+ * under the map) and by
  * the cycle's header (its name line folds the cycle and its end chevron, a
  * ghost button, unfolds it, through the accordion's own animation).
  *
@@ -25,10 +25,10 @@
  * Each press's recording is reduced to when each motion starts and settles,
  * how many runs the frame moves in, the longest stall inside the frame's
  * motion, and the frame's last step before it lands, and noted beside the
- * raw frames. The fixture is at0915's: two cycles in a scratch project, the
+ * raw frames. The fixture is at0915's with a cycle more: three in a scratch project, the
  * card over Jots on the left rail at a third of the run, so a tall arc opened
- * does not fit at the card's rest and Jots has slack to give, until enough
- * arcs are open that it has none.
+ * does not fit at the card's rest and Jots has slack to give, until an arc is
+ * open in each of the other two cycles and it has none.
  *
  * Asserted for each press: it was recorded, with enough frames in both pages
  * to judge, and it did what it was for (the line or the cycle opened or
@@ -39,17 +39,17 @@
  * animating, since it is drawn under the host's picture of the card and the
  * frame's move is what shows it. The timings are noted beside the raw frames.
  *
- * Until 2026-12-23 the arc opened on a line under the map. It opens in the map
- * now ([B05] of `briefs/cycles-sidebar-switcher-brief.md`), and one motion is
- * asserted of it alone on its row and of a second opened on the same row,
- * which stands under the first in tile order.
+ * Reversed 2026-12-29: from 2026-12-23 the arc opened in the map, under its
+ * tile's row ([B05] of `briefs/cycles-sidebar-switcher-brief.md`), beside any
+ * others open, and a second on the same row stood under the first. It opens
+ * under the map now, one at a time, and the press that used to open a second
+ * takes the first one's place: that too is asserted to be one motion.
  *
  * @family at0915-cycles-card
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/use-rail-fit.ts
- * @covers tugdeck/src/lib/rail-flux.ts
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
  * @covers tugdeck/src/components/tugways/tug-accordion.css
@@ -137,6 +137,8 @@ const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
 let cycleA = "";
+let cycleB = "";
+let cycleC = "";
 
 const projectDir = (): string => scratch?.repo ?? "";
 
@@ -168,11 +170,12 @@ beforeAll(() => {
   scratch = makeArcScratchRepo({
     prefix: "at0915-frames",
     checkout: CHECKOUT,
-    files: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [`briefs/b${n}.md`, BRIEF(n)])),
+    files: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => [`briefs/b${n}.md`, BRIEF(n)])),
   });
   fixtureDir = seedScratchSession(projectDir(), SID);
   cycleA = makeCycle("at0915-frames first", [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `briefs/b${n}.md`));
-  makeCycle("at0915-frames second", ["briefs/b9.md", "briefs/b10.md"]);
+  cycleB = makeCycle("at0915-frames second", ["briefs/b9.md", "briefs/b10.md"]);
+  cycleC = makeCycle("at0915-frames third", ["briefs/b11.md", "briefs/b12.md"]);
 });
 
 afterAll(() => {
@@ -475,7 +478,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         await restoreSettled(app, "A");
         const card = kindBody(app, "dashes");
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface"]`)}).length === 2 &&
+          `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface"]`)}).length === 3 &&
            document.querySelectorAll(${JSON.stringify(tileOf(cycleA, 1))}).length === 1`,
           { timeoutMs: 30_000 },
         );
@@ -486,50 +489,46 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         );
         note("at0915-frames --tug-timing", timing);
 
-        const openArcs = (): Promise<number> =>
-          card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-map-under"]`)}).length`);
-        /** Where an arc stands open: its tile, what it opened to, and the row of tiles below, in the page. */
+        const openArcs = (): Promise<string[]> =>
+          card.evalJS<string[]>(
+            `Array.from(document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-surface-asset"][data-open]`)})).map((el) => el.getAttribute("data-asset"))`,
+          );
+        /** Where an arc stands open against its cycle's map, in the page. */
         interface Placed {
-          tileTop: number;
-          tileFoot: number;
-          top: number;
-          foot: number;
-          right: number;
-          joined: boolean;
-          below: number | null;
+          mapHeight: number;
+          mapFoot: number;
+          split: number;
+          top: number | null;
         }
         const placed = (n: number): Promise<Placed> =>
           card.evalJS<Placed>(`(() => {
             const map = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-map"]`)});
-            const tile = map.querySelector('.cycle-map-tile[data-key="e${n}"]').getBoundingClientRect();
-            const frame = map.querySelector('[data-slot="cycle-map-under"][data-key="e${n}"] [data-slot="cycle-map-under-frame"]').getBoundingClientRect();
-            const join = map.querySelector('.cycle-map-under-join[data-join="${n}"]').getBoundingClientRect();
-            const next = Array.from(map.querySelectorAll(".cycle-map-tile:not([data-standalone])")).map((el) => el.getBoundingClientRect().top).filter((top) => top > tile.bottom);
+            const box = map.getBoundingClientRect();
+            const line = document.querySelector(${JSON.stringify(entryOf(cycleA, n))});
             return {
-              tileTop: Math.round(tile.top), tileFoot: Math.round(tile.bottom), top: Math.round(frame.top), foot: Math.round(frame.bottom),
-              right: Math.round(map.getBoundingClientRect().right - frame.right),
-              joined: Math.abs(join.top - tile.bottom) <= 1 && Math.abs(join.bottom - frame.top) <= 1 && join.left > tile.left && join.right < tile.right,
-              below: next.length > 0 ? Math.round(Math.min(...next)) : null,
+              mapHeight: Math.round(box.height), mapFoot: Math.round(box.bottom),
+              split: map.querySelectorAll('[data-slot="cycle-map-under"]').length,
+              top: line === null ? null : Math.round(line.getBoundingClientRect().top),
             };
           })()`);
 
         // 1. Grow: a tile press opens a tall arc that does not fit at rest.
         const section = surfaceOf(cycleA);
         const pin = pinOf(cycleA);
+        const shut = await placed(3);
         const grow = await record(app, card, tileOf(cycleA, 3), section, pin, "grow");
-        expect(await openArcs(), "grow: the arc opened in the map").toBe(1);
+        expect(await openArcs(), "grow: the arc opened").toEqual(["e3"]);
         const alone = await placed(3);
-        note("at0915-frames one arc open", JSON.stringify(alone));
-        expect(alone.top - alone.tileFoot, "grow: directly under its tile").toBeLessThanOrEqual(10);
-        expect(alone.joined, "grow: and joined to it").toBe(true);
-        expect(alone.right, "grow: across the card's full width").toBeLessThanOrEqual(1);
-        expect(alone.below ?? 0, "grow: the next row of tiles stands below it").toBeGreaterThan(alone.foot);
+        note("at0915-frames one arc open", JSON.stringify({ shut, alone }));
+        expect(alone.top ?? 0, "grow: under the map").toBeGreaterThanOrEqual(alone.mapFoot - 1);
+        expect(alone.split, "grow: which opens nothing in itself").toBe(0);
+        expect(alone.mapHeight, "grow: and stands as tall as it did").toBe(shut.mapHeight);
         expect(grow.frame.to, "grow: the frame grew").toBeGreaterThan(grow.frame.from + STEP_PX);
         expectOneMotion(grow, "grow");
 
         // 2. Shrink: the same tile again closes it.
         const shrink = await record(app, card, tileOf(cycleA, 3), section, pin, "shrink");
-        expect(await openArcs(), "shrink: the arc closed").toBe(0);
+        expect(await openArcs(), "shrink: the arc closed").toEqual([]);
         expect(shrink.frame.to, "shrink: the frame shrank").toBeLessThan(shrink.frame.from - STEP_PX);
         expectOneMotion(shrink, "shrink");
 
@@ -550,34 +549,30 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         expect(unfold.section.start, "unfold: the section moved in the card's page").not.toBeNull();
         expectOneMotion(unfold, "unfold");
 
-        // 4. No room: open arcs until a press leaves the frame where it
-        // stood, because the card below is at its least.
-        let noRoom: PressReading | null = null;
-        let noRoomEntry = 0;
-        for (const n of [3, 4, 5, 6, 7, 8]) {
-          const reading = await record(app, card, tileOf(cycleA, n), section, pin, `open e${n}`);
-          if (n === 4) {
-            // Two on one row: the second stands under the first, whole.
-            const [first, second] = [await placed(3), await placed(4)];
-            note("at0915-frames two arcs open on one row", JSON.stringify({ first, second }));
-            expect(second.tileTop, "two on a row: the tiles share it").toBe(first.tileTop);
-            expect(second.top, "two on a row: the second stands under the first").toBeGreaterThan(first.foot);
-            expect(second.joined, "two on a row: its join runs to its own tile").toBe(true);
-            expect(second.below ?? 0, "two on a row: the next row stands below both").toBeGreaterThan(second.foot);
-            expectOneMotion(reading, "two on a row");
-          }
-          if (Math.abs(reading.frame.to - reading.frame.from) <= STEP_PX && reading.frame.start === null) {
-            noRoom = reading;
-            noRoomEntry = n;
-            note("at0915-frames no room is the press on", `e${n}`);
-            break;
-          }
-        }
-        expect(noRoom, "no room: some press opened an arc with the frame left where it stood").not.toBeNull();
-        expect(
-          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(entryOf(cycleA, noRoomEntry))}).length`),
-          "no room: the press opened its arc",
-        ).toBe(1);
+        // 4. Swap: with the first entry's arc open, which waits on nothing and
+        // so is shorter, a press on another tile closes it and opens that one,
+        // as one motion.
+        await record(app, card, tileOf(cycleA, 1), section, pin, "open e1");
+        expect(await openArcs(), "swap: the first arc stands open").toEqual(["e1"]);
+        const swap = await record(app, card, tileOf(cycleA, 3), section, pin, "swap");
+        expect(await openArcs(), "swap: the arc pressed took the open one's place").toEqual(["e3"]);
+        expect(swap.frame.to, "swap: the frame grew").toBeGreaterThan(swap.frame.from + STEP_PX);
+        expectOneMotion(swap, "swap");
+        const unswap = await record(app, card, tileOf(cycleA, 1), section, pin, "swap back");
+        expect(await openArcs(), "swap back: the shorter arc is open again").toEqual(["e1"]);
+        expectOneMotion(unswap, "swap back");
+        await record(app, card, tileOf(cycleA, 1), section, pin, "close e1");
+        expect(await openArcs(), "swap: nothing is left open").toEqual([]);
+
+        // 5. No room: with an arc open in each of the other cycles the card
+        // has all the rail can give, so a press in the first cycle opens its
+        // arc with the frame left where it stood.
+        await record(app, card, tileOf(cycleB, 2), surfaceOf(cycleB), pinOf(cycleB), "open in the second");
+        await record(app, card, tileOf(cycleC, 2), surfaceOf(cycleC), pinOf(cycleC), "open in the third");
+        const noRoom = await record(app, card, tileOf(cycleA, 3), section, pin, "no room");
+        expect(await openArcs(), "no room: the press opened its arc").toEqual(["e3"]);
+        expect(noRoom.frame.start, "no room: the frame stands where it stood").toBeNull();
+        expect(Math.abs(noRoom.frame.to - noRoom.frame.from), "no room: at the height it had").toBeLessThanOrEqual(STEP_PX);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

@@ -6,9 +6,9 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mk-om-body, .mk-om-heading, .mk-om-next-row (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-om-note, .mk-om-quiet, .mk-om-facts dt (color) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-om-card, .mk-om-card-head, .mk-om-quote, .mk-om-ruled, .mk-om-lean (border-color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mk-om-body, .mk-om-heading, .mk-om-next-row, .mk-om-foot-row (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-om-note, .mk-om-quiet, .mk-om-facts dt (color), .mk-om-grip-bar on hover (background) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-om-card, .mk-om-card-head, .mk-om-quote, .mk-om-ruled, .mk-om-lean, .mk-om-foot-item (border-color), .mk-om-grip-bar (background) |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-om-answer (border-color) |
  */
 
@@ -314,6 +314,107 @@
 
 .mk-om-strong {
   font-weight: var(--tug-font-weight-semibold);
+}
+
+/* ---- A running arc ------------------------------------------------------- */
+
+.mk-om-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.mk-om-track-bar {
+  display: inline-flex;
+  flex: none;
+  inline-size: 96px;
+}
+
+.mk-om-step-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- The sidebar, with what is picked under its map ---------------------- */
+
+/* The map keeps the height the grip gave it, and scrolls inside that. */
+.mk-om-map-hold {
+  max-block-size: var(--mk-om-map-height, none);
+  padding: 12px 12px 4px;
+  overflow-y: auto;
+}
+
+.mk-om-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-grip-bar {
+  inline-size: 36px;
+  block-size: 3px;
+  border-radius: 999px;
+  background: var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-grip:hover .mk-om-grip-bar {
+  background: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-foot-item {
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-foot-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  text-align: start;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-om-foot-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.mk-om-foot-title {
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Open, the title is read whole. */
+.mk-om-foot-item[data-open] .mk-om-foot-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mk-om-foot-item > .mk-om-body {
+  padding: 4px 12px 14px;
+}
+
+/* The row over the page already says these. */
+.mk-om-foot .mk-om-headed {
+  display: none;
 }
 
 /* In the sidebar the same parts stand closer, and a size down. */

@@ -170,6 +170,18 @@
   min-width: 0;
 }
 
+/* The list stays mounted under the map with nothing in it, so the arc picked
+   next, or one just closed, has its place; empty, it takes none. */
+.cycle-rail-lines:empty {
+  display: none;
+}
+
+/* While a press's first line is held at no height for the card's move
+   (`useRailFit`), the list takes no gap either: nothing shifts before it. */
+.cycle-rail-lines:not(:empty):not(:has(> :not([data-rail-held]))) {
+  margin-block-start: calc(-1 * var(--tugx-cycle-surface-gap));
+}
+
 /* The one quiet sentence of a cycle with no arc left to land. */
 .cycle-rail-rest {
   padding-block: var(--tug-space-xs);

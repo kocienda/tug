@@ -16,9 +16,9 @@ import {
   cycleStartsIn,
   cycleArcsInHand,
   cycleCardKeeps,
-  cycleCardDrawn,
   cycleCardLines,
-  cycleCardRunning,
+  cycleCardOpen,
+  cycleCardUnder,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
   cycleLedgerPress,
@@ -511,17 +511,20 @@ describe("the card's map: lines in hand and lines pressed open", () => {
     expect(numbers(cycleCardLines(cycle, [], "first"))).toEqual([2]);
   });
 
-  test("under the map only running arcs have a line, whatever is open", () => {
-    expect(numbers(cycleCardRunning(cycle, "every"))).toEqual([2, 4]);
-    expect(numbers(cycleCardRunning(cycle, "first"))).toEqual([2]);
-    expect(cycleCardRunning(readOf([entry(1, "joined"), entry(2, "ready"), entry(3, "waiting")]))).toEqual([]);
+  test("under the map every running arc has a line, and any other only while it is open, above them", () => {
+    expect(numbers(cycleCardUnder(cycle, [], "every"))).toEqual([2, 4]);
+    expect(numbers(cycleCardUnder(cycle, [], "first"))).toEqual([2]);
+    expect(numbers(cycleCardUnder(cycle, [e5], "every"))).toEqual([5, 2, 4]);
+    expect(numbers(cycleCardUnder(cycle, [e4], "every")), "a running arc opens where its line is").toEqual([2, 4]);
+    expect(cycleCardUnder(readOf([entry(1, "joined"), entry(2, "ready"), entry(3, "waiting")]), [])).toEqual([]);
   });
 
-  test("a newly open arc is drawn on the map after the ones there, and one that closed stays until it is taken away", () => {
-    const drawn = [e3, e1];
-    expect(cycleCardDrawn(cycle, drawn, [e1])).toBe(drawn);
-    expect(cycleCardDrawn(cycle, drawn, [e1, e5])).toEqual([e3, e1, e5]);
-    expect(cycleCardDrawn(readOf([entry(1, "joined")]), drawn, [])).toEqual([e1]);
+  test("under the map the last opened arc alone is open; with the map away every one is", () => {
+    const open = [e1, e3];
+    expect(cycleCardOpen(cycle, open, true)).toBe(open);
+    expect(cycleCardOpen(cycle, open, false)).toEqual([e3]);
+    expect(cycleCardOpen(cycle, [], false)).toEqual([]);
+    expect(cycleCardOpen(readOf([entry(1, "joined")]), open, false), "an arc that left is not the one open").toEqual([e1]);
   });
 
   test("an arc pressed open has a line, standing in number order among the arcs in hand", () => {
@@ -537,18 +540,17 @@ describe("the card's map: lines in hand and lines pressed open", () => {
     expect(numbers(cycleCardLines(cycle, ["e9", "sA"], "every"))).toEqual([2, 4]);
   });
 
-  test("a press on a closed tile opens that arc beside the others", () => {
+  // Until 2026-12-29 a tile's arc opened in the map beside any others.
+  test("a press on a closed tile opens that arc in place of the one open", () => {
     expect(pressCycleCardTile(cycle, [], e1)).toEqual([e1]);
-    expect(pressCycleCardTile(cycle, [e1, e2], e5)).toEqual([e1, e2, e5]);
+    expect(pressCycleCardTile(cycle, [e1], e5)).toEqual([e5]);
   });
 
-  test("a press on an open arc's tile closes it alone: a line not in hand goes, a line in hand stays closed", () => {
+  test("a press on the open arc's tile closes it: a line not running goes, a running one stays closed", () => {
     const closed = pressCycleCardTile(cycle, [e1], e1);
     expect(closed).toEqual([]);
-    expect(numbers(cycleCardLines(cycle, closed, "every"))).toEqual([2, 4]);
-    const hand = pressCycleCardTile(cycle, [e2, e3], e2);
-    expect(hand).toEqual([e3]);
-    expect(numbers(cycleCardLines(cycle, hand, "every"))).toEqual([2, 3, 4]);
+    expect(numbers(cycleCardUnder(cycle, closed, "every"))).toEqual([2, 4]);
+    expect(numbers(cycleCardUnder(cycle, pressCycleCardTile(cycle, [e2], e2), "every"))).toEqual([2, 4]);
   });
 
   test("a press on a seal, or on a tile the cycle no longer holds, leaves the open arcs as they are", () => {
@@ -557,7 +559,7 @@ describe("the card's map: lines in hand and lines pressed open", () => {
     expect(pressCycleCardTile(cycle, open, "e9")).toBe(open);
   });
 
-  test("a press on a line follows the tile's rule", () => {
+  test("with the map away a press on a line toggles that arc beside the others", () => {
     expect(pressCycleCardLine([], e2)).toEqual([e2]);
     expect(pressCycleCardLine([e2], e2)).toEqual([]);
     expect(pressCycleCardLine([e2], e4)).toEqual([e2, e4]);

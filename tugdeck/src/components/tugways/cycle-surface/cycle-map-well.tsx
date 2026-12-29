@@ -26,10 +26,6 @@
  * whole of itself until a hand sets it otherwise. Absent `onHeight`, the map
  * keeps its own cap and there is no grip.
  *
- * The height is the marks': what is open under a row stands in the map and
- * adds its own, so a map held to one line of marks still shows the whole of
- * what a press opened.
- *
  * A map that shows all of itself has nothing to hold: when the toggle would
  * show what is already shown it is disabled, and when the map is one line of
  * marks the grip takes no drag. The well tells its host with `onRoom`, so the
@@ -66,8 +62,6 @@ export type CycleMapWellHeight = number | "whole" | "cap";
 /** How near the map's foot a drag must end to take the whole map, in px. */
 const WHOLE_SNAP_PX = 6;
 
-/** How much of a map's height is marks open under their rows, in px, which no height set by hand counts. */
-const openedPx = (map: HTMLElement): number => Number.parseFloat(map.style.getPropertyValue("--tugx-cycle-map-under")) || 0;
 
 /** What a hand on the map's height could change. */
 export interface CycleMapWellRoom {
@@ -109,6 +103,8 @@ export interface CycleMapWellProps {
   focus?: CycleMapFocus;
   /** The marks that are open, in the order they were opened. Absent, the map's marks do not open. */
   open?: readonly CycleMapOpen[];
+  /** What a tile stands for opens under the map (`CycleMapProps.opensBelow`). */
+  opensBelow?: boolean;
   /** A seal opens as a tile does (`CycleMapProps.sealsOpen`). */
   sealsOpen?: boolean;
   /** A press on an entry's port, on a map whose marks open: show that entry opened, with Shift beside the others. */
@@ -142,6 +138,7 @@ export function CycleMapWell({
   onClear,
   focus,
   open,
+  opensBelow = false,
   sealsOpen = false,
   onGoTo,
   wellRef,
@@ -226,7 +223,7 @@ export function CycleMapWell({
     const map = ref.current?.querySelector<HTMLElement>('[data-slot="cycle-map"]') ?? null;
     if (map === null) return;
     const read = (): void => {
-      const next = cycleMapWellRoom(map.scrollHeight - openedPx(map), height, floor, CYCLE_MAP_MEASURES[size].rowH);
+      const next = cycleMapWellRoom(map.scrollHeight, height, floor, CYCLE_MAP_MEASURES[size].rowH);
       setRoom((was) => (was.toggle === next.toggle && was.drag === next.drag ? was : next));
     };
     const sized = new ResizeObserver(read);
@@ -246,9 +243,8 @@ export function CycleMapWell({
     const grip = event.currentTarget;
     grip.setPointerCapture(event.pointerId);
     const startY = event.clientY;
-    // The height is the marks' alone: what is open under them is added to it.
-    const start = map.offsetHeight - openedPx(map);
-    const whole = map.scrollHeight - openedPx(map);
+    const start = map.offsetHeight;
+    const whole = map.scrollHeight;
     let at = start;
     well.dataset.resizing = "";
     well.dataset.height = "set";
@@ -295,6 +291,7 @@ export function CycleMapWell({
         onClear={onClear}
         onContextMenu={tileMenu}
         open={open}
+        opensBelow={opensBelow}
         sealsOpen={sealsOpen}
         onGoTo={onGoTo}
         {...(focus !== undefined ? { focus } : {})}

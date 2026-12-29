@@ -13,11 +13,12 @@
  * its live parts; a row with nothing to open keeps its chevron, dimmed, so
  * every row's edge is the same.
  *
- * **A press on a header toggles that section and nothing else.** Nothing
- * closes because something else opened, and no modifier changes the rule. A
- * press on a map tile toggles that arc by the same rule, and the arc opens on
- * the map, across the card under the tile's row; a loose arc
- * row's press toggles its steps, and its room is opened by its Changes verb.
+ * **A press on a header toggles that section and nothing else.** No modifier
+ * changes the rule, and nothing closes because something else opened, save
+ * under a cycle's shown map: the map picks and what is picked opens on its
+ * line under the map, one arc at a time, so a press on another tile or line
+ * takes the open arc's place. A loose arc row's press toggles its steps, and
+ * its room is opened by its Changes verb.
  * Bulk moves are named menu rows: the card's menu has Fold All, Hide All
  * Maps, Show Shelved and Show Completed, and each cycle's menu has Close All
  * Arcs. Option-press on a header opens or closes all its siblings, as a
@@ -508,15 +509,6 @@ function itemOf(root: HTMLElement | null, sender: string, value: string | undefi
   );
 }
 
-/** The cycle whose arcs `sender` holds, when they open on its map rather than under their lines. */
-function openedOnMap(root: HTMLElement | null, sender: string): HTMLElement | null {
-  return root?.querySelector<HTMLElement>(`[data-arcs-sender="${CSS.escape(sender)}"][data-opens="map"]`) ?? null;
-}
-
-/** The arc `key` as it stands open on a cycle's map. */
-function openingOf(cycle: HTMLElement, key: string): HTMLElement | null {
-  return cycle.querySelector<HTMLElement>(`[data-slot="cycle-map-under"][data-key="${CSS.escape(key)}"]`);
-}
 
 /**
  * Every accordion's open set on the card, read back from what the card saved
@@ -547,16 +539,11 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
       commit(withSet(openRef.current, sender, next));
       // A section the press opened is drawn by the time the fit reads, and is
       // what it brings into view; one it closed is named as it stands now,
-      // before the press is drawn; otherwise the element pressed. An arc open
-      // on its cycle's map stays there until it has closed, so it is read then
-      // either way.
+      // before the press is drawn; otherwise the element pressed. One opened in
+      // place of another is said to be, since two sections change at once.
       const opened = next.find((v) => !was.includes(v));
       const closed = was.find((v) => !next.includes(v));
-      const onMap = openedOnMap(rootRef.current, sender);
-      if (onMap !== null) {
-        const key = opened ?? closed;
-        fit.press(() => (key === undefined ? null : openingOf(onMap, key)), subject);
-      } else if (opened !== undefined) fit.press(() => itemOf(rootRef.current, sender, opened) ?? subject);
+      if (opened !== undefined) fit.press(() => itemOf(rootRef.current, sender, opened), subject, closed !== undefined);
       else fit.press(itemOf(rootRef.current, sender, closed) ?? subject);
     },
     [commit, fit, rootRef],
@@ -572,15 +559,11 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
       }
       const was = setOf(now, sender);
       const item = itemOf(rootRef.current, sender, toggledOf(was, next)[0]);
-      // A line whose arc opens on its cycle's map is not what opens.
-      if (openedOnMap(rootRef.current, sender) !== null) {
-        applySet(sender, next, item);
-        return;
-      }
+      const swaps = next.some((v) => !was.includes(v)) && was.some((v) => !next.includes(v));
       commit(withSet(now, sender, next));
-      fit.press(item);
+      fit.press(item, null, swaps);
     },
-    [applySet, commit, fit, rootRef],
+    [commit, fit, rootRef],
   );
   const applyMaps = useCallback(
     (ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void => {
@@ -682,7 +665,8 @@ function useArcsCommands(
       },
       [TUG_ACTIONS.TOGGLE_SECTION]: (event: ActionEvent) => {
         if (typeof event.sender !== "string") return;
-        const value = event.value;
+        // An accordion that holds one section open says which, or `""` for none.
+        const value = typeof event.value === "string" ? [event.value].filter((v) => v !== "") : event.value;
         if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return;
         apply(event.sender, value as string[]);
       },

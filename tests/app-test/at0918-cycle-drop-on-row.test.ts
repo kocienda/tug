@@ -6,9 +6,9 @@
  *
  * Drop was on a cycle's open row, an entry's and a sketch's alike. A sketch
  * has no row now: it is a seal on the cycle's map, read beside the sidebar,
- * and its Drop is in that reading. An entry opens on the map, under its tile
- * (until 2026-12-23, on a line below it). What may be dropped, and what one
- * press does, are the same guarantee in the new place.
+ * and its Drop is in that reading. An entry opens on its line under the map
+ * (from 2026-12-23 to 2026-12-29, in the map under its tile). What may be
+ * dropped, and what one press does, are the same guarantee in either place.
  *
  * The fixture is a real cycle, written through the verbs that write one in
  * life: two sketches, and two entries from the first. No arc is opened, so
@@ -175,7 +175,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
           { timeoutMs: 10000 },
         );
 
-        /** Every arc open on the map: its key, its state, whether it is open, and what its Drop holds. */
+        /** Every arc's line under the map: its key, its state, whether it is open, and what its Drop holds. */
         const readLines = `(() => Array.from(document.querySelectorAll(${JSON.stringify(ASSETS)})).map((el) => ({
           key: el.getAttribute("data-asset") ?? "",
           kind: el.getAttribute("data-kind"),

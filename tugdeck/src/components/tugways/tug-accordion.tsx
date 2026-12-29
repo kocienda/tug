@@ -785,15 +785,6 @@ export interface TugAccordionItemProps {
    */
   empty?: boolean;
   /**
-   * What the section opens is drawn by its host somewhere else, such as on a
-   * map above the accordion. The header toggles as any other does and the item
-   * says it is open, but it draws no content and no chevron, since nothing
-   * opens under it.
-   * @selector [data-elsewhere] on the item
-   * @default false
-   */
-  elsewhere?: boolean;
-  /**
    * The header's treatment. `section` draws a hairline rule above the header
    * and mutes its ink, for a section of a card that is a stack of sections.
    * @selector [data-variant="section"] on the item
@@ -810,7 +801,7 @@ export interface TugAccordionItemProps {
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
   function TugAccordionItem(
-    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, elsewhere = false, variant = "default", ...rest },
+    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, variant = "default", ...rest },
     ref,
   ) {
     // Engine wiring, when the parent accordion is engine-driven. The trigger
@@ -892,7 +883,6 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
         {...rest}
         data-accordion-item-value={value}
         data-empty={empty ? "" : undefined}
-        data-elsewhere={elsewhere ? "" : undefined}
         data-variant={variant === "section" ? "section" : undefined}
       >
         <Accordion.Header
@@ -908,9 +898,9 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             {...(empty ? { disabled: true } : {})}
             onClick={onTriggerClick}
           >
-            {chevron === "leading" && !elsewhere ? chevronMark : null}
+            {chevron === "leading" ? chevronMark : null}
             <span className="tug-accordion-trigger-content">{trigger}</span>
-            {chevron === "trailing" && !elsewhere ? chevronMark : null}
+            {chevron === "trailing" ? chevronMark : null}
           </Accordion.Trigger>
           {trailing !== undefined ? (
             <div
@@ -920,7 +910,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
               {trailing}
             </div>
           ) : null}
-          {chevron === "end" && !elsewhere ? (
+          {chevron === "end" ? (
             <TugIconButton
               className="tug-accordion-end-chevron"
               data-slot="tug-accordion-end-chevron"
@@ -934,17 +924,15 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             />
           ) : null}
         </Accordion.Header>
-        {elsewhere ? null : (
-          <Accordion.Content className="tug-accordion-content">
-            {focusEngineActive ? (
-              <FocusModeContext.Provider value={scopeIdFor(value)}>
-                {content}
-              </FocusModeContext.Provider>
-            ) : (
-              content
-            )}
-          </Accordion.Content>
-        )}
+        <Accordion.Content className="tug-accordion-content">
+          {focusEngineActive ? (
+            <FocusModeContext.Provider value={scopeIdFor(value)}>
+              {content}
+            </FocusModeContext.Provider>
+          ) : (
+            content
+          )}
+        </Accordion.Content>
       </Accordion.Item>
     );
   },

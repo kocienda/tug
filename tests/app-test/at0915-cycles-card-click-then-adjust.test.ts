@@ -20,11 +20,11 @@
  * scroller (`cycle-adjust-probe.ts`).
  *
  * The card draws each cycle as its name line and its map, so the press that
- * changes a height is a press on a tile, which opens that arc in the map,
- * under the tile. When the card was a ledger the chevron that showed a line
- * for every arc was the press that grew it, and until 2026-12-23 a tile's arc
- * opened on a line under the map; a tile press opening a tall arc is that
- * press now, and what each guaranteed is asserted on it.
+ * changes a height is a press on a tile, which opens that arc on its line
+ * under the map. When the card was a ledger the chevron that showed a line
+ * for every arc was the press that grew it, and from 2026-12-23 to 2026-12-29
+ * a tile's arc opened in the map, under the tile; a tile press opening a tall
+ * arc is that press now, and what each guaranteed is asserted on it.
  *
  * The rail is two cards on the left: the Cycles & Arcs card over Jots, with
  * the Arcs card given two fifths of the run, so two cycles at their maps
@@ -37,7 +37,7 @@
  *
  *   1. Open: a press on entry 3's tile in the first cycle. The Arcs pane
  *      grows in one run while its top holds, Jots moves no earlier than it,
- *      and the cycle shows entry 3 open under its tile.
+ *      and the cycle shows entry 3 open under its map.
  *      The card shows everything it holds, the opened arc and the tiles
  *      above and below it alike, with nothing scrolled out of sight and no
  *      blank room under its content. The stored shares are what they were.
@@ -460,7 +460,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail at
           );
         expect(await openIn(cycleA), "at a glance the first cycle has nothing open").toBe(0);
 
-        // 1. Open: a press on a tile opens that arc under the tile.
+        // 1. Open: a press on a tile opens that arc under the map.
         const opening = await pressAndRecord(app, card, [tileOf(cycleA, 3)], pinOf(cycleA), beatMs, "open");
         expectOneMovement(opening.card, "open, in the card");
         const preOpen = railBefore(opening.rail, "open");

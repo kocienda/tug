@@ -330,6 +330,14 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   open?: readonly CycleMapOpen[];
   /**
+   * The host opens what a tile stands for under the map, not in it: a tile
+   * that is chosen says it is expanded, and the map draws nothing more. For a
+   * map given no `open`.
+   * @selector .cycle-map-tile[aria-expanded]
+   * @default false
+   */
+  opensBelow?: boolean;
+  /**
    * A seal opens as a tile does, and says so. Without it a map whose tiles
    * open answers a press on a seal some other way.
    * @default false
@@ -434,6 +442,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     onPress,
     onClear,
     open,
+    opensBelow = false,
     sealsOpen = false,
     onGoTo,
     focus,
@@ -462,18 +471,6 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const [room, setRoom] = useState<CycleMapRoom | null>(null);
   const motion = useCycleMapMotion(rootRef, open ?? NONE_OPEN, !wrap || room !== null);
   const opens = open !== undefined;
-  // How much taller each plane stands for the marks open under its rows, summed
-  // on the root for a host that caps the map's height.
-  const gains = useRef(new Map<HTMLElement, number>()).current;
-  const gained = (plane: HTMLElement, by: number): void => {
-    gains.set(plane, by);
-    let all = 0;
-    for (const [el, one] of gains) {
-      if (el.isConnected) all += one;
-      else gains.delete(el);
-    }
-    rootRef.current?.style.setProperty("--tugx-cycle-map-under", `${all}px`);
-  };
   // Opening a mark changes no width, so the map keeps its bands and shelves
   // through it. It is cut again only when its host is resized.
   useLayoutEffect(() => {
@@ -699,9 +696,9 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           onPressReference={pressReference}
           onPoint={point}
           open={open}
+          opensBelow={opensBelow}
           sealsOpen={sealsOpen}
           motion={motion}
-          onGained={gained}
         />
       ))}
       {(shelves ?? []).map((shelf, i) => (
@@ -718,8 +715,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           face={face}
           onPress={onPress}
           open={open}
+          opensBelow={opensBelow}
           motion={motion}
-          onGained={gained}
         />
       ))}
       {createPortal(
@@ -760,9 +757,9 @@ function CycleMapPlane({
   onPressReference,
   onPoint,
   open,
+  opensBelow,
   sealsOpen,
   motion,
-  onGained,
   plane,
   stops,
 }: {
@@ -800,10 +797,10 @@ function CycleMapPlane({
   onPoint: (n: number | null) => void;
   /** The map's opened marks, on this plane or not; undefined on a map whose marks do not open. */
   open: readonly CycleMapOpen[] | undefined;
+  /** What a chosen tile stands for is open under the map (`CycleMapProps.opensBelow`). */
+  opensBelow: boolean;
   sealsOpen: boolean;
   motion: CycleMapMotion;
-  /** How much taller a plane stands for the marks open under its rows. */
-  onGained: (plane: HTMLElement, gained: number) => void;
 }): React.ReactElement {
   const { layout, letters } = useMemo(() => {
     const sealed = sealCycleMap(
@@ -854,7 +851,6 @@ function CycleMapPlane({
   const planeRef = useRef<HTMLDivElement | null>(null);
   usePlaneUnder(planeRef, motion, {
     numberOf: (key) => openable.get(key)?.n,
-    onGained,
     placesOf: (openings) => {
       const plan = cycleMapUnder(geometry.boxes, openings);
       const now = cycleMapWithUnder(geometry, plan);
@@ -1016,7 +1012,7 @@ function CycleMapPlane({
             key={box.n}
             tile={tile}
             place={place}
-            expanded={open === undefined ? undefined : openHere.has(box)}
+            expanded={open !== undefined ? openHere.has(box) : opensBelow ? chosen.has(entryKey(tile.n)) : undefined}
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
             exit={exitOf(box)}
@@ -1051,8 +1047,8 @@ function CycleMapShelfPlane({
   face,
   onPress,
   open,
+  opensBelow,
   motion,
-  onGained,
   plane,
   stops,
 }: {
@@ -1070,9 +1066,9 @@ function CycleMapShelfPlane({
   onPress: (key: string, shift: boolean, el: HTMLElement, by: SectionOpener) => void;
   /** The map's opened marks, on this shelf or not; undefined on a map whose marks do not open. */
   open: readonly CycleMapOpen[] | undefined;
+  /** What a chosen tile stands for is open under the map (`CycleMapProps.opensBelow`). */
+  opensBelow: boolean;
   motion: CycleMapMotion;
-  /** How much taller a plane stands for the marks open under its rows. */
-  onGained: (plane: HTMLElement, gained: number) => void;
 }): React.ReactElement {
   const geometry = useMemo(
     () => cycleMapShelfGeometry(tiles.map((t) => t.n), room, scale),
@@ -1084,7 +1080,6 @@ function CycleMapShelfPlane({
   const shelfRef = useRef<HTMLDivElement | null>(null);
   usePlaneUnder(shelfRef, motion, {
     numberOf: (key) => openable.get(key)?.n,
-    onGained,
     placesOf: (openings) => {
       const plan = cycleMapUnder(geometry.boxes, openings);
       return {
@@ -1128,7 +1123,7 @@ function CycleMapShelfPlane({
             key={box.n}
             tile={tile}
             place={placeOf(box)}
-            expanded={open === undefined ? undefined : openHere.has(box)}
+            expanded={open !== undefined ? openHere.has(box) : opensBelow ? chosen.has(entryKey(tile.n)) : undefined}
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
             face={face}

@@ -21,6 +21,12 @@
  * The same page is drawn on the full-size card and on the sidebar's, over one
  * state, so an answer recorded on either shows on both.
  *
+ * - **Where the sidebar opens a mark.** The sidebar pins a running arc's row
+ *   under its map, and a press on that row opened the arc up in the map, above
+ *   the row pressed. Here the sidebar's map only picks, and what is picked
+ *   opens under it, where the running row stands: the row is the arc's page,
+ *   folded. A switch draws the map opening in place, to set the two together.
+ *
  * The cycle, its questions, their options and what waits on them are slim's
  * Memory safety. What a session finds, the steps and most of the conversation
  * are invented. A press that would leave the card says where it would go.
@@ -41,10 +47,12 @@ import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-e
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugPressable } from "@/components/tugways/tug-pressable";
+import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
+import { TugStepRow } from "@/components/tugways/tug-step-row";
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 
@@ -208,11 +216,50 @@ function Link({ children, onClick }: { children: React.ReactNode; onClick: () =>
   );
 }
 
+/** The arc that is running, whose row the sidebar pins under its map. */
+const RUNNING = 24;
+
+const ARC_24 = {
+  session: "humble-auger",
+  arc: "slim-held-objects",
+  from: "tangy-mace",
+  /** How many steps are done; the next is in hand. */
+  done: 3,
+  steps: [
+    "Sort the calls out by what they hold",
+    "Hold the receiver through a send",
+    "Hold a row through its redraw",
+    "Hold a delegate through its callback",
+    "Plant the four faults and refuse them",
+    "Run the lab suite on all three systems",
+    "Change the laws and the docs",
+  ],
+};
+
+const RUNNING_WORDS = `Executing ${ARC_24.done + 1} of ${ARC_24.steps.length}`;
+
+/** Where an entry stands, in words. */
+function saysOf(entry: Entry, standings: Shared["standings"]): string {
+  const standing = standings[entry.n];
+  if (entry.n === 7) return "Joined";
+  if (entry.n === RUNNING) return RUNNING_WORDS;
+  if (entry.kind === "stub") return "Stub";
+  if (standing !== undefined) return STAGE_WORDS[standing.stage];
+  return entry.kind === "spike" ? STAGE_WORDS.open : "Ready to start";
+}
+
 function tileOf(entry: Entry, standings: Shared["standings"]): CycleMapTile {
   const standing = standings[entry.n];
   const waits = (entry.waits ?? []).filter((n) => standings[n]?.effect !== "informs");
-  const state = entry.kind === "stub" ? "stub" : entry.n === 7 || standing?.stage === "answered" ? "joined" : standing?.stage === "running" ? "running" : "ready";
-  const says = entry.n === 7 ? "Joined" : entry.kind === "stub" ? "Stub" : standing !== undefined ? STAGE_WORDS[standing.stage] : entry.kind === "spike" ? STAGE_WORDS.open : "Ready to start";
+  const state =
+    entry.kind === "stub"
+      ? "stub"
+      : entry.n === 7 || standing?.stage === "answered"
+        ? "joined"
+        : entry.n === RUNNING || standing?.stage === "running"
+          ? "running"
+          : "ready";
+  const says = saysOf(entry, standings);
   return {
     n: entry.n,
     state,
@@ -334,10 +381,45 @@ function ArcPage({ entry, shared, onMark }: Opening & { entry: Entry }): React.R
   const { go, standings } = shared;
   const session = (name: string): React.ReactElement => <Link onClick={() => go(`${CYCLE.project}:${name}`)}>{`${CYCLE.project}:${name}`}</Link>;
 
+  if (entry.n === RUNNING) {
+    return (
+      <div className="mk-om-body">
+        <div className="mk-om-top mk-om-headed">
+          <span className="mk-om-title">{entry.title}</span>
+          <Track />
+        </div>
+        <dl className="mk-om-facts">
+          <dt>Session</dt>
+          <dd>{session(ARC_24.session)}</dd>
+          <dt>Arc</dt>
+          <dd>
+            <TugAtomRef entity={{ kind: "arc", name: ARC_24.arc }} />
+          </dd>
+          <dt>Started from</dt>
+          <dd>{session(ARC_24.from)}</dd>
+          <dt>Brief</dt>
+          <dd>
+            <TugAtomRef entity={{ kind: "file", path: "briefs/slim-held-objects-brief.md", annotate: false }} ellipsis="label" />
+          </dd>
+        </dl>
+        <ol className="mk-om-step-rows">
+          {ARC_24.steps.map((step, i) => (
+            <TugStepRow key={step} density="compact" state={i < ARC_24.done ? "done" : i === ARC_24.done ? "busy" : "pending"} label={`${i + 1}. ${step}`} />
+          ))}
+        </ol>
+        <div className="mk-om-row">
+          <TugPushButton className="mk-om-end" size="sm" emphasis="outlined" onClick={() => go("a confirm, and then the arc stops")}>
+            Stop
+          </TugPushButton>
+        </div>
+      </div>
+    );
+  }
+
   if (entry.n !== 7) {
     return (
       <div className="mk-om-body">
-        <div className="mk-om-top">
+        <div className="mk-om-top mk-om-headed">
           <span className="mk-om-title">{entry.title}</span>
           <span className="mk-om-quiet">Ready to start</span>
         </div>
@@ -359,7 +441,7 @@ function ArcPage({ entry, shared, onMark }: Opening & { entry: Entry }): React.R
 
   return (
     <div className="mk-om-body">
-      <div className="mk-om-top">
+      <div className="mk-om-top mk-om-headed">
         <span className="mk-om-title">{entry.title}</span>
         <span className="mk-om-quiet">Joined</span>
       </div>
@@ -397,7 +479,7 @@ function ArcPage({ entry, shared, onMark }: Opening & { entry: Entry }): React.R
       </Section>
       <Section title="Next">
         <div className="mk-om-list-group">
-          <span className="mk-om-quiet">Ready to start</span>
+          <span className="mk-om-quiet">Running now</span>
           <EntryList entries={ready} shared={shared} onMark={onMark} />
         </div>
         <div className="mk-om-list-group">
@@ -430,6 +512,18 @@ function ArcPage({ entry, shared, onMark }: Opening & { entry: Entry }): React.R
         </div>
       </Fold>
     </div>
+  );
+}
+
+/** A running arc's track: how far along, and in words. */
+function Track(): React.ReactElement {
+  return (
+    <span className="mk-om-track">
+      <span className="mk-om-track-bar">
+        <TugProgressIndicator variant="bar" state="running" value={ARC_24.done} max={ARC_24.steps.length} />
+      </span>
+      <span className="mk-om-quiet">{RUNNING_WORDS}</span>
+    </span>
   );
 }
 
@@ -494,7 +588,7 @@ function QuestionPage({ entry, shared, onMark }: Opening & { entry: Entry }): Re
       <div className="mk-om-body" ref={responderRef as (el: HTMLDivElement | null) => void}>
         <div className="mk-om-question">
           <div className="mk-om-top">
-            <span className="mk-om-quiet">{`${entry.title} · ${STAGE_WORDS[stage]}`}</span>
+            <span className="mk-om-quiet mk-om-headed">{`${entry.title} · ${STAGE_WORDS[stage]}`}</span>
             <span className="mk-om-asks">{question.asks}</span>
             {question.tried !== undefined ? <span className="mk-om-quiet">{question.tried}</span> : null}
           </div>
@@ -641,7 +735,7 @@ function StubPage({ entry, shared, onMark }: Opening & { entry: Entry }): React.
   return (
     <div className="mk-om-body">
       <div className="mk-om-top">
-        <span className="mk-om-title">{entry.title}</span>
+        <span className="mk-om-title mk-om-headed">{entry.title}</span>
         <span className="mk-om-quiet">Stub, promised by memory-safety-brief.md</span>
       </div>
       {groups.map((group) => (
@@ -660,7 +754,7 @@ function Page({ mark, shared, onMark }: Opening & { mark: string }): React.React
     return (
       <div className="mk-om-body">
         <div className="mk-om-top">
-          <span className="mk-om-title">Sketch D</span>
+          <span className="mk-om-title mk-om-headed">Sketch D</span>
           <p className="mk-om-words">{WANT_D}</p>
         </div>
       </div>
@@ -697,27 +791,112 @@ function useMarks(first: string): { marks: readonly OpenMark[]; press: (key: str
   };
 }
 
-function Card({ place, shared, held }: { place: "full" | "sidebar"; shared: Shared; held: ReturnType<typeof useMarks> }): React.ReactElement {
-  const { marks, press, show, closed } = held;
-  // A question nothing waits on stands on a shelf, as it does on the real map.
-  const loose = ENTRIES.filter((entry) => entry.kind === "spike" && followersOf(entry.n).length === 0).map((entry) => entry.n);
+// A question nothing waits on stands on a shelf, as it does on the real map.
+const LOOSE = ENTRIES.filter((entry) => entry.kind === "spike" && followersOf(entry.n).length === 0).map((entry) => entry.n);
+
+function CardHead(): React.ReactElement {
   return (
-    <div className="mk-om-card" data-place={place}>
-      <div className="mk-om-card-head">
-        <TugSessionRow
-          presentation="masthead"
-          indicator={<CycleRailEmblem read={CYCLE} />}
-          indicatorFit="content"
-          name={`${CYCLE.project}: ${CYCLE.name}`}
-          description="Bring slim closer to the memory safety that Rust and Swift give by default"
-          activity="4/5 landed · 10 open questions · 8 stubs. Arc 24 is ready to start"
+    <div className="mk-om-card-head">
+      <TugSessionRow
+        presentation="masthead"
+        indicator={<CycleRailEmblem read={CYCLE} />}
+        indicatorFit="content"
+        name={`${CYCLE.project}: ${CYCLE.name}`}
+        description="Bring slim closer to the memory safety that Rust and Swift give by default"
+        activity="4/5 landed · 10 open questions · 8 stubs. Arc 24 is running"
+      />
+    </div>
+  );
+}
+
+/**
+ * The sidebar card whose map only picks. What is picked opens under the map,
+ * and the running arc's row stands there folded when it is not the one picked.
+ */
+function SidebarBelow({ shared }: { shared: Shared }): React.ReactElement {
+  const [picked, setPicked] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement | null>(null);
+  const hold = useRef<HTMLDivElement | null>(null);
+  const running = entryKey(RUNNING);
+  const rows = picked === null || picked === running ? [running] : [picked, running];
+  const toggle = (key: string): void => setPicked((was) => (was === key ? null : key));
+
+  // The grip sets the map's height by hand, written to the card and never to state.
+  const drag = (down: React.PointerEvent<HTMLDivElement>): void => {
+    const grip = down.currentTarget;
+    const from = hold.current?.offsetHeight ?? 0;
+    const whole = hold.current?.scrollHeight ?? 0;
+    grip.setPointerCapture(down.pointerId);
+    const move = (at: PointerEvent): void => {
+      const next = Math.max(64, Math.min(whole, from + at.clientY - down.clientY));
+      card.current?.style.setProperty("--mk-om-map-height", `${next}px`);
+    };
+    const up = (): void => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div className="mk-om-card" data-place="sidebar" ref={card}>
+      <CardHead />
+      <div className="mk-om-map-hold" ref={hold}>
+        <CycleMap
+          tiles={ENTRIES.map((entry) => tileOf(entry, shared.standings))}
+          sketches={SKETCHES}
+          shelves={[{ key: "loose", heading: "Questions", members: LOOSE }]}
+          emblem={CYCLE.emblem}
+          size="full"
+          wrap
+          chosen={new Set(picked !== null ? [picked] : [])}
+          onPress={toggle}
+          onClear={() => setPicked(null)}
         />
       </div>
+      <div
+        className="mk-om-grip"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="The map's height"
+        onPointerDown={drag}
+        onDoubleClick={() => card.current?.style.removeProperty("--mk-om-map-height")}
+      >
+        <span className="mk-om-grip-bar" />
+      </div>
+      <div className="mk-om-foot">
+        {rows.map((key) => {
+          const entry = entryAt(key);
+          const open = key === picked;
+          return (
+            <div key={key} className="mk-om-foot-item" data-open={open ? "" : undefined}>
+              <TugFoldHeader className="mk-om-foot-row" open={open} chevron="trailing" chevronSize="sm" onOpenChange={() => toggle(key)}>
+                {entry !== undefined ? <CycleMapTileFace tile={tileOf(entry, shared.standings)} hues={[]} size="compact" /> : null}
+                <span className="mk-om-foot-name">
+                  <span className="mk-om-foot-title">{entry?.title ?? "Sketch D"}</span>
+                  {entry?.n === RUNNING ? <Track /> : entry !== undefined ? <span className="mk-om-quiet">{saysOf(entry, shared.standings)}</span> : null}
+                </span>
+              </TugFoldHeader>
+              {open ? <Page mark={key} shared={shared} onMark={setPicked} /> : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Card({ place, shared, held }: { place: "full" | "sidebar"; shared: Shared; held: ReturnType<typeof useMarks> }): React.ReactElement {
+  const { marks, press, show, closed } = held;
+  return (
+    <div className="mk-om-card" data-place={place}>
+      <CardHead />
       <div className="mk-om-card-body">
         <CycleMap
           tiles={ENTRIES.map((entry) => tileOf(entry, shared.standings))}
           sketches={SKETCHES}
-          shelves={[{ key: "loose", heading: "Questions", members: loose }]}
+          shelves={[{ key: "loose", heading: "Questions", members: LOOSE }]}
           emblem={CYCLE.emblem}
           size={place === "full" ? "titled" : "full"}
           wrap
@@ -773,6 +952,11 @@ const SHOWN = [
   { value: entryKey(18), label: "Stub 18" },
 ];
 
+const OPENS = [
+  { value: "below", label: "Below the Map" },
+  { value: "map", label: "In the Map" },
+];
+
 const STAGES: readonly { value: Stage; label: string }[] = [
   { value: "open", label: "Not Run" },
   { value: "running", label: "Running" },
@@ -787,11 +971,14 @@ function MockupOpenedMark(): React.ReactElement {
   const [went, setWent] = useState<string | null>(null);
   const full = useMarks(entryKey(7));
   const sidebar = useMarks(entryKey(13));
+  const [opens, setOpens] = useState("below");
   const shownId = useId();
   const stageId = useId();
+  const opensId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [shownId]: (value) => full.show(value),
+      [opensId]: (value) => setOpens(value === "map" ? "map" : "below"),
       [stageId]: (value) => {
         const next = STAGES.find((one) => one.value === value)?.value ?? "open";
         setStage(next);
@@ -838,7 +1025,18 @@ function MockupOpenedMark(): React.ReactElement {
         </section>
         <section className="mk-section">
           <h2 className="mk-section-title">The sidebar card, over the same record</h2>
-          <Card place="sidebar" shared={shared} held={sidebar} />
+          <div className="mk-om-controls">
+            <span className="mk-om-control">
+              <span className="mk-om-note">A mark opens</span>
+              <TugSegmentedControl size="sm" items={OPENS} value={opens} senderId={opensId} aria-label="A mark opens" />
+            </span>
+          </div>
+          <p className="mk-om-note">
+            Below the map, the map only picks. The running arc’s row is its page, folded: press it and it opens where it stands. Press any
+            mark and that entry opens in the same place, over the running row. Drag the grip to give the map more or less room, and
+            double-click it for the whole map.
+          </p>
+          {opens === "below" ? <SidebarBelow shared={shared} /> : <Card place="sidebar" shared={shared} held={sidebar} />}
         </section>
         <section className="mk-section">
           <h2 className="mk-section-title">
