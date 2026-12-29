@@ -330,19 +330,18 @@ export function markBoxForDot(diameterPx: number): number {
  * The ring is let out of the box below {@link BIG_SIZE} ({@link REACH_MAX}),
  * and that overflow is free only where nothing bounds the mark. Inside an
  * enclosure it is not free at all: a caller that sized its dot by the dot
- * alone gets a ring crossing the wall around it a moment later, which is what
- * a session atom's pill did. So the envelope is published, and a bounded
- * caller sizes against this rather than against the diameter it wanted.
+ * alone gets a ring crossing the wall around it a moment later. So the
+ * envelope is published, and a bounded caller sizes against this rather than
+ * against the diameter it wanted.
  *
- * `reach` is that caller's own cap — the multiple it publishes as
- * `--tugx-progress-pulsing-dot-emit-reach` because its enclosure will not hold
- * the automatic one. It only ever shortens the travel: a cap above what the
- * size already asks for is not a longer pulse, it is a caller measuring
- * against a ring the glyph will never paint.
+ * `reach` is the multiple that caller publishes as
+ * `--tugx-progress-pulsing-dot-emit-reach`. The stylesheet paints whatever is
+ * published, shorter than the automatic reach or longer, so this reports the
+ * same: a session atom in a line of text throws a small dot's ring further
+ * than its size alone would.
  */
 export function markRingEnvelope(boxPx: number, reach?: number): number {
-  const auto = sizeGeometry(boxPx).reach;
-  return boxPx * (reach === undefined ? auto : Math.min(reach, auto));
+  return boxPx * (reach ?? sizeGeometry(boxPx).reach);
 }
 
 /**
@@ -1050,7 +1049,7 @@ export const TugProgressPulsingDot = React.forwardRef<
   // The dot's box is its settled diameter; the breath scales it from there —
   // down at every size, and up past it at the small treatment ([SMALL_PEAK]),
   // where the swell paints outside the box the way the ring already does.
-  const dotSizePx = size * ratio;
+  // Written as a share of the box, so a box set by the knob carries it.
   // The state's share of the box ([SETTLED_PRESENCE]). Published as a variable
   // so the static ring can size itself from it in CSS without a second source
   // of truth — and so it sizes by WIDTH rather than a transform, which keeps
@@ -1068,8 +1067,11 @@ export const TugProgressPulsingDot = React.forwardRef<
   const staticScale = settledScaleFor(state, size);
 
   const rootStyle: React.CSSProperties = {
-    ["--tugx-progress-pulsing-dot-size" as string]: `${size}px`,
-    ["--tugx-progress-pulsing-dot-dot-size" as string]: `${dotSizePx}px`,
+    // The stylesheet takes this for the box unless an enclosure sets the
+    // `--…-box` knob over it. Every ratio below is flat at 16px and under, so
+    // the two agree about the rest as long as both are in that band.
+    ["--tugx-progress-pulsing-dot-size-auto" as string]: `${size}px`,
+    ["--tugx-progress-pulsing-dot-dot-size" as string]: `calc(var(--tugx-progress-pulsing-dot-size) * ${ratio})`,
     ["--tugx-progress-pulsing-dot-presence" as string]: `${presence}`,
     ["--tugx-progress-pulsing-dot-static-scale" as string]: `${staticScale}`,
     ["--tugx-progress-pulsing-dot-emit-reach-auto" as string]: `${reach.toFixed(4)}`,

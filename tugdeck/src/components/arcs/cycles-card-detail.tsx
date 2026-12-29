@@ -85,6 +85,7 @@ import { useAnnotationMenu } from "@/components/tugways/use-annotation-menu";
 import { ReadOnlyTextHostContext, useReadOnlyTextSurface } from "@/components/tugways/use-read-only-text-surface";
 import { dataAttributesForPayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
+import { atomRegisterVars } from "@/lib/atom-register";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
 import type { ArcStep } from "@/lib/changeset-types";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
@@ -382,8 +383,10 @@ function RowContent({
         </span>
       );
     case "Session":
+      // The row holds session atoms and nothing else, so it publishes the
+      // register for an atom standing alone.
       return (
-        <span className="cycles-card-mark-atoms">
+        <span className="cycles-card-mark-atoms cycles-card-mark-alone" style={atomRegisterVars("alone")}>
           <CycleWorkedByChips sessions={row.sessions} />
         </span>
       );

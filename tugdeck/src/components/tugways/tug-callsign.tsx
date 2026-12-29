@@ -4,21 +4,22 @@
  *
  * What it draws comes from a resolved {@link Callsign} (`@/lib/callsign`):
  *
- * - **A lane:** a flush 1.5px stadium of the lane's hue round the dot, the
- *   emblem and the bold lane number, its top and bottom lying on the host's
- *   own outer edge. A cycle with no emblem yet draws the bare number there.
+ * - **A lane:** the dot, the emblem and the bold lane number, in a 1.5px
+ *   stadium of the lane's hue: the capsule's or the compact form's own edge,
+ *   and in an atom the host pill's. A cycle with no emblem yet draws the bare
+ *   number there.
  * - **No lane:** the bare emblem, with no stadium — a loose session.
  * - **Neither:** the dot alone.
  *
  * Three forms:
  *
  * - `capsule` (default): the dot in the left end and the mark after it, in a
- *   stadium outline of its own, 22 or 26px tall. It leads a masthead or a row.
+ *   stadium outline of its own, 28px tall in a row and 32px in a masthead.
  *   With a lane the capsule's own edge is the lane's band.
- * - `atom`: the dot, a 4px gap, then the mark, laid inside a host's pill, the
- *   session atom, whose 1px edge the stadium lies on. The host sets
- *   `--tugx-callsign-height` to its own height, pulls a lane's stadium out to
- *   the pill's own left end, and sets its label after it.
+ * - `atom`: the dot, a 5.5px gap, then the mark, laid inside a host's pill,
+ *   the session atom. It draws no stadium, with a lane or without: the pill
+ *   has the one border, round the dot, the mark and the name after them, and
+ *   the pill gives that border the lane's hue.
  * - `compact`: one stadium in the lane's hue, 20 or 26px tall, holding the
  *   emblem and the number, and a `label` after them when one is given; a
  *   labelled one starts its emblem at `--tugx-callsign-lead`, not centred. It
@@ -30,7 +31,8 @@
  *
  * The dot is the host's to pass, as `dot`: liveness is a subscription of its
  * own (`TugSessionPhaseDot`), and this component subscribes to nothing. The
- * capsule gives the dot a 16px box, the atom a 12px one.
+ * capsule gives the dot a 16px box; an atom's is its register's, 8px in a line
+ * of text and 12px alone.
  *
  * Every form takes a `tint`: a series hue 1 to 8 that colours the emblem
  * alone, or null for the ink. The stadium keeps its lane's hue.
@@ -55,8 +57,8 @@ import { cn } from "@/lib/utils";
 /** {@link TugCallsign}'s three forms. */
 export type TugCallsignForm = "capsule" | "atom" | "compact";
 
-/** The heights, in px: the capsule's 22 and 26, the compact form's 20, 26 and 28. */
-export type TugCallsignSize = 20 | 22 | 26 | 28;
+/** The heights, in px: the capsule's 28 and 32, the compact form's 20, 26 and 28. */
+export type TugCallsignSize = 20 | 26 | 28 | 32;
 
 /** How a compact callsign's owner stands, when it is not simply under way. */
 export type TugCallsignStanding = "waiting" | "dropped" | "stub";
@@ -70,11 +72,11 @@ export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span">
    */
   form?: TugCallsignForm;
   /**
-   * The height: 22 or 26 for the capsule, 20, 26 or 28 for the compact form.
-   * The atom takes its host's height instead. 28 is a cycle map's tile, a
+   * The height: 28 or 32 for the capsule, 20, 26 or 28 for the compact form.
+   * The atom is as tall as its mark, inside its host's pill. A compact 28 is a cycle map's tile, a
    * circle when it holds the number alone.
-   * @selector [data-size="20"] | [data-size="22"] | [data-size="26"] | [data-size="28"]
-   * @default 22 for the capsule, 20 for the compact form
+   * @selector [data-size="20"] | [data-size="26"] | [data-size="28"] | [data-size="32"]
+   * @default 28 for the capsule, 20 for the compact form
    */
   size?: TugCallsignSize;
   /** The session's phase dot, drawn in the leading end. The compact form draws none. */
@@ -195,8 +197,8 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
   );
 });
 
-/** The height a form draws at: the capsule's 22 or 26, the compact form's 20, 26 or 28. */
+/** The height a form draws at: the capsule's 28 or 32, the compact form's 20, 26 or 28. */
 function formHeight(form: "capsule" | "compact", size: TugCallsignSize | undefined): TugCallsignSize {
   if (form === "compact") return size === 26 || size === 28 ? size : 20;
-  return size === 26 ? 26 : 22;
+  return size === 32 ? 32 : 28;
 }

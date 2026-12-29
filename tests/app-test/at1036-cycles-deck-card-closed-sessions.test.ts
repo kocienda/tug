@@ -16,6 +16,9 @@
  *   5. A turn's number is the way to the real session: a press on it opens
  *      that one session, and it is the first thing here that starts anything.
  *
+ * It also holds that the Session fact's atom is the 26px one, on a card whose
+ * other session atoms are 22px.
+ *
  * @covers tugdeck/src/components/arcs/arc-recap.ts
  * @covers tugdeck/src/components/arcs/arc-recap-view.tsx
  * @covers tugdeck/src/components/arcs/work-conversation-view.tsx
@@ -364,6 +367,24 @@ describe.skipIf(!SHOULD_RUN)("AT1036: a landed arc whose sessions are closed", (
         };
 
         const landed = await open("e1", 2);
+        // The Session fact is a row of nothing but session atoms, so they are
+        // the taller ones; the same session heading its conversation is not.
+        const atoms = await card.evalJS<{ fact: number[]; heading: number[] }>(`(() => {
+          const heights = (s) => Array.from(document.querySelectorAll('${DETAIL} ' + s + ' .tug-session-identity[data-tier="chip"]'))
+            .map((el) => Math.round(el.getBoundingClientRect().height));
+          return { fact: heights('[data-row="Session"]'), heading: heights('[data-slot="work-conversation-session"]') };
+        })()`);
+        expect(atoms).toEqual({ fact: [26], heading: [22, 22] });
+        // And its label stands level with it, as every row's label does.
+        const level = await card.evalJS<{ row: number; off: number }>(`(() => {
+          const fact = document.querySelector('${DETAIL} [data-row="Session"]');
+          const label = fact.previousElementSibling;
+          const atom = fact.querySelector('.tug-session-identity[data-tier="chip"]').getBoundingClientRect();
+          const middle = label.getBoundingClientRect().top + parseFloat(getComputedStyle(label).lineHeight) / 2;
+          return { row: fact.getBoundingClientRect().height, off: Math.abs(middle - (atom.top + atom.height / 2)) };
+        })()`);
+        note("at1036 the Session fact", JSON.stringify(level));
+        expect(level.off, "the label is level with the 26px atom").toBeLessThan(0.6);
         expect(landed.blocks.wanted).toContain(ASKED);
         expect(landed.blocks.wanted).toContain(PURPOSE);
         expect(landed.blocks.last).toContain("How it ended");

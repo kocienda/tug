@@ -10,18 +10,19 @@
  * in the transcript it was sent to, 21px cited in an Overview post, and 25px in
  * the Changes shade. Four boxes, one mark, and nothing that could notice.
  *
- * **There is one register, and it is not a parameter.** A size is a value a
- * call site invents and no reviewer can check, which is why this table replaced
- * a `sm` / `2xs` size prop — and a second row in the table turned out to be the
- * same defect wearing a name. For a while there were two: `prose` at 22px for
- * an atom in a line of running text, and `reading` at 24px for the arc block,
- * chosen by a per-call-site `register` prop. The ARC placard then drew the
- * session pill 24px beside a transcript citation of the same session at 22px,
- * at the same type size; and the arc receipt, hand-rolling the block, drew a
- * 22px pill under a reading-scale line. Nothing measured two surfaces against
- * each other. The second row, the props that chose it, and the block's own
- * size dial were retired on 2026-09-04; `at0513-atom-surfaces-one-height`
- * measures five surfaces against this one number.
+ * **There are two registers, and neither is a parameter of an atom.** A size
+ * is a value a call site invents and no reviewer can check, which is why this
+ * table replaced a `sm` / `2xs` size prop. A second row was tried once before
+ * and retired on 2026-09-04: `reading`, at 24px, was chosen by a per-call-site
+ * `register` prop, so the ARC placard drew a session 24px beside a transcript
+ * citation of the same session at 22px, and nothing measured two surfaces
+ * against each other. The table held one row from then until the session's dot
+ * was given room to pulse, which reversed that narrowly: an atom that stands
+ * ALONE, as the whole value of a labeled row, has no neighbor to disagree with
+ * and takes the taller row. What the retired row lacked is what this one
+ * keeps: the host surface publishes the register, and an atom takes no size.
+ * Everywhere an atom sits beside text, an arc or a commit it is `inline`, and
+ * `at0513-atom-surfaces-one-height` measures five surfaces against that number.
  *
  * **Every renderer reads this table, in the units each of them speaks.** The
  * chip reads `var(--tugx-atom-*, fallback)` with this table's numbers as the
@@ -39,11 +40,18 @@
  * Laws: [L06] appearance travels as CSS custom properties and pixel geometry,
  *       never React state; [L20] the chip carries the fallbacks and a host
  *       publishes the vars only at a point of use that needs them, so a
- *       surface that publishes nothing still renders a whole atom at the one
+ *       surface that publishes nothing still renders a whole atom at the inline
  *       register.
  *
  * @module lib/atom-register
  */
+
+/** Which row of the table a surface draws its atoms at. */
+export type AtomRegisterName =
+  /** On a line with text, an arc or a commit. What a host gets by saying nothing. */
+  | "inline"
+  /** The value of a labeled row holding nothing but session atoms. */
+  | "alone";
 
 /** The vertical metrics the register decides. */
 export interface AtomRegisterMetrics {
@@ -52,24 +60,23 @@ export interface AtomRegisterMetrics {
   /** The atom's whole box height, borders included, in px. */
   height: number;
   /**
+   * The diameter of an atom's STATIC mark, in px: a commit's ring and the
+   * completion menu's marks. They do not pulse, so they need no room to do it
+   * in, and they stay at one size whatever the session's dot does.
+   */
+  dotSize: number;
+  /**
    * The resting painted diameter of the session atom's phase dot, in px.
    *
    * Painted, not boxed: the live dot is a ring glyph that paints at half its
    * declared box and lets the ring overhang, while the bake paints a plain
-   * circle. Publishing the painted size is what lets the two agree — before
-   * this the live pill's dot painted at 6px beside a bake's at 7.8px.
+   * circle. Publishing the painted size is what lets the two agree.
    *
-   * **It is bounded by the pill, not chosen for the dot.** The live mark
-   * breathes and sheds a ring that travels well past its own glyph box, and
-   * that overflow is free only where nothing encloses the mark. Inside a pill
-   * it is not free: sized for the dot alone, the ring crossed the border a
-   * moment later. So the ceiling is {@link ATOM_DOT_CLEARANCE} inside the
-   * pill's inner height, and the diameter is what fits under it — which is why
-   * this is a smaller number than the mark's rest diameter would suggest.
-   * `atom-register.test` holds the containment.
+   * **It is sized with {@link sessionDotReach}, for the pulse.** A line of text
+   * fixes how tall an inline atom may be, so there the dot gives up pixels and
+   * the ring gets them; an atom standing alone is taller instead.
    *
-   * **And it is a WHOLE, EVEN number of pixels, which is not a rounding of the
-   * number that fits — it is the number.** A mark this small is its raster: the
+   * **And it is a WHOLE, EVEN number of pixels.** A mark this small is its raster: the
    * dot and the ring are two boxes centred on one point, and the browser snaps
    * each of them onto the device grid on its own. Their centres only survive
    * that if the offset between the boxes — half the difference of their
@@ -81,7 +88,17 @@ export interface AtomRegisterMetrics {
    * reasoned: at 4.5 the dot's ink centre moved ±0.5 device px as the host's
    * sub-pixel offset changed while the ring's never moved at all.
    */
-  dotSize: number;
+  sessionDotSize: number;
+  /**
+   * How far the session dot's ring travels, as a multiple of its glyph box.
+   *
+   * It is a splash, not a cap: `inline` is above the reach the dot would take
+   * by itself, because a 4px dot needs a longer throw to read as pulsing. At
+   * its widest the ring ends no further out than the outer edge of the border
+   * round it. That replaces a rule that kept 2px of air inside the border,
+   * which held the ring so close to the dot that the pulse barely showed.
+   */
+  sessionDotReach: number;
   /** The pill's border, in px. Part of {@link height}. */
   borderWidth: number;
 }
@@ -101,75 +118,45 @@ export interface AtomRegisterMetrics {
  * the border — the proportion the Overview's citation already had and that the
  * transcript's did not.
  *
- * The dot is bounded by the pill it stands in: a mark that read well on its
- * own and crossed the pill's border would be the same defect at one remove.
- *
- * 6px is a 12px glyph box, and it is the LARGEST the rule allows. The steps
- * are 2px wide, not 1px — the raster rule below wants the dot and its box the
- * same parity, and the box is twice the dot at this scale, so only an even dot
- * survives it. 4px left two pixels of the opening unused and read as a speck
- * in the pill; 8px would need a 16px box, which has no runway left to let a
- * ring out of at all. What 6px does need is {@link ATOM_DOT_REACH} — at the
- * automatic reach a 12px box throws its ring to 21px, straight through a 20px
- * opening — and under that cap the mark paints to exactly the clearance the
- * rule asks for and no further.
+ * The session dot's two numbers are one choice per row. `inline` is a 4px dot
+ * in an 8px box, thrown to 18px inside a 22px border; `alone` is a 6px dot in
+ * a 12px box, thrown to 21px inside 26px. The user chose both by eye, against
+ * a tuning mockup, for how the pulse reads. `atom-register.test` holds what
+ * each comes to.
  */
-export const ATOM_REGISTER: AtomRegisterMetrics = {
-  fontSize: 13,
-  height: 22,
-  dotSize: 6,
-  borderWidth: 1,
+export const ATOM_REGISTERS: Readonly<Record<AtomRegisterName, AtomRegisterMetrics>> = {
+  inline: {
+    fontSize: 13,
+    height: 22,
+    dotSize: 6,
+    sessionDotSize: 4,
+    sessionDotReach: 2.25,
+    borderWidth: 1,
+  },
+  alone: {
+    fontSize: 13,
+    height: 26,
+    dotSize: 6,
+    sessionDotSize: 6,
+    sessionDotReach: 1.75,
+    borderWidth: 1,
+  },
 };
 
 /**
- * Px of air between the furthest the phase mark ever paints and the inside of
- * the pill's border.
- *
- * Not zero: the requirement is not that the ring fit but that it read as a mark
- * standing inside an enclosure. A ring that stops exactly on the border reads
- * as touching it, and a mark touching its own pill reads as an error in the
- * pill rather than as liveness.
- */
-export const ATOM_DOT_CLEARANCE = 2;
-
-/**
- * How far the phase mark's ring travels inside a pill, as a multiple of its
- * glyph box — the pill's cap on the mark's own {@link markRingEnvelope}.
- *
- * **The enclosure caps the pulse; the glyph does not shrink to fit.** Left to
- * itself the mark throws its ring to 1.75× its box at this scale, which is the
- * reason it reads at all in a row of type — and which nothing bounds when the
- * atom is drawn without a pill (the `line` tier publishes no cap and keeps the
- * full throw). Inside the pill the wall is 10px from the centre, so the choice
- * is a big dot with a shorter pulse or a small dot with a long one. The dot is
- * the reading — it carries the phase colour and it is what a glance lands on —
- * so the dot takes the pixels and the ring takes the cap.
- *
- * 5/4 is not a taste: it is `(the innermost wall's opening − 2 × clearance) ÷
- * box`, the largest throw a 12px box can make and still leave
- * {@link ATOM_DOT_CLEARANCE} inside it. The innermost wall is a lane's
- * stadium when the chip has one: a 1.5px band
- * ({@link ATOM_LANE_BAND}) lying on the 22px pill's edge, round the dot, so
- * the opening is 19px, not the bare pill's 20. One cap serves both, so a chip
- * reads the same with a lane or without, and the canvas bake (which cannot
- * tell its dot host which it is) needs no second number. The ring still
- * leaves the box — it ends 1.5px outside it, which is what keeps the pulse a
- * pulse rather than a halo pinned to the dot's own edge.
- * `atom-register.test` holds the arithmetic and `at0493-atom-mark-raster`
- * holds the pixels.
- */
-export const ATOM_DOT_REACH = 5 / 4;
-
-/**
- * The width of a lane's stadium round a session chip's dot and mark: the
- * callsign's `--tug-callsign-band`, which `ATOM_CALLSIGN.band` bakes. It is
- * the innermost wall the dot's ring has to clear ({@link ATOM_DOT_REACH}).
+ * The width of a lane's border round a session atom, in px: the live pill's
+ * `--session-identity-edge` on a lane, which `ATOM_CALLSIGN.band` bakes.
  */
 export const ATOM_LANE_BAND = 1.5;
 
-/** The metrics. */
-export function atomRegisterMetrics(): AtomRegisterMetrics {
-  return ATOM_REGISTER;
+/**
+ * The metrics of one row. A renderer names no row, and so draws `inline`; only
+ * a host surface whose atoms stand alone names the other.
+ */
+export function atomRegisterMetrics(
+  register: AtomRegisterName = "inline",
+): AtomRegisterMetrics {
+  return ATOM_REGISTERS[register];
 }
 
 /**
@@ -184,8 +171,8 @@ export function atomRegisterMetrics(): AtomRegisterMetrics {
  * is only that two atoms on adjacent wrapped rows of one long line keep air
  * between them, which is a single pixel.
  */
-export function atomLineBoxFloorPx(): number {
-  return atomRegisterMetrics().height + ATOM_LINE_BOX_CUSHION;
+export function atomLineBoxFloorPx(register?: AtomRegisterName): number {
+  return atomRegisterMetrics(register).height + ATOM_LINE_BOX_CUSHION;
 }
 
 /** The editor's floor — see {@link atomLineBoxFloorPx}. */
@@ -208,7 +195,7 @@ export function atomEditorLineBoxFloorPx(): number {
  * ink. The live CSS pill has the ink itself — it exposes its label's own
  * baseline (`session-identity.css`'s strut) and needs no correction on top
  * of it. What both renderings owe is the same OUTCOME, the label sitting on
- * the host's line, and `at0490` measures the two against each other in one
+ * the host's line; `at0512` measures the live pill's against its neighbor in a
  * sentence rather than trusting either.
  *
  * It lives here rather than in the bake because it is the last of the atom's
@@ -232,29 +219,22 @@ const ATOM_ROW_SLACK = 1;
  * The CSS pill reads these; so does the transcript's line-height floor. Every
  * use site pairs them with a fallback ([L20]), so an atom mounted on a surface
  * that publishes nothing is still a whole atom.
+ *
+ * The session dot's reach has a name the pulsing dot does not read. A whole
+ * host publishes these, and under the dot's own name the reach would inherit
+ * onto every other pulsing dot on the surface. The pill hands it to its one
+ * dot, and the composer's dot host takes the same number from the table.
  */
-export function atomRegisterVars(): Record<string, string> {
-  const m = atomRegisterMetrics();
+export function atomRegisterVars(register?: AtomRegisterName): Record<string, string> {
+  const m = atomRegisterMetrics(register);
   return {
     "--tugx-atom-font-size": `${m.fontSize}px`,
     "--tugx-atom-height": `${m.height}px`,
     "--tugx-atom-dot-size": `${m.dotSize}px`,
+    "--tugx-atom-session-dot-size": `${m.sessionDotSize}px`,
+    "--tugx-atom-session-dot-reach": `${m.sessionDotReach}`,
     "--tugx-atom-border-width": `${m.borderWidth}px`,
-    "--tugx-atom-line-box-floor": `${atomLineBoxFloorPx()}px`,
+    "--tugx-atom-line-box-floor": `${atomLineBoxFloorPx(register)}px`,
   };
 }
 
-/**
- * The cap the PILL publishes on the mark inside it — {@link ATOM_DOT_REACH} in
- * the pulsing dot's own variable.
- *
- * Separate from {@link atomRegisterVars} on purpose, and mounted only by the
- * chip tier. The register vars are published by whole hosts — a transcript
- * body, an editor line — and this one is not a fact about a surface's density
- * but about a single enclosure two pixels from the mark. Published up there it
- * would inherit down onto every other pulsing dot on the surface and quietly
- * shorten pulses that nothing was bounding.
- */
-export function atomPillMarkVars(): Record<string, string> {
-  return { "--tugx-progress-pulsing-dot-emit-reach": `${ATOM_DOT_REACH}` };
-}

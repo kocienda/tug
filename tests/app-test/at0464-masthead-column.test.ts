@@ -19,7 +19,7 @@
  * correcting for ink it no longer measures against.
  *
  * The session tier no longer stands in that column. It leads with the
- * session's callsign capsule, 26px tall, whose width moves with the emblem and
+ * session's callsign capsule, 32px tall, whose width moves with the emblem and
  * the lane number it carries, so no fixed advance can hold it and the session's
  * title no longer starts on the document's vertical. That reversal is the
  * callsign's decision, made on purpose; what this file pins is the part of the
@@ -226,8 +226,8 @@ describe.skipIf(!SHOULD_RUN)("at0464 — the masthead's leading column", () => {
         ).toBeLessThanOrEqual(ONE_VERTICAL_PX);
         expect(
           session.markWidth,
-          "the session tier leads with the callsign capsule, which is 26px tall and at least as wide",
-        ).toBeGreaterThanOrEqual(26);
+          "the session tier leads with the callsign capsule, which is 32px tall and at least as wide",
+        ).toBeGreaterThanOrEqual(32);
 
         // 2 — every title starts one name gap after its own lead.
         for (const [tier, g] of [["session", session], ["doc", doc]] as const) {

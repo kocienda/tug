@@ -20,6 +20,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { COMMIT_ATOM_TYPE } from "@/lib/command-atom";
+import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
+import { atomRegisterMetrics } from "../atom-register";
 import { ATOM_CALLSIGN, callsignMarkLayout, dotWellFor, formatAtomLabel } from "../tug-atom-img";
 import type { AtomChipGeometry } from "../tug-atom-img";
 
@@ -127,33 +129,49 @@ describe("dotWellFor — the geometry the overlay layer positions from", () => {
   });
 });
 
-describe("callsignMarkLayout — the session chip's callsign, as the bake lays it out", () => {
-  test("a loose session's mark is the bare emblem, at its full size", () => {
-    expect(callsignMarkLayout(26, 22, { emblem: true, lane: false }, 0)).toEqual({
-      x: 26,
-      width: ATOM_CALLSIGN.glyph,
-      stadium: false,
-      emblemX: 26,
+describe("callsignMarkLayout — the session chip's lead, as the bake lays it out", () => {
+  // The numbers `session-identity.css` and `tug-callsign.css` give the live
+  // inline pill: an 8px dot box centred in a 22px pill's cap ends at 15, then
+  // 5.5px to a 14px emblem, 2px to the number, and 5px to the name. The mark
+  // draws no edge of its own; a stadium that closed after the number made one
+  // session read as two things.
+  test("the dot's box is the live inline dot's", () => {
+    expect<number>(ATOM_CALLSIGN.dotBox).toBe(markBoxForDot(atomRegisterMetrics().sessionDotSize));
+  });
+
+  test("a loose session: the dot, the emblem, the name", () => {
+    expect(callsignMarkLayout(22, { emblem: true, lane: false }, 0)).toEqual({
+      dotX: 11,
+      emblemX: 20.5,
       numberX: null,
+      nameX: 39.5,
     });
   });
 
-  test("a lane is a stadium from the chip's left end, round the dot and the mark", () => {
-    // The stadium starts at 0, so it holds the dot; the emblem starts where
-    // it is told, and (22 − 14) / 2 − 1.5 = 2.5px of padding inside the 1.5px
-    // band follows the number, as `tug-callsign.css` pads the live stadium.
-    const layout = callsignMarkLayout(26, 22, { emblem: true, lane: true }, 8);
-    expect(layout.stadium).toBe(true);
-    expect(layout.x).toBe(0);
-    expect(layout.emblemX).toBe(26);
-    expect(layout.numberX).toBe(26 + 14 + ATOM_CALLSIGN.innerGap);
-    expect(layout.width).toBe(26 + 14 + 2 + 8 + 2.5 + 1.5);
+  test("a lane adds its number and moves nothing before it", () => {
+    expect(callsignMarkLayout(22, { emblem: true, lane: true }, 8)).toEqual({
+      dotX: 11,
+      emblemX: 20.5,
+      numberX: 36.5,
+      nameX: 49.5,
+    });
   });
 
-  test("a cycle with no emblem yet draws the bare number in its stadium", () => {
-    const layout = callsignMarkLayout(26, 22, { emblem: false, lane: true }, 8);
-    expect(layout.emblemX).toBeNull();
-    expect(layout.numberX).toBe(26);
-    expect(layout.width).toBe(26 + 8 + 2.5 + 1.5);
+  test("a cycle with no emblem yet draws the bare number in the emblem's place", () => {
+    expect(callsignMarkLayout(22, { emblem: false, lane: true }, 8)).toEqual({
+      dotX: 11,
+      emblemX: null,
+      numberX: 20.5,
+      nameX: 33.5,
+    });
+  });
+
+  test("a session with no mark is the dot and the name", () => {
+    expect(callsignMarkLayout(22, { emblem: false, lane: false }, 0)).toEqual({
+      dotX: 11,
+      emblemX: null,
+      numberX: null,
+      nameX: 20,
+    });
   });
 });

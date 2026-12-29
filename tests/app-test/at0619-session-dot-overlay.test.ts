@@ -45,11 +45,11 @@
  *      harness binds synthetically and no server answers the verdict ask, so
  *      every composer chip in it resolves to nothing.
  *
- *   E. **The mark is bounded by the pill it stands in.** The enclosure did not
- *      go away when the dot left the bitmap — the 22px pill is still painted
- *      around the well — so the host publishes the same `ATOM_DOT_REACH` cap
- *      the live pill does. Uncapped, the ring is thrown past the opening and
- *      the halo crosses the hairline a moment after every beat.
+ *   E. **The mark pulses as the live inline atom's does.** A 4px dot in an 8px
+ *      box, thrown to 2.25 times that box, which is 18px: inside a lane's
+ *      border on the 22px pill. Until 2026-12-28 this held a 6px dot to a 5/4
+ *      reach, 15px, to keep 2px of air inside the border. That rule was
+ *      reversed because it cut the pulse until it barely showed.
  *
  *   F. **The selected face keeps the well empty.** A selection over the chip
  *      re-bakes it, and a re-bake that painted the dot would put a static mark
@@ -339,34 +339,30 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
         // and the absence that made the old one meaningless.
         expect(masthead).toBe("running/action/no-phase");
 
-        // ---- E. The mark is bounded by the pill it stands in. ------------
+        // ---- E. The mark pulses as the live inline atom's does. ----------
         //
-        // The enclosure did not go away when the dot left the bitmap: the
-        // chip's 22px pill is still painted around the well, two pixels from
-        // where the ring ends. The live pill publishes `ATOM_DOT_REACH` on its
-        // own box for exactly that reason, and the host is the same bounded
-        // caller — uncapped, the glyph throws its ring past the opening and
-        // the halo crosses the hairline a moment after every beat.
-        const bounded = await app.body("A").evalJS<{ reach: string; envelope: number }>(
+        // The host is sized and thrown by the register's inline row, the same
+        // numbers the live pill reads, so a session's pulse does not change
+        // when the message naming it is sent.
+        const bounded = await app.body("A").evalJS<{ box: number; reach: string; envelope: number }>(
           `(function(){
             var host = document.querySelector(${JSON.stringify(LAYER + " " + HOST)});
             var reach = getComputedStyle(host)
               .getPropertyValue('--tugx-progress-pulsing-dot-emit-reach').trim();
             return {
+              box: parseFloat(host.style.width),
               reach: reach,
               envelope: parseFloat(host.style.width) * parseFloat(reach || "0"),
             };
           })()`,
         );
         note("at0619 mark bounds", JSON.stringify(bounded));
-        // 5/4 — `(the innermost wall's opening − 2 × clearance) ÷ box`, the
-        // number `atom-register` derives and `atom-register.test` holds the
-        // arithmetic for. The innermost wall is a lane's 1.5px stadium when
-        // the chip has one, so one cap serves the laned chip and the bare one.
-        expect(Number.parseFloat(bounded.reach)).toBeCloseTo(5 / 4, 4);
-        // And what that comes to in pixels still clears a laned 22px chip's
-        // 19px opening by the 2px of air the rule asks for.
-        expect(bounded.envelope).toBeLessThanOrEqual(22 - 2 * 1.5 - 2 * 2);
+        expect(bounded.box).toBe(8);
+        expect(Number.parseFloat(bounded.reach)).toBeCloseTo(2.25, 4);
+        // And what that comes to in pixels still ends inside a laned 22px
+        // chip's 19px opening.
+        expect(bounded.envelope).toBeCloseTo(18, 4);
+        expect(bounded.envelope).toBeLessThanOrEqual(22 - 2 * 1.5);
 
         // ---- F. The selected face keeps the well empty. -------------------
         //

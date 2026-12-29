@@ -2,21 +2,22 @@
  * Pure-logic tests for the atom register.
  *
  * The register decides how big an atom is on every surface, for three renderers
- * that cannot see each other. Two things have to hold and neither is a type:
- * the one row has to leave the label room to sit, and the phase mark must stay
- * inside the pill drawn around it — including the ring it sheds, which travels
- * well past its own glyph box.
+ * that cannot see each other. Two things have to hold in every row and neither
+ * is a type: the label has room to sit, and the ring the phase mark sheds,
+ * which travels well past its own glyph box, ends no further out than the
+ * border drawn round it.
  */
 
 import { describe, expect, test } from "bun:test";
 
 import {
-  ATOM_DOT_CLEARANCE,
-  ATOM_DOT_REACH,
   ATOM_LANE_BAND,
+  ATOM_REGISTERS,
   atomBaselineOffsetPx,
   atomEditorLineBoxFloorPx,
   atomRegisterMetrics,
+  atomRegisterVars,
+  type AtomRegisterName,
 } from "../atom-register";
 import {
   markBoxForDot,
@@ -24,76 +25,87 @@ import {
 } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { editorLineHeightFor } from "../tug-atom-img";
 
+const ROWS = Object.keys(ATOM_REGISTERS) as AtomRegisterName[];
+
+/** The session dot's ring at its widest, in a row's own numbers. */
+function sessionRing(row: AtomRegisterName): number {
+  const m = atomRegisterMetrics(row);
+  return markRingEnvelope(markBoxForDot(m.sessionDotSize), m.sessionDotReach);
+}
+
 describe("the register", () => {
   // The complaint that produced this register was a box so tight the label had
   // nowhere to sit. Three pixels of air above and below the type, inside the
   // border, is the floor — below it the atom reads as clamped.
-  test("the register leaves at least 3px of air around its type", () => {
-    const m = atomRegisterMetrics();
+  test.each(ROWS)("%s leaves at least 3px of air around its type", (row) => {
+    const m = atomRegisterMetrics(row);
     const air = (m.height - 2 * m.borderWidth - m.fontSize) / 2;
     expect(air).toBeGreaterThanOrEqual(3);
   });
+
+  // A renderer names no row. If the default ever moved, every atom beside text
+  // would grow with it.
+  test("naming no row is the inline row, at 22px", () => {
+    expect(atomRegisterMetrics()).toBe(ATOM_REGISTERS.inline);
+    expect(atomRegisterMetrics().height).toBe(22);
+    expect(atomRegisterVars()).toEqual(atomRegisterVars("inline"));
+  });
+
+  test("a host publishes the row it names", () => {
+    expect(atomRegisterVars("alone")).toMatchObject({
+      "--tugx-atom-height": "26px",
+      "--tugx-atom-session-dot-size": "6px",
+      "--tugx-atom-session-dot-reach": "1.75",
+      "--tugx-atom-line-box-floor": "30px",
+    });
+  });
+
+  // The commit's ring and the completion menu's marks do not pulse, so they do
+  // not follow the session's dot down.
+  test.each(ROWS)("%s keeps the static marks at 6px", (row) => {
+    expect(atomRegisterVars(row)["--tugx-atom-dot-size"]).toBe("6px");
+  });
 });
 
-describe("the phase mark stays inside the pill", () => {
-  // The regression: the dot was sized as a dot, and the mark is not a dot. It
-  // breathes and sheds a ring that runs to 1.75× its glyph box at this scale,
-  // so a 7px dot in a 22px pill put a 24.5px ring through a 20px opening — the
-  // halo crossed the border a moment after every beat. The ring's own overflow
-  // is deliberate and stays; what changed is that a bounded caller now sizes
-  // against the envelope rather than against the diameter it wanted.
-  test("the ring's furthest reach clears the border", () => {
-    const m = atomRegisterMetrics();
-    const envelope = markRingEnvelope(markBoxForDot(m.dotSize), ATOM_DOT_REACH);
-    const opening = m.height - 2 * m.borderWidth;
-    expect(envelope).toBeLessThanOrEqual(opening - 2 * ATOM_DOT_CLEARANCE);
+describe("the ring's envelope", () => {
+  // The stylesheet paints whatever reach is published. An envelope that took
+  // the smaller of the two reported 14px for a ring that painted at 18px.
+  test("a reach above the automatic one is a longer pulse", () => {
+    expect(markRingEnvelope(8)).toBe(14);
+    expect(markRingEnvelope(8, 2.25)).toBe(18);
   });
 
-  // A lane's stadium lies on the pill's edge, round the dot, so with a lane the
-  // innermost wall is the band and the opening is narrower. The ring clears it
-  // too: one cap for both chips.
-  test("the ring's furthest reach clears a lane's stadium", () => {
-    const m = atomRegisterMetrics();
-    const envelope = markRingEnvelope(markBoxForDot(m.dotSize), ATOM_DOT_REACH);
-    const opening = m.height - 2 * ATOM_LANE_BAND;
-    expect(envelope).toBeLessThanOrEqual(opening - 2 * ATOM_DOT_CLEARANCE);
+  test("a reach below the automatic one is a shorter pulse", () => {
+    expect(markRingEnvelope(12)).toBe(21);
+    expect(markRingEnvelope(12, 1.25)).toBe(15);
+  });
+});
+
+describe("the phase mark and the border round it", () => {
+  // The guarantee: a ring ends no further out than its border's outer edge.
+  // It replaces a rule that kept 2px of air inside the border, which bought
+  // that air by cutting the pulse until it barely showed. The border is now
+  // sized for the pulse, and what is left to refuse is a ring that escapes.
+  test.each(ROWS)("%s: the ring ends inside the border's outer edge", (row) => {
+    expect(sessionRing(row)).toBeLessThanOrEqual(atomRegisterMetrics(row).height);
   });
 
-  // …and it clears it by the clearance and not by more. The rule is a floor on
-  // the air, not an instruction to keep the mark small: every pixel between the
-  // ring and that floor is a pixel the dot could have had. The pill is where
-  // the mark runs out of room — exactly, to the pixel.
-  test("the mark is as big as the clearance allows", () => {
-    const m = atomRegisterMetrics();
-    const opening = m.height - 2 * ATOM_LANE_BAND;
-    const envelope = markRingEnvelope(markBoxForDot(m.dotSize), ATOM_DOT_REACH);
-    expect(envelope).toBeCloseTo(opening - 2 * ATOM_DOT_CLEARANCE, 6);
+  // The accepted geometry, which was chosen by eye and is not derivable: the
+  // ring's widest diameter, and the air it leaves inside a lane's border.
+  test.each([
+    ["inline", 18, 0.5],
+    ["alone", 21, 1],
+  ] as const)("%s: a %ppx ring, %ppx inside a lane's border", (row, ring, air) => {
+    expect(sessionRing(row)).toBe(ring);
+    const opening = atomRegisterMetrics(row).height - 2 * ATOM_LANE_BAND;
+    expect((opening - ring) / 2).toBe(air);
   });
 
-  // The cap is the pill's, not the glyph's: it may only ever shorten the throw
-  // the size already asks for. A cap above it would be a number that changes
-  // nothing on screen while the arithmetic above believed it.
-  test("the pill's cap only shortens the ring's travel", () => {
-    const box = markBoxForDot(atomRegisterMetrics().dotSize);
-    expect(markRingEnvelope(box, ATOM_DOT_REACH)).toBeLessThan(
-      markRingEnvelope(box),
-    );
-  });
-
-  // And the ring still LEAVES the box. Capping it at the box would keep the
-  // clearance and lose the pulse: the ring would be born on the dot's edge and
-  // die on a wall two pixels out, which reads as a halo rather than as travel.
-  test("the capped ring still travels outside its glyph box", () => {
-    const box = markBoxForDot(atomRegisterMetrics().dotSize);
-    expect(markRingEnvelope(box, ATOM_DOT_REACH)).toBeGreaterThan(box);
-  });
-
-  // And it is a mark, not a speck: a dot small enough to trivially satisfy the
-  // check above would pass it and say nothing about liveness.
-  test("the dot is still a fair share of the pill's opening", () => {
-    const m = atomRegisterMetrics();
-    const opening = m.height - 2 * m.borderWidth;
-    expect(m.dotSize / opening).toBeGreaterThan(0.15);
+  // The pulse is the point: no row may throw its ring less far than the dot
+  // would throw it with nothing round it.
+  test.each(ROWS)("%s: the border does not shorten the pulse", (row) => {
+    const box = markBoxForDot(atomRegisterMetrics(row).sessionDotSize);
+    expect(sessionRing(row)).toBeGreaterThanOrEqual(markRingEnvelope(box));
   });
 
   // A mark this small IS its raster. The dot and the ring are two boxes on one
@@ -102,15 +114,13 @@ describe("the phase mark stays inside the pill", () => {
   // whole number of device pixels, at 1x and at 2x alike. Whole, same-parity
   // px is what buys that. At 4.5 the dot's ink centre moved half a device
   // pixel off the ring's as the pill's sub-pixel position changed, which reads
-  // as a dot sitting in the corner of its own pulse;
-  // `at0493-atom-mark-raster` measures that in the running app, and this holds
-  // the arithmetic behind it.
-  test("the dot and its glyph box are whole, same-parity pixels", () => {
-    const m = atomRegisterMetrics();
-    const box = markBoxForDot(m.dotSize);
-    expect(Number.isInteger(m.dotSize)).toBe(true);
+  // as a dot sitting in the corner of its own pulse.
+  test.each(ROWS)("%s: the dot and its glyph box are whole, same-parity pixels", (row) => {
+    const { sessionDotSize } = atomRegisterMetrics(row);
+    const box = markBoxForDot(sessionDotSize);
+    expect(Number.isInteger(sessionDotSize)).toBe(true);
     expect(Number.isInteger(box)).toBe(true);
-    expect((box - m.dotSize) % 2).toBe(0);
+    expect((box - sessionDotSize) % 2).toBe(0);
   });
 });
 

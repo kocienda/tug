@@ -23,9 +23,8 @@
  * **The mark is a static ring.** A session's dot carries a phase and pulses; a
  * commit has no phase and never will, so its node is a plain ring at the
  * register's own dot diameter (`--tugx-atom-dot-size`), drawn in the ink the
- * pill already sets. It publishes no `atomPillMarkVars` for the same reason:
- * that cap bounds a pulse's reach inside the enclosure, and there is no pulse
- * here to bound.
+ * pill already sets. It publishes no reach for the same reason: there is no
+ * pulse here to throw.
  *
  * **The face is the SURFACE's, not the atom's.** The identity pill pins sans
  * because a *name* has a face; a hash has none. So this mount reverses that one

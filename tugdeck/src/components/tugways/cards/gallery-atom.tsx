@@ -37,7 +37,7 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugAtomChip } from "@/lib/tug-atom-chip";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
-import { atomRegisterMetrics, atomRegisterVars } from "@/lib/atom-register";
+import { atomRegisterMetrics, atomRegisterVars, type AtomRegisterName } from "@/lib/atom-register";
 import { composeSessionIdentity } from "@/lib/session-identity";
 
 // ---- Sample data ----
@@ -107,8 +107,14 @@ const REGISTER_ATOMS: AtomSegment[] = [
   { kind: "atom", type: "link", label: "anthropic.com", value: "https://www.anthropic.com" },
 ];
 
+/** A row's caption: what the table says, for a reader to hold against what is drawn. */
+function registerCaption(register: AtomRegisterName): string {
+  const m = atomRegisterMetrics(register);
+  return `${m.height}px box · ${m.fontSize}px type · ${m.sessionDotSize}px session dot · ${m.dotSize}px static mark`;
+}
+
 /**
- * One register's whole family, on a host that publishes it.
+ * The inline register's whole family, on a host that publishes it.
  *
  * The host publishes {@link atomRegisterVars} exactly as a transcript body or a
  * arc block does, so the pill inside is sized by the same numbers the chips
@@ -116,11 +122,10 @@ const REGISTER_ATOMS: AtomSegment[] = [
  * in one row, which is the only way this class of defect is ever visible.
  */
 function RegisterRow(): React.ReactElement {
-  const m = atomRegisterMetrics();
   return (
     <div className="gallery-atom-register">
       <div className="gallery-atom-register-caption">
-        {m.height}px box · {m.fontSize}px type · {m.dotSize}px dot
+        {registerCaption("inline")}
       </div>
       <div
         className="gallery-atom-row"
@@ -141,6 +146,21 @@ function RegisterRow(): React.ReactElement {
           tooltip={false}
         />
         <TugCommitAtom sha={GALLERY_COMMIT} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The taller register: a session atom alone, as the value of a labeled row.
+ * Only a session is shown, because only a session is ever drawn at it.
+ */
+function AloneRow(): React.ReactElement {
+  return (
+    <div className="gallery-atom-register">
+      <div className="gallery-atom-register-caption">{registerCaption("alone")}</div>
+      <div className="gallery-atom-row" style={atomRegisterVars("alone") as React.CSSProperties}>
+        <SessionIdentityView identity={GALLERY_IDENTITY} tier="chip" tooltip={false} />
       </div>
     </div>
   );
@@ -258,19 +278,18 @@ export function GalleryAtom() {
 
       {/* ---- The register, with the live pills beside the baked chips ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">The register</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">The registers</TugLabel>
         <div style={descStyle}>
-          Every kind at the one register, and the two live pills last — the
+          Every kind as it stands in text, and the two live pills last: the
           session and the commit, which must be the same height as the chips
           beside them and as each other, because all three are drawn from one
-          table. The commit pill borrows the session's enclosure outright, so a
-          difference in border, height or mark between the two is a difference
-          nothing authored. A second row once stood here, a `reading` register
-          two pixels taller for the arc block, and it is where a 24px placard
-          pill beside a 22px transcript citation came from; there is one row
-          now, and no prop through which a surface could ask for another.
+          table. The session's dot is smaller than the commit's ring, because it
+          needs room to pulse. The second row is a session atom alone in a
+          labeled row, where it is taller. The host surface publishes that row,
+          and no atom takes a size.
         </div>
         <RegisterRow />
+        <AloneRow />
       </div>
 
       <TugSeparator />

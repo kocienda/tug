@@ -74,6 +74,7 @@ import { withArcSigil } from "@/lib/arc-sigil-text";
 import {
   atomBaselineOffsetPx,
   atomRegisterMetrics,
+  ATOM_LANE_BAND,
 } from "@/lib/atom-register";
 import { atomMeasureFamily } from "@/lib/atom-font";
 
@@ -283,71 +284,71 @@ function truncateLabel(label: string, maxWidth: number, fontShorthand: string = 
 // ---- The session atom's callsign ----
 
 /**
- * The atom form of `TugCallsign`, in the pixels the bake draws it in. The
- * live pill reads the same numbers from `tug-callsign.css`, and the two are
- * edited together: the dot keeps the pill's own mark span, then
- * {@link dotGap} to the mark, then {@link nameGap} to the name. A lane's
- * stadium starts at the chip's own left end and holds the dot as well: the
- * dot's {@link dotBox} is centred in its left cap, and the name stands
- * {@link laneNameGap} after its right one.
+ * The session atom's inside, in the pixels the bake draws it in. The live
+ * inline pill reads the same numbers from `session-identity.css` and
+ * `tug-callsign.css`, and they are edited together, so a session keeps its
+ * shape when the message naming it is sent. The dot's box is centred in the
+ * chip's left cap, then {@link dotGap} to the mark, then {@link nameGap} to
+ * the name. The chip's one border goes round all of it, in the lane's hue
+ * while there is a lane.
  */
 export const ATOM_CALLSIGN = {
-  /** The live dot's box in the atom, in px, centred in a lane stadium's cap. */
-  dotBox: 12,
-  /** Px between the dot's span and the mark. */
-  dotGap: 4,
-  /** Px between the mark and the name: the emblem belongs to the name. */
-  nameGap: 1,
-  /** Px between a lane's stadium and the name: the stadium is a box of its own. */
-  laneNameGap: 4,
+  /** The live dot's box in the inline atom, in px, centred in the left cap. */
+  dotBox: 8,
+  /** Px between the dot's box and the mark. */
+  dotGap: 5.5,
+  /** Px between the mark, or a dot with no mark, and the name. */
+  nameGap: 5,
+  /** Px between the name and the border's inner edge at the right end. */
+  padEnd: 10,
   /** The emblem's size, in px. */
   glyph: 14,
-  /** The lane stadium's band, in px. */
-  band: 1.5,
-  /** Px between the emblem and the lane number inside the stadium. */
+  /** The border's width while the session is on a lane, in px. */
+  band: ATOM_LANE_BAND,
+  /** Px between the emblem and the lane number. */
   innerGap: 2,
   /** The lane number's type size, in px, set bold. */
   numberSize: 13,
 } as const;
 
-/** Where the parts of a session atom's callsign mark sit, in chip px. */
+/** Where the parts of a session atom's lead sit, in chip px. */
 export interface CallsignMarkLayout {
-  /** The mark's left edge: a lane's stadium starts at the chip's, 0. */
-  x: number;
-  /** The mark's width: the bare emblem, or the lane's whole stadium, dot and all. */
-  width: number;
-  /** Whether the mark is a lane's stadium. */
-  stadium: boolean;
+  /** The dot's centre. */
+  dotX: number;
   /** The emblem's left edge, or null when there is no emblem to draw. */
   emblemX: number | null;
   /** The lane number's left edge, or null with no lane. */
   numberX: number | null;
+  /** The name's left edge. */
+  nameX: number;
 }
 
 /**
- * Lay out a callsign mark whose emblem starts at `x` in a chip `height` tall.
- * Pure; `numberWidth` is the lane number's measured width (0 with no lane).
+ * Lay out a session atom's lead, the dot, the emblem and the lane number, in a
+ * chip `height` tall, and say where the name after it starts. Pure;
+ * `numberWidth` is the lane number's measured width (0 with no lane).
  *
- * A lane is a stadium as tall as the chip, its band lying on the chip's own
- * edge, starting at the chip's left end so it holds the dot too, and padded
- * so the number's end is centred in its right cap as the live stadium's is.
- * With no lane the mark is the bare emblem.
+ * Nothing here depends on the border's width: the dot is centred in the cap,
+ * and everything else is measured from it, so a session that takes a lane
+ * gains its number and moves nothing before it.
  */
 export function callsignMarkLayout(
-  x: number,
   height: number,
   mark: { emblem: boolean; lane: boolean },
   numberWidth: number,
 ): CallsignMarkLayout {
-  const { glyph, band, innerGap } = ATOM_CALLSIGN;
-  if (!mark.lane) {
-    return { x, width: mark.emblem ? glyph : 0, stadium: false, emblemX: mark.emblem ? x : null, numberX: null };
-  }
-  const pad = (height - glyph) / 2 - band;
-  const emblemX = mark.emblem ? x : null;
-  const numberX = mark.emblem ? x + glyph + innerGap : x;
-  const width = numberX + numberWidth + pad + band;
-  return { x: 0, width, stadium: true, emblemX, numberX };
+  const { dotBox, dotGap, nameGap, glyph, innerGap } = ATOM_CALLSIGN;
+  const dotX = height / 2;
+  const markX = dotX + dotBox / 2 + dotGap;
+  const emblemX = mark.emblem ? markX : null;
+  const numberX = mark.lane ? markX + (mark.emblem ? glyph + innerGap : 0) : null;
+  const end =
+    numberX !== null
+      ? numberX + numberWidth
+      : emblemX !== null
+        ? emblemX + glyph
+        : dotX + dotBox / 2;
+  return { dotX, emblemX, numberX, nameX: end + nameGap };
 }
 
 /** The chart series token a lane's hue paints in. */
@@ -415,7 +416,7 @@ export interface AtomChipGeometry {
   /** The font-family stack used for label measurement. Renderers MUST
    *  paint with the same stack or the measured bounds won't fit. */
   fontFamily: string;
-  /** The session dot's painted diameter, in px — the register's. */
+  /** The mark's painted diameter, in px, from the register: a session's dot, or a commit's ring. */
   dotSize: number;
   /** Vertical-align offset (px) for `<img>`-based renderers — see
    *  {@link atomBaselineOffsetPx}. Inline-`<svg>` renderers ignore
@@ -436,7 +437,7 @@ export interface AtomChipCallsign {
   readonly node: EmblemNode | null;
   /** The lane number as drawn, or null with no lane. */
   readonly number: string | null;
-  /** The token the lane's stadium paints in, or null with no lane. */
+  /** The token the chip's border paints in, or null with no lane. */
   readonly hueToken: string | null;
   /** The token the emblem paints in, its tint's; null for the chip's ink. */
   readonly tintToken: string | null;
@@ -474,37 +475,39 @@ export function computeAtomChipGeometry(
   // Padding / gap / corner radius come from the shared chip style — one place
   // (not duplicated in the two renderers). Every atom type shares this layout;
   // a slash command differs only in that it has no icon (its `/` is the
-  // marker), so it reserves no icon span.
+  // marker), so it reserves no icon span. A session takes only the radius: its
+  // dot needs room to pulse, so its lead is laid out from the dot instead.
   const { paddingX, gap, radius } = isPillAtomType(type)
     ? PILL_CHIP_GEOMETRY
     : chipStyle().geometry;
   const hasIcon = chipHasIcon(type);
+  const dotted = chipMark(type) === "dot";
   const callsign = options?.callsign ?? null;
   const marked =
-    hasIcon && callsign !== null && (callsign.emblem !== null || callsign.lane !== null);
+    dotted && callsign !== null && (callsign.emblem !== null || callsign.lane !== null);
   const number = marked && callsign.lane !== null ? String(callsign.lane.n) : null;
-  // A lane's stadium holds the dot: the dot is centred in its left cap, as
-  // the live atom centres its 12px box there, and the mark follows it.
-  const laned = marked && callsign.lane !== null;
-  const layout = marked
+  const layout = dotted
     ? callsignMarkLayout(
-        laned
-          ? height_px / 2 + ATOM_CALLSIGN.dotBox / 2 + ATOM_CALLSIGN.dotGap
-          : paddingX + icon_px + ATOM_CALLSIGN.dotGap,
         height_px,
-        { emblem: callsign.emblem !== null, lane: callsign.lane !== null },
+        { emblem: marked && callsign.emblem !== null, lane: number !== null },
         number === null ? 0 : measureTextWidth(number, `bold ${ATOM_CALLSIGN.numberSize}px ${family}`),
       )
     : null;
   const textX = layout !== null
-    ? layout.stadium
-      ? layout.x + layout.width + ATOM_CALLSIGN.laneNameGap
-      : paddingX + icon_px + ATOM_CALLSIGN.dotGap + layout.width + ATOM_CALLSIGN.nameGap
+    ? layout.nameX
     : paddingX + (hasIcon ? icon_px + gap : 0);
-  const width = textX + Math.ceil(textWidth) + paddingX;
+  // Whole pixels: an `<img>`'s width attribute is an integer, and a fraction
+  // dropped there would squeeze the bitmap and move the well under the dot.
+  const width = Math.ceil(
+    textX +
+      Math.ceil(textWidth) +
+      (layout !== null
+        ? ATOM_CALLSIGN.padEnd + (number !== null ? ATOM_CALLSIGN.band : metrics.borderWidth)
+        : paddingX),
+  );
   // The dot's centre is `iconX + size / 2` to every reader ({@link dotWellFor}),
-  // so a laned dot centred in its cap sets `iconX` back from the middle.
-  const iconX = laned ? height_px / 2 - size / 2 : paddingX;
+  // so a dot centred in its cap sets `iconX` back from the middle.
+  const iconX = layout !== null ? layout.dotX - size / 2 : paddingX;
   const iconY = (height_px - icon_px) / 2;
   const iconScale = icon_px / 24;
   return {
@@ -522,9 +525,9 @@ export function computeAtomChipGeometry(
     textY: height_px / 2 + size * 0.32,
     fontSize: size,
     fontFamily: family,
-    dotSize: metrics.dotSize,
+    dotSize: dotted ? metrics.sessionDotSize : metrics.dotSize,
     baselineOffset: atomBaselineOffsetPx(),
-    callsign: layout !== null && callsign !== null
+    callsign: marked && layout !== null
       ? {
           layout,
           node: callsign.emblem !== null ? emblemNode(callsign.emblem) : null,
@@ -659,24 +662,17 @@ function paintEmblemNode(ctx: CanvasRenderingContext2D, node: EmblemNode, ink: s
 }
 
 /**
- * Paint a session chip's callsign mark ({@link AtomChipCallsign}): the lane's
- * stadium in its hue with its band lying on the chip's edge, the emblem in its
- * tint or else the chip's ink, and the bold lane number beside it on the
- * label's baseline.
+ * Paint a session chip's callsign mark ({@link AtomChipCallsign}): the emblem
+ * in its tint or else the chip's ink, and the bold lane number beside it on
+ * the label's baseline. It draws no edge: the lane's hue is the chip's own
+ * border, which {@link paintPillChip} strokes round the dot, the mark and the
+ * name.
  */
 function paintCallsignMark(ctx: CanvasRenderingContext2D, g: AtomChipGeometry, ink: string): void {
   const c = g.callsign;
   if (c === null) return;
   const { layout } = c;
-  const { glyph, band, numberSize } = ATOM_CALLSIGN;
-  if (layout.stadium && c.hueToken !== null) {
-    const inset = band / 2;
-    const h = g.height - band;
-    traceRoundedRect(ctx, layout.x + inset, inset, layout.width - band, h, h / 2);
-    ctx.strokeStyle = getTokenValue(c.hueToken);
-    ctx.lineWidth = band;
-    ctx.stroke();
-  }
+  const { glyph, numberSize } = ATOM_CALLSIGN;
   if (c.node !== null && layout.emblemX !== null) {
     ctx.save();
     ctx.translate(layout.emblemX, (g.height - glyph) / 2);
@@ -871,9 +867,13 @@ function sessionDotToken(value: string): string | null {
  * colour: the mark says what the session is *doing*, and colour is the only
  * channel that can. A **commit** leads with a ring in the chip's own ink: a
  * commit cannot change after it exists, so there is no state to report and no
- * colour to report it in. Same centre, same diameter — the register's — so the
- * two marks are one size standing in one line, and neither can drift from the
- * live pill's, which reads the same table as CSS.
+ * colour to report it in. Both diameters are the register's, so neither can
+ * drift from the live pill's, which reads the same table as CSS. The dot is
+ * the smaller of the two, because it pulses and needs the room.
+ *
+ * The pill has one border. It is the lane's hue at the lane's width while a
+ * session runs an arc on a cycle, under the selection too, and the hairline
+ * in the chip's ink otherwise.
  *
  * `missing` is the third face and it is drawn rather than tokened: a dashed
  * hairline and muted ink, mirroring the `data-missing` rule in
@@ -916,17 +916,19 @@ function paintPillChip(
   // Only a session has a phase to ask about; a commit's ring is the ink.
   const dotToken = mark === "dot" && !missing ? sessionDotToken(value) : null;
 
-  ctx.globalAlpha = PILL_CHIP_BORDER_ALPHA;
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1;
+  const hueToken = g.callsign?.hueToken ?? null;
+  const edge = hueToken !== null ? ATOM_CALLSIGN.band : 1;
+  ctx.globalAlpha = hueToken !== null ? 1 : PILL_CHIP_BORDER_ALPHA;
+  ctx.strokeStyle = hueToken !== null ? getTokenValue(hueToken) : ink;
+  ctx.lineWidth = edge;
   if (missing) ctx.setLineDash([...PILL_CHIP_MISSING_DASH]);
   traceRoundedRect(
     ctx,
-    0.5,
-    0.5,
-    g.width - 1,
-    g.height - 1,
-    Math.max(0, g.radius - 0.5),
+    edge / 2,
+    edge / 2,
+    g.width - edge,
+    g.height - edge,
+    Math.max(0, g.radius - edge / 2),
   );
   ctx.stroke();
   if (missing) ctx.setLineDash([]);

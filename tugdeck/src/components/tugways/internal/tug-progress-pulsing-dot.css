@@ -9,6 +9,7 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-progress-pulsing-dot-emit-reach — how far the pulse reaches
+ * @knob --tugx-progress-pulsing-dot-box — the glyph's box, for an enclosure whose own stylesheet decides how big its mark is; at most 16px, where the glyph's proportions stop changing
  */
 
 /**
@@ -176,7 +177,12 @@
  */
 
 .tug-progress-pulsing-dot {
-  --tugx-progress-pulsing-dot-size: 32px;
+  /* The glyph's box: the component's own `size`, unless an enclosure that
+     sizes its mark in CSS sets the knob. */
+  --tugx-progress-pulsing-dot-size: var(
+    --tugx-progress-pulsing-dot-box,
+    var(--tugx-progress-pulsing-dot-size-auto, 32px)
+  );
   --tugx-progress-pulsing-dot-dot-size: calc(
     var(--tugx-progress-pulsing-dot-size) * 0.6
   );

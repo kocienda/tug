@@ -50,7 +50,7 @@ import type { LayerMarker, ViewUpdate } from "@codemirror/view";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
-import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
+import { atomRegisterMetrics } from "@/lib/atom-register";
 import {
   PILL_CHIP_INK_TOKEN,
   PILL_CHIP_MISSING_INK_TOKEN,
@@ -251,7 +251,7 @@ function setFlag(el: HTMLElement, name: string, on: boolean): void {
 function dotMarkers(view: EditorView): readonly LayerMarker[] {
   const imgs = view.contentDOM.querySelectorAll<HTMLElement>(ATOM_WELL_SELECTOR);
   if (imgs.length === 0) return [];
-  const box = markBoxForDot(atomRegisterMetrics().dotSize);
+  const box = markBoxForDot(atomRegisterMetrics().sessionDotSize);
   const scroller = view.scrollDOM.getBoundingClientRect();
   // The layer is an absolutely-positioned child of the scroller, so its origin
   // is the scroller's CONTENT origin — where the scroller's box is now, less
@@ -486,20 +486,17 @@ export const sessionDotLayer: Extension = [
       pointerEvents: "none",
       // The indicator's root is an inline-level box. Left in flow it sits
       // on the host's line box, whose height is the editor's inherited
-      // line-height rather than the host's 12px — and the glyph lands a
-      // pixel and a half below the well. A flex host centres the mark on
+      // line-height rather than the host's 8px — and the glyph lands
+      // below the well. A flex host centres the mark on
       // the box itself, which is the point the layer measured.
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      // The pill's cap on the mark inside it. The enclosure is still a 22px
-      // pill two pixels from the ring — it is painted in the bitmap now
-      // rather than mounted as DOM, which changes nothing about the wall.
-      // Left uncapped the glyph throws its ring past the opening and the halo
-      // crosses the hairline a moment after every beat, which is the defect
-      // `ATOM_DOT_REACH` was written to close; the live pill publishes this
-      // on its own box and this host is the same bounded caller.
-      ...atomPillMarkVars(),
+      // The inline atom's splash, the same number the live pill publishes on
+      // its own dot. It is longer than this dot would throw by itself, because
+      // a 4px dot needs the travel to read as pulsing, and at its widest the
+      // ring still ends inside the border the bitmap paints round it.
+      "--tugx-progress-pulsing-dot-emit-reach": `${atomRegisterMetrics().sessionDotReach}`,
       // The dot's own colour. An idle mark paints in `currentColor`
       // (`progressRoleFillToken` answers null for the `inherit` role), and the
       // host stands outside the chip it sits on — so the chip's ink is stated

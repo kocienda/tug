@@ -63,7 +63,7 @@ import { TugSlider } from "@/components/tugways/tug-slider";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { laneCallsign, type Callsign } from "@/lib/callsign";
-import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
+import { atomRegisterMetrics } from "@/lib/atom-register";
 
 import type { MockupDef } from "./mockup-registry";
 import { HeaderFitSection } from "./mockup-cycle-header-fit";
@@ -244,8 +244,7 @@ function RoomyCapsule({ height, phase, callsign = MARK }: { height: number; phas
   return (
     <TugCallsign
       form="capsule"
-      size={26}
-      className="mk-se-roomy"
+      className="mk-se-capsule"
       callsign={callsign}
       dot={<RoomyDot size={CAPSULE_DOT} phase={phase} />}
       style={{ "--mk-se-h": `${height}px`, "--mk-se-gap": `${markGap(height, CAPSULE_DOT)}px` } as React.CSSProperties}
@@ -288,7 +287,7 @@ function WholeAtom({
     >
       <TugCallsign
         form="atom"
-        className="session-identity-callsign"
+        className="session-identity-callsign mk-se-atom-mark"
         callsign={callsign}
         dot={
           <span className="session-identity-dot">
@@ -304,13 +303,24 @@ function WholeAtom({
   );
 }
 
-/** The session atom as the chip tier draws it today. */
+/** The session atom as the chip tier drew it before the proposal. */
 function SessionAtom({ arc = true }: { arc?: boolean }): React.ReactElement {
   return (
-    <span className="tug-session-identity" data-slot="tug-session-identity" data-tier="chip" style={atomPillMarkVars()}>
+    <span
+      className="tug-session-identity"
+      data-slot="tug-session-identity"
+      data-tier="chip"
+      style={
+        {
+          // The cap the pill published until 2026-12-28.
+          "--tugx-progress-pulsing-dot-emit-reach": "1.25",
+          "--mk-se-hue": `var(--tug7-element-chart-fill-normal-series${MARK.lane?.hue ?? 1}-rest)`,
+        } as React.CSSProperties
+      }
+    >
       <TugCallsign
         form="atom"
-        className="session-identity-callsign"
+        className="mk-se-old-mark"
         callsign={MARK}
         dot={
           <span className="session-identity-dot">
@@ -326,9 +336,24 @@ function SessionAtom({ arc = true }: { arc?: boolean }): React.ReactElement {
   );
 }
 
-/** The capsule a masthead or a Workspaces row leads with: the dot, then the mark. */
+/** The capsule a masthead or a Workspaces row led with before the proposal: its border capped the pulse. */
 function Capsule({ size }: { size: 22 | 26 }): React.ReactElement {
-  return <TugCallsign form="capsule" size={size} callsign={MARK} dot={<Dot size={16} />} />;
+  return (
+    <TugCallsign
+      form="capsule"
+      className="mk-se-capsule"
+      callsign={MARK}
+      dot={
+        <span
+          className="mk-se-roomy-dot"
+          style={{ "--tugx-progress-pulsing-dot-emit-reach": size === 22 ? "0.9375" : "1.1875" } as React.CSSProperties}
+        >
+          <Dot size={16} />
+        </span>
+      }
+      style={{ "--mk-se-h": `${size}px`, "--mk-se-gap": "3px" } as React.CSSProperties}
+    />
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -357,14 +382,12 @@ function Masthead({ lead }: { lead: React.ReactNode }): React.ReactElement {
   );
 }
 
-/** A Workspaces card row, led by `lead`; `lineHeight` is the title line's, when the lead needs more than it has. */
-function WorkspacesRow({ lead, lineHeight }: { lead: React.ReactNode; lineHeight?: number }): React.ReactElement {
+/** A Workspaces card row, led by `lead`, whose height the row's title line takes. */
+function WorkspacesRow({ lead }: { lead: React.ReactNode }): React.ReactElement {
   return (
     <div
       className="mk-se-frame"
       data-width="rail"
-      data-roomy={lineHeight === undefined ? undefined : ""}
-      style={lineHeight === undefined ? undefined : ({ "--mk-se-h": `${lineHeight}px` } as React.CSSProperties)}
     >
       <TugSessionRow
         indicator={lead}
@@ -690,7 +713,7 @@ function EnclosureSection(): React.ReactElement {
       />
       <Pair
         today={<WorkspacesRow lead={<Capsule size={22} />} />}
-        proposed={<WorkspacesRow lead={<RoomyCapsule height={row} />} lineHeight={row} />}
+        proposed={<WorkspacesRow lead={<RoomyCapsule height={row} />} />}
         change={`Workspaces row: 22px to ${row}px. Ring: 15px today, now ${says(row, splash * CAPSULE_DOT)}. The title line grows with the capsule.`}
       />
       <Pair

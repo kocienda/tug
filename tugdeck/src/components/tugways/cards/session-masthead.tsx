@@ -120,6 +120,7 @@ import { useSessionPhase } from "@/lib/code-session-store/use-session-phase";
 import { SESSION_PHASE_LABELS } from "@/lib/code-session-store/session-phase-visual";
 import { useSessionCreatedAtMs } from "@/lib/session-created-at";
 import { writeSessionAtomToClipboard } from "@/lib/session-atom";
+import { atomRegisterVars } from "@/lib/atom-register";
 import { openPathInOS } from "@/lib/os-open";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
 import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
@@ -345,6 +346,9 @@ function TelemetryRow({
       layout="grid"
       className="session-masthead-telemetry-row"
       data-enclosed={enclosed ? "true" : undefined}
+      // An enclosed value is a session atom with the row to itself, so the row
+      // publishes the register for an atom standing alone.
+      style={enclosed ? atomRegisterVars("alone") : undefined}
       label={label}
       labelClassName="session-masthead-telemetry-label"
       valueClassName="session-masthead-telemetry-value"
@@ -905,9 +909,9 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           // The dense cut. An 88px chrome tier with a 28px dot in it would have
           // the mark out-shouting the name it marks.
           dotSize={MASTHEAD_DOT_SIZE}
-          // Led by the session's callsign at the masthead's 26px, in place of
+          // Led by the session's callsign at the masthead's 32px, in place of
           // the bare dot ([B08]).
-          callsign={26}
+          callsign={32}
           // And the tier packs against the COLUMN the dot stands in rather than
           // against the dot's own ink. A masthead is worn by more than one kind
           // of card — a document's glyph fills its box where this dot paints a

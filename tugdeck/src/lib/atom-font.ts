@@ -31,7 +31,7 @@ export function atomMeasureFamily(): string {
  * Derived rather than pinned, and that is the point: an editor line has to be
  * able to seat an atom, and an atom's height is its register's rather than a
  * function of the type the line happens to be set in. So the leading is
- * whatever seats a `prose` atom over the editor's current font size, floored at
+ * whatever seats an `inline` atom over the editor's current font size, floored at
  * the leading a line of code wants when no atom is on it. Before this the
  * editor pinned 1.5 and the bake sized its chips to fit *that*, which is how
  * one atom came to be 18px in the composer and 20px in the transcript it was

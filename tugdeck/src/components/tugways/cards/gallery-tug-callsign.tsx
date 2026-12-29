@@ -13,10 +13,13 @@
  * @module components/tugways/cards/gallery-tug-callsign
  */
 
+import "./session-identity.css";
+
 import React from "react";
 
 import { Check, Play } from "lucide-react";
 
+import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { TugCallsign } from "@/components/tugways/tug-callsign";
 import { TugEmblemPicker } from "@/components/tugways/tug-emblem-picker";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -24,34 +27,12 @@ import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicato
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import type { Callsign } from "@/lib/callsign";
 import { laneHue } from "@/lib/arc-lane";
-import { atomPillMarkVars } from "@/lib/atom-register";
+import { atomRegisterMetrics, atomRegisterVars } from "@/lib/atom-register";
 import { emblemById } from "@/lib/emblems";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 
 const ROW: React.CSSProperties = { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" };
 
-/** A stand-in for the session atom's pill, which the atom form sits inside.
- *  Like the real pill it caps the dot's pulse, so the ring stays inside it. */
-const PILL: React.CSSProperties = {
-  ...atomPillMarkVars(),
-  display: "inline-flex",
-  alignItems: "center",
-  boxSizing: "border-box",
-  blockSize: "22px",
-  gap: "1px",
-  paddingInline: "6px 9px",
-  border: "1px solid color-mix(in oklab, currentcolor 30%, transparent)",
-  borderRadius: "999px",
-  fontSize: "13px",
-};
-
-/** A laned atom holds its dot in its stadium, so the host pulls it back over
- *  its 6px padding and 1px edge to its own left end, and sets the name 4px
- *  after it, as the session atom does. */
-const LANED_ATOM: React.CSSProperties = {
-  marginInlineStart: "-7px",
-  marginInlineEnd: "3px",
-};
 
 function callsign(emblem: string | null, lane?: number | null): Callsign {
   return {
@@ -71,6 +52,35 @@ function Dot({ phase, size }: { phase: string; size: number }): React.ReactEleme
       phaseVisual={sessionSessionPhaseVisual}
       aria-hidden
     />
+  );
+}
+
+/** The session atom, in its own skin, round a callsign and a name the page makes up. */
+function Atom({
+  mark,
+  name,
+  phase = "idle",
+  tint,
+}: {
+  mark: Callsign;
+  name: string;
+  phase?: string;
+  tint?: number;
+}): React.ReactElement {
+  return (
+    <span className="tug-session-identity" data-tier="chip" data-dotted="" data-hue={mark.lane?.hue}>
+      <TugCallsign
+        form="atom"
+        callsign={mark}
+        tint={tint}
+        dot={
+          <span className="session-identity-dot">
+            <Dot phase={phase} size={markBoxForDot(atomRegisterMetrics().sessionDotSize)} />
+          </span>
+        }
+      />
+      <span className="session-identity-run">{name}</span>
+    </span>
   );
 }
 
@@ -123,7 +133,7 @@ function GalleryEmblemPicker(): React.ReactElement {
 export function GalleryTugCallsign() {
   return (
     <div className="cg-content" data-testid="gallery-tug-callsign">
-      {([22, 26] as const).map((size) => (
+      {([28, 32] as const).map((size) => (
         <React.Fragment key={size}>
           <div className="cg-section">
             <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
@@ -147,30 +157,22 @@ export function GalleryTugCallsign() {
         </React.Fragment>
       ))}
 
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
-          Atom
-        </TugLabel>
-        <div style={ROW}>
-          <span style={PILL}>
-            <TugCallsign form="atom" callsign={callsign("wind")} dot={<Dot phase="streaming" size={12} />} />
-            <span>tug:rapid-moss</span>
-          </span>
-          <span style={PILL}>
-            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign("anchor", 2)} dot={<Dot phase="idle" size={12} />} />
-            <span>tug:wide-delta</span>
-          </span>
-          <span style={PILL}>
-            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign("anchor", 12)} dot={<Dot phase="idle" size={12} />} />
-            <span>tug:odd-kiln</span>
-          </span>
-          <span style={PILL}>
-            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign(null, 5)} dot={<Dot phase="idle" size={12} />} />
-            <span>tug:new-cycle</span>
-          </span>
-        </div>
-      </div>
-      <TugSeparator />
+      {(["inline", "alone"] as const).map((register) => (
+        <React.Fragment key={register}>
+          <div className="cg-section" data-testid={`gallery-tug-callsign-atom-${register}`}>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+              Atom · {atomRegisterMetrics(register).height}px, {register === "alone" ? "alone in a row" : "in text"}
+            </TugLabel>
+            <div style={{ ...ROW, ...atomRegisterVars(register) }}>
+              <Atom mark={callsign("wind")} name="tug:rapid-moss" phase="streaming" />
+              <Atom mark={callsign("anchor", 2)} name="tug:wide-delta" phase="tool_work" />
+              <Atom mark={callsign("anchor", 12)} name="tug:odd-kiln" />
+              <Atom mark={callsign(null, 5)} name="tug:new-cycle" />
+            </div>
+          </div>
+          <TugSeparator />
+        </React.Fragment>
+      ))}
 
       {([20, 26] as const).map((size) => {
         const badge = badges(size);
@@ -230,10 +232,7 @@ export function GalleryTugCallsign() {
         </div>
         <div style={ROW}>
           {TINTS.map((tint) => (
-            <span key={tint} style={PILL}>
-              <TugCallsign form="atom" tint={tint} callsign={callsign("rose")} dot={<Dot phase="idle" size={12} />} />
-              <span>tug:wide-delta</span>
-            </span>
+            <Atom key={tint} tint={tint} mark={callsign("rose")} name="tug:wide-delta" />
           ))}
         </div>
         <div style={ROW}>

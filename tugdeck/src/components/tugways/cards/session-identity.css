@@ -2,6 +2,14 @@
  * --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
  * --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | informational
  * --tug7-element-chart-fill-normal-good-rest | --tug7-surface-global-primary-normal-default-rest | informational
+ * --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+ * --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative
  * } */
 
 /**
@@ -12,8 +20,11 @@
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest| informational | the missing chip, the arc marker (color) |
  * | --tug7-element-chart-fill-normal-good-rest     | --tug7-surface-global-primary-normal-default-rest| informational | a landed arc's check (color)              |
  *
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | the atom's border on a lane (border-color) |
+ *
  * The theme's session-color tokens are deliberately absent: the atom paints in
- * text ink and the dot is its only color channel. The dot's own tones come from
+ * text ink, and its two color channels are the dot and, while the session runs
+ * an arc on a cycle, the lane's border. The dot's own tones come from
  * `TugProgressIndicator`'s phase mapping, which owns them.
  */
 
@@ -28,7 +39,12 @@ body {
      the name in the Cards card and nine short of it in the Changes shade — near
      enough to read as a misalignment rather than as a second column. The
      inset is authored where the padding is, so retuning the skin retunes
-     what hangs under it. [L20] */
+     what hangs under it. [L20]
+
+     The atom those lines hang under is the ARC's, the first thing on its
+     line: a 1px border and the skin's 9px. A session atom with a dot starts
+     nearer its end than that, because its dot is centred in the cap, and no
+     surface stacks a line under one. */
   --tugx-session-atom-text-inset: 10px;
 }
 
@@ -278,8 +294,8 @@ body {
 }
 
 /* ── Citation: the session atom. A rounded pill, deliberately not the
-      squared house badge, painted in text ink — the dot is the pill's
-      only color. ───────────────────────────────────────────────────── */
+      squared house badge, painted in text ink — the dot is its color, and
+      the border's while the session is on a lane. ──────────────────── */
 
 /* The pill's box is its REGISTER's, not its host's.
 
@@ -296,7 +312,7 @@ body {
 
    The explicit `block-size` is what makes the box the register's rather than
    the type's: the label is centred by the flex box, so the leading it inherits
-   cannot inflate the pill. Fallbacks are the `prose` register's own values
+   cannot inflate the pill. Fallbacks are the `inline` register's own values
    ([L20]).
 
    The leading is the atom's own for the same reason the face is, and it is
@@ -322,10 +338,11 @@ body {
   /* Declared as a property because the baseline strut below has to cancel
      exactly one of these gaps, and two 5s that must agree is one 5 too many. */
   --tugx-atom-pill-gap: 5px;
+  --session-identity-edge: var(--tugx-atom-border-width, 1px);
   gap: var(--tugx-atom-pill-gap);
   padding-block: 0;
   padding-inline: 9px;
-  border: var(--tugx-atom-border-width, 1px) solid
+  border: var(--session-identity-edge) solid
     color-mix(in oklab, currentcolor 30%, transparent);
   border-radius: 999px;
   background-color: transparent;
@@ -365,37 +382,84 @@ body {
   margin-inline-end: calc(-1 * var(--tugx-atom-pill-gap));
 }
 
-/* ── The callsign leads the atom ───────────────────────────────────────────
-   `TugCallsign`'s atom form: the dot, 4px, then the emblem, and the lane's
-   stadium while the session runs an arc on a cycle. The stadium is as tall as
-   the pill and lies on its 1px edge, so the callsign takes the register's
-   height rather than its own. The emblem belongs to the name, so the name
-   sits 1px after it: the margin gives back the rest of the pill's gap. The
-   canvas bake draws the same numbers (`ATOM_CALLSIGN` in `tug-atom-img.ts`),
-   and the two are edited together. */
-.tug-session-identity[data-tier="chip"] > .session-identity-callsign {
-  --tugx-callsign-height: var(--tugx-atom-height, 22px);
-  margin-inline-end: calc(1px - var(--tugx-atom-pill-gap));
+/* ── The dot's room, and the one border ────────────────────────────────────
+   A session atom with a dot centres it in the left cap, so its ring grows
+   evenly toward the border on three sides. The dot, its box and its splash
+   are the register's, so a host that publishes the taller row gets the bigger
+   dot with it, and the atom takes no size of its own. The ring is not capped
+   by the border: the numbers are chosen so that at its widest it ends inside
+   the border's outer edge.
+
+   The lead is `TugCallsign`'s atom form, the dot, 5.5px, the emblem and the
+   number, and it draws no edge. The name stands the pill's own gap after it. */
+.tug-session-identity[data-tier="chip"][data-dotted] {
+  --session-identity-dot-box: calc(2 * var(--tugx-atom-session-dot-size, 4px));
+  padding-inline-start: calc(
+    (var(--tugx-atom-height, 22px) - var(--session-identity-dot-box)) / 2 -
+      var(--session-identity-edge)
+  );
+  padding-inline-end: 10px;
 }
 
-/* A lane's stadium holds the dot as well as the mark, so it starts at the
-   pill's own left end: pulled back over the pill's padding and its edge, its
-   left cap is the pill's. The name stands 4px after it, a box of its own
-   rather than a glyph the name can lean on (`ATOM_CALLSIGN.laneNameGap`). */
-.tug-session-identity[data-tier="chip"] > .session-identity-callsign[data-hue] {
-  margin-inline-start: calc(-9px - var(--tugx-atom-border-width, 1px));
-  margin-inline-end: calc(4px - var(--tugx-atom-pill-gap));
+.tug-session-identity[data-tier="chip"][data-dotted] .session-identity-dot {
+  --tugx-progress-pulsing-dot-box: var(--session-identity-dot-box);
+  --tugx-progress-pulsing-dot-emit-reach: var(--tugx-atom-session-dot-reach, 2.25);
+}
+
+/* On a lane the pill's border IS the lane's: 1.5px of its hue round the dot,
+   the emblem, the number, the name and any `^arc`. It is one border because it
+   is one session; when the hue closed after the number the atom read as two
+   things standing side by side. */
+/* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
+.tug-session-identity[data-tier="chip"][data-hue] {
+  --session-identity-edge: 1.5px;
+  border-color: var(--session-identity-hue);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="1"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="2"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="3"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="4"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="5"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="6"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="7"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.tug-session-identity[data-tier="chip"][data-hue="8"] {
+  --session-identity-hue: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
 /* State varies on top of the authored rest values rather than deriving them:
    the `currentColor` mix is TugBadge's idiom, and it is legitimate here for
    the same reason it is there — it varies STATE, it does not author a rest
-   color outside the theme. [L20] */
+   color outside the theme. [L20]
+
+   A lane's border keeps its hue under the pointer: the hue says which arc the
+   session is on, and hovering does not change that. */
 .tug-session-identity[data-tier="chip"][data-interactive="true"] {
   cursor: pointer;
 }
 
-.tug-session-identity[data-tier="chip"][data-interactive="true"]:hover {
+.tug-session-identity[data-tier="chip"][data-interactive="true"]:not([data-hue]):hover {
   border-color: color-mix(in oklab, currentcolor 45%, transparent);
 }
 

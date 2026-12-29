@@ -170,6 +170,22 @@ describe.skipIf(!SHOULD_RUN)("at0658 — an unconnected Session card's row", () 
         const unconnected = await heightOf(app, UNCONNECTED);
         note(`at0658 heights: connected ${connected}px, unconnected ${unconnected}px`);
         expect(connected, "a connected row is measured").toBeGreaterThan(0);
+
+        // Both lead with a 28px capsule, and the title line is as tall, so the
+        // capsule never hangs over the line that runs under it.
+        for (const selector of [CONNECTED, UNCONNECTED]) {
+          const lead = await app.body("W").evalJS<{ capsule: number; overhang: number }>(
+            `(() => {
+               const row = document.querySelector(${JSON.stringify(selector)});
+               const capsule = row.querySelector('.tug-callsign[data-form="capsule"]').getBoundingClientRect();
+               const line = row.querySelector(".tug-session-row-name-line").getBoundingClientRect();
+               return { capsule: capsule.height, overhang: Math.max(line.top - capsule.top, capsule.bottom - line.bottom) };
+             })()`,
+          );
+          note(`at0658 lead of ${selector}: ${JSON.stringify(lead)}`);
+          expect(lead.capsule, "the row leads with a 28px capsule").toBeCloseTo(28, 1);
+          expect(lead.overhang, "which stands inside the title line").toBeLessThan(0.5);
+        }
         expect(
           Math.abs(unconnected - connected),
           "the unconnected row stands at the connected row's height",

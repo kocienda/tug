@@ -166,9 +166,9 @@ export function CardsSessionRow({
         // its own work. On one exact period a column of them reads as a single
         // mechanism with several heads.
         dotSize={TUG_SESSION_ROW_INDICATOR_SIZE}
-        // Led by the session's callsign at a row's 22px, in place of the bare
+        // Led by the session's callsign at a row's 28px, in place of the bare
         // dot ([B08]); the dot rides in its left end.
-        callsign={22}
+        callsign={28}
         drift
         // Outdented from the title, not flush with it: a title inset measured off
         // the 28px glyph above is a wide indent to spend on a rail this narrow.
@@ -272,6 +272,7 @@ export function CardsUnconnectedSessionRow({
       // The capsule a connected row leads with, holding the dot alone.
       indicator={
         <TugCallsign
+          size={28}
           callsign={NO_CALLSIGN}
           dot={
             <TugProgressIndicator

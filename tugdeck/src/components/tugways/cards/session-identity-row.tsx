@@ -782,8 +782,8 @@ export interface SessionIdentityRowProps
   /**
    * Lead with the session's callsign capsule at this height, in place of the
    * bare phase dot: the dot in its left end, then the emblem, and the lane
-   * number in its stadium while the session runs an arc on a cycle. 26 is the
-   * masthead's, 22 a row's. The capsule gives the dot a box of its own, so
+   * number in its stadium while the session runs an arc on a cycle. 32 is the
+   * masthead's, 28 a row's. The capsule gives the dot a box of its own, so
    * `dotSize` and `indicatorPacking` do not apply to it. Absent, the row leads
    * with the dot.
    */

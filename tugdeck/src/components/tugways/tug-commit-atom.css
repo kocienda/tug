@@ -81,14 +81,12 @@
    A commit's mark, and it is STATIC. The session's dot carries a phase and
    pulses at it; a commit has no phase — it is the one kind of thing in the app
    that cannot change after it exists — so the mark says only "a point in
-   history" and says it in the ink the pill already set. No colour channel, no
-   pulse, and no `atomPillMarkVars`: that cap exists to stop a pulse's ring
-   crossing the border two pixels away, and there is no ring in flight here to
-   cap.
+   history" and says it in the ink the pill already set. No colour channel and
+   no pulse.
 
-   Its diameter is the register's own dot, so a commit's node and a session's
-   dot are the same size standing in one line — the register table is the only
-   place either number is authored (`lib/atom-register.ts`).
+   Its diameter is the register's static mark. An inline session dot is
+   smaller, because it needs room to pulse and this does not. The register
+   table is the only place either number is authored (`lib/atom-register.ts`).
 
    `align-self: center` seats it on the label's optical middle. It must not
    supply the pill's baseline: it has no text in it, so a baseline is something

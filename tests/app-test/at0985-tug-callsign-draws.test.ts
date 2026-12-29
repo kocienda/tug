@@ -4,26 +4,35 @@
  *
  * Held to:
  *
- * - every capsule is as tall as its size, 22 or 26px;
- * - a lane's mark is a 1.5px stadium as tall as its host, its top and bottom
- *   on the host's own edge, and in the capsule its trailing cap the capsule's
- *   right end;
+ * - every capsule is as tall as its size, 28 or 32px, with a 16px emblem, a
+ *   15px number, and the dot's box 4.5 or 6.5px from the emblem;
+ * - a capsule never shortens its dot's pulse: the ring travels to 28px, the
+ *   1.75 times its box it takes with nothing round it;
+ * - no ring ends outside the outer edge of the border round it;
+ * - a lane's capsule is a 1.5px stadium round its dot and its mark;
  * - a loose session's mark has no stadium;
  * - the hue follows the lane, wrapping past eight;
  * - an emblem draws, and a cycle with no emblem yet draws the bare number;
- * - the atom form's stadium lies on its pill's edge;
+ * - an atom has ONE border, its pill's, round the dot, the mark and the name:
+ *   the lane's hue at 1.5px, or the 1px edge with no lane. The callsign in it
+ *   draws none. (It drew a stadium that closed after the number until
+ *   2026-12-28, when that was reversed: one session read as two things).
+ *   A lane's border keeps its hue under the pointer;
+ * - an atom is 22px in text and 26px alone, with the dot, the splash and the
+ *   gaps of its register, and the dot centred in its left cap;
  * - the tints section, read apart, draws each form in each of the eight tints.
  *
  * Read in one evaluation of the gallery card's own page.
  *
  * @covers tugdeck/src/components/tugways/tug-callsign.tsx
  * @covers tugdeck/src/components/tugways/tug-callsign.css
+ * @covers tugdeck/src/components/tugways/cards/session-identity.css
  * @covers tugdeck/src/components/tugways/cards/gallery-tug-callsign.tsx
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { launchTugApp, type App, type BodyApp } from "./_harness";
+import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
@@ -79,6 +88,25 @@ const READ = `(function () {
     var n = el.querySelector(".tug-callsign-number");
     return n === null ? null : n.textContent;
   }
+  // The ring's furthest diameter: the glyph box times the reach a host
+  // publishes, or the dot's own when none does.
+  function ringOf(el) {
+    var glyph = el.querySelector(".tug-callsign-dot").firstElementChild;
+    var dot = glyph.matches(".tug-progress-pulsing-dot") ? glyph : glyph.querySelector(".tug-progress-pulsing-dot");
+    var style = getComputedStyle(dot);
+    var reach = parseFloat(style.getPropertyValue("--tugx-progress-pulsing-dot-emit-reach"))
+      || parseFloat(style.getPropertyValue("--tugx-progress-pulsing-dot-emit-reach-auto"));
+    return glyph.getBoundingClientRect().width * reach;
+  }
+  function seriesColor(hue) {
+    var probe = document.createElement("span");
+    probe.style.color = "var(--tug7-element-chart-fill-normal-series" + hue + "-rest)";
+    root.appendChild(probe);
+    var c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  }
+
   // Look P's own sections; the tints section is read apart.
   function untinted(el) { return el.closest('[data-testid="gallery-tug-callsign-tints"]') === null; }
   var capsules = Array.from(root.querySelectorAll('[data-slot="tug-callsign"][data-form="capsule"]')).filter(untinted);
@@ -105,29 +133,95 @@ const READ = `(function () {
     }),
     stadiumBand: Array.from(new Set(hued.map(function (c) { return band(c); }))),
     looseBand: Array.from(new Set(loose.map(function (c) { return band(c.querySelector(".tug-callsign-mark")); }))),
-    // A laned atom is itself the stadium: lying on its host's edge, round its dot.
-    atomFlush: atoms.map(function (a) {
-      var pill = a.parentElement.getBoundingClientRect();
-      var box = a.getBoundingClientRect();
+    // One border round the atom, the pill's, in the lane's hue when it has one.
+    atomBorders: atoms.map(function (a) {
+      var pill = a.parentElement;
+      var box = pill.getBoundingClientRect();
+      var name = pill.querySelector(".session-identity-run").getBoundingClientRect();
       var dot = a.querySelector(".tug-callsign-dot").getBoundingClientRect();
-      return a.hasAttribute("data-hue")
-        ? near(box.top, pill.top) && near(box.bottom, pill.bottom) && dot.left > box.left && band(a) === "1.5px"
-        : band(a.querySelector(".tug-callsign-mark"));
+      var hue = a.getAttribute("data-hue");
+      return {
+        border: band(pill),
+        inLaneHue: hue !== null && getComputedStyle(pill).borderTopColor === seriesColor(hue),
+        inside: [band(a), band(a.querySelector(".tug-callsign-mark"))].join(" "),
+        holdsAll: dot.left > box.left && name.right < box.right,
+      };
     }),
-    // The pulse stays inside: the ring's furthest diameter (the glyph box ×
-    // the cap its enclosure publishes) leaves 2px inside the capsule's or the
-    // laned atom's inner edge. Read off every dotted callsign drawn with an
-    // edge of its own.
-    ringContained: capsules.concat(atoms.filter(function (a) { return a.hasAttribute("data-hue"); })).every(function (c) {
-      var wrap = c.querySelector(".tug-callsign-dot");
-      if (wrap === null) return true;
-      var glyph = wrap.firstElementChild;
-      var reach = parseFloat(getComputedStyle(glyph).getPropertyValue("--tugx-progress-pulsing-dot-emit-reach"));
-      var ring = glyph.getBoundingClientRect().width * reach;
-      var opening = c.getBoundingClientRect().height - 2 * parseFloat(band(c));
-      return reach > 0 && ring <= opening - 4 + 0.01;
+    // The atom's inside, by register, each number in px: the pill's height, the
+    // dot's box, the ring at its widest, dot box to emblem, emblem, number,
+    // mark to name, name to the border's inner edge, and how far the dot's
+    // centre stands from the centre of the left cap.
+    atomInsides: Array.from(new Set(atoms.filter(emblemDraws).map(function (a) {
+      var pill = a.parentElement;
+      var box = pill.getBoundingClientRect();
+      var glyph = a.querySelector(".tug-progress-pulsing-dot").getBoundingClientRect();
+
+      var emblem = a.querySelector(".tug-callsign-emblem svg").getBoundingClientRect();
+      var number = a.querySelector(".tug-callsign-number");
+      var name = pill.querySelector(".session-identity-run").getBoundingClientRect();
+      var cap = box.left + box.height / 2;
+      return [
+        "h" + box.height.toFixed(1),
+
+        "box" + glyph.width.toFixed(1),
+        "ring" + ringOf(a).toFixed(1),
+        "gap" + (emblem.left - glyph.right).toFixed(1),
+        "emblem" + emblem.width.toFixed(1),
+        number === null ? "loose" : "number" + getComputedStyle(number).fontSize,
+        "name" + (name.left - a.getBoundingClientRect().right).toFixed(1),
+        "end" + (box.right - parseFloat(band(pill)) - name.right).toFixed(1),
+        "off" + Math.abs(glyph.left + glyph.width / 2 - cap).toFixed(1),
+      ].join(" ");
+    }))),
+
+    // The dot itself, before its breath scales it, on the atoms at work.
+    atomDots: atoms.map(function (a) { return a.querySelector(".tug-progress-pulsing-dot:not([data-static]) .tug-progress-pulsing-dot-dot"); })
+      .filter(function (d) { return d !== null; })
+      .map(function (d) { return getComputedStyle(d).width; }),
+    // The capsule's inside, by height: emblem, number, and dot box to emblem.
+    insides: Array.from(new Set(hued.filter(emblemDraws).map(function (c) {
+      var dot = c.querySelector(".tug-callsign-dot").getBoundingClientRect();
+      var emblem = c.querySelector(".tug-callsign-emblem svg").getBoundingClientRect();
+      var number = getComputedStyle(c.querySelector(".tug-callsign-number")).fontSize;
+      return [c.getAttribute("data-size"), emblem.width.toFixed(1), number, (emblem.left - dot.right).toFixed(1)].join(" ");
+    }))),
+    // The border never shortens the pulse, so every capsule's ring is the one
+    // a 16px dot throws by itself.
+    capsuleRings: Array.from(new Set(capsules.map(function (c) { return ringOf(c).toFixed(1); }))),
+    // And no ring ends outside its border's outer edge. This replaced a rule
+    // that kept 2px of air inside the edge, at the cost of the pulse.
+    ringContained: capsules.concat(atoms).every(function (c) {
+      var ring = ringOf(c);
+      var edge = c.getAttribute("data-form") === "atom" ? c.parentElement : c;
+      return ring > 0 && ring <= edge.getBoundingClientRect().height + 0.01;
     }),
   };
+})()`;
+
+/** Whether a pressable atom's border changes colour under the pointer, by its
+ *  hue: the rules that would do it, matched as if the pointer were there. */
+const HOVER = `(function () {
+  var started = performance.now();
+  var borders = [];
+  var seen = 0;
+  Array.from(document.styleSheets).forEach(function (sheet) {
+    var rules = sheet.cssRules;
+    for (var i = 0; i < rules.length; i++) {
+      var selector = rules[i].selectorText;
+      seen++;
+      if (selector === undefined || selector.indexOf(".tug-session-identity") === -1 || selector.indexOf(":hover") === -1) continue;
+      if (rules[i].style.borderTopColor !== "") borders.push(selector.split(":hover").join(""));
+    }
+  });
+  function repaints(hue) {
+    var pill = document.createElement("span");
+    pill.className = "tug-session-identity";
+    pill.dataset.tier = "chip";
+    pill.dataset.interactive = "true";
+    if (hue !== null) pill.dataset.hue = hue;
+    return borders.some(function (selector) { return pill.matches(selector); });
+  }
+  return { loose: repaints(null), laned: repaints("2"), seen: seen, ms: Math.round(performance.now() - started) };
 })()`;
 
 describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
@@ -137,10 +231,16 @@ describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
       const app = await launchTugApp({ testName: "at0985-tug-callsign-draws" });
       try {
         const body = await seed(app);
+        const hover = await body.evalJS<{ loose: boolean; laned: boolean; seen: number; ms: number }>(HOVER);
+        note("at0985 hover rules", JSON.stringify(hover));
+        expect(hover.loose, "hover strengthens the plain edge").toBe(true);
+        expect(hover.laned, "and leaves a lane's colour alone").toBe(false);
         const reading = await body.evalJS<unknown>(READ);
+        note("at0985 reading", JSON.stringify(reading));
+        note("at0985 page", (await body.screenshot()).path);
         expect(reading).toEqual({
           capsules: 24,
-          atoms: 4,
+          atoms: 8,
           // The tints section: each form in each of the eight tints.
           tinted: ["capsule", "capsule", "atom", "compact"].flatMap((form) => [1, 2, 3, 4, 5, 6, 7, 8].map((t) => `${form}:${t}`)),
           heights: true,
@@ -152,7 +252,21 @@ describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
           stadiumFlush: true,
           stadiumBand: ["1.5px"],
           looseBand: ["0px"],
-          atomFlush: ["0px", true, true, true],
+          // A loose session, then three on lanes, in each register.
+          atomBorders: ["inline", "alone"].flatMap(() => [
+            { border: "1px", inLaneHue: false, inside: "0px 0px", holdsAll: true },
+            ...[1, 2, 3].map(() => ({ border: "1.5px", inLaneHue: true, inside: "0px 0px", holdsAll: true })),
+          ]),
+          atomInsides: [
+            "h22.0 box8.0 ring18.0 gap5.5 emblem14.0 loose name5.0 end10.0 off0.0",
+            "h22.0 box8.0 ring18.0 gap5.5 emblem14.0 number13px name5.0 end10.0 off0.0",
+            "h26.0 box12.0 ring21.0 gap5.5 emblem14.0 loose name5.0 end10.0 off0.0",
+            "h26.0 box12.0 ring21.0 gap5.5 emblem14.0 number13px name5.0 end10.0 off0.0",
+          ],
+
+          atomDots: ["4px", "4px", "6px", "6px"],
+          insides: ["28 16.0 15px 4.5", "32 16.0 15px 6.5"],
+          capsuleRings: ["28.0"],
           ringContained: true,
         });
       } finally {

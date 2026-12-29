@@ -310,6 +310,14 @@ body {
   margin-inline-end: var(--tugx-session-row-name-gap);
 }
 
+/* Where the lines below run under the lead (`subAlign="edge"`), the title line
+   is as tall as the lead: a capsule left to overhang a 1em slot would hang
+   over the line beneath it. Under `title` those lines hang beside the lead,
+   so it may overhang and the row does not grow. */
+.tug-session-row[data-indicator-fit="content"][data-sub-align="edge"] .tug-session-row-dot {
+  block-size: auto;
+}
+
 .tug-session-row-slots {
   flex: 0 0 auto;
   display: flex;

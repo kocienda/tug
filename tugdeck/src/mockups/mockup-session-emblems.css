@@ -122,7 +122,7 @@
 }
 
 /* The Workspaces row's standing line keeps the 20px the arc's mark gave it
-   (`--tugx-callsign-height` in `arc-callsign.css`), so dropping the mark does
+   (`arc-callsign.css`), so dropping the mark does
    not close the line up under the title. */
 .mk-se-standing {
   min-block-size: 20px;
@@ -289,17 +289,19 @@
   display: inline-flex;
 }
 
-/* The capsule at a height of its own. The product's padding follows the
-   height, so the dot stays centred in the left cap; the gap clears the ring. */
-.tug-callsign.mk-se-roomy[data-form="capsule"][data-size="26"] {
-  --tug-callsign-h: var(--mk-se-h);
+/* The capsule at a height and a gap of its own, before and proposed alike. Its
+   16px dot box and its 16px emblem are each centred in their end, so one
+   padding serves both. The class is doubled to outweigh the product's own
+   sizes wherever the two sheets land. */
+.mk-se-capsule.mk-se-capsule[data-form="capsule"] {
+  --mk-se-capsule-edge: 1px;
+  block-size: var(--mk-se-h);
   gap: var(--mk-se-gap);
+  padding-inline: calc((var(--mk-se-h) - 16px) / 2 - var(--mk-se-capsule-edge));
 }
 
-/* A Workspaces row's lines run under the capsule, so the title line takes the
-   capsule's height rather than letting it hang over the line below. */
-.mk-se-frame[data-roomy] .tug-session-row-dot {
-  block-size: var(--mk-se-h);
+.mk-se-capsule.mk-se-capsule[data-form="capsule"][data-hue] {
+  --mk-se-capsule-edge: 1.5px;
 }
 
 /* The atom's one border: the lane's band round everything, the dot centred in
@@ -317,12 +319,25 @@
 }
 
 /* Inside it the callsign draws no stadium of its own. */
-.mk-se-atom[data-tier="chip"] > .tug-callsign.session-identity-callsign[data-form="atom"] {
+.mk-se-atom[data-tier="chip"] > .mk-se-atom-mark.mk-se-atom-mark[data-form="atom"] {
   gap: var(--mk-se-gap);
   block-size: auto;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* The atom as it was before the proposal: a lane's stadium inside the pill,
+   lying on its edge and closing after the number, with the name outside it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-se-old-mark.mk-se-old-mark[data-form="atom"] {
+  gap: 4px;
+  block-size: 22px;
+  margin-block: -1px;
+  margin-inline: -10px -1px;
+  padding-inline: 3.5px 2.5px;
+  border: 1.5px solid var(--mk-se-hue);
+  border-radius: 999px;
 }
 
 .mk-se-facts {

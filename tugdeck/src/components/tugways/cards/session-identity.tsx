@@ -11,8 +11,9 @@
  *
  * The two densities named here are TIERS, and the word *register* in this
  * file means the tier. The atom register — the box the chip tier draws, in
- * `lib/atom-register.ts` — is a different thing: one row, 22px around 13px
- * type, with no dial by which a surface chooses another.
+ * `lib/atom-register.ts` — is a different thing: 22px around 13px type, or
+ * 26px on the two rows that hold nothing but session atoms. The row publishes
+ * that; the atom has no prop for it.
  *
  * **The mark is a live pulsing dot, and it is the same mark on both registers.**
  * It says what the session is *doing* rather than what kind of thing it is,
@@ -47,9 +48,11 @@
  * flat string outlives the binding in pastes and commits, and one carrying a
  * arc would rot.
  *
- * **The atom paints in text ink.** The pill's run and border take the ordinary
- * text color and a `currentcolor` mix; the dot is its only color channel,
- * because a colored pill around a colored dot was two tints saying one thing.
+ * **The atom paints in text ink, inside one border.** The pill's run and border
+ * take the ordinary text color and a `currentcolor` mix. While the session runs
+ * an arc on a cycle the border is the lane's hue instead, round everything the
+ * atom holds: the dot, the emblem, the number, the name and any `^arc`. The dot
+ * says what the session is doing and the border says which lane it is on.
  *
  * The chip's hover carries the full identity and the citation as a
  * `TugTooltip`, not a placard: `TugTooltip` is explicitly non-interactive and
@@ -117,10 +120,7 @@ import {
 } from "@/lib/session-identity";
 import { sessionPrivateStore } from "@/lib/session-private-store";
 import type { AtomSegment } from "@/lib/tug-atom-img";
-import {
-  atomRegisterMetrics,
-  atomPillMarkVars,
-} from "@/lib/atom-register";
+import { atomRegisterMetrics } from "@/lib/atom-register";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { cn } from "@/lib/utils";
 
@@ -430,9 +430,11 @@ export const SessionIdentityView = React.forwardRef<
   const title = sessionTitleParts(identity);
   // The register states the dot's PAINTED diameter; the indicator is sized by
   // its glyph box, which paints a fraction of itself. One conversion, here, so
-  // the live dot and the bake's circle measure the same.
+  // the live dot and the bake's circle measure the same. This is the inline
+  // row's box: on a surface that publishes the taller row the stylesheet gives
+  // the glyph that row's box, so no size travels through a prop.
   const dotSize = isChip
-    ? markBoxForDot(atomRegisterMetrics().dotSize)
+    ? markBoxForDot(atomRegisterMetrics().sessionDotSize)
     : TUG_SESSION_IDENTITY_LINE_DOT_SIZE;
   // The atom leads with the session's callsign: its dot, then its emblem, and
   // its lane number while it runs an arc on a cycle. A citation the ledger
@@ -495,9 +497,9 @@ export const SessionIdentityView = React.forwardRef<
         )}
       </span>
     ) : null;
-  // The atom's lead is its callsign in the atom form ([B06]): the dot, then the
-  // emblem, and the lane's stadium lying on the pill's own edge. Unmarked, it
-  // is the dot alone, as it was. The line tier keeps its bare dot.
+  // The atom's lead is its callsign in the atom form: the dot, then the emblem
+  // and the lane's number, with the pill's border round them and the name
+  // alike. Unmarked, it is the dot alone. The line tier keeps its bare dot.
   const lead = marked ? (
     <TugCallsign
       form="atom"
@@ -515,14 +517,13 @@ export const SessionIdentityView = React.forwardRef<
       className={cn("tug-session-identity", className)}
       data-slot="tug-session-identity"
       data-tier={tier}
-      // The pill is the mark's enclosure, so the pill is what caps its ring
-      // ([atomPillMarkVars]) — a fact about this box, not about the surface it
-      // stands on. The register's own numbers are NOT published here: the skin
-      // reads them as its stylesheet's fallbacks, and an atom that published
-      // them on itself would overrule any host that had published them, which
-      // is how a chip came to be a different size from the surface around it.
-      // The `line` tier draws no box around the dot and publishes no cap.
-      style={isChip ? { ...atomPillMarkVars(), ...restStyle } : restStyle}
+      // The register's numbers are NOT published here: the skin reads them as
+      // its stylesheet's fallbacks, and an atom that published them on itself
+      // would overrule any host that had published them, which is how a chip
+      // came to be a different size from the surface around it.
+      style={restStyle}
+      data-dotted={isChip && dotNode !== null ? "" : undefined}
+      data-hue={marked ? callsign.lane?.hue : undefined}
       data-missing={isMissing ? "true" : undefined}
       data-elsewhere={isElsewhere ? "true" : undefined}
       data-interactive={interactive ? "true" : undefined}

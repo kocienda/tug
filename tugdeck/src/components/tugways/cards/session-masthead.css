@@ -377,9 +377,10 @@
   font-size: var(--tug-font-size-2xs, 10px);
 }
 
-/* The rendered atom, pulled left by the pill's own inline padding so its RUN
-   lands on the same column as every other value in the panel — a pill aligned
-   by its border sits a few pixels right of the text beside it. */
+/* The rendered atom, pulled left by the 7px its border stands out from the
+   dot's box, so what the pill HOLDS starts on the same column as every other
+   value in the panel — a pill aligned by its border sits a few pixels right of
+   the text beside it. */
 .session-masthead-telemetry-atom {
   margin-inline-start: -7px;
 }

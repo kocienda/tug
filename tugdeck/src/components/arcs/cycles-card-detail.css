@@ -79,7 +79,7 @@
   margin: 0;
 }
 
-/* Every row is at least 26px tall, a pill and its margins, and the first line
+/* Every row is at least 26px tall, a 22px pill and its margins, and the first line
    of whatever it holds is centred in those 26px, as the label is. So the
    label stands on that line's baseline, and rows of text and of atoms are
    spaced alike. An atom's own baseline is no use for this: a pill that leads
@@ -106,6 +106,12 @@
   gap: 4px 6px;
   padding-block: 2px;
   min-inline-size: 0;
+}
+
+/* An atom alone in its row is 26px tall, the row's whole height, so it takes no
+   margin: with one it would stand 2px below its label. */
+.cycles-card-mark-atoms.cycles-card-mark-alone {
+  padding-block: 0;
 }
 
 /* A row's words, 18px to a line. */
