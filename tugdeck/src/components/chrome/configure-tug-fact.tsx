@@ -190,13 +190,18 @@ const STATE_TONE: Record<SectionState, TugSheetIconTone> = {
 /**
  * Whether a section is ready: a green check in a circle, or an open ring. Both
  * glyphs are one circle at one size, so becoming ready moves nothing.
+ *
+ * The circle is as tall as the badge beside it. Lucide leaves a margin round
+ * its circle, so the view box is cut to the circle's own edge, stroke included.
  */
 function ReadyMark({ ready }: { ready: boolean }): ReactElement {
   const Glyph = ready ? CircleCheck : Circle;
   return (
     <Glyph
       className="configure-tug-ready"
-      size={22}
+      size={28}
+      viewBox="1.2 1.2 21.6 21.6"
+      strokeWidth={1.6}
       data-slot="configure-tug-ready"
       data-ready={ready}
       role="img"

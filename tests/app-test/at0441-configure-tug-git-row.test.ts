@@ -74,8 +74,12 @@ describe.skipIf(!SHOULD_RUN)("AT0441: the git section offers the tools it needs"
         const settled = await headerEnd(overlay, "git");
         note(`at0441 header end: ${JSON.stringify(settled)}`);
         expect(settled.ready, "a git that is ready wears the check").toBe(true);
-        const [badgeLeft, , badgeWidth] = settled.badge;
+        const [badgeLeft, badgeTop, badgeWidth, badgeHeight] = settled.badge;
         expect(settled.mark[0], "the mark is right of the badge").toBeGreaterThan(badgeLeft! + badgeWidth!);
+        expect([settled.mark[1], settled.mark[3]], "the mark is as tall as the badge, and level with it").toEqual([
+          badgeTop,
+          badgeHeight,
+        ]);
 
         // The shell and the overlay each ask for the real probe as they boot,
         // and tugcast tells every page each answer. Both have to be in before
