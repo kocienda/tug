@@ -42,6 +42,7 @@ import { mockup as configureTugPathMockup } from "./mockup-configure-tug-path";
 import { mockup as progressReportsMockup } from "./mockup-progress-reports";
 import { mockup as workKindsMockup } from "./mockup-work-kinds";
 import { mockup as arcRecapMockup } from "./mockup-arc-recap";
+import { mockup as openedMarkMockup } from "./mockup-opened-mark";
 
 /**
  * One mockup. The shape a mockup file exports as `mockup`.
@@ -111,6 +112,7 @@ export const MOCKUPS: readonly MockupDef[] = byTitle([
   progressReportsMockup,
   workKindsMockup,
   arcRecapMockup,
+  openedMarkMockup,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

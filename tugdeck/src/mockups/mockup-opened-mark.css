@@ -1,0 +1,329 @@
+/* ============================================================================
+   Opened Mark Mockup — an opened arc's page, and a question that can be run
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mk-om-body, .mk-om-heading, .mk-om-next-row (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-om-note, .mk-om-quiet, .mk-om-facts dt (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-om-card, .mk-om-card-head, .mk-om-quote, .mk-om-ruled, .mk-om-lean (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-om-answer (border-color) |
+ */
+
+.mk-om-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.mk-om-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-note {
+  margin: 0;
+  max-inline-size: 680px;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The card ------------------------------------------------------------ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-card {
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  overflow: hidden;
+}
+
+/* The width the sidebar gives its card. */
+.mk-om-card[data-place="sidebar"] {
+  inline-size: 344px;
+  max-inline-size: 100%;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-card-head {
+  padding: 2px 4px;
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* A session's name brings no room of its own, as the cycle's header does. */
+.mk-om-card-head > .mk-om-strong {
+  display: block;
+  padding: 8px 10px;
+}
+
+.mk-om-card-body {
+  padding: 12px;
+}
+
+/* ---- An opened mark ------------------------------------------------------ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-body {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-inline-size: 0;
+  padding: 10px 8px 12px;
+  font-size: var(--tug-font-size-md);
+  line-height: 1.55;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-om-body p {
+  margin: 0;
+}
+
+.mk-om-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mk-om-title {
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-quiet {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-om-link {
+  text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.mk-om-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---- The facts ----------------------------------------------------------- */
+
+.mk-om-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 20px;
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-facts > dt {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-om-facts > dd {
+  margin: 0;
+  min-inline-size: 0;
+  max-inline-size: 60ch;
+  overflow-wrap: anywhere;
+}
+
+/* ---- A section ----------------------------------------------------------- */
+
+.mk-om-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+/* The heading, and at its far end where the words are from. */
+.mk-om-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  max-inline-size: 66ch;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-heading {
+  margin: 0;
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-om-words {
+  max-inline-size: 66ch;
+}
+
+/* The user's own words, set apart from everything that is not theirs. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-quote {
+  margin: 0;
+  max-inline-size: 66ch;
+  box-sizing: border-box;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* ---- A list of entries --------------------------------------------------- */
+
+.mk-om-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-inline-size: 66ch;
+}
+
+.mk-om-list-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mk-om-list-group + .mk-om-list-group {
+  margin-block-start: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-next-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 38px;
+  text-align: start;
+  line-height: 1.35;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-om-next-row:hover .mk-om-next-title {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* ---- What folds ---------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-ruled {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-om-fold {
+  align-self: flex-start;
+}
+
+/* Its halves stand apart, and under the fold's own heading in rank. */
+.mk-om-conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-block-start: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-conversation .mk-om-heading {
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-om-steps {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+
+.mk-om-steps > li {
+  padding-block: 2px;
+}
+
+.mk-om-said {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 66ch;
+}
+
+/* ---- A question ---------------------------------------------------------- */
+
+/* A question and its answers keep to a line short enough to read, however
+   wide the card is. */
+.mk-om-question {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-inline-size: 560px;
+}
+
+.mk-om-asks {
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* An answer long enough to wrap stays at the start of its line. */
+.mk-om-option {
+  display: block;
+  text-align: start;
+  line-height: 1.4;
+}
+
+.mk-om-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.mk-om-row > .mk-om-end {
+  margin-inline-start: auto;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-lean {
+  padding: 10px 14px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-om-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--tug7-element-tone-border-normal-success-rest);
+}
+
+.mk-om-strong {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* In the sidebar the same parts stand closer, and a size down. */
+@container (max-width: 380px) {
+  .mk-om-question {
+    gap: 14px;
+    font-size: var(--tug-font-size-sm);
+  }
+
+  .mk-om-asks {
+    font-size: var(--tug-font-size-md);
+  }
+}
