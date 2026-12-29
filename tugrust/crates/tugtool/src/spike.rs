@@ -155,6 +155,29 @@ fn run(paths: &Paths, cmd: SpikeCommands, json: bool) -> (&'static str, Result<(
         } => change("spike drops", &id, &|s, _| {
             s.suggest_drops(option, &entries)
         }),
+        SpikeCommands::Take { address, session } => {
+            let command = "spike take";
+            let done = (|| {
+                let id = addressed(paths, &address)?;
+                let record = held(paths, &id)?;
+                let by = crate::session_identity::resolve_soft(session.as_deref())
+                    .ok_or_else(|| refused("no session: pass --session or set TUG_SESSION_ID"))?;
+                // A private session is named on no record.
+                if by.private == Some(true) {
+                    eprintln!("this session is private, so it is not marked as running this");
+                    print(paths, command, record, Some(false), json);
+                    return Ok(());
+                }
+                let (record, changed) =
+                    change_spike(paths, &id, |s, at| s.take(&by.session_id, at))?;
+                print(paths, command, record, Some(changed), json);
+                Ok(())
+            })();
+            (command, done)
+        }
+        SpikeCommands::Lean { id, option, why } => {
+            change("spike lean", &id, &|s, at| s.lean_to(option, &why, at))
+        }
         SpikeCommands::Choose { id, option } => {
             change("spike choose", &id, &|s, at| s.choose(option, at))
         }
@@ -176,6 +199,31 @@ fn repo() -> Result<std::path::PathBuf, AppError> {
 
 fn refused(why: &str) -> AppError {
     AppError::from(ArcError::Refused(why.to_string()))
+}
+
+/// The id of the spike `address` names: that id, or an entry of a cycle as
+/// `<cycle>/<n>`.
+fn addressed(paths: &Paths, address: &str) -> Result<String, AppError> {
+    let Some((cycle, n)) = address.trim().rsplit_once('/') else {
+        return Ok(address.trim().to_string());
+    };
+    let n: u32 = n.trim().parse().map_err(|_| {
+        refused(&format!(
+            "`{address}` is not an entry's address: write `<cycle>/<n>`"
+        ))
+    })?;
+    let record = work_entry::one("cycle", cycle, tugarc_core::cycle::find_cycle(paths, cycle))?;
+    let entry = record
+        .entries
+        .iter()
+        .find(|e| e.n == n)
+        .ok_or_else(|| refused(&format!("cycle {cycle} has no entry {n}")))?;
+    match &entry.work {
+        Some(EntryWork::Spike { id }) => Ok(id.clone()),
+        _ => Err(refused(&format!(
+            "entry {n} of cycle {cycle} is not a spike"
+        ))),
+    }
 }
 
 /// Spike `id`, from whichever checkout holds it.
@@ -278,6 +326,14 @@ fn render(s: &SpikeRecord, on: Option<&On>) -> String {
             out.push_str(&format!("  would drop {}", drops.join(",")));
         }
         out.push('\n');
+    }
+    if s.open() {
+        if let Some(taken) = &s.taken {
+            out.push_str(&format!("  taken up by session {}\n", taken.session));
+        }
+        if let Some(lean) = &s.lean {
+            out.push_str(&format!("  leans to {}: {}\n", lean.option, lean.why));
+        }
     }
     if let Some(on) = on {
         for n in &on.suggested {

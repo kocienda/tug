@@ -78,7 +78,7 @@ describe.skipIf(!SHOULD_RUN)("at1014 — setup in a folder nothing explains", ()
         overlay,
         {
           state: "needs",
-          outcome: `Every new session opens in ${repo}. Tug never asks which project.`,
+          outcome: `Every new session opens in ${repo}.`,
           canUse: true,
           canStart: false,
         },

@@ -1,13 +1,16 @@
 /**
- * arc-recap — what brings an arc back to mind when it is opened: five short
+ * arc-recap — what brings an arc back to mind when it is opened: a few short
  * blocks, each quoting a record word for word and naming where it is from.
  *
  *   1. **Waiting on you**: the question the arc is stopped on.
- *   2. **You wanted**: the user's own words, then the brief's Purpose.
- *   3. **How it ended**, or **Last said** while it has not landed: the opening
+ *   2. **You wanted**: the user's own words.
+ *   3. **What the brief set out**: the brief's Purpose.
+ *   4. **How it ended**, or **Last said** while it has not landed: the opening
  *      of the model's last message on the arc.
- *   4. **To look at**: the pictures from the work.
- *   5. **Next**: what waits on this arc, or what is ready after it.
+ *   5. **To look at**: the pictures from the work.
+ *   6. **Next**: what can be taken up after it, arcs apart from questions.
+ *      Absent while the arc blocks something, since that list stands above the
+ *      recap and is what comes next (`cycle-relations`).
  *
  * Promised work has one block of its own instead: the Purpose of the brief
  * that promised it, since nobody has talked about it yet.
@@ -22,8 +25,9 @@
  * @module components/arcs/arc-recap
  */
 
-import { fileOf, linkTo, type CycleBriefFile, type CycleEntryLink } from "@/components/arcs/cycles-card-rows";
+import { fileOf, type CycleBriefFile } from "@/components/arcs/cycles-card-rows";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleHoldsWords } from "@/components/tugways/cycle-surface/cycle-relations";
 import type {
   ConversationPart,
   ConversationPicture,
@@ -61,19 +65,22 @@ export interface RecapPicture {
   from: RecapTurn;
 }
 
+/** Entries that can be taken up, under what they are. */
+export interface RecapNext {
+  heading: string;
+  /** `said` is how much a question holds back: "Blocks 2". */
+  entries: readonly { n: number; key: string; title: string; said?: string }[];
+}
+
 export type RecapBlock =
   | { kind: "waiting"; question: string; from?: RecapTurn }
-  | {
-      kind: "wanted";
-      /** `from` is absent when the words outlived the session they were said in. */
-      said?: { quote: RecapQuote; from?: RecapTurn };
-      purpose?: RecapPurpose;
-    }
+  /** `from` is absent when the words outlived the session they were said in. */
+  | { kind: "wanted"; quote: RecapQuote; from?: RecapTurn }
+  | { kind: "purpose"; purpose: RecapPurpose }
   /** `ended` once the arc has landed; otherwise it is only the last thing said. */
   | { kind: "last"; ended: boolean; quote: RecapQuote; from: RecapTurn }
   | { kind: "pictures"; pictures: readonly RecapPicture[] }
-  /** `waiting`: these wait on this arc. Otherwise they are ready to start. */
-  | { kind: "next"; waiting: boolean; entries: readonly CycleEntryLink[] }
+  | { kind: "next"; groups: readonly RecapNext[] }
   /** Why a stub was promised: the promising brief's Purpose. */
   | { kind: "promised"; purpose: RecapPurpose };
 
@@ -101,7 +108,8 @@ export function arcRecap({ read, entry, conversation, brief }: RecapSources): Re
   }
   return [
     waitingBlock(entry, conversation),
-    wantedBlock(entry, conversation, brief),
+    wantedBlock(conversation),
+    purposeBlock(entry, brief),
     lastBlock(entry, conversation),
     picturesBlock(conversation),
     nextBlock(read, entry),
@@ -129,19 +137,14 @@ function waitingBlock(entry: CycleReadEntry, conversation: WorkConversation | un
   return { kind: "waiting", question, ...(from !== undefined ? { from } : {}) };
 }
 
-function wantedBlock(
-  entry: CycleReadEntry,
-  conversation: WorkConversation | undefined,
-  brief: string | undefined,
-): RecapBlock | null {
+function wantedBlock(conversation: WorkConversation | undefined): RecapBlock | null {
   const said = firstSaid(conversation?.came_about ?? []);
+  return said !== null ? { kind: "wanted", ...said } : null;
+}
+
+function purposeBlock(entry: CycleReadEntry, brief: string | undefined): RecapBlock | null {
   const purpose = purposeOf(brief, entry);
-  if (said === null && purpose === null) return null;
-  return {
-    kind: "wanted",
-    ...(said !== null ? { said } : {}),
-    ...(purpose !== null ? { purpose } : {}),
-  };
+  return purpose !== null ? { kind: "purpose", purpose } : null;
 }
 
 function lastBlock(entry: CycleReadEntry, conversation: WorkConversation | undefined): RecapBlock | null {
@@ -164,13 +167,26 @@ function picturesBlock(conversation: WorkConversation | undefined): RecapBlock |
 }
 
 function nextBlock(read: Pick<CycleRead, "entries">, entry: CycleReadEntry): RecapBlock | null {
-  const waiting = read.entries.filter((other) => other.openWaits.includes(entry.n));
-  if (waiting.length > 0) return { kind: "next", waiting: true, entries: waiting.map(linkTo) };
+  if (read.entries.some((other) => other.openWaits.includes(entry.n))) return null;
   const ready = read.entries.filter((other) => other.state === "ready" && other.n !== entry.n);
   // What this arc was holding back is what comes after it; failing that, whatever can start.
   const freed = ready.filter((other) => other.waits.includes(entry.n));
   const after = freed.length > 0 ? freed : ready;
-  return after.length > 0 ? { kind: "next", waiting: false, entries: after.map(linkTo) } : null;
+  const group = (heading: string, kind: CycleReadEntry["kind"]): RecapNext[] => {
+    const entries = after
+      .filter((other) => other.kind === kind)
+      .map((other) => {
+        const said = kind === "spike" ? cycleHoldsWords(read, other) : undefined;
+        return { n: other.n, key: other.key, title: other.title, ...(said !== undefined ? { said } : {}) };
+      });
+    return entries.length > 0 ? [{ heading, entries }] : [];
+  };
+  const groups = [
+    ...group("Ready to start", undefined),
+    ...group("Questions waiting for an answer", "spike"),
+    ...group("Open checklists", "checklist"),
+  ];
+  return groups.length > 0 ? { kind: "next", groups } : null;
 }
 
 // ── What they quote ──────────────────────────────────────────────────────────

@@ -13,6 +13,10 @@
  * A message taller than most of the card is folded to its opening. Nothing
  * here scrolls by itself: the card is the one scroller.
  *
+ * The whole of it is under one fold, shown until someone folds it away and
+ * kept as they left it for that mark alone (`cycle-conversation-store`). A
+ * link into it (`useConversationFold`) shows it for now and keeps nothing.
+ *
  * A part that could not be read says why in a line, and any words the sketch
  * kept of it stand there.
  *
@@ -37,8 +41,9 @@
 import "@/components/tugways/cards/session-transcript-type.css";
 import "./work-conversation-view.css";
 
-import React, { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { MarkFold } from "@/components/arcs/mark-section";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { AtomMarkdownBody } from "@/components/tugways/cards/atom-markdown-body";
@@ -58,6 +63,7 @@ import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import { useMeasure } from "@/components/tugways/use-measure";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { acquireWorkspace, getWorkspace, subscribeWorkspaces } from "@/lib/default-workspace-store";
+import { keepConversationFolded, useConversationFolded } from "@/lib/cycle-conversation-store";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { formatModelLabel } from "@/lib/model-label";
 import { requestPreview, type PreviewItem } from "@/lib/preview-request";
@@ -71,6 +77,7 @@ import {
   conversationPictures,
   conversationPictureUrl,
   conversationRows,
+  conversationWords,
   gapWords,
   leftOutUrl,
   leftOutWords,
@@ -103,15 +110,57 @@ interface Shown {
 
 const ShownContext = createContext<Shown | null>(null);
 
+interface ConversationFold {
+  open: boolean;
+  /** Fold it away or show it, and keep it so. */
+  keep: (open: boolean) => void;
+  /** Do `then` with the conversation drawn, showing it for now when it is folded away. */
+  show: (then: () => void) => void;
+}
+
+const FoldContext = createContext<ConversationFold>({ open: true, keep: () => {}, show: (then) => then() });
+
+/** The fold the conversation of the opened mark stands under. */
+export const useConversationFold = (): ConversationFold => useContext(FoldContext);
+
+/** The fold of one mark's conversation: what is kept for it, and what a link into it asked for since. */
+function useFold(cycle: string, mark: string): ConversationFold {
+  const folded = useConversationFolded(cycle, mark);
+  const [sought, setSought] = useState<{ reveal: () => void } | null>(null);
+  const open = !folded || sought !== null;
+  useLayoutEffect(() => {
+    if (sought === null) return;
+    // The map takes the new height at the end of one frame, so there is room to scroll in the next.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(sought.reveal);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sought]);
+  const keep = useCallback(
+    (shown: boolean): void => {
+      setSought(null);
+      keepConversationFolded(cycle, mark, !shown);
+    },
+    [cycle, mark],
+  );
+  const show = useCallback((then: () => void): void => (open ? then() : setSought({ reveal: then })), [open]);
+  return useMemo(() => ({ open, keep, show }), [open, keep, show]);
+}
+
 /**
  * Around everything that shows a piece of one conversation, the recap
  * included.
  */
 export function WorkConversationScope({
+  cycle,
+  mark,
   subject,
   conversation,
   children,
 }: {
+  /** The cycle and the opened mark, whose fold this conversation has. */
+  cycle: string;
+  mark: string;
   subject: ConversationSubject;
   conversation: WorkConversation | undefined;
   children: React.ReactNode;
@@ -120,7 +169,12 @@ export function WorkConversationScope({
     (): Shown => ({ subject, pictures: conversation !== undefined ? conversationPictures(conversation) : [] }),
     [subject, conversation],
   );
-  return <ShownContext.Provider value={shown}>{children}</ShownContext.Provider>;
+  const fold = useFold(cycle, mark);
+  return (
+    <ShownContext.Provider value={shown}>
+      <FoldContext.Provider value={fold}>{children}</FoldContext.Provider>
+    </ShownContext.Provider>
+  );
 }
 
 /** Finds the paths, commits, sessions and arcs named in the prose beneath it, against the project it was said in. */
@@ -271,7 +325,7 @@ export const turnName = (who: ConversationEntry["who"], turn: number): string =>
 /** What finds a turn's rows in the conversation: the segment that holds it, and its number there. */
 export const turnKey = (session: string, turn: number): string => `${session}:${turn}`;
 
-/** Both halves, or the one line that says why there are none yet. */
+/** Both halves under their fold, or the one line that says why there are none yet. */
 export function WorkConversationView({
   read,
   retry,
@@ -281,7 +335,7 @@ export function WorkConversationView({
 }): React.ReactElement | null {
   if (read.status === "reading") return <WorkConversationReading />;
   if (read.status === "failed") return <Failed what="The conversation" retry={retry} />;
-  return <Halves conversation={read.value} />;
+  return <Folded conversation={read.value} />;
 }
 
 export function WorkConversationReading({ what = "conversation" }: { what?: "conversation" | "brief" }): React.ReactElement {
@@ -305,6 +359,18 @@ function Failed({ what, retry }: { what: string; retry: () => void }): React.Rea
   );
 }
 
+function Folded({ conversation }: { conversation: WorkConversation }): React.ReactElement | null {
+  const { open, keep } = useConversationFold();
+  if (conversation.came_about.length + conversation.work.length === 0) return null;
+  return (
+    <MarkFold title={conversationWords(conversation)} slot="work-conversation" open={open} onOpenChange={keep}>
+      <div className="work-conversation-halves">
+        <Halves conversation={conversation} />
+      </div>
+    </MarkFold>
+  );
+}
+
 /** Kept from drawing again while the conversation is the same one: the card draws on every frame of the cycle. */
 const Halves = React.memo(function Halves({ conversation }: { conversation: WorkConversation }) {
   return (
@@ -317,32 +383,43 @@ const Halves = React.memo(function Halves({ conversation }: { conversation: Work
 
 function Half({ title, parts }: { title: string; parts: readonly ConversationPart[] }): React.ReactElement | null {
   if (parts.length === 0) return null;
+  // One line of work is named at the heading's far end; several name themselves.
+  const [only] = parts.length === 1 ? parts : [];
   return (
     <section className="work-conversation-half session-transcript-type" data-slot="work-conversation-half" aria-label={title}>
-      <div className="work-conversation-title">{title}</div>
+      <div className="work-conversation-head">
+        <h4 className="work-conversation-title">{title}</h4>
+        {only !== undefined ? <PartSession part={only} /> : null}
+      </div>
       {parts.map((part, i) => (
         // Two parts may be of one session, and one may name none; their order never changes.
-        <Part key={i} part={part} />
+        <Part key={i} part={part} named={only !== undefined} />
       ))}
     </section>
   );
 }
 
-function Part({ part }: { part: ConversationPart }): React.ReactElement {
+/** The session a part is of. */
+function PartSession({ part: { session, turns } }: { part: ConversationPart }): React.ReactElement | null {
+  if (session === undefined) return null;
+  return (
+    <div className="work-conversation-session" data-slot="work-conversation-session">
+      <SessionCitation
+        citedId={session.session_id}
+        recordedTag={session.callsign ?? null}
+        arc={false}
+        {...(turns[0]?.opened_at !== undefined ? { openAt: turns[0].opened_at } : {})}
+      />
+    </div>
+  );
+}
+
+function Part({ part, named }: { part: ConversationPart; named: boolean }): React.ReactElement {
   const { session, turns, kept } = part;
   const unreadable = unreadableWords(part);
   const body = (
     <>
-      {session !== undefined ? (
-        <div className="work-conversation-session" data-slot="work-conversation-session">
-          <SessionCitation
-            citedId={session.session_id}
-            recordedTag={session.callsign ?? null}
-            arc={false}
-            {...(turns[0]?.opened_at !== undefined ? { openAt: turns[0].opened_at } : {})}
-          />
-        </div>
-      ) : null}
+      {named ? null : <PartSession part={part} />}
       {unreadable !== null ? (
         <p className="work-conversation-line" data-slot="work-conversation-unreadable">
           {unreadable}

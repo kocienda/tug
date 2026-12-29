@@ -2,15 +2,18 @@
  * AT1035: how an arc came about, under the opened arc on the full-size Cycles
  * & Arcs card.
  *
- *   1. The recap quotes what the user asked for, the brief's Purpose, the last
- *      thing said on the arc, its picture, and what waits on it.
+ *   1. What the arc is blocking stands over the recap, which quotes what the
+ *      user asked for, the brief's Purpose, the last thing said on the arc
+ *      and its picture.
  *   2. Under it stands an excerpt of the conversation that launched the arc
  *      and the one that worked it. A shown turn is the user's words and the
  *      answer, whole, in the type a Session card shows them in; a stage's
  *      prompt is its act alone, and an offered command can be copied and not
  *      run. What was left out inside a turn is a count, and a press shows it.
- *   3. A quotation's source scrolls the card to the words in their place, and
- *      the card is the only scroller. The text selects.
+ *   3. The conversation folds away, and stays so for that mark when it is
+ *      closed and opened again, and for no other. A quotation's source shows
+ *      it for now and scrolls the card to the words in their place, and the
+ *      card is the only scroller. The text selects.
  *   4. A picture is read when it is shown, and a press opens it at full size.
  *   5. The opening is taller than the card, and Discard still asks in view.
  *   6. A turn that ends while the arc is open is added to the conversation and
@@ -25,6 +28,9 @@
  * @covers tugdeck/src/components/arcs/arc-recap-view.css
  * @covers tugdeck/src/components/arcs/work-conversation-view.tsx
  * @covers tugdeck/src/components/arcs/work-conversation-view.css
+ * @covers tugdeck/src/components/arcs/mark-section.tsx
+ * @covers tugdeck/src/components/arcs/mark-section.css
+ * @covers tugdeck/src/lib/cycle-conversation-store.ts
  * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
  * @covers tugdeck/src/lib/work-conversation.ts
  * @covers tugdeck/src/lib/work-conversation-store.ts
@@ -172,7 +178,8 @@ const READ = `(() => {
     links: all('[data-slot="work-conversation-turn-link"]').map(text),
     play: all('.tugx-md-run-play').map((el) => getComputedStyle(el).display),
     pictures: all('[data-slot="work-conversation-picture"]').length,
-    order: ["arc-recap", "cycles-card-mark-steps", "work-conversation-half"].map((s) => d.querySelector('[data-slot="' + s + '"]').getBoundingClientRect().top),
+    blocking: all('[data-slot="cycle-relations"] [data-slot="cycle-entry-group"]').map((el) => [el.querySelector(".cycle-entry-group-heading"), ...el.querySelectorAll(".cycle-entry-list-title")].map(text)),
+    order: ["cycle-relations", "arc-recap", "cycles-card-mark-steps", "work-conversation-half"].map((s) => d.querySelector('[data-slot="' + s + '"]').getBoundingClientRect().top),
     scrollers: all("*").filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).map((el) => el.className),
     wide: d.scrollWidth - d.clientWidth,
   };
@@ -185,6 +192,7 @@ interface Read {
   links: string[];
   play: string[];
   pictures: number;
+  blocking: string[][];
   order: number[];
   scrollers: string[];
   wide: number;
@@ -265,14 +273,15 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         note("at1035 read", JSON.stringify(read));
 
         expect(read.blocks.wanted).toContain(ASKED);
-        expect(read.blocks.wanted).toContain(PURPOSE);
+        expect(read.blocks.purpose).toContain(PURPOSE);
         expect(read.blocks.last).toContain(LAST);
         expect(read.blocks.last).toContain("Last said");
         expect(read.blocks.last, "a quotation cut short says so").toContain("Excerpt");
         expect(read.blocks.pictures).toContain("To look at · 1");
-        expect(read.blocks.next).toContain("2 · The next thing");
+        expect(read.blocking).toEqual([["Blocking:", "The next thing"]]);
+        expect(read.blocks.next, "which is what comes next, and is said once").toBeUndefined();
         expect(read.blocks.waiting).toBeUndefined();
-        expect(read.order, "the recap, the steps, then the conversation").toEqual([...read.order].sort((a, b) => a - b));
+        expect(read.order, "what it blocks, the recap, the steps, then the conversation").toEqual([...read.order].sort((a, b) => a - b));
 
         const [came, work] = read.halves;
         expect(came!.title).toBe("How it came about");
@@ -355,7 +364,29 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         await card.evalJS<boolean>(`(() => { document.querySelector('${thumb}').scrollIntoView({ block: "center" }); return true; })()`);
         await card.waitForCondition<boolean>(`document.querySelector('${thumb} img').naturalWidth === 1`, { timeoutMs: 5000 });
 
-        // The last words' source goes to them.
+        // Folded away, the conversation stays so for this mark alone.
+        const FOLD = `${DETAIL} [data-slot="work-conversation"] .mark-fold-press`;
+        const halves = (count: number): Promise<boolean> =>
+          card.waitForCondition<boolean>(
+            `document.querySelector('${FOLD}') !== null && document.querySelectorAll('${DETAIL} [data-slot="work-conversation-half"]').length === ${count}`,
+            { timeoutMs: 10_000 },
+          );
+        const press = async (selector: string): Promise<void> => {
+          await card.evalJS<boolean>(`(() => { document.querySelector('${selector}').scrollIntoView({ block: "center" }); return true; })()`);
+          await settle();
+          await card.nativeClickAtElement(selector);
+        };
+        await press(FOLD);
+        await halves(0);
+        await settle();
+        await keep("at1035-conversation-folded");
+        await press(seal);
+        await halves(1);
+        await press(first);
+        await halves(0);
+        await settle();
+
+        // The last words' source goes to them, and shows them for now.
         await card.nativeClickAtElement(`${DETAIL} [data-block="last"] [data-slot="arc-recap-in-place"]`);
         await settle();
         const shown = await card.evalJS<{ top: number; bottom: number; port: [number, number]; selected: string }>(`(() => {

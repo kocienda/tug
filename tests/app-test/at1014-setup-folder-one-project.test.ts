@@ -36,7 +36,7 @@ describe.skipIf(!SHOULD_RUN)("at1014 — setup in one project", () => {
           state: "done",
           description: repo,
           found: "One project. Every session opens in it.",
-          outcome: `Every new session opens in ${repo}. Tug never asks which project.`,
+          outcome: `Every new session opens in ${repo}.`,
           canUse: false,
           canStart: true,
         },

@@ -116,7 +116,7 @@ describe.skipIf(!SHOULD_RUN)("AT0441: the git section offers the tools it needs"
                 state: "needs",
                 facts: {
                   "git-version": {
-                    detail: "2.19.1 at /opt/homebrew/bin/git · Tug needs 2.23 or later",
+                    detail: "2.19.1 at /opt/homebrew/bin/git · Needs 2.23 or later",
                     buttons: ["Recheck"],
                   },
                 },

@@ -4,12 +4,14 @@
  *
  * An entry says everything the product knows about it, in one column: its
  * whole title, how it stands, its verbs, its named rows
- * (`cycles-card-rows`), its steps folded to a count, and the keeper's account
+ * (`cycles-card-rows`), what blocks it and what it blocks
+ * (`cycle-relations`), its steps folded to a count, and the keeper's account
  * of it. The verbs and the steps are the ones every cycle surface draws, so
  * they do and look what they do and look elsewhere.
  *
  * A spike or a checklist holds the body every surface opens it to
- * (`SpikeBody`, `ChecklistBody`) under its verbs, and its rows after it.
+ * (`SpikeBody`, `ChecklistBody`), and its rows after it. A spike's body heads
+ * the mark, since its question says more than its title, and draws Drop.
  *
  * A sketch holds its full text, with a button that copies it, under its own
  * named rows; then what the sidebar's reading of it holds, from the same parts
@@ -62,20 +64,22 @@ import {
   type CycleSketchRow,
 } from "@/components/arcs/cycles-card-rows";
 import { KeepReading } from "@/components/arcs/keep-reading";
+import { MarkFold, MarkSection } from "@/components/arcs/mark-section";
 import { WorkConversationReading, WorkConversationScope, WorkConversationView } from "@/components/arcs/work-conversation-view";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
-import { CYCLE_WORK_GONE, CycleArcVerbs, spikePlaceOf } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CYCLE_WORK_GONE, CycleArcVerbs } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips } from "@/components/tugways/cycle-surface/cycle-parts";
-import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
+import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips, type CycleHostParts } from "@/components/tugways/cycle-surface/cycle-parts";
+import { cycleDropName, cycleMayDrop, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleRelationsAfter, cycleRelationsBefore } from "@/components/tugways/cycle-surface/cycle-relations";
 import { CYCLE_SKETCH_DROPPED, CycleSketchDrop, CycleSketchVersions, CycleSketchWant } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
 import { useCycleEntrySteps } from "@/components/tugways/cycle-surface/use-cycle-entry-steps";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
-import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugSeal } from "@/components/tugways/tug-seal";
@@ -113,13 +117,19 @@ export function CycleOpenedMark(props: CycleMarkBodyProps): React.ReactElement {
     },
     [responderRef],
   );
+  // A row that names another entry opens it, wherever in the mark it stands.
+  const host = useContext(CycleHostPartsContext);
+  const { onMark } = props;
+  const parts = useMemo((): CycleHostParts => ({ ...host, onMark }), [host, onMark]);
   return (
     <ResponderScope>
       <div ref={setDocument} className="cycles-card-opened" data-slot="cycles-card-opened">
         {/* This is the document, so the markdown in it leaves Select All, Copy and the menu to it. */}
         <ReadOnlyTextHostContext.Provider value={true}>
-          <CycleMarkHead read={props.read} mark={props.mark} />
-          <CycleMarkBody {...props} />
+          <CycleHostPartsContext.Provider value={parts}>
+            <CycleMarkHead read={props.read} mark={props.mark} />
+            <CycleMarkBody {...props} />
+          </CycleHostPartsContext.Provider>
         </ReadOnlyTextHostContext.Provider>
       </div>
       {menu}
@@ -127,10 +137,11 @@ export function CycleOpenedMark(props: CycleMarkBodyProps): React.ReactElement {
   );
 }
 
-/** What heads the opened mark: the entry's title, or what the sketch wants. */
-function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string }): React.ReactElement {
+/** What heads the opened mark: the entry's title, or what the sketch wants. A spike is headed by its own body. */
+function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string }): React.ReactElement | null {
   const entry = read.entries.find((e) => e.key === mark);
   const sketch = read.sketches.find((s) => s.key === mark);
+  if (entry?.spike !== undefined) return null;
   const title = entry?.title ?? (sketch !== undefined && sketch.want !== "" ? sketch.want : `Sketch ${sketch?.letter ?? ""}`);
   return (
     <span className="cycles-card-mark-title" data-slot="cycles-card-mark-title">
@@ -189,21 +200,23 @@ function SketchBody({
         </div>
       ) : null}
       <MarkRows rows={cycleSketchRows(read, sketch)} read={read} onMark={onMark} />
-      <div className="cycles-card-mark-part" data-slot="cycles-card-mark-text">
-        <div className="cycles-card-mark-section cycles-card-mark-section-row">
-          Sketch
-          {sketch.text !== "" ? (
+      <MarkSection
+        title="Sketch"
+        from={
+          sketch.text !== "" ? (
             <BlockCopyButton data-slot="cycles-card-mark-copy" aria-label="Copy Sketch" getText={() => sketch.text} />
-          ) : null}
-        </div>
+          ) : undefined
+        }
+        data-slot="cycles-card-mark-text"
+      >
         {recordBody(sketch.text)}
-      </div>
+      </MarkSection>
       <CycleSketchWant sketch={sketch} read={read} />
       <CycleSketchVersions sketch={sketch} />
       <CycleKeeperBlocks read={read} on={sketch.key} />
       <CycleSketchDrop sketch={sketch} read={read} />
       {subject !== undefined && talk !== undefined ? (
-        <WorkConversationScope subject={subject} conversation={talk.status === "read" ? talk.value : undefined}>
+        <WorkConversationScope cycle={read.id} mark={sketch.key} subject={subject} conversation={talk.status === "read" ? talk.value : undefined}>
           <WorkConversationView read={talk} retry={retry} />
         </WorkConversationScope>
       ) : null}
@@ -243,8 +256,9 @@ function EntryBody({
   const refusal = useCycleDropRefusal(read.id, cycleDropName(entry));
   const none = cycleEntryNoSteps(entry, steps.length, record);
   // A closed cycle's record has no Drop, and nothing on it acts.
-  const acts = useContext(CycleHostPartsContext).onDrop !== undefined;
-  const { n, kind, stub } = entry;
+  const { onDrop } = useContext(CycleHostPartsContext);
+  const acts = onDrop !== undefined;
+  const { n, kind, stub, spike } = entry;
   const subject = useMemo(() => entrySubject(read.id, { n, kind, stub }), [read.id, n, kind, stub]);
   const { read: talk, retry } = useWorkConversation(subject, entry.state === "running");
   const brief = useHeldRead(briefTexts, recapBrief(entry));
@@ -258,36 +272,47 @@ function EntryBody({
   );
   useSettled(awaiting || reading, onSettled);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const standing = cycleEntryStanding(entry);
   const body = (
     <div ref={bodyRef} className="cycles-card-mark" data-slot="cycles-card-mark" data-state={entry.state}>
-      <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
-        {cycleEntryStanding(entry)}
-        {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
-      </div>
-      <CycleArcVerbs entry={entry} read={read} />
+      {spike !== undefined ? (
+        <SpikeBody
+          spike={spike}
+          projectDir={read.projectDir}
+          place={{ read, entry }}
+          lead={entry.title !== spike.question ? `${entry.title} · ${standing}` : standing}
+          acts={acts}
+          {...(onDrop !== undefined && cycleMayDrop(entry) ? { onDrop: () => onDrop(cycleDropName(entry)) } : {})}
+        />
+      ) : (
+        <>
+          <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
+            {standing}
+            {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
+          </div>
+          <CycleArcVerbs entry={entry} read={read} />
+        </>
+      )}
       {refusal !== null ? (
         <div className="cycles-card-mark-refused" data-slot="cycles-card-mark-refused" role="status">
           {refusal}
         </div>
       ) : null}
-      {entry.spike !== undefined ? (
-        <SpikeBody
-          spike={entry.spike}
-          projectDir={read.projectDir}
-          place={spikePlaceOf(entry, read)}
-          titled={entry.title}
-          acts={acts}
-        />
-      ) : entry.checklist !== undefined ? (
+      {entry.checklist !== undefined ? (
         <ChecklistBody list={entry.checklist} projectDir={read.projectDir} titled={entry.title} acts={acts} />
-      ) : entry.kind !== undefined ? (
+      ) : entry.kind !== undefined && spike === undefined ? (
         <div className="cycles-card-mark-standing">{CYCLE_WORK_GONE}</div>
       ) : null}
       <MarkRows rows={cycleEntryRows(read, entry)} read={read} onMark={onMark} />
+      {/* What a question blocks is its body's to say, under the control that sets it. */}
+      <CycleRelations
+        read={read}
+        relations={[...cycleRelationsBefore(read, entry), ...(spike === undefined ? cycleRelationsAfter(read, entry) : [])]}
+      />
       {reading ? (
         <WorkConversationReading what={subject !== undefined ? "conversation" : "brief"} />
       ) : (
-        <ArcRecapView blocks={recap} projectDir={entry.arcProject ?? read.projectDir} onMark={onMark} />
+        <ArcRecapView blocks={recap} projectDir={entry.arcProject ?? read.projectDir} read={read} />
       )}
       {steps.length > 0 ? (
         <FoldedSteps steps={steps} live={entry.state === "running"} />
@@ -299,7 +324,7 @@ function EntryBody({
     </div>
   );
   return subject !== undefined ? (
-    <WorkConversationScope subject={subject} conversation={conversation}>
+    <WorkConversationScope cycle={read.id} mark={entry.key} subject={subject} conversation={conversation}>
       <KeepReading of={conversation} within={bodyRef}>
         {body}
       </KeepReading>
@@ -313,18 +338,13 @@ function EntryBody({
 function FoldedSteps({ steps, live }: { steps: readonly ArcStep[]; live: boolean }): React.ReactElement {
   const [open, setOpen] = useState(false);
   return (
-    <div className="cycles-card-mark-part" data-slot="cycles-card-mark-steps">
-      <TugFoldHeader className="cycles-card-mark-fold" open={open} chevron="leading" chevronSize="xs" onOpenChange={setOpen}>
-        <span className="cycles-card-mark-section">{cycleStepsWords(steps)}</span>
-      </TugFoldHeader>
-      {open ? (
-        <TugPopupListFrame variant="item" layout="flush">
-          <TugPopupListScroller>
-            <ArcStepItems steps={steps} live={live} />
-          </TugPopupListScroller>
-        </TugPopupListFrame>
-      ) : null}
-    </div>
+    <MarkFold title={cycleStepsWords(steps)} slot="cycles-card-mark-steps" open={open} onOpenChange={setOpen}>
+      <TugPopupListFrame variant="item" layout="flush">
+        <TugPopupListScroller>
+          <ArcStepItems steps={steps} live={live} />
+        </TugPopupListScroller>
+      </TugPopupListFrame>
+    </MarkFold>
   );
 }
 
@@ -422,8 +442,6 @@ function RowContent({
           ))}
         </span>
       );
-    case "Waits on":
-    case "Needed by":
     case "Entries":
       if (row.entries.length === 0) return <span className="cycles-card-mark-words cycles-card-mark-quiet">None yet</span>;
       return (

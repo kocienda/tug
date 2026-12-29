@@ -10,7 +10,7 @@
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .work-conversation-half, .work-conversation-press:hover (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .work-conversation-title, -quiet, -line, -address, -press (color) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .work-conversation-half, .work-conversation-picture (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .work-conversation-picture (border-color) |
  */
 
 /* work-conversation-view.css — the conversation under an opened mark, on the
@@ -18,6 +18,15 @@
 
    Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
    row, the markdown and the atoms keep their own tokens. */
+
+/* Its halves stand apart, and under the fold's own heading in rank. */
+.work-conversation-halves {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-inline-size: 0;
+  padding-block-start: 8px;
+}
 
 /* Its rows, their type and the space between them are `.session-transcript-type`'s,
    which the half wears beside this class. */
@@ -27,15 +36,21 @@
   flex-direction: column;
   gap: var(--tug-space-md);
   min-inline-size: 0;
-  margin-block-start: var(--tug-space-xs);
-  padding-block-start: var(--tug-space-md);
-  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
   color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.work-conversation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .work-conversation-title {
-  font-size: var(--tug-font-size-xs);
+  margin: 0;
+  font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }

@@ -57,7 +57,7 @@ describe.skipIf(!SHOULD_RUN)("AT0930: the shell-key note's (i) explains it, abov
         await overlay.waitForCondition<boolean>(present(INFO), { timeoutMs: 5000 });
         const info = await overlay.evalJS<string>(text(INFO));
         note(`at0930 info: ${info}`);
-        expect(info).toContain("Tug leaves it out of your sessions");
+        expect(info).toContain("Your sessions leave it out");
         expect(info).toContain("claude in a terminal still uses it");
         expect(await overlay.evalJS<boolean>(onTop(INFO)), "the popover draws above the panel").toBe(true);
 

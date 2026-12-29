@@ -97,11 +97,8 @@ describe("arcRecap", () => {
   it("recaps a landed arc in order, each block with its source", () => {
     const next = entry(2, "ready", { waits: [1] });
     expect(recap(entry(1, "joined"), { conversation: whole({ came_about: CAME_ABOUT, work: WORK }), brief: BRIEF }, [next])).toEqual([
-      {
-        kind: "wanted",
-        said: { quote: { text: "Show me who is connected.", cut: false }, from: from("talk", 2) },
-        purpose: { text: "The list shows who is\nconnected.", brief: { path: "/work/briefs/e1.md" } },
-      },
+      { kind: "wanted", quote: { text: "Show me who is connected.", cut: false }, from: from("talk", 2) },
+      { kind: "purpose", purpose: { text: "The list shows who is\nconnected.", brief: { path: "/work/briefs/e1.md" } } },
       { kind: "last", ended: true, quote: { text: "The list works.", cut: false }, from: from("work", 5) },
       {
         kind: "pictures",
@@ -110,18 +107,36 @@ describe("arcRecap", () => {
           { picture: picture("p2"), from: from("work", 5) },
         ],
       },
-      { kind: "next", waiting: false, entries: [{ key: "e2", text: "2 · Entry 2" }] },
+      { kind: "next", groups: [{ heading: "Ready to start", entries: [{ n: 2, key: "e2", title: "Entry 2" }] }] },
     ] as RecapBlock[]);
   });
 
-  it("says a running arc's last words are only the last, and what waits on it", () => {
+  it("says a running arc's last words are only the last, and leaves what it blocks to that list", () => {
     const blocks = recap(running({ stage: "implement" }), { conversation: whole({ came_about: [], work: WORK }) }, [
       entry(2, "waiting", { waits: [1], openWaits: [1] }),
       entry(3, "ready"),
     ]);
     expect(block(blocks, "waiting")).toBeUndefined();
     expect(block(blocks, "last")?.ended).toBe(false);
-    expect(block(blocks, "next")).toEqual({ kind: "next", waiting: true, entries: [{ key: "e2", text: "2 · Entry 2" }] });
+    expect(block(blocks, "next")).toBeUndefined();
+  });
+
+  it("lists what is next by what it is, with how much each question holds back", () => {
+    const spike = (n: number, effect: "blocks" | "informs"): CycleReadEntry =>
+      entry(n, "ready", { kind: "spike", spike: { effect } as CycleReadEntry["spike"] });
+    const others = [spike(2, "blocks"), entry(3, "ready"), entry(4, "ready", { kind: "checklist" }), spike(5, "informs")];
+    const waits = entry(6, "waiting", { waits: [2], openWaits: [2] });
+    expect(block(recap(entry(1, "joined"), {}, [...others, waits]), "next")?.groups).toEqual([
+      { heading: "Ready to start", entries: [{ n: 3, key: "e3", title: "Entry 3" }] },
+      {
+        heading: "Questions waiting for an answer",
+        entries: [
+          { n: 2, key: "e2", title: "Entry 2", said: "Blocks 1" },
+          { n: 5, key: "e5", title: "Entry 5" },
+        ],
+      },
+      { heading: "Open checklists", entries: [{ n: 4, key: "e4", title: "Entry 4" }] },
+    ]);
   });
 
   it("puts the question first when the arc is stopped on one, linked to the turn that asked", () => {
@@ -143,13 +158,12 @@ describe("arcRecap", () => {
 
   it("wants what the user said when the brief has no Purpose line, and the Purpose when nothing was said", () => {
     const conversation = whole({ came_about: CAME_ABOUT, work: [] });
-    expect(block(recap(entry(1, "ready"), { conversation, brief: "# A List\n\nText." }), "wanted")).not.toHaveProperty("purpose");
+    const said = recap(entry(1, "ready"), { conversation, brief: "# A List\n\nText." });
+    expect(said.map((b) => b.kind)).toEqual(["wanted"]);
     const none = whole({ came_about: [{ turns: [], unreadable: "unrecorded" as const }], work: [] });
-    const wanted = block(recap(entry(1, "ready", { briefPath: undefined }), { conversation: none, brief: BRIEF }), "wanted");
-    expect(wanted).toEqual({
-      kind: "wanted",
-      purpose: { text: "The list shows who is\nconnected.", brief: { name: "briefs/e1.md" } },
-    });
+    expect(recap(entry(1, "ready", { briefPath: undefined }), { conversation: none, brief: BRIEF })).toEqual([
+      { kind: "purpose", purpose: { text: "The list shows who is\nconnected.", brief: { name: "briefs/e1.md" } } },
+    ]);
   });
 
   it("is empty when no record has anything to quote", () => {
@@ -160,7 +174,7 @@ describe("arcRecap", () => {
   it("quotes the first words that are the user's own, past a command that carries none", () => {
     const wanted = (...texts: string[]) => {
       const came_about = [part("talk", ...texts.map((text, i) => turn("talk", i + 1, [said(text)])))];
-      return block(recap(entry(1, "ready"), { conversation: whole({ came_about, work: [] }) }), "wanted")?.said?.quote.text;
+      return block(recap(entry(1, "ready"), { conversation: whole({ came_about, work: [] }) }), "wanted")?.quote.text;
     };
     expect(wanted("/compact", "/arc list @briefs/list.md", "Show the list.")).toBe("Show the list.");
     expect(wanted("/arc show me who is connected")).toBe("/arc show me who is connected");
@@ -171,7 +185,7 @@ describe("arcRecap", () => {
     const kept = [{ turn: 4, words: "Kept words." }];
     const wanted = (unreadable: "missing" | "private") =>
       block(recap(entry(1, "ready"), { conversation: whole({ came_about: [{ turns: [], unreadable, kept }], work: [] }) }), "wanted");
-    expect(wanted("missing")).toEqual({ kind: "wanted", said: { quote: { text: "Kept words.", cut: false } } });
+    expect(wanted("missing")).toEqual({ kind: "wanted", quote: { text: "Kept words.", cut: false } });
     expect(wanted("private")).toBeUndefined();
   });
 
@@ -251,7 +265,7 @@ describe("the turns a recap quotes", () => {
       const address = (half: string, at: { session: string; turn?: number } | undefined) =>
         at !== undefined ? [{ half, session: at.session, turn: at.turn }] : [];
       expect([
-        ...address("came_about", block(blocks, "wanted")?.said?.from),
+        ...address("came_about", block(blocks, "wanted")?.from),
         ...address("work", block(blocks, "last")?.from),
       ]).toEqual(quoted as { half: string; session: string; turn: number }[]);
     });

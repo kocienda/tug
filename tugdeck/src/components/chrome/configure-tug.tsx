@@ -388,7 +388,7 @@ export function ConfigureTug(): ReactElement {
         ) : (
           <div className="configure-tug-reconnecting" role="status">
             <Body>Reconnecting…</Body>
-            <Secondary>Lost the connection to Tug. Setup will resume.</Secondary>
+            <Secondary>Connection lost. Setup will resume.</Secondary>
             <TugProgressIndicator variant="bar" state="running" size={6} aria-label="Working" />
           </div>
         )}

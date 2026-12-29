@@ -246,15 +246,15 @@ async function keepFolder(
 /** Where things stand, under the title. */
 function projectsDescription({ stored, choices, looking, home }: ProjectsSectionModel): string {
   if (stored !== "") return homeRelative(stored, home);
-  if (choices.length > 0) return `Tug suggests ${homeRelative(choices[0].path, home)}.`;
-  return looking ? "Tug is looking for your projects…" : "Choose the folder that holds them.";
+  if (choices.length > 0) return `Suggested: ${homeRelative(choices[0].path, home)}`;
+  return looking ? "Looking for your projects…" : "Choose the folder that holds them.";
 }
 
 /** What the sentence under the choices says. */
 function outcome({ current, pick, opens, home }: ProjectsSectionModel): string | null {
   if (current !== null) return folderOutcome(current, opens, homeRelative(current.path, home));
   return pick === OTHER
-    ? "Tug looks when you choose it: a git repository is one project, and any other folder is where projects live."
+    ? "Choose a git repository to work in one project, or any other folder to keep many."
     : null;
 }
 

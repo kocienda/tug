@@ -1750,6 +1750,21 @@ pub struct SpikeWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tried: Option<SpikeTriedWire>,
     pub options: Vec<SpikeOptionWire>,
+    /// The session that took the question up, when it may be named, with its
+    /// callsign: its live segment while it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_callsign: Option<String>,
+    /// Whether that session is live, so the answer is being found out now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub taken_live: bool,
+    /// The number of the option the findings point to, and why, while the
+    /// question is open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lean: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lean_why: Option<String>,
     /// The number of the option chosen, while one is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<u32>,

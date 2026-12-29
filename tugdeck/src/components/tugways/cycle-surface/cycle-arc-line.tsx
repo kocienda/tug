@@ -133,7 +133,9 @@ import {
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { SpikeBody, type SpikeBodyPlace } from "@/components/tugways/cycle-surface/spike-body";
+import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
+import { cycleRelationsAfter, cycleRelationsBefore } from "@/components/tugways/cycle-surface/cycle-relations";
+import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { arcReading } from "@/components/tugways/tug-arc-track";
@@ -309,7 +311,7 @@ export function CycleArcLine({
   // Every arc opens to its steps. A record is asked for at the pick, so it is
   // usually in hand when the opening shows.
   const { steps, record, awaiting } = useCycleEntrySteps(entry, read, open || picked);
-  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry), entry.session);
   return (
     <div
       className="cycle-arc"
@@ -431,7 +433,7 @@ function CycleArcHead({ entry, host }: { entry: CycleReadEntry; host: CycleLines
  * while it is open.
  */
 export function CycleArcOpening({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry), entry.session);
   return (
     <div
       className="cycle-arc cycle-arc-opening"
@@ -477,7 +479,7 @@ export function CycleArcItem({
   /** The arc opens on the cycle's map (`CycleArcOpening`), so the line opens nothing under itself. */
   onMap?: boolean;
 }): React.ReactElement {
-  const waits = useCycleSessionWaits(cycleTileState(entry.state), entry.session);
+  const waits = useCycleSessionWaits(cycleTileState(entry), entry.session);
   const follow = useFollowMark(entry.session, open);
   return (
     <TugAccordionItem
@@ -560,15 +562,18 @@ export interface CycleArcOpenProps {
 export function CycleArcVerbs({
   entry,
   read,
+  drops = true,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
+  /** False where the entry's own body draws Drop. */
+  drops?: boolean;
 }): React.ReactElement | null {
   const { verbs, onStart, onDrop, onShowInCard } = React.useContext(CycleHostPartsContext);
   const verbRow = verbs?.(entry);
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && entry.kind === undefined && onStart !== undefined;
-  const drop = cycleMayDrop(entry) && onDrop !== undefined;
+  const drop = drops && cycleMayDrop(entry) && onDrop !== undefined;
   const brief = entry.state === "stub";
   if (!start && !hosted && !drop && !brief && onShowInCard === undefined) return null;
   return (
@@ -600,11 +605,6 @@ export function CycleArcVerbs({
   );
 }
 
-/** The cycle an opened spike stands on, for its body. */
-export function spikePlaceOf(entry: CycleReadEntry, read: CycleRead): SpikeBodyPlace {
-  return { cycle: read.id, entries: read.entries, suggested: entry.suggested ?? [] };
-}
-
 /** What stands in place of a spike or a checklist whose record is gone. */
 export const CYCLE_WORK_GONE = "Its record is gone, so only its place on the cycle is left.";
 
@@ -615,7 +615,8 @@ export const CYCLE_WORK_GONE = "Its record is gone, so only its place on the cyc
  */
 function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleArcOpenProps): React.ReactElement {
   // A host with no Drop draws a record of the cycle, which nothing acts on.
-  const acts = React.useContext(CycleHostPartsContext).onDrop !== undefined;
+  const { onDrop } = React.useContext(CycleHostPartsContext);
+  const acts = onDrop !== undefined;
   const refusal = useCycleDropRefusal(read.id, cycleDropName(entry));
   const { spike, checklist } = entry;
   // The card's line says the title whole; the shade's line has none.
@@ -626,9 +627,11 @@ function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleA
         <SpikeBody
           spike={spike}
           projectDir={read.projectDir}
-          place={spikePlaceOf(entry, read)}
+          place={{ read, entry }}
           {...titled}
           acts={acts}
+          // Where the host pins the verbs, Drop is among them.
+          {...(shows.verbs && onDrop !== undefined && cycleMayDrop(entry) ? { onDrop: () => onDrop(cycleDropName(entry)) } : {})}
         />
       ) : null}
       {shows.steps && checklist !== undefined ? (
@@ -640,7 +643,13 @@ function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleA
       {shows.links && spike?.brief !== undefined ? (
         <CycleArcBrief brief={spike.brief_path !== undefined ? { path: spike.brief_path } : { name: spike.brief }} />
       ) : null}
-      {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
+      {host === "rail" ? (
+        <CycleRelations
+          read={read}
+          relations={[...cycleRelationsBefore(read, entry), ...(spike === undefined ? cycleRelationsAfter(read, entry) : [])]}
+        />
+      ) : null}
+      {shows.verbs ? <CycleArcVerbs entry={entry} read={read} drops={spike === undefined} /> : null}
       {shows.verbs && refusal !== null ? (
         <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
@@ -728,6 +737,9 @@ function CycleArcWorkOpen({
             ) : null}
           </div>
           <CycleKeeperBlocks read={read} on={entry.key} />
+          {shade ? null : (
+            <CycleRelations read={read} relations={[...cycleRelationsBefore(read, entry), ...cycleRelationsAfter(read, entry)]} />
+          )}
         </>
       ) : null}
       {shows.links || shows.verbs ? (

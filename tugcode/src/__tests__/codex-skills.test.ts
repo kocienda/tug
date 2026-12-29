@@ -45,7 +45,7 @@ const commandsOf = (frames: OutboundMessage[]) =>
   (frames.find((f) => f.type === "session_capabilities") as Loose).commands as Loose[];
 
 describe("the handshake", () => {
-  test("registers the bundled folder ahead of the thread and reports all ten skills", async () => {
+  test("registers the bundled folder ahead of the thread and reports all eleven skills", async () => {
     const { transport, frames } = await openedEngine({ pluginDir });
     const methods = transport.sent.map((m) => m.method);
     expect(methods.indexOf("skills/extraRoots/set")).toBeGreaterThan(-1);
@@ -54,7 +54,7 @@ describe("the handshake", () => {
 
     const commands = commandsOf(frames);
     expect(commands.map((c) => c.name).sort()).toEqual(
-      ["arc", "arc-audit", "arc-devise", "arc-implement", "arc-review", "brief", "cycle", "draft", "explain", "viz"].map(
+      ["arc", "arc-audit", "arc-devise", "arc-implement", "arc-review", "brief", "cycle", "draft", "explain", "spike", "viz"].map(
         (name) => `tugplug:${name}`,
       ),
     );
@@ -65,7 +65,7 @@ describe("the handshake", () => {
   test("a resumed thread is given the skills too", async () => {
     const { transport, frames } = await openedEngine({ pluginDir, sessionMode: "resume", resumeThreadId: "thread-1" });
     expect(transport.requests("skills/extraRoots/set")).toHaveLength(1);
-    expect(commandsOf(frames)).toHaveLength(10);
+    expect(commandsOf(frames)).toHaveLength(11);
   });
 
   test("a session opens with no commands when the folder is missing or Codex refuses it", async () => {

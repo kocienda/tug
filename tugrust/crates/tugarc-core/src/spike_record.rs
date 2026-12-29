@@ -25,6 +25,9 @@
 //!   suggestions, since a new answer makes suggestions of its own. It drops
 //!   and restores nothing.
 //! - Nothing undrops: a dropped spike takes no further change.
+//! - A session that sets out to answer it **takes** it, and may **lean** to an
+//!   option. A lean is the session's word and settles nothing: the answer is
+//!   the user's. Asking again clears both.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -122,6 +125,27 @@ pub struct Answer {
     pub extra: Extra,
 }
 
+/// The session finding out, and when it took the question up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpikeTaken {
+    pub session: String,
+    pub at: String,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The option the session finding out would choose, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lean {
+    pub option: u32,
+    pub why: String,
+    pub at: String,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
 /// A spike's record: its `spike.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpikeRecord {
@@ -149,6 +173,12 @@ pub struct SpikeRecord {
     pub effect: Effect,
     #[serde(default)]
     pub options: Vec<SpikeOption>,
+    /// Absent until a session sets out to answer it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<SpikeTaken>,
+    /// Absent until that session leans to an option.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lean: Option<Lean>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<Answer>,
     /// The entries the user said to keep when the answer suggested dropping
@@ -367,6 +397,44 @@ impl SpikeRecord {
         Ok(changed)
     }
 
+    /// Mark the question as being answered by `session`, in place of any
+    /// session that had it before.
+    pub fn take(&mut self, session: &str, at: &str) -> Result<bool, ArcError> {
+        self.still_open()?;
+        let session = one_line(session, "the session taking the question up")?;
+        if self.taken.as_ref().is_some_and(|t| t.session == session) {
+            return Ok(false);
+        }
+        self.taken = Some(SpikeTaken {
+            session,
+            at: at.to_string(),
+            extra: Extra::new(),
+        });
+        Ok(true)
+    }
+
+    /// Say which option the findings point to, and why, in place of what was
+    /// said before. It answers nothing.
+    pub fn lean_to(&mut self, n: u32, why: &str, at: &str) -> Result<bool, ArcError> {
+        self.still_open()?;
+        self.option_mut(n)?;
+        let why = one_line(why, "why the findings point there")?;
+        if self
+            .lean
+            .as_ref()
+            .is_some_and(|l| l.option == n && l.why == why)
+        {
+            return Ok(false);
+        }
+        self.lean = Some(Lean {
+            option: n,
+            why,
+            at: at.to_string(),
+            extra: Extra::new(),
+        });
+        Ok(true)
+    }
+
     /// Make the spike block the work after it, or only inform it.
     pub fn set_effect(&mut self, effect: Effect) -> Result<bool, ArcError> {
         self.not_dropped()?;
@@ -411,7 +479,13 @@ impl SpikeRecord {
     pub fn ask_again(&mut self) -> Result<bool, ArcError> {
         self.not_dropped()?;
         self.kept.clear();
-        Ok(self.answer.take().is_some())
+        if self.answer.take().is_none() {
+            return Ok(false);
+        }
+        // Whoever finds out this time starts afresh.
+        self.taken = None;
+        self.lean = None;
+        Ok(true)
     }
 
     /// Give the question up. One that is answered has nothing left to give up.
@@ -513,6 +587,8 @@ pub(crate) fn draft_spike(
         tried: None,
         effect: new.effect,
         options: Vec::new(),
+        taken: None,
+        lean: None,
         answer: None,
         kept: Vec::new(),
         dropped: None,
@@ -765,6 +841,26 @@ mod tests {
         assert!(!s.ask_again().unwrap());
         assert_eq!(s.settled_at(), None);
         assert!(s.choose(1, "t3").unwrap());
+    }
+
+    #[test]
+    fn a_session_takes_it_and_leans_and_the_answer_stays_the_users() {
+        let mut s = asked();
+        assert!(s.take("s1", "t1").unwrap());
+        assert!(!s.take("s1", "t2").unwrap());
+        assert!(s.take("s2", "t3").unwrap(), "another session takes it over");
+        assert!(s.lean_to(9, "Faster.", "t4").is_err(), "no such option");
+        assert!(s.lean_to(1, " ", "t4").is_err(), "a lean says why");
+        assert!(s.lean_to(1, "Opens in 40 ms.", "t4").unwrap());
+        assert!(!s.lean_to(1, "Opens in 40 ms.", "t5").unwrap());
+        assert!(s.open(), "leaning answers nothing");
+
+        s.choose(2, "t6").unwrap();
+        assert!(s.lean_to(2, "Simpler.", "t7").is_err());
+        assert!(s.take("s1", "t7").is_err());
+        assert_eq!(s.taken.as_ref().unwrap().session, "s2", "it is kept");
+        s.ask_again().unwrap();
+        assert_eq!((&s.taken, &s.lean), (&None, &None));
     }
 
     #[test]

@@ -25,6 +25,7 @@ import React, { useState } from "react";
 import { ownDropWords, type OwnList, type OwnQuestion } from "@/components/arcs/arcs-projection";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
 import { CycleRailOptions } from "@/components/tugways/cycle-surface/cycle-rail";
+import { spikeStanding } from "@/components/tugways/cycle-surface/cycle-read";
 import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
 import { WorkRefusal } from "@/components/tugways/cycle-surface/work-refusal";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
@@ -148,7 +149,7 @@ function OwnWorkItem({ row, open }: { row: OwnQuestion | OwnList; open: boolean 
     >
       <div className="arcs-own-body">
         {row.kind === "spike" ? (
-          <SpikeBody spike={row.spike} projectDir={row.dir} titled={row.title} acts />
+          <SpikeBody spike={row.spike} projectDir={row.dir} lead={spikeStanding(row.spike)} titled={row.title} acts />
         ) : (
           <ChecklistBody list={row.list} projectDir={row.dir} titled={row.title} acts />
         )}

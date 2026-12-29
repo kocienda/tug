@@ -5,11 +5,13 @@
  * The fixture is a real cycle written through `tugtool`: a spike two arcs wait
  * on, whose first option would make one of them and a third arc pointless.
  *
- *   1. On the full-size card the spike opens to what was tried and its two
- *      options, each with Choose, and has no Start. The question is the mark's
- *      title and is not said again.
- *   2. Choose answers it. Ask Again stands on the answer, and each entry the
- *      answer names has Keep and Drop.
+ *   1. On the full-size card the spike opens to its question, what was tried,
+ *      its two answers as one choice, and what it is blocking. It has no
+ *      Start. Nothing is marked, so there is no answer to record yet.
+ *   2. A session that takes it up is named, and the answer it leans to is
+ *      marked. The user marks the other one, and Record Answer records that.
+ *      Ask Again stands under it, and each entry the answer names has Keep
+ *      and Drop.
  *   3. Keep and Drop each settle their entry, and the dropped arc's tile says
  *      so.
  *   4. Ask Again opens the question, and the body says which entry stays
@@ -20,10 +22,15 @@
  *      surface, and lets the arc that waited go. The sidebar card's heading
  *      and the status cell count the arcs alone, and say the open question
  *      beside them on hover.
+ *   6. Run in New Session leaves `/spike` and the question's address in a new
+ *      card's composer, unsent.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-body.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-body.css
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-read.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-relations.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-list.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-list.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.css
  * @covers tugdeck/src/components/arcs/cycles-card-detail.tsx
@@ -37,7 +44,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { launchTugApp, note, type BodyApp } from "./_harness";
-import { kindBody } from "./_harness/card-reach";
+import { kindBody, waitForBodyReady } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
 import {
@@ -60,6 +67,8 @@ const QUESTION = "Keep articles on disk or in memory?";
 
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
+let cycle = "";
+let spike = "";
 
 const run = (args: string[], stdin?: string): string =>
   // As the card's session, which is how a session bound to no arc finds its
@@ -84,11 +93,11 @@ beforeAll(() => {
   });
   fixtureDir = seedScratchSession(scratch.repo, SID);
   const sketch = run(["sketch", "record"], "# Sketch\n\nWhere articles live.\n").split(/\s+/)[1] ?? "";
-  const cycle = run(["cycle", "create", "--name", "at1030"]);
+  cycle = run(["cycle", "create", "--name", "at1030"]);
   run(["cycle", "add-sketch", cycle, sketch]);
   const said = run(["spike", "record", QUESTION, "--mockup", "Two shelves", "--option", "On disk", "--option", "In memory", "--cycle", cycle, "--from", "A", "--json"]);
-  const spike = /"id":\s*"([0-9a-f]{8})"/.exec(said)?.[1];
-  if (spike === undefined) throw new Error(`no id in ${said}`);
+  spike = /"id":\s*"([0-9a-f]{8})"/.exec(said)?.[1] ?? "";
+  if (spike === "") throw new Error(`no id in ${said}`);
   run(["cycle", "add-entry", cycle, "--brief", "briefs/two.md", "--wait", "1", "--from", "A"]);
   run(["cycle", "add-entry", cycle, "--brief", "briefs/three.md", "--wait", "1", "--from", "A"]);
   run(["cycle", "add-entry", cycle, "--brief", "briefs/four.md", "--from", "A"]);
@@ -131,11 +140,20 @@ const ON_SHADE = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
 interface Opened {
   question: string | null;
   tried: string | null;
-  options: { label: string; standing: string; button: string | null }[];
+  /** The answers to choose among, while the question is open. */
+  choices: { label: string; found: string | null; marked: boolean }[];
+  /** The answer and the ones not chosen, once it is settled. */
+  options: { label: string; standing: string }[];
+  /** What the body offers to do, and whether it can be done now. */
+  acts: [words: string, can: boolean][];
+  /** Which session is finding out, and what it leans to. */
+  running: string | null;
+  leaning: string | null;
+  relations: { heading: string; entries: string[] }[];
   suggestions: { text: string; buttons: string[] }[];
   stays: string | null;
   effect: string | null;
-  /** The mark's own verbs, wherever the surface stands them. */
+  /** The verbs the surface stands outside the body. */
   verbs: string[];
   /** Whether everything in the body stands within its width. */
   fits: boolean;
@@ -151,10 +169,21 @@ const readOf = (surface: string): string => `(() => {
   return {
     question: said("spike-question"),
     tried: said("spike-tried"),
-    options: Array.from(body.querySelectorAll('[data-slot="spike-option"]')).map((el) => ({
+    choices: Array.from(body.querySelectorAll('[data-slot="tug-radio-item"]')).map((el) => ({
       label: el.querySelector(".spike-body-label").textContent,
+      found: el.querySelector(".spike-body-found")?.textContent ?? null,
+      marked: el.getAttribute("aria-checked") === "true",
+    })),
+    options: Array.from(body.querySelectorAll('[data-slot="spike-option"]')).map((el) => ({
+      label: el.firstElementChild.textContent,
       standing: el.dataset.standing,
-      button: words(el)[0] ?? null,
+    })),
+    acts: Array.from(body.querySelectorAll('[data-slot="spike-run"] button, [data-slot="spike-acts"] button')).map((b) => [b.textContent.trim(), !b.disabled && b.getAttribute("aria-disabled") !== "true"]),
+    running: said("spike-running"),
+    leaning: said("spike-leaning"),
+    relations: Array.from(body.querySelectorAll('[data-slot="cycle-entry-group"]')).map((el) => ({
+      heading: el.querySelector(".cycle-entry-group-heading").textContent,
+      entries: Array.from(el.querySelectorAll(".cycle-entry-list-title")).map((t) => t.textContent),
     })),
     suggestions: Array.from(body.querySelectorAll('[data-slot="spike-suggestion"]')).map((el) => ({
       text: el.querySelector(".spike-body-words").textContent,
@@ -178,8 +207,19 @@ async function openedWhen(page: BodyApp, surface: string, holds: string): Promis
 const tileState = (n: number): string =>
   `document.querySelector('[data-slot="cycles-card"] .cycle-map-tile[data-key="e${n}"]')?.dataset.state`;
 
-/** Keep a picture of the page where the run's note says. */
+/** Keep a picture of the page where the run's note says, once what was pressed has done moving. */
 async function picture(page: BodyApp, name: string): Promise<void> {
+  await page.waitForCondition<boolean>(
+    `(() => {
+      const under = document.querySelector('[data-slot="cycle-map-under"]');
+      const at = under === null ? "" : String(under.offsetHeight);
+      const moving = document.getAnimations().some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+      const was = window.__at1030;
+      if (was === undefined || was.at !== at || moving) window.__at1030 = { at, since: performance.now() };
+      return !moving && was !== undefined && was.at === at && performance.now() - was.since > 200;
+    })()`,
+    { timeoutMs: 5000 },
+  );
   const kept = join(tmpdir(), `at1030-${name}.png`);
   copyFileSync((await page.screenshot()).path, kept);
   note(`at1030 ${name}`, kept);
@@ -210,26 +250,51 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         const card = app.body("B");
         await card.waitForCondition<boolean>(`${tileState(4)} === "ready"`, { timeoutMs: 15_000 });
         await card.nativeClickAtElement('[data-slot="cycles-card"] button[data-key="e1"]');
-        const open = await openedWhen(card, ON_CARD, "s.options.length === 2");
+        const open = await openedWhen(card, ON_CARD, "s.choices.length === 2");
         note("at1030 open", JSON.stringify(open));
-        expect(open.question, "the title says it").toBeNull();
+        await picture(card, "open");
+        expect(open.question, "it heads the page").toBe(QUESTION);
         expect(open.tried).toBe("Mockup · Two shelves");
-        expect(open.options).toEqual([
-          { label: "On disk", standing: "open", button: "Choose" },
-          { label: "In memory", standing: "open", button: "Choose" },
+        expect(open.choices.map((c) => [c.label, c.marked])).toEqual([
+          ["On disk", false],
+          ["In memory", false],
+        ]);
+        expect(open.choices[0]!.found).toContain("Opens in 40 ms, and survives a restart");
+        expect(open.acts, "given up with Drop, and never started").toEqual([
+          ["Run in New Session", true],
+          ["Record Answer", false],
+          ["Drop", true],
         ]);
         expect(open.effect).toBe("Blocks");
-        expect(open.verbs, "given up with Drop, and never started").toEqual(["Drop"]);
+        expect(open.relations).toEqual([{ heading: "Blocking:", entries: ["A cache", "Reading offline"] }]);
+        expect(open.verbs).toEqual([]);
         expect(open.fits).toBe(true);
 
-        // ── 2. Choose ──────────────────────────────────────────────────────
-        await card.click(`${ON_CARD} [data-option="1"] button`);
+        // ── 2. Finding out, and the answer ─────────────────────────────────
+        run(["spike", "take", `${cycle}/1`]);
+        const taken = await openedWhen(card, ON_CARD, "s.running !== null");
+        await picture(card, "running");
+        expect(taken.running).toContain("is finding out");
+        expect(taken.acts.map(([words]) => words), "a session is on it already").toEqual(["Record Answer", "Drop"]);
+        expect(await card.evalJS<string>(tileState(1))).toBe("running");
+        run(["spike", "lean", spike, "2", "Nothing has to survive a restart."]);
+        const leaning = await openedWhen(card, ON_CARD, "s.leaning !== null");
+        await picture(card, "leaning");
+        expect(leaning.leaning).toContain("Nothing has to survive a restart.");
+        expect(leaning.choices.map((c) => c.marked), "the one it leans to is marked").toEqual([false, true]);
+        expect(leaning.acts[0]).toEqual(["Record Answer", true]);
+        await card.click(`${ON_CARD} [data-radio-value="1"]`);
+        await openedWhen(card, ON_CARD, "s.choices[0].marked");
+        await card.click(`${ON_CARD} [data-slot="spike-acts"] button`);
         const chosen = await openedWhen(card, ON_CARD, "s.suggestions.length === 2");
         await picture(card, "answered");
-        expect(chosen.options).toEqual([
-          { label: "On disk", standing: "answer", button: "Ask Again" },
-          { label: "In memory", standing: "passed", button: null },
+        expect(chosen.options, "the user's answer, not the session's").toEqual([
+          { label: "On disk", standing: "answer" },
+          { label: "In memory", standing: "passed" },
         ]);
+        expect(chosen.choices).toEqual([]);
+        expect(chosen.acts).toEqual([["Ask Again", true]]);
+        expect(chosen.relations.map((r) => r.heading)).toEqual(["No longer blocking:"]);
         expect(chosen.suggestions).toEqual([
           { text: "Drop 2 · A cache?", buttons: ["Keep", "Drop"] },
           { text: "Drop 4 · Eviction?", buttons: ["Keep", "Drop"] },
@@ -249,11 +314,14 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         expect(await card.evalJS<string>(tileState(2))).toBe("dropped");
 
         // ── 4. Ask Again ───────────────────────────────────────────────────
-        await card.click(`${ON_CARD} [data-option="1"] button`);
-        const again = await openedWhen(card, ON_CARD, `s.options[0].standing === "open"`);
+        await card.click(`${ON_CARD} [data-slot="spike-acts"] button`);
+        const again = await openedWhen(card, ON_CARD, "s.choices.length === 2");
         await picture(card, "asked-again");
         expect(again.stays).toBe("2 · A cache stays dropped, whatever the answer.");
         expect(again.suggestions).toEqual([]);
+        expect([again.running, again.leaning], "nobody is on it, and nothing is leaned to").toEqual([null, null]);
+        expect(again.choices.map((c) => c.marked)).toEqual([false, false]);
+        expect(again.relations, "a dropped arc is held back by nothing").toEqual([{ heading: "Blocking:", entries: ["Reading offline"] }]);
         expect(await card.evalJS<string>(tileState(2)), "nothing undrops").toBe("dropped");
         expect(await card.evalJS<string>(tileState(3)), "what it blocks waits again").toBe("waiting");
 
@@ -263,7 +331,7 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         const RAIL_TILE = '.arcs-section .cycle-map-tile[data-key="e1"]';
         await rail.waitForCondition<boolean>(`document.querySelector('${RAIL_TILE}') !== null`, { timeoutMs: 30_000 });
         await rail.click(RAIL_TILE);
-        const onRail = await openedWhen(rail, ON_RAIL, "s.options.length === 2");
+        const onRail = await openedWhen(rail, ON_RAIL, "s.choices.length === 2");
         note("at1030 rail", JSON.stringify(onRail));
         expect(onRail.question, "the line says it").toBeNull();
         expect(
@@ -272,9 +340,11 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
           ),
         ).toEqual({ text: QUESTION, whole: true });
         await picture(rail, "rail");
-        expect(onRail.options).toEqual(again.options);
+        expect(onRail.choices).toEqual(again.choices);
+        expect(onRail.relations).toEqual(again.relations);
         expect(onRail.stays).toBe(again.stays);
-        expect(onRail.verbs).toEqual(["Drop"]);
+        expect(onRail.acts).toEqual(again.acts);
+        expect(onRail.verbs.filter((verb) => verb === "Drop"), "Drop is said once").toEqual([]);
         expect(onRail.fits).toBe(true);
 
         const COUNT = "0/3 landed · 1 open question";
@@ -307,11 +377,12 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         const SHADE_TILE = `${ON_SHADE} .cycle-map-tile[data-key="e1"]`;
         await shade.waitForCondition<boolean>(`document.querySelector('${SHADE_TILE}') !== null`, { timeoutMs: 15_000 });
         await shade.click(SHADE_TILE);
-        const onShade = await openedWhen(shade, ON_SHADE, "s.options.length === 2");
+        const onShade = await openedWhen(shade, ON_SHADE, "s.choices.length === 2");
         note("at1030 shade", JSON.stringify(onShade));
         expect(onShade.question).toBe(QUESTION);
-        expect(onShade.options).toEqual(again.options);
-        expect(onShade.verbs).toEqual(["Drop"]);
+        expect(onShade.choices).toEqual(again.choices);
+        expect(onShade.acts.map(([words]) => words)).toEqual(["Run in New Session", "Record Answer"]);
+        expect(onShade.verbs, "the shade's foot has it").toEqual(["Drop"]);
         expect(onShade.fits).toBe(true);
         expect(
           await shade.evalJS<string | null>(
@@ -323,10 +394,31 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         await shade.click(`${ON_SHADE} [data-slot="spike-effect"] [data-segment-value="informs"]`);
         await openedWhen(shade, ON_SHADE, `s.effect === "Informs"`);
         await openedWhen(rail, ON_RAIL, `s.effect === "Informs"`);
-        await openedWhen(card, ON_CARD, `s.effect === "Informs"`);
+        const informs = await openedWhen(card, ON_CARD, `s.effect === "Informs"`);
+        expect(informs.relations.map((r) => r.heading)).toEqual(["Informing:"]);
         await card.waitForCondition<boolean>(`${tileState(3)} === "ready"`, { timeoutMs: 10_000 });
         expect(await shade.evalJS<boolean>(RAISED), "the press leaves the shade up").toBe(true);
         await picture(shade, "shade");
+
+        // ── 6. Run in New Session ──────────────────────────────────────────
+        await card.click(`${ON_CARD} [data-slot="spike-run"] button`);
+        let fresh = "";
+        for (const deadline = Date.now() + 20_000; fresh === "" && Date.now() < deadline; await Bun.sleep(100)) {
+          fresh = (await app.bodies()).find((b) => b.componentId === "session" && b.cardId !== null && b.cardId !== "A")?.cardId ?? "";
+        }
+        expect(fresh, "a new Session card opened").not.toBe("");
+        const theirs = await waitForBodyReady(app, fresh);
+        const PROMPT = `document.querySelector('[data-card-id="${fresh}"] [data-slot="tug-text-editor"] .cm-content')`;
+        await theirs.waitForCondition<boolean>(`(${PROMPT}?.textContent ?? "").includes("${cycle}/1")`, { timeoutMs: 20_000 });
+        expect(
+          await theirs.evalJS<string[]>(
+            `Array.from(${PROMPT}.querySelectorAll("img[data-atom-type]")).map((img) => img.getAttribute("data-atom-type") + ":" + img.getAttribute("data-atom-value"))`,
+          ),
+        ).toEqual(["command:spike"]);
+        const facts = await theirs.evalJS<{ activeTurnKey: string | null; queuedTurnKeys: string[] }>(
+          `window.__tug.turnFacts(${JSON.stringify(fresh)})`,
+        );
+        expect([facts.activeTurnKey, facts.queuedTurnKeys], "nothing was sent").toEqual([null, []]);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

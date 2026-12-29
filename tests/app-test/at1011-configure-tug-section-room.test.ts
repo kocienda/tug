@@ -105,7 +105,7 @@ const STATES: { name: string; action: string; payload: Record<string, unknown>; 
       path: null,
       command: "npm install -g @openai/codex@latest",
     },
-    reads: line("codex", "codex-version", says("Tug needs")),
+    reads: line("codex", "codex-version", says("· Needs")),
   },
   {
     name: "chatgpt without a plan",
@@ -131,13 +131,13 @@ const STATES: { name: string; action: string; payload: Record<string, unknown>; 
     name: "a console profile, over the shell's note",
     action: "claude_auth_result",
     payload: { ...PROFILE_LOGIN, shellAuthVars: ["CLAUDE_CODE_OAUTH_TOKEN"] },
-    reads: { sections: { claude: { logout: says("which Tug can't remove") } } },
+    reads: { sections: { claude: { logout: says("which can't be removed here") } } },
   },
   {
     name: "claude too old",
     action: "claude_version_result",
     payload: { installed: "2.1.200", latest: "2.1.901" },
-    reads: line("claude", "claude-version", says("Tug needs")),
+    reads: line("claude", "claude-version", says("· Needs")),
   },
   {
     name: "claude paused",

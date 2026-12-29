@@ -119,6 +119,20 @@ export interface WorkConversation {
 
 // ── Asking for it ────────────────────────────────────────────────────────────
 
+/** "Conversation · 3 turns of 10": how many turns are shown, of how many there are. */
+
+export function conversationWords({ came_about, work }: Pick<WorkConversation, "came_about" | "work">): string {
+  let shown = 0;
+  let left = 0;
+  for (const part of [...came_about, ...work]) {
+    shown += part.turns.length;
+    left += part.left_out_after?.turns ?? 0;
+    for (const turn of part.turns) left += turn.left_out_before?.turns ?? 0;
+  }
+  if (shown + left === 0) return "Conversation";
+  return `Conversation · ${shown} ${shown === 1 ? "turn" : "turns"}${left > 0 ? ` of ${shown + left}` : ""}`;
+}
+
 /** Whose conversation is asked for: a record, never a session or a file. */
 export type ConversationSubject = { cycle: string; entry: number } | { sketch: string };
 

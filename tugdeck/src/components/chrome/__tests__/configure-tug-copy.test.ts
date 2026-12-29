@@ -92,7 +92,7 @@ describe("what a suggested folder holds", () => {
       "One project. Every session opens in it.",
     );
     expect(said({ kind: "new" })).toBe(
-      "New. Tug makes it, and each project gets a folder inside.",
+      "New folder. Each project gets a folder inside.",
     );
   });
 });
@@ -106,7 +106,7 @@ describe("the shell's auth variables", () => {
     expect(shellAuthVarsCopy(["ANTHROPIC_API_KEY"])).toEqual({
       line: "Your shell’s API key isn’t used.",
       info: [
-        "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key.",
+        "Your shell sets ANTHROPIC_API_KEY. Your sessions leave it out, so they run on your Claude plan and aren’t billed per token to that key.",
         "claude in a terminal still uses it, so it may be logged in to a different account.",
       ],
     });
@@ -118,7 +118,7 @@ describe("the shell's auth variables", () => {
     ).toEqual({
       line: "Your shell’s Claude login isn’t used.",
       info: [
-        "Your shell sets ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Tug leaves them out of your sessions, so they run on the login you make here.",
+        "Your shell sets ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Your sessions leave them out, so they run on the login you make here.",
         "claude in a terminal still uses them, so it may be logged in to a different account.",
       ],
     });
@@ -150,7 +150,7 @@ describe("logout per source", () => {
   test("a Console profile is offered the ant CLI's own command", () => {
     const copy = logoutUnavailableCopy({ email: null, loginSource: "console_profile", profile });
     expect(copy).toBe(
-      `You're logged in through the ant CLI's "work" Console profile, which Tug can't remove. Set up by Anthropic's ant CLI, in /Users/user/.config/anthropic. To log out of it, run ant auth logout in a terminal.`,
+      `You're logged in through the ant CLI's "work" Console profile, which can't be removed here. Set up by Anthropic's ant CLI, in /Users/user/.config/anthropic. To log out of it, run ant auth logout in a terminal.`,
     );
   });
 
@@ -246,7 +246,7 @@ describe("logoutConfirmMessage", () => {
       `You're logged in through an API key from ANTHROPIC_API_KEY, which is not your Claude subscription. ${consequence}`,
     );
     expect(logoutConfirmMessage({ email: null, loginSource: "unknown" })).toBe(
-      `Tug can't tell which login Claude Code is using, so it may not be your Claude subscription. ${consequence}`,
+      `Claude Code's login can't be identified, so it may not be your Claude subscription. ${consequence}`,
     );
   });
 });
@@ -411,7 +411,7 @@ describe("minimum Claude Code version", () => {
   });
 
   test("the line names the floor and what is installed", () => {
-    expect(claudeTooOldCopy("2.1.200")).toBe("2.1.200 · Tug needs 2.1.285 or later");
+    expect(claudeTooOldCopy("2.1.200")).toBe("2.1.200 · Needs 2.1.285 or later");
   });
 
   test("offline, the line names the network as why the update cannot run", () => {
@@ -491,7 +491,7 @@ describe("hostToolsCopy", () => {
       gitPath: "/usr/bin/git",
       developerDir: "/Library/Developer/CommandLineTools",
     };
-    expect(hostToolsCopy(old)).toEqual({ detail: "2.19.1 · Tug needs 2.23 or later", cta: "Install" });
+    expect(hostToolsCopy(old)).toEqual({ detail: "2.19.1 · Needs 2.23 or later", cta: "Install" });
     expect(hostToolsCopy({ ...old, gitFloor: "2.30" }).detail).toContain("2.30");
   });
 
@@ -600,7 +600,7 @@ describe("the Codex section ([B14])", () => {
   test("below the floor: the update tugcast chose, and what Tug needs", () => {
     const command = "npm install -g @openai/codex@latest";
     expect(codexVersionCopy({ ...known, installed: "0.150.0", command })).toEqual({
-      detail: "0.150.0 · Tug needs 0.166.0 or later. Run this in a terminal:",
+      detail: "0.150.0 · Needs 0.166.0 or later. Run this in a terminal:",
       command,
     });
   });
@@ -649,7 +649,7 @@ describe("the Codex section ([B14])", () => {
       return copy?.detail ?? "";
     };
     expect(said({ signInFailed: true })).toBe("Login didn’t finish.");
-    const why = "Tug isn’t connected, so the login couldn’t start.";
+    const why = "Not connected, so the login couldn’t start.";
     expect(said({ signInFailed: true, signInError: why })).toBe(why);
     expect(said({ signedIn: null, reason: "probe_failed" })).toBe("Couldn’t check your login.");
     const noPlan = "This account’s plan doesn’t include Codex.";
@@ -682,23 +682,23 @@ describe("the Codex section ([B14])", () => {
       detail: "a@example.com · Not in use",
       cta: { label: "Use", action: "use-plan" },
     });
-    const message = "Tug isn’t connected, so nothing was changed.";
+    const message = "Not connected, so nothing was changed.";
     expect(chatgptAccountCopy({ ...onKey, accountError: { request: "choose", message } })).toMatchObject({
       detail: message,
       cta: { action: "use-plan" },
     });
   });
 
-  test("not in use, it says what Tug found, and claims nothing it could not check", () => {
-    expect(codexFound({ ...known, versionProbed: false })).toBe("Tug is looking for Codex…");
-    expect(codexFound({ ...known, installed: null })).toStartWith("Tug didn’t find Codex on this Mac.");
-    expect(codexFound(plan)).toBe("Tug found Codex 0.179.0, logged in as a@example.com on ChatGPT Plus.");
-    expect(codexFound(known)).toBe("Tug found Codex 0.179.0. Nobody is logged in to it.");
-    expect(codexFound({ ...known, account: "key" })).toBe("Tug found Codex 0.179.0, on an API key.");
+  test("not in use, it says what was found, and claims nothing it could not check", () => {
+    expect(codexFound({ ...known, versionProbed: false })).toBe("Looking for Codex…");
+    expect(codexFound({ ...known, installed: null })).toStartWith("Codex not found.");
+    expect(codexFound(plan)).toBe("Codex 0.179.0 found. Logged in as a@example.com on ChatGPT Plus.");
+    expect(codexFound(known)).toBe("Codex 0.179.0 found. No login.");
+    expect(codexFound({ ...known, account: "key" })).toBe("Codex 0.179.0 found. On an API key.");
     expect(codexFound({ ...known, signedIn: null })).toBe(
-      "Tug found Codex 0.179.0. It couldn’t check who is logged in.",
+      "Codex 0.179.0 found. Login not checked.",
     );
-    expect(codexFound({ ...known, authProbed: false })).toContain("checking its login");
+    expect(codexFound({ ...known, authProbed: false })).toContain("Checking login");
   });
 });
 
@@ -763,17 +763,17 @@ describe("the code hosts' sections", () => {
     expect(hostAccountCopy(unknown)).toEqual({ detail: "error connecting to api.github.com", recheck: true });
     expect(hostAccountCopy({ ...unknown, checking: true })).toEqual({ detail: "Checking your login…" });
     expect(hostFound(HOST_WORDS.github, unknown)).toBe(
-      "Tug found the GitHub CLI. It couldn’t check who is logged in.",
+      "GitHub CLI found. No login.",
     );
   });
 
   test("each host says what it gives, in use or not", () => {
     expect(hostAbout(HOST_WORDS.github)).toBe("Pull requests and reviews, in the Lookout card.");
     expect(hostFound(HOST_WORDS.gitlab, answer({}))).toBe(
-      "Tug didn’t find the GitLab CLI. With it, the Lookout card shows merge requests and reviews.",
+      "GitLab CLI not found. Install it to see merge requests and reviews in Lookout.",
     );
     expect(hostFound(HOST_WORDS.github, answer({ state: "signedIn", account: "octo" }))).toBe(
-      "Tug found the GitHub CLI, logged in as octo.",
+      "GitHub CLI found. Logged in as octo.",
     );
   });
 });

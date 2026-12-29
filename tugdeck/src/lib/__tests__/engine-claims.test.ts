@@ -76,7 +76,7 @@ describe("the popup on an engine with none of Claude Code's commands", () => {
     !isHiddenSlashCommand(name) && !isUnlistedSlashCommand(name) && isRemoteCommandClaimed(name, NONE);
 
   test("lists Tug's own commands, and no stage of an arc", () => {
-    for (const name of ["arc", "brief", "cycle", "draft", "explain", "viz"]) {
+    for (const name of ["arc", "brief", "cycle", "draft", "explain", "spike", "viz"]) {
       expect(listed(`tugplug:${name}`)).toBe(true);
     }
     for (const name of ["arc-devise", "arc-review", "arc-implement", "arc-audit"]) {

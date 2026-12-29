@@ -157,7 +157,7 @@ export function CodexSection({
             onRecheck={section.recheck}
           >
             {logout.row === "offer" ? (
-              <Verb label="Log Out…" onPress={onAsk} testId="codex-signin-secondary" />
+              <Verb label="Log Out…" danger onPress={onAsk} testId="codex-signin-secondary" />
             ) : null}
           </OptionalFooter>
         )

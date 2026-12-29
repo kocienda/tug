@@ -543,7 +543,7 @@ export function folderChoices(facts: {
         projects: 0,
         partial: false,
         lastWorked: null,
-        found: storedReading === undefined ? "Looking at it…" : "Tug couldn’t look at it.",
+        found: storedReading === undefined ? "Looking at it…" : "Couldn’t read this folder.",
       },
     );
   }
@@ -575,7 +575,7 @@ export function folderOutcome(
       return `Each new session asks which ${which} in ${shown} to open. New projects go in ${shown}.`;
     }
     case "one":
-      return `Every new session opens in ${shown}. Tug never asks which project.`;
+      return `Every new session opens in ${shown}.`;
     case "new":
       return `Your first session starts a new project inside ${shown}. Nothing is ever opened in ${shown} itself.`;
   }

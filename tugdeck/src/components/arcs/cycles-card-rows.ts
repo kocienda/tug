@@ -4,7 +4,8 @@
  *
  * A row is present only when it has something to say, and no fact is said
  * twice: a gate's words are the Gate row's, so the line of how the entry
- * stands does not repeat them.
+ * stands does not repeat them. What an entry blocks, and what blocks it, are
+ * lists of their own under the rows (`cycle-relations`).
  *
  * Pure: no React, no DOM, and no store.
  *
@@ -58,8 +59,7 @@ export type CycleEntryRow =
   | { name: "Started from"; from: CycleStartedFrom }
   | { name: "Brief" | "Promised by"; brief: CycleBriefFile }
   | { name: "From"; sketches: readonly CycleReadSketch[] }
-  | { name: "Group" | "Gate"; text: string }
-  | { name: "Waits on" | "Needed by"; entries: readonly CycleEntryLink[] };
+  | { name: "Group" | "Gate"; text: string };
 
 /** One named row of an opened sketch. */
 export type CycleSketchRow =
@@ -69,7 +69,7 @@ export type CycleSketchRow =
   | { name: "Entries"; entries: readonly CycleEntryLink[] }
   | { name: "Source"; sources: readonly CycleReadSource[] };
 
-export const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
+const linkTo = (entry: Pick<CycleReadEntry, "n" | "title">): CycleEntryLink => ({
   key: entryKey(entry.n),
   text: `${entry.n} · ${entry.title}`,
 });
@@ -107,11 +107,6 @@ export function cycleEntryRows(
   if (sketches.length > 0) rows.push({ name: "From", sketches });
   if (entry.group !== undefined && entry.group !== "") rows.push({ name: "Group", text: entry.group });
   if (entry.note !== undefined && entry.note !== "") rows.push({ name: "Gate", text: entry.note });
-  // A wait on a number the cycle does not hold is nothing to wait for.
-  const waits = read.entries.filter((other) => entry.waits.includes(other.n));
-  if (waits.length > 0) rows.push({ name: "Waits on", entries: waits.map(linkTo) });
-  const needed = read.entries.filter((other) => other.waits.includes(entry.n));
-  if (needed.length > 0) rows.push({ name: "Needed by", entries: needed.map(linkTo) });
   return rows;
 }
 
@@ -141,7 +136,7 @@ export function cycleStepsWords(steps: readonly Pick<ArcStep, "status">[]): stri
 export function cycleEntryStanding(entry: CycleReadEntry): string {
   // A gate is the Gate row's to say.
   if (entry.note !== undefined && entry.sentence === entry.note) {
-    return entry.state === "ready" ? cycleReadyWords(entry.kind) : "Not ready";
+    return entry.state === "ready" ? cycleReadyWords(entry) : "Not ready";
   }
   return entry.sentence;
 }

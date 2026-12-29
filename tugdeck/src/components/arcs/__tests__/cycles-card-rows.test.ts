@@ -51,9 +51,7 @@ describe("cycleEntryRows", () => {
   it("has every row, in order, when each has something to say", () => {
     const one = entry(2, "running", { arc: "two", session: "s", from: ["A"], group: "Later", note: "a feel check", waits: [1] });
     const rows = rowsOf(one, [entry(1, "joined"), entry(3, "waiting", { waits: [2] })], [sketch("A")]);
-    expect(names(rows)).toEqual(["Cycle", "Arc", "Brief", "From", "Group", "Gate", "Waits on", "Needed by"]);
-    expect(rows).toContainEqual({ name: "Waits on", entries: [{ key: "e1", text: "1 · Entry 1" }] });
-    expect(rows).toContainEqual({ name: "Needed by", entries: [{ key: "e3", text: "3 · Entry 3" }] });
+    expect(names(rows)).toEqual(["Cycle", "Arc", "Brief", "From", "Group", "Gate"]);
   });
 
   it("names a running arc's session, and a joined arc's commit where it landed", () => {
@@ -157,7 +155,7 @@ describe("how an opened entry stands", () => {
     expect(cycleEntryStanding(entry(1, "ready", { note: "a gate", sentence: "a gate" }))).toBe("Ready to start");
     expect(cycleEntryStanding(entry(1, "ready", { kind: "spike", note: "a gate", sentence: "a gate" }))).toBe("Waiting for an answer");
     expect(cycleEntryStanding(entry(1, "waiting", { note: "a gate", sentence: "a gate" }))).toBe("Not ready");
-    expect(cycleEntryStanding(entry(1, "waiting", { note: "a gate", sentence: "Waits on 2" }))).toBe("Waits on 2");
+    expect(cycleEntryStanding(entry(1, "waiting", { note: "a gate", sentence: "Blocked by 2" }))).toBe("Blocked by 2");
   });
 
   it("says why a begun arc has no steps, and nothing of one that has not begun", () => {

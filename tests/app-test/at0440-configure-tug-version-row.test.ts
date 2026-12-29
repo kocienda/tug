@@ -104,7 +104,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the Claude Code section reports its versio
               claude: {
                 state: "needs",
                 facts: {
-                  "claude-version": { detail: `2.1.200 · Tug needs ${FLOOR} or later`, buttons: ["Update"] },
+                  "claude-version": { detail: `2.1.200 · Needs ${FLOOR} or later`, buttons: ["Update"] },
                 },
               },
             },

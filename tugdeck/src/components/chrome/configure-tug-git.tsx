@@ -70,8 +70,8 @@ export function GitSection({ section, home }: { section: GitSectionModel; home: 
         overdue
           ? unansweredCopy("git")
           : standing.looking
-            ? "Tug is looking for git…"
-            : "How Tug shows, saves and undoes changes."
+            ? "Looking for git…"
+            : "Shows, saves and undoes changes."
       }
       footer={
         overdue ? (

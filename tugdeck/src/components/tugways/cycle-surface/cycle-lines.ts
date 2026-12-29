@@ -190,7 +190,7 @@ export type CycleLineMark =
 /** The mark an entry's line ends in. */
 export function cycleLineMark(
   entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> &
-    Partial<Pick<CycleReadEntry, "stub" | "sentence" | "kind">>,
+    Partial<Pick<CycleReadEntry, "stub" | "sentence" | "kind" | "spike">>,
 ): CycleLineMark {
   if (entry.state === "stub") {
     return { kind: "words", text: entry.stub?.takenBy !== undefined ? CYCLE_BRIEFING : "Stub" };
@@ -203,7 +203,7 @@ export function cycleLineMark(
   if (entry.state === "done") return { kind: "words", text: entry.sentence ?? "Settled" };
   // Nothing is started on a spike or a checklist, so neither is Ready.
   if (entry.state === "ready" && entry.kind !== undefined) {
-    return { kind: "words", text: entry.note ?? cycleReadyWords(entry.kind) };
+    return { kind: "words", text: entry.note ?? cycleReadyWords(entry) };
   }
   if (entry.state === "running" && entry.track !== null) return { kind: "track", track: entry.track };
   return { kind: "state", state: entry.state };
@@ -539,7 +539,7 @@ export function cycleArcStandsWords(
       return `Ready to start${where}: everything it waits on has landed.`;
     }
     case "waiting":
-      if (entry.openWaits.length > 0) return `Waits on ${entry.openWaits.join(", ")}.`;
+      if (entry.openWaits.length > 0) return `Blocked by ${entry.openWaits.join(", ")}.`;
       return entry.note !== undefined ? `Not ready: ${entry.note}.` : "Not ready.";
     case "stub":
       // The line already says `Stub`, and the rows and the verbs

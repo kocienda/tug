@@ -328,7 +328,7 @@ describe("cycleArcStandsWords", () => {
 
   test("a waiting arc names the waits still open", () => {
     expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1, 2, 3], openWaits: [2, 3] }), 0, undefined)).toBe(
-      "Waits on 2, 3.",
+      "Blocked by 2, 3.",
     );
     expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1] }), 0, undefined)).toBe("Not ready.");
   });

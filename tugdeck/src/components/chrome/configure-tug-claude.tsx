@@ -273,12 +273,12 @@ function accountLine(
 
 /** Where things stand, under the title. */
 function claudeDescription(auth: ReturnType<typeof useAuth>, section: ClaudeSectionModel): string {
-  if (section.standing.looking) return "Tug is looking for Claude Code…";
+  if (section.standing.looking) return "Looking for Claude Code…";
   if (section.overdue) return unansweredCopy("Claude Code");
-  if (auth.reason === "claude_missing") return "Tug needs it to run a session.";
-  if (section.tooOld) return "Tug needs a newer version to run a session.";
-  if (auth.loggedIn === true) return "The engine Tug runs sessions on.";
-  return "Tug needs a Claude login to run a session.";
+  if (auth.reason === "claude_missing") return "Install it to run sessions.";
+  if (section.tooOld) return "Update it to run sessions.";
+  if (auth.loggedIn === true) return "Runs your sessions.";
+  return "Log in to run sessions.";
 }
 
 export function ClaudeSection({
@@ -330,7 +330,7 @@ export function ClaudeSection({
         ) : logout.row === "answers" ? (
           <LogoutAnswers id="claude" onCancel={onCancel} onLogOut={onLogOut} />
         ) : logout.row === "offer" ? (
-          <Verb label="Log Out…" onPress={onAsk} testId="signin-secondary" />
+          <Verb label="Log Out…" danger onPress={onAsk} testId="signin-secondary" />
         ) : undefined
       }
     >
@@ -351,7 +351,7 @@ export function ClaudeSection({
                   {shell !== null && (!firstRun || !loggedIn) ? (
                     <div className="configure-tug-note" data-testid="configure-tug-shell-auth-note">
                       <Secondary>{shell.line}</Secondary>
-                      <SetupInfo label="Why Tug doesn’t use your shell’s login" paragraphs={shell.info} />
+                      <SetupInfo label="Why your shell’s login isn’t used" paragraphs={shell.info} />
                     </div>
                   ) : null}
                 </>

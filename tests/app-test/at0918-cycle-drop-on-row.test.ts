@@ -288,7 +288,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         const left = await card.evalJS<Line[]>(readLines);
         expect(left.map((r) => r.key), "the dropped entry is still open").toEqual(["e2"]);
         expect(
-          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${MAP} .cycle-map-tile`)}).length`),
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${MAP} .cycle-map-tile:not([data-standalone])`)}).length`),
           "nothing left the card: entry 1 has not settled",
         ).toBe(2);
         expect(await sealsNow(), "and both sketches keep their seals").toEqual(["A", "B"]);

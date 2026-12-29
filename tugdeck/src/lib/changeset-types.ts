@@ -1375,6 +1375,14 @@ export interface SpikeWire {
   /** What was made to find out; absent until somebody says. */
   tried?: SpikeTriedWire;
   options: SpikeOptionWire[];
+  /** The session that took the question up, when it may be named: its live segment while it has one. */
+  taken_by?: string;
+  taken_callsign?: string;
+  /** Whether that session is live, so the answer is being found out now. */
+  taken_live?: boolean;
+  /** The number of the option the findings point to, and why, while the question is open. */
+  lean?: number;
+  lean_why?: string;
   /** The number of the option chosen, while one is. */
   answer?: number;
   /** The entries the user said to keep when the answer suggested dropping them. */

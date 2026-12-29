@@ -1,0 +1,78 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .cycle-entry-list-row (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content       | the same on a raised ground (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-entry-list-said, .cycle-entry-group-heading (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | the same on a raised ground (color) |
+ */
+
+/* cycle-entry-list.css — entries of a cycle as rows, in the type of whatever
+   they stand in.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
+   tile keeps its own tokens. */
+
+.cycle-entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-inline-size: 66ch;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.cycle-entry-list-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 38px;
+  text-align: start;
+  line-height: 1.35;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* A row's title is text as well as a press: a drag over it selects its words. */
+.cycle-entry-list-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button.cycle-entry-list-row:hover .cycle-entry-list-title {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.cycle-entry-list-said,
+.cycle-entry-group-heading {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.cycle-entry-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.cycle-relations {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}

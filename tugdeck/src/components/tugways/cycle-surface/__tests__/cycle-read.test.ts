@@ -24,6 +24,7 @@ import type {
   CycleEntryWire,
   CycleWire,
   WorkspacesChangesetSnapshot,
+  SpikeWire,
 } from "@/lib/changeset-types";
 
 import {
@@ -185,7 +186,7 @@ describe("here and elsewhere", () => {
       away(),
     );
     expect(read.entries.map((e) => e.title)).toEqual([spikes![0]!.title, "Bugs", "3.md", "Checklist"]);
-    expect(read.entries.map((e) => e.sentence)).toEqual(["Answered", "Open", "Waits on 2", "All settled"]);
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Answered", "Open", "Blocked by 2", "All settled"]);
     expect(read.entries[2]!.openWaits).toEqual([2]);
     // An answer is a check on the map, and no landing in the count.
     expect(read.tiles[0]!.state).toBe("joined");
@@ -448,7 +449,7 @@ describe("entries and tiles", () => {
       "Joined",
       "Running in this session",
       "after the release",
-      "Waits on 2, 3",
+      "Blocked by 2, 3",
     ]);
     // A met wait is not named: entry 3 waits on 1, which has joined.
     expect(here[2]!.openWaits).toEqual([]);
@@ -462,7 +463,7 @@ describe("entries and tiles", () => {
     const fourth = readCycle(goldenWith((e) => (e.n === 4 ? { ...e, waits: [1, 3, 9] } : e)), away()).entries[3]!;
     // 1 has joined, and 9 is not in the cycle.
     expect(fourth.openWaits).toEqual([3]);
-    expect(fourth.sentence).toBe("Waits on 3");
+    expect(fourth.sentence).toBe("Blocked by 3");
     // The record's waits are kept whole for the map.
     expect(fourth.waits).toEqual([1, 3, 9]);
   });
@@ -470,7 +471,7 @@ describe("entries and tiles", () => {
   test("a ready entry with no note is ready to start, and entries read in number order", () => {
     const read = readCycle(cycle([entry(2, "waiting", { waits: [1] }), entry(1, "ready")]), ctx());
     expect(read.entries.map((e) => e.key)).toEqual([entryKey(1), entryKey(2)]);
-    expect(read.entries.map((e) => e.sentence)).toEqual(["Ready to start", "Waits on 1"]);
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Ready to start", "Blocked by 1"]);
   });
 
   test("tiles carry state, waits and sketches, and no corner dot", () => {
@@ -516,6 +517,19 @@ describe("entries and tiles", () => {
       expect(r.tiles.map((t) => t.kind)).toEqual(["spike", undefined, "checklist", undefined, "spike"]);
       expect(r.tiles[0]!.label).toStartWith("Spike · ");
       expect(r.tiles[0]!.label).toEndWith(" · Waiting for an answer");
+    });
+
+    test("a question says where its answer is, and runs on the map while a session finds it", () => {
+      const at = (more: Partial<SpikeWire>, over: Partial<CycleEntryWire> = {}) => {
+        const made = spike(1, "ready", over);
+        const r = read([{ ...made, spike: { ...made.spike!, ...more } }]);
+        return [r.entries[0]!.sentence, r.tiles[0]!.state];
+      };
+      expect(at({})).toEqual(["Waiting for an answer", "ready"]);
+      expect(at({ taken_by: "s", taken_live: true })).toEqual(["Running in a session", "running"]);
+      expect(at({ taken_by: "s" })).toEqual(["Waiting for an answer", "ready"]);
+      expect(at({ taken_by: "s", taken_live: true, lean: 1 })).toEqual(["Ready for your answer", "ready"]);
+      expect(at({}, { note: "after the beta" })).toEqual(["after the beta", "ready"]);
     });
 
     test("answering, dropping or asking again moves no mark", () => {
@@ -617,7 +631,7 @@ describe("entries and tiles", () => {
       "The arc cockpit · Joined",
       "Fix the join · Running in this session",
       "arc-hardening-brief.md · after the release",
-      "arc-polish-brief.md · Waits on 2, 3",
+      "arc-polish-brief.md · Blocked by 2, 3",
     ]);
   });
 
@@ -652,7 +666,7 @@ describe("entries and tiles", () => {
     expect(read.tiles.map((t) => t.label)).toEqual([
       "Animals · The cast: 100 more members · Running",
       "People · The cast: 100 more members · Ready to start",
-      "3.md · Waits on 2",
+      "3.md · Blocked by 2",
     ]);
     // The name an arc command takes is the one the entry was queued under, else its arc's.
     expect(read.entries.map((e) => e.name)).toEqual(["cast-animals", "cast-people", undefined]);

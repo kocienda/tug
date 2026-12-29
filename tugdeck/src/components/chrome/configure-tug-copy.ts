@@ -3,6 +3,9 @@
  * so the wording rules are unit-testable without importing the CSS-bearing
  * `.tsx` (mirrors the `session-card-banner-spec` pattern). [D106]
  *
+ * The panel never names Tug or speaks of it in the third person: it says what
+ * was found or what to do, in as few words as will carry it.
+ *
  * @module components/chrome/configure-tug-copy
  */
 
@@ -79,7 +82,7 @@ export function loginSourcePhrase(account: LoginFacts): string {
     case "settings_helper":
       return "an apiKeyHelper in Claude Code's settings";
     case "unknown":
-      return "a login Tug can't identify";
+      return "an unidentified login";
   }
 }
 
@@ -173,7 +176,7 @@ export function logoutConfirmMessage(account: LoginFacts | null): string {
   if (account.loginSource !== "subscription") {
     const who =
       account.loginSource === "unknown"
-        ? "Tug can't tell which login Claude Code is using, so it may not be your Claude subscription."
+        ? "Claude Code's login can't be identified, so it may not be your Claude subscription."
         : `You're logged in through ${loginSourcePhrase(account)}, which is not your Claude subscription.`;
     return `${who} ${consequence}`;
   }
@@ -253,7 +256,7 @@ export function logoutStepSentence(account: LoginFacts | null): string {
  */
 export function logoutUnavailableCopy(account: LoginFacts): string {
   const where = originSentence(account);
-  return `You're logged in through ${loginSourcePhrase(account)}, which Tug can't remove.${where ? ` ${where}` : ""} ${logoutStepSentence(account)}`;
+  return `You're logged in through ${loginSourcePhrase(account)}, which can't be removed here.${where ? ` ${where}` : ""} ${logoutStepSentence(account)}`;
 }
 
 /**
@@ -299,8 +302,8 @@ export function shellAuthVarsCopy(
       : "Your shell’s Claude login isn’t used.",
     info: [
       keyOnly
-        ? "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key."
-        : `Your shell sets ${names}. Tug leaves ${it} out of your sessions, so they run on the login you make here.`,
+        ? "Your shell sets ANTHROPIC_API_KEY. Your sessions leave it out, so they run on your Claude plan and aren’t billed per token to that key."
+        : `Your shell sets ${names}. Your sessions leave ${it} out, so they run on the login you make here.`,
       `claude in a terminal still uses ${it}, so it may be logged in to a different account.`,
     ],
   };
@@ -387,7 +390,7 @@ export function claudeTooOldCopy(
   installed: string,
   minimum: string = MIN_CLAUDE_CODE_VERSION,
 ): string {
-  return `${installed} · Tug needs ${minimum} or later`;
+  return `${installed} · Needs ${minimum} or later`;
 }
 
 /**
@@ -441,7 +444,7 @@ export function sessionTurnRefusal(engine: string, installedClaude: string | nul
 export function projectFolderFound(folder: ProjectFolder): string {
   const { kind, projects, partial, worked } = folder;
   if (kind === "one") return "One project. Every session opens in it.";
-  if (kind === "new") return "New. Tug makes it, and each project gets a folder inside.";
+  if (kind === "new") return "New folder. Each project gets a folder inside.";
   const held = `${partial ? "At least " : ""}${projects} ${projects === 1 ? "project" : "projects"}.`;
   if (worked === 0) return held;
   const which = projects === 1 && !partial ? "it" : `${worked} of them`;
@@ -516,9 +519,9 @@ export function hostToolsCopy(tools: {
     // A git that answered, and is too old. `developerDir` is set only when the
     // probe had to ask about it, which is exactly the Apple-git case.
     return tools.developerDir !== null
-      ? { detail: `${tools.gitVersion} · Tug needs ${floor} or later`, cta: "Install" }
+      ? { detail: `${tools.gitVersion} · Needs ${floor} or later`, cta: "Install" }
       : {
-          detail: `${tools.gitVersion} at ${tools.gitPath ?? "an unknown path"} · Tug needs ${floor} or later`,
+          detail: `${tools.gitVersion} at ${tools.gitPath ?? "an unknown path"} · Needs ${floor} or later`,
           recheck: true,
         };
   }
@@ -650,7 +653,7 @@ export function codexVersionCopy(snapshot: OpenaiAuthSnapshot): CodexFactCopy {
     installed === null
       ? "Not installed."
       : floor !== null && compareDottedVersions(installed, floor) < 0
-        ? `${installed} · Tug needs ${floor} or later.`
+        ? `${installed} · Needs ${floor} or later.`
         : null;
   if (lacks === null) return { detail: installed ?? "" };
   // Recheck stands beside the command; with none to show it is the line's own button.
@@ -718,20 +721,20 @@ export const CODEX_ABOUT = "A second engine for sessions, on your ChatGPT plan."
 
 /** What Tug found of Codex, said while it is not in use. */
 export function codexFound(snapshot: OpenaiAuthSnapshot): string {
-  if (!snapshot.versionProbed) return "Tug is looking for Codex…";
+  if (!snapshot.versionProbed) return "Looking for Codex…";
   if (snapshot.installed === null) {
-    return "Tug didn’t find Codex on this Mac. It is a second engine for sessions, on your ChatGPT plan.";
+    return "Codex not found. Install it to run sessions on your ChatGPT plan.";
   }
-  const found = `Tug found Codex ${snapshot.installed}`;
-  if (!snapshot.authProbed) return `${found}, and is checking its login…`;
+  const found = `Codex ${snapshot.installed} found.`;
+  if (!snapshot.authProbed) return `${found} Checking login…`;
   if (snapshot.signedIn === true) {
     const plan = chatgptPlanName(snapshot.planType);
-    return `${found}, logged in as ${snapshot.email ?? "an unknown account"}${plan === undefined ? "" : ` on ChatGPT ${plan}`}.`;
+    return `${found} Logged in as ${snapshot.email ?? "an unknown account"}${plan === undefined ? "" : ` on ChatGPT ${plan}`}.`;
   }
-  if (snapshot.account === "key") return `${found}, on an API key.`;
+  if (snapshot.account === "key") return `${found} On an API key.`;
   return snapshot.signedIn === null
-    ? `${found}. It couldn’t check who is logged in.`
-    : `${found}. Nobody is logged in to it.`;
+    ? `${found} Login not checked.`
+    : `${found} No login.`;
 }
 
 /**
@@ -825,25 +828,28 @@ export function hostAbout({ shows }: HostWords): string {
   return `${shows.replace(/^\w/, (c) => c.toUpperCase())}, in the Lookout card.`;
 }
 
-/** What Tug found of a host's CLI, said while the host is not in use. */
+/**
+ * What was found of a host's CLI, said while the host is not in use. A login
+ * that could not be checked reads as none: the button is the same either way,
+ * and the account line gives the reason once the host is in use.
+ */
 export function hostFound({ name, shows }: HostWords, { cli }: HostCli): string {
-  const found = `Tug found the ${name} CLI`;
+  const found = `${name} CLI found.`;
   switch (cli?.state) {
     case undefined:
-      return `Tug is looking for the ${name} CLI…`;
+      return `Looking for the ${name} CLI…`;
     case "missing":
-      return `Tug didn’t find the ${name} CLI. With it, the Lookout card shows ${shows}.`;
+      return `${name} CLI not found. Install it to see ${shows} in Lookout.`;
     case "signedIn":
-      return cli?.account ? `${found}, logged in as ${cli.account}.` : `${found}, logged in.`;
+      return cli?.account ? `${found} Logged in as ${cli.account}.` : `${found} Logged in.`;
     case "signedOut":
-      return `${found}. Nobody is logged in to it.`;
     case "unknown":
-      return `${found}. It couldn’t check who is logged in.`;
+      return `${found} No login.`;
   }
 }
 
 /** What a section says when Tug asked about `what` and heard nothing back. */
 export function unansweredCopy(what: string): string {
-  return `Tug got no answer about ${what}.`;
+  return `Couldn’t check ${what}.`;
 }
 

@@ -1,6 +1,6 @@
 /**
  * What a cycle surface keeps across a reload: the keeper changes someone has
- * opened on each cycle.
+ * opened on each cycle, and the conversations someone has folded away.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead, CycleReadAct } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
+import { CYCLE_CONVERSATION_DOMAIN, keepConversationFolded, readConversationsFolded } from "@/lib/cycle-conversation-store";
 import { CYCLE_SEEN_DOMAIN, cycleSeenAfter, markCycleSeen, readCycleSeen } from "@/lib/cycle-seen-store";
 import type { TaggedValue, TugbankClient } from "@/lib/tugbank-client";
 import { getTugbankClient, setTugbankClient } from "@/lib/tugbank-singleton";
@@ -57,6 +58,23 @@ const READ = {
   sketches: [],
   keeper: { acts: [act("act-1", entryKey(1)), act("act-2", entryKey(2))], pins: [] },
 } as unknown as CycleRead;
+
+describe("the conversations folded away on a cycle", () => {
+  test("each mark keeps its own, shown until it is folded and again when it is unfolded", () => {
+    expect(readConversationsFolded("cycle-1").size).toBe(0);
+    keepConversationFolded("cycle-1", "e1", true);
+    keepConversationFolded("cycle-1", "e2", true);
+    keepConversationFolded("cycle-1", "e1", false);
+    expect([...readConversationsFolded("cycle-1")]).toEqual(["e2"]);
+    expect(readConversationsFolded("cycle-2").size).toBe(0);
+    expect(bank.puts.every(([domain]) => domain === CYCLE_CONVERSATION_DOMAIN)).toBe(true);
+  });
+
+  test("keeping what is kept already writes nothing", () => {
+    keepConversationFolded("cycle-1", "e1", false);
+    expect(bank.puts).toEqual([]);
+  });
+});
 
 describe("the keeper changes seen on a cycle", () => {
   test("a change is new until it is marked seen, and then it is seen for the cycle", () => {

@@ -144,8 +144,8 @@ const INITIAL: OpenaiAuthSnapshot = {
 export const SIGN_IN_DEADLINE_MS = 330_000;
 
 /** The sentences a sign-in ends on when tugcast is not the one ending it. */
-export const SIGN_IN_NOT_CONNECTED = "Tug isn’t connected, so the login couldn’t start.";
-export const SIGN_IN_CONNECTION_LOST = "The connection to Tug was lost during the login.";
+export const SIGN_IN_NOT_CONNECTED = "Not connected, so the login couldn’t start.";
+export const SIGN_IN_CONNECTION_LOST = "Connection lost during the login.";
 export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the login.";
 
 /**
@@ -155,8 +155,8 @@ export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the login.";
 export const ADD_KEY_DEADLINE_MS = 45_000;
 
 /** The sentences a change to the accounts ends on when tugcast did not answer it. */
-export const ACCOUNT_NOT_CONNECTED = "Tug isn’t connected, so nothing was changed.";
-export const ADD_KEY_CONNECTION_LOST = "The connection to Tug was lost while the key was being checked.";
+export const ACCOUNT_NOT_CONNECTED = "Not connected, so nothing was changed.";
+export const ADD_KEY_CONNECTION_LOST = "Connection lost while the key was being checked.";
 export const ADD_KEY_DEADLINE_PASSED = "No answer came back about the key.";
 
 /** What the store needs of the connection: a send that says whether it went, and the disconnect watch. */

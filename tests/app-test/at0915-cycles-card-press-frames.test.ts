@@ -504,7 +504,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
             const tile = map.querySelector('.cycle-map-tile[data-key="e${n}"]').getBoundingClientRect();
             const frame = map.querySelector('[data-slot="cycle-map-under"][data-key="e${n}"] [data-slot="cycle-map-under-frame"]').getBoundingClientRect();
             const join = map.querySelector('.cycle-map-under-join[data-join="${n}"]').getBoundingClientRect();
-            const next = Array.from(map.querySelectorAll(".cycle-map-tile")).map((el) => el.getBoundingClientRect().top).filter((top) => top > tile.bottom);
+            const next = Array.from(map.querySelectorAll(".cycle-map-tile:not([data-standalone])")).map((el) => el.getBoundingClientRect().top).filter((top) => top > tile.bottom);
             return {
               tileTop: Math.round(tile.top), tileFoot: Math.round(tile.bottom), top: Math.round(frame.top), foot: Math.round(frame.bottom),
               right: Math.round(map.getBoundingClientRect().right - frame.right),

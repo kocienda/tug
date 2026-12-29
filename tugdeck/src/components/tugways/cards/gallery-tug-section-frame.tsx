@@ -74,7 +74,7 @@ export function GalleryTugSectionFrame(): React.ReactElement {
           icon={<GitBranch />}
           iconTone="active"
           title="git"
-          description="How Tug shows, saves and undoes changes."
+          description="Shows, saves and undoes changes."
           trailing={REQUIRED}
         >
           <TugProgressIndicator variant="bar" label="Installing…" />
@@ -134,7 +134,7 @@ export function GalleryTugSectionFrame(): React.ReactElement {
           data-testid="gallery-section-frame-dimmed"
           icon={<Bot />}
           title="Use OpenAI Codex too?"
-          description="Tug found Codex, logged in as sam@example.com."
+          description="Codex found. Logged in as sam@example.com."
           trailing={OPTIONAL}
           dimmed
           footer={

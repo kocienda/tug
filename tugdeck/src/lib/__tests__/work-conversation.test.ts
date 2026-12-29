@@ -11,6 +11,7 @@ import {
   conversationPictureUrl,
   conversationRows,
   conversationUrl,
+  conversationWords,
   entrySubject,
   gapWords,
   leftOutUrl,
@@ -249,6 +250,19 @@ describe("what is said of it", () => {
     expect([gapWords({ turns: 1, spans: [] }), gapWords({ turns: 4, spans: [] })]).toEqual(["… 1 turn", "… 4 turns"]);
     expect(gapWords({ turns: 4, gone: 1, spans: [] })).toBe("… 4 turns, 1 no longer on this Mac");
     expect(gapWords({ turns: 4, gone: 4, spans: [] })).toBe("… 4 turns, no longer on this Mac");
+  });
+
+  it("heads the conversation with how many turns are shown, of how many there are", () => {
+    const turn = (number: number, left = 0) => ({
+      session_id: "s",
+      number,
+      items: [],
+      ...(left > 0 ? { left_out_before: { turns: left, spans: [] } } : {}),
+    });
+    expect(conversationWords({ came_about: [{ turns: [turn(1)] }], work: [] })).toBe("Conversation · 1 turn");
+    const work = [{ turns: [turn(4, 3), turn(5)], left_out_after: { turns: 4, spans: [] } }];
+    expect(conversationWords({ came_about: [{ turns: [turn(1)] }], work })).toBe("Conversation · 3 turns of 10");
+    expect(conversationWords({ came_about: [], work: [{ turns: [] }] })).toBe("Conversation");
   });
 
   it("lists every picture of both halves in order, each under a key of its own", () => {

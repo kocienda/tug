@@ -1036,6 +1036,28 @@ pub enum SpikeCommands {
         /// Entries of the spike's cycle, by number.
         entries: Vec<u32>,
     },
+    /// Take a question up for this session, which is finding out the answer,
+    /// and print the spike.
+    ///
+    /// Every surface then says a session is running it, for as long as this
+    /// session is live. Another session that takes it up has the mark instead.
+    Take {
+        /// The spike's id, or its entry on a cycle, as `<cycle>/<n>`.
+        address: String,
+        /// The session taking it up. The calling session when absent.
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// Say which option the findings point to, and why, in place of what was
+    /// said before. It answers nothing: the answer is the user's.
+    Lean {
+        /// The spike's id.
+        id: String,
+        /// The option's number.
+        option: u32,
+        /// Why, in one sentence.
+        why: String,
+    },
     /// Answer the question with an option. The answer is the user's: run
     /// this only when they gave it.
     Choose {

@@ -122,7 +122,7 @@ export function GalleryTugSectionGroup(): React.ReactElement {
                   icon={<GitBranch />}
                   iconTone="active"
                   title="git"
-                  description="How Tug shows, saves and undoes changes."
+                  description="Shows, saves and undoes changes."
                 />
                 <TugSectionFrame icon={<GitPullRequest />} title="Use GitHub?" dimmed />
                 <TugSectionFrame icon={<GitMerge />} title="Use GitLab?" dimmed />

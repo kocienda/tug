@@ -386,7 +386,7 @@ describe.skipIf(!SHOULD_RUN)("AT1036: a landed arc whose sessions are closed", (
         note("at1036 the Session fact", JSON.stringify(level));
         expect(level.off, "the label is level with the 26px atom").toBeLessThan(0.6);
         expect(landed.blocks.wanted).toContain(ASKED);
-        expect(landed.blocks.wanted).toContain(PURPOSE);
+        expect(landed.blocks.purpose).toContain(PURPOSE);
         expect(landed.blocks.last).toContain("How it ended");
         expect(landed.blocks.last).toContain(LAST);
         expect(landed.blocks.pictures).toContain("To look at · 1");

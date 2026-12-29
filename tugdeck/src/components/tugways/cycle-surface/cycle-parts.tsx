@@ -47,6 +47,8 @@ export interface CycleHostParts {
   onStart?: (entry: CycleReadEntry) => void;
   /** Show an entry or a sketch, by its key, in a full-size Cycles & Arcs card. The sidebar card alone passes it. */
   onShowInCard?: (key: string) => void;
+  /** Open an entry or a sketch of the cycle, by its key: what a row naming one does. With `beside`, next to those open. */
+  onMark?: (key: string, beside: boolean) => void;
 }
 
 export const CycleHostPartsContext = React.createContext<CycleHostParts>({});

@@ -47,7 +47,7 @@ const COMMAND = part("claude-logout-command");
 const commandShown = (overlay: BodyApp): Promise<string | null> =>
   overlay.evalJS<string | null>(`document.querySelector(${JSON.stringify(COMMAND)})?.textContent ?? null`);
 
-const UNCLEARED = "You're logged in through the ant CLI's \"default\" Console profile, which Tug can't remove.";
+const UNCLEARED = "You're logged in through the ant CLI's \"default\" Console profile, which can't be removed here.";
 
 describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what it came to", () => {
   test(

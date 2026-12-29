@@ -334,6 +334,14 @@ export function briefPromptArgs(entry: { cycle: string; n: number; text?: string
   return `Write the brief for ${work} of ${cycle} (${briefCommandArgs(entry)}).`;
 }
 
+/** The slash command that finds out a question's answer, without its slash. */
+export const SPIKE_COMMAND = "spike";
+
+/** What follows the command's name: the question's entry on its cycle, or the question's own id when it is on none. */
+export function spikeCommandArgs(spike: { id: string; cycle?: string; n?: number }): string {
+  return spike.cycle !== undefined && spike.n !== undefined ? `${spike.cycle}/${spike.n}` : spike.id;
+}
+
 /**
  * The name `/arc` gives an arc handed a brief and no name: the brief's file
  * stem, with a trailing `-brief` removed. `briefs/one-door-brief.md` is

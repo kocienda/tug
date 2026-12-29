@@ -93,6 +93,7 @@ import {
   cycleNoArcWords,
   pressCycleCardTile,
 } from "@/components/tugways/cycle-surface/cycle-lines";
+import { revealWhole } from "@/components/tugways/cycle-surface/cycle-map-reveal";
 import { CycleMapWell, type CycleMapWellHeight } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   CycleHostPartsContext,
@@ -293,8 +294,12 @@ export function CycleRailBody({
           },
     [onShowInCard],
   );
+  // Its rule is written with the presses below; the parts keep one function.
+  const goToRef = useRef<(key: string) => void>(() => {});
+  const onMark = useMemo(() => (key: string): void => goToRef.current(key), []);
   const hostParts = useMemo<CycleHostParts>(
     () => ({
+      onMark,
       ...(verbs !== undefined ? { verbs } : {}),
       ...(onOpenSession !== undefined ? { onOpenSession } : {}),
       ...(onProposal !== undefined ? { onProposal } : {}),
@@ -302,7 +307,7 @@ export function CycleRailBody({
       ...(onStart !== undefined ? { onStart } : {}),
       ...(showInCard !== undefined ? { onShowInCard: showInCard } : {}),
     }),
-    [verbs, onOpenSession, onProposal, onDrop, onStart, showInCard],
+    [verbs, onOpenSession, onProposal, onDrop, onStart, showInCard, onMark],
   );
 
   // A sketch's reading. It changes no height and waits for nothing.
@@ -338,6 +343,18 @@ export function CycleRailBody({
     if (next === opened) return;
     onArcs(next, rootRef.current);
     if (next.includes(key)) followOpened(key, by);
+  };
+  // A row that names another entry opens it beside those open, and shows one that is open already.
+  goToRef.current = (key: string): void => {
+    if (opened.includes(key)) {
+      const at = rootRef.current?.querySelector<HTMLElement>(`[data-slot="cycle-surface-asset"][data-asset="${CSS.escape(key)}"][data-open]`);
+      if (at != null) revealWhole(at);
+      return;
+    }
+    const next = pressCycleCardTile(read, opened, key);
+    if (next === opened) return;
+    onArcs(next, rootRef.current);
+    followOpened(key, "pointer");
   };
   // The map's ground: a press there changes nothing on the card.
   const pressGround = (): void => {};

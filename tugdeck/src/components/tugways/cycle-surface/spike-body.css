@@ -11,78 +11,161 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role       | Context |
  * |------------------------------------------------|---------------------------------------------------|------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content    | .spike-body on the shade and the sidebar card (color) |
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content    | .spike-body on the full-size card (color) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-option (border) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | .spike-body-option on the full-size card (border) |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-option[data-standing="answer"] (border-color) |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | the same on the full-size card (border-color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content    | .spike-body on the cards and the shade (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content    | .spike-body on a raised ground (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-box, .spike-body-effect (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | the same on a raised ground (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .spike-body-answer (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | the same on a raised ground (border-color) |
  */
 
 /* spike-body.css — an opened spike. Its quiet words and its refusals are the
    surface's (`cycle-surface.css`).
 
    Laws: [L06] an option's standing is `data-standing`; [L16] pairings
-   declared; [L19] component authoring guide; [L20] the buttons, the segments
-   and the atoms keep their own tokens. */
+   declared; [L19] component authoring guide; [L20] the buttons, the choice,
+   the segments and the atoms keep their own tokens. */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
 .spike-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-sm);
+  container-type: inline-size;
   min-inline-size: 0;
   color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-xs);
-  line-height: 1.4;
-}
-
-.spike-body-question {
-  font-size: var(--tug-font-size-sm);
   overflow-wrap: anywhere;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
-.spike-body-option {
+/* A question and its answers keep to a line short enough to read, however
+   wide the card is. */
+.spike-body-column {
   display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-inline-size: 560px;
+  font-size: var(--tug-font-size-md);
+  line-height: 1.55;
+}
+
+.spike-body-open {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.spike-body-column .cycle-surface-quiet {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+}
+
+.spike-body-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spike-body-question {
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* An answer long enough to wrap stays at the start of its line. */
+.spike-body-label {
+  display: block;
+  text-align: start;
+  line-height: 1.4;
+}
+
+.spike-body-found {
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+}
+
+.spike-body-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--tug-space-sm);
-  padding: var(--tug-space-xs) var(--tug-space-sm);
+  gap: 8px 12px;
+}
+
+.spike-body-end {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+/* The session finding out, and what it came to. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
+.spike-body-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 10px 14px;
   border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  border-radius: var(--tug-radius-sm, 4px);
+  border-radius: 6px;
+}
+
+.spike-body-why {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+}
+
+.spike-body-strong {
+  font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
-.spike-body-option[data-standing="answer"] {
-  border-color: var(--tug7-element-tone-border-normal-success-rest);
+.spike-body-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--tug7-element-tone-border-normal-success-rest);
 }
 
 /* An answer not taken stays readable: why it lost is half the record. */
-.spike-body-option[data-standing="passed"] {
-  border-style: dashed;
+.spike-body-others {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spike-body-other,
+.spike-body-words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
 }
 
 .spike-body-words {
   flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xs);
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
 }
 
-.spike-body-label {
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-/* Set in by the options' padding, so its words stand under theirs. */
 .spike-body-suggestion {
   display: flex;
   align-items: center;
   gap: var(--tug-space-xs);
-  padding-inline: var(--tug-space-sm);
 }
 
+/* What the question does to other work, ruled off from its answers. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-global-primary-normal-raised-rest */
 .spike-body-effect {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* In the sidebar the same parts stand closer, and a size down. */
+@container (max-width: 380px) {
+  .spike-body-column {
+    gap: 14px;
+    font-size: var(--tug-font-size-sm);
+  }
+
+  .spike-body-question {
+    font-size: var(--tug-font-size-md);
+  }
 }

@@ -1,0 +1,67 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mark-section-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mark-section-from (color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mark-fold (border-color) |
+ */
+
+/* mark-section.css — an opened mark's sections and folds, on the mark's own
+   ground.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
+   fold header keeps its own tokens. */
+
+.mark-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+/* The heading, and at its far end where the words are from. */
+.mark-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  max-inline-size: 66ch;
+}
+
+/* A fold's title is text as well as a press: a drag over it selects its words. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mark-section-title {
+  margin: 0;
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mark-section-from {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mark-fold {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* As wide as its words, so the rest of its line is ground. */
+.mark-fold-press {
+  align-self: flex-start;
+}

@@ -226,6 +226,20 @@ describe.skipIf(!SHOULD_RUN)("AT1029: a spike and a checklist on a cycle's map",
         expect(after[0]!.badge).toBe("joined");
         expect(after[1]!.state, "what waited on the answer is ready").toBe("ready");
         expect(await card.evalJS<boolean>(`document.querySelector('.cycle-map-wire[data-from="1"][data-to="2"]').hasAttribute("data-met")`)).toBe(true);
+
+        // A question nothing waits on neither blocks nor informs, and says so.
+        await card.nativeClickAtElement('[data-slot="cycles-card"] button[data-key="e4"]');
+        const EFFECT = '[data-slot="cycles-card-opened"] [data-slot="spike-effect"]';
+        await card.waitForCondition<boolean>(`document.querySelector('${EFFECT}') !== null`, { timeoutMs: 5000 });
+        expect(
+          await card.evalJS<unknown>(`(() => {
+            const el = document.querySelector('${EFFECT}');
+            return {
+              off: el.querySelector('[role="radiogroup"]').getAttribute("aria-disabled"),
+              says: el.textContent.includes("Nothing here to block or inform"),
+            };
+          })()`),
+        ).toEqual({ off: "true", says: true });
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

@@ -237,7 +237,8 @@ describe.skipIf(!SHOULD_RUN)("AT1032: the project's own questions and lists", ()
           })()`),
           "nothing can wait on it, so it neither blocks nor informs",
         ).toEqual({ options: ["Yes", "No"], effect: false });
-        await card.click(`${rowOf(spike)} button[aria-label="Choose Yes"]`);
+        await card.click(`${rowOf(spike)} [data-radio-value="1"]`);
+        await card.click(`${rowOf(spike)} [data-slot="spike-acts"] button:not([disabled])`);
         const answered = await drawnWhen(card, "s.sections.length === 1");
         expect(answered.sections[0]!.title).toBe("Checklists1");
 

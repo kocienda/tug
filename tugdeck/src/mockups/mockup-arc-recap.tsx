@@ -429,9 +429,9 @@ function Steps({ arc, folded }: { arc: Arc; folded: boolean }): React.ReactEleme
   const [open, setOpen] = useState(!folded);
   const done = arc.steps.filter((step) => step.status === "done").length;
   return (
-    <div className="cycles-card-mark-part">
+    <div className="mark-section">
       <TugFoldHeader className="mk-ar-fold" open={open} chevron="leading" chevronSize="xs" onOpenChange={setOpen}>
-        <span className="cycles-card-mark-section">{`Steps · ${done} of ${arc.steps.length} done`}</span>
+        <span className="mark-section-title">{`Steps · ${done} of ${arc.steps.length} done`}</span>
       </TugFoldHeader>
       {open ? (
         <TugPopupListFrame variant="item" layout="flush">
@@ -569,7 +569,7 @@ function ArcBody({ arc, version, go }: { arc: Arc; version: Version; go: Go }): 
       <Steps arc={arc} folded={version !== "transcript"} />
       {version === "both" ? (
         <div className="mk-ar-under">
-          <div className="cycles-card-mark-section">Conversation</div>
+          <div className="mark-section-title">Conversation</div>
           <Conversation arc={arc} whole={false} go={go} />
         </div>
       ) : null}
@@ -660,7 +660,7 @@ function RecapCard(): React.ReactElement {
             />
             {version === "transcript" && shown !== undefined ? (
               <div className="mk-ar-under">
-                <div className="cycles-card-mark-section">{`${CYCLE.project}:${shown.session} ^${shown.arc}`}</div>
+                <div className="mark-section-title">{`${CYCLE.project}:${shown.session} ^${shown.arc}`}</div>
                 <Conversation key={`${shown.arc} ${moment}`} arc={shown} whole go={go} />
               </div>
             ) : null}

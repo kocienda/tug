@@ -497,7 +497,7 @@ describe("the projects folder", () => {
         "Your first session starts a new project inside ~/Dev. Nothing is ever opened in ~/Dev itself.",
       );
       expect(folderOutcome({ ...holds, kind: "one", projects: 1 }, opens, "~/src/m")).toBe(
-        "Every new session opens in ~/src/m. Tug never asks which project.",
+        "Every new session opens in ~/src/m.",
       );
     }
   });
@@ -570,7 +570,7 @@ describe("logging out", () => {
       ["settings_helper", false],
     ] as const) {
       const view = claudeLogoutView({ ...auth, account: account(source) }, asked);
-      expect(view.words).toContain("which Tug can't remove");
+      expect(view.words).toContain("which can't be removed here");
       expect(view).toMatchObject({ command, row: "none", running: false });
     }
   });

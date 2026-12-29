@@ -37,7 +37,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { note } from "./_harness";
-import { codexIs, inPanel, panelReads, part, press, section } from "./configure-tug-fixture";
+import { codexIs, inPanel, panelReads, part, present, press, section } from "./configure-tug-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -87,6 +87,10 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex section", () => {
         const read = await panelReads(overlay, inUse, "the stored login settles the section", 15_000);
         note(`at1002 logged in: ${JSON.stringify(read.sections.codex)}`);
         expect(read.shown, "the engine Tug needs, then the one it doesn't").toEqual(["claude", "codex"]);
+        expect(
+          await overlay.evalJS<boolean>(present(`${part("codex-signin-secondary")}.tug-button-outlined-danger`)),
+          "Log Out… is red",
+        ).toBe(true);
 
         // ---- Log Out… asks ----
         await press(overlay, part("codex-signin-secondary"));
@@ -114,7 +118,7 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex section", () => {
             sections: {
               codex: {
                 state: "off",
-                description: "Tug found Codex 0.179.0, logged in as at1002@example.com.",
+                description: "Codex 0.179.0 found. Logged in as at1002@example.com.",
                 facts: {},
                 footer: ["Use Codex"],
               },
@@ -141,7 +145,7 @@ describe.skipIf(!SHOULD_RUN)("AT1002: Configure Tug's Codex section", () => {
             sections: {
               codex: {
                 state: "off",
-                description: "Tug found Codex 0.179.0. Nobody is logged in to it.",
+                description: "Codex 0.179.0 found. No login.",
                 footer: ["Set Up Codex"],
               },
             },

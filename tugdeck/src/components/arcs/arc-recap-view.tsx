@@ -1,10 +1,12 @@
 /**
  * arc-recap-view — the recap of an opened arc (`arc-recap`), drawn: each block
- * under its own heading, which says where its words are from.
+ * a section under its own heading, with where its words are from at the
+ * heading's far end.
  *
  * What was said is quoted from the conversation beneath, so its source goes
- * there, to the words in their place. A question the arc is stopped on is
- * answered in its session, so that one goes to the session.
+ * there, to the words in their place, and shows the conversation for now when
+ * it is folded away. A question the arc is stopped on is answered in its
+ * session, so that one goes to the session.
  *
  * Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
  *       markdown and the atoms keep their own tokens.
@@ -16,10 +18,21 @@ import "./arc-recap-view.css";
 
 import React, { useState } from "react";
 
-import type { RecapBlock, RecapPurpose, RecapTurn } from "@/components/arcs/arc-recap";
+import type { RecapBlock, RecapTurn } from "@/components/arcs/arc-recap";
 import type { CycleBriefFile } from "@/components/arcs/cycles-card-rows";
-import { ConversationPictures, Prose, ProseProject, SessionTurnLink, turnKey, turnName } from "@/components/arcs/work-conversation-view";
+import { MarkSection } from "@/components/arcs/mark-section";
+import {
+  ConversationPictures,
+  Prose,
+  ProseProject,
+  SessionTurnLink,
+  turnKey,
+  turnName,
+  useConversationFold,
+} from "@/components/arcs/work-conversation-view";
+import { CycleEntryGroup } from "@/components/tugways/cycle-surface/cycle-entry-list";
 import { revealWhole } from "@/components/tugways/cycle-surface/cycle-map-reveal";
+import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { shownPicture, type ConversationEntry } from "@/lib/work-conversation";
@@ -31,124 +44,137 @@ export interface ArcRecapViewProps {
   blocks: readonly RecapBlock[];
   /** The project the arc is of, against which its brief's words are read. */
   projectDir: string;
-  /** Open another mark of this cycle, by its key. */
-  onMark: (key: string, beside: boolean) => void;
+  /** The cycle, whose tiles the entries it names wear. */
+  read: Pick<CycleRead, "tiles">;
 }
 
-export function ArcRecapView({ blocks, projectDir, onMark }: ArcRecapViewProps): React.ReactElement | null {
+export function ArcRecapView({ blocks, projectDir, read }: ArcRecapViewProps): React.ReactElement | null {
   if (blocks.length === 0) return null;
   return (
     <ProseProject dir={projectDir}>
       <div className="arc-recap" data-slot="arc-recap">
         {blocks.map((block) => (
-          <BlockView key={block.kind} block={block} onMark={onMark} />
+          <BlockView key={block.kind} block={block} read={read} />
         ))}
       </div>
     </ProseProject>
   );
 }
 
-function BlockView({ block, onMark }: { block: RecapBlock; onMark: ArcRecapViewProps["onMark"] }): React.ReactElement {
+function BlockView({ block, read }: { block: RecapBlock; read: ArcRecapViewProps["read"] }): React.ReactElement {
   switch (block.kind) {
     case "waiting":
       return (
-        <Titled kind={block.kind} title="Waiting on you">
+        <Titled
+          kind={block.kind}
+          title="Waiting on you"
+          from={
+            block.from !== undefined ? (
+              <SessionTurnLink session={block.from.session} at={block.from.at}>
+                Answer in its session
+              </SessionTurnLink>
+            ) : undefined
+          }
+        >
           <div className="arc-recap-question">
             <Prose text={block.question} />
           </div>
-          {block.from !== undefined ? (
-            <SessionTurnLink session={block.from.session} at={block.from.at}>
-              Answer in its session
-            </SessionTurnLink>
-          ) : null}
         </Titled>
       );
     case "wanted":
       return (
-        <Titled kind={block.kind} title="You wanted">
-          {block.said !== undefined ? (
-            <>
-              <blockquote className="arc-recap-quote">
-                <Prose text={block.said.quote.text} />
-              </blockquote>
-              <Source cut={block.said.quote.cut}>
-                {block.said.from !== undefined ? <InPlace from={block.said.from} who="you" /> : "Kept by the sketch"}
-              </Source>
-            </>
-          ) : null}
-          {block.purpose !== undefined ? <Purpose purpose={block.purpose} /> : null}
+        <Titled
+          kind={block.kind}
+          title="You wanted"
+          cut={block.quote.cut}
+          from={block.from !== undefined ? <InPlace from={block.from} who="you" /> : "Kept by the sketch"}
+        >
+          <blockquote className="arc-recap-quote">
+            <Prose text={block.quote.text} />
+          </blockquote>
+        </Titled>
+      );
+    case "purpose":
+      return (
+        <Titled kind={block.kind} title="What the brief set out" from="Its Purpose">
+          <Prose text={block.purpose.text} />
         </Titled>
       );
     case "last":
       return (
-        <Titled kind={block.kind} title={block.ended ? "How it ended" : "Last said"}>
+        <Titled
+          kind={block.kind}
+          title={block.ended ? "How it ended" : "Last said"}
+          cut={block.quote.cut}
+          from={<InPlace from={block.from} who="model" />}
+        >
           <Prose text={block.quote.text} />
-          <Source cut={block.quote.cut}>
-            <InPlace from={block.from} who="model" />
-          </Source>
         </Titled>
       );
     case "pictures":
       return <PicturesBlock block={block} />;
     case "next":
       return (
-        <Titled kind={block.kind} title={block.waiting ? "Next · waiting on this" : "Next · ready to start"}>
-          {block.entries.map((entry) => (
-            <TugPressable
-              key={entry.key}
-              variant="link"
-              className="cycles-card-mark-link"
-              data-slot="arc-recap-next"
-              data-to={entry.key}
-              onClick={(e) => onMark(entry.key, e.shiftKey)}
-            >
-              {entry.text}
-            </TugPressable>
+        <Titled kind={block.kind} title="Next">
+          {block.groups.map(({ heading, entries }) => (
+            <CycleEntryGroup
+              key={heading}
+              heading={heading}
+              read={read}
+              entries={entries}
+              trailing={(n) => entries.find((entry) => entry.n === n)?.said}
+            />
           ))}
         </Titled>
       );
     case "promised":
       return (
-        <Titled kind={block.kind} title="Why it was promised">
-          <Purpose purpose={block.purpose} />
+        <Titled
+          kind={block.kind}
+          title="Why it was promised"
+          from={
+            <>
+              The Purpose of <BriefAtom brief={block.purpose.brief} />
+            </>
+          }
+        >
+          <Prose text={block.purpose.text} />
         </Titled>
       );
   }
 }
 
-/** What a brief says it is for, and which brief says it. */
-function Purpose({ purpose }: { purpose: RecapPurpose }): React.ReactElement {
+/** A block, with where its words are from, and that there are more of them there. */
+function Titled({
+  kind,
+  title,
+  cut = false,
+  from,
+  children,
+}: {
+  kind: RecapBlock["kind"];
+  title: string;
+  cut?: boolean;
+  from?: React.ReactNode;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const source =
+    from !== undefined ? (
+      <span data-slot="arc-recap-source">
+        {cut ? "Excerpt · " : null}
+        {from}
+      </span>
+    ) : undefined;
   return (
-    <>
-      <Prose text={purpose.text} />
-      <Source>
-        The Purpose of <BriefAtom brief={purpose.brief} />
-      </Source>
-    </>
-  );
-}
-
-function Titled({ kind, title, children }: { kind: RecapBlock["kind"]; title: string; children: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="arc-recap-block" data-slot="arc-recap-block" data-block={kind}>
-      <div className="arc-recap-title">{title}</div>
+    <MarkSection title={title} from={source} data-slot="arc-recap-block" data-block={kind}>
       {children}
-    </div>
-  );
-}
-
-/** Where a block's words are from, and that there are more of them there. */
-function Source({ cut = false, children }: { cut?: boolean; children: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="arc-recap-source" data-slot="arc-recap-source">
-      {cut ? "Excerpt · " : null}
-      {children}
-    </div>
+    </MarkSection>
   );
 }
 
 /** A press that scrolls to the words where they stand in the conversation beneath: the user's first in that turn, or the model's last. */
 function InPlace({ from, who }: { from: RecapTurn; who: ConversationEntry["who"] }): React.ReactElement | null {
+  const { show } = useConversationFold();
   const { session, turn } = from;
   if (turn === undefined) return null;
   const reveal = (el: Element): void => {
@@ -168,7 +194,10 @@ function InPlace({ from, who }: { from: RecapTurn; who: ConversationEntry["who"]
       variant="link"
       className="cycles-card-mark-link"
       data-slot="arc-recap-in-place"
-      onClick={(e) => reveal(e.currentTarget)}
+      onClick={(e) => {
+        const el = e.currentTarget;
+        show(() => reveal(el));
+      }}
     >
       {`${turnName(who, turn)} below`}
     </TugPressable>
@@ -180,18 +209,23 @@ function PicturesBlock({ block }: { block: Extract<RecapBlock, { kind: "pictures
   const pictures = block.pictures.flatMap(({ picture, from }) =>
     from.turn !== undefined ? [shownPicture(picture, from.session, from.turn)] : [],
   );
-  const rest = pictures.length - RECAP_PICTURES;
+  const some = pictures.length > RECAP_PICTURES && !all;
   return (
-    <Titled kind={block.kind} title={`To look at · ${pictures.length}`}>
-      <ConversationPictures pictures={all ? pictures : pictures.slice(-RECAP_PICTURES)} />
-      {rest > 0 && !all ? (
-        <Source>
-          {`The last ${RECAP_PICTURES} · `}
-          <TugPressable variant="link" className="cycles-card-mark-link" data-slot="arc-recap-all-pictures" onClick={() => setAll(true)}>
-            {`Show all ${pictures.length}`}
-          </TugPressable>
-        </Source>
-      ) : null}
+    <Titled
+      kind={block.kind}
+      title={`To look at · ${pictures.length}`}
+      from={
+        some ? (
+          <>
+            {`The last ${RECAP_PICTURES} · `}
+            <TugPressable variant="link" className="cycles-card-mark-link" data-slot="arc-recap-all-pictures" onClick={() => setAll(true)}>
+              {`Show all ${pictures.length}`}
+            </TugPressable>
+          </>
+        ) : undefined
+      }
+    >
+      <ConversationPictures pictures={some ? pictures.slice(-RECAP_PICTURES) : pictures} />
     </Titled>
   );
 }

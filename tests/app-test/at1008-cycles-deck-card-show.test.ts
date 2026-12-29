@@ -112,7 +112,8 @@ function deck() {
       {
         id: "p2",
         position: { x: 40, y: 40 },
-        size: { width: 600, height: 560 },
+        // Tall enough for the opened arc to be seen whole.
+        size: { width: 600, height: 760 },
         cardIds: ["B"],
         activeCardId: "B",
         title: "",

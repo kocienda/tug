@@ -127,6 +127,7 @@ describe.skipIf(!SHOULD_RUN)("AT0598: Configure Tug's ring, its motion, and Log 
           rings: ["configure-tug-done"],
         };
         await panelReads(overlay, back, "at rest the section offers Log Out…");
+        expect(await overlay.evalJS<boolean>(present(`${part("signin-secondary")}.tug-button-outlined-danger`)), "Log Out… is red").toBe(true);
         await press(overlay, part("signin-secondary"));
         await panelReads(overlay, asked, "Log Out… asks in its own section");
         expect(await overlay.evalJS<boolean>(present(ALERT)), "no dialog over the panel").toBe(false);

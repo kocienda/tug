@@ -214,6 +214,34 @@ fn a_question_is_recorded_tried_answered_and_asked_again() {
 }
 
 #[test]
+fn a_session_takes_a_question_by_its_entry_and_leans_without_answering() {
+    let s = Scratch::new();
+    let cycle = s.cycle("Storage");
+    let made = s.json(&[
+        "spike", "record", "Disk?", "--option", "Yes", "--cycle", &cycle, "--from", "A",
+    ]);
+    let id = id_of(&made);
+    let at = |n: u32| format!("{cycle}/{n}");
+    let taken = s.json(&["spike", "take", &at(1), "--session", "sess-a"]);
+    assert_eq!(id_of(&taken), id);
+    assert_eq!(taken["changed"], true);
+    assert_eq!(taken["taken"]["session"], "sess-a");
+    let leans = s.json(&["spike", "lean", &id, "1", "It opens in 40 ms."]);
+    assert_eq!(leans["state"], "open");
+    assert_eq!(leans["lean"]["option"], 1);
+    let shown = s.ok(&["spike", "show", &id]);
+    assert!(
+        shown.contains("taken up by session sess-a\n  leans to 1: It opens in 40 ms.\n"),
+        "{shown}"
+    );
+
+    s.arc_entry(&cycle, "store", &["1"]);
+    let refused = |n| s.refused(&["spike", "take", &at(n), "--session", "sess-a"]);
+    assert!(refused(2).contains("is not a spike"));
+    assert!(refused(9).contains("has no entry 9"));
+}
+
+#[test]
 fn items_are_added_checked_dropped_and_put_back() {
     let s = Scratch::new();
     let made = s.json(&[

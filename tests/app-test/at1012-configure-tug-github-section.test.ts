@@ -135,7 +135,7 @@ describe.skipIf(!SHOULD_RUN)("AT1012: Configure Tug's GitHub section", () => {
           sections: {
             github: {
               state: "off",
-              description: expect.stringContaining("Tug didn’t find the GitHub CLI."),
+              description: expect.stringContaining("GitHub CLI not found."),
               facts: {},
               footer: ["Set Up GitHub"],
             },

@@ -488,10 +488,31 @@ export function cycleEntryBriefing(entry: Pick<CycleReadEntry, "state" | "stub">
   return entry.state === "stub" && entry.stub?.takenBy !== undefined;
 }
 
+/**
+ * Where an open question is: `asked` with nobody finding out, `running` in a
+ * live session, or `leaning`, with an answer for the user to record or not.
+ */
+export function spikeOpenAt(spike: Pick<SpikeWire, "lean" | "taken_live">): "asked" | "running" | "leaning" {
+  if (spike.lean !== undefined) return "leaning";
+  return spike.taken_live === true ? "running" : "asked";
+}
+
+const SPIKE_OPEN_WORDS = {
+  asked: "Waiting for an answer",
+  running: "Running in a session",
+  leaning: "Ready for your answer",
+} as const;
+
+/** How a question stands, in words. */
+export function spikeStanding(spike: Pick<SpikeWire, "state" | "lean" | "taken_live">): string {
+  if (spike.state === "open") return SPIKE_OPEN_WORDS[spikeOpenAt(spike)];
+  return spike.state === "answered" ? "Answered" : "Dropped";
+}
+
 /** How an entry stands once nothing it waits on is open, by what it is. */
-export function cycleReadyWords(kind: CycleEntryKind | undefined): string {
-  if (kind === "spike") return "Waiting for an answer";
-  return kind === "checklist" ? "Open" : "Ready to start";
+export function cycleReadyWords(entry: { kind?: CycleEntryKind; spike?: SpikeWire }): string {
+  if (entry.kind === "spike") return SPIKE_OPEN_WORDS[entry.spike !== undefined ? spikeOpenAt(entry.spike) : "asked"];
+  return entry.kind === "checklist" ? "Open" : "Ready to start";
 }
 
 function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWaits: readonly number[]): string {
@@ -506,16 +527,17 @@ function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWai
     case "dropped":
       return "Dropped";
     case "ready":
-      return entry.note ?? cycleReadyWords(entry.kind);
+      return entry.note ?? cycleReadyWords(entry);
     case "waiting":
-      return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Not ready");
+      return openWaits.length > 0 ? `Blocked by ${openWaits.join(", ")}` : (entry.note ?? "Not ready");
     case "stub":
       return entry.stub?.taken_by !== undefined ? CYCLE_BRIEFING : "Stub";
   }
 }
 
-/** The state an entry's tile wears: a finished spike or checklist wears a landed arc's check. */
-export function cycleTileState(state: CycleEntryState): CycleMapTileState {
+/** The state an entry's tile wears: a finished spike or checklist wears a landed arc's check, and a question a session is finding out runs. */
+export function cycleTileState({ state, spike }: Pick<CycleReadEntry, "state" | "spike">): CycleMapTileState {
+  if (state === "ready" && spike !== undefined && spikeOpenAt(spike) === "running") return "running";
   return state === "done" ? "joined" : state;
 }
 
@@ -950,7 +972,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       ...workFaceOf(wireOf.get(e.n)!),
       waits: work.waits.get(e.n)!,
       from: e.from,
-      state: cycleTileState(e.state),
+      state: cycleTileState(e),
       label: `${cycleKindLead(e.kind)}${calledOf(e)}${elsewhereWords(e)} · ${e.sentence}`,
       title: calledOf(e),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),

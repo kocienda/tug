@@ -128,6 +128,8 @@ interface Detail {
   names: string[];
   /** Each row's name and what it says. */
   rows: Record<string, string>;
+  /** What stands before and after it, each heading with the titles under it. */
+  relations: Record<string, string[]>;
   /** How far each label's middle stands from the middle of its content's first words, in px. */
   off: number[];
   /** The distances from each label to the next, in px. */
@@ -157,6 +159,10 @@ const READ = `(() => {
     standing: said("cycles-card-mark-standing"),
     names: cells.map((el) => el.dataset.row),
     rows: Object.fromEntries(cells.map((el) => [el.dataset.row, el.textContent])),
+    relations: Object.fromEntries(Array.from(d.querySelectorAll('[data-slot="cycle-relations"] [data-slot="cycle-entry-group"]')).map((el) => [
+      el.querySelector(".cycle-entry-group-heading").textContent,
+      Array.from(el.querySelectorAll(".cycle-entry-list-title")).map((t) => t.textContent),
+    ])),
     shortest: cells.length === 0 ? 0 : Math.min(...cells.map((el) => el.getBoundingClientRect().height)),
     steps: d.querySelectorAll('[data-slot="arc-step"]').length,
     verbs: Array.from(d.querySelectorAll('[data-slot="cycle-arc-verbs"] button')).map((el) => el.dataset.verb ?? el.textContent.trim()),
@@ -234,26 +240,26 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         note("at1006 first", JSON.stringify(first));
         expect(first.title).toBe("First brief");
         expect(first.standing).toContain("Running");
-        expect(first.names).toEqual(["Cycle", "Arc", "Brief", "From", "Needed by"]);
+        expect(first.names).toEqual(["Cycle", "Arc", "Brief", "From"]);
         expect(first.rows.Cycle).toContain("at1006");
         expect(first.rows.Arc).toContain(ARC);
         expect(first.rows.Brief).toBe("one.md");
-        expect(first.rows["Needed by"]).toBe("2 · Second brief");
+        expect(first.relations).toEqual({ "Blocking:": ["Second brief"] });
         expect(first.shortest).toBeGreaterThanOrEqual(26);
         for (const [i, off] of first.off.entries()) expect(Math.abs(off), `${first.names[i]}'s label is level with it`).toBeLessThanOrEqual(1.5);
         for (const pitch of first.pitch) expect(Math.abs(pitch - first.pitch[0]!), "the rows are evenly spaced").toBeLessThanOrEqual(0.5);
         expect(first.verbs).toContain("discard");
 
-        // A drag from the title to the last row selects what is between.
+        // A drag from the title to the last thing it blocks selects what is between.
         const at = await card.evalJS<{ from: { x: number; y: number }; to: { x: number; y: number } }>(`(() => {
           const t = document.querySelector('${DETAIL} [data-slot="cycles-card-mark-title"]').getBoundingClientRect();
-          const l = document.querySelector('${DETAIL} [data-to="e2"]').getBoundingClientRect();
+          const l = document.querySelector('${DETAIL} [data-to="e2"] .cycle-entry-list-title').getBoundingClientRect();
           return { from: { x: t.left + 2, y: t.top + t.height / 2 }, to: { x: l.right + 20, y: l.top + l.height / 2 } };
         })()`);
         await card.nativeDrag(at.from, at.to);
         const dragged = await card.evalJS<string>(`window.getSelection().toString()`);
         note("at1006 dragged", JSON.stringify(dragged));
-        for (const words of ["First brief", "Running", "Needed by", "2 · Second brief"]) expect(dragged).toContain(words);
+        for (const words of ["First brief", "Running", "Blocking:", "Second brief"]) expect(dragged).toContain(words);
         await app.nativeKey("a", ["cmd"]);
         await card.waitForCondition<boolean>(`window.getSelection().toString().includes("Steps")`, { timeoutMs: 3000 });
         await card.evalJS<boolean>(`(() => { window.getSelection().removeAllRanges(); return true; })()`);
@@ -297,7 +303,7 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         await card.nativeClickAtElement(`${DETAIL} [data-to="e2"]`);
         const second = await opened(card, "e2");
         expect(second.title).toBe("Second brief");
-        expect(second.rows["Waits on"]).toBe("1 · First brief");
+        expect(second.relations).toEqual({ "Blocked by:": ["First brief"] });
         expect(second.verbs).toEqual(["Drop"]);
         await card.nativeClickAtElement(`${DETAIL} [data-to="sA"]`);
         await opened(card, "sA");

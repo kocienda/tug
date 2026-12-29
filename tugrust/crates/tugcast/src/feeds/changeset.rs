@@ -2219,6 +2219,10 @@ pub(crate) async fn cycle_entries(
     .await
     .unwrap_or_default();
     mark_briefing(ledger, &mut lists.open);
+    let on_cycles = (lists.open.iter_mut().chain(&mut lists.closed))
+        .flat_map(|c| c.entries.iter_mut())
+        .filter_map(|e| e.spike.as_mut());
+    mark_running(ledger, on_cycles.chain(&mut lists.spikes));
     name_public_sessions(ledger, &mut lists.open);
     name_public_sessions(ledger, &mut lists.closed);
     lists
@@ -2243,6 +2247,28 @@ fn mark_briefing(ledger: Option<&crate::session_ledger::SessionLedger>, cycles: 
         };
         stub.taken_callsign = ledger.get(&live).ok().flatten().and_then(|row| row.tag);
         stub.taken_by = Some(live);
+    }
+}
+
+/// Name the session that took each spike up, and say whether it is live. One
+/// that is private, or that the ledger holds no row for, is named nowhere, by
+/// the rule of [`name_public_sessions`].
+fn mark_running<'a>(
+    ledger: Option<&crate::session_ledger::SessionLedger>,
+    spikes: impl Iterator<Item = &'a mut SpikeWire>,
+) {
+    for spike in spikes {
+        let Some(session) = spike.taken_by.take() else {
+            continue;
+        };
+        let Some((ledger, line)) = ledger.and_then(|l| Some((l, l.public_line_of(&session)?)))
+        else {
+            continue;
+        };
+        let live = ledger.live_segment_of(&session).ok().flatten();
+        spike.taken_live = live.is_some();
+        spike.taken_callsign = line.tag;
+        spike.taken_by = Some(live.unwrap_or(session));
     }
 }
 
@@ -2543,7 +2569,14 @@ fn spike_wire(stores: &RecordStores, spike: tugarc_core::spike_record::SpikeReco
         .as_deref()
         .and_then(|id| brief_of(stores, &spike.project_dir, id))
         .or_else(|| spike.brief.clone());
+    let lean = spike.lean.as_ref().filter(|_| spike.open());
     SpikeWire {
+        lean: lean.map(|l| l.option),
+        lean_why: lean.map(|l| l.why.clone()),
+        // Whether it is live is the ledger's to say ([`mark_running`]).
+        taken_by: spike.taken.as_ref().map(|t| t.session.clone()),
+        taken_callsign: None,
+        taken_live: false,
         title: spike.title().to_owned(),
         state: spike.standing().to_owned(),
         effect: spike.effect.as_str().to_owned(),
@@ -7188,6 +7221,60 @@ Some context.
         assert_eq!(taken(None), None, "no ledger: nothing judged live");
         ledger.mark_closed("sess-b").unwrap();
         assert_eq!(taken(Some(&ledger)), None, "closed: offered again");
+    }
+
+    /// A question says a session is running it only while that session is
+    /// live, names it only when it is known, and carries where it leans.
+    #[test]
+    fn a_question_names_the_session_running_it_and_where_it_leans() {
+        use tugarc_core::spike_record::{NewOption, NewSpike, change_spike, create_spike};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let new = NewSpike {
+            question: "Which font?".into(),
+            options: vec![NewOption {
+                label: "The plain one".into(),
+                ..NewOption::default()
+            }],
+            ..NewSpike::default()
+        };
+        let id = create_spike(&paths, &root, &new, &tugarc_core::work_log::By::none())
+            .unwrap()
+            .id;
+        change_spike(&paths, &id, |s, at| s.take("sess-q", at)).unwrap();
+        change_spike(&paths, &id, |s, at| s.lean_to(1, "It reads.", at)).unwrap();
+
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        let none = HashMap::new();
+        let sent = |ledger: Option<&SessionLedger>| {
+            let mut spikes = cycle_lists_in(&paths, &root, &none, &none).spikes;
+            mark_running(ledger, spikes.iter_mut());
+            let spike = spikes.remove(0);
+            assert_eq!(
+                (spike.lean, spike.lean_why.as_deref()),
+                (Some(1), Some("It reads."))
+            );
+            (spike.taken_by, spike.taken_live)
+        };
+        assert_eq!(sent(None), (None, false), "no ledger: nothing is known");
+        assert_eq!(sent(Some(&ledger)), (None, false), "no row: unknown");
+        ledger
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-q",
+                "ws",
+                &root.to_string_lossy(),
+                "card",
+                0,
+                "sess-q",
+                None,
+            )
+            .unwrap();
+        let named = || Some("sess-q".to_owned());
+        assert_eq!(sent(Some(&ledger)), (named(), true));
+        ledger.mark_closed("sess-q").unwrap();
+        assert_eq!(sent(Some(&ledger)), (named(), false), "closed: not running");
     }
 
     /// Closed cycles travel apart from the open ones: newest closed first,

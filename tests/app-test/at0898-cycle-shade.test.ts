@@ -608,7 +608,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(onCycle.tileNames[0], "a tile's name is its number, its brief's title, then where it stands").toMatch(
           /^1, First brief · Running/,
         );
-        expect(onCycle.tileNames[1]).toBe("2, Second brief · Waits on 1");
+        expect(onCycle.tileNames[1]).toBe("2, Second brief · Blocked by 1");
         expect(onCycle.chosenTiles, "the tile of the arc in hand shows as selected").toEqual(["1"]);
         expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the emblem disc's edge").toBeLessThanOrEqual(1);
 
