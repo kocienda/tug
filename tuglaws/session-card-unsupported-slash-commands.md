@@ -106,8 +106,8 @@ pass-throughs: both reload in place over the bridge on claude 2.1.311. See
 `/usage-credits`, `/extra-usage`, `/team-onboarding`, `/design-login`,
 `/rate-limit-options`, `/project`, `/access` — account, auth,
 settings, provider/host setup, and subscription surfaces that belong to the
-Tug.app host, not the session card. (`/logout` is the card's own: it logs out of
-Claude and returns to setup.)
+Tug.app host, not the session card. (`/logout` is the card's own: it opens
+Configure Tug on its AI group, where the logout is asked.)
 
 ### Device / cross-app / teleport
 `/ide`, `/desktop` (alias `/app`), `/mobile` (aliases `/ios`, `/android`),

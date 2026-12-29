@@ -16,6 +16,12 @@
   max-width: 560px;
 }
 
+/* `width="xwide"`: a panel of framed sections, whose frames and icon columns
+   take room the plain column does not. */
+.tug-alert-content.tug-modal-panel[data-width="xwide"] {
+  max-width: 600px;
+}
+
 /* `width="fill"`: the window less a margin, until the host writes the width
    it measured on the panel itself. */
 .tug-alert-content.tug-modal-panel[data-width="fill"] {

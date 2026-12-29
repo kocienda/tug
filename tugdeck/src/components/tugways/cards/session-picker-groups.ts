@@ -72,7 +72,7 @@ import {
   useDefaultProjectDir,
   useFallbackProjectDir,
   useRecents,
-} from "./session-picker-seed";
+} from "@/lib/session-picker-seed";
 
 /** Which project a group is, and why it is in the sheet. */
 export interface PickerGroupSpec {

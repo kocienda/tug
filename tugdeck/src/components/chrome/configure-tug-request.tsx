@@ -1,18 +1,19 @@
 /**
- * ConfigureTugRequest — the gate in front of the on-demand setup wizard. Mounted
+ * ConfigureTugRequest — the gate in front of Configure Tug on demand. Mounted
  * once as a deck-root sibling of ConfigureTug (under `TugAlertProvider`); renders
  * nothing. It watches the configure-tug-request nonce ({@link useConfigureTugRequest}) and
- * decides whether the wizard may open:
+ * decides whether the panel may open:
  *
- *   nothing running                 → open the wizard
- *   turns in flight → confirm       → interrupt every turn → open the wizard
+ *   nothing running                 → open the panel
+ *   turns in flight → confirm       → interrupt every turn → open the panel
  *                   → cancel        → nothing happens
  *
- * The wizard is app-modal and its steps re-run install / log-in / model
- * acquisition, so it must not come up over live work. That makes this the same
- * shape as {@link Logout} — an app-level orchestrator that stops turns
- * before an app-level state change — and it shares Logout's interrupt loop
- * and the TugAlert singleton ([L02]/[L06]).
+ * The panel is app-modal and can install, update and log in, so it must not
+ * come up over live work. What is running is
+ * `liveTurnsStore`'s answer, and what stops it is the deck's own
+ * `interruptLiveSessions`, so both reach the sessions that live in their
+ * cards' own pages. Log Out… opens the same panel past this gate
+ * (`logout-store.ts`): it stops turns only once the user confirms there.
  *
  * @module components/chrome/configure-tug-request
  */
@@ -21,19 +22,19 @@ import { useEffect, useRef } from "react";
 
 import { useConfigureTugRequest, openConfigureTugOnDemand } from "@/lib/configure-tug-request-store";
 import { getConnection } from "@/lib/connection-singleton";
-import { cardServicesStore } from "@/lib/card-services-store";
+import { liveTurnsStore } from "@/lib/live-turns-store";
 import { useCardDeck } from "@/card-deck-context";
 import { useTugConfirm } from "../tugways/use-tug-confirm";
 
 export function ConfigureTugRequest(): null {
-  const nonce = useConfigureTugRequest();
+  const { seq, group } = useConfigureTugRequest();
   const deck = useCardDeck();
   const { ask } = useTugConfirm();
   const handledRef = useRef(0);
 
   useEffect(() => {
-    if (nonce === 0 || nonce === handledRef.current) return;
-    handledRef.current = nonce;
+    if (seq === 0 || seq === handledRef.current) return;
+    handledRef.current = seq;
 
     // Re-probe the Claude Code version pair on the way in. The launch probe
     // could be days old on a long-lived app, and the install row is about to
@@ -42,52 +43,34 @@ export function ConfigureTugRequest(): null {
     // ([L02]/[L24]); the answering frame updates the store.
     getConnection()?.sendControlFrame("check_claude_version");
 
-    // Which sessions are mid-turn right now. Same read as the logout path:
-    // `canInterrupt` is the store's own answer to "is there a turn to stop".
-    const running: Array<{ interrupt: () => void }> = [];
-    for (const card of deck.getSnapshot().cards) {
-      const services = cardServicesStore.getServices(card.id);
-      if (services?.codeSessionStore.getSnapshot().canInterrupt) {
-        running.push({
-          interrupt: () => services.codeSessionStore.interrupt("configure-tug"),
-        });
-      }
-    }
-
-    if (running.length === 0) {
-      openConfigureTugOnDemand();
+    const { count } = liveTurnsStore.getSnapshot();
+    if (count === 0) {
+      openConfigureTugOnDemand(group);
       return;
     }
 
     let cancelled = false;
     void (async () => {
-      const plural = running.length === 1 ? "session is" : "sessions are";
+      const plural = count === 1 ? "session is" : "sessions are";
       const confirmed = await ask({
         title: "Stop Work and Open Setup?",
-        message: `${running.length} ${plural} still working. Setup takes over the whole app, so those turns will stop.`,
+        message: `${count} ${plural} still working. Setup takes over the whole app, so those turns will stop.`,
         confirmLabel: "Stop and Open Setup",
         cancelLabel: "Cancel",
         confirm: { role: "danger" },
       }, "alert");
       if (cancelled || !confirmed) return;
-      // Stop the turns before the wizard covers them, so nothing is left
-      // running behind a modal the user can't see past. Guarded: a card whose
-      // session went away between the count and the confirm must not strand
-      // the wizard.
-      for (const session of running) {
-        try {
-          session.interrupt();
-        } catch {
-          // Session already gone — setup proceeds.
-        }
-      }
-      openConfigureTugOnDemand();
+      // Stop the turns as the panel covers them, so nothing is left running
+      // behind a modal the user can't see past. The panel does not wait for
+      // them to settle: a session that is slow to stop must not strand it.
+      void deck.interruptLiveSessions("configure-tug");
+      openConfigureTugOnDemand(group);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [nonce, ask, deck]);
+  }, [seq, group, ask, deck]);
 
   return null;
 }

@@ -3269,6 +3269,9 @@ export const COMMANDS: readonly CommandEntry[] = [
     title: "Log Out…",
     routing: "registry",
     menuItemId: "app.logout",
+    // It opens the same panel as Configure Tug…, so it is dark for the same span.
+    mirrored: true,
+    validate: (chain) => !chain.menu.updateTugOpen,
   },
   {
     // No door opens it: Maker ▸ Reload All Modules took `maker.reload`.

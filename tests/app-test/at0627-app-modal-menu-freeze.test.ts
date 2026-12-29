@@ -56,6 +56,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, note, type App } from "./_harness";
+import { mkSeededTugbank, rmTempTugbank } from "./_harness/tugbank-helpers";
+import { DONE, folderSeed, panelReads, pressDone, repositoryFolder, SETUP } from "./configure-tug-fixture";
 import { overlayPage, overlayReady } from "./overlay-fixture";
 
 /** The page the wizards and the pill are drawn in; what drives them stays the shell's. */
@@ -66,8 +68,6 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const WIZARD = `[data-testid="update-tug"]`;
 const CLOSE = `[data-testid="update-tug-close"]`;
-const SETUP = `[data-slot="configure-tug"]`;
-const SETUP_DONE = `${SETUP} .tug-alert-actions button`;
 const PILL = `[data-testid="update-pill"]`;
 const CONFIGURE_TUG = "app.configureTug";
 const CHECK_FOR_UPDATES = "app.checkForUpdates";
@@ -268,7 +268,9 @@ describe.skipIf(!SHOULD_RUN)(
     test(
       "a reveal under ConfigureTug raises nothing, and the same door works once setup closes",
       async () => {
-        const app = await launchTugApp({ testName: "at0627-two-modal-precedence" });
+        // Done waits on a projects folder, so there is one.
+        const tugbank = mkSeededTugbank([folderSeed(repositoryFolder())]);
+        const app = await launchTugApp({ testName: "at0627-two-modal-precedence", env: { TUGBANK_PATH: tugbank } });
         try {
           await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
           await app.waitForCondition<boolean>(
@@ -334,12 +336,9 @@ describe.skipIf(!SHOULD_RUN)(
           // The claim the drop rests on: nothing was queued, so the user
           // presses again and gets the wizard. A queued request would have
           // raised it the instant Done landed, before this second push.
-          await waitForClickable(app, SETUP_DONE);
-          await ui(app).click(SETUP_DONE);
-          await ui(app).waitForCondition<boolean>(
-            `document.querySelector(${JSON.stringify(SETUP)}) === null`,
-            { timeoutMs: 10_000 },
-          );
+          await panelReads(ui(app), { leave: { disabled: false } }, "Done is ready", 20_000);
+          await waitForClickable(app, DONE);
+          await pressDone(ui(app));
           await new Promise((r) => setTimeout(r, 600));
           expect(
             await elementCount(app, WIZARD),
@@ -360,6 +359,7 @@ describe.skipIf(!SHOULD_RUN)(
           throw err;
         } finally {
           await app.close();
+          rmTempTugbank(tugbank);
         }
       },
       TEST_TIMEOUT_MS,

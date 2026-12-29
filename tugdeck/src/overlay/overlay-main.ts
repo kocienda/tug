@@ -174,7 +174,7 @@ follow(overlayNetworkPath, (path) => networkPathStore.apply(path));
 setUpdateActionSink((action) => overlayUpdateAction.dispatch({ action }));
 // The modals this page has up are the app's: the shell's menu reads them.
 appModalStore.subscribe(() => overlayAppModal.set(appModalStore.owners()));
-overlayOpenConfigure.handle(() => showConfigureTugOnDemand());
+overlayOpenConfigure.handle(({ group }) => showConfigureTugOnDemand(group));
 // Open Quickly is drawn here and opened by the shell: its open state is the
 // shell's, the project it searches is the shell's frontmost, and its close
 // and its choice go back.

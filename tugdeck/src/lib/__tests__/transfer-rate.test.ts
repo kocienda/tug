@@ -15,6 +15,7 @@ import {
   formatRemaining,
   newRateEstimator,
   transferDetailLine,
+  transferShortLine,
 } from "../transfer-rate";
 
 describe("formatBytes", () => {
@@ -119,6 +120,20 @@ describe("transferDetailLine", () => {
 
   test("formatRate reads as a rate", () => {
     expect(formatRate(1_200_000)).toBe("1.2 MB/s");
+  });
+});
+
+describe("transferShortLine, beside buttons", () => {
+  test("says the unit once, and the time left without the rate", () => {
+    expect(transferShortLine(0, 0, null)).toBe("Starting…");
+    expect(transferShortLine(12_400_000, 48_100_000, null)).toBe("12.4 of 48.1 MB");
+    expect(transferShortLine(12_400_000, 48_100_000, 1_200_000)).toBe("12.4 of 48.1 MB · 30 s left");
+    expect(transferShortLine(84_000_000, 210_000_000, 300_000)).toBe("84.0 of 210 MB · 7 min left");
+  });
+
+  test("two units are both said, and a few seconds are not worth a clause", () => {
+    expect(transferShortLine(12_000, 210_000_000, null)).toBe("12.0 kB of 210 MB");
+    expect(transferShortLine(200_000_000, 210_000_000, 5_000_000)).toBe("200 of 210 MB");
   });
 });
 

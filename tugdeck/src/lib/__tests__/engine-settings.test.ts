@@ -13,6 +13,7 @@ import {
   engineDefaultKey,
   engineDomain,
   engineDomains,
+  effectiveDefaultEngine,
   readDefaultEngine,
   SUFFIXED_ENGINES,
 } from "../engine-settings";
@@ -59,8 +60,34 @@ describe("the per-engine keys", () => {
     expect(readDefaultEngine()).toBe("claude");
     setTugbankClient(bank({}) as never);
     expect(readDefaultEngine()).toBe("claude");
-    setTugbankClient(bank({ "dev.tugapp.engine/default": { kind: "string", value: "codex" } }) as never);
+    setTugbankClient(
+      bank({
+        "dev.tugapp.engine/default": { kind: "string", value: "codex" },
+        "dev.tugapp.app/setup-seen": { kind: "bool", value: true },
+      }) as never,
+    );
     expect(readDefaultEngine()).toBe("codex");
+  });
+
+  test("a default of Codex waits while Codex is not in use, and comes back with it", () => {
+    const stored = { "dev.tugapp.engine/default": { kind: "string", value: "codex" } } as const;
+    // Not in use by answer, and by a first run that has not asked yet.
+    setTugbankClient(
+      bank({
+        ...stored,
+        "dev.tugapp.app/setup-seen": { kind: "bool", value: true },
+        "dev.tugapp.tools/codex": { kind: "bool", value: false },
+      }) as never,
+    );
+    expect(readDefaultEngine()).toBe("claude");
+    setTugbankClient(bank(stored) as never);
+    expect(readDefaultEngine()).toBe("claude");
+    setTugbankClient(
+      bank({ ...stored, "dev.tugapp.tools/codex": { kind: "bool", value: true } }) as never,
+    );
+    expect(readDefaultEngine()).toBe("codex");
+    expect(effectiveDefaultEngine("claude", false)).toBe("claude");
+    expect(effectiveDefaultEngine(null, true)).toBe("claude");
   });
 
   test("each engine's catalog is read from its own key", () => {

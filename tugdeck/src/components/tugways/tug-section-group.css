@@ -1,0 +1,29 @@
+/* @tug-pairings: none — layout only (no color-setting rules, so no
+   @tug-renders-on [L16]). The header's rule, wash and chevron are the
+   accordion's, and the label and the badges keep their own tokens [L20].
+
+   tug-section-group.css — `TugSectionGroup`: the badges at a group header's
+   trailing edge, and the space its sections stand in. [L06] */
+
+/* The name and the badges stand on one centre line, however many lines the
+   badges take. The accordion's own knob. */
+.tug-section-group {
+  --tugx-accordion-header-align: center;
+}
+
+.tug-section-group-trailing {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.tug-section-group-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 4px 14px;
+}

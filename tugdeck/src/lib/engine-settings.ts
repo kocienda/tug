@@ -14,6 +14,7 @@
  */
 
 import { CLAUDE_ENGINE, ENGINES } from "./engines";
+import { readToolOffered } from "./tool-use";
 import { getTugbankClient } from "./tugbank-singleton";
 
 /** tugbank domain/key for the engine a new session runs on. */
@@ -57,13 +58,26 @@ export function parsePersistedEngine(raw: unknown): string | null {
 }
 
 /**
+ * The engine a stored default comes to. A default of Codex answers Claude Code
+ * while Codex is not in use; what is stored is left alone, so taking Codex up
+ * again brings it back.
+ */
+export function effectiveDefaultEngine(stored: string | null, codexInUse: boolean): string {
+  if (stored === null || (stored === "codex" && !codexInUse)) return CLAUDE_ENGINE;
+  return stored;
+}
+
+/**
  * The engine a new session runs on: the Settings card's Default Engine, or
- * Claude Code when it is unset or tugbank has not loaded.
+ * Claude Code when it is unset, not in use, or tugbank has not loaded.
  */
 export function readDefaultEngine(): string {
   const client = getTugbankClient();
   if (client === null) return CLAUDE_ENGINE;
-  return parsePersistedEngine(client.get(DEFAULT_ENGINE_DOMAIN, DEFAULT_ENGINE_KEY)) ?? CLAUDE_ENGINE;
+  return effectiveDefaultEngine(
+    parsePersistedEngine(client.get(DEFAULT_ENGINE_DOMAIN, DEFAULT_ENGINE_KEY)),
+    readToolOffered("codex"),
+  );
 }
 
 /** Persist the default engine: an optimistic cache write and a PUT. */

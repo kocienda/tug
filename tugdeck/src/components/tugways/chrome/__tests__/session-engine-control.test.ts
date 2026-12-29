@@ -40,9 +40,54 @@ const onClaude = {
   summary: { count: 0 },
 };
 
-/** Every engine's readiness, with Claude Code `claudeInstalled` and Codex as `openai` says. */
+/** Every engine's readiness, with Claude Code `claudeInstalled` and Codex in use, as `openai` says. */
 const known = (openai: OpenaiAuthSnapshot, claudeInstalled: string | null = "2.1.311") =>
-  engineReadiness({ claudeInstalled, openai });
+  engineReadiness({ claudeInstalled, openai, codexInUse: true });
+
+/** The same with Codex installed, logged in, and not in use. */
+const withoutCodex = engineReadiness({ claudeInstalled: "2.1.311", openai: ready, codexInUse: false });
+const NOT_IN_USE = {
+  value: "codex",
+  label: "OpenAI Codex",
+  detail: "Not in use",
+  disabled: true,
+  tooltip: "OpenAI Codex is not in use. Add it in Configure Tug",
+};
+
+describe("Codex not in use", () => {
+  test("it cannot be chosen, on the card or in Settings, and says where to add it", () => {
+    expect(unavailableEngines(withoutCodex, "short")).toEqual({ codex: "Not in use" });
+    expect(engineBadgeItems(onClaude, withoutCodex)[1]).toEqual(NOT_IN_USE);
+    expect(defaultEngineBadgeItems(withoutCodex)[1]).toEqual(NOT_IN_USE);
+    expect(
+      canRequestSwitch("codex", "claude", true, engineBadgeItems(onClaude, withoutCodex)),
+    ).toBe(false);
+  });
+
+  test("it says so before anything it is missing, and an arc does not hide it", () => {
+    const absent = engineReadiness({
+      claudeInstalled: null,
+      openai: { ...ready, installed: null },
+      codexInUse: false,
+    });
+    expect(unavailableEngines(absent, "short")).toEqual({ codex: "Not in use" });
+    expect(unavailableEngines(heldByArc(withoutCodex, "claude", "search-index"), "short")).toEqual({
+      codex: "Not in use",
+    });
+  });
+
+  test("a session already running on it keeps its segment and can move to Claude Code", () => {
+    const onCodex = { engine: "codex", displayVersion: "0.179.0", summary: { count: 0 } };
+    const items = engineBadgeItems(onCodex, withoutCodex);
+    expect(items[1]).toEqual({
+      value: "codex",
+      label: "OpenAI Codex",
+      detail: "0.179.0",
+      caution: false,
+    });
+    expect(canRequestSwitch("claude", "codex", true, items)).toBe(true);
+  });
+});
 
 describe("unavailableEngines", () => {
   test("names each engine that cannot be chosen, in short or in full, and no other", () => {

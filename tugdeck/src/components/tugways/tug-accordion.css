@@ -26,6 +26,7 @@
  * @knob --tugx-accordion-end-chevron-gap — the space before an `end` chevron, between it and the header's trailing controls
  * @knob --tugx-accordion-item-end-chevron-gap — the same space set on one item, for its own header alone: an accordion nested in the item's content keeps the gap it would have had
  * @knob --tugx-accordion-end-chevron-size — an `end` chevron's size, for a host whose rows want the fold to stand out
+ * @knob --tugx-accordion-end-chevron-inset — where an `end` chevron's button stands in from the header's trailing edge, for a host whose lines share a column with a header above them
  * @knob --tugx-accordion-item-cursor-bar-width — the keyboard cursor bar's width on one item's header, for a host whose rows want a thinner mark than the deck's
  * @knob --tugx-accordion-item-cursor-bar-inset — where that bar stands from the trigger's leading edge (negative stands it out in a gutter), for one item's header
  */
@@ -59,6 +60,7 @@ body {
   --tugx-accordion-header-gap: initial;
   --tugx-accordion-header-align: initial;
   --tugx-accordion-trigger-padding-block-start: initial;
+  --tugx-accordion-end-chevron-inset: initial;
 }
 
 /* ============================================================================
@@ -470,7 +472,7 @@ body {
   align-self: center;
   margin-block: calc(-1 * var(--tugx-accordion-end-chevron-pad));
   margin-inline-start: calc(var(--tugx-accordion-item-end-chevron-gap, var(--tugx-accordion-end-chevron-gap, 0.375rem)) - var(--tugx-accordion-end-chevron-pad));
-  margin-inline-end: max(0px, calc(0.375rem - var(--tugx-accordion-header-padding-inline, 0px)));
+  margin-inline-end: var(--tugx-accordion-end-chevron-inset, max(0px, calc(0.375rem - var(--tugx-accordion-header-padding-inline, 0px))));
 }
 
 .tug-button.tug-accordion-end-chevron {

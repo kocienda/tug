@@ -17,6 +17,7 @@ import { flushFindReplacementSync } from "./settings-api";
 import { cardServicesStore } from "./lib/card-services-store";
 import { getConnection } from "./lib/connection-singleton";
 import { SETTLE_WAIT_BUDGET_MS, type CodeSessionStore } from "./lib/code-session-store";
+import type { InterruptReason } from "./lib/code-session-store/types";
 
 /** What one run of the teardown-save core actually persisted. */
 export interface TeardownSaveResult {
@@ -231,12 +232,15 @@ export async function runTerminationPipeline(deps: TerminationDeps): Promise<Ter
  * Interrupt every live session and wait for each to settle, up to
  * {@link TERMINATION_INTERRUPT_AWAIT_MS}.
  *
- * It has two callers with the same need and one correct implementation.
- * The termination pipeline runs it because a quit ends every turn whether
- * or not anybody says so; the update wizard's *Stop work in flight* row
- * runs it (through `DeckManager.interruptLiveSessions`) because the user
- * asked to stop them. A second copy of "interrupt and wait, bounded" would
- * drift from this one the first time either changed.
+ * One implementation for every caller with the need. The termination
+ * pipeline runs it because a quit ends every turn whether or not anybody
+ * says so; the update wizard, a logout and Configure Tug's gate run it
+ * (through `DeckManager.interruptLiveSessions`) because the user agreed to
+ * stop them. It stops what this page holds: a card's own page runs it for
+ * its session, asked by the shell (`session.interrupt`).
+ *
+ * `reason` names the flow that stopped the turns, so each one's end says so.
+ * A quit gives none.
  *
  * "Live" is the session's own published `canInterrupt` — [L28]: the
  * lifecycle owner decides what can be interrupted, and a caller that
@@ -259,7 +263,7 @@ export async function runTerminationPipeline(deps: TerminationDeps): Promise<Ter
  * mirrors. That wait is bounded too, by the same budget: a Worker that has
  * stopped answering leaves the pass to read the mirrors as they stand.
  */
-export async function interruptLiveSessions(): Promise<{
+export async function interruptLiveSessions(reason?: InterruptReason | null): Promise<{
   interrupted: string[];
   unacknowledged: string[];
 }> {
@@ -325,7 +329,7 @@ export async function interruptLiveSessions(): Promise<{
     // one.
     for (const store of live) {
       store.stashUnsentText();
-      store.interrupt();
+      store.interrupt(reason ?? undefined);
     }
 
     // Sweep for anything that settled without notifying us in a way we

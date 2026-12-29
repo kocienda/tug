@@ -4,8 +4,8 @@
  * The Quit item asks the shell whether it will ask the user. With no turn in
  * flight the answer is no and the quit goes straight on; otherwise
  * {@link QuitGuard.request} bumps a monotonic nonce and the app-level
- * `QuitGuard` runs {@link QuitGuard.ask} in the shell's alert. A nonce, as in
- * `logout-store.ts`, so there is no state for the orchestrator to consume.
+ * `QuitGuard` runs {@link QuitGuard.ask} in the shell's alert. A nonce, so
+ * there is no state for the orchestrator to consume.
  *
  * "Active" is `liveTurnsStore`'s answer and never a second opinion ([L28]): it
  * folds in body cards, and it reads the same `canInterrupt` that the termination

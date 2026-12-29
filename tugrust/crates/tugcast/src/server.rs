@@ -2761,6 +2761,10 @@ pub(crate) fn build_app(
         .route("/api/fs/blob", get(crate::fs_blob::get_fs_blob))
         .route("/api/fs/bytes", get(crate::fs_blob::get_fs_bytes))
         .route("/api/fs/folder", post(crate::folder::post_fs_folder))
+        .route(
+            "/api/fs/project-folders",
+            get(crate::project_folders::get_fs_project_folders),
+        )
         .route("/api/fs/mkdir", post(crate::fs_mkdir::post_fs_mkdir))
         .route("/api/fs/project", post(crate::fs_project::post_fs_project))
         .route("/api/fs/stat", post(crate::fs_stat::post_fs_stat))

@@ -20,6 +20,8 @@
  * @covers tugdeck/src/components/chrome/update-tug.tsx
  * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx
+ * @covers tugdeck/src/components/tugways/tug-wizard.tsx
+ * @covers tugdeck/src/components/tugways/tug-wizard.css
  * @covers tugdeck/src/components/tugways/tug-step-row.css
  * @covers tugdeck/src/lib/update-store.ts
  */
@@ -84,6 +86,10 @@ describe.skipIf(!SHOULD_RUN)("AT0612: the update wizard's rows", () => {
           );
           await waitForWizard(app, stage);
           expect(await elementCount(app, STEP_ROWS)).toBe(4);
+          expect(
+            await elementCount(app, `${WIZARD}.tug-wizard .tug-wizard-steps > [data-slot="tug-step-row"]`),
+            "every row stands in the wizard's one list, and none behind a fold",
+          ).toBe(4);
           expect(await stepKeys(app)).toEqual([
             "check",
             "download",

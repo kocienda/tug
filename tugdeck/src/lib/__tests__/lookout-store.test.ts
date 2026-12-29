@@ -76,6 +76,12 @@ describe("parseLookoutFrame", () => {
     expect(snap.prsReadAtMs).toBe(1766170000000);
     expect(snap.gh?.state).toBe("signedIn");
     expect(snap.gh?.account).toBe("octo");
+    // A frame that does not say reads as both services in use.
+    expect(snap.uses).toEqual({ github: true, gitlab: true });
+    expect(parseLookoutFrame({ ...WIRE, uses: { github: false, gitlab: true } })?.uses).toEqual({
+      github: false,
+      gitlab: true,
+    });
     expect(snap.repos).toEqual([{ nameWithOwner: "octo/tug", projects: ["/u/tug"], forge: "github", host: "github.com" }]);
     expect(snap.prs).toHaveLength(1);
     const pr = snap.prs[0];

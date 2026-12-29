@@ -162,8 +162,11 @@
   overflow-wrap: anywhere;
 }
 
-/* The arcs' lines, one under another, below the map. */
+/* The arcs' lines, one under another, below the map. A line's hover wash is
+   its trigger's and ends before the chevron, so the chevron needs no inset
+   from it, and stands in the cycle header's own chevron column. */
 .cycle-rail-lines {
+  --tugx-accordion-end-chevron-inset: 0px;
   min-width: 0;
 }
 

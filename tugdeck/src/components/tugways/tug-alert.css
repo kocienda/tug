@@ -326,6 +326,15 @@ body {
   opacity: 0.8;
 }
 
+/* `TugModalPanel`'s `headerSize="lg"`: the shared scale's large step. */
+.tug-alert-body[data-size="lg"] .tug-alert-title {
+  font-size: var(--tugx-header-title-size-lg);
+}
+
+.tug-alert-body[data-size="lg"] .tug-alert-message {
+  font-size: var(--tugx-header-desc-size-lg);
+}
+
 /* ---- Checkbox (an alert sheet's qualifier under the message) ---- */
 
 .tug-alert-checkbox {

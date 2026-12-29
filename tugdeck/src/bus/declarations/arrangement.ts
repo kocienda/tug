@@ -22,8 +22,8 @@
  *
  * Three deck verbs any card makes: a card added (its id minted by the page
  * that asks, so the asker holds it before the card lands), a singleton
- * shown, and the live sessions interrupted, a request the update wizard
- * waits on.
+ * shown, and the live sessions interrupted, a request the update wizard and
+ * a logout wait on.
  *
  * @module bus/declarations/arrangement
  */
@@ -33,7 +33,8 @@ import type { DeckState } from "../../layout-tree";
 import type { AppInfo } from "../../lib/app-info-store";
 import type { CardBinding } from "../../protocol";
 import { CARDS_CARD_ID } from "../../lib/cards-card-id";
-import { arr, bool, empty, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
+import { arr, bool, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
+import { interruptReason } from "./verbs";
 import { defineRequest } from "../request";
 import { defineAction } from "../routed-action";
 import { defineSharedStore } from "../shared-store";
@@ -322,11 +323,14 @@ export const deckShowSingletonCard = defineAction({
   codec: obj({ componentId: str }),
 });
 
-/** Interrupt every session with a turn in flight, and say which acknowledged. */
+/**
+ * Interrupt every session with a turn in flight, and say which acknowledged.
+ * `reason` is the flow that asked, or `null` for none to name.
+ */
 export const deckInterruptLiveSessions = defineRequest({
   id: "deck.interruptLiveSessions",
   owner: "shell",
-  codec: empty,
+  codec: obj({ reason: interruptReason }),
   replyCodec: obj({ interrupted: arr(str), unacknowledged: arr(str) }),
   onDetach: "fail",
 });

@@ -193,20 +193,20 @@ struct MenuBarBuilder {
         checkForUpdatesItem.isHidden = !updaterActive
         appMenu.addItem(checkForUpdatesItem)
         appMenu.addItem(NSMenuItem.separator())
-        // Configure Tug… — reopens the wizard on an app that is already set up,
-        // so install / log-in / on-device-AI stay reachable instead of being a
+        // Configure Tug… — opens setup on an app that is already set up,
+        // so its engines, folder, git and code hosts stay reachable rather than a
         // first-launch-only surface. Sends the app-level `configure-tug` control
         // frame; tugdeck's ConfigureTugRequest stops any in-flight turns (with a
-        // confirm) before the app-modal wizard opens. Ordered above Log Out
+        // confirm) before the app-modal panel opens. Ordered above Log Out
         // because it is the everyday one of the three.
         let configureTugItem = NSMenuItem(title: "Configure Tug...", action: #selector(MenuBarActions.showConfigureTug(_:)), keyEquivalent: "")
         configureTugItem.identifier = NSUserInterfaceItemIdentifier("app.configureTug")
         appMenu.addItem(configureTugItem)
         // Log Out… — app-level account action. Sends the app-level `logout`
         // control frame (not a per-card command), so it works even with no card
-        // open; tugdeck's TugLogout runs the confirm → logout flow. Enabled
-        // always (validateMenuItem default); a no-op when already logged out
-        // (TugLogout guards on the auth state).
+        // open. It opens Configure Tug on its AI group, where each account has
+        // its own Log Out…, and stops nothing by itself. Its enablement is the
+        // page's answer: dark only while the update wizard holds the app.
         let logoutItem = NSMenuItem(title: "Log Out...", action: #selector(MenuBarActions.logOut(_:)), keyEquivalent: "")
         logoutItem.identifier = NSUserInterfaceItemIdentifier("app.logout")
         appMenu.addItem(logoutItem)

@@ -115,7 +115,10 @@ async function bodyPage(componentId = "session"): Promise<Probe> {
   deckChooseSpaceTheme.on(shell.bus).handle(hear("deck.chooseSpaceTheme"));
   deckReorderSpaces.on(shell.bus).handle(hear("deck.reorderSpaces"));
   deckMoveCardToSpace.on(shell.bus).handle(hear("deck.moveCardToSpace"));
-  deckInterruptLiveSessions.on(shell.bus).handle(() => ({ interrupted: ["s-live"], unacknowledged: ["s-stuck"] }));
+  deckInterruptLiveSessions.on(shell.bus).handle(({ reason }) => ({
+    interrupted: [`s-live for ${reason}`],
+    unacknowledged: ["s-stuck"],
+  }));
   paneRevealForQuestion.on(shell.bus).handle((payload) => {
     hear("pane.revealForQuestion")(payload);
     return { travelMs: 240 };
@@ -528,9 +531,11 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
     expect(c.n).toBeGreaterThan(0);
   },
   interruptLiveSessions: async (d, { flush }) => {
-    const asked = d.interruptLiveSessions();
+    const asked = d.interruptLiveSessions("logout");
+    const unnamed = d.interruptLiveSessions();
     await flush();
-    expect(await asked).toEqual({ interrupted: ["s-live"], unacknowledged: ["s-stuck"] });
+    expect(await asked).toEqual({ interrupted: ["s-live for logout"], unacknowledged: ["s-stuck"] });
+    expect((await unnamed).interrupted).toEqual(["s-live for null"]);
   },
 };
 

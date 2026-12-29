@@ -7,7 +7,8 @@
  * version the other engine would run.
  *
  * OpenAI Codex is offered only when `codex` is installed at or above its
- * floor and there is an OpenAI account in use; otherwise its segment is
+ * floor, there is an OpenAI account in use, and the user has not said they do
+ * without it; otherwise its segment is
  * disabled, its second line says what is missing in a word or two, and its
  * tooltip says it in full. The same holds while an arc runs on the card, since
  * an arc finishes on the engine it opened on. Choosing the other engine
@@ -74,6 +75,7 @@ import {
 } from "@/lib/engine-readiness";
 import { runningArcName, useArcForSession } from "@/lib/arc-session-index";
 import { useOpenaiAuth } from "@/lib/openai-auth-store";
+import { useToolOffered } from "@/lib/tool-use";
 
 import {
   eventCountLabel,
@@ -165,15 +167,29 @@ export function engineBadgeItems(
 
 /**
  * Settings' Default Engine segments: each engine's name over its installed
- * version. Every segment can be chosen: the default is a preference, and a
- * session that cannot start on it says so when it opens.
+ * version. An engine in use can be chosen whatever it is missing: the default
+ * is a preference, and a session that cannot start on it says so when it
+ * opens. One not in use is never what a new session runs on, so it cannot be
+ * chosen and says why.
  */
 export function defaultEngineBadgeItems(readiness: EngineReadinessTable): TugSegmentedBadgeItem[] {
-  return ENGINES.map(({ name, displayName }) => ({
-    value: name,
-    label: displayName,
-    detail: readiness[name].installed ?? (readiness[name].missing ? "Not installed" : undefined),
-  }));
+  return ENGINES.map(({ name, displayName }) => {
+    const { installed, missing, inUse, unavailable } = readiness[name];
+    if (!inUse && unavailable !== null) {
+      return {
+        value: name,
+        label: displayName,
+        detail: unavailable.short,
+        disabled: true,
+        tooltip: unavailable.reason,
+      };
+    }
+    return {
+      value: name,
+      label: displayName,
+      detail: installed ?? (missing ? "Not installed" : undefined),
+    };
+  });
 }
 
 export const SessionEngineControl = React.forwardRef<
@@ -191,6 +207,7 @@ export const SessionEngineControl = React.forwardRef<
   const readiness = engineReadiness({
     claudeInstalled: facts.lastKnownClaudeVersion,
     openai: useOpenaiAuth(),
+    codexInUse: useToolOffered("codex"),
   });
   const tugSessionId = useSyncExternalStore(
     codeSessionStore.subscribe,

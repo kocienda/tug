@@ -99,7 +99,7 @@ function slotArg(
  * - `sidebar` needs `component` and `open` (a boolean):
  *   `set-sidebar-open { componentId, open }`, the Layout card's row.
  * - `fit` needs nothing: `resize-sidebars-to-fit {}`.
- * - `appear` needs nothing: `show-card { component: "session" }`, a picker
+ * - `appear` needs nothing: `show-card { component: "session", choose: true }`, a picker
  *   card arriving.
  * - `slide` needs `card`: `focus-session-card { cardId }`, as `flip` — the
  *   driver refuses it after the fact when the strip did not travel.
@@ -181,7 +181,7 @@ export function resolveGesture(
     case "fit":
       return { kind: "action", action: "resize-sidebars-to-fit", payload: {} };
     case "appear":
-      return { kind: "action", action: "show-card", payload: { component: "session" } };
+      return { kind: "action", action: "show-card", payload: { component: "session", choose: true } };
     case "slide": {
       const cardId = stringArg(gesture, args, "card");
       if (typeof cardId !== "string") return cardId;

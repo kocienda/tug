@@ -219,8 +219,10 @@ export function installOverlayShell(deck: CardDeck): () => void {
   );
   releases.push(() => setBulletinRelay(null));
 
-  // The Tug menu's Configure Tug… opens the overlay's wizard.
-  setConfigureTugOnDemandSink(() => overlayOpenConfigure.dispatch({}, { card: OVERLAY_CARD_ID }));
+  // Configure Tug, asked for here, opens in the overlay.
+  setConfigureTugOnDemandSink((group) =>
+    overlayOpenConfigure.dispatch({ group }, { card: OVERLAY_CARD_ID }),
+  );
   releases.push(() => setConfigureTugOnDemandSink(null));
 
   // Open Quickly, drawn in the overlay: opened here, closed from either side.

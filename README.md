@@ -21,7 +21,7 @@ I’ve made everything just like I want it. My hope is that the things I chose t
 ### What else you’ll need
 
 - A paid Claude plan that includes Claude Code, such as Pro or Max (the free plan doesn’t). Tug runs Claude Code, and the first-launch setup of Tug installs the `claude` program (if needed) and logs you in.
-- The `git` program for changes and commits. If `git` isn’t on your Mac, setup offers to install Apple’s Command Line Tools (about 3 GB). You can skip the install at first and add `git` later, when you’re ready for your first commit.
+- The `git` program, which Tug uses to show, save and undo changes. If `git` isn’t on your Mac, setup offers to install Apple’s Command Line Tools (about 3 GB), and waits for it.
 
 Looking for an earlier version? [See all releases](https://github.com/kocienda/tug/releases). Want to know what changed? [Release notes](https://github.com/kocienda/tug/releases).
 

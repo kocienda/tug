@@ -1432,7 +1432,8 @@ impl TestWs {
     ///
     /// Lookout reads GitHub's `gh` once at launch and is silent while it
     /// waits, for longer than `quiet`, so silence before that read has
-    /// finished does not count.
+    /// finished does not count. With no code host in use, as in a bank where
+    /// setup has not finished, it reads nothing, and is at rest from the start.
     pub async fn quiesce(&mut self, quiet: Duration, budget: Duration) -> bool {
         let deadline = Instant::now() + budget;
         let mut lookout_at_rest = false;
@@ -1457,7 +1458,10 @@ impl TestWs {
                     {
                         let read: serde_json::Value =
                             serde_json::from_slice(&frame.payload).unwrap_or_default();
-                        lookout_at_rest = read["reading"] == false && read["readAtMs"].is_i64();
+                        let uses = &read["uses"];
+                        let reads_nothing = uses["github"] == false && uses["gitlab"] == false;
+                        lookout_at_rest = read["reading"] == false
+                            && (read["readAtMs"].is_i64() || reads_nothing);
                     }
                 }
                 // The socket is gone; nothing more can arrive, which is as

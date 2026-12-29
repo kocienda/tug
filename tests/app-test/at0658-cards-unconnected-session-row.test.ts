@@ -24,7 +24,7 @@
  *      connected monitor row at the height it already stood at.
  *
  * @covers tugdeck/src/components/cards/cards-session-cell.tsx
- * @covers tugdeck/src/components/tugways/cards/session-picker-seed.ts
+ * @covers tugdeck/src/lib/session-picker-seed.ts
  */
 
 import { mkdtempSync, rmSync } from "node:fs";

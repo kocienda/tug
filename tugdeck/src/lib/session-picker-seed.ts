@@ -2,11 +2,12 @@
  * The project path the Session picker opens on, before the user has touched
  * the field — and the one read of it that happens OUTSIDE a render.
  *
- * It lives in its own module rather than beside `SessionProjectPickerForm`
- * because `session-card.tsx` and `session-picker-form.tsx` are frozen Fast
- * Refresh boundaries (`src/lib/__tests__/fast-refresh-boundary.test.ts`): a
- * runtime non-component export there re-mixes the boundary and puts a full
- * page reload back into the transcript spine.
+ * It lives here rather than beside `SessionProjectPickerForm` because `lib`
+ * opens sessions by it too, and because `session-card.tsx` and
+ * `session-picker-form.tsx` are frozen Fast Refresh boundaries
+ * (`src/lib/__tests__/fast-refresh-boundary.test.ts`): a runtime non-component
+ * export there re-mixes the boundary and puts a full page reload back into the
+ * transcript spine.
  */
 
 import type { TaggedValue } from "@/lib/tugbank-client";

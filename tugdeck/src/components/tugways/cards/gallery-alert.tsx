@@ -19,8 +19,6 @@ import { useTugConfirm, type TugConfirmOptions } from "@/components/tugways/use-
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
-import { useCardDeck } from "@/card-deck-context";
-import { cardServicesStore } from "@/lib/card-services-store";
 
 const labelStyle: React.CSSProperties = {
   fontSize: "0.75rem",
@@ -51,13 +49,10 @@ function GalleryAlertInner() {
   // The chooser preview's standalone instance.
   const chooseRef = React.useRef<TugAlertHandle>(null);
 
-  // App-level repro (Logout's exact shape): an effect-driven confirm on the
-  // deck-root singleton, followed by the real interrupt-loop over deck cards.
-  // This is the path the File-menu "Log Out…" / `/logout` take — the existing
-  // demos above invoke via a card button onClick, which is subtly different.
-  // The reported outcome isolates whether a click resolves the confirm and
-  // whether the interrupt loop throws — no guessing.
-  const deck = useCardDeck();
+  // App-level repro: an effect-driven confirm on the deck-root singleton, the
+  // path the quit guard and the gate in front of Configure Tug take. The
+  // demos above ask from a card button's onClick, which is subtly different.
+  // The reported outcome says whether a click resolves the confirm.
   const [reproNonce, setReproNonce] = React.useState(0);
   const [reproResult, setReproResult] = React.useState("none");
   React.useEffect(() => {
@@ -65,10 +60,10 @@ function GalleryAlertInner() {
     let cancelled = false;
     void (async () => {
       const confirmed = await ask({
-        title: "Log Out of Claude? (repro)",
+        title: "Stop Work? (repro)",
         message:
-          "Effect-driven confirm on the deck-root singleton — the same path the File menu / /logout use.",
-        confirmLabel: "Log Out",
+          "Effect-driven confirm on the deck-root singleton, as the quit guard asks.",
+        confirmLabel: "Stop",
         cancelLabel: "Cancel",
         confirm: { role: "danger" },
       });
@@ -76,33 +71,12 @@ function GalleryAlertInner() {
         setReproResult("aborted — effect cleanup set cancelled=true");
         return;
       }
-      if (!confirmed) {
-        setReproResult("resolved FALSE (confirm click did not resolve true)");
-        return;
-      }
-      // The real interrupt-first loop shape (count only — no actual
-      // interrupt fired on this shared gallery deck): the real Logout
-      // path calls `interrupt("logout")` on each interruptible card BEFORE
-      // sending `claude_logout`, tagging the committed turn so its Z1B reads
-      // "Stopped — logged out". A throw here is what would strand the real
-      // logout before it sends.
-      try {
-        let interruptible = 0;
-        for (const card of deck.getSnapshot().cards) {
-          const services = cardServicesStore.getServices(card.id);
-          if (services?.codeSessionStore.getSnapshot().canInterrupt) interruptible++;
-        }
-        setReproResult(
-          `resolved TRUE — interrupt-first loop OK, would interrupt("logout") ${interruptible} card(s)`,
-        );
-      } catch (err) {
-        setReproResult(`resolved TRUE — interrupt loop THREW: ${String(err)}`);
-      }
+      setReproResult(confirmed ? "resolved TRUE" : "resolved FALSE");
     })();
     return () => {
       cancelled = true;
     };
-  }, [reproNonce, ask, deck]);
+  }, [reproNonce, ask]);
 
   async function handleBasicAlert() {
     const confirmed = await ask({
@@ -261,12 +235,11 @@ function GalleryAlertInner() {
 
       <TugSeparator />
 
-      {/* ---- 5. App-level effect-driven confirm (logout repro) ---- */}
+      {/* ---- 5. App-level effect-driven confirm ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Level Confirm (Logout Repro)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Level Confirm (Effect-Driven)</TugLabel>
         <div style={labelStyle}>
-          Effect-driven ask on the deck-root singleton + the real
-          interrupt-loop — the exact Logout path (File menu / /logout).
+          Effect-driven ask on the deck-root singleton, as the quit guard asks.
         </div>
         <div style={{ display: "flex" }}>
           <TugPushButton
@@ -275,7 +248,7 @@ function GalleryAlertInner() {
             size="sm"
             onClick={() => setReproNonce((n) => n + 1)}
           >
-            Simulate Logout Confirm
+            Ask from an Effect
           </TugPushButton>
         </div>
         <div style={resultStyle}>

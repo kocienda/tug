@@ -4,9 +4,9 @@
  *
  * Tug shells out to `git` for the whole changes and commit surface and ships
  * none of it — git is GPLv2-only, so the offer points at Apple's Command Line
- * Tools. A remembered skip in ConfigureTug's git row is only honest because the
- * offer comes back where the need is real, and these two shades are where it is
- * most real: without git there is nothing for either of them to show.
+ * Tools. Configure Tug asks for git and holds the app until there is one, but it
+ * lets go when there is no network route to install one over. These two shades
+ * are where that shows most: without git there is nothing for either to show.
  *
  * The precedence is the subject. The non-repo `RepoNotice` offers to initialize a
  * repository in a directory that has none — a button that cannot possibly work

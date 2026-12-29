@@ -72,7 +72,7 @@ import { TugCallsign } from "@/components/tugways/tug-callsign";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
-import { useSeedPath } from "@/components/tugways/cards/session-picker-seed";
+import { useSeedPath } from "@/lib/session-picker-seed";
 import { projectLeafName } from "@/lib/session-identity";
 import { joinSessionPair } from "@/lib/session-atom-shape";
 import type { Callsign } from "@/lib/callsign";

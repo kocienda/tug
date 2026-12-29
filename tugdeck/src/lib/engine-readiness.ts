@@ -26,6 +26,8 @@ export interface EngineReadiness {
   floor: string | null;
   /** The engine was looked for and is not installed. */
   missing: boolean;
+  /** The user uses it, so Tug offers it. */
+  inUse: boolean;
   /** Why a session cannot be moved to it, in a word or two and in full; `null` when it can. */
   unavailable: { short: string; reason: string } | null;
 }
@@ -36,6 +38,8 @@ export interface EngineReadinessFacts {
   claudeInstalled: string | null;
   /** What is known of `codex` and the OpenAI accounts it can run on. */
   openai: OpenaiAuthSnapshot;
+  /** Whether Tug offers Codex here (`tool-use`'s `useToolOffered("codex")`). */
+  codexInUse: boolean;
 }
 
 const READINESS: Record<KnownEngineName, (facts: EngineReadinessFacts) => EngineReadiness> = {
@@ -45,17 +49,23 @@ const READINESS: Record<KnownEngineName, (facts: EngineReadinessFacts) => Engine
     installed: claudeInstalled,
     floor: null,
     missing: false,
+    inUse: true,
     unavailable: null,
   }),
-  codex: ({ openai }) => {
+  codex: ({ openai, codexInUse }) => {
     const availability = codexAvailability(openai);
     return {
       installed: openai.installed,
       floor: openai.floor,
       missing: openai.versionProbed && openai.installed === null,
-      unavailable: availability.available
-        ? null
-        : { short: codexUnavailableShort(openai) ?? availability.reason, reason: availability.reason },
+      inUse: codexInUse,
+      // Not in use comes before anything missing: what it lacks is no concern
+      // of a user who has not taken it up.
+      unavailable: !codexInUse
+        ? { short: "Not in use", reason: "OpenAI Codex is not in use. Add it in Configure Tug" }
+        : availability.available
+          ? null
+          : { short: codexUnavailableShort(openai) ?? availability.reason, reason: availability.reason },
     };
   },
 };

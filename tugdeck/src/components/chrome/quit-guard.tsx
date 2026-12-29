@@ -1,6 +1,6 @@
 /**
  * QuitGuard — the app-level quit orchestrator. Mounted once as a deck-root
- * sibling of Logout (under the shell's alert provider); renders nothing. It
+ * child (under the shell's alert provider); renders nothing. It
  * watches the quit-request nonce ({@link useQuitRequest}) and runs the guard's
  * question in the shared alert, which the host keeps in the overlay page. The
  * decision and the copy are `quitGuard`'s; only the alert is here, because

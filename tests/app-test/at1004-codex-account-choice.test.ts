@@ -4,19 +4,20 @@
  *
  * What is pinned:
  *   1. With a ChatGPT login and a key both stored and the key in use, the
- *      wizard has no row or field for a key, and the key itself reaches no
- *      page. The login row says it is not in use and offers Use, which moves
+ *      panel has no line or field for a key, and the key itself reaches no
+ *      page. The account line says it is not in use and offers Use, which moves
  *      Codex to the plan through tugcast and the credential file.
- *   2. Settings draws none of the rows. Its Default Engine row has a
- *      Configure button, which opens the wizard they are in.
+ *   2. Settings draws none of the sections. Its Default Engine row has a
+ *      Configure button, which opens the panel they are in, on its AI group.
  *
  * The key is made up, and lives in this launch's own credential file
  * (`TUG_OPENAI_CREDENTIAL_FILE`).
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/chrome/codex-setup-rows.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug-codex.tsx
  * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
+ * @covers tugdeck/src/lib/configure-tug-request-store.ts
  * @covers tugdeck/src/lib/openai-auth-store.ts
  * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugrust/crates/tugcast/src/feeds/openai_auth.rs
@@ -26,15 +27,13 @@
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, note } from "./_harness";
 import { kindBody, waitForBodyPainted } from "./_harness/card-reach";
+import { codexIs, inPanel, panelReads, panelUp, part, press, SETUP } from "./configure-tug-fixture";
 import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
 
 const SID = "at1004-codex-account-choice";
-const PLAN_ROW = '[data-step-key="codex-signin"]';
-const KEY_ROW = '[data-step-key="codex-key"]';
-const USE_PLAN = `${PLAN_ROW} [data-testid="codex-signin-cta"]`;
 const CONFIGURE = '[data-testid="settings-configure-engine"]';
 
 const FAKE_KEY = "sk-at1004-made-up-key-0000wxyz";
@@ -64,45 +63,37 @@ function present(selector: string): string {
   return `document.querySelector(${JSON.stringify(selector)}) !== null`;
 }
 
-function detail(row: string): string {
-  return `(function () {
-    var node = document.querySelector(${JSON.stringify(`${row} .tug-step-row-detail`)});
-    return node === null ? "" : node.textContent;
-  })()`;
-}
-
 describe.skipIf(!SHOULD_RUN)("AT1004: the OpenAI account Codex runs on", () => {
   test(
-    "Configure Tug: no key row, and Use moves Codex from a stored key to the plan",
+    "Configure Tug: no place for a key, and Use moves Codex from a stored key to the plan",
     async () => {
-      const app = await launchTugApp({ testName: `${SID}-wizard`, openaiCredential: BOTH_ACCOUNTS });
-      try {
-        const overlay = await overlayReady(app);
-        await app.evalJS<null>(`(window.__tug.dispatchControlAction("configure-tug", {}), null)`);
-        await overlay.waitForCondition<boolean>(present(USE_PLAN), { timeoutMs: 8000 });
-        expect(await overlay.evalJS<string>(detail(PLAN_ROW))).toBe("at1004@example.com · Not in use");
-        const atRest = await overlay.evalJS<{ keyRow: boolean; fields: number; page: string }>(
-          `({ keyRow: ${present(KEY_ROW)}, fields: document.querySelectorAll('[data-slot="configure-tug"] input[type="password"]').length, page: document.documentElement.outerHTML })`,
+      await inPanel(`${SID}-panel`, { launch: { openaiCredential: BOTH_ACCOUNTS } }, async (_app, overlay) => {
+        await codexIs(overlay, "0.179.0");
+        const account = (detail: string, buttons: string[]) => ({
+          sections: { codex: { state: "done", facts: { "codex-account": { detail, buttons } } } },
+        });
+        const read = await panelReads(
+          overlay,
+          account("at1004@example.com · Not in use", ["Use"]),
+          "Codex runs on the key, and the plan is on offer",
+          15_000,
         );
-        expect(atRest.keyRow, "no row for a key").toBe(false);
+        expect(read.sections.codex!.lines, "no line for a key").toEqual(["codex-version", "codex-account"]);
+        const atRest = await overlay.evalJS<{ fields: number; page: string }>(
+          `({ fields: document.querySelectorAll(${JSON.stringify(`${SETUP} input`)}).length, page: document.documentElement.outerHTML })`,
+        );
         expect(atRest.fields, "no field for a key").toBe(0);
         expect(atRest.page.includes(FAKE_KEY), "the key itself reaches no page").toBe(false);
 
-        await overlay.nativeClickAtElement(USE_PLAN);
-        await overlay.waitForCondition<boolean>(`!(${present(USE_PLAN)})`, { timeoutMs: 8000 });
-        expect(await overlay.evalJS<string>(detail(PLAN_ROW))).toBe("at1004@example.com");
-      } catch (err) {
-        process.stderr.write(`\n[${SID}-wizard] log tail:\n${app.tailLog(200)}\n`);
-        throw err;
-      } finally {
-        await app.close();
-      }
+        await press(overlay, part("codex-signin-cta"));
+        await panelReads(overlay, account("at1004@example.com", []), "Use moves Codex to the plan");
+      });
     },
     TEST_TIMEOUT_MS,
   );
 
   test(
-    "Settings: no Codex rows, and Configure opens the wizard they are in",
+    "Settings: no Codex section, and Configure opens the panel it is in",
     async () => {
       const app = await launchTugApp({ testName: `${SID}-settings`, openaiCredential: BOTH_ACCOUNTS });
       try {
@@ -115,8 +106,8 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the OpenAI account Codex runs on", () => {
         await settings.nativeClickAtElement(section);
         await settings.waitForCondition<boolean>(present(CONFIGURE), { timeoutMs: 8000 });
         expect(
-          await settings.evalJS<number>(`document.querySelectorAll('[data-slot="tug-step-row"]').length`),
-          "Codex is set up in the wizard alone",
+          await settings.evalJS<number>(`document.querySelectorAll("[data-section]").length`),
+          "Codex is set up in the panel alone",
         ).toBe(0);
         await settings.evalJS<null>(
           `(document.querySelector(${JSON.stringify(CONFIGURE)}).scrollIntoView({ block: "center" }), null)`,
@@ -134,7 +125,9 @@ describe.skipIf(!SHOULD_RUN)("AT1004: the OpenAI account Codex runs on", () => {
         expect(beside.right, "Configure is in the card").toBeLessThan(beside.window);
         const overlay = await overlayReady(app);
         await settings.nativeClickAtElement(CONFIGURE);
-        await overlay.waitForCondition<boolean>(present(PLAN_ROW), { timeoutMs: 8000 });
+        await panelUp(overlay);
+        const read = await panelReads(overlay, { open: ["ai"] }, "the panel is on its AI group");
+        expect(read.shown).toEqual(["claude", "codex"]);
       } catch (err) {
         process.stderr.write(`\n[${SID}-settings] log tail:\n${app.tailLog(200)}\n`);
         throw err;

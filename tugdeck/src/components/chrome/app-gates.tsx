@@ -17,8 +17,8 @@
  *   reveal is one uninterruptible task on the thread every card shares, so
  *   the app answers nothing while it runs; the gate says so for exactly that
  *   long. Suppresses itself under the version gate.
- * - `ConfigureTug` — app-wide blocking setup wizard. Covers the deck until
- *   Claude Code is installed, signed in, and the first session is opened.
+ * - `ConfigureTug` — app-wide blocking setup panel. Covers the deck while
+ *   something Tug cannot run without is known to be missing.
  * - `UpdateTug` and `UpdatePill` — the update wizard and its modeless pill,
  *   which hand one zoom rect between them and so share a page.
  * - `ConnectionPill` — the word about losing tugcast and getting it back,

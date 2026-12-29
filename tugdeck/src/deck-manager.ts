@@ -137,7 +137,6 @@ import type { Root } from "react-dom/client";
 import { afterGesture, flushSync, gestureScope, tellReactNow } from "@/lib/gesture-scope";
 
 import { DeckCanvas } from "./components/chrome/deck-canvas";
-import { Logout } from "./components/chrome/logout";
 import { QuitGuard } from "./components/chrome/quit-guard";
 import { writeCanvasFlowOffset } from "./components/chrome/flow-offset";
 import { ConfigureTugRequest } from "./components/chrome/configure-tug-request";
@@ -301,6 +300,8 @@ import {
 } from "./deck-trace";
 import { cardServicesStore } from "./lib/card-services-store";
 import { bodyCardsStore, bodyReadyQuiet } from "./lib/body-cards-store";
+import { interruptBodySessions } from "./lib/body-interrupt";
+import type { InterruptReason } from "./lib/code-session-store/types";
 import { hostCapabilitiesStore } from "./lib/body-handoff";
 import type { CardBinding } from "./protocol";
 import { cardSessionBindingStore } from "./lib/card-session-binding-store";
@@ -2715,12 +2716,6 @@ export class DeckManager implements IDeckManagerStore {
                 { value: createShellGateDeck(this) },
                 React.createElement(AppGates, {}),
               ),
-          // App-level logout orchestrator (renders nothing). Watches the
-          // logout-request nonce; on request runs confirm → interrupt every
-          // turn → `claude_logout`, then ConfigureTug reopens for re-login (or a
-          // "couldn't log out" alert on failure). Sibling of ConfigureTug so it
-          // shares the TugAlert singleton and the deck context.
-          React.createElement(Logout, {}),
           // App-level quit guard (renders nothing). Watches the quit-request
           // nonce and asks in the same alert before a quit stops live turns.
           React.createElement(QuitGuard, {}),
@@ -7353,7 +7348,8 @@ export class DeckManager implements IDeckManagerStore {
       teardownSave: (source, options) => this.teardownSave(source, options),
       saveLayout: () => this.saveLayout(),
       flushDirtyCardStates: (options) => this.flushDirtyCardStates(options),
-      interruptLiveSessions: () => this.interruptLiveSessions(),
+      // The host asks each card's page for its own half of the quit.
+      interruptLiveSessions: () => teardown.interruptLiveSessions(),
       lockSaves: () => {
         this.stateFlushed = true;
       },
@@ -7364,16 +7360,23 @@ export class DeckManager implements IDeckManagerStore {
   private terminationRun: Promise<TerminationVerdict> | null = null;
 
   /**
-   * Interrupt every live session and wait for each to settle, bounded.
-   * Public because the update wizard's *Stop work in flight* row runs it
-   * as well as the termination pipeline; one implementation, in
-   * `teardown.interruptLiveSessions`.
+   * Interrupt every live session and wait for each to settle, bounded:
+   * the ones this page holds, and the ones in their cards' own pages, which
+   * are all of them wherever the host makes bodies. Each page runs
+   * `teardown.interruptLiveSessions` for what it holds.
    */
-  interruptLiveSessions(): Promise<{
+  async interruptLiveSessions(reason?: InterruptReason | null): Promise<{
     interrupted: string[];
     unacknowledged: string[];
   }> {
-    return teardown.interruptLiveSessions();
+    const [here, inBodies] = await Promise.all([
+      teardown.interruptLiveSessions(reason),
+      interruptBodySessions(reason),
+    ]);
+    return {
+      interrupted: [...here.interrupted, ...inBodies.interrupted],
+      unacknowledged: [...here.unacknowledged, ...inBodies.unacknowledged],
+    };
   }
 
   saveAndFlushSync(): void {

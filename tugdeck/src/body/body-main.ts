@@ -898,8 +898,8 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // ⌘Q with the keyboard here: the request goes to the host, which asks the shell.
   registerAction("quit-application", () => requestQuit());
   // What the card raises past its own content box — the Z2 placard — the
-  // overlay draws (`getSurfaceHost`), and a logout is the app's, which only
-  // the shell mounts (`requestLogout` sends it `app.logout`).
+  // overlay draws (`getSurfaceHost`), and a logout is asked in Configure Tug,
+  // which the shell opens (`requestLogout` sends it `app.logout`).
   const appLifecycle = new AppLifecycle();
   registerAppLifecycle(appLifecycle);
   // The host's app-lifecycle frames reach every page on CONTROL; this page's

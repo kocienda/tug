@@ -15,7 +15,7 @@
 
 import { describe, it, expect } from "bun:test";
 
-import { seedPathFrom } from "../session-picker-seed";
+import { seedPathFrom } from "@/lib/session-picker-seed";
 
 describe("seedPathFrom — the picker's opening project path", () => {
   it("prefers the workspace's frontmost project over every other source", () => {

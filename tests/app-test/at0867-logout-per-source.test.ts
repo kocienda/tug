@@ -1,167 +1,75 @@
 /**
- * at0867-logout-per-source.test.ts — Log Out acts on the source it can clear,
- * and a logout that leaves a login behind says so.
+ * at0867-logout-per-source.test.ts — Log Out is offered for a login Tug can
+ * clear, a login it can't is stated with the step that does, and what a logout
+ * came to is said in the section.
  *
- * Three fixture auth states, injected as `claude_auth_result` frames into both
- * pages after the real probe has landed:
- *   1. **The login is a Console profile.** The signed-in row says it is billed
- *      per token and offers Log Out…, which does not run `claude auth logout`
- *      (that would change nothing): it opens an alert naming the `ant` CLI's
- *      own logout command, offered to copy.
- *   2. **The login is an API key in Claude Code's settings.** The row offers
- *      Log Out… too, and its alert says where the key is set.
- *   3. **A logout left a profile in place.** A `claude_logout_result` that
- *      succeeded with `stillLoggedIn` raises an alert naming the profile and
- *      its step, rather than leaving the user in silence.
+ * Every state is a fixture frame; no logout is ever run:
+ *   1. **The login is a Console profile.** There is no Log Out…, since
+ *      `claude auth logout` would change nothing. The section says so and shows
+ *      the `ant` CLI's own command, with Recheck.
+ *   2. **The login is an API key in Claude Code's settings.** No Log Out… and no
+ *      command; the section says where the key is set.
+ *   3. **A logout failed.** The reason is said, that the user is still logged in,
+ *      and Log Out… is there to try again.
+ *   4. **A logout left a profile in place.** The section names it and its step.
+ *      Closing the panel ends the report, and the next visit states the login
+ *      plainly.
  *
- * No logout is ever run: the remaining-login report is driven by a fixture
- * result frame, the copy button is never pressed (it would write the test
- * machine's clipboard), and every alert is dismissed by a button whose label
- * is checked first ("Close" or "OK").
+ * Gating: `describe.skipIf(!SHOULD_RUN)`. Needs a logged-in machine.
  *
- * Gating: `describe.skipIf(!SHOULD_RUN)`.
- *
- * @covers tugdeck/src/components/chrome/logout.tsx
+ * @covers tugdeck/src/components/chrome/use-claude-logout.ts
  * @covers tugdeck/src/components/chrome/configure-tug.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug-sections.ts
  * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  * @covers tugdeck/src/lib/auth-store.ts
  */
 
 import { describe, expect, test } from "bun:test";
-import { launchTugApp, note } from "./_harness";
-import { overlayReady } from "./overlay-fixture";
+
+import { note, type BodyApp } from "./_harness";
+import {
+  answer,
+  inPanel,
+  openPanel,
+  panelReads,
+  part,
+  pressDone,
+  present,
+  PROFILE_LOGIN,
+  SUBSCRIPTION,
+} from "./configure-tug-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
-const SID = "at0867-logout-per-source";
-const SETUP = '[data-slot="configure-tug"]';
-const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
-const SIGNIN_LABEL = `${SIGNIN_ROW} .tug-step-row-label`;
-const SIGNIN_DETAIL = `${SIGNIN_ROW} .tug-step-row-detail`;
-const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
-const SETUP_DONE = `${SETUP} .tug-alert-actions [data-slot="tug-push-button"]`;
-const ALERT = '[data-slot="tug-alert"]';
-const ALERT_TITLE = `${ALERT} .tug-alert-title`;
-const ALERT_MESSAGE = `${ALERT} .tug-alert-message`;
-const ALERT_BUTTON = `${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`;
+const COMMAND = part("claude-logout-command");
 
-const PROFILE = {
-  name: "default",
-  configDir: "/Users/user/.config/anthropic",
-  authType: "user_oauth",
-  organizationId: "org-1",
-  workspaceId: "ws-1",
-};
+const commandShown = (overlay: BodyApp): Promise<string | null> =>
+  overlay.evalJS<string | null>(`document.querySelector(${JSON.stringify(COMMAND)})?.textContent ?? null`);
 
-const PROFILE_LOGIN = {
-  email: null,
-  authMethod: "oauth_token",
-  loginSource: "console_profile",
-  subscriptionStored: false,
-  profile: PROFILE,
-};
+const UNCLEARED = "You're logged in through the ant CLI's \"default\" Console profile, which Tug can't remove.";
 
-function deckShape() {
-  return {
-    cards: [{ id: "A", componentId: "session", title: "Session", closable: true }],
-    panes: [
-      {
-        id: "p1",
-        position: { x: 40, y: 40 },
-        size: { width: 900, height: 660 },
-        cardIds: ["A"],
-        activeCardId: "A",
-        title: "",
-        acceptsFamilies: ["work"],
-      },
-    ],
-    activePaneId: "p1",
-    hasFocus: true,
-  };
-}
-
-function text(selector: string): string {
-  return `(function () {
-    var node = document.querySelector(${JSON.stringify(selector)});
-    return node === null ? "" : node.textContent;
-  })()`;
-}
-
-function present(selector: string): string {
-  return `document.querySelector(${JSON.stringify(selector)}) !== null`;
-}
-
-describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what remains", () => {
+describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what it came to", () => {
   test(
-    "Log Out… names the ant command, says where a settings key is set, and names a remaining profile",
+    "a login Tug can't clear is stated with its step, a failure and a remaining login are reported",
     async () => {
-      const app = await launchTugApp({ testName: SID });
-      try {
-        await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
-        await app.waitForCondition<boolean>(
-          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+      await inPanel("at0867-logout-per-source", {}, async (app, overlay) => {
+        // ---- 1. A Console profile ----
+        await answer(overlay, "claude_auth_result", PROFILE_LOGIN);
+        const profile = await panelReads(
+          overlay,
+          { sections: { claude: { state: "done", logout: expect.stringContaining(UNCLEARED), footer: [] } } },
+          "a Console profile is stated, with nothing to press",
         );
-        await app.bindSession("A", { tugSessionId: SID });
-        const overlay = await overlayReady(app);
+        note(`at0867 profile: ${profile.sections.claude!.logout}`);
+        expect(profile.sections.claude!.logout).toContain("To log out of it, run ant auth logout in a terminal.");
+        expect(await commandShown(overlay), "the command is there to copy").toBe("ant auth logout");
+        expect(await overlay.evalJS<boolean>(present(part("claude-logout-recheck"))), "with Recheck").toBe(true);
 
-        await app.evalJS<null>(
-          `(window.__tug.dispatchControlAction("configure-tug", {}), null)`,
-        );
-        await overlay.waitForCondition<boolean>(present(SETUP), { timeoutMs: 8000 });
-        // Let the real probe land first, or it overwrites the injected frame.
-        await overlay.waitForCondition<boolean>(
-          `(function () {
-            var row = document.querySelector(${JSON.stringify(SIGNIN_ROW)});
-            return row !== null && row.getAttribute("data-state") === "done";
-          })()`,
-          { timeoutMs: 20_000 },
-        );
-
-        // Each page keeps its own `authStore`: the wizard's row reads the
-        // overlay's, and the Logout orchestrator reads the deck page's.
-        const dispatchBoth = async (action: string, payload: Record<string, unknown>) => {
-          const frame = `(window.tugdeck.lab.dispatch(${JSON.stringify(action)}, ${JSON.stringify(payload)}), null)`;
-          await app.evalJS<null>(frame);
-          await overlay.evalJS<null>(frame);
-        };
-        const inject = (payload: Record<string, unknown>) =>
-          dispatchBoth("claude_auth_result", { loggedIn: true, reason: null, ...payload });
-
-        // Press the row's Log Out…, read the alert it raises, and dismiss it by
-        // the one button whose label says it changes nothing.
-        const readLogOutAlert = async (dismissLabel: string) => {
-          const button = (await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim();
-          expect(button, "every login is offered Log Out…").toBe("Log Out…");
-          await overlay.nativeClickAtElement(SIGNIN_BUTTON);
-          await overlay.waitForCondition<boolean>(present(ALERT_MESSAGE), { timeoutMs: 8000 });
-          const message = (await overlay.evalJS<string>(text(ALERT_MESSAGE))).trim();
-          const first = (await overlay.evalJS<string>(text(ALERT_BUTTON))).trim();
-          if (first !== dismissLabel) {
-            throw new Error(`refusing to click ${JSON.stringify(first)} in the logout alert`);
-          }
-          await overlay.nativeClickAtElement(ALERT_BUTTON);
-          await overlay.waitForCondition<boolean>(`!(${present(ALERT)})`, { timeoutMs: 8000 });
-          return message;
-        };
-
-        // 1. A Console profile: billed per token, and Log Out… names the ant command.
-        await inject(PROFILE_LOGIN);
-        await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_DETAIL)}.startsWith("Console profile “default”")`,
-          { timeoutMs: 5000 },
-        );
-        const profileDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        expect(profileDetail).toBe("Console profile “default” · Billed per token, not your Claude plan");
-        expect(await overlay.evalJS<string>(text(SIGNIN_LABEL))).toBe("Logged in to Claude");
-        const profileAlert = await readLogOutAlert("Close");
-        note(`at0867 profile row: ${profileDetail} — alert: ${profileAlert}`);
-        expect(profileAlert, "a profile is not logged out by Tug; the alert names the step").toContain(
-          "To log out of it, run ant auth logout in a terminal.",
-        );
-
-        // 2. An API key in Claude Code's settings: Log Out… says where it is set.
-        await inject({
+        // ---- 2. An API key in the settings ----
+        await answer(overlay, "claude_auth_result", {
+          loggedIn: true,
+          reason: null,
           email: null,
           authMethod: "api_key",
           apiKeySource: "ANTHROPIC_API_KEY",
@@ -169,49 +77,68 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
           subscriptionStored: false,
           profile: null,
         });
-        await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_DETAIL)}.startsWith("API key")`,
-          { timeoutMs: 5000 },
+        const key = await panelReads(
+          overlay,
+          {
+            sections: {
+              claude: {
+                facts: { "claude-account": { detail: "API key · Billed per token, not your Claude plan" } },
+                logout: expect.stringContaining(
+                  "remove ANTHROPIC_API_KEY from the env block of Claude Code's settings.json",
+                ),
+                footer: [],
+              },
+            },
+          },
+          "a settings key says where it is set",
         );
-        const keyDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        expect(keyDetail).toBe("API key · Billed per token, not your Claude plan");
-        const keyAlert = await readLogOutAlert("OK");
-        note(`at0867 key row: ${keyDetail} — alert: ${keyAlert}`);
-        expect(keyAlert).toContain(
-          "remove ANTHROPIC_API_KEY from the env block of Claude Code's settings.json",
+        note(`at0867 key: ${key.sections.claude!.logout}`);
+        expect(await commandShown(overlay), "no command clears it").toBeNull();
+
+        // ---- 3. A logout that failed ----
+        await answer(overlay, "claude_auth_result", SUBSCRIPTION);
+        await answer(overlay, "claude_logout_result", { ok: false, error: "the keychain is locked", stillLoggedIn: false });
+        await panelReads(
+          overlay,
+          {
+            sections: {
+              claude: {
+                state: "done",
+                logout: "the keychain is locked. You’re still logged in.",
+                footer: ["Log Out…"],
+              },
+            },
+          },
+          "a failed logout says why, and can be tried again",
         );
 
-        // 3. A logout that succeeded but left the profile in place. The state
-        // the re-probe found lands first, then the result that names it.
-        await inject(PROFILE_LOGIN);
-        await dispatchBoth("claude_logout_result", { ok: true, error: null, stillLoggedIn: true });
-        await overlay.waitForCondition<boolean>(present(ALERT_MESSAGE), { timeoutMs: 8000 });
-        const title = (await overlay.evalJS<string>(text(ALERT_TITLE))).trim();
-        const message = (await overlay.evalJS<string>(text(ALERT_MESSAGE))).trim();
-        note(`at0867 remaining report: ${title} — ${message}`);
-        expect(title).toBe("Still Logged In");
-        expect(message).toContain(
-          `Claude Code is still logged in through the ant CLI's "default" Console profile`,
+        // ---- 4. A logout that left a profile ----
+        // The state the re-probe found lands first, then the result.
+        await answer(overlay, "claude_auth_result", PROFILE_LOGIN);
+        await answer(overlay, "claude_logout_result", { ok: true, error: null, stillLoggedIn: true });
+        const left = await panelReads(
+          overlay,
+          {
+            sections: {
+              claude: {
+                logout: expect.stringContaining(
+                  `Claude Code is still logged in through the ant CLI's "default" Console profile`,
+                ),
+              },
+            },
+          },
+          "a login that remains is named",
         );
-        expect(message).toContain("run ant auth logout in a terminal");
-        const okLabel = (await overlay.evalJS<string>(text(ALERT_BUTTON))).trim();
-        if (okLabel !== "OK") {
-          throw new Error(`refusing to click ${JSON.stringify(okLabel)} in the report`);
-        }
-        await overlay.nativeClickAtElement(ALERT_BUTTON);
-        await overlay.waitForCondition<boolean>(`!(${present(ALERT)})`, { timeoutMs: 8000 });
-
-        await overlay.nativeClickAtElement(SETUP_DONE);
-        await overlay.waitForCondition<boolean>(`!(${present(SETUP)})`, { timeoutMs: 8000 });
-      } catch (err) {
-        const tail = app.tailLog(200);
-        if (tail !== "") {
-          process.stderr.write(`\n[${SID}] log tail:\n${tail}\n`);
-        }
-        throw err;
-      } finally {
-        await app.close();
-      }
+        note(`at0867 remaining: ${left.sections.claude!.logout}`);
+        expect(left.sections.claude!.logout).toContain("run ant auth logout in a terminal");
+        await pressDone(overlay);
+        await openPanel(app, overlay);
+        await panelReads(
+          overlay,
+          { sections: { claude: { logout: expect.stringContaining(UNCLEARED) } } },
+          "the report ends with the visit",
+        );
+      });
     },
     TEST_TIMEOUT_MS,
   );

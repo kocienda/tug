@@ -33,10 +33,12 @@ import {
   jotsNewJot,
   sessionAsk,
   sessionIntent,
+  sessionInterrupt,
   settingsReveal,
   textRevealLine,
 } from "../bus/declarations/verbs";
 import { dispatchCommand, sendToCardContent } from "../command-dispatch";
+import { interruptLiveSessions } from "../teardown";
 import { shrinkCardsState } from "../components/cards/cards-escape";
 import { enterKeyViewWalk, getFocusManager } from "../components/tugways/focus-manager";
 import { getCardCloseGuard } from "../lib/card-close-guard";
@@ -205,6 +207,8 @@ export function answerBodyVerbs(bus: PageBus, host: BodyVerbHost): () => void {
       return { answer: guard === null ? ("close" as const) : await guard.run() };
     }),
     sessionAsk.on(bus).handle((ask, _from, signal) => showAsk(cardId, ask, signal)),
+    // A flow in the shell stops every turn, and this page holds this card's.
+    sessionInterrupt.on(bus).handle(({ reason }) => interruptLiveSessions(reason)),
     // Where an element of this card stands in this page: the shell adds the
     // card's view origin and answers a recording's crop from one place.
     cardElementRect.on(bus).handle(({ selector }) => {

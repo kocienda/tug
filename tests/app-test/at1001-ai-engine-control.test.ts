@@ -31,6 +31,8 @@
  * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugdeck/src/lib/openai-auth-store.ts
  * @covers tugdeck/src/lib/engine-readiness.ts
+ * @covers tugdeck/src/lib/engine-settings.ts
+ * @covers tugdeck/src/lib/tool-use.ts
  * @covers tugdeck/src/components/tugways/tug-segmented-badge.tsx
  * @covers tugdeck/src/components/tugways/tug-segmented-control.tsx
  * @covers tugapp/Sources/MenuBarBuilder.swift

@@ -82,6 +82,11 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     // test back in — seeded `false` explicitly so a reused bank cannot
     // leak suppression into it. Written before the server accepts
     // connections, so the deck can never load ahead of the seed.
+    //
+    // A suppressed instance stands for a machine that is set up, so
+    // `setup-seen` is seeded beside it: without it every optional tool nobody
+    // has answered for would read as not in use. Under KEEP_SETUP the flag is
+    // the test's own, and is left as it is.
     if std::env::var_os("TUGAPP_TEST_SOCKET").is_some() {
         let keep_setup = std::env::var_os("TUGAPP_TEST_KEEP_SETUP").is_some();
         if let Some(bank) = bank_client.as_ref() {
@@ -91,6 +96,15 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
                 tugbank_core::Value::Bool(!keep_setup),
             ) {
                 warn!(error = %e, "failed to seed app-test suppress-setup default");
+            }
+            if !keep_setup
+                && let Err(e) = bank.set(
+                    "dev.tugapp.app",
+                    "setup-seen",
+                    tugbank_core::Value::Bool(true),
+                )
+            {
+                warn!(error = %e, "failed to seed app-test setup-seen default");
             }
         }
     }

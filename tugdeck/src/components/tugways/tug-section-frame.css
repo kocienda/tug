@@ -1,0 +1,67 @@
+/* tug-section-frame.css — `TugSectionFrame`, the sheet's header in a frame.
+
+   The header's type and icon are the sheet's own (`tug-sheet.css`), and the
+   button row is `TugSheetActions`'. This file holds the frame, and the column
+   the body and the question stand in.
+
+   Laws: [L06] `dimmed` is an attribute keyed here; [L16] pairings declared;
+   [L20] the header, the buttons and the body's content keep their own tokens. */
+
+/* @tug-pairings {
+  --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role       | Context                           |
+ * |--------------------------------------------------|---------------------------------------------------|------------|-----------------------------------|
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | decorative | .tug-section-frame (border-color) |
+ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-section-frame {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.5rem;
+}
+
+/* The frame's padding is the space under a header with nothing beneath it. */
+.tug-section-frame > .tug-section-frame-header {
+  margin-block-end: 0;
+}
+
+.tug-section-frame[data-dimmed] > .tug-section-frame-header {
+  opacity: 0.75;
+}
+
+/* ---- The body and the question ----
+   Both stand under the title. The inset is the header's own icon column,
+   which is narrower on a header with no description and absent with no icon. */
+
+.tug-section-frame-body,
+.tug-section-frame-question {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.tug-section-frame-body {
+  margin-block-start: var(--tugx-header-margin);
+}
+
+.tug-section-frame-question {
+  margin-block-start: 12px;
+}
+
+.tug-section-frame[data-has-icon] > .tug-section-frame-body,
+.tug-section-frame[data-has-icon] > .tug-section-frame-question {
+  padding-inline-start: calc(var(--tugx-header-icon-one) + var(--tugx-header-gap-one));
+}
+
+.tug-section-frame[data-has-icon][data-has-description] > .tug-section-frame-body,
+.tug-section-frame[data-has-icon][data-has-description] > .tug-section-frame-question {
+  padding-inline-start: calc(var(--tugx-header-icon-two) + var(--tugx-header-gap-two));
+}

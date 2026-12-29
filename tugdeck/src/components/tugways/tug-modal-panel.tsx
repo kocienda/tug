@@ -70,6 +70,7 @@ import { useOverlayExit } from "./overlay-motion";
 import { useFocusManager } from "./use-focusable";
 import { cn } from "@/lib/utils";
 import { TugModalStackingContext } from "./tug-sheet-stacking-context";
+import type { TugSheetHeaderSize } from "./tug-sheet-header";
 
 /* ---------------------------------------------------------------------------
  * Types
@@ -163,14 +164,21 @@ export interface TugModalPanelProps
   messageAs?: "p" | "div";
   /** `alert`: the alert icon scale on a title-only header. */
   headerScale?: "alert";
+  /**
+   * The size of the title and the message, as `TugSheetHeader`'s `size`: `lg`
+   * for a panel whose sections draw large headers of their own.
+   * @selector .tug-alert-body[data-size="lg"]
+   * @default "md"
+   */
+  headerSize?: TugSheetHeaderSize;
   /** The bottom row, rendered in `TugModalPanelFooter`. */
   footer?: React.ReactNode;
   /**
-   * @default "standard" (460px max) — `wide` is 560px; `fill` takes the
-   * window less a margin, for a panel whose host writes its measured width
-   * on it (the app-wide preview).
+   * @default "standard" (460px max) — `wide` is 560px and `xwide` 600px;
+   * `fill` takes the window less a margin, for a panel whose host writes its
+   * measured width on it (the app-wide preview).
    */
-  width?: "standard" | "wide" | "fill";
+  width?: "standard" | "wide" | "xwide" | "fill";
   /** How the keyboard dismisses the panel. */
   cancel: TugModalPanelCancel;
   /** Focus key the engine places at open (keyboard modality); null: prevent and place nothing. */
@@ -216,6 +224,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
       message,
       messageAs = "p",
       headerScale,
+      headerSize = "md",
       footer,
       width = "standard",
       cancel,
@@ -468,6 +477,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
           <div
             className="tug-alert-body"
             data-scale={headerScale}
+            data-size={headerSize === "lg" ? headerSize : undefined}
             data-has-message={hasMessage ? "true" : undefined}
             data-icon-tone={iconTone}
           >
@@ -526,7 +536,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
             // nothing carries.
             {...(hasMessage ? {} : { "aria-describedby": undefined })}
             {...rest}
-            data-width={width === "wide" || width === "fill" ? width : undefined}
+            data-width={width === "standard" ? undefined : width}
             role={role}
             // The engine seeds the key view; stop Radix's own walk.
             onOpenAutoFocus={handleOpenAutoFocus}
@@ -616,6 +626,10 @@ function ModalPanelResponder({
  * panel keeps it. This claim is the library's one `makeFirstResponder` call
  * (`tuglaws/component-authoring.md` names it).
  *
+ * It is the chain parent of what the panel holds, so an Escape that a responder
+ * inside does not answer reaches it: a click on a form's control makes the form
+ * the first responder.
+ *
  * The wrapper is `display: contents` (`tug-alert.css`), so the panel's layout
  * is its children's.
  */
@@ -630,7 +644,7 @@ function DialogCancelResponder({
   const id = React.useId();
   const onCancelRef = React.useRef(onCancel);
   onCancelRef.current = onCancel;
-  const { responderRef } = useOptionalResponder({
+  const { ResponderScope, responderRef } = useOptionalResponder({
     id,
     actions: { [TUG_ACTIONS.CANCEL_DIALOG]: () => onCancelRef.current() },
   });
@@ -643,7 +657,7 @@ function DialogCancelResponder({
   }, [manager, id]);
   return (
     <div ref={responderRef} className="tug-dialog-cancel-responder">
-      {children}
+      <ResponderScope>{children}</ResponderScope>
     </div>
   );
 }

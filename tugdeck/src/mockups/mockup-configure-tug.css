@@ -34,10 +34,6 @@
   background: var(--tug7-surface-global-primary-normal-overlay-rest);
   border: 1px solid var(--tug7-element-global-border-normal-default-rest);
   border-radius: 0.5rem;
-  /* The shared header scale, a step up: the sheet's own sizes read small in a
-     panel that is all headers. */
-  --tugx-header-title-size: 1.125rem;
-  --tugx-header-desc-size: 1rem;
 }
 
 /* ---- Groups ---- */

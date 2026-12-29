@@ -58,7 +58,8 @@
  *     with was removed 2026-12-19, and the tally that replaced it gave way
  *     to the disc the same day, so a long name has the room);
  *   - the menu's Hide Map puts the map away and leaves the arc in hand's
- *     line, and Show Map brings it back;
+ *     line, its chevron in the cycle header's own chevron column, and Show
+ *     Map brings it back;
  *   - a press on the name line closes the cycle's section to that line, map
  *     and lines put away, and a second press opens it.
  *
@@ -73,6 +74,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
+ * @covers tugdeck/src/components/tugways/tug-accordion.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.css
@@ -553,6 +555,18 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line and its map on th
         expect(lead, "the name line leads with the emblem's disc, and its eyebrow holds the count").toEqual({ disc: true, count: "0/3" });
         const away = await card.evalJS<{ map: number; lines: number }>(parts);
         expect(away, "the map is still away and the arc in hand keeps its line").toEqual({ map: 0, lines: 1 });
+        // A line's chevron stands in the column of the cycle header's own.
+        const chevronColumn = await card.evalJS<{ header: number; line: number } | null>(
+          `(() => {
+            const edge = (at) => document.querySelector(at + ' > [data-slot="tug-accordion-end-chevron"] svg')?.getBoundingClientRect().right;
+            const header = edge(${JSON.stringify(PIN)});
+            const line = edge(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-list"] .tug-accordion-header`)});
+            return header === undefined || line === undefined ? null : { header, line };
+          })()`,
+        );
+        note(`end chevrons: ${JSON.stringify(chevronColumn)}`);
+        expect(chevronColumn, "the header and the line each draw an end chevron").not.toBeNull();
+        expect(Math.abs(chevronColumn!.header - chevronColumn!.line), "the two chevrons share a trailing edge").toBeLessThanOrEqual(0.5);
         await openCycleOptions(card, SURFACE);
         expect((await cycleOptions(card))[0], "with the map away the menu offers it back").toEqual({ id: "map", label: "Show Map" });
         await card.nativeClickAtElement(cycleOptionItem("map"));

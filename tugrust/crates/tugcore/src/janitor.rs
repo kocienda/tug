@@ -211,6 +211,7 @@ pub const TMP_PREFIXES: &[TmpPrefix] = &[
     dir("tugcast-capture-"),
     dir("tugcast-local-model-test-"),
     dir("tugcast-overview-"),
+    dir("tugcast-folders-"),
     dir("tugcast-l29-root-"),
     dir("tugcast-retro-dedup-"),
     dir("tugcast-drift-"),

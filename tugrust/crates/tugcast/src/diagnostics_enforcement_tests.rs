@@ -176,6 +176,11 @@ const ROUTES: &[(&str, Class, &str)] = &[
         Class::Product,
         "whether a folder is a project or holds them",
     ),
+    (
+        "/api/fs/project-folders",
+        Class::Product,
+        "folders projects may live in, to suggest",
+    ),
     ("/api/fs/stat", Class::Product, "a path's metadata"),
     ("/api/help/{name}", Class::Product, "a help document"),
     ("/api/attachments", Class::Product, "a prompt's attachments"),
@@ -220,7 +225,7 @@ const ROUTES: &[(&str, Class, &str)] = &[
 
 /// The number of routes tugcast serves. A scan that read nothing would
 /// otherwise pass with an empty table.
-const ROUTE_COUNT: usize = 48;
+const ROUTE_COUNT: usize = 49;
 
 /// The number of action names a tell can reach: the deck's registered
 /// actions and tugcast's own. A new one is a decision about whether it joins

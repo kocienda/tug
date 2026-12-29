@@ -627,7 +627,7 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     // Button onClick handlers. Dispatch through the chain (for keyboard/
     // responder consistency) AND resolve directly. The direct call is what
     // makes a click reliable: when this alert is an app-level singleton (e.g.
-    // the deck-root one Logout opens), the chain's first responder is a
+    // the deck-root one the quit guard opens), the chain's first responder is a
     // card, not this alert, so `sendToFirstResponder` never reaches the
     // handler and only Radix's built-in Action/Cancel close fires — which
     // resolves `false` for *both* buttons. `resolveAndClose` is idempotent, so

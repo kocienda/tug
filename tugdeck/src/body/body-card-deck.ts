@@ -73,6 +73,7 @@ import { applyBagFocus } from "../focus-transfer";
 import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
 import { flushFindReplacementSync } from "../settings-api";
 import { arrangementSnapshot } from "../lib/body-arrangement";
+import type { InterruptReason } from "../lib/code-session-store/types";
 import { postToHost } from "../host/channel";
 import { spaceCutToHost } from "../host/declarations/geometry";
 
@@ -544,8 +545,13 @@ export class BodyCardDeck implements CardDeck {
   showSingletonCard = (componentId: string): string | null => (
     deckShowSingletonCard.dispatch({ componentId }), null
   );
-  interruptLiveSessions = async (): Promise<{ interrupted: string[]; unacknowledged: string[] }> => {
-    const result = await deckInterruptLiveSessions.ask({}, { horizon: { ms: INTERRUPT_LIVE_SESSIONS_HORIZON_MS } });
+  interruptLiveSessions = async (
+    reason: InterruptReason | null = null,
+  ): Promise<{ interrupted: string[]; unacknowledged: string[] }> => {
+    const result = await deckInterruptLiveSessions.ask(
+      { reason },
+      { horizon: { ms: INTERRUPT_LIVE_SESSIONS_HORIZON_MS } },
+    );
     if (result.ok) return result.value;
     tugDevLogStore.warn("body", `deck.interruptLiveSessions: ${result.reason}`);
     return { interrupted: [], unacknowledged: [] };

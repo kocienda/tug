@@ -14,12 +14,12 @@
  * is the more fundamental fact, and it is stated first —
  * {@link shouldShowNoGitNotice} is decided ahead of the non-repo reading.
  *
- * - **no-git** sends the same `offer_host_tools` action ConfigureTug's git row
- *   sends. Tug ships no git of its own — git is GPLv2-only and Tug takes on no
- *   GPL obligations ([D171]) — so the offer points at Apple's Command Line
- *   Tools and the user installs them from Apple. This is also what makes the
- *   wizard's remembered **Skip** honest: the offer comes back where
- *   the need is real, so deferring it is a deferral rather than a dead end.
+ * - **no-git** sends the same `offer_host_tools` action ConfigureTug's git
+ *   section sends. Tug ships no git of its own — git is GPLv2-only and Tug
+ *   takes on no GPL obligations ([D171]) — so the offer points at Apple's
+ *   Command Line Tools and the user installs them from Apple. Setup requires
+ *   git, so this is for a git that went missing afterwards, or a setup that
+ *   was let go with no network.
  * - **non-repo** owns the git-init round trip via {@link useChangesetGitInit}
  *   (keyed by `projectDir`): the button sends the CONTROL request; on success
  *   the server recomputes the aggregate and the project self-heals to a clean
@@ -169,6 +169,7 @@ function ProjectsFolderNotice({
           onClick={() =>
             dispatchCommand("show-card", {
               component: "session",
+              choose: true,
               ...(originCardId !== null ? { originCardId } : {}),
             })
           }

@@ -507,6 +507,10 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
+.lookout-configure {
+  margin-block-start: 8px;
+}
+
 .lookout-skeleton {
   display: flex;
   flex-direction: column;

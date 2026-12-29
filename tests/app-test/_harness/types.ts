@@ -945,9 +945,11 @@ export interface LaunchTugAppOptions {
    * suppresses it: every app-test instance boots a fresh per-instance
    * tugbank, which reads as a first run, and the blocking wizard would
    * steal focus from every focus/selection-driven test. tugcast seeds a
-   * `suppress-setup` tugbank default when it sees the harness marker;
+   * `suppress-setup` tugbank default when it sees the harness marker, and
+   * `setup-seen` beside it, so the instance reads as one already set up;
    * setting `keepSetup: true` sets `TUGAPP_TEST_KEEP_SETUP=1` so the
-   * seed flips to `false` — for tests that explicitly test ConfigureTug.
+   * suppression flips to `false` and `setup-seen` is left alone — for tests
+   * that explicitly test ConfigureTug.
    */
   keepSetup?: boolean;
 }

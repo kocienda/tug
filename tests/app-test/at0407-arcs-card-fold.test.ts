@@ -16,6 +16,7 @@
  * @covers tugdeck/src/components/arcs/arc-step-list.tsx
  * @covers tugdeck/src/components/arcs/arc-step-list.css
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
+ * @covers tugdeck/src/components/tugways/tug-accordion.css
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
  * @covers tugdeck/src/components/tugways/tug-step-fraction.tsx

@@ -20,9 +20,11 @@
 
 body {
   /* ------------------------------------------------------------------ *
-   * Title — one scale everywhere. Title Case by convention.            *
+   * Title — one scale, and a large step. Title Case by convention.     *
    * ------------------------------------------------------------------ */
   --tugx-header-title-size:   0.95rem;
+  /* The large step (`size="lg"`), for a panel that is all headers. */
+  --tugx-header-title-size-lg: 1.125rem;
   --tugx-header-title-weight: 600;
   --tugx-header-title-lh:     1.25;
 
@@ -30,6 +32,7 @@ body {
    * Description / message — one scale, tucked 4px under the title.     *
    * ------------------------------------------------------------------ */
   --tugx-header-desc-size: 0.8rem;
+  --tugx-header-desc-size-lg: 1rem;
   --tugx-header-desc-lh:   1.4;
   --tugx-header-desc-gap:  8px;
 

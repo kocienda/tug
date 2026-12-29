@@ -1,8 +1,7 @@
 /**
- * setup-command — a command for the user to run in a terminal, as a wizard
- * row's second line: the command in a well with its Copy, and the Recheck
- * that looks again once it has been run. Tug shows the command and never runs
- * it.
+ * setup-command — a command for the user to run in a terminal, under a line of
+ * a setup section: the command in a well with its Copy, and the Recheck that
+ * looks again once it has been run. Tug shows the command and never runs it.
  *
  * The well is one line. A command longer than the row is cut at its end, and
  * Copy takes all of it.

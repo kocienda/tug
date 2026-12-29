@@ -1,49 +1,36 @@
 /**
- * logout-store — a one-shot "log out was requested" signal ([L02]).
+ * logout-store — asking for Log Out.
  *
- * Logout is app-level (it stops every session and reopens ConfigureTug), so it
- * can't hang off a Session card the way per-card slash surfaces do. Both triggers —
- * the File-menu "Log out…" control action and the `/logout` slash command —
- * call {@link requestLogout}, which bumps a monotonic nonce; the app-level
- * `Logout` orchestrator watches it and runs the confirm → logout flow. A
- * nonce (not a boolean) so repeated requests each fire and there is no state to
- * "consume"/reset.
+ * Log Out is asked, run and reported inside Configure Tug's AI sections, so a
+ * request for it opens that panel on its AI group. The Tug menu's Log Out…,
+ * the palette's and a Session card's `/logout` all make this one request. It
+ * passes no gate: opening the panel to look stops nothing, and turns are
+ * stopped only when the user confirms in the section
+ * (`components/chrome/use-claude-logout.ts`).
  *
- * A card's body mounts no `Logout`, so a request made in a body is the
- * shell's `app.logout`, whose orchestrator runs it.
+ * A card's body has no panel to open, so a request made in one is the shell's
+ * `app.logout`.
  *
  * @module lib/logout-store
  */
 
 import { appLogout } from "../bus/declarations/verbs";
 import { page } from "../bus/page";
-import { Subscribable } from "./subscribable";
-import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { appModalStore } from "./app-modal-store";
+import { openConfigureTugOnDemand } from "./configure-tug-request-store";
+import { getConnection } from "./connection-singleton";
 
-
-class LogoutStore extends Subscribable {
-  private _nonce = 0;
-
-  getSnapshot = (): number => this._nonce;
-
-  request(): void {
-    this._nonce += 1;
-    this.notify();
-  }
-}
-
-const logoutStore = new LogoutStore();
-
-/** Request a logout (from the File menu or the `/logout` slash command). */
+/** Open Configure Tug where logging out is asked. */
 export function requestLogout(): void {
   if (page.isBody) {
     appLogout.dispatch({});
     return;
   }
-  logoutStore.request();
-}
-
-/** React read of the logout-request nonce ([L02]); changes on each request. */
-export function useLogoutRequest(): number {
-  return useSyncExternalStore(logoutStore.subscribe, logoutStore.getSnapshot);
+  // Two app-modals never stack. The menu item is dark for the same span
+  // (`command-registry.ts`), so this is only for a door that is not a menu.
+  if (appModalStore.isOpenFor("update-tug")) return;
+  // The launch's reading of Claude Code may be days old, and the panel is
+  // about to show it.
+  getConnection()?.sendControlFrame("check_claude_version");
+  openConfigureTugOnDemand("ai");
 }

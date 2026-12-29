@@ -46,6 +46,7 @@ import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
 import { engineReadiness, heldByArc, unavailableEngines } from "@/lib/engine-readiness";
 import { openaiAuthStore } from "@/lib/openai-auth-store";
+import { readToolOffered, subscribeToolsOffered } from "@/lib/tool-use";
 
 /** The transcript facts the menu cares about, derived per reference. */
 function deriveTranscriptFacts(transcript: ReadonlyArray<TurnEntry>): {
@@ -142,7 +143,11 @@ export function useMenuStatePublication(
         // cannot be chosen. No installed version is read here.
         engineUnavailable: unavailableEngines(
           heldByArc(
-            engineReadiness({ claudeInstalled: null, openai: openaiAuthStore.getSnapshot() }),
+            engineReadiness({
+              claudeInstalled: null,
+              openai: openaiAuthStore.getSnapshot(),
+              codexInUse: readToolOffered("codex"),
+            }),
             metadata.engine,
             runningArcName(arc),
           ),
@@ -172,6 +177,8 @@ export function useMenuStatePublication(
       sessionLineStore.subscribe(publish),
       // An engine's readiness moves with an install, an update or a sign-in.
       openaiAuthStore.subscribe(publish),
+      // And with the user taking it up or doing without it.
+      subscribeToolsOffered(publish),
     ];
     publish();
 

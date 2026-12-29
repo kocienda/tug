@@ -6,6 +6,8 @@
  * of its checks as counts, and its link to GitHub. Then the two ways the
  * card says something is wrong: the stop that takes the whole card when
  * `gh` cannot read, and the strip under the header when live events are off.
+ * Last, with neither GitHub nor GitLab in use, the card says that and its one
+ * button opens Configure Tug.
  *
  * The instance's tugbank keeps the mode Manual, so the card's first frame
  * carries the kept mode and first use chooses nothing. The card's first load
@@ -34,6 +36,7 @@ import {
   tugbankWrite,
 } from "./_harness/tugbank-helpers";
 import { kindBody } from "./_harness/card-reach";
+import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
@@ -244,6 +247,36 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
             tiles: 0,
             empty: false,
           });
+
+          // Neither service in use: no stop and no tiles, only the sentence
+          // and the way to change it.
+          const unused = { ...missing, readAtMs: null, uses: { github: false, gitlab: false } };
+          await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(unused)}), null)`);
+          await body.waitForCondition<boolean>(
+            `document.querySelector('[data-empty="notInUse"]') !== null`,
+            { timeoutMs: 5_000 },
+          );
+          const idle = await body.evalJS<{ mode: string; title: string; button: string; stop: boolean; tiles: number }>(`(() => ({
+            mode: document.querySelector('[data-slot="lookout-mode"]').textContent.trim(),
+            title: document.querySelector('.lookout-empty-title').textContent.trim(),
+            button: document.querySelector('.lookout-configure').textContent.trim(),
+            stop: document.querySelector('[data-stop]') !== null,
+            tiles: document.querySelectorAll('[data-lookout-row="pr"]').length,
+          }))()`);
+          note("at0999 not in use", JSON.stringify(idle));
+          expect(idle).toEqual({
+            mode: "Not in use",
+            title: "Lookout isn't using GitHub or GitLab",
+            button: "Configure",
+            stop: false,
+            tiles: 0,
+          });
+          const overlay = await overlayReady(app);
+          await body.nativeClickAtElement(".lookout-configure");
+          await overlay.waitForCondition<boolean>(
+            `document.querySelector('[data-slot="configure-tug"]') !== null`,
+            { timeoutMs: 8_000 },
+          );
         } finally {
           await app.close();
         }

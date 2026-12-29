@@ -10,7 +10,7 @@ import { COMMAND_LINE_TOOLS_SIZE } from "@/components/chrome/configure-tug-copy"
 
 // Both surfaces that offer the Command Line Tools say the size out loud
 // ([D171]), and it is one number rather than two: a second declaration here
-// would be a string that has to agree with the wizard's row and nothing to
+// would be a string that has to agree with setup's section and nothing to
 // make it. Re-exported so this module is still the whole of the notice's copy
 // for its reader and its tests.
 export { COMMAND_LINE_TOOLS_SIZE };
@@ -25,9 +25,9 @@ export interface RepoNoticeCopy {
 /**
  * What the shades say on a machine whose git Tug cannot use.
  *
- * This is the same offer ConfigureTug's row makes, in the place the need is
- * actually felt — which is what makes a remembered skip in the wizard honest
- * rather than a dead end. Four readings:
+ * This is the same offer ConfigureTug's git section makes, in the place the
+ * need is felt, for a git that went missing or a setup that was let go with
+ * no network. Four readings:
  *
  *   - **installing** — the offer is in flight, so the block waits with Apple's
  *     installer rather than inviting a second press.

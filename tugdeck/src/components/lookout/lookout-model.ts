@@ -79,13 +79,16 @@ export function prHostPrefix(pr: LookoutPr): string {
 
 /**
  * The servers in use that send no live events, by name: GitHub's event stream
- * covers github.com alone, and GitLab has none.
+ * covers github.com alone, and GitLab has none. GitLab used without GitHub is
+ * one before any project or request names it.
  */
 function polledNames(snapshot: LookoutSnapshot): string[] {
   const all = [...snapshot.repos, ...snapshot.prs];
   const names: string[] = [];
   if (all.some((s) => s.forge === "github" && s.host !== "github.com")) names.push("GitHub Enterprise");
-  if (all.some((s) => s.forge === "gitlab")) names.push("GitLab");
+  if (all.some((s) => s.forge === "gitlab") || (snapshot.uses.gitlab && !snapshot.uses.github)) {
+    names.push("GitLab");
+  }
   return names;
 }
 
@@ -114,16 +117,25 @@ export function forgeName(forge: Forge): "GitHub" | "GitLab" {
   return forge === "gitlab" ? "GitLab" : "GitHub";
 }
 
-/** Whether the open projects, or the requests on show, use `forge`. */
-function uses(snapshot: LookoutSnapshot, forge: Forge): boolean {
+/** The user uses neither service, so nothing is read. */
+function usesNeither(snapshot: LookoutSnapshot): boolean {
+  return !snapshot.uses.github && !snapshot.uses.gitlab;
+}
+
+/** Whether the open projects, or the requests on show, are on `forge`. */
+function holds(snapshot: LookoutSnapshot, forge: Forge): boolean {
   return snapshot.repos.some((r) => r.forge === forge) || snapshot.prs.some((p) => p.forge === forge);
 }
 
 /** What the card reads, as words. */
 function sourceWords(snapshot: LookoutSnapshot): string {
-  if (!uses(snapshot, "gitlab")) return "GitHub";
-  return uses(snapshot, "github") ? "GitHub and GitLab" : "GitLab";
+  if (!snapshot.uses.github) return "GitLab";
+  if (!holds(snapshot, "gitlab")) return "GitHub";
+  return holds(snapshot, "github") ? "GitHub and GitLab" : "GitLab";
 }
+
+/** The services, in the order they are named. */
+const FORGES: readonly Forge[] = ["github", "gitlab"];
 
 /** Which requests the card shows. */
 export type ForgeFilter = "all" | Forge;
@@ -140,9 +152,9 @@ export function parseForgeFilter(value: string): ForgeFilter {
   return value === "github" || value === "gitlab" ? value : "all";
 }
 
-/** The filter is offered only when both services are in use. */
+/** The filter is offered only when there is something from both services. */
 export function showsForgeFilter(snapshot: LookoutSnapshot): boolean {
-  return uses(snapshot, "github") && uses(snapshot, "gitlab");
+  return holds(snapshot, "github") && holds(snapshot, "gitlab");
 }
 
 /**
@@ -168,8 +180,8 @@ export function filteredEmpty(snapshot: LookoutSnapshot, filter: ForgeFilter): L
 export function hiddenPrsLine(snapshot: LookoutSnapshot): string | null {
   const hidden = snapshot.prsHidden;
   if (hidden <= 0) return null;
-  const gitlab = uses(snapshot, "gitlab");
-  const kind = !gitlab ? "pull " : uses(snapshot, "github") ? "" : "merge ";
+  const gitlab = holds(snapshot, "gitlab");
+  const kind = !gitlab ? "pull " : holds(snapshot, "github") ? "" : "merge ";
   return `${hidden} more open ${kind}${hidden === 1 ? "request" : "requests"} not shown.`;
 }
 
@@ -189,7 +201,8 @@ export interface LookoutStatusLine {
 }
 
 /**
- * The header for the snapshot. A read in flight says so first; a `gh` that
+ * The header for the snapshot. With neither service in use it says that and
+ * nothing else. Then a read in flight says so first; a `gh` that
  * cannot read says the card is not connected; then the mode: Manual, or in
  * Automatic the checks timer stopped at its horizon, the event stream off so
  * the timer runs alone, or live. Before the first frame says, the card reads
@@ -208,6 +221,9 @@ export function statusLine(
     title,
     read,
   });
+  if (usesNeither(snapshot)) {
+    return line("offline", "Not in use", "Lookout reads GitHub and GitLab once Configure Tug says you use them.");
+  }
   if (snapshot.reading) return line("reading", "Reading…", `Reading ${sourceWords(snapshot)} now.`);
   if (ghStop(snapshot) !== null) {
     return line("offline", "Not connected", "Lookout cannot read GitHub through gh.");
@@ -270,18 +286,18 @@ export interface LookoutStop {
 }
 
 /**
- * The stop for the snapshot's `gh`, or null when `gh` is ready or not probed
- * yet, or when another server is in use: then trouble with `gh` is a strip, so
+ * The stop for the snapshot's `gh`, or null when `gh` is ready, not probed
+ * yet, or not needed because GitHub is not in use, or when another server is in use: then trouble with `gh` is a strip, so
  * it never hides that server's requests.
  */
 export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
   return polledNames(snapshot).length > 0 ? null : ghTrouble(snapshot);
 }
 
-/** What is wrong with the snapshot's `gh`, or null. */
+/** What is wrong with the snapshot's `gh`, or null. Without GitHub, nothing is. */
 function ghTrouble(snapshot: LookoutSnapshot): LookoutStop | null {
   const gh = snapshot.gh;
-  if (gh === null) return null;
+  if (gh === null || !snapshot.uses.github) return null;
   const run = (command: string | null): string =>
     command !== null ? " Run this in a terminal, then check again." : "";
   switch (gh.state) {
@@ -497,7 +513,7 @@ export function worstOutcome(pr: LookoutPr): CheckOutcome | "none" {
 
 /** What stands where the tiles would. */
 export interface LookoutEmpty {
-  kind: "reading" | "noRepos" | "noPrs";
+  kind: "reading" | "notInUse" | "noRepos" | "noPrs";
   title: string;
   /** Where Lookout looked. */
   where: string | null;
@@ -515,16 +531,20 @@ export function whereWords(repos: readonly string[]): string {
  */
 export function emptyState(snapshot: LookoutSnapshot): LookoutEmpty | null {
   if (snapshot.prs.length > 0) return null;
+  if (usesNeither(snapshot)) {
+    return { kind: "notInUse", title: "Lookout isn't using GitHub or GitLab", where: null };
+  }
   if (!snapshot.received || (snapshot.reading && snapshot.readAtMs === null)) {
     return { kind: "reading", title: "Reading…", where: null };
   }
   if (ghStop(snapshot) !== null || snapshot.error !== null || snapshot.notices.length > 0) return null;
   if (snapshot.repos.length === 0) {
-    return { kind: "noRepos", title: "No open project has a GitHub or GitLab origin", where: null };
+    const services = FORGES.filter((forge) => snapshot.uses[forge]).map(forgeName);
+    return { kind: "noRepos", title: `No open project has a ${services.join(" or ")} origin`, where: null };
   }
   return {
     kind: "noPrs",
-    title: uses(snapshot, "gitlab") && !uses(snapshot, "github") ? "No open merge requests" : "No open pull requests",
+    title: holds(snapshot, "gitlab") && !holds(snapshot, "github") ? "No open merge requests" : "No open pull requests",
     where: whereWords(snapshot.repos.map((r) => r.nameWithOwner)),
   };
 }

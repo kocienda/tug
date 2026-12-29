@@ -108,8 +108,8 @@ export interface AuthSnapshot {
   /**
    * Last logout error, or `null`. Set when `claude auth logout` failed or the
    * request timed out — the user is told it didn't work rather than being
-   * silently left logged in. Cleared when the error is dismissed or a new
-   * logout starts.
+   * silently left logged in. Cleared when the panel that says it closes, the
+   * login changes, or a new logout starts.
    */
   logoutError: string | null;
   /**
@@ -117,8 +117,8 @@ export interface AuthSnapshot {
    * `claude_logout_result` reports success but the re-probe still finds a
    * login: the user is told what remains rather than left in silence. The
    * backend broadcasts the re-probed state before the result, so this is
-   * the account that state carried. Cleared once surfaced, or when a new
-   * logout starts.
+   * the account that state carried. Cleared when the panel that says it
+   * closes, the login changes, or a new logout starts.
    */
   logoutRemaining: AuthAccount | null;
   /** True while a Tug-managed `install_claude` is running. */
@@ -485,14 +485,14 @@ class AuthStore extends Subscribable {
     this.notify();
   }
 
-  /** Clear a surfaced remaining-login report (the alert has shown it). */
+  /** Clear a remaining-login report (the panel that said it has closed). */
   clearLogoutRemaining(): void {
     if (this._snapshot.logoutRemaining === null) return;
     this._snapshot = { ...this._snapshot, logoutRemaining: null };
     this.notify();
   }
 
-  /** Clear a surfaced logout error (the user dismissed it). */
+  /** Clear a logout error (the panel that said it has closed). */
   clearLogoutError(): void {
     if (this._snapshot.logoutError === null) return;
     this._snapshot = { ...this._snapshot, logoutError: null };
@@ -516,6 +516,15 @@ class AuthStore extends Subscribable {
     // but `signInFailed` is left exactly as it was.
     const unanswered = loggedIn === null;
     const attempted = this._snapshot.signingIn && !unanswered;
+    // What a logout came to is about the login it was asked of. The state a
+    // logout leaves arrives ahead of its result, so this never drops the
+    // report of the one in hand.
+    const was = this._snapshot;
+    const sameLogin =
+      unanswered ||
+      (was.loggedIn === loggedIn &&
+        was.account?.loginSource === account?.loginSource &&
+        was.account?.email === account?.email);
     this._snapshot = {
       ...this._snapshot,
       loggedIn,
@@ -524,6 +533,8 @@ class AuthStore extends Subscribable {
       signingIn: false,
       signInFailed:
         loggedIn === true ? false : attempted || this._snapshot.signInFailed,
+      logoutError: sameLogin ? was.logoutError : null,
+      logoutRemaining: sameLogin ? was.logoutRemaining : null,
       installing: false,
       // This result is the post-install re-probe (or any later probe): the
       // install step now resolves to its real state, so the bridge ends.

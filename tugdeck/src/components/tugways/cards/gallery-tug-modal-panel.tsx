@@ -4,7 +4,7 @@
  *
  * A button raises an app-modal panel with a header, a body line and a
  * Cancel / OK footer, dismissed through the focus trap (Escape, ⌘.) or either
- * button.
+ * button. A second button raises it 600px wide with the large header.
  *
  * @shows tug-modal-panel
  *
@@ -20,6 +20,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 
 export function GalleryTugModalPanel() {
   const [open, setOpen] = React.useState(false);
+  const [large, setLarge] = React.useState(false);
   const [answer, setAnswer] = React.useState<string>("none yet");
   const focusGroup = React.useId();
 
@@ -32,12 +33,31 @@ export function GalleryTugModalPanel() {
     <div className="cg-content" data-testid="gallery-tug-modal-panel">
       <div className="cg-section">
         <TugLabel className="cg-section-title">App-modal panel</TugLabel>
-        <TugPushButton size="sm" onClick={() => setOpen(true)} data-testid="gallery-modal-panel-show">
+        <TugPushButton
+          size="sm"
+          onClick={() => {
+            setLarge(false);
+            setOpen(true);
+          }}
+          data-testid="gallery-modal-panel-show"
+        >
           Show Panel
+        </TugPushButton>
+        <TugPushButton
+          size="sm"
+          onClick={() => {
+            setLarge(true);
+            setOpen(true);
+          }}
+          data-testid="gallery-modal-panel-show-large"
+        >
+          Show Large Panel
         </TugPushButton>
         <TugLabel size="2xs" data-testid="gallery-modal-panel-answer">Last answer: {answer}</TugLabel>
         <TugModalPanel
           open={open}
+          width={large ? "xwide" : "standard"}
+          headerSize={large ? "lg" : "md"}
           cancel={{ via: "trap", onCancel: () => close("cancelled") }}
           initialFocus={`${focusGroup}:1`}
           icon={<Info />}

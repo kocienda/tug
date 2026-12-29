@@ -139,19 +139,23 @@ describe("the deck verbs any card makes", () => {
     deckAddCard.on(shell.bus).handle((p, from) => heard.push(["deck.addCard", p, from.cardId]));
     deckShowSingletonCard.on(shell.bus).handle((p, from) => heard.push(["deck.showSingletonCard", p, from.cardId]));
     paneRevealCard.on(shell.bus).handle((p, from) => heard.push(["pane.revealCard", p, from.cardId]));
-    deckInterruptLiveSessions.on(shell.bus).handle(() => ({ interrupted: ["s1"], unacknowledged: ["s2"] }));
+    deckInterruptLiveSessions.on(shell.bus).handle(({ reason }) => {
+      heard.push(["deck.interruptLiveSessions", reason, null]);
+      return { interrupted: ["s1"], unacknowledged: ["s2"] };
+    });
     await testBus.flush();
 
     deckAddCard.on(body.bus).dispatch({ cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker", opening: undefined, place: { kind: "slot", slot: 2, index: 1 } });
     deckShowSingletonCard.on(body.bus).dispatch({ componentId: "settings" });
     paneRevealCard.on(body.bus).dispatch({ cardId: "c-asker" });
-    const asked = deckInterruptLiveSessions.on(body.bus).ask({}, { horizon: { ms: 1_000 } });
+    const asked = deckInterruptLiveSessions.on(body.bus).ask({ reason: "logout" }, { horizon: { ms: 1_000 } });
     await testBus.flush();
 
     expect(heard).toEqual([
       ["deck.addCard", { cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker", place: { kind: "slot", slot: 2, index: 1 } }, "c-asker"],
       ["deck.showSingletonCard", { componentId: "settings" }, "c-asker"],
       ["pane.revealCard", { cardId: "c-asker" }, "c-asker"],
+      ["deck.interruptLiveSessions", "logout", null],
     ]);
     expect(await asked).toEqual({ ok: true, value: { interrupted: ["s1"], unacknowledged: ["s2"] } });
   });

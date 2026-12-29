@@ -4908,9 +4908,9 @@ export function SessionCardBody({
     // blank is what `commitSessionRename` reads as a clear, and it bulletins
     // the outcome on the ack like every other rename.
     unname: () => renameTo(""),
-    // `/logout` — app-level. Hands off to the deck-root Logout orchestrator
-    // (confirm → interrupt every turn → `claude_logout` → ConfigureTug reopens);
-    // the same nonce the File-menu "Log out…" bumps, so there's one flow.
+    // `/logout` — app-level. Opens Configure Tug on its AI group, where the
+    // section asks and nothing stops until the user confirms: the same request
+    // the Tug menu's Log Out… makes.
     logout: () => requestLogout(),
     // `/motion-record on|off` — the motion instruments' switch, the same one
     // `tugtool deck motion record` throws: off by default, on by hand for this

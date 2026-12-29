@@ -47,6 +47,7 @@ mod panic_hook;
 /// storage→feeds back-reference.
 mod path_resolver;
 mod permissions;
+mod project_folders;
 mod prompt_history_api;
 mod prompt_ledger;
 mod prompt_lineage;
@@ -67,6 +68,7 @@ mod shared_agent;
 mod shell_ledger;
 mod terminal_registry;
 mod tier;
+mod tool_use;
 mod turn_engine;
 mod wheel;
 mod work_conversation;

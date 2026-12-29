@@ -3,7 +3,8 @@
  * Gallery.
  *
  * Shows the header as a sheet draws it: a title alone, with an icon and a
- * description, with a trailing node in the title row, and without its rule.
+ * description, at the large size, with a trailing node in the title row, and
+ * without its rule.
  *
  * @shows tug-sheet-header
  *
@@ -40,6 +41,21 @@ export function GalleryTugSheetHeader() {
             icon={<FileText />}
             iconTone="accent"
             description="The file was changed on disk since it was opened."
+          />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Large</TugLabel>
+        <div style={boxStyle} data-testid="gallery-sheet-header-large">
+          <TugSheetHeader
+            size="lg"
+            title="Where do your projects live?"
+            icon={<FileText />}
+            iconTone="active"
+            description="For a panel that is all headers."
           />
         </div>
       </div>

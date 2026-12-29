@@ -22,6 +22,7 @@ import type { RailRoom } from "./deck-store-selectors";
 
 export type { RailRoom } from "./deck-store-selectors";
 import type { SpacesSnapshot } from "./spaces";
+import type { InterruptReason } from "./lib/code-session-store/types";
 import type { CardLifecycleObserver } from "./lib/card-lifecycle";
 import type { ComponentStatePreservationRegistry } from "./components/tugways/component-state-preservation-registry";
 import type { CardAssembler } from "./card-state-orchestrator";
@@ -692,11 +693,13 @@ export interface CardDeck {
    * did not; never rejects and never waits indefinitely.
    *
    * On the interface because it has a caller outside the quit pipeline that
-   * owns it: the update wizard's *Stop work in flight* row. "Live" is each
-   * session's own published `canInterrupt` ([L28]), so a caller here re-derives
-   * nothing and cannot drift from the implementation that acts.
+   * owns it: the update wizard's *Stop work in flight* row, a logout, and the
+   * gate in front of Configure Tug. "Live" is each session's own published
+   * `canInterrupt` ([L28]), so a caller here re-derives nothing and cannot
+   * drift from the implementation that acts. `reason` names the flow, for the
+   * end state of each turn it stops.
    */
-  interruptLiveSessions: () => Promise<{
+  interruptLiveSessions: (reason?: InterruptReason | null) => Promise<{
     interrupted: string[];
     unacknowledged: string[];
   }>;

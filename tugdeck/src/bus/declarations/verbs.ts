@@ -25,12 +25,14 @@
  * - **The verbs a body asks of the shell**, which holds the deck: a command
  *   its own chain did not answer (`command.shell`); its card activated,
  *   closed, or given a sibling (`card.activate`, `card.close`,
- *   `card.addSibling`); a logout, which only the shell mounts
+ *   `card.addSibling`); a logout, which opens Configure Tug from the shell
  *   (`app.logout`).
  * - **The two questions the shell asks a card's body**, each waiting on a
  *   person in the card: a question from outside the turn stream, shown in a
  *   Session card's dialog (`session.ask`), and whether a guarded close goes
  *   ahead (`card.closeDecision`).
+ * - **The stop the shell asks of a session's page** (`session.interrupt`),
+ *   which ends the turn in flight there and says whether it settled.
  *
  * `bus.ping`, `bus.note` and `bus.probe` are the library's own: one of each
  * primitive, answered by nothing in the product, so a page can be probed
@@ -110,7 +112,7 @@ export const cardAddSibling = defineAction({
   codec: obj({ componentId: str }),
 });
 
-/** Run the app's logout, which only the shell mounts. */
+/** Ask for Log Out: the shell opens Configure Tug where it is asked. */
 export const appLogout = defineAction({
   id: "app.logout",
   owner: "shell",
@@ -153,6 +155,25 @@ export const sessionAsk = defineRequest({
   } as PendingAsk),
   replyCodec: obj({ choice: str }),
   onDetach: "redeliver",
+});
+
+/** The flow that stops a turn, where one is to be named. */
+export const interruptReason = nullable(literal("logout", "configure-tug", "update-tug", "recovery"));
+
+/**
+ * How long the shell waits for a card's page to stop its turn. The page's own
+ * wait ends first in all but the worst case, and whoever asked the shell
+ * waits longer (`INTERRUPT_LIVE_SESSIONS_HORIZON_MS`).
+ */
+export const SESSION_INTERRUPT_HORIZON_MS = 9_000;
+
+/** Stop the turn in flight in the session this card's page holds, and say whether it acknowledged. */
+export const sessionInterrupt = defineRequest({
+  id: "session.interrupt",
+  owner: "card",
+  codec: obj({ reason: interruptReason }),
+  replyCodec: obj({ interrupted: arr(str), unacknowledged: arr(str) }),
+  onDetach: "fail",
 });
 
 /** How long the shell waits on a close decision whose guard said it would not ask. */

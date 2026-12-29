@@ -22,10 +22,17 @@
 //! `LOOKOUT_INPUT` in both modes; beyond those, the update mode the user picks
 //! causes reads: in Automatic, GitHub's event stream for each open PR and a
 //! 30 s timer that runs only while a PR's checks are running; in Manual,
-//! nothing ([`super::lookout_modes`]). Two wakes read as the mode allows
-//! ([`run_wakes`]): the open projects changing, and a session opening a PR or
-//! pushing. After every read the feed brings the listeners and the timer into
-//! line with what it just read.
+//! nothing ([`super::lookout_modes`]). Three wakes read as the mode allows
+//! ([`run_wakes`]): the open projects changing, a session opening a PR or
+//! pushing, and the user taking up a code host or stopping one. After every
+//! read the feed brings the listeners and the timer into line with what it
+//! just read.
+//!
+//! **Only the hosts in use are read.** Configure Tug keeps whether the user
+//! uses GitHub and GitLab ([`crate::tool_use`]). A host not in use is never
+//! asked anything: its command-line tool is not run, its rows and its trouble
+//! leave the snapshot, and its listeners end with its rows. `uses` tells the
+//! card which are read.
 //!
 //! **Nothing is dropped silently.** A search returns at most 100 PRs per batch
 //! and 100 checks per PR; what lies past either is counted (`prsHidden`,
@@ -66,6 +73,7 @@ use super::lookout_modes::{
     plan_listeners, timer_state, wake_reads, watching,
 };
 use super::workspace_registry::WorkspaceRegistry;
+use crate::tool_use::CodeHosts;
 
 /// The public GitHub, the one host with an event stream.
 pub const GITHUB_COM: &str = "github.com";
@@ -105,6 +113,14 @@ struct SliceOutcome {
     asked: bool,
     /// Old rows stand because the read failed.
     stale: bool,
+}
+
+impl SliceOutcome {
+    /// A slice whose host is not in use: nothing asked, nothing kept.
+    const NOT_IN_USE: Self = Self {
+        asked: false,
+        stale: false,
+    };
 }
 
 /// Which service a repo or a request lives on.
@@ -292,12 +308,15 @@ pub struct LookoutSnapshot {
     /// account cannot listen, so the timer runs alone until Refresh or a mode
     /// pick tries again. `None` while it listens, and in Manual.
     pub events_off: Option<String>,
+    /// The code hosts in use, which are the ones read.
+    pub uses: CodeHosts,
 }
 
 impl LookoutSnapshot {
-    fn unread(mode: UpdateMode) -> Self {
+    fn unread(mode: UpdateMode, uses: CodeHosts) -> Self {
         Self {
             mode,
+            uses,
             timer: None,
             events_off: None,
             reading: false,
@@ -352,6 +371,33 @@ impl LookoutSnapshot {
         self.slice_hidden[slice as usize] = hidden;
         self.notices = self.slice_notices.concat();
         self.prs_hidden = self.slice_hidden.iter().sum();
+    }
+
+    /// Take the hosts in use, and drop everything held of one that is not:
+    /// its rows, its counts and notices, and for GitHub what is known of `gh`
+    /// and what its last read said. With neither there is no reading at all,
+    /// so the card has no time to show for one.
+    fn take_uses(&mut self, uses: CodeHosts) {
+        self.uses = uses;
+        let mut off = Vec::new();
+        if !uses.github {
+            off.extend([Slice::DotCom, Slice::Enterprise]);
+            self.gh = None;
+            self.error = None;
+            self.rate_limit = None;
+            self.events_off = None;
+        }
+        if !uses.gitlab {
+            off.push(Slice::GitLab);
+        }
+        for slice in off {
+            self.put(slice, Vec::new(), Vec::new(), |_| false);
+            self.count(slice, Vec::new(), 0);
+        }
+        if uses.none() {
+            self.read_at_ms = None;
+            self.prs_read_at_ms = None;
+        }
     }
 
     fn frame(&self) -> Frame {
@@ -1156,6 +1202,8 @@ struct Sources {
     /// at the machine while the card is on screen.
     input_idle: crate::semantic::InputIdle,
     mode_bank: ModeBank,
+    /// The code hosts in use, as Configure Tug last kept them.
+    uses: watch::Receiver<CodeHosts>,
 }
 
 /// What Automatic runs: the listeners, the checks timer, and what decides
@@ -1239,6 +1287,7 @@ impl LookoutFeed {
         registry: Arc<WorkspaceRegistry>,
         links: Option<SessionLinks>,
         mode_bank: ModeBank,
+        uses: watch::Receiver<CodeHosts>,
     ) -> (Arc<Self>, watch::Receiver<Frame>) {
         Self::with_sources(
             Sources {
@@ -1276,6 +1325,7 @@ impl LookoutFeed {
                 },
                 input_idle: crate::semantic::InputIdle::system(),
                 mode_bank,
+                uses,
             },
             links.map(Arc::new),
         )
@@ -1285,8 +1335,10 @@ impl LookoutFeed {
         sources: Sources,
         links: Option<Arc<SessionLinks>>,
     ) -> (Arc<Self>, watch::Receiver<Frame>) {
-        let snapshot =
-            LookoutSnapshot::unread((sources.mode_bank.load)().unwrap_or(UpdateMode::DEFAULT));
+        let snapshot = LookoutSnapshot::unread(
+            (sources.mode_bank.load)().unwrap_or(UpdateMode::DEFAULT),
+            *sources.uses.borrow(),
+        );
         let (tx, rx) = watch::channel(snapshot.frame());
         (
             Arc::new(Self {
@@ -1370,15 +1422,27 @@ impl LookoutFeed {
         self.request_read();
     }
 
-    /// One read: probe `gh` when it was not known signed in, read the repo
-    /// set, run the query, publish.
+    /// One read of the hosts in use: probe `gh` when it was not known signed
+    /// in, read the repo set, run the query, publish. With neither in use it
+    /// asks nothing.
     async fn read_once(&self) {
-        self.publish(|s| s.reading = true);
+        let uses = *self.sources.uses.borrow();
+        self.publish(|s| {
+            s.take_uses(uses);
+            s.reading = !uses.none();
+        });
+        if uses.none() {
+            return;
+        }
 
-        let known = self.snapshot.lock().gh.clone();
-        let gh = match known.filter(|g| g.state.is_ready()) {
-            Some(gh) => gh,
-            None => self.probe_gh().await,
+        let gh = if uses.github {
+            let known = self.snapshot.lock().gh.clone();
+            Some(match known.filter(|g| g.state.is_ready()) {
+                Some(gh) => gh,
+                None => self.probe_gh().await,
+            })
+        } else {
+            None
         };
 
         let dirs = (self.sources.projects)();
@@ -1393,12 +1457,23 @@ impl LookoutFeed {
         // Each service publishes its own rows as soon as it answers, so a slow
         // server delays nothing but its own.
         let (dotcom, enterprise, gitlab) = tokio::join!(
-            self.read_dotcom(gh, repos),
             async {
+                match gh {
+                    Some(gh) => self.read_dotcom(gh, repos).await,
+                    None => SliceOutcome::NOT_IN_USE,
+                }
+            },
+            async {
+                if !uses.github {
+                    return SliceOutcome::NOT_IN_USE;
+                }
                 let read = (self.sources.enterprise)(origins.clone()).await;
                 self.take_hosts(Slice::Enterprise, read).await
             },
             async {
+                if !uses.gitlab {
+                    return SliceOutcome::NOT_IN_USE;
+                }
                 let read = (self.sources.gitlab)(origins.clone()).await;
                 self.take_hosts(Slice::GitLab, read).await
             },
@@ -1780,7 +1855,8 @@ pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
 }
 
 /// Read when a wake says to ([`wake_reads`]): `projects` moves when the open
-/// projects change, and `activity` when a session opens a PR or pushes. A
+/// projects change, `activity` when a session opens a PR or pushes, and the
+/// feed's own `uses` when the user takes up a code host or stops one. A
 /// launch is a wake of its own, since the projects a launch reopens may have
 /// opened before this listened, so Automatic is current from launch
 /// whether or not the card is ever drawn.
@@ -1790,6 +1866,7 @@ pub async fn run_wakes(
     mut activity: Option<watch::Receiver<u64>>,
 ) {
     let mut wake = Some(Wake::ProjectSet);
+    let mut uses = Some(feed.sources.uses.clone());
     loop {
         if let Some(wake) = wake.take() {
             let (mode, read_before) = {
@@ -1814,6 +1891,15 @@ pub async fn run_wakes(
             } => match changed {
                 Ok(()) => wake = Some(Wake::SessionActivity),
                 Err(_) => activity = None,
+            },
+            changed = async {
+                match uses.as_mut() {
+                    Some(rx) => rx.changed().await,
+                    None => std::future::pending().await,
+                }
+            } => match changed {
+                Ok(()) => wake = Some(Wake::HostsInUse),
+                Err(_) => uses = None,
             },
         }
     }
@@ -2370,7 +2456,7 @@ mod tests {
 
     #[test]
     fn the_snapshot_wears_the_names_the_deck_reads() {
-        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic);
+        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic, BOTH);
         snapshot.gh = Some(GhView {
             state: GhState::SignedOut {
                 path: "/opt/homebrew/bin/gh".into(),
@@ -2390,7 +2476,16 @@ mod tests {
         assert_eq!(json["gh"]["state"], "signedOut");
         assert_eq!(json["gh"]["offer"], "gh auth login");
         assert_eq!(json["prs"], serde_json::json!([]));
+        assert_eq!(
+            json["uses"],
+            serde_json::json!({ "github": true, "gitlab": true })
+        );
     }
+
+    const BOTH: CodeHosts = CodeHosts {
+        github: true,
+        gitlab: true,
+    };
 
     /// A `gh` signed in at a path nothing runs.
     fn ready_gh() -> GhView {
@@ -2424,8 +2519,159 @@ mod tests {
                 load: Box::new(move || kept),
                 save: Box::new(move |mode| saver.lock().push(mode)),
             },
+            uses: watch::channel(BOTH).1,
         };
         (sources, saved)
+    }
+
+    /// Sources that count what each host is asked, reading the hosts in use
+    /// from the returned sender. The counts are the `gh` prober's, the
+    /// Enterprise reader's, which leaves a notice, and the GitLab reader's,
+    /// which finds one merge request.
+    #[allow(clippy::type_complexity)]
+    fn counted_sources(
+        uses: CodeHosts,
+    ) -> (
+        Sources,
+        watch::Sender<CodeHosts>,
+        [Arc<std::sync::atomic::AtomicUsize>; 3],
+    ) {
+        use std::sync::atomic::Ordering::SeqCst;
+        let counts: [Arc<std::sync::atomic::AtomicUsize>; 3] = Default::default();
+        let [probes, enterprise, gitlab] = counts.clone();
+        let (tx, rx) = watch::channel(uses);
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Manual));
+        sources.uses = rx;
+        sources.prober = Arc::new(move || {
+            probes.fetch_add(1, SeqCst);
+            ready_gh()
+        });
+        sources.enterprise = Arc::new(move |_origins| {
+            enterprise.fetch_add(1, SeqCst);
+            Box::pin(async {
+                HostsRead {
+                    notices: vec!["Couldn't read github.acme.test".to_string()],
+                    ..HostsRead::default()
+                }
+            })
+        });
+        sources.gitlab = Arc::new(move |_origins| {
+            gitlab.fetch_add(1, SeqCst);
+            Box::pin(async {
+                HostsRead {
+                    prs: vec![merge_request(
+                        "https://git.acme.test/team/rocket/-/merge_requests/4",
+                    )],
+                    ..HostsRead::default()
+                }
+            })
+        });
+        (sources, tx, counts)
+    }
+
+    fn asked(counts: &[Arc<std::sync::atomic::AtomicUsize>; 3]) -> [usize; 3] {
+        counts
+            .each_ref()
+            .map(|c| c.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    #[tokio::test]
+    async fn a_host_not_in_use_is_never_asked() {
+        let (sources, _tx, counts) = counted_sources(CodeHosts {
+            github: false,
+            gitlab: true,
+        });
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+        assert_eq!(
+            frame_where(&mut rx, |_| true).await["uses"]["github"],
+            false,
+            "the unread frame says so"
+        );
+        feed.request_read();
+        let s = frame_where(&mut rx, settled).await;
+        assert_eq!(asked(&counts), [0, 0, 1]);
+        assert_eq!(s["gh"], Value::Null);
+        assert_eq!(s["prs"][0]["forge"], "gitlab");
+
+        let (sources, _tx, counts) = counted_sources(CodeHosts {
+            github: true,
+            gitlab: false,
+        });
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+        feed.request_read();
+        let s = frame_where(&mut rx, settled).await;
+        assert_eq!(asked(&counts), [1, 1, 0]);
+        assert_eq!(s["gh"]["state"], "signedIn");
+        assert_eq!(s["prs"], serde_json::json!([]));
+    }
+
+    #[tokio::test]
+    async fn stopping_a_host_empties_its_rows_and_taking_it_up_reads_in_manual_too() {
+        let (sources, tx, counts) = counted_sources(BOTH);
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+        let (_projects_tx, projects_rx) = watch::channel(0u64);
+        tokio::spawn(run_wakes(Arc::clone(&feed), projects_rx, None));
+        feed.request_read();
+        let s = frame_where(&mut rx, settled).await;
+        assert_eq!(s["prs"].as_array().map(Vec::len), Some(1));
+        assert_eq!(s["notices"].as_array().map(Vec::len), Some(1));
+
+        // Neither: nothing is held, and there is no reading to give a time to.
+        tx.send_replace(CodeHosts {
+            github: false,
+            gitlab: false,
+        });
+        let s = frame_where(&mut rx, |s| s["uses"]["gitlab"] == false).await;
+        assert_eq!(s["reading"], false);
+        assert_eq!(s["readAtMs"], Value::Null);
+        assert_eq!(s["prsReadAtMs"], Value::Null);
+        assert_eq!(s["gh"], Value::Null);
+        assert_eq!(s["prs"], serde_json::json!([]));
+        assert_eq!(s["notices"], serde_json::json!([]));
+        assert_eq!(asked(&counts), [1, 1, 1], "and nothing was asked to say so");
+
+        tx.send_replace(BOTH);
+        let s = frame_where(&mut rx, settled).await;
+        assert_eq!(asked(&counts), [2, 2, 2]);
+        assert_eq!(s["prs"].as_array().map(Vec::len), Some(1));
+    }
+
+    #[tokio::test]
+    async fn stopping_github_ends_its_listeners_and_clears_its_trouble() {
+        let (tx, uses) = watch::channel(BOTH);
+        let (mut sources, started, retired) = listening_sources(None);
+        sources.uses = uses;
+        let (feed, mut rx) = holding_with(sources, CheckOutcome::Pending);
+        {
+            let mut s = feed.snapshot.lock();
+            s.error = Some("GitHub did not answer".to_string());
+            s.rate_limit = Some(RateLimit {
+                cost: 1,
+                remaining: 0,
+            });
+        }
+        feed.apply_watch();
+        assert_eq!(started.lock().len(), 1);
+        assert!(feed.watch.lock().timer.is_some());
+        feed.snapshot.lock().events_off = Some("HTTP 403".to_string());
+
+        tx.send_replace(CodeHosts {
+            github: false,
+            gitlab: true,
+        });
+        feed.request_read();
+        let s = frame_where(&mut rx, |s| s["timer"] == "idle").await;
+        assert_eq!(s["prs"], serde_json::json!([]));
+        assert_eq!(s["error"], Value::Null);
+        assert_eq!(s["rateLimit"], Value::Null);
+        assert_eq!(s["eventsOff"], Value::Null);
+        let watch = feed.watch.lock();
+        assert!(watch.listeners.is_empty());
+        assert!(watch.timer.is_none());
+        assert!(
+            retired.lock().is_empty(),
+            "the PR is still open, so its shared subscription is left to lapse"
+        );
     }
 
     fn merge_request(url: &str) -> LookoutPr {
@@ -2488,7 +2734,7 @@ mod tests {
             ..merge_request("https://git.other.test/team/rocket/-/merge_requests/4")
         };
         let mine = merge_request("https://git.acme.test/team/rocket/-/merge_requests/4");
-        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic);
+        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic, BOTH);
         snapshot.put(Slice::GitLab, Vec::new(), vec![mine.clone(), other], |_| {
             false
         });

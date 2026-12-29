@@ -31,6 +31,7 @@ import { TEXT_CARD_DOMAIN } from "./lib/text-card-settings";
 import { IMAGE_CARD_DOMAIN } from "./lib/image-card-settings";
 import { PDF_CARD_DOMAIN } from "./lib/pdf-card-settings";
 import { getTugbankClient } from "./lib/tugbank-singleton";
+import { SETUP_SEEN_DOMAIN, SETUP_SEEN_KEY, parseSetupSeen } from "./lib/tool-use";
 import { DIAGNOSTICS_DOMAIN, DIAGNOSTICS_ENABLED_KEY } from "./lib/diagnostics-switch";
 import { canonicalizeDirPath, probeDirs } from "./lib/dir-existence";
 import type { FindOptions } from "./lib/transcript-search";
@@ -344,8 +345,7 @@ export function putFocusRingModality(mode: string): void {
  * Stored under `dev.tugapp.app` / `setup-seen` (Value::Bool).
  */
 export function readSetupSeen(client: TugbankClient): boolean {
-  const entry = client.get("dev.tugapp.app", "setup-seen");
-  return entry?.kind === "bool" && entry.value === true;
+  return parseSetupSeen(client.get(SETUP_SEEN_DOMAIN, SETUP_SEEN_KEY));
 }
 
 /**
@@ -389,7 +389,7 @@ export function readSetupSuppressed(client: TugbankClient): boolean {
  * starts. Fire-and-forget, mirroring `putTheme`.
  */
 export function putSetupSeen(seen: boolean): void {
-  fetch("/api/defaults/dev.tugapp.app/setup-seen", {
+  fetch(`/api/defaults/${SETUP_SEEN_DOMAIN}/${SETUP_SEEN_KEY}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "bool", value: seen }),
@@ -425,42 +425,6 @@ export function putGettingStartedSeen(seen: boolean): void {
   });
 }
 
-/** tugbank domain/key holding the deferred git-install offer. */
-export const HOST_TOOLS_SKIP_DOMAIN = "dev.tugapp.app";
-export const HOST_TOOLS_SKIP_KEY = "host-tools-skipped";
-
-/**
- * Read the deferred-git flag from the TugbankClient cache. `true` once the user
- * has pressed **Skip** on ConfigureTug's git row, which retires that
- * row on every later launch: the Command Line Tools are about 3 GB, and
- * demanding them before a user has seen the app work once is too much to ask of
- * a first session that may well be a chat in a scratch directory.
- *
- * A remembered skip is only honest because the offer comes back where the need
- * is real — the Changes and History shades carry the same offer, and the
- * `tugtool arc` verbs refuse by name — so this defers the question rather than
- * answering it. Stored under `dev.tugapp.app` / `host-tools-skipped`
- * (Value::Bool).
- */
-export function readHostToolsSkipped(client: TugbankClient): boolean {
-  const entry = client.get(HOST_TOOLS_SKIP_DOMAIN, HOST_TOOLS_SKIP_KEY);
-  return entry?.kind === "bool" && entry.value === true;
-}
-
-/**
- * Persist the deferred-git flag to tugbank under `dev.tugapp.app` /
- * `host-tools-skipped`. Fire-and-forget, mirroring `putSetupSeen`.
- */
-export function putHostToolsSkipped(skipped: boolean): void {
-  fetch(`/api/defaults/${HOST_TOOLS_SKIP_DOMAIN}/${HOST_TOOLS_SKIP_KEY}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: "bool", value: skipped }),
-  }).catch((err) => {
-    console.warn("[settings] PUT host-tools-skipped failed:", err);
-  });
-}
-
 /** tugbank domain/key holding whether the Layout card's mixer rows stand open. */
 export const LAYOUT_MIXER_OPEN_DOMAIN = "dev.tugapp.app";
 export const LAYOUT_MIXER_OPEN_KEY = "layout-card-mixer-open";
@@ -469,7 +433,7 @@ export const LAYOUT_MIXER_OPEN_KEY = "layout-card-mixer-open";
  * Persist whether the Layout card draws its control rows. Deck-wide rather
  * than per-card: there is one Layout card, and the fold is a statement about
  * how the user wants that picker to read rather than about a particular
- * pane's instance of it. Fire-and-forget, mirroring `putHostToolsSkipped`;
+ * pane's instance of it. Fire-and-forget, mirroring `putSetupSeen`;
  * the caller writes the tugbank cache optimistically so the fold answers the
  * press rather than the round-trip. Stored as `Value::Bool`; an absent key
  * means open, which is the shape the card has always had.

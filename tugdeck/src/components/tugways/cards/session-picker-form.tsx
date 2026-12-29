@@ -104,7 +104,7 @@ import {
   RECENT_PROJECTS_DOMAIN,
   RECENT_PROJECTS_KEY,
   useRecents,
-} from "./session-picker-seed";
+} from "@/lib/session-picker-seed";
 import { notifyPickerDrawn } from "./session-picker-quiet";
 import { notifySheetContentChanged } from "@/components/tugways/tug-sheet";
 import { TugStateLine } from "@/components/tugways/tug-state-line";

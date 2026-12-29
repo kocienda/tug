@@ -35,8 +35,8 @@ export function createOverlayGateDeck(): GateDeck {
       getSnapshot: () => workCardsOf(deckCards.getSnapshot()),
     },
     openFirstSession: (projectDir) => overlayOpenFirstSession.dispatch({ projectDir }),
-    interruptLiveSessions: () =>
-      deckInterruptLiveSessions.ask({}, { horizon: { ms: INTERRUPT_LIVE_SESSIONS_HORIZON_MS } }),
+    interruptLiveSessions: (reason = null) =>
+      deckInterruptLiveSessions.ask({ reason }, { horizon: { ms: INTERRUPT_LIVE_SESSIONS_HORIZON_MS } }),
     answerWorkspaceName: (seq, name) => overlayWorkspaceNameAnswer.dispatch({ seq, name }),
     revealSettings: (section) => overlayRevealSettings.dispatch({ section }),
   };

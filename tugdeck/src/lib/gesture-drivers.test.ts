@@ -152,7 +152,7 @@ describe("resolveGesture", () => {
     expect(resolveGesture("appear")).toEqual({
       kind: "action",
       action: "show-card",
-      payload: { component: "session" },
+      payload: { component: "session", choose: true },
     });
   });
 

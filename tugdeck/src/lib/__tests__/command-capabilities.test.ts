@@ -922,16 +922,18 @@ describe("computeCommandCapabilities", () => {
     // [B04]. Configure Tug… is not a card-count item — it opens a wizard, not
     // a card — so it carries its own predicate rather than the flag, and the
     // fact it reads is narrower than `appModalOpen`.
-    test("Configure Tug… is dark only while UpdateTug holds the app", () => {
+    test("Configure Tug… and Log Out… are dark only while UpdateTug holds the app", () => {
       const chain = new ResponderChainManager();
 
       const idle = computeCommandCapabilities(source(chain));
       expect(idle["app.configureTug"].enabled).toBe(true);
+      expect(idle["app.logout"].enabled).toBe(true);
 
       const underUpdate = computeCommandCapabilities(
         source(chain, { appModalOpen: true, updateTugOpen: true }),
       );
       expect(underUpdate["app.configureTug"].enabled).toBe(false);
+      expect(underUpdate["app.logout"].enabled).toBe(false);
 
       // Under some OTHER app modal — the setup wizard itself, or the version
       // gate — the item is not this rule's business. A predicate written
@@ -941,6 +943,7 @@ describe("computeCommandCapabilities", () => {
         source(chain, { appModalOpen: true, updateTugOpen: false }),
       );
       expect(underSibling["app.configureTug"].enabled).toBe(true);
+      expect(underSibling["app.logout"].enabled).toBe(true);
     });
 
     test("Check for Updates… publishes no gate at all", () => {

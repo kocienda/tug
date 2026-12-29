@@ -3,6 +3,9 @@
  * at0777 files whose ⌘Q nobody answers. Such a ⌘Q goes to the host rather than
  * across the bus to the shell, and an exit is the verdict.
  *
+ * The files that ask what becomes of a turn while Configure Tug stands over it
+ * launch the same card.
+ *
  * Not a test: no `describe` here.
  */
 
@@ -10,22 +13,27 @@ import { expect } from "bun:test";
 
 import { launchTugApp, type App } from "./_harness";
 import { onTestRunEnd } from "./_harness/test-cleanup";
-import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
+import { mkSeededTugbank, rmTempTugbank, type TugbankSeed } from "./_harness/tugbank-helpers";
 import { BODY_READY_MS, oneSlot, pollFor, promptPhase, spawnStub } from "./session-body-fixture";
 import { STUB_TRANSCRIPT_DIR_ENV, stubDirectory } from "./streaming-stub-fixture";
 
 /** Above the termination pipeline's own deadlines, so a stuck quit fails here. */
 export const EXIT_WITHIN_MS = 15_000;
 
-const CARD = "at0777-card";
+/** The card {@link launchStreaming} makes. */
+export const STREAMING_CARD = "at0777-card";
+const CARD = STREAMING_CARD;
 
 export const present = (selector: string): string => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 
-/** A body card streaming a turn of `messages`, about three seconds each. */
-export async function launchStreaming(testName: string, messages: number): Promise<App> {
-  const tugbankPath = mkTempTugbank();
+/** A body card streaming a turn of `messages`, about three seconds each, over a tugbank holding `seeds`. */
+export async function launchStreaming(
+  testName: string,
+  messages: number,
+  seeds: readonly TugbankSeed[] = [],
+): Promise<App> {
+  const tugbankPath = mkSeededTugbank(seeds);
   onTestRunEnd(() => rmTempTugbank(tugbankPath));
-  seedTugbankForLaunch(tugbankPath);
   const stubDir = stubDirectory();
   const app = await launchTugApp({ testName, env: { TUGBANK_PATH: tugbankPath, [STUB_TRANSCRIPT_DIR_ENV]: stubDir } });
   await app.seedDeckState({ state: oneSlot([CARD]), focusCardId: CARD });

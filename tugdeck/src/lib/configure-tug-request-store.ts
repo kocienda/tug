@@ -1,19 +1,21 @@
 /**
- * configure-tug-request-store — the on-demand channel into ConfigureTug ([L02]).
+ * configure-tug-request-store — asking for Configure Tug ([L02]).
  *
- * ConfigureTug normally opens on its own terms: a first run, or an app that isn't
- * set up yet. The Tug-menu "Configure Tug…" item is the other way in — the user
- * asking for the wizard on an app that is already set up. That request can't be a
- * prop (ConfigureTug is mounted once at the deck root with no parent to pass one)
- * and it isn't derivable from auth or the deck, so it lives here.
+ * The panel raises itself for a first run, or over an app that isn't set up.
+ * The user asking for it is the other way in: Tug ▸ Configure Tug…, and the
+ * buttons that lead to it. That request can't be a prop (ConfigureTug is
+ * mounted once at the deck root with no parent to pass one) and it isn't
+ * derivable from auth or the deck, so it lives here. A request may name the
+ * group of sections it is about.
  *
- * Two pieces of state, because the request and the open wizard have different
+ * Two pieces of state, because the request and the open panel have different
  * lifetimes:
- *   - `nonce` — a monotonic "Configure Tug… was invoked" signal. A nonce, not a
- *     boolean, so repeated invocations each fire with nothing to reset.
+ *   - `request`: the last ask, numbered, so repeated asks each fire with
+ *     nothing to reset.
  *     `ConfigureTugRequest` watches it and runs the gate (confirm → interrupt).
- *   - `onDemand` — whether the wizard is currently open by request. ConfigureTug
- *     ORs it into its own `open` derivation and clears it on Done.
+ *   - `onDemand`: whether the panel is open by request, and the group it was
+ *     last asked to show. ConfigureTug ORs it into its own `open` derivation
+ *     and clears it as the user leaves.
  *
  * @module lib/configure-tug-request-store
  */
@@ -21,71 +23,98 @@
 import { Subscribable } from "./subscribable";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
+/** The panel's groups of sections, by the names a request may give. */
+export const SETUP_GROUPS = ["ai", "projects", "git"] as const;
+
+export type SetupGroup = (typeof SETUP_GROUPS)[number];
+
+/** Read a group out of an action's payload; anything else names none. */
+export function parseSetupGroup(value: unknown): SetupGroup | null {
+  return SETUP_GROUPS.find((group) => group === value) ?? null;
+}
+
+/** One ask for the panel. `seq` is 0 before the first. */
+export interface ConfigureTugAsk {
+  seq: number;
+  group: SetupGroup | null;
+}
+
+/** The panel as opened by request: whether it is, and the last ask that said so. */
+export interface ConfigureTugOnDemand extends ConfigureTugAsk {
+  open: boolean;
+}
 
 class ConfigureTugRequestStore extends Subscribable {
-  private _nonce = 0;
-  private _onDemand = false;
+  private _request: ConfigureTugAsk = { seq: 0, group: null };
+  private _onDemand: ConfigureTugOnDemand = { open: false, seq: 0, group: null };
 
-  getNonce = (): number => this._nonce;
+  getRequest = (): ConfigureTugAsk => this._request;
 
-  getOnDemand = (): boolean => this._onDemand;
+  getOnDemand = (): ConfigureTugOnDemand => this._onDemand;
 
-  request(): void {
-    this._nonce += 1;
+  request(group: SetupGroup | null): void {
+    this._request = { seq: this._request.seq + 1, group };
     this.notify();
   }
 
-  setOnDemand(open: boolean): void {
-    if (this._onDemand === open) return;
-    this._onDemand = open;
+  show(group: SetupGroup | null): void {
+    this._onDemand = { open: true, seq: this._onDemand.seq + 1, group };
+    this.notify();
+  }
+
+  close(): void {
+    if (!this._onDemand.open) return;
+    this._onDemand = { ...this._onDemand, open: false };
     this.notify();
   }
 }
 
 const configureTugRequestStore = new ConfigureTugRequestStore();
 
-/** Request the Configure Tug wizard (from the Tug menu). Runs the gate first. */
-export function requestConfigureTug(): void {
-  configureTugRequestStore.request();
+/** Ask for Configure Tug, on `group` when one is named. Runs the gate first. */
+export function requestConfigureTug(group: SetupGroup | null = null): void {
+  configureTugRequestStore.request(group);
 }
 
-/** Open the wizard on demand — called once the gate has cleared. */
-export function openConfigureTugOnDemand(): void {
-  if (onDemandSink !== null) onDemandSink();
-  else configureTugRequestStore.setOnDemand(true);
+/** Open the panel on demand, once the gate has cleared. */
+export function openConfigureTugOnDemand(group: SetupGroup | null = null): void {
+  if (onDemandSink !== null) onDemandSink(group);
+  else configureTugRequestStore.show(group);
 }
 
-let onDemandSink: (() => void) | null = null;
+let onDemandSink: ((group: SetupGroup | null) => void) | null = null;
 
 /**
- * Open the wizard somewhere other than this page: where the host keeps an
- * overlay, the wizard is the overlay's, and the shell's request opens it
+ * Open the panel somewhere other than this page: where the host keeps an
+ * overlay, the panel is the overlay's, and the shell's request opens it
  * there (`overlay.openConfigure`). `null` opens it here again.
  */
-export function setConfigureTugOnDemandSink(sink: (() => void) | null): void {
+export function setConfigureTugOnDemandSink(
+  sink: ((group: SetupGroup | null) => void) | null,
+): void {
   onDemandSink = sink;
 }
 
-/** Open the wizard in this page, whatever the sink: the overlay's answer to `overlay.openConfigure`. */
-export function showConfigureTugOnDemand(): void {
-  configureTugRequestStore.setOnDemand(true);
+/** Open the panel in this page, whatever the sink: the overlay's answer to `overlay.openConfigure`. */
+export function showConfigureTugOnDemand(group: SetupGroup | null): void {
+  configureTugRequestStore.show(group);
 }
 
-/** Close an on-demand wizard (the Done button). */
+/** The user has left a panel opened by request. */
 export function closeConfigureTugOnDemand(): void {
-  configureTugRequestStore.setOnDemand(false);
+  configureTugRequestStore.close();
 }
 
-/** React read of the configure-tug-request nonce ([L02]); changes on each request. */
-export function useConfigureTugRequest(): number {
+/** React read of the last request ([L02]); a new one on each ask. */
+export function useConfigureTugRequest(): ConfigureTugAsk {
   return useSyncExternalStore(
     configureTugRequestStore.subscribe,
-    configureTugRequestStore.getNonce,
+    configureTugRequestStore.getRequest,
   );
 }
 
-/** React read of whether the wizard is open by request ([L02]). */
-export function useConfigureTugOnDemand(): boolean {
+/** React read of the panel as opened by request ([L02]). */
+export function useConfigureTugOnDemand(): ConfigureTugOnDemand {
   return useSyncExternalStore(
     configureTugRequestStore.subscribe,
     configureTugRequestStore.getOnDemand,

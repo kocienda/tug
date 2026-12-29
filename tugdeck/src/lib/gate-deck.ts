@@ -16,6 +16,7 @@
 
 import { createContext, useContext } from "react";
 import { useSyncExternalStore } from "./gesture-scope";
+import type { InterruptReason } from "./code-session-store/types";
 import type { SettingsSectionId } from "./settings-sections-pref";
 
 export interface GateDeck {
@@ -23,8 +24,8 @@ export interface GateDeck {
   readonly workCards: { subscribe(listener: () => void): () => void; getSnapshot(): number };
   /** Open a Session card, spawned in `projectDir`, or presenting its picker when `projectDir` is empty. */
   openFirstSession(projectDir: string): void;
-  /** End every turn in flight; resolves once the deck has answered, or given up asking. */
-  interruptLiveSessions(): Promise<unknown>;
+  /** End every turn in flight, for `reason`; resolves once the deck has answered, or given up asking. */
+  interruptLiveSessions(reason?: InterruptReason | null): Promise<unknown>;
   /** Answer the naming modal's question `seq` with a name, or `null` to cancel (`workspace-name-request.ts`). */
   answerWorkspaceName(seq: number, name: string | null): void;
   /** Open or raise the Settings card on `section`, in whichever page holds it. */

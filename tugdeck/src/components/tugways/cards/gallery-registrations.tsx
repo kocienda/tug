@@ -135,6 +135,8 @@ import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
 import { GalleryTugStateMark } from "./gallery-tug-state-mark";
 import { GalleryTugProgressFigure } from "./gallery-tug-progress-figure";
 import { GalleryTugSectionLabel } from "./gallery-tug-section-label";
+import { GalleryTugSectionFrame } from "./gallery-tug-section-frame";
+import { GalleryTugSectionGroup } from "./gallery-tug-section-group";
 import { GalleryTugSheetScaffold } from "./gallery-tug-sheet-scaffold";
 import { GalleryTugSheetActions } from "./gallery-tug-sheet-actions";
 import { GalleryTugSheetHeader } from "./gallery-tug-sheet-header";
@@ -870,6 +872,8 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-popup-list", title: "TugPopupList", icon: "ListCollapse", category: CATEGORIES.overlays, render: () => <GalleryTugPopupList /> },
     { componentId: "gallery-tug-progress-figure", title: "TugProgressFigure", icon: "ChartNoAxesGantt", category: CATEGORIES.feedback, render: () => <GalleryTugProgressFigure /> },
     { componentId: "gallery-tug-quiet-line", title: "TugQuietLine", icon: "Minus", category: CATEGORIES.feedback, render: () => <GalleryTugQuietLine /> },
+    { componentId: "gallery-tug-section-frame", title: "TugSectionFrame", icon: "PanelTop", category: CATEGORIES.layout, render: () => <GalleryTugSectionFrame /> },
+    { componentId: "gallery-tug-section-group", title: "TugSectionGroup", icon: "Rows3", category: CATEGORIES.layout, complex: true, render: () => <GalleryTugSectionGroup /> },
     { componentId: "gallery-tug-section-label", title: "TugSectionLabel", icon: "Heading", category: CATEGORIES.layout, render: () => <GalleryTugSectionLabel /> },
     { componentId: "gallery-tug-sheet-scaffold", title: "TugSheetScaffold", icon: "PanelTop", category: CATEGORIES.overlays, render: () => <GalleryTugSheetScaffold /> },
     { componentId: "gallery-tug-sheet-actions", title: "TugSheetActions", icon: "PanelBottom", category: CATEGORIES.overlays, render: () => <GalleryTugSheetActions /> },

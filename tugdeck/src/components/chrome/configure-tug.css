@@ -1,56 +1,143 @@
 /*
- * ConfigureTug wizard body. The modal chrome, the header, the 560px width, the
- * step list, the settled check and the footer rhythm are `TugWizard`'s
- * (`tug-wizard.css`, `tug-modal-panel.css`); the step rows themselves are
- * `TugStepRow` (`tug-step-row.css`). This file styles only what Configure adds:
- * the rows' own room, the step note and the folder's finding.
+ * Configure Tug's own layout. The modal chrome is `TugModalPanel`'s, a group's
+ * header is `TugSectionGroup`'s and a section's frame `TugSectionFrame`'s, and
+ * every run of text is a `TugLabel`, so this file is spacing only. [L06]
  */
 
-/* A row is as tall as what it holds plus 10px above and below, and no row sets
- * a height of its own: a second line, a field or a long reason grows the row
- * rather than crowding its edge. The padding adds to the floor, so a plain row
- * stands 68px. Two classes, because the row's own defaults are one class on the
- * same element and would win or lose by stylesheet order. */
-.configure-tug-steps .configure-tug-step {
-  --tugx-step-row-h: 44px;
-  --tugx-step-row-pad: 10px;
-  --tugx-step-row-body-space-above: 6px;
+/* @tug-pairings: none — layout only (no color-setting rules, so no
+   @tug-renders-on [L16]). */
+
+/* The panel stops 16px short of the window's edges, and past that the groups
+ * scroll while the header and the footer stand. The height is a percentage and
+ * not `vh`: the panel is fixed inside the deck's scaled root, where `vh` still
+ * measures the unscaled window. */
+.configure-tug {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 32px);
+  text-align: start;
 }
 
-/* The project directory's second line: the field with its button, then the
- * question. */
-.configure-tug-stack {
+/* The one part of the panel that gives way to a short window. The bar's lane,
+ * 12px (`tug.css`), is always there and stands in the panel's own padding, so
+ * the sections keep one width whether or not the groups scroll ([D182]). */
+.configure-tug-body {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  margin-inline-end: -12px;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+}
+
+.configure-tug-footer {
+  flex: none;
+  align-items: center;
+  margin-block-start: var(--tugx-header-margin);
+}
+
+/* What is still needed stands at the row's start, its button at the end. */
+.configure-tug-status {
   flex: 1 1 auto;
-  min-width: 0;
+  min-inline-size: 0;
+}
+
+/* The connection is down, in place of the groups. */
+.configure-tug-reconnecting {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.configure-tug-line {
+/* ---- One line of a section ---- */
+
+.configure-tug-fact {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A value that wraps keeps its name and its buttons on its first line. */
+.configure-tug-fact-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tug-space-md);
+}
+
+/* One line of text, centred in the 32px a button's line takes. */
+.configure-tug-fact-name,
+.configure-tug-fact-detail {
+  line-height: 1.4;
+  padding-block: calc((32px - 1.4em) / 2);
+}
+
+/* One column of names down every section. */
+.configure-tug-fact-name {
+  flex: 0 0 96px;
+}
+
+.configure-tug-fact-detail {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.configure-tug-fact-verbs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-block-size: 32px;
+}
+
+/* The bar of a line at work stands clear of it. The room is the same with and
+ * without the bar, so work that begins moves nothing. */
+.configure-tug-fact-bar {
+  display: flex;
+  flex-direction: column;
+  block-size: 6px;
+  margin-block: 10px 6px;
+}
+
+.configure-tug-fact-below {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 2px 10px;
+}
+
+.configure-tug-command,
+.configure-tug-note {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
 }
 
-/* The field takes the row's full slack; its button keeps its intrinsic width
- * beside it. */
-.configure-tug-chooser.tug-file-chooser {
-  flex: 1 1 auto;
-  min-width: 0;
+/* What a section says of its logout, with the bar or the command under it. */
+.configure-tug-logout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* A sentence on a row's second line, set like the
- * row's own detail line so the two read as one row's prose. */
-.configure-tug-step-note {
-  font-size: 13px;
-  line-height: 1.45;
-  opacity: 0.8;
+/* ---- The projects folder ---- */
+
+.configure-tug-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-/* What the project directory is, with its (i) beside the words. */
-.configure-tug-finding {
+/* A folder on offer: its path, and under it what Tug found there. */
+.configure-tug-place {
   display: inline-flex;
-  align-items: center;
-  gap: var(--tug-space-xs);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+}
+
+/* A second question inside a section: its words, then its choices. */
+.configure-tug-question {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

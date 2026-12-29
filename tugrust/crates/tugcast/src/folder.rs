@@ -41,12 +41,12 @@ const ANSWER_KEY: &str = "folder-answer";
 
 /// How much of a folder is looked at before the look stops with what it has.
 #[derive(Clone, Copy)]
-struct Bounds {
+pub(crate) struct Bounds {
     entries: usize,
     time: Duration,
 }
 
-const BOUNDS: Bounds = Bounds {
+pub(crate) const BOUNDS: Bounds = Bounds {
     entries: 4000,
     time: Duration::from_secs(1),
 };
@@ -58,7 +58,7 @@ const LOOK_DEADLINE: Duration = Duration::from_secs(2);
 /// Folders of the home directory that macOS asks the user's leave to read. A
 /// silent look must not raise that dialog, so they are passed over when the
 /// folder looked at is the home directory itself.
-const HOME_GUARDED: [&str; 7] = [
+pub(crate) const HOME_GUARDED: [&str; 7] = [
     "Desktop",
     "Documents",
     "Downloads",
@@ -117,15 +117,15 @@ struct StoredAnswer {
 
 /// What the disk alone says.
 #[derive(Debug, Default)]
-struct Look {
-    in_repository: bool,
-    repositories: Vec<Repository>,
-    partial: bool,
+pub(crate) struct Look {
+    pub(crate) in_repository: bool,
+    pub(crate) repositories: Vec<Repository>,
+    pub(crate) partial: bool,
 }
 
 /// Look at `folder`, a canonical path. A folder that is absent, unreadable or
 /// not a directory finds nothing.
-fn look(folder: &Path, home: Option<&Path>, bounds: Bounds) -> Look {
+pub(crate) fn look(folder: &Path, home: Option<&Path>, bounds: Bounds) -> Look {
     if checkout_of(folder, true).is_some() {
         return Look {
             in_repository: true,

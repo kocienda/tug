@@ -147,6 +147,7 @@ import {
   jotsNewJot,
   sessionAsk,
   sessionIntent,
+  sessionInterrupt,
   settingsReveal,
   surfaceActivate,
   surfaceDismissed,
@@ -298,6 +299,7 @@ export const ROUTED_ACTIONS: readonly RoutedAction<any>[] = [
 export const REQUESTS: readonly Request<any, any>[] = [
   miniatureZones,
   sessionAsk,
+  sessionInterrupt,
   cardCloseDecision,
   cardElementRect,
   busPing,

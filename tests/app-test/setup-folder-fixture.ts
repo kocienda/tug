@@ -1,83 +1,79 @@
 /**
  * setup-folder-fixture.ts — Configure Tug as a new user meets it, from the
- * project directory row to the first session.
+ * projects folder to the first session.
  *
- * The launch keeps setup live over a fresh tugbank, so the wizard claims the
- * app as on a first run, and the deck starts with no card on it. The rows
- * above are settled by the machine's own Claude Code and login, which these
- * tests need. Getting Started is marked seen, so the one card setup opens is
- * the session's.
+ * The launch keeps setup live over a fresh tugbank, so the panel claims the
+ * app as on a first run, and the deck starts with no card on it. Claude Code
+ * and git are settled by the machine's own, which these tests need. Getting
+ * Started is marked seen, so the one card setup opens is the session's.
+ *
+ * The folders Tug suggests come from the real histories of the user running
+ * the test, so a test reads the folder it stored or typed and never the list.
+ *
+ * Not a test: no `describe` here.
  */
 
 import { expect } from "bun:test";
 
 import { launchTugApp, type App, type BodyApp } from "./_harness";
 import { mkSeededTugbank, rmTempTugbank } from "./_harness/tugbank-helpers";
+import { folderSeed, panelUp, part, press, section, START, withApp } from "./configure-tug-fixture";
 import { overlayReady } from "./overlay-fixture";
 
-const WAIT = { timeoutMs: 10_000 };
+const PROJECTS = section("projects");
+/** The choice that opens the path field, and the field. */
+export const OTHER_FOLDER = `${PROJECTS} [data-radio-value="other"]`;
+export const FOLDER_FIELD = `${PROJECTS} input`;
+export const USE_FOLDER = part("projects-use");
 
-export const SETUP = '[data-slot="configure-tug"]';
-const ROW = `${SETUP} .configure-tug-step[data-step-key="project-dir"]`;
-const OPEN_ROW = `${SETUP} .configure-tug-step[data-step-key="open"]`;
-export const FOLDER_FIELD = `${ROW} input`;
-export const CHOOSE = '[data-testid="project-dir-choose"]';
-export const START = '[data-testid="open-cta"]';
-export const FOLDER_INFO_BUTTON = `${ROW} [data-testid="configure-tug-info-button"]`;
-export const FOLDER_INFO = '[data-testid="configure-tug-info"]';
-export const answerButton = (kind: "project" | "projects"): string =>
-  `${ROW} [data-slot="tug-radio-item"][data-radio-value="${kind}"]`;
-
-/** The project directory row, and the detail of the Start row under it. */
-export interface FolderRow {
+/** The projects section, and what the panel's footer makes of it. */
+export interface FolderRead {
   state: string | null;
-  detail: string | null;
-  /** The question's answers and which is picked; null when it is not asked. */
-  question: { label: string; picked: boolean }[] | null;
-  chooseDisabled: boolean | null;
-  startState: string | null;
-  startDetail: string | null;
+  description: string | null;
+  /** What Tug found in the folder that is picked, under its path. */
+  found: string | null;
+  /** What the choices come to. */
+  outcome: string | null;
+  /** Use This Folder is there and can be pressed. */
+  canUse: boolean;
+  needed: string;
+  canStart: boolean;
 }
 
-const FOLDER_ROW = `(function () {
-  var row = document.querySelector(${JSON.stringify(ROW)});
-  var start = document.querySelector(${JSON.stringify(OPEN_ROW)});
-  if (row === null || start === null) return null;
-  var detail = function (r) {
-    var d = r.querySelector(".tug-step-row-detail");
-    return d === null ? null : d.textContent.trim();
-  };
-  var question = row.querySelector('[data-testid="project-dir-question"]');
-  var choose = row.querySelector(${JSON.stringify(CHOOSE)});
+const READ_FOLDER = `(function () {
+  var projects = document.querySelector(${JSON.stringify(PROJECTS)});
+  var start = document.querySelector(${JSON.stringify(START)});
+  if (projects === null || start === null) return null;
+  var words = function (node) { return node === null ? null : node.textContent.trim(); };
+  var use = document.querySelector(${JSON.stringify(USE_FOLDER)});
+  var place = projects.querySelector('[data-slot="tug-radio-item"][data-state="checked"] .configure-tug-place');
   return {
-    state: row.getAttribute("data-state"),
-    detail: detail(row),
-    question: question === null ? null
-      : Array.from(question.querySelectorAll('[data-slot="tug-radio-item"]')).map(function (b) {
-          return { label: b.textContent.trim(), picked: b.getAttribute("data-state") === "checked" };
-        }),
-    chooseDisabled: choose === null ? null : choose.disabled,
-    startState: start.getAttribute("data-state"),
-    startDetail: detail(start),
+    state: projects.getAttribute("data-state"),
+    description: words(projects.querySelector(".tug-sheet-description")),
+    found: place === null ? null : words(place.lastElementChild),
+    outcome: words(projects.querySelector('[data-testid="projects-outcome"]')),
+    canUse: use !== null && !use.disabled,
+    needed: words(document.querySelector(${JSON.stringify(part("configure-tug-status"))})),
+    canStart: !start.disabled,
   };
 })()`;
 
-/** Wait until the row reads exactly `want` in the fields it names. */
-export async function folderRowReads(overlay: BodyApp, want: Partial<FolderRow>, when: string): Promise<FolderRow> {
-  const deadline = Date.now() + WAIT.timeoutMs;
-  let row: FolderRow | null = null;
+/** Wait until the section reads as `want` in the fields it names. */
+export async function folderReads(overlay: BodyApp, want: Partial<FolderRead>, when: string): Promise<FolderRead> {
+  const deadline = Date.now() + 15_000;
   for (;;) {
-    row = await overlay.evalJS<FolderRow | null>(FOLDER_ROW);
-    const now = row;
-    if (now !== null && Bun.deepEquals({ ...now, ...want }, now)) return now;
-    if (Date.now() > deadline) break;
+    const read = await overlay.evalJS<FolderRead | null>(READ_FOLDER);
+    try {
+      expect(read, when).toMatchObject(want);
+      return read as FolderRead;
+    } catch (mismatch) {
+      if (Date.now() > deadline) throw mismatch;
+    }
     await Bun.sleep(100);
   }
-  expect(row, when).toMatchObject(want);
-  throw new Error(`${when}: unreachable`);
 }
 
-/** Put `path` in the project directory's field, in place of what it held. */
+/** Put `path` in the field, in place of what it held. */
 export async function typeFolder(overlay: BodyApp, path: string): Promise<void> {
   await overlay.focusElement(FOLDER_FIELD);
   await overlay.evalJS<null>(`(function () {
@@ -89,7 +85,7 @@ export async function typeFolder(overlay: BodyApp, path: string): Promise<void> 
   })()`);
 }
 
-/** Launch into setup, run `body`, and clean up after it. */
+/** Launch into setup, with `folder` stored when one is given, and run `body`. */
 export async function inSetup(
   testName: string,
   folder: string | null,
@@ -97,26 +93,23 @@ export async function inSetup(
 ): Promise<void> {
   const tugbank = mkSeededTugbank([
     { domain: "dev.tugapp.app", key: "getting-started-seen", type: "bool", value: "true" },
-    ...(folder === null
-      ? []
-      : [{ domain: "dev.tugapp.app", key: "default-project-path", type: "string" as const, value: folder }]),
+    ...(folder === null ? [] : [folderSeed(folder)]),
   ]);
-  const app = await launchTugApp({ testName, keepSetup: true, env: { TUGBANK_PATH: tugbank } });
   try {
-    await body(app, await overlayReady(app), tugbank);
-  } catch (err) {
-    const tail = app.tailLog(200);
-    if (tail !== "") process.stderr.write(`\n[${testName}] log tail:\n${tail}\n`);
-    throw err;
+    const app = await launchTugApp({ testName, keepSetup: true, env: { TUGBANK_PATH: tugbank } });
+    await withApp(testName, app, async () => {
+      const overlay = await overlayReady(app);
+      await panelUp(overlay);
+      await body(app, overlay, tugbank);
+    });
   } finally {
-    await app.close();
     rmTempTugbank(tugbank);
   }
 }
 
 /** Press Start and resolve with the one Session card it opens. */
 export async function startSession(app: App, overlay: BodyApp): Promise<{ cardId: string; body: BodyApp }> {
-  await overlay.nativeClickAtElement(START);
+  await press(overlay, START);
   const deadline = Date.now() + 20_000;
   for (;;) {
     const cards = (await app.bodies()).filter((b) => b.componentId === "session" && b.cardId !== null);

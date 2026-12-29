@@ -1,14 +1,15 @@
 /**
  * claude-download-progress — the Claude Code download's bar and byte line.
  *
- * Two wizards draw this transfer: ConfigureTug's install row, and UpdateTug's
- * Claude Code row when an offered Tug needs a newer Claude Code than the one
- * installed. It is one download, reported on one store, so it is drawn by one
- * pair of components; each wizard passes only the test id its own tests read.
+ * Two panels draw this transfer: ConfigureTug's Claude Code section, and
+ * UpdateTug's Claude Code row when an offered Tug needs a newer Claude Code
+ * than the one installed. It is one download, reported on one store, so it is
+ * drawn by one pair of components; each panel passes only the test id its own
+ * tests read.
  *
  * [L06] — both are painted from a direct `authStore` subscription onto their
  * own element and never render: tugcast publishes on every whole percent, and
- * routing that through React would re-render a wizard for a word.
+ * routing that through React would re-render a panel for a word.
  *
  * @module components/chrome/claude-download-progress
  */
@@ -19,6 +20,7 @@ import { authStore } from "@/lib/auth-store";
 import {
   newRateEstimator,
   transferDetailLine,
+  transferShortLine,
   type RateEstimator,
 } from "@/lib/transfer-rate";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
@@ -71,9 +73,16 @@ export function ClaudeDownloadBar({ testId }: { testId: string }): ReactElement 
  *
  * The rate is measured here from the (bytes, time) pairs the store hands over,
  * exactly as the update wizard measures its own: how fast and how much longer
- * are what a person watching a slow download is actually deciding on.
+ * are what a person watching a slow download is actually deciding on. `short`
+ * is for a line that has buttons beside it and may not wrap.
  */
-export function ClaudeDownloadDetail({ testId }: { testId: string }): ReactElement {
+export function ClaudeDownloadDetail({
+  testId,
+  short = false,
+}: {
+  testId: string;
+  short?: boolean;
+}): ReactElement {
   const [el, setEl] = useState<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
     if (el === null) return;
@@ -83,7 +92,7 @@ export function ClaudeDownloadDetail({ testId }: { testId: string }): ReactEleme
     const paint = (): void => {
       const { receivedBytes, expectedBytes } = authStore.getSnapshot();
       rate = rate.sample(receivedBytes, performance.now());
-      el.textContent = transferDetailLine(
+      el.textContent = (short ? transferShortLine : transferDetailLine)(
         receivedBytes,
         expectedBytes,
         rate.bytesPerSecond,
@@ -97,6 +106,6 @@ export function ClaudeDownloadDetail({ testId }: { testId: string }): ReactEleme
     };
     paint();
     return authStore.subscribe(paint);
-  }, [el]);
+  }, [el, short]);
   return <span ref={setEl} data-testid={testId} />;
 }

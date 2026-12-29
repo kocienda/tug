@@ -28,7 +28,8 @@
  *   opens a new session in the PR's project holding it; the shell does the
  *   placing, because this card's body can reach no other card.
  * - **the empty state** where the tiles would stand: placeholder tiles on
- *   the first read, and otherwise what was looked at and found empty.
+ *   the first read, that neither service is in use, with a button to
+ *   Configure Tug, and otherwise what was looked at and found empty.
  *
  * Nothing on the card is smaller than 12 px, text, badges and buttons alike.
  *
@@ -548,6 +549,18 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
                 {empty.kind === "noPrs" ? <CircleCheck size={26} className="lookout-empty-icon" aria-hidden="true" /> : null}
                 <div className="lookout-empty-title">{empty.title}</div>
                 {empty.where !== null ? <div className="lookout-empty-where">{empty.where}</div> : null}
+                {empty.kind === "notInUse" ? (
+                  <TugPushButton
+                    size="sm"
+                    emphasis="outlined"
+                    role="action"
+                    className="lookout-configure"
+                    focusGroup={LOOKOUT_FOCUS_GROUP}
+                    onClick={() => dispatchCommand("configure-tug", { group: "git" })}
+                  >
+                    Configure
+                  </TugPushButton>
+                ) : null}
               </div>
             )
           ) : null}

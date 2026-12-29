@@ -1,0 +1,14 @@
+/* @tug-pairings: none — type sizes only (no color-setting rules, so no
+   @tug-renders-on [L16]).
+
+   tug-sheet-header.css — the header's large step (`size="lg"`). The header's
+   base look is in `tug-sheet.css` beside the rest of the sheet; both sizes
+   come from the shared scale in `styles/tugx-header.css`. [L06] */
+
+.tug-sheet-header[data-size="lg"] .tug-sheet-title {
+  font-size: var(--tugx-header-title-size-lg);
+}
+
+.tug-sheet-header[data-size="lg"] .tug-sheet-description {
+  font-size: var(--tugx-header-desc-size-lg);
+}

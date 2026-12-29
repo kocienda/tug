@@ -36,6 +36,11 @@
  * the two answers come to.
  *
  * The machine is pretend. Every button works and nothing it does is real.
+ *
+ * **This design has shipped** as `components/chrome/configure-tug.tsx`
+ * ([D106]), and the page stays as the reference it was built from until the
+ * user has confirmed the real panel. They differ in one rule: here git is
+ * optional, and in the product it is required, so Start and Done wait on it.
  */
 
 import "./mockup.css";
@@ -915,6 +920,7 @@ function SectionFrame({
     <section className="mk-cfs-section" data-section={section.key} data-state={state}>
       <TugSheetHeader
         className="mk-cfs-section-header"
+        size="lg"
         icon={section.icon}
         iconTone={STATE_TONE[state]}
         title={section.title}
@@ -1016,7 +1022,7 @@ function Panel({ hold, entry, disk }: { hold: Hold; entry: EntryId; disk: DiskId
         role="group"
         aria-label="Configure Tug"
       >
-        <TugSheetHeader icon={<Rocket />} iconTone="active" title="Configure Tug" />
+        <TugSheetHeader size="lg" icon={<Rocket />} iconTone="active" title="Configure Tug" />
         <TugAccordion
           type="multiple"
           variant="plain"

@@ -192,3 +192,24 @@ export function transferDetailLine(
   if (tail === "" || withEta.length <= DETAIL_LINE_BUDGET) return withEta;
   return `${parts.join(" · ")}${tail}`;
 }
+
+/**
+ * The same transfer where the line shares its row with buttons and may not
+ * wrap: how far along it is, and how much longer. The total's unit stands for
+ * both numbers when they share it, the rate is left out since the time left is
+ * what it is for, and a time too short to act on is left out too.
+ */
+export function transferShortLine(
+  received: number,
+  expected: number,
+  bytesPerSecond: number | null,
+): string {
+  if (expected <= 0) return "Starting…";
+  const total = formatBytes(expected);
+  const unit = total.slice(total.indexOf(" "));
+  const soFar = formatBytes(received);
+  const held = `${soFar.endsWith(unit) ? soFar.slice(0, -unit.length) : soFar} of ${total}`;
+  if (bytesPerSecond === null || bytesPerSecond <= 0) return held;
+  const seconds = (expected - received) / bytesPerSecond;
+  return seconds < 10 ? held : `${held} · ${formatRemaining(seconds).replace("about ", "")}`;
+}

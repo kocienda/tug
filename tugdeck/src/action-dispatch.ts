@@ -132,13 +132,14 @@ import {
 import { applyGhResultPayload } from "./lib/gh-setup-store";
 import { applyGlabResultPayload } from "./lib/glab-setup-store";
 import { getConnection } from "./lib/connection-singleton";
+import { openNewSession } from "./lib/shell-gate-deck";
 import {
   applyHostToolsResultPayload,
   applyHostToolsOfferResultPayload,
 } from "./lib/host-tools-store";
 import { requestLogout } from "./lib/logout-store";
 import { requestQuit } from "./lib/quit-guard-store";
-import { requestConfigureTug } from "./lib/configure-tug-request-store";
+import { parseSetupGroup, requestConfigureTug } from "./lib/configure-tug-request-store";
 import { appModalStore } from "./lib/app-modal-store";
 import {
   fireFreshSpawn,
@@ -667,9 +668,10 @@ function wireActionDispatch(
   // The setup wizard's answers: auth, install, version, host tools, logout.
   registerSetupActions();
 
-  // logout: app-level "Log out…" trigger from the File menu (like show-card,
-  // not the per-card run-card-command — logout must work with no card open).
-  // Bumps the logout-request nonce; Logout runs the confirm → logout flow.
+  // logout: app-level "Log Out…" from the Tug menu (like show-card, not the
+  // per-card run-card-command, since it must work with no card open). Opens
+  // Configure Tug on its AI group, where the section asks; dropped while the
+  // update wizard holds the app, as `configure-tug` is.
   registerAction("logout", () => {
     requestLogout();
   });
@@ -678,17 +680,17 @@ function wireActionDispatch(
   // same request the Quit item's page call makes.
   registerAction("quit-application", () => requestQuit());
 
-  // setup: app-level "Configure Tug…" trigger from the Tug menu. Bumps the
-  // configure-tug-request nonce; ConfigureTugRequest stops any live turns and then opens
-  // the wizard on demand.
+  // setup: app-level "Configure Tug…", from the Tug menu or a button that leads
+  // there, on the group of sections it names. ConfigureTugRequest stops any live
+  // turns and then opens the panel.
   //
   // Dropped outright while the update wizard holds the app ([B04]). The menu
   // item is dark for the same span, so this is the palette's and the control
   // frame's half of one rule — an action that raised a second app-modal over
   // the first would stack them, which is the thing Spec S02 forbids.
-  registerAction("configure-tug", () => {
+  registerAction("configure-tug", (payload) => {
     if (appModalStore.isOpenFor("update-tug")) return;
-    requestConfigureTug();
+    requestConfigureTug(parseSetupGroup(payload.group));
   });
 
   // reload: Reload page with dedup guard.
@@ -1528,9 +1530,9 @@ function wireActionDispatch(
   // show-card: Show a card by componentId. The Swift app menu sends
   // show-card for "settings" / "about" (app-level singletons), for
   // "mockup-home" (the Mockups index, from the Maker or File menu), and for
-  // "dev" (New Session Card, ⌘N). Singleton components reuse an existing
+  // "session" (New Session Card, ⌘N). Singleton components reuse an existing
   // card of that type (raising it to z-top) instead of spawning a
-  // duplicate; every other component — notably "dev" — adds a fresh
+  // duplicate; every other component — notably "session" — adds a fresh
   // card each time, so ⌘N always opens a new session card. The about
   // invocation additionally carries the app's build identity (version,
   // build, commit, branch, profile, copyright), parked in appInfoStore
@@ -1538,6 +1540,10 @@ function wireActionDispatch(
   // `originCardId` when the payload names one — the Mockups index sends its
   // own id, so a mockup opens beside the index rather than at the deck's
   // choice.
+  //
+  // A new session opens on Choose Session or straight in a project, as the
+  // user told setup. `choose: true` always gets Choose Session, for a control
+  // that offers exactly that.
   //
   // The Mockups index is a singleton for the same reason the others are: a
   // second index onto the same list is never the thing anyone wanted.
@@ -1564,6 +1570,8 @@ function wireActionDispatch(
     }
     if (SINGLETON_CARDS.has(component)) {
       deckManager.showSingletonCard(component);
+    } else if (component === "session" && payload.choose !== true) {
+      openNewSession(deckManager, originOf(payload));
     } else {
       deckManager.addCard(component, undefined, { origin: originOf(payload) });
     }

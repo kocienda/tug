@@ -17,7 +17,7 @@
  * @module bus/declarations/overlay
  */
 
-import { arr, bool, empty, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
+import { arr, bool, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
 import { defineAction } from "../routed-action";
 import { defineRequest } from "../request";
 import { defineSharedStore } from "../shared-store";
@@ -504,18 +504,18 @@ export const overlayUpdateAction = defineAction({
   codec: obj({ action: str }),
 });
 
-/** The setup wizard's Open Session: a Session card spawned in `projectDir`, or a picker when it is empty. */
+/** Configure Tug's Start: a Session card spawned in `projectDir`, or a picker when it is empty. */
 export const overlayOpenFirstSession = defineAction({
   id: "overlay.openFirstSession",
   owner: "shell",
   codec: obj({ projectDir: str }),
 });
 
-/** Open the setup wizard on demand: the Tug menu's Configure Tug…, once the shell has stopped the turns it covers. */
+/** Open Configure Tug on demand, on the group of sections it was asked for when there was one. */
 export const overlayOpenConfigure = defineAction({
   id: "overlay.openConfigure",
   owner: "card",
-  codec: empty,
+  codec: obj({ group: nullable(literal("ai", "projects", "git")) }),
 });
 
 /** A gate's press that opens Settings on a section, such as the Diagnostics pill's: the shell holds the card. */

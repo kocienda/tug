@@ -91,7 +91,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     module: "components/tugways/tug-alert.tsx",
     page: "overlay",
     how: "relayed",
-    why: "The shell's alerts (logout, Configure Tug…) are asked of the overlay (`overlay.alert`). A card's own alert stays in its page, which mounts its own provider.",
+    why: "The shell's alerts (Quit, Configure Tug…) are asked of the overlay (`overlay.alert`). A card's own alert stays in its page, which mounts its own provider.",
   },
   {
     module: "components/chrome/open-quickly-overlay.tsx",

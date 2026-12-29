@@ -9,7 +9,8 @@
  * the trailing node under the title when the two do not fit side by side.
  *
  * There is no close button: a sheet dismisses through its Cancel or Done, or
- * Escape. The look is `tug-sheet.css`'s header rules.
+ * Escape. The look is `tug-sheet.css`'s header rules; the large step is this
+ * component's own.
  *
  * Laws: [L06] appearance via CSS and DOM,
  *       [L19] component authoring guide (`data-slot`, the rest spread),
@@ -19,17 +20,31 @@
  */
 
 import "./tug-sheet.css";
+import "./tug-sheet-header.css";
 
 import React from "react";
 
 import { cn } from "@/lib/utils";
 import { sizedIcon } from "./internal/sized-icon";
 import type { TugSheetIconTone } from "./tug-sheet";
+import type { TugSize } from "./tug-vocabulary";
+
+/**
+ * The header's type: `md` is the scale every sheet shares, `lg` a step up for
+ * a panel that is all headers, where the shared size reads small.
+ */
+export type TugSheetHeaderSize = Extract<TugSize, "md" | "lg">;
 
 /** TugSheetHeader props. */
 export interface TugSheetHeaderProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "title"> {
   title: React.ReactNode;
+  /**
+   * The size of the title and the description. The icon keeps its box.
+   * @selector [data-size="lg"]
+   * @default "md"
+   */
+  size?: TugSheetHeaderSize;
   /** Left of the title, sized to the header's icon box. */
   icon?: React.ReactNode;
   /** @default "muted" */
@@ -54,6 +69,7 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
   function TugSheetHeader(
     {
       title,
+      size = "md",
       icon,
       iconTone = "muted",
       description,
@@ -73,6 +89,7 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
         className={cn("tug-sheet-header", className)}
         data-slot="tug-sheet-header"
         {...rest}
+        data-size={size === "lg" ? size : undefined}
         data-show-rule={showRule ? undefined : "false"}
         data-icon-tone={icon ? iconTone : undefined}
         data-has-description={description ? "true" : undefined}

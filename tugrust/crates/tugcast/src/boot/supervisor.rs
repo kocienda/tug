@@ -1220,7 +1220,9 @@ pub(crate) async fn supervisor(
     // LOOKOUT — the user's open pull requests across the open projects'
     // GitHub repos, read through their own `gh`. One snapshot on a watch, so
     // a deck that connects later is handed the latest reading; a read runs
-    // only when one is asked for on LOOKOUT_INPUT.
+    // only when one is asked for on LOOKOUT_INPUT. It reads the code hosts
+    // Configure Tug says are in use, and hears when that changes.
+    let (code_hosts_handle, code_hosts) = crate::tool_use::watch_code_hosts(bank_client.as_ref());
     let lookout_links = shell_ledger
         .as_ref()
         .map(|shell| feeds::lookout::SessionLinks {
@@ -1231,19 +1233,26 @@ pub(crate) async fn supervisor(
         Arc::clone(&registry),
         lookout_links,
         feeds::lookout::ModeBank::tugbank(bank_client.clone()),
+        code_hosts,
     );
     snapshot_watches.push(lookout_rx);
     let (lookout_input_tx, lookout_input_rx) = mpsc::channel::<Frame>(16);
     feed_router.register_input(FeedId::LOOKOUT_INPUT, lookout_input_tx);
-    // The wakes beyond the mode: the open projects changing, and a session
-    // opening a PR or pushing. Automatic reads from launch through them.
-    tokio::spawn(feeds::lookout::run_wakes(
+    // The wakes beyond the mode: the open projects changing, a session
+    // opening a PR or pushing, and the hosts in use changing. Automatic reads
+    // from launch through them. The tugbank observation lives as long as the
+    // wakes do.
+    let wakes = feeds::lookout::run_wakes(
         Arc::clone(&lookout_feed),
         registry.watch_project_set(),
         shell_ledger
             .as_ref()
             .map(|shell| shell.watch_session_activity()),
-    ));
+    );
+    tokio::spawn(async move {
+        let _handle = code_hosts_handle;
+        wakes.await;
+    });
     tokio::spawn(feeds::lookout::run_gh(
         Arc::clone(&lookout_feed),
         feeds::gh_setup::answers(),

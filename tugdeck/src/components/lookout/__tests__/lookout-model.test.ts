@@ -321,6 +321,53 @@ describe("emptyState", () => {
   });
 });
 
+describe("the services in use", () => {
+  const read = { readAtMs: 5, mode: "automatic" as const, timer: "idle" as const };
+  const only = (forge: "github" | "gitlab"): LookoutSnapshot["uses"] => ({
+    github: forge === "github",
+    gitlab: forge === "gitlab",
+  });
+  const neither = { github: false, gitlab: false };
+
+  test("with neither, the card says so and nothing else, whatever `gh` was", () => {
+    const s = snap({ mode: "automatic", uses: neither, gh: MISSING });
+    expect(emptyState(s)).toEqual({
+      kind: "notInUse",
+      title: "Lookout isn't using GitHub or GitLab",
+      where: null,
+    });
+    expect(ghStop(s)).toBeNull();
+    expect(troubleStrips(s, clock)).toEqual([]);
+    const line = statusLine(s, clock);
+    expect([line.status, line.word, line.read]).toEqual(["offline", "Not in use", ""]);
+    expect(statusLine({ ...s, mode: "manual" }, clock).word).toBe("Not in use");
+  });
+
+  test("with GitHub alone, its stop stands and only it is named", () => {
+    const s = snap({ ...read, uses: only("github"), gh: SIGNED_IN });
+    expect(ghStop({ ...s, gh: MISSING })?.kind).toBe("missing");
+    expect(emptyState(s)?.title).toBe("No open project has a GitHub origin");
+    expect(statusLine(s, clock).word).toBe("Live");
+    expect(statusLine({ ...s, reading: true }, clock).title).toBe("Reading GitHub now.");
+  });
+
+  test("with GitLab alone, `gh` stops nothing, and the timer is all there is before any project", () => {
+    const s = snap({ ...read, uses: only("gitlab") });
+    expect(ghStop({ ...s, gh: MISSING })).toBeNull();
+    expect(emptyState(s)?.title).toBe("No open project has a GitLab origin");
+    const line = statusLine(s, clock);
+    expect([line.status, line.word]).toEqual(["polling", "Every 30 s"]);
+    expect(line.title).not.toContain("GitHub");
+    expect(statusLine({ ...s, reading: true }, clock).title).toBe("Reading GitLab now.");
+  });
+
+  test("with both, both are named and GitHub's events are live", () => {
+    const s = snap({ ...read, gh: SIGNED_IN });
+    expect(emptyState(s)?.title).toBe("No open project has a GitHub or GitLab origin");
+    expect(statusLine(s, clock).word).toBe("Live");
+  });
+});
+
 describe("the update-mode menu", () => {
   test("two rows under an Updates heading, in order, the mode that holds checked", () => {
     const items = lookoutMenuItems("automatic");

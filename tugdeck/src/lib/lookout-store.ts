@@ -140,6 +140,8 @@ export interface LookoutSnapshot {
    * the timer runs alone; null while it listens, and in Manual.
    */
   eventsOff: string | null;
+  /** The services in use, which are the ones read. */
+  uses: Record<Forge, boolean>;
 }
 
 export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
@@ -157,6 +159,7 @@ export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   error: null,
   notices: [],
   rateLimit: null,
+  uses: { github: true, gitlab: true },
 }) as LookoutSnapshot;
 
 /** The service a wire value names; GitHub when it says nothing. */
@@ -238,6 +241,12 @@ function parsePr(v: unknown): LookoutPr | null {
   };
 }
 
+/** The services a frame says are in use; one it does not mention is. */
+function parseUses(v: unknown): Record<Forge, boolean> {
+  const uses = isRec(v) ? v : {};
+  return { github: uses.github !== false, gitlab: uses.gitlab !== false };
+}
+
 /** The mode a wire value names, or null for any other. */
 export function parseMode(v: unknown): LookoutMode | null {
   return v === "automatic" || v === "manual" ? v : null;
@@ -286,6 +295,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     mode: parseMode(payload.mode),
     timer: parseTimer(payload.timer),
     eventsOff: str(payload.eventsOff),
+    uses: parseUses(payload.uses),
   };
 }
 

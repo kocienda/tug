@@ -371,6 +371,22 @@ describe("auth-store: a logout that leaves a login in place", () => {
     authStore.clearLogoutError();
   });
 
+  it("keeps what a logout came to while the login is the same, and drops it when it changes", () => {
+    applyAuthResultPayload(profileLogin);
+    applyLogoutResultPayload({ ok: false, error: "boom", stillLoggedIn: true });
+    applyAuthResultPayload(profileLogin);
+    // A probe that could not tell says nothing about the login.
+    applyAuthResultPayload({ loggedIn: null, reason: "probe_failed" });
+    expect(authStore.getSnapshot().logoutError).toBe("boom");
+    applyAuthResultPayload({ loggedIn: false, reason: "logged_out" });
+    expect(authStore.getSnapshot().logoutError).toBeNull();
+
+    applyAuthResultPayload(profileLogin);
+    applyLogoutResultPayload({ ok: true, error: null, stillLoggedIn: true });
+    applyAuthResultPayload({ loggedIn: true, loginSource: "subscription", email: "a@b.com" });
+    expect(authStore.getSnapshot().logoutRemaining).toBeNull();
+  });
+
   it("forgets an unsurfaced remaining login when a new logout starts", () => {
     applyAuthResultPayload(profileLogin);
     applyLogoutResultPayload({ ok: true, error: null, stillLoggedIn: true });

@@ -67,10 +67,12 @@ import { DefaultsMetadataAdapter } from "@/lib/defaults-metadata-adapter";
 import {
   DEFAULT_ENGINE_DOMAIN,
   DEFAULT_ENGINE_KEY,
+  effectiveDefaultEngine,
   parsePersistedEngine,
   writeDefaultEngine,
 } from "@/lib/engine-settings";
 import { engineReadiness } from "@/lib/engine-readiness";
+import { useToolOffered } from "@/lib/tool-use";
 import { CLAUDE_ENGINE, ENGINES } from "@/lib/session-metadata-store";
 import { useOpenaiAuth } from "@/lib/openai-auth-store";
 import { useClaudeVersion } from "@/lib/claude-version-store";
@@ -158,11 +160,6 @@ function submitKeyLegend(
 // SettingsSessionCardBody
 // ---------------------------------------------------------------------------
 
-/** The persisted Default Engine, Claude Code when unset. */
-function parseDefaultEngine(entry: unknown): string {
-  return parsePersistedEngine(entry) ?? CLAUDE_ENGINE;
-}
-
 export function SettingsSessionCardBody() {
   const [editorStore] = useState(() => new EditorSettingsStore());
   const [transcriptStore] = useState(() => new TranscriptSettingsStore());
@@ -182,12 +179,16 @@ export function SettingsSessionCardBody() {
     },
     [editorStore, transcriptStore, engineDefaults],
   );
-  const defaultEngine = useTugbankValue<string>(
+  // The engine a new session would run on, which is Claude Code while a
+  // stored default of Codex is not in use.
+  const codexInUse = useToolOffered("codex");
+  const storedEngine = useTugbankValue<string | null>(
     DEFAULT_ENGINE_DOMAIN,
     DEFAULT_ENGINE_KEY,
-    parseDefaultEngine,
-    CLAUDE_ENGINE,
+    parsePersistedEngine,
+    null,
   );
+  const defaultEngine = effectiveDefaultEngine(storedEngine, codexInUse);
   const defaultsAdapter = engineDefaults.get(defaultEngine) ?? engineDefaults.get(CLAUDE_ENGINE)!;
   const defaultEngineId = useId();
   // The Default Engine badge shows each engine's installed version. Codex's
@@ -515,7 +516,7 @@ export function SettingsSessionCardBody() {
                 senderId={defaultEngineId}
                 value={defaultEngine}
                 aria-label="Default Engine"
-                items={defaultEngineBadgeItems(engineReadiness({ claudeInstalled, openai }))}
+                items={defaultEngineBadgeItems(engineReadiness({ claudeInstalled, openai, codexInUse }))}
               />
               {/* An engine is chosen here and set up in Configure Tug, so one
                   that is not ready has a way forward from where it is seen. */}
@@ -524,7 +525,7 @@ export function SettingsSessionCardBody() {
                 emphasis="outlined"
                 role="action"
                 data-testid="settings-configure-engine"
-                onClick={() => dispatchCommand("configure-tug")}
+                onClick={() => dispatchCommand("configure-tug", { group: "ai" })}
               >
                 Configure
               </TugPushButton>

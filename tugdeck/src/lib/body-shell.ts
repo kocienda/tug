@@ -1439,7 +1439,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
       }
     }),
     deckShowSingletonCard.handle(({ componentId }) => void deck.showSingletonCard(componentId)),
-    deckInterruptLiveSessions.handle(() => deck.interruptLiveSessions()),
+    deckInterruptLiveSessions.handle(({ reason }) => deck.interruptLiveSessions(reason)),
   );
   // ---- A body's page says hello ----
 
@@ -1792,9 +1792,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     // back ([P04]: one front door, routed by the entry).
     answerBodyCommands(bus),
     appLogout.handle((_payload, from) => {
-      // From a body card's page, or from the overlay's setup wizard, whose
-      // Log Out… is this same request ([B07]).
-      if (fromBody(from) === null && from.cardId !== OVERLAY_CARD_ID) return;
+      if (fromBody(from) === null) return;
       requestLogout();
     }),
   );

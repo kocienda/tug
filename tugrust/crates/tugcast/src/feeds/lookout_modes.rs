@@ -51,14 +51,15 @@
 //! which is a PR merged or closed, has its subscription deleted
 //! ([`ListenerPlan::retire`]), since nothing more will happen on it.
 //!
-//! **Beyond the mode, two wakes cause a read** ([`wake_reads`]): the open
-//! projects changing, which changes the repos read, and a session opening a
+//! **Beyond the mode, three wakes cause a read** ([`wake_reads`]): the user
+//! taking up a code host or stopping one, which reads in both modes; the open
+//! projects changing, which changes the repos read; and a session opening a
 //! PR with `gh pr create` or pushing with `git push`, from Claude's Bash or
 //! the card's own shell; the event stream listens only to a PR already known,
-//! so this is how a new one is seen. In Automatic both read,
-//! so the card is current from launch; in Manual only a change of projects
-//! does, and only once the card has read, since that is the card's first load
-//! of the new project.
+//! so this is how a new one is seen. In Automatic all three read, so the card
+//! is current from launch; in Manual, of the last two, only a change of
+//! projects does, and only once the card has read, since that is the card's
+//! first load of the new project.
 //!
 //! The timer is the product's one timer, a recorded exception to the rule
 //! that the product does not poll ([D240]).
@@ -500,15 +501,22 @@ pub enum Wake {
     ProjectSet,
     /// A session opened a PR with `gh pr create` or pushed with `git push`.
     SessionActivity,
+    /// The user took up a code host or stopped using one.
+    HostsInUse,
 }
 
 /// Whether `wake` causes a read in `mode`, given whether any read has run
-/// (`read_before`). Automatic reads on both; Manual reads only on a change of
-/// projects after a first read, which is that project's first load.
+/// (`read_before`). Automatic reads on every one; Manual reads on a change of
+/// projects after a first read, which is that project's first load, and on a
+/// change of the hosts in use, since the user has just asked for it.
 pub fn wake_reads(wake: Wake, mode: UpdateMode, read_before: bool) -> bool {
     match mode {
         UpdateMode::Automatic => true,
-        UpdateMode::Manual => wake == Wake::ProjectSet && read_before,
+        UpdateMode::Manual => match wake {
+            Wake::ProjectSet => read_before,
+            Wake::SessionActivity => false,
+            Wake::HostsInUse => true,
+        },
     }
 }
 
@@ -625,13 +633,14 @@ mod tests {
     }
 
     #[test]
-    fn automatic_reads_on_every_wake_and_manual_only_on_new_projects_after_a_read() {
-        for wake in [Wake::ProjectSet, Wake::SessionActivity] {
+    fn automatic_reads_on_every_wake_and_manual_on_new_projects_after_a_read_and_new_hosts() {
+        for wake in [Wake::ProjectSet, Wake::SessionActivity, Wake::HostsInUse] {
             assert!(wake_reads(wake, UpdateMode::Automatic, false), "{wake:?}");
         }
         assert!(wake_reads(Wake::ProjectSet, UpdateMode::Manual, true));
         assert!(!wake_reads(Wake::ProjectSet, UpdateMode::Manual, false));
         assert!(!wake_reads(Wake::SessionActivity, UpdateMode::Manual, true));
+        assert!(wake_reads(Wake::HostsInUse, UpdateMode::Manual, false));
     }
 
     #[test]
