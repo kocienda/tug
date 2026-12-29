@@ -22,10 +22,19 @@
  * in the capsule and the atom alike; the product draws it, and so does
  * every cell here.
  *
- * The page proposes one rule, shows it on each surface that breaks it, and
- * leaves one real choice: how the shade's arc line leads. Everything earlier
- * this mockup explored (the hundred, the capsule, the tile maps, the ships) is
- * settled or shipped, and is in the git history.
+ * The question open now (2026-12-28) is that enclosure. The lane's border
+ * stands so close to the dot that it caps the pulse, and in the atom it stops
+ * after the number, so one session reads as two things. Section 1 proposes:
+ *
+ * - the pulse is not capped by its border: it travels as far as it did before
+ *   the cap (1.75 times the dot's box) or as far as the sliders say;
+ * - the capsule, and an atom standing alone, grow until the pulse has room;
+ * - an atom in a sentence keeps its 22px, and its dot shrinks instead;
+ * - the atom has one border, the lane's, round the dot, the mark and the name.
+ *
+ * The 28px circled numbers of a cycle map are right as they are. Everything
+ * earlier this mockup explored is settled or shipped, and is in the git
+ * history.
  *
  * @module mockups/mockup-session-emblems
  */
@@ -46,7 +55,7 @@ import { TugCallsign } from "@/components/tugways/tug-callsign";
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail-emblem";
-import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
+import { markBoxForDot, sizeGeometry } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { ArcCallsign } from "@/components/arcs/arc-callsign";
 import { CycleMapTileBadge, type CycleMapTileState } from "@/components/tugways/cycle-surface/cycle-map";
 import { TugSeal } from "@/components/tugways/tug-seal";
@@ -155,8 +164,148 @@ function IdentityLine({ dot, twice, arc = true }: { dot: boolean; twice: boolean
   );
 }
 
-/** The session atom in a sentence, as the chip tier draws it. */
-function SessionAtom({ twice }: { twice: boolean }): React.ReactElement {
+/** The lane's band, in px: the border every lane-marked enclosure wears. */
+const BAND = 1.5;
+
+/** Px of air between the ring at the end of its travel and the border. */
+const CLEARANCE = 2;
+
+/** The throw a small dot had before any border capped it, as a multiple of its box. */
+const ORIGINAL_SPLASH = 1.75;
+
+/** The pulse the Proposed marks draw, as the sliders set it. */
+interface Pulse {
+  /** How far the ring travels, as a multiple of the dot's box. */
+  splash: number;
+  /** The same, for the smaller dot of an atom in a sentence. */
+  inlineSplash: number;
+  /** The dot's size at the top of its breath, as a multiple of its resting size. */
+  swell: number;
+  /** The ring's stroke, as a multiple of the resting ring's. */
+  weight: number;
+}
+
+const DEFAULT_PULSE: Pulse = { splash: ORIGINAL_SPLASH, inlineSplash: 2.25, swell: 1.5, weight: 1.6 };
+
+const PulseContext = React.createContext<Pulse>(DEFAULT_PULSE);
+
+/** Where the dot's edge is when the ring leaves it, for a dot that swells to `swell`. */
+function ringBirth(size: number, swell: number): number {
+  const g = sizeGeometry(size);
+  const atIgnition = (g.birth / g.ratio - g.scaleMin) / (g.scaleMax - g.scaleMin);
+  return g.ratio * (g.scaleMin + (swell - g.scaleMin) * atIgnition);
+}
+
+/** Where a ring `ring` px across ends, against a border `height` px tall. */
+function ringEnds(height: number, ring: number): string {
+  const px = (n: number): string => `${Math.round(n * 10) / 10}px`;
+  const opening = height - 2 * BAND;
+  if (ring <= opening) return `${px((opening - ring) / 2)} inside the border`;
+  if (ring <= height) return "on the border";
+  return `${px((ring - height) / 2)} outside the border`;
+}
+
+/** The capsule's dot box, unchanged from the product. */
+const CAPSULE_DOT = 16;
+
+/** The atom's dot box where it stands alone: the product's 12px. */
+const ALONE_DOT = 12;
+
+/**
+ * Px from the dot's box to the emblem. It follows the border's height and not
+ * the splash, so the layout holds still while the splash slider moves.
+ */
+function markGap(height: number, box: number): number {
+  return Math.max(0, height - 2 * (BAND + CLEARANCE) - box) / 2 + 2;
+}
+
+/** The dot, pulsing as the sliders say, with no cap from the border round it. */
+function RoomyDot({ size, inline = false, phase }: { size: number; inline?: boolean; phase?: string }): React.ReactElement {
+  const pulse = React.useContext(PulseContext);
+  return (
+    <span
+      className="mk-se-roomy-dot"
+      style={
+        {
+          "--tugx-progress-pulsing-dot-emit-reach": `${inline ? pulse.inlineSplash : pulse.splash}`,
+          "--tugx-progress-pulsing-dot-dot-scale-max": `${pulse.swell}`,
+          "--tugx-progress-pulsing-dot-emit-birth": `${ringBirth(size, pulse.swell)}`,
+          "--tugx-progress-pulsing-dot-pulse-weight": `${pulse.weight}`,
+        } as React.CSSProperties
+      }
+    >
+      <Dot size={size} phase={phase} />
+    </span>
+  );
+}
+
+/** The proposed capsule: taller, round the same 16px dot box. */
+function RoomyCapsule({ height, phase, callsign = MARK }: { height: number; phase?: string; callsign?: Callsign }): React.ReactElement {
+  return (
+    <TugCallsign
+      form="capsule"
+      size={26}
+      className="mk-se-roomy"
+      callsign={callsign}
+      dot={<RoomyDot size={CAPSULE_DOT} phase={phase} />}
+      style={{ "--mk-se-h": `${height}px`, "--mk-se-gap": `${markGap(height, CAPSULE_DOT)}px` } as React.CSSProperties}
+    />
+  );
+}
+
+/** The proposed atom: one border, in the lane's hue, round the dot, the mark and the name. */
+function WholeAtom({
+  height,
+  dot,
+  inline = false,
+  arc = false,
+  phase,
+  callsign = MARK,
+}: {
+  height: number;
+  dot: number;
+  /** Whether it stands in a sentence, whose small dot has a splash of its own. */
+  inline?: boolean;
+  arc?: boolean;
+  phase?: string;
+  callsign?: Callsign;
+}): React.ReactElement {
+  const hue = callsign.lane?.hue;
+  return (
+    <span
+      className="tug-session-identity mk-se-atom"
+      data-slot="tug-session-identity"
+      data-tier="chip"
+      data-lane={hue === undefined ? undefined : ""}
+      style={
+        {
+          "--tugx-atom-height": `${height}px`,
+          "--mk-se-dot": `${dot}px`,
+          "--mk-se-gap": `${markGap(height, dot)}px`,
+          ...(hue === undefined ? {} : { "--mk-se-hue": `var(--tug7-element-chart-fill-normal-series${hue}-rest)` }),
+        } as React.CSSProperties
+      }
+    >
+      <TugCallsign
+        form="atom"
+        className="session-identity-callsign"
+        callsign={callsign}
+        dot={
+          <span className="session-identity-dot">
+            <RoomyDot size={dot} inline={inline} phase={phase} />
+          </span>
+        }
+      />
+      <span className="session-identity-run">
+        <SessionName />
+        {arc ? <ArcName twice={false} /> : null}
+      </span>
+    </span>
+  );
+}
+
+/** The session atom as the chip tier draws it today. */
+function SessionAtom({ arc = true }: { arc?: boolean }): React.ReactElement {
   return (
     <span className="tug-session-identity" data-slot="tug-session-identity" data-tier="chip" style={atomPillMarkVars()}>
       <TugCallsign
@@ -171,7 +320,7 @@ function SessionAtom({ twice }: { twice: boolean }): React.ReactElement {
       />
       <span className="session-identity-run">
         <SessionName />
-        <ArcName twice={twice} />
+        {arc ? <ArcName twice={false} /> : null}
       </span>
     </span>
   );
@@ -186,18 +335,18 @@ function Capsule({ size }: { size: 22 | 26 }): React.ReactElement {
 // The surfaces
 // ---------------------------------------------------------------------------
 
-/** The Session card's masthead row. */
-function Masthead({ twice }: { twice: boolean }): React.ReactElement {
+/** The Session card's masthead row, led by `lead`. */
+function Masthead({ lead }: { lead: React.ReactNode }): React.ReactElement {
   return (
     <div className="mk-se-frame" data-width="wide">
       <TugSessionRow
         presentation="masthead"
-        indicator={<Capsule size={26} />}
+        indicator={lead}
         indicatorFit="content"
         subAlign="title"
         name={
           <span className="mk-se-run">
-            <IdentityLine dot={false} twice={twice} />
+            <IdentityLine dot={false} twice={false} />
             <Track />
           </span>
         }
@@ -208,19 +357,24 @@ function Masthead({ twice }: { twice: boolean }): React.ReactElement {
   );
 }
 
-/** A Workspaces card row. */
-function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
+/** A Workspaces card row, led by `lead`; `lineHeight` is the title line's, when the lead needs more than it has. */
+function WorkspacesRow({ lead, lineHeight }: { lead: React.ReactNode; lineHeight?: number }): React.ReactElement {
   return (
-    <div className="mk-se-frame" data-width="rail">
+    <div
+      className="mk-se-frame"
+      data-width="rail"
+      data-roomy={lineHeight === undefined ? undefined : ""}
+      style={lineHeight === undefined ? undefined : ({ "--mk-se-h": `${lineHeight}px` } as React.CSSProperties)}
+    >
       <TugSessionRow
-        indicator={<Capsule size={22} />}
+        indicator={lead}
         indicatorFit="content"
         subAlign="edge"
         activityLine={false}
         name={<IdentityLine dot={false} twice={false} arc={false} />}
         standing={
           <span className="mk-se-run mk-se-standing">
-            <ArcName twice={twice} />
+            <ArcName twice={false} />
             <Track />
           </span>
         }
@@ -230,12 +384,31 @@ function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
   );
 }
 
-/** The session atom where prose cites it. */
-function AtomSentence({ twice }: { twice: boolean }): React.ReactElement {
+/** The session atom where prose cites it, among enough text to show the leading holds. */
+function AtomSentence({ atom }: { atom: React.ReactNode }): React.ReactElement {
   return (
     <p className="mk-se-sentence">
-      Ask <SessionAtom twice={twice} /> to rebase once the index lands.
+      The index is still building, so nothing can land on it yet. Ask {atom} to rebase once it does, then run the tests
+      again before the join.
     </p>
+  );
+}
+
+/** An opened arc's facts, where the atom stands alone on a line of its own. */
+function Facts({ atom }: { atom: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="mk-se-frame" data-width="wide">
+      <dl className="mk-se-facts">
+        <dt>Steps</dt>
+        <dd>1 2 3 4 more after this</dd>
+        <dt>Worktree</dt>
+        <dd>
+          <code>.tug/worktrees/video-preview</code>
+        </dd>
+        <dt>Session</dt>
+        <dd>{atom}</dd>
+      </dl>
+    </div>
   );
 }
 
@@ -388,21 +561,22 @@ function Pair({
 
 /** Where each piece is drawn, surface by surface, once the rule holds. */
 const WHERE: readonly { surface: string; lead: string; after: string; change: string }[] = [
-  { surface: "Session masthead", lead: "capsule: dot + mark", after: "tug:orange-agate ^video-preview, track", change: "drop the second mark" },
-  { surface: "Workspaces row", lead: "capsule: dot + mark", after: "tug:orange-agate / ^video-preview, track", change: "drop the second mark" },
-  { surface: "Session atom (prose)", lead: "dot + mark in the pill", after: "tug:orange-agate ^video-preview", change: "drop the second mark" },
+  { surface: "Session masthead", lead: "capsule: dot + mark", after: "tug:orange-agate ^video-preview, track", change: "the capsule grows, so the pulse has room" },
+  { surface: "Workspaces row", lead: "capsule: dot + mark", after: "tug:orange-agate / ^video-preview, track", change: "the capsule grows, and the title line with it" },
+  { surface: "Session atom (standing alone)", lead: "dot + mark", after: "tug:orange-agate, inside the same border", change: "one border round it all, and taller" },
+  { surface: "Session atom (prose)", lead: "dot + mark", after: "tug:orange-agate ^video-preview, inside the same border", change: "one border round it all; still 22px, with a smaller dot" },
   { surface: "Cycle atom (prose)", lead: "emblem", after: "Video previews 0/1", change: "none" },
   { surface: "Cycles & Arcs: cycle header", lead: "emblem in its disc", after: "TUG · 0/1 over the name", change: "none (shipped)" },
   { surface: "Cycles & Arcs: arc line", lead: "number tile", after: "short title, how it stands", change: "none" },
-  { surface: "Cycle:Arc shade: header", lead: "emblem in its disc", after: "TUG · 0/1 over the name : arc title", change: "the card's header, in place of the atom" },
-  { surface: "Cycle:Arc shade: arc line", lead: "lane number in the header's disc", after: "tug:orange-agate ^video-preview, track", change: "one dot; the lane in a disc the same as the emblem's" },
-  { surface: "Cycle map tiles", lead: "number tile with its badge", after: "nothing", change: "none: the badge stays on the map" },
+  { surface: "Cycle:Arc shade: header", lead: "emblem in its disc", after: "TUG · 0/1 over the name : arc title", change: "none (shipped)" },
+  { surface: "Cycle:Arc shade: arc line", lead: "lane number in the header's disc", after: "tug:orange-agate ^video-preview, track", change: "none (shipped)" },
+  { surface: "Cycle map tiles", lead: "number tile with its badge", after: "nothing", change: "none: the circled numbers are right as they are" },
 ];
 
 function RuleSection(): React.ReactElement {
   return (
     <section className="mk-section">
-      <h2 className="mk-section-title">The rule: one dot and one mark for each session, on every surface</h2>
+      <h2 className="mk-section-title">2 · The rule: one dot, one mark and one border for each session</h2>
       <p className="mk-se-prose">
         The <b>mark</b> is the emblem and the lane number together. Where a surface names a session, the mark leads it, with
         the dot, and <code>^video-preview</code> follows bare. Inside a cycle&rsquo;s own surface the header&rsquo;s disc says
@@ -432,35 +606,128 @@ function RuleSection(): React.ReactElement {
   );
 }
 
-function SessionSurfacesSection(): React.ReactElement {
+/** The lanes and phases the proposed marks are shown in. */
+const STATES: readonly { label: string; phase: string; callsign: Callsign }[] = [
+  { label: "Working", phase: "streaming", callsign: MARK },
+  { label: "Asking", phase: "awaiting_approval", callsign: laneCallsign(4, "anchor") },
+  { label: "Ready to join", phase: "ready", callsign: laneCallsign(12, "map") },
+  { label: "Idle", phase: "idle", callsign: laneCallsign(2, "anchor") },
+  { label: "No arc", phase: "streaming", callsign: { ...MARK, lane: null } },
+];
+
+function EnclosureSection(): React.ReactElement {
+  const [splash, setSplash] = React.useState(DEFAULT_PULSE.splash);
+  const [inlineSplash, setInlineSplash] = React.useState(DEFAULT_PULSE.inlineSplash);
+  const [swell, setSwell] = React.useState(DEFAULT_PULSE.swell);
+  const [weight, setWeight] = React.useState(DEFAULT_PULSE.weight);
+  const pulse = React.useMemo<Pulse>(() => ({ splash, inlineSplash, swell, weight }), [splash, inlineSplash, swell, weight]);
+  const splashId = React.useId();
+  const inlineSplashId = React.useId();
+  const swellId = React.useId();
+  const weightId = React.useId();
+  const [masthead, setMasthead] = React.useState(32);
+  const [row, setRow] = React.useState(28);
+  const [alone, setAlone] = React.useState(26);
+  const [inlineDot, setInlineDot] = React.useState(4);
+  const mastheadId = React.useId();
+  const rowId = React.useId();
+  const aloneId = React.useId();
+  const inlineDotId = React.useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    setValueNumber: {
+      [splashId]: setSplash,
+      [inlineSplashId]: setInlineSplash,
+      [swellId]: setSwell,
+      [weightId]: setWeight,
+      [mastheadId]: setMasthead,
+      [rowId]: setRow,
+      [aloneId]: setAlone,
+      [inlineDotId]: setInlineDot,
+    },
+  });
+  const inlineHeight = atomRegisterMetrics().height;
+  // A small dot is half its box.
+  const inlineBox = inlineDot * 2;
+  const says = (height: number, ring: number): string =>
+    `${Math.round(ring * 10) / 10}px across, ending ${ringEnds(height, ring)}`;
   return (
+    <PulseContext.Provider value={pulse}>
     <section className="mk-section">
-      <h2 className="mk-section-title">1 · Masthead, Workspaces row, session atom: the mark once</h2>
+      <h2 className="mk-section-title">1 · A pulse that pulses, and one border round the whole atom</h2>
+      <p className="mk-se-prose">
+        The sliders set every Proposed drawing below. <b>Splash</b> is how far the ring travels, as a multiple of the
+        dot&rsquo;s box: {ORIGINAL_SPLASH}× is the pulse as it was before the border capped it, and today the masthead has
+        1.19×. Nothing caps it here, so a large splash passes over the border.
+      </p>
+      <div className="mk-se-splash">
+        <span className="mk-se-label">Before the cap</span>
+        <span className="mk-se-label">Today, masthead</span>
+        <span className="mk-se-label">Today, Workspaces</span>
+        <span className="mk-se-label">Proposed, masthead</span>
+        <span className="mk-se-label">Proposed, Workspaces</span>
+        <Dot size={CAPSULE_DOT} />
+        <Capsule size={26} />
+        <Capsule size={22} />
+        <RoomyCapsule height={masthead} />
+        <RoomyCapsule height={row} />
+      </div>
+      <ResponderScope>
+        <div className="mk-se-room-sliders" ref={responderRef as (el: HTMLDivElement | null) => void}>
+          <TugSlider value={splash} senderId={splashId} min={1} max={3} step={0.05} label="Splash" layout="stacked" size="sm" formatter={SLIDER_TIMES} />
+          <TugSlider value={inlineSplash} senderId={inlineSplashId} min={1} max={4} step={0.05} label="Splash in a sentence" layout="stacked" size="sm" formatter={SLIDER_TIMES} />
+          <TugSlider value={swell} senderId={swellId} min={1} max={2} step={0.05} label="Dot swell" layout="stacked" size="sm" formatter={SLIDER_TIMES} />
+          <TugSlider value={weight} senderId={weightId} min={1} max={5} step={0.1} label="Ring weight" layout="stacked" size="sm" formatter={SLIDER_TIMES} />
+          <TugSlider value={masthead} senderId={mastheadId} min={26} max={36} step={1} label="Masthead capsule height" layout="stacked" size="sm" formatter={SLIDER_PX} />
+          <TugSlider value={row} senderId={rowId} min={22} max={34} step={1} label="Workspaces capsule height" layout="stacked" size="sm" formatter={SLIDER_PX} />
+          <TugSlider value={alone} senderId={aloneId} min={22} max={32} step={1} label="Atom height, standing alone" layout="stacked" size="sm" formatter={SLIDER_PX} />
+          <TugSlider value={inlineDot} senderId={inlineDotId} min={3} max={6} step={1} label="Dot in a sentence" layout="stacked" size="sm" formatter={SLIDER_PX} />
+        </div>
+      </ResponderScope>
       <Pair
-        today={<Masthead twice />}
-        proposed={<Masthead twice={false} />}
-        change="Session masthead: the capsule says lane 1; ^video-preview follows bare."
+        today={<Masthead lead={<Capsule size={26} />} />}
+        proposed={<Masthead lead={<RoomyCapsule height={masthead} />} />}
+        change={`Session masthead: 26px to ${masthead}px. Ring: 19px today, now ${says(masthead, splash * CAPSULE_DOT)}.`}
       />
       <Pair
-        today={<WorkspacesRow twice />}
-        proposed={<WorkspacesRow twice={false} />}
-        change="Workspaces row: the standing line names the arc and its track, without repeating the mark."
+        today={<WorkspacesRow lead={<Capsule size={22} />} />}
+        proposed={<WorkspacesRow lead={<RoomyCapsule height={row} />} lineHeight={row} />}
+        change={`Workspaces row: 22px to ${row}px. Ring: 15px today, now ${says(row, splash * CAPSULE_DOT)}. The title line grows with the capsule.`}
       />
       <Pair
-        today={<AtomSentence twice />}
-        proposed={<AtomSentence twice={false} />}
-        change="Session atom: one mark in the pill."
+        today={<Facts atom={<SessionAtom arc={false} />} />}
+        proposed={<Facts atom={<WholeAtom height={alone} dot={ALONE_DOT} />} />}
+        change={`Atom standing alone: one border in the lane's color round the dot, the mark and the name. 22px to ${alone}px. Ring: 15px today, now ${says(alone, splash * ALONE_DOT)}.`}
       />
+      <Pair
+        today={<AtomSentence atom={<SessionAtom />} />}
+        proposed={<AtomSentence atom={<WholeAtom height={inlineHeight} dot={inlineBox} inline arc />} />}
+        change={`Atom in a sentence: the same one border, still ${inlineHeight}px tall. The dot goes from 6px to ${inlineDot}px. Ring: 15px today, now ${says(inlineHeight, inlineSplash * inlineBox)}.`}
+      />
+      <div className="mk-se-states">
+        <span className="mk-se-label">Proposed, by state</span>
+        <span className="mk-se-label">Capsule</span>
+        <span className="mk-se-label">Atom alone</span>
+        <span className="mk-se-label">Atom in a sentence</span>
+        {STATES.map((s) => (
+          <React.Fragment key={s.label}>
+            <span className="mk-se-label">{s.label}</span>
+            <RoomyCapsule height={masthead} phase={s.phase} callsign={s.callsign} />
+            <WholeAtom height={alone} dot={ALONE_DOT} phase={s.phase} callsign={s.callsign} />
+            <WholeAtom height={inlineHeight} dot={inlineBox} inline phase={s.phase} callsign={s.callsign} />
+          </React.Fragment>
+        ))}
+      </div>
     </section>
+    </PulseContext.Provider>
   );
 }
 
 function ShadeSection(): React.ReactElement {
   return (
     <section className="mk-section">
-      <h2 className="mk-section-title">2 · The Cycle:Arc shade: one dot, one mark, the card&rsquo;s header</h2>
+      <h2 className="mk-section-title">3 · The Cycle:Arc shade (A, shipped)</h2>
       <div className="mk-se-cell">
-        <span className="mk-se-label">Today: two dots side by side, the lane said three times, the atom pill</span>
+        <span className="mk-se-label">Before: two dots side by side, the lane said three times, the atom pill</span>
         <Shade lead="today" />
       </div>
       <div className="mk-se-choices">
@@ -487,7 +754,7 @@ function ShadeSection(): React.ReactElement {
 }
 
 // ---------------------------------------------------------------------------
-// 0 · The circles: type and badge
+// 4 · The circles: type and badge
 // ---------------------------------------------------------------------------
 
 /** The marks a map holds, in the order a strip shows them. */
@@ -558,6 +825,7 @@ const DISC_BADGES: readonly { badge: "corner" | "rim"; label: string }[] = [
 ];
 
 const SLIDER_PX = createNumberFormatter({ decimals: 1, grouping: false, suffix: "px" });
+const SLIDER_TIMES = createNumberFormatter({ decimals: 2, grouping: false, suffix: "×" });
 
 function DiscSection(): React.ReactElement {
   // Plex Condensed Bold, badge off the corner, tuned live: the number's
@@ -573,7 +841,7 @@ function DiscSection(): React.ReactElement {
   });
   return (
     <section className="mk-section">
-      <h2 className="mk-section-title">0 · The 28px circles: the number&rsquo;s face and size, and where the badge sits</h2>
+      <h2 className="mk-section-title">4 · The 28px circles: settled, and unchanged</h2>
       <ResponderScope>
         <div className="mk-se-disc-live" ref={responderRef as (el: HTMLDivElement | null) => void}>
           <span className="mk-se-label">
@@ -645,10 +913,10 @@ function SettledSection(): React.ReactElement {
 function MockupSessionEmblems(): React.ReactElement {
   return (
     <div className="mk-content">
-      <DiscSection />
+      <EnclosureSection />
       <RuleSection />
-      <SessionSurfacesSection />
       <ShadeSection />
+      <DiscSection />
       <SettledSection />
     </div>
   );
@@ -657,7 +925,7 @@ function MockupSessionEmblems(): React.ReactElement {
 export const mockup: MockupDef = {
   name: "session-emblems",
   title: "Session Emblems",
-  blurb: "Where a session's dot and mark go, and where they are said twice.",
+  blurb: "Room for a session's pulse, and one border round its whole atom.",
   icon: "Anchor",
   size: {
     min: { width: 420, height: 350 },

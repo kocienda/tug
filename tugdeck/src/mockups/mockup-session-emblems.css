@@ -99,7 +99,7 @@
 }
 
 .mk-se-frame[data-width="wide"] {
-  inline-size: 420px;
+  inline-size: 500px;
 }
 
 .mk-se-frame[data-width="shade"] {
@@ -266,13 +266,103 @@
   padding-inline-start: 38px;
 }
 
+/* ---- 1 · Room for the pulse, one border round the atom --------------------- */
+
+.mk-se-room-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 18px;
+  max-inline-size: 860px;
+}
+
+/* The pulses side by side, with air round each for a ring that leaves its border. */
+.mk-se-splash {
+  display: grid;
+  grid-template-columns: repeat(5, max-content);
+  gap: 14px 28px;
+  align-items: center;
+  justify-items: center;
+  padding-block-end: 10px;
+}
+
+.mk-se-roomy-dot {
+  display: inline-flex;
+}
+
+/* The capsule at a height of its own. The product's padding follows the
+   height, so the dot stays centred in the left cap; the gap clears the ring. */
+.tug-callsign.mk-se-roomy[data-form="capsule"][data-size="26"] {
+  --tug-callsign-h: var(--mk-se-h);
+  gap: var(--mk-se-gap);
+}
+
+/* A Workspaces row's lines run under the capsule, so the title line takes the
+   capsule's height rather than letting it hang over the line below. */
+.mk-se-frame[data-roomy] .tug-session-row-dot {
+  block-size: var(--mk-se-h);
+}
+
+/* The atom's one border: the lane's band round everything, the dot centred in
+   the left cap. With no lane it keeps the plain pill's edge. */
+.tug-session-identity.mk-se-atom[data-tier="chip"] {
+  --mk-se-edge: 1px;
+  padding-inline-start: calc((var(--tugx-atom-height) - var(--mk-se-dot)) / 2 - var(--mk-se-edge));
+  padding-inline-end: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-session-identity.mk-se-atom[data-tier="chip"][data-lane] {
+  --mk-se-edge: 1.5px;
+  border: var(--mk-se-edge) solid var(--mk-se-hue);
+}
+
+/* Inside it the callsign draws no stadium of its own. */
+.mk-se-atom[data-tier="chip"] > .tug-callsign.session-identity-callsign[data-form="atom"] {
+  gap: var(--mk-se-gap);
+  block-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mk-se-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-se-facts dt {
+  font-size: 11px;
+  font-weight: var(--tug-font-weight-semibold);
+  text-transform: uppercase;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-se-facts dd {
+  margin: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-se-states {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: 10px 24px;
+  align-items: center;
+  justify-items: start;
+}
+
 /* ---- Settled --------------------------------------------------------------- */
 
 .mk-se-settled > summary {
   cursor: default;
 }
 
-/* ---- 0 · The circles ------------------------------------------------------ */
+/* ---- 4 · The circles ------------------------------------------------------ */
 
 .mk-se-disc-grid {
   display: grid;
