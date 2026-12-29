@@ -471,8 +471,7 @@ button:hover .cycle-map-work[data-pressable][data-selected] {
 }
 
 button:active .cycle-map-work[data-pressable],
-button:active .cycle-map-work[data-pressable][data-selected],
-.tug-callsign-held .cycle-map-work[data-copy] {
+button:active .cycle-map-work[data-pressable][data-selected] {
   --tugx-cycle-map-work-wash: 36%;
 }
 
@@ -575,8 +574,8 @@ button:active .cycle-map-work[data-pressable][data-selected],
    pressed. A tile's callsign and a seal draw the two washes themselves
    (`pressable` on `TugCallsign` and on `TugSeal`). A tile's hover also raises
    its copy, which covers the tile's callsign, so the copy's callsign is drawn
-   hovered (`wash`) and wears the press while its tile is held, by the
-   `tug-callsign-held` class on the copy. A port draws its own, below. */
+   hovered (`wash`). A press puts the copy away, so the tile draws its own. A
+   port draws its own, below. */
 
 /* A port: the same two washes, in its own muted ink, on the well's ground. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */

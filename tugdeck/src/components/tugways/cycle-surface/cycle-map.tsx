@@ -111,9 +111,10 @@
  * Hovering a tile shows its copy: the same compact callsign, drawn over the
  * tile on the canvas's overlay so nothing clips it, and labelled after its
  * number with the session and the arc (`session^arc`), the arc alone, or the
- * entry's title. The copy takes no pointer; while it shows, the tile's own
- * hit area runs the copy's width, so the hover, the press, the wires and the
- * tooltip stay the tile's.
+ * entry's title. The copy takes no pointer, so the hover, the press and the
+ * wires stay the tile's. The copy names the tile, so the tile has no tooltip;
+ * a titled mark, which raises no copy, has one. A press puts the copy away
+ * until the pointer leaves the tile.
  *
  * Laws: [L02] the engine's arrival reaches the map through the gesture
  *       scope's `useSyncExternalStore`, and a session's phase through
@@ -625,21 +626,24 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const tileCopy = useTileCopy();
 
   const reveal = (tile: HTMLElement | null): void => {
-    const was = tileCopy.covered();
-    if (was === tile && tile !== null) return;
-    tileCopy.hide();
-    if (tile === null) return;
-    const copy = copiesRef.current?.querySelector<HTMLElement>(`.cycle-map-copy[data-key="${tile.dataset.key}"]`) ?? null;
-    if (copy !== null) tileCopy.show(tile, copy);
+    if (tile === null) tileCopy.leave();
+    else if (tileCopy.covered() !== tile) cover(tile);
   };
 
-  // A render may move the covered tile, or redraw it: the copy follows it.
+  const cover = (tile: HTMLElement): void => {
+    const copy = copiesRef.current?.querySelector<HTMLElement>(`.cycle-map-copy[data-key="${tile.dataset.key}"]`) ?? null;
+    if (copy !== null) tileCopy.show(tile, copy);
+    else tileCopy.leave();
+  };
+
+  // A render may move the covered tile, or redraw it: the copy follows it, and
+  // is never taken down on the way, which would flash.
   const recover = (): void => {
     const was = tileCopy.covered();
     if (was === null) return;
-    const key = was.dataset.key;
-    reveal(null);
-    reveal(rootRef.current?.querySelector<HTMLElement>(`.cycle-map-tile[data-key="${key}"]`) ?? null);
+    const tile = rootRef.current?.querySelector<HTMLElement>(`.cycle-map-tile[data-key="${was.dataset.key}"]`) ?? null;
+    if (tile === null) tileCopy.leave();
+    else cover(tile);
   };
   useLayoutEffect(recover);
 
@@ -659,6 +663,15 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
         if (!titled) reveal((e.target as Element).closest<HTMLElement>(".cycle-map-tile[data-key]"));
       }}
       onPointerLeave={() => reveal(null)}
+      onPointerDownCapture={(e) => {
+        const tile = (e.target as Element).closest<HTMLElement>(".cycle-map-tile[data-key]");
+        if (tile !== null) tileCopy.dismiss(tile);
+      }}
+      onClickCapture={(e) => {
+        // A key's press has no pointer going down before it.
+        const was = tileCopy.covered();
+        if (was !== null && was.contains(e.target as Element)) tileCopy.dismiss(was);
+      }}
       onClick={(e) => {
         // The ground only: a press on a tile or a seal has its own meaning.
         if (!(e.target as Element).closest("button")) onClear();
@@ -1187,8 +1200,9 @@ const placeOf = (box: CycleMapBox): React.CSSProperties => ({
  * One entry's tile on the map, in the graph or on a shelf: the entry's
  * compact callsign with its badge, a bar for each want it came from, the
  * exit mark when a later band waits on it, and, when the host
- * seats the map, its stop in the walk. The press, the tooltip and the
- * accessible name are the tile's; the callsign inside it only draws.
+ * seats the map, its stop in the walk. The press and the accessible name are
+ * the tile's; the callsign inside it only draws. A titled tile has a tooltip,
+ * since its words may be cut; any other is named by its hover's copy.
  */
 function MapTile({
   tile,
@@ -1234,45 +1248,44 @@ function MapTile({
         ))}
       </span>
     ) : null;
-  return (
-    <TugTooltip content={label}>
-      <TugPressable
-        className={cn("cycle-map-tile", face.titled && "cycle-map-tile-titled")}
-        data-key={key}
-        data-kind={tile.kind}
-        data-state={tile.state}
-        data-chosen={isChosen || undefined}
-        data-mark={tile.n}
-        aria-expanded={expanded}
-        data-tug-focusable={stop?.id}
-        stealsFocusOnClick
-        aria-label={`${tile.n}, ${label}`}
-        {...follow}
-        style={place}
-        onClick={(e) => onPress(key, e.shiftKey, e.currentTarget, openerOf(e))}
-        {...(onPoint !== undefined
-          ? { onPointerEnter: () => onPoint(tile.n), onPointerLeave: () => onPoint(null) }
-          : {})}
-      >
-        {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
-        {face.titled ? (
-          <>
-            <span className="cycle-map-mark-disc">
-              {callsign}
-              {wants}
-            </span>
-            <TileWords tile={tile} />
-          </>
-        ) : (
-          <>
+  const mark = (
+    <TugPressable
+      className={cn("cycle-map-tile", face.titled && "cycle-map-tile-titled")}
+      data-key={key}
+      data-kind={tile.kind}
+      data-state={tile.state}
+      data-chosen={isChosen || undefined}
+      data-mark={tile.n}
+      aria-expanded={expanded}
+      data-tug-focusable={stop?.id}
+      stealsFocusOnClick
+      aria-label={`${tile.n}, ${label}`}
+      {...follow}
+      style={place}
+      onClick={(e) => onPress(key, e.shiftKey, e.currentTarget, openerOf(e))}
+      {...(onPoint !== undefined
+        ? { onPointerEnter: () => onPoint(tile.n), onPointerLeave: () => onPoint(null) }
+        : {})}
+    >
+      {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
+      {face.titled ? (
+        <>
+          <span className="cycle-map-mark-disc">
             {callsign}
             {wants}
-          </>
-        )}
-        {exit}
-      </TugPressable>
-    </TugTooltip>
+          </span>
+          <TileWords tile={tile} />
+        </>
+      ) : (
+        <>
+          {callsign}
+          {wants}
+        </>
+      )}
+      {exit}
+    </TugPressable>
   );
+  return face.titled ? <TugTooltip content={label}>{mark}</TugTooltip> : mark;
 }
 
 /**
@@ -1522,10 +1535,12 @@ const TILE_NUMBER = ".tug-callsign-number, .cycle-map-work-number";
 
 /** Shows one tile's hover copy at a time; see {@link useTileCopy}. */
 interface TileCopy {
-  /** Place `copy` over `tile`'s callsign and show it. */
+  /** Place `copy` over `tile`'s callsign and show it, unless a press put it away and the pointer has not left since. */
   show: (tile: HTMLElement, copy: HTMLElement) => void;
-  /** Hide the copy shown, if any. */
-  hide: () => void;
+  /** The pointer left: hide the copy shown, if any, and forget a press. */
+  leave: () => void;
+  /** `tile` was pressed: hide its copy until the pointer leaves it. */
+  dismiss: (tile: HTMLElement) => void;
   /** The tile whose copy is shown. */
   covered: () => HTMLElement | null;
 }
@@ -1543,6 +1558,11 @@ interface TileCopy {
  * at the same place (`overlay/overlay-float-drawer.ts`). Which tile is
  * covered is appearance, so it lives in a ref and reaches the copy as DOM
  * writes [L06].
+ *
+ * A press puts the copy away until the pointer leaves the tile. What a press
+ * opens scrolls the card and may resize it, and each of those takes a copy
+ * down; the browser then finds the still pointer on the tile again and would
+ * bring it back, so the copy would flash.
  */
 function useTileCopy(): TileCopy {
   const ref = useRef<{ tile: HTMLElement; copy: HTMLElement } | null>(null);
@@ -1551,46 +1571,41 @@ function useTileCopy(): TileCopy {
   const hideRef = useRef<() => void>(() => {});
   const api = useRef<TileCopy | null>(null);
   if (api.current === null) {
-    // The float a body card last sent, kept so a press can send it again
-    // wearing the pressed class.
-    let float: { html: string; className: string; style: string; x: number; y: number } | null = null;
-    // The copy covers its tile's callsign, so the tile's press is drawn on
-    // the copy: the callsign's own held class, a DOM write here and on the
-    // float's class in a body ([L06]).
-    const setPressed = (on: boolean): void => {
-      const was = ref.current;
-      if (was === null) return;
-      if (page.isBody) {
-        if (float !== null) {
-          cardFloat.set({ ...float, className: on ? "cycle-map-copy tug-callsign-held" : "cycle-map-copy" });
-        }
-      } else {
-        was.copy.classList.toggle("tug-callsign-held", on);
-      }
-    };
-    const down = (): void => setPressed(true);
-    const up = (): void => setPressed(false);
-    const hide = (): void => {
+    // The tile pressed, while the pointer has not left it.
+    let dismissed: HTMLElement | null = null;
+    // Uncover the covered tile. A body's float stays up, for `show` to replace
+    // in one step.
+    const uncover = (): void => {
       const was = ref.current;
       if (was === null) return;
       ref.current = null;
       was.tile.removeAttribute("data-covered");
       was.copy.removeAttribute("data-shown");
-      was.copy.classList.remove("tug-callsign-held");
-      was.tile.removeEventListener("pointerdown", down);
-      document.removeEventListener("pointerup", up, true);
-      document.removeEventListener("pointercancel", up, true);
       document.removeEventListener("scroll", hideRef.current, true);
-      if (page.isBody) {
-        float = null;
-        cardFloat.set(null);
-      }
+    };
+    const hide = (): void => {
+      if (ref.current === null) return;
+      uncover();
+      if (page.isBody) cardFloat.set(null);
     };
     hideRef.current = hide;
-    const show = (tile: HTMLElement, copy: HTMLElement): void => {
+    const leave = (): void => {
+      dismissed = null;
       hide();
+    };
+    const dismiss = (tile: HTMLElement): void => {
+      hide();
+      dismissed = tile;
+    };
+    const show = (tile: HTMLElement, copy: HTMLElement): void => {
+      if (tile === dismissed) return;
+      dismissed = null;
       const ship = tile.querySelector<HTMLElement>(".cycle-map-tile-callsign");
-      if (ship === null) return;
+      if (ship === null) {
+        hide();
+        return;
+      }
+      uncover();
       const r = layoutRectOf(ship);
       copy.style.left = `${r.left}px`;
       copy.style.top = `${r.top}px`;
@@ -1608,14 +1623,13 @@ function useTileCopy(): TileCopy {
         // sizing, at the callsign's corner in this page's viewport points.
         const at = ship.getBoundingClientRect();
         const scale = r.width > 0 ? at.width / r.width : 1;
-        float = {
+        cardFloat.set({
           html: copy.innerHTML,
           className: "cycle-map-copy",
           style: `min-width: ${r.width - shift}px;`,
           x: at.left + shift * scale,
           y: at.top,
-        };
-        cardFloat.set(float);
+        });
       } else {
         copy.setAttribute("data-shown", "");
       }
@@ -1629,15 +1643,12 @@ function useTileCopy(): TileCopy {
         if (t !== undefined && t !== null) a.startTime = t;
       });
       ref.current = { tile, copy };
-      tile.addEventListener("pointerdown", down);
-      document.addEventListener("pointerup", up, true);
-      document.addEventListener("pointercancel", up, true);
       // Any scroll moves the tile from under its copy, so it ends the copy.
       document.addEventListener("scroll", hideRef.current, true);
     };
-    api.current = { show, hide, covered: () => ref.current?.tile ?? null };
+    api.current = { show, leave, dismiss, covered: () => ref.current?.tile ?? null };
   }
-  useLayoutEffect(() => () => api.current?.hide(), []);
+  useLayoutEffect(() => () => api.current?.leave(), []);
   return api.current;
 }
 
@@ -1813,7 +1824,10 @@ export function CycleMapTileFace({
               onPointerEnter: () => {
                 if (tileRef.current !== null && copyRef.current !== null) tileCopy.show(tileRef.current, copyRef.current);
               },
-              onPointerLeave: () => tileCopy.hide(),
+              onPointerLeave: () => tileCopy.leave(),
+              onPointerDown: () => {
+                if (tileRef.current !== null) tileCopy.dismiss(tileRef.current);
+              },
             }
           : {})}
       >

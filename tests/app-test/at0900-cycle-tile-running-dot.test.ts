@@ -348,6 +348,26 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears its session's dot as 
           .waitForCondition<boolean>(`(${readFloat}).count === 0`, { timeoutMs: 5000 })
           .catch(() => undefined);
         expect((await ui.evalJS<FloatReading>(readFloat)).count, "and the overlay takes its copy down").toBe(0);
+
+        // A press puts the copy away, and a pointer the browser finds on the
+        // tile again, as it does when a card scrolls or resizes under a still
+        // one, does not bring it back. Leaving the tile does.
+        expect((await card.evalJS<CopyReading | null>(hoverTile(1)))?.covered, "hovered again, it is covered").toBe(true);
+        await card.evalJS(`(() => {
+          document.querySelector(${JSON.stringify(tile(1))}).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+          return true;
+        })()`);
+        expect((await card.evalJS<CopyReading | null>(hoverTile(1)))?.covered, "pressed, it stays uncovered under the pointer").toBe(false);
+        await ui
+          .waitForCondition<boolean>(`(${readFloat}).count === 0`, { timeoutMs: 5000 })
+          .catch(() => undefined);
+        expect((await ui.evalJS<FloatReading>(readFloat)).count, "and the overlay draws no copy").toBe(0);
+        await card.evalJS(`(() => {
+          document.querySelector(${JSON.stringify(tile(1))}).closest('[data-slot="cycle-map"]')
+            .dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+          return true;
+        })()`);
+        expect((await card.evalJS<CopyReading | null>(hoverTile(1)))?.covered, "left and hovered again, it is covered").toBe(true);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

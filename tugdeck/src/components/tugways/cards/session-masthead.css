@@ -27,6 +27,12 @@
 
 /* ── What the tape costs, and what must clear it ───────────────────────── */
 .session-masthead-row {
+  /* A session's capsule is nearly as tall as the title band, so centred on the
+     title it crowds the pane's top edge. It hangs a little lower, beside the
+     lines under the title; the title stays level with the pane's controls. It
+     is the session's own: a cycle's disc in a card's masthead is shorter,
+     clears the edge, and stands on the title's line. */
+  --tugx-session-row-lead-drop: 3px;
   /* The tape stands off the masthead's trailing edge by exactly enough to sit
      CENTERED under the pane's three always-present controls, rather than flush
      with the cluster's outer box edge. Flush read as hanging right: each

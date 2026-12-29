@@ -350,9 +350,7 @@
    button, and a stronger one while the button is pressed. A selected one is
    already washed, so its two stand a step above its wash. `wash` draws the
    hover's wash with no pointer, for a copy shown because its original is
-   hovered, and a host holding that original down says so with the
-   `tug-callsign-held` class on an element round the copy. Appearance only
-   ([L06]). */
+   hovered. Appearance only ([L06]). */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 button:hover .tug-callsign[data-form="compact"][data-pressable],
 .tug-callsign[data-form="compact"][data-wash] {
@@ -360,8 +358,7 @@ button:hover .tug-callsign[data-form="compact"][data-pressable],
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-button:active .tug-callsign[data-form="compact"][data-pressable],
-.tug-callsign-held .tug-callsign[data-form="compact"][data-wash] {
+button:active .tug-callsign[data-form="compact"][data-pressable] {
   background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 36%, var(--tug-callsign-ground));
 }
 
@@ -372,8 +369,7 @@ button:hover .tug-callsign[data-form="compact"][data-pressable][data-selected],
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-button:active .tug-callsign[data-form="compact"][data-pressable][data-selected],
-.tug-callsign-held .tug-callsign[data-form="compact"][data-wash][data-selected] {
+button:active .tug-callsign[data-form="compact"][data-pressable][data-selected] {
   background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 44%, var(--tug-callsign-ground));
 }
 
