@@ -333,22 +333,25 @@ describe.skipIf(!SHOULD_RUN)("AT0986: the callsign carries the lane", () => {
 
         // The masthead's other lines hang beside the capsule, so its height is
         // no part of the row's: the row stands as tall with the capsule gone.
-        const row = await app.body("A").evalJS<{ withCapsule: number; without: number; inBar: boolean }>(
+        const row = await app.body("A").evalJS<{ withCapsule: number; without: number; inBar: boolean; drop: number }>(
           `(() => {
              const capsule = document.querySelector(${JSON.stringify(CAPSULE)});
              const row = capsule.closest(".tug-session-row");
              const bar = capsule.closest('[data-slot="tug-pane-title-bar"]').getBoundingClientRect();
              const c = capsule.getBoundingClientRect();
+             const t = row.querySelector(".tug-session-row-title").getBoundingClientRect();
+             const drop = c.top + c.height / 2 - (t.top + t.height / 2);
              const withCapsule = row.getBoundingClientRect().height;
              capsule.style.display = "none";
              const without = row.getBoundingClientRect().height;
              capsule.style.display = "";
-             return { withCapsule, without, inBar: c.top >= bar.top && c.bottom <= bar.bottom };
+             return { withCapsule, without, drop, inBar: c.top >= bar.top && c.bottom <= bar.bottom };
            })()`,
         );
         note("at0986 masthead row", JSON.stringify(row));
         expect(row.withCapsule, "the capsule does not grow the masthead's row").toBeCloseTo(row.without, 1);
         expect(row.inBar, "and stands whole inside the title bar").toBe(true);
+        expect(Math.abs(row.drop - 3), "3px below the title's middle, clear of the pane's top edge").toBeLessThan(0.6);
 
         // ── The session pill wears the same callsign ──────────────────────
         await openPanel(app);

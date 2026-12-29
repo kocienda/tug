@@ -132,6 +132,8 @@ const READ = `(function () {
       return dot.left > host.left && dot.right < host.right && band(c.querySelector(".tug-callsign-mark")) === "0px";
     }),
     stadiumBand: Array.from(new Set(hued.map(function (c) { return band(c); }))),
+    // With no lane the edge is as heavy, so the two read as one size in a list.
+    looseEdge: Array.from(new Set(loose.map(function (c) { return band(c); }))),
     looseBand: Array.from(new Set(loose.map(function (c) { return band(c.querySelector(".tug-callsign-mark")); }))),
     // One border round the atom, the pill's, in the lane's hue when it has one.
     atomBorders: atoms.map(function (a) {
@@ -251,6 +253,7 @@ describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
           emblems: [true, true, true, true, true, true, true, true, true, true, true, false],
           stadiumFlush: true,
           stadiumBand: ["1.5px"],
+          looseEdge: ["1.5px"],
           looseBand: ["0px"],
           // A loose session, then three on lanes, in each register.
           atomBorders: ["inline", "alone"].flatMap(() => [

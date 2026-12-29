@@ -153,6 +153,10 @@
   --tugx-session-row-end-reserve: calc(
     var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
   );
+  /* A session's capsule is nearly as tall as the title band, so centred on the
+     title it crowds the pane's top edge. It hangs a little lower, beside the
+     lines under the title; the title stays level with the pane's controls. */
+  --tugx-session-row-lead-drop: 3px;
   min-width: 0;
   /* The frame's column STRETCHES its children, and a list row is
      `align-items: center` — so a stretched row would center its three lines in

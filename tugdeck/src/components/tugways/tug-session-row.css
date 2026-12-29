@@ -30,6 +30,7 @@
  * @knob --tugx-session-row-end-reserve — under the masthead presentation, the width the name and description lines leave at their end for the host's furniture (a title bar's control cluster, plus its air)
  * @knob --tugx-session-row-trailing-inset — how far the trailing furniture (the slot, the tape) stands off the row's end; a host whose own furniture stands there seats the tape against it
  * @knob --tugx-session-row-stand-in-font-style — the face of a description standing in for one nobody has written (normal, unless the host's real descriptions read differently)
+ * @knob --tugx-session-row-lead-drop — how far a content-sized lead (a callsign capsule) stands below the title's middle; a host whose top edge the capsule would crowd lowers it, and the lines do not move
  */
 
 /* @tug-pairings {
@@ -308,6 +309,8 @@ body {
   inline-size: auto;
   margin-inline-start: 0;
   margin-inline-end: var(--tugx-session-row-name-gap);
+  position: relative;
+  inset-block-start: var(--tugx-session-row-lead-drop, 0px);
 }
 
 /* Where the lines below run under the lead (`subAlign="edge"`), the title line

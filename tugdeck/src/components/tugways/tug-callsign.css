@@ -92,7 +92,6 @@
 .tug-callsign {
   --tug-callsign-h: 22px;
   --tug-callsign-glyph: 14px;
-  --tug-callsign-edge: 1px;
   --tug-callsign-band: 1.5px;
   display: inline-flex;
   align-items: center;
@@ -108,9 +107,9 @@
   --tug-callsign-glyph: 16px;
   block-size: var(--tug-callsign-h);
   gap: 4.5px;
-  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-edge));
-  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-edge));
-  border: var(--tug-callsign-edge) solid color-mix(in oklab, currentcolor 30%, transparent);
+  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-band));
+  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
+  border: var(--tug-callsign-band) solid color-mix(in oklab, currentcolor 30%, transparent);
   border-radius: 999px;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
@@ -120,14 +119,12 @@
   gap: 6.5px;
 }
 
-/* With a lane, the capsule's edge is the lane's band, round the dot and the
-   mark; the band is thicker than the plain edge, so the padding gives it
-   back and the dot stays centred in its cap. */
+/* With a lane, the capsule's edge takes the lane's hue, round the dot and the
+   mark. Its weight is the same with a lane and without: a thinner plain edge
+   made a capsule with no arc read as a smaller one in the same list. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-callsign[data-form="capsule"][data-hue] {
-  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-band));
-  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
-  border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
+  border-color: var(--tug-callsign-hue);
 }
 
 .tug-callsign[data-form="atom"] {
