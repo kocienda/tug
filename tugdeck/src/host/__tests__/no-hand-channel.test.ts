@@ -151,6 +151,8 @@ describe("no hand-made host channel", () => {
       "KeepAwake.swift",
       // The GPU canary's own page, which posts back the pixel it read; not the deck's channel.
       "GpuCanary.swift",
+      // AppKit's web archive of a Rich Text share, a property list (`WebMainResource`) rewritten to give each picture its size.
+      "ShareRenderOutput.swift",
     ].map((name) => `tugapp/Sources/${name}`);
     expect(NOT_HOST_MESSAGES.every((rel) => HOST.some(({ path }) => relative(CHECKOUT, path) === rel))).toBe(true);
     expect(hits(HOST, /\[String:\s*Any\]/, NOT_HOST_MESSAGES)).toEqual([]);
