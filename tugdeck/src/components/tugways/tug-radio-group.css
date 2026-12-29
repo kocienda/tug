@@ -87,11 +87,12 @@
    Two-line item (label + optional description)
    ========================================================================= */
 
-/* When an item carries a description, top-align the dot with the label line
-   rather than centering it against the whole two-line stack. The flex parent of
-   the dot + label is TugButton's `.tug-button-icon-text` span (the button itself
-   only holds that one child), so the alignment override must land there. */
-[data-slot="tug-radio-item"][data-has-description] .tug-button-icon-text {
+/* The dot always aligns to the top of what it stands for: the label's first
+   line, never the centre of a label that wraps or a label and description
+   stacked. The flex parent of the dot + label is TugButton's
+   `.tug-button-icon-text` span (the button itself only holds that one child),
+   so the alignment override must land there. */
+.tug-radio-group [data-slot="tug-radio-item"] .tug-button-icon-text {
   align-items: flex-start;
 }
 

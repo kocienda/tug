@@ -38,6 +38,7 @@ import { mockup as cycleCompletionMockup } from "./mockup-cycle-completion";
 import { mockup as crossProjectOpenMockup } from "./mockup-cross-project-open";
 import { mockup as cycleSwitcherMockup } from "./mockup-cycle-switcher";
 import { mockup as configureTugMockup } from "./mockup-configure-tug";
+import { mockup as configureTugPathMockup } from "./mockup-configure-tug-path";
 import { mockup as progressReportsMockup } from "./mockup-progress-reports";
 import { mockup as workKindsMockup } from "./mockup-work-kinds";
 import { mockup as arcRecapMockup } from "./mockup-arc-recap";
@@ -106,6 +107,7 @@ export const MOCKUPS: readonly MockupDef[] = byTitle([
   crossProjectOpenMockup,
   cycleSwitcherMockup,
   configureTugMockup,
+  configureTugPathMockup,
   progressReportsMockup,
   workKindsMockup,
   arcRecapMockup,

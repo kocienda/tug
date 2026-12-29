@@ -2,22 +2,20 @@
    Configure Tug Mockup
 
    The panel here stands in for the app-modal one, which is fixed to the
-   window; it reads the same header and spacing tokens.
+   window. Its header, each section's header and every action row are the
+   sheet's own (`TugSheetHeader`, `TugSheetActions`), and every run of text is
+   a `TugLabel`, so this file is frames and spacing only.
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                             | Surface                                           | Role          | Context |
  * |-----------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest      | --tug7-surface-global-primary-normal-overlay-rest | content       | .mk-cfg-panel (color) |
- * | --tug7-element-tone-icon-normal-active-rest         | --tug7-surface-global-primary-normal-overlay-rest | informational | .mk-cfg-head-icon (color) |
- * | --tug7-element-global-border-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | decorative    | .mk-cfg-panel (border-color) |
- * | --tug7-element-tone-text-normal-success-rest        | --tug7-surface-global-primary-normal-overlay-rest | informational | .mk-cfg-line-icon (color) |
- * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-global-primary-normal-overlay-rest | informational | .mk-cfg-line, .mk-cfg-foot-note, .mk-cfg-group-title (color) |
- * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-card-primary-normal-block-rest     | informational | .mk-cfg-note, .mk-cfg-fact-name (color) |
+ * | --tug7-element-global-text-normal-default-rest      | --tug7-surface-global-primary-normal-overlay-rest | content       | .mk-cfs-panel (color) |
+ * | --tug7-element-global-border-normal-default-rest    | --tug7-surface-global-primary-normal-overlay-rest | decorative    | .mk-cfs-panel, .mk-cfs-section (border-color) |
  */
 
-.mk-cfg-controls {
+.mk-cfs-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -25,230 +23,141 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-panel {
+.mk-cfs-panel {
   display: flex;
   flex-direction: column;
   inline-size: 100%;
-  max-inline-size: 560px;
+  max-inline-size: 600px;
   box-sizing: border-box;
   padding: 1.5rem;
   color: var(--tug7-element-global-text-normal-default-rest);
   background: var(--tug7-surface-global-primary-normal-overlay-rest);
   border: 1px solid var(--tug7-element-global-border-normal-default-rest);
   border-radius: 0.5rem;
+  /* The shared header scale, a step up: the sheet's own sizes read small in a
+     panel that is all headers. */
+  --tugx-header-title-size: 1.125rem;
+  --tugx-header-desc-size: 1rem;
 }
 
-.mk-cfg-head {
+/* ---- Groups ---- */
+
+.mk-cfs-group {
   display: flex;
-  align-items: center;
-  gap: var(--tugx-header-gap-one);
-  margin-block-end: var(--tugx-header-margin);
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 4px 14px;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-head-icon {
-  flex: none;
-  inline-size: var(--tugx-header-icon-one);
-  block-size: var(--tugx-header-icon-one);
-  color: var(--tug7-element-tone-icon-normal-active-rest);
-}
-
-.mk-cfg-title {
-  font-size: var(--tugx-header-title-size);
-  font-weight: var(--tugx-header-title-weight);
-  line-height: var(--tugx-header-title-lh);
-}
-
-.mk-cfg-verbs {
-  display: flex;
-  align-items: center;
+/* Where a group's sections stand: badges at the header's far end, apart from
+   its label. */
+.mk-cfs-standing {
+  display: inline-flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--tug-space-sm);
-}
-
-/* Sends what follows it to the trailing edge. */
-.mk-cfg-push {
-  flex: 1 1 auto;
-}
-
-/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
-.mk-cfg-note {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* ---- First launch ---- */
-
-.mk-cfg-path {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* A step before or after its turn: one line, on the panel itself. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-line {
-  display: flex;
   align-items: center;
-  gap: 10px;
-  min-block-size: 32px;
-  padding-inline: 16px;
-  font-size: 14px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+  gap: 6px;
 }
 
-.mk-cfg-line[data-state="ahead"] {
-  opacity: 0.6;
+/* A section's action row turned to a question, under the body's own inset. */
+.mk-cfs-confirm {
+  margin-block-start: 12px;
+  padding-inline-start: calc(var(--tugx-header-icon-two) + var(--tugx-header-gap-two));
 }
 
-.mk-cfg-line-icon {
-  flex: none;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-line[data-state="done"] > .mk-cfg-line-icon {
-  color: var(--tug7-element-tone-text-normal-success-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-line[data-state="done"] > .mk-cfg-line-name {
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.mk-cfg-line-name {
-  flex: none;
-}
-
-.mk-cfg-line-detail {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: end;
-  font-size: 13px;
-}
-
-/* The step whose turn it is: the one plinth in the panel. */
-.mk-cfg-open {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-block: 8px;
-  padding: 16px;
-  background: var(--tugx-block-surface);
-  border-radius: var(--tugx-block-chrome-radius);
-}
-
-.mk-cfg-open-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-/* The reason belongs to the title. */
-.mk-cfg-open-title + .mk-cfg-note {
-  margin-block-start: -8px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-foot-note {
-  margin: 8px 0 0;
-  padding-inline: 16px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.mk-cfg-started {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-/* ---- Later ---- */
-
-.mk-cfg-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.mk-cfg-group {
+/* A second question inside a section: its words, then its choices. */
+.mk-cfs-question {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
+/* A folder on offer: its path, and under it what Tug found there. */
+.mk-cfs-place {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+}
+
+/* ---- A section: the sheet's header in a frame of its own ---- */
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.mk-cfg-group-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.mk-cfg-group-body {
+.mk-cfs-section {
   display: flex;
   flex-direction: column;
-  padding: 4px 16px;
-  background: var(--tugx-block-surface);
-  border-radius: var(--tugx-block-chrome-radius);
+  padding: 14px 16px;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.5rem;
 }
 
-.mk-cfg-fact {
+/* The frame's padding is the space under a header with nothing beneath it. */
+.mk-cfs-section .mk-cfs-section-header {
+  margin-block-end: 0;
+}
+
+.mk-cfs-section[data-state="off"] .mk-cfs-section-header {
+  opacity: 0.75;
+}
+
+/* The body stands under the title, clear of the icon column. */
+.mk-cfs-body {
+  display: flex;
+  flex-direction: column;
+  /* The shared scale's own header-to-body separation. */
+  margin-block-start: var(--tugx-header-margin);
+  padding-inline-start: calc(var(--tugx-header-icon-two) + var(--tugx-header-gap-two));
+}
+
+.mk-cfs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mk-cfs-fact {
   display: flex;
   flex-direction: column;
 }
 
-.mk-cfg-fact-line {
+.mk-cfs-fact-line {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
-  min-block-size: 38px;
-  font-size: 13px;
+  min-block-size: 32px;
 }
 
-/* One column of names down every group. */
-/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
-.mk-cfg-fact-name {
-  flex: 0 0 84px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+/* One column of names down every section. */
+.mk-cfs-fact-name {
+  flex: 0 0 96px;
 }
 
-.mk-cfg-fact-detail {
+.mk-cfs-fact-detail {
   flex: 1 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.mk-cfg-fact-verbs {
+.mk-cfs-fact-verbs {
   flex: none;
 }
 
-.mk-cfg-fact-below {
+/* The bar of a fact at work stands clear of the line it belongs to. */
+.mk-cfs-fact-bar {
+  display: flex;
+  flex-direction: column;
+  margin-block: 10px 6px;
+}
+
+.mk-cfs-fact-below {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-block: 2px 10px;
 }
 
-.mk-cfg-command {
+.mk-cfs-command {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
-}
-
-.mk-cfg-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: var(--tugx-header-margin);
 }
