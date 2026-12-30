@@ -45,6 +45,7 @@ import { mockup as arcRecapMockup } from "./mockup-arc-recap";
 import { mockup as openedMarkMockup } from "./mockup-opened-mark";
 import { mockup as transcriptProposalsMockup } from "./mockup-transcript-proposals";
 import { mockup as transcriptEvolutionMockup } from "./mockup-transcript-evolution";
+import { mockup as reportAuditMockup } from "./mockup-report-audit";
 
 /**
  * One mockup. The shape a mockup file exports as `mockup`.
@@ -117,6 +118,7 @@ export const MOCKUPS: readonly MockupDef[] = byTitle([
   openedMarkMockup,
   transcriptProposalsMockup,
   transcriptEvolutionMockup,
+  reportAuditMockup,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */
