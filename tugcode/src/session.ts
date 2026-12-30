@@ -3531,8 +3531,13 @@ export class SessionManager implements SessionEngine {
       }
 
       const turnSeq = this.nextSeq();
-      const resultValue =
+      // An interrupted turn comes back from claude as an error result. It was
+      // stopped, not broken, and only this end always knows that: the deck
+      // marks its own Stop press, but an arc's stop is sent by tugcast.
+      const claudeResult =
         routeResult.resultMetadata?.resultValue || "success";
+      const resultValue =
+        turn.interrupted && claudeResult === "error" ? "interrupted" : claudeResult;
       // Gate site 5/7. The reconstructed terminal event lives in
       // emitInflightTurnFromActiveTurn (turn_complete branch when
       // gotResult).

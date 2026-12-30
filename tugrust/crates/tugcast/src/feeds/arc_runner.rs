@@ -9790,7 +9790,7 @@ Some context.
     /// outlived the stop with no marks beside them.
     #[tokio::test]
     async fn a_user_stop_evicts_the_arcs_memory() {
-        use super::super::agent_supervisor::StopTerms;
+        use super::super::agent_supervisor::{Halt, StopTerms};
 
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -9843,7 +9843,7 @@ Some context.
                     question: None,
                     choices: &[],
                     detail: None,
-                    halt: false,
+                    halt: Halt::No,
                 },
             )
             .await

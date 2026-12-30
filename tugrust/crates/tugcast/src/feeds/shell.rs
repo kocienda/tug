@@ -801,7 +801,11 @@ async fn spawn_shell_child(
         // The card's session id, matching what the agent bridge exports for
         // claude's own subprocesses. Load-bearing for `tugtool changes`, which
         // reads `$TUG_SESSION_ID` to resolve the session against the ledger.
-        .env("TUG_SESSION_ID", tug_session_id);
+        .env("TUG_SESSION_ID", tug_session_id)
+        // The engine's subprocesses carry that id too, so this says whose
+        // command it is: `tugtool arc stop` typed here is the user's and ends a
+        // running turn now, where the model's own waits for its turn to end.
+        .env("TUG_USER_SHELL", "1");
     if spawn_cwd.is_dir() {
         cmd.current_dir(spawn_cwd);
     }

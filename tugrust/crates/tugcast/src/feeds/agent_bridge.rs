@@ -567,6 +567,9 @@ impl ChildSpawner for TugcodeSpawner {
                 // (also passed as claude's `--session-id`, so the two
                 // coincide).
                 .env("TUG_SESSION_ID", &session_id)
+                // The shell route's mark that a command is the user's own; a
+                // Tug launched from that shell must not hand it to an engine.
+                .env_remove("TUG_USER_SHELL")
                 // Where this instance's session ledger is. tugcode reads it
                 // through its own bun:sqlite handle — the pending-submission
                 // journal and the wheel's record of what it put on the wire —

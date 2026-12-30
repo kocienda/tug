@@ -119,6 +119,12 @@ pub(crate) fn have_calling_session() -> bool {
     posted_session_id().is_some()
 }
 
+/// Whether this process was started by an engine working a turn, rather than
+/// by the user in the card's shell or a plain terminal.
+pub(crate) fn called_by_the_engine() -> bool {
+    have_calling_session() && std::env::var_os("TUG_USER_SHELL").is_none()
+}
+
 /// A file-name-safe token for the calling session, for state a verb keeps
 /// between its own calls on the session's behalf (`report phase` keeps a
 /// run's phases this way). Derived from the id and not reversible to it, so

@@ -2526,6 +2526,10 @@ fn run_bind(
 /// stop hands the card back, leaves the receipt every other stop leaves, and
 /// records `arc-stop <stage> stopped by user`. `tugtool arc run <name>`
 /// afterwards resumes through the ordinary `arc-resume` path.
+///
+/// Run by the model inside its own turn, it asks for the stop to land when
+/// that turn ends: this process is part of the turn, so stopping now would
+/// kill it and report the user's pause as a failure.
 fn run_arc_stop(
     name: &str,
     project: Option<std::path::PathBuf>,
@@ -2533,6 +2537,7 @@ fn run_arc_stop(
     json: bool,
     quiet: bool,
 ) -> Result<(), AppError> {
+    let in_turn = session.is_none() && crate::session_identity::called_by_the_engine();
     let session = calling_session_id("arc stop", session)?;
     let project = binding_project(project)?;
     let response = post_arc_api(serde_json::json!({
@@ -2540,6 +2545,7 @@ fn run_arc_stop(
         "tug_session_id": session.session_id,
         "project_dir": project.to_string_lossy(),
         "arc": name,
+        "in_turn": in_turn,
     }))
     .map_err(|e| refuse(&session, e))?;
     let stage = response
@@ -2547,8 +2553,12 @@ fn run_arc_stop(
         .and_then(|s| s.as_str())
         .unwrap_or("its stage");
     let stopped = answered_session(&response, &session);
+    let at_turn_end = response.get("at_turn_end").and_then(|v| v.as_bool()) == Some(true);
     if json {
         print_ok("arc stop", response);
+    } else if at_turn_end {
+        // Said even under `--quiet`: the stop waits on the caller doing it.
+        println!("The arc on '{name}' stops when this turn ends. End your turn now.");
     } else if !quiet {
         println!("Stopped the arc on '{name}' in {stage} (session {stopped})");
         print_rotation_note(&session, &stopped);

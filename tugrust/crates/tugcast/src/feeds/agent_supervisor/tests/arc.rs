@@ -1285,7 +1285,7 @@ async fn a_stop_on_a_busy_session_interrupts_then_hands_back() {
             question: None,
             choices: &[],
             detail: None,
-            halt: true,
+            halt: Halt::Now,
         },
     )
     .await
@@ -1331,7 +1331,7 @@ async fn a_stop_on_an_idle_session_sends_no_interrupt() {
             question: None,
             choices: &[],
             detail: None,
-            halt: true,
+            halt: Halt::Now,
         },
     )
     .await
@@ -1372,7 +1372,7 @@ async fn an_ask_never_interrupts() {
             question: Some("which of the two?"),
             choices: &["this one".to_owned(), "that one".to_owned()],
             detail: Some(&detail),
-            halt: false,
+            halt: Halt::No,
         },
     )
     .await
@@ -1422,7 +1422,7 @@ async fn a_stop_with_no_wheel_answers_err_not_ok() {
                 question: None,
                 choices: &[],
                 detail: None,
-                halt: true,
+                halt: Halt::Now,
             },
         )
         .await,
@@ -1581,7 +1581,7 @@ async fn a_stop_after_a_rotation_interrupts_the_card() {
             question: None,
             choices: &[],
             detail: None,
-            halt: true,
+            halt: Halt::Now,
         },
     )
     .await
@@ -1628,7 +1628,7 @@ async fn a_stop_after_a_rotation_delivers_its_receipt_to_the_card() {
             question: None,
             choices: &[],
             detail: None,
-            halt: true,
+            halt: Halt::Now,
         },
     )
     .await
@@ -1677,7 +1677,7 @@ async fn a_stop_on_a_segment_no_card_wears_is_refused() {
                 question: None,
                 choices: &[],
                 detail: None,
-                halt: true,
+                halt: Halt::Now,
             },
         )
         .await,
@@ -1750,7 +1750,7 @@ fn spawn_stop(
                 question: None,
                 choices: &[],
                 detail: None,
-                halt,
+                halt: if halt { Halt::Now } else { Halt::No },
             },
         )
         .await
@@ -2024,7 +2024,7 @@ async fn an_ask_quiesces_without_interrupting() {
             question: Some("which of the two?"),
             choices: &[],
             detail: None,
-            halt: false,
+            halt: Halt::No,
         },
     )
     .await
@@ -2038,6 +2038,60 @@ async fn an_ask_quiesces_without_interrupting() {
     assert!(
         sent.iter().any(|frame| frame == "stop_all_work"),
         "and the rest of the work ends all the same: {sent:?}",
+    );
+}
+
+/// **A stop asked for from inside the turn lets the turn end.** The mark goes
+/// up at once, so the wheel stands down, but nothing reaches the session until
+/// its turn is over: an interrupt or a teardown would kill the call that asked
+/// and paint a pause the user requested as an error.
+#[tokio::test]
+async fn a_stop_from_inside_the_turn_waits_for_the_turn_to_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_path_buf();
+    let (sup, entry, mut input_rx, _register_rx) = stop_harness(&root, true).await;
+    entry.lock().await.stage_turn_active(true);
+
+    let stop = tokio::spawn({
+        let (sup, root) = (Arc::clone(&sup), root.clone());
+        async move {
+            let terms = StopTerms {
+                halt: Halt::AtTurnEnd,
+                ..stop_terms(true)
+            };
+            sup.stop_arc_now("claude-1", &root, "demo", terms).await
+        }
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    let record = tugarc_core::arc::read_arc(&Paths::from_env(), &root, "demo").unwrap();
+    assert_eq!(record.stopping, Some(tugarc_core::ArcStage::Implement));
+    assert!(record.stopped.is_none(), "not stopped while the turn runs");
+    assert!(
+        frame_types(&mut input_rx).is_empty(),
+        "nothing touches the running turn",
+    );
+
+    {
+        let mut entry = entry.lock().await;
+        entry.stage_turn_active(false);
+        entry.quiesced.notify_waiters();
+    }
+    stop.await.unwrap().expect("the stop lands");
+
+    assert_eq!(
+        frame_types(&mut input_rx),
+        vec!["stop_all_work".to_string(), "model_change".to_string()],
+        "the teardown follows the turn's end, with no interrupt",
+    );
+    assert_eq!(
+        tugarc_core::arc::read_arc(&Paths::from_env(), &root, "demo")
+            .unwrap()
+            .stopped,
+        Some((
+            tugarc_core::ArcStage::Implement,
+            "stopped by user".to_string()
+        )),
     );
 }
 
@@ -2056,7 +2110,7 @@ fn stop_terms(halt: bool) -> StopTerms<'static> {
         question: None,
         choices: &[],
         detail: None,
-        halt,
+        halt: if halt { Halt::Now } else { Halt::No },
     }
 }
 

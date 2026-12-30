@@ -1278,9 +1278,21 @@ pub(crate) struct StopTerms<'a> {
     /// The rest of the ask's decision, written around its choices. `None` for
     /// every stop that is not an ask.
     pub detail: Option<&'a tugarc_core::AskDetail>,
-    /// Whether a running turn on the bound session is interrupted first. True
-    /// for a user's Stop ([B06]), false for a stage's own `arc ask` ([P03]).
-    pub halt: bool,
+    /// What the stop does with a turn running on the bound session.
+    pub halt: Halt,
+}
+
+/// What an arc stop does with the turn running when it is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Halt {
+    /// Interrupt it: a user's Stop press ([B06]).
+    Now,
+    /// Let it end, then stop: `arc stop` run from inside the turn itself, as
+    /// when the user asks a stage to pause after its step. Interrupting would
+    /// kill the very call that asked, and report a pause as a failure.
+    AtTurnEnd,
+    /// Send no interrupt: a stage's own `arc ask` ([P03]).
+    No,
 }
 
 /// Build a CODE_INPUT frame from a payload the caller composed.

@@ -30,6 +30,7 @@ use tugbank_core::TugbankClient;
 use crate::auth::SharedAuthState;
 use crate::control::control_frame;
 use crate::dev::SharedDevState;
+use crate::feeds::agent_supervisor::Halt;
 use crate::pages::{AddressedFrame, PageTarget};
 use crate::router::FeedRouter;
 
@@ -818,6 +819,11 @@ struct ArcApiRequest {
     /// reads as none, which is what every `tugtool` before it sent.
     #[serde(default)]
     detail: tugarc_core::AskDetail,
+    /// For `arc_stop`: the verb was run by the model inside its own turn, so
+    /// the stop waits for that turn to end rather than killing it. Absent
+    /// reads as false, which is what every `tugtool` before it sent.
+    #[serde(default)]
+    in_turn: bool,
     /// For `arc_answer`: the user's reply to the arc's question — a choice's
     /// label or the text they typed.
     #[serde(default)]
@@ -894,6 +900,7 @@ async fn arc_handler(
     // Kept out of the moved request: the ending's receipt is worded from it
     // after the blocking half returns.
     let reason = req.reason.clone();
+    let in_turn = req.in_turn;
     let outcome = match tokio::task::spawn_blocking(move || apply_arc_request(&ledger, &req)).await
     {
         Ok(outcome) => outcome,
@@ -1019,7 +1026,10 @@ async fn arc_handler(
             // control sends take the same path ([P03]). **Only a user's stop
             // halts a running turn**: an `arc_ask` is a stage ending its own
             // turn over a question, and interrupting it would truncate the
-            // sentence the receipt exists to carry.
+            // sentence the receipt exists to carry. And a stop the stage runs
+            // on the user's word, inside its own turn, waits for that turn to
+            // end: this request is part of the turn, so it is answered at once
+            // rather than when the stop lands.
             //
             // **The protocol runs as its own task, and this request only
             // listens.** The stop is no longer milliseconds: it marks the arc
@@ -1036,6 +1046,16 @@ async fn arc_handler(
             // the wheel stands down for, that both presses refuse by
             // sentence, and that no gesture clears ([P03]). A `^C` on the
             // CLI, or any dropped connection, is the same shape.
+            let halt = if reason != tugarc_core::arc::ArcStopReason::StoppedByUser {
+                Halt::No
+            } else if in_turn
+                && let Some((_, entry)) = supervisor.card_entry_for_segment(&session_id).await
+                && entry.lock().await.turn_active()
+            {
+                Halt::AtTurnEnd
+            } else {
+                Halt::Now
+            };
             let stopping = {
                 let (done_tx, done_rx) = tokio::sync::oneshot::channel();
                 let supervisor = Arc::clone(supervisor);
@@ -1044,7 +1064,6 @@ async fn arc_handler(
                 let question = question.clone();
                 let choices = choices.clone();
                 let ask_detail = (*detail).clone();
-                let halt = reason == tugarc_core::arc::ArcStopReason::StoppedByUser;
                 tokio::spawn(async move {
                     let outcome = supervisor
                         .stop_arc_now(
@@ -1065,7 +1084,11 @@ async fn arc_handler(
                     // the protocol above has already finished either way.
                     let _ = done_tx.send(outcome);
                 });
-                done_rx.await
+                if halt == Halt::AtTurnEnd {
+                    Ok(Ok(()))
+                } else {
+                    done_rx.await
+                }
             };
             if let Err(reason) = stopping.unwrap_or(Err("stop task failed")) {
                 return err(StatusCode::SERVICE_UNAVAILABLE, reason);
@@ -1077,6 +1100,7 @@ async fn arc_handler(
                     "arc": arc,
                     "stage": stage.as_str(),
                     "reason": reason.as_str(),
+                    "at_turn_end": halt == Halt::AtTurnEnd,
                     "question": question,
                     "choices": choices,
                     "detail": detail,

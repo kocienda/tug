@@ -206,6 +206,29 @@ describe("interrupt receipts — no silent early return", () => {
     (manager as any).clearInterruptEscalation();
   });
 
+  test("an interrupted turn's error result goes out as interrupted, and any other as error", async () => {
+    // claude answers an interrupt with `error_during_execution`. The deck knows
+    // only its own Stop press, so a stop tugcast sent (an arc's) has to be
+    // named here or the turn reads as a failure.
+    for (const interrupt of [true, false]) {
+      const manager = makeManager();
+      (manager as any).claudeProcess = mockClaudeChild().child;
+      (manager as any).activeTurn = new ActiveTurn(0, []);
+
+      const emitted = await captureIpc(() => {
+        if (interrupt) manager.handleInterrupt();
+        (manager as any).handleClaudeLine(
+          JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true }),
+        );
+      });
+
+      const ends = emitted.filter((e) => e.type === "turn_complete");
+      expect(ends).toHaveLength(1);
+      expect((ends[0] as any).result).toBe(interrupt ? "interrupted" : "error");
+      (manager as any).clearInterruptEscalation();
+    }
+  });
+
   test("when that escalation fires, exactly one turn_cancelled reaches the wire", async () => {
     const manager = makeManager();
     (manager as any).claudeProcess = mockClaudeChild().child;

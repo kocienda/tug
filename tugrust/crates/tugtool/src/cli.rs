@@ -2614,6 +2614,9 @@ pub enum ArcCommands {
     /// `tugtool arc run <name>`, so a second word for the same record would
     /// be a lie about the record. Before this verb existed the only way to
     /// reach a stopped-and-resumable arc was to make something fail.
+    ///
+    /// Run by the session working the arc, inside its own turn, the stop lands
+    /// when that turn ends. From anywhere else it interrupts a running turn.
     Stop {
         /// Arc name.
         name: String,

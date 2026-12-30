@@ -36,6 +36,11 @@ impl StopPhase {
     }
 }
 
+/// How long a stop asked for from inside a turn lets that turn run on before
+/// interrupting it. The caller is told to end its turn, so this is only met by
+/// one that did not.
+const SELF_STOP_CEILING: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// Times one arc stop and announces it as it goes. Entering a phase closes
 /// the one before it with an `arc.stop_phase` log line and then tells the
 /// card, with an `arc_stopping` CONTROL frame, which phase the stop is now
@@ -775,6 +780,13 @@ impl AgentSupervisor {
     /// That claim — that `halt` dispatches the deck's own `interrupt` — is
     /// true only of the frame this function now addresses to the **card**.
     ///
+    /// **A stop asked for from inside the turn waits for the turn**
+    /// ([`Halt::AtTurnEnd`]). The mark is up while it waits, so the wheel
+    /// prompts nothing at the boundary, and the teardown meets an idle
+    /// session. The turn ends as it would have, with no killed call and no
+    /// error. One that has not ended by [`SELF_STOP_CEILING`] is interrupted,
+    /// so the stop still lands.
+    ///
     /// **The identity model: the decide half keeps the segment, the perform
     /// half addresses the card** ([P01]). `session` arrives as whatever
     /// `arc_api::arc_stop` resolved, which is the arc line's live *segment* —
@@ -874,7 +886,12 @@ impl AgentSupervisor {
             }
         }
 
-        if terms.halt {
+        let halt_now = match terms.halt {
+            Halt::Now => true,
+            Halt::AtTurnEnd => !Self::await_turn_end(&entry, SELF_STOP_CEILING).await,
+            Halt::No => false,
+        };
+        if halt_now {
             let turn_active = entry.lock().await.turn_active();
             if turn_active {
                 tracing::info!(arc = %arc, "stop halts a running turn");
@@ -1192,7 +1209,7 @@ impl AgentSupervisor {
                             question: question.as_deref(),
                             choices: &choices,
                             detail: Some(&*detail),
-                            halt: true,
+                            halt: Halt::Now,
                         },
                     )
                     .await

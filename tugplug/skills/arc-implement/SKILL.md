@@ -129,6 +129,8 @@ The reason is the wheel's: every act it takes on the seated session — a compac
 
 **The turn ends at the step boundary and nowhere else — save a yield.** Not to report a round, not to describe the next step, not to ask whether to keep going. The one stop short of a boundary is a blocker you name and cannot resolve. Questions were for the door; a mid-step unknown is answered by the code, the conventional default, or the documents this stage was handed, and the arc keeps going.
 
+**When the user asks you to pause after this step, close the step, then stop the arc, then end the turn.** Run `tugtool arc stop <name>` once the step is `done`. Run inside your own turn it lands when that turn ends, so end the turn straight after it, saying the arc is paused as they asked. A pause is not a question and not a failure: never `arc ask` it.
+
 #### The yield
 
 **A step may end a turn early, to be compacted, and this is the one turn end inside a step.** When this session's context reaches the project's `implement_yield_share` of its window (0.60 unless declared), every tool call from then on carries one line of context saying so — the share, the line, and the call to make. When you see it:
