@@ -71,6 +71,12 @@
   display: none;
 }
 
+/* With that line gone the band stands straight under the title, so there is no
+   section gap above the verbs to take back: it wants air of its own. */
+.cycles-card-mark:has(.arc-cycle-verbs [data-stop]) > [data-slot="cycle-arc-verbs"] {
+  margin-block-start: 8px;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycles-card-mark-refused {
   color: var(--tug7-element-global-text-normal-caution-rest);

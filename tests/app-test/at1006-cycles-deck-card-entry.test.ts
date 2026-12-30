@@ -12,7 +12,7 @@
  *   5. A press on the brief's atom opens the brief in a card.
  *   6. A step, the cycle's name and the arc's, cut short, each say themselves
  *      whole on hover, as a shelf's heading does.
- *   7. An arc stopped by the user says so in a band over the verbs, and the
+ *   7. An arc stopped by the user says so in a band under the title and over the verbs, and the
  *      band holds the entry's one Resume.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
@@ -335,11 +335,12 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         appendArcLogLine(log, ARC, "arc-stop", "implement stopped by user");
         const BAND = `${DETAIL} [data-slot="tug-state-mark"][data-layout="band"]`;
         await card.waitForCondition<boolean>(`document.querySelector('${BAND}') !== null`, { timeoutMs: 15_000 });
-        const band = await card.evalJS<{ stop: string; text: string; standing: number; resumes: string[] }>(`(() => {
+        const band = await card.evalJS<{ stop: string; text: string; under: number; standing: number; resumes: string[] }>(`(() => {
           const el = document.querySelector('${BAND}');
           return {
             stop: el.dataset.stop,
             text: el.textContent,
+            under: el.getBoundingClientRect().top - document.querySelector('${DETAIL} [data-slot="cycles-card-mark-title"]').getBoundingClientRect().bottom,
             standing: document.querySelector('${DETAIL} [data-slot="cycles-card-mark-standing"]').getClientRects().length,
             resumes: Array.from(document.querySelectorAll('${DETAIL} [data-verb="resume"]')).map((v) => el.contains(v) ? "band" : "row"),
           };
@@ -351,6 +352,7 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         expect(band.stop).toBe("yours");
         expect(band.text).toContain("You stopped it");
         expect(band.text).toContain("in implement");
+        expect(band.under, "the band stands clear of the title").toBeGreaterThanOrEqual(6);
         expect(band.standing, "nothing over the band still says it is running").toBe(0);
         expect(band.resumes).toEqual(["band"]);
 
