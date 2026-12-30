@@ -1,0 +1,734 @@
+/* ============================================================================
+   Response Altitudes Mockup — one turn, drawn at five altitudes
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                           | Role          | Context |
+ * |-------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-content-rest | content       | .mk-ra-words, .mk-ra-headline, .mk-ra-act-title, .mk-ra-call-tool, .mk-ra-receipt-big, .mk-ra-glance-outcome, .mk-ra-check-what, .mk-ra-piece-title, .mk-ra-path (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-note, .mk-ra-quiet, .mk-ra-call-text, .mk-ra-call-time, .mk-ra-act-facts, .mk-ra-legend, .mk-ra-receipt-label, .mk-ra-receipt-under, .mk-ra-glance-n (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mk-ra-hunk, .mk-ra-output, .mk-ra-offer-command (color) |
+ * | --tug7-element-global-text-normal-success-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-plus (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-minus (color) |
+ * | --tug7-element-tone-text-normal-accent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ask-head, .mk-ra-offer-sign (color) |
+ * | --tug7-element-global-border-normal-muted-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-ra-card, .mk-ra-call, .mk-ra-receipt, .mk-ra-panel, .mk-ra-piece, .mk-ra-act, .mk-ra-glance-row, .mk-ra-offer (border-color) |
+ * | --tug7-element-global-border-normal-accent-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mk-ra-ask, .mk-ra-offer, .mk-ra-receipt[data-open] (border-color) |
+ * | --tug7-element-chart-fill-normal-series1-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ribbon-seg[data-kind="look"] (background-color) |
+ * | --tug7-element-chart-fill-normal-series4-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ribbon-seg[data-kind="change"] (background-color) |
+ * | --tug7-element-chart-fill-normal-series3-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ribbon-seg[data-kind="run"] (background-color) |
+ * | --tug7-element-chart-fill-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ribbon-seg[data-kind="wait"] (background-color) |
+ * | --tug7-element-tone-fill-normal-active-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-ribbon-now (background-color) |
+ * | --tug7-element-chart-fill-normal-good-rest      | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-bar > [data-sign="+"] (background-color) |
+ * | --tug7-element-chart-fill-normal-bad-rest       | --tug7-surface-global-primary-normal-content-rest | informational | .mk-ra-bar > [data-sign="-"] (background-color) |
+ */
+
+.mk-ra-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-note {
+  margin: 0;
+  max-inline-size: 700px;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-quiet {
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-words {
+  margin: 0;
+  max-inline-size: 680px;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-words[data-strong] {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* ---- The card the turn stands in ---------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-card {
+  padding: 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.mk-ra-turn,
+.mk-ra-response,
+.mk-ra-log,
+.mk-ra-answer,
+.mk-ra-acts,
+.mk-ra-report {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.mk-ra-turn {
+  gap: 12px;
+}
+
+.mk-ra-response {
+  gap: 14px;
+}
+
+.mk-ra-log {
+  gap: 6px;
+}
+
+.mk-ra-log > .mk-ra-words {
+  margin-block: 8px 2px;
+}
+
+.mk-ra-answer {
+  gap: 10px;
+}
+
+.mk-ra-markdown {
+  max-inline-size: 700px;
+}
+
+.mk-ra-figure {
+  max-inline-size: 700px;
+}
+
+/* ---- A call -------------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-call[data-look="block"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.mk-ra-call-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.mk-ra-call[data-look="row"] .mk-ra-call-head {
+  padding-block: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-call-tool {
+  flex: none;
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-call[data-look="row"] .mk-ra-call-tool {
+  inline-size: 36px;
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-call-text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--tug-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-call-text[data-mono] {
+  font-family: var(--tug-font-family-mono);
+}
+
+.mk-ra-call[data-look="row"] .mk-ra-call-text {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-call-time {
+  flex: none;
+  font-size: var(--tug-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-calls {
+  display: flex;
+  flex-direction: column;
+  padding-inline-start: 18px;
+}
+
+.mk-ra-folded {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mk-ra-fold {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+}
+
+/* ---- The ribbon ---------------------------------------------------------- */
+
+.mk-ra-ribbon {
+  display: flex;
+  gap: 5px;
+  inline-size: 100%;
+  block-size: 10px;
+}
+
+.mk-ra-ribbon[data-small] {
+  gap: 2px;
+  inline-size: 120px;
+  block-size: 5px;
+}
+
+.mk-ra-ribbon-act {
+  display: flex;
+  flex: 1 1 0;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.mk-ra-ribbon[data-small] .mk-ra-ribbon-act {
+  gap: 0;
+}
+
+.mk-ra-ribbon-seg {
+  flex: 1 1 0;
+  min-inline-size: 1px;
+  border-radius: 1px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ribbon-seg[data-kind="look"] {
+  background-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ribbon-seg[data-kind="change"] {
+  background-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ribbon-seg[data-kind="run"] {
+  background-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ribbon-seg[data-kind="wait"] {
+  background-color: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+/* Where the turn is now: the ribbon has no end yet. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ribbon-now {
+  flex: none;
+  inline-size: 10px;
+  border-radius: 5px;
+  background-color: var(--tug7-element-tone-fill-normal-active-rest);
+}
+
+.mk-ra-ribbon[data-small] .mk-ra-ribbon-now {
+  inline-size: 5px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-block: 6px 4px;
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mk-ra-legend-item > .mk-ra-ribbon-seg {
+  flex: none;
+  inline-size: 10px;
+  block-size: 6px;
+}
+
+/* ---- Acts ---------------------------------------------------------------- */
+
+.mk-ra-act-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-act {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 7px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mk-ra-act-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-act-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-act-facts {
+  flex: none;
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-act-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-inline-size: 520px;
+  padding-inline-start: 18px;
+}
+
+/* ---- The report ---------------------------------------------------------- */
+
+.mk-ra-report {
+  gap: 12px;
+}
+
+.mk-ra-report-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-headline {
+  margin: 0;
+  max-inline-size: 680px;
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.25;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-receipts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  text-align: start;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt[data-open] {
+  border-color: var(--tug7-element-global-border-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-receipt-top > svg {
+  flex: none;
+  align-self: center;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt-big {
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt-label {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-receipt-under {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 14px;
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-panel {
+  padding: 10px 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* ---- Rows: files, checks -------------------------------------------------- */
+
+.mk-ra-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-ra-rows[data-columns] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.mk-ra-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-block: 3px;
+  text-align: start;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-path {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-plus {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-minus {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.mk-ra-bar {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+}
+
+.mk-ra-bar > span {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 1px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-bar > [data-sign="+"] {
+  background-color: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-bar > [data-sign="-"] {
+  background-color: var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-ra-hunk,
+.mk-ra-output {
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 4px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-ra-hunk > [data-sign="+"] {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-ra-hunk > [data-sign="-"] {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-check-what {
+  flex: none;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-row > .mk-ra-quiet {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* ---- A question ----------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-inline-size: 680px;
+  padding: 10px 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-accent-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tug7-element-tone-text-normal-accent-rest);
+}
+
+.mk-ra-ask-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mk-ra-ask-option {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---- The glance ----------------------------------------------------------- */
+
+.mk-ra-glance {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-glance-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding-block: 9px;
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  text-align: start;
+}
+
+.mk-ra-glance > li:last-child > .mk-ra-glance-row {
+  border-block-end: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-glance-n {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-ra-glance-said {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.mk-ra-glance-said > .mk-ra-quiet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-glance-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-glance-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+/* ---- Pieces a reader can act on ------------------------------------------- */
+
+.mk-ra-pieces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-piece {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.mk-ra-piece-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-piece-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-piece-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.mk-ra-dial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-offer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-accent-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.mk-ra-offer-sign {
+  flex: none;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.6;
+  color: var(--tug7-element-tone-text-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mk-ra-offer-command {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.mk-ra-result {
+  display: flex;
+  flex-direction: column;
+}
+
+.mk-ra-result-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mk-ra-foot {
+  position: sticky;
+  inset-block-end: 0;
+}
