@@ -163,6 +163,14 @@
   row-gap: var(--tug-space-md);
 }
 
+/* One switch per line, for a long run whose labels differ in length. */
+.tug-settings-switches[data-layout="stacked"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  row-gap: var(--tug-space-md);
+}
+
 /* Up to three switches on one line, each an equal share of the group so a
    long label never wraps; four or more in a strict three-column grid, so a
    partial last line keeps its one-third tracks under the full lines above.

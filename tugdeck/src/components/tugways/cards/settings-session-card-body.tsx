@@ -393,7 +393,7 @@ export function SettingsSessionCardBody() {
             />
             </TugSettingsRow>
           </TugSettingsGrid>
-          <TugSettingsSwitches>
+          <TugSettingsSwitches layout="stacked">
             <TugSwitch
               label="Describe shell commands in plain words"
               checked={describeCommands}

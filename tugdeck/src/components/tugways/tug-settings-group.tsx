@@ -18,7 +18,8 @@
  *   control, the control, and an optional description, inline or stacked.
  * - {@link TugSettingsGrid} — rows whose captions share one column, so the
  *   controls line up.
- * - {@link TugSettingsSwitches} — a run of switches, wrapping or in columns.
+ * - {@link TugSettingsSwitches} — a run of switches: wrapping, in
+ *   columns, or one per line.
  *
  * Laws: [L06] appearance through CSS and data attributes; [L19] `.tsx`/`.css`
  * pair, `data-slot`, `forwardRef`, `cn()`, `...rest` onto the root; [L20]
@@ -245,9 +246,10 @@ export interface TugSettingsSwitchesProps extends React.HTMLAttributes<HTMLDivEl
    * `"wrap"` (default) runs the switches along a line that wraps, each at
    * its label's width. `"columns"` gives them equal shares of the group:
    * up to three on one line, and four or more in three columns.
-   * @selector [data-layout="wrap"] | [data-layout="columns"]
+   * `"stacked"` gives each switch a line of its own.
+   * @selector [data-layout="wrap"] | [data-layout="columns"] | [data-layout="stacked"]
    */
-  layout?: "wrap" | "columns";
+  layout?: "wrap" | "columns" | "stacked";
 }
 
 /** A run of switches inside a settings group. */
