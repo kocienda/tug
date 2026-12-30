@@ -59,8 +59,8 @@ import { reportFoldOpen, setReportFoldOpen } from "@/lib/report-folds";
 import type { Report, RunUnit, RunUnitStatus } from "@/lib/report-store";
 
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
+import { TugMiddleCut } from "@/components/tugways/tug-middle-cut";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
-import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 import { TugProgressFigure } from "@/components/tugways/tug-progress-figure";
 import {
@@ -200,7 +200,7 @@ function FoldBody({
 function FoldTitle({ label, count }: { label: string; count?: string }): React.ReactElement {
   return (
     <span className="report-figure-fold-title">
-      <TugLabel size="2xs" volume="eyebrow">{label}</TugLabel>
+      <span className="report-figure-fold-label">{label}</span>
       {count !== undefined ? <span className="report-figure-fold-count">{count}</span> : null}
     </span>
   );
@@ -320,8 +320,9 @@ function ResultRow({ unit }: { unit: RunUnit }): React.ReactElement {
       data-recovered={recovered ? "" : undefined}
     >
       <UnitDot status={unit.status} />
-      <span className="report-figure-name">{unit.name}</span>
+      <TugMiddleCut text={unit.name} className="report-figure-name" />
       <TugMetaRun
+        size="inherit"
         parts={[
           <span key="w" className="report-figure-word">{WORD[unit.status]}</span>,
           recovered ? <span key="r">recovered</span> : null,
@@ -399,7 +400,7 @@ function WallTimes({
         >
           {landed.map((u) => (
             <div key={keyOf(u)} className="report-figure-duration" data-status={u.status}>
-              <span className="report-figure-duration-name">{u.name}</span>
+              <TugMiddleCut text={u.name} className="report-figure-duration-name" />
               <span className="report-figure-duration-track">
                 <span className="report-figure-duration-bar" style={{ width: at(u.secs ?? 0) }} />
                 {u.median !== undefined ? (
@@ -463,7 +464,7 @@ function NestedRun({
         {() => (
           <div className="report-figure-child-body">
             <div className="report-figure-child-words">
-              <span className="report-figure-child-description">{figure.description}</span>
+              <TugMiddleCut text={figure.description} className="report-figure-child-description" />
               {figure.time !== undefined ? <span className="report-figure-child-time">{figure.time}</span> : null}
             </div>
             <RunDetail figure={figure} nowMs={nowMs} foldKey={foldKey} />
@@ -524,7 +525,7 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string }): React.R
     <div className="report-figure-red" data-slot="report-figure-red" data-status={unit.status}>
       <div className="report-figure-red-head">
         <UnitDot status={unit.status} />
-        <span className="report-figure-name">{unit.name}</span>
+        <TugMiddleCut text={unit.name} className="report-figure-name" />
         <span className="report-figure-word">{WORD[unit.status]}</span>
         {timing !== null ? <span className="report-figure-red-secs">{timing}</span> : null}
       </div>

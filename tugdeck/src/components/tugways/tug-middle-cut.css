@@ -1,0 +1,36 @@
+/**
+ * tug-middle-cut.css — one line of text that gives up its middle.
+ *
+ * The caller's class sets colour, face and flex behaviour on the root. The
+ * run holds the whole text and the cut one, and `data-truncated` picks
+ * (`internal/middle-truncation.ts`).
+ */
+
+/* Hiding its overflow is also what lets a flex or grid row narrow it. */
+.tug-middle-cut {
+  display: block;
+  overflow: hidden;
+}
+
+.tug-middle-cut-run {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tug-middle-cut-cut {
+  display: none;
+}
+
+.tug-middle-cut-run[data-truncated] > .tug-middle-cut-cut {
+  display: inline;
+}
+
+/* Out of sight, still read aloud and still in a copy. It keeps its width, so a
+   root sized by its text asks for the whole of it and regrows with its row. */
+.tug-middle-cut-run[data-truncated] > .tug-middle-cut-full {
+  display: block;
+  block-size: 0;
+  overflow: hidden;
+}

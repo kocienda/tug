@@ -26,6 +26,8 @@
  * @covers tugdeck/src/components/tugways/tug-block-drop-caret.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-figure.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-figure.css
+ * @covers tugdeck/src/components/tugways/tug-middle-cut.tsx
+ * @covers tugdeck/src/components/tugways/tug-middle-cut.css
  * @covers tugdeck/src/components/tugways/internal/middle-truncation.ts
  * @covers tugdeck/src/components/tugways/cards/gallery-tug-progress-figure.tsx
  */
@@ -265,7 +267,7 @@ const DRAWN: Drawn[] = [
     name: "TugProgressFigure",
     cardId: "progress",
     componentId: "gallery-tug-progress-figure",
-    settled: `document.querySelector('[data-testid="progress-figure-long-name"] .tug-progress-figure-description-run[data-truncated]') !== null`,
+    settled: `document.querySelector('[data-testid="progress-figure-long-name"] .tug-progress-figure-description .tug-middle-cut-run[data-truncated]') !== null`,
     read: `(function () {
       var root = ${ROOT("gallery-tug-progress-figure")};
       function heights() {
@@ -288,9 +290,9 @@ const DRAWN: Drawn[] = [
       var lost = marks.filter(function (m) { return m.getBoundingClientRect().width < 0.5; }).length;
       root.style.width = "";
       var long = root.querySelector('[data-testid="progress-figure-long-name"]');
-      var run = long.querySelector(".tug-progress-figure-description-run");
-      var cut = long.querySelector(".tug-progress-figure-description-cut").textContent.split("…");
-      var full = long.querySelector(".tug-progress-figure-description-full").textContent;
+      var run = long.querySelector(".tug-progress-figure-description .tug-middle-cut-run");
+      var cut = long.querySelector(".tug-progress-figure-description .tug-middle-cut-cut").textContent.split("…");
+      var full = long.querySelector(".tug-progress-figure-description .tug-middle-cut-full").textContent;
       var breathing = {};
       root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-fill").forEach(function (m) {
         if (getComputedStyle(m).animationName !== "tug-progress-figure-breath") return;

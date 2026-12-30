@@ -62,6 +62,7 @@ import "../components/tugways/internal/tug-progress-pulsing-dot.css";
 import "../components/tugways/tug-progress-indicator.css";
 import "../components/tugways/internal/tug-progress-ring.css";
 import "../components/tugways/internal/tug-progress-bar.css";
+import "../components/tugways/tug-middle-cut.css";
 import "../components/tugways/internal/tug-progress-pie.css";
 import "../components/tugways/internal/tug-progress-spinner.css";
 import "../components/tugways/internal/tug-progress-wave.css";

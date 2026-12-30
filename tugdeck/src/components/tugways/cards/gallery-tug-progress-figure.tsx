@@ -7,6 +7,7 @@
  * height in every state, which is what the four side by side are for.
  *
  * @shows tug-progress-figure
+ * @shows tug-middle-cut
  *
  * @module components/tugways/cards/gallery-tug-progress-figure
  */

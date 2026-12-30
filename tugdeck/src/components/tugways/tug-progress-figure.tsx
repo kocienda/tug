@@ -58,7 +58,7 @@ import {
 import { createNumberFormatter } from "@/lib/tug-format";
 import { cn } from "@/lib/utils";
 
-import { useMiddleTruncation } from "./internal/middle-truncation";
+import { TugMiddleCut } from "./tug-middle-cut";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorState,
@@ -133,9 +133,7 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
       >
         <div className="tug-progress-figure-head">
           <TugProgressIndicator variant="pulsing-dot" size={10} {...DOT[state]} aria-label={state} />
-          <TugTooltip content={label} truncated>
-            <span className="tug-progress-figure-label">{label}</span>
-          </TugTooltip>
+          <TugMiddleCut text={label} className="tug-progress-figure-label" />
           {line ? <FigureTrack track={overallProgressTrack(track)} state={state} /> : null}
           <span className="tug-progress-figure-count">{count}</span>
           {!line && failed > 0 ? (
@@ -152,41 +150,13 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
             ) : (
               <FigureTrack track={track} state={state} />
             )}
-            <TugTooltip content={description ?? ""} truncated={DESCRIPTION_CUT}>
-              <div className="tug-progress-figure-description">
-                <DescriptionRun text={description ?? ""} />
-              </div>
-            </TugTooltip>
+            <TugMiddleCut text={description ?? ""} className="tug-progress-figure-description" />
           </>
         )}
       </div>
     );
   },
 );
-
-/* ---------------------------------------------------------------------------
- * The last line
- * ---------------------------------------------------------------------------*/
-
-/** Half and half: a test's name says where it lives first and what it is last. */
-const DESCRIPTION_HEAD_FRACTION = 0.5;
-
-/** The parts whose overflow says the line is showing less than it holds. */
-const DESCRIPTION_CUT = ".tug-progress-figure-description-run, .tug-progress-figure-description-full";
-
-/** What is in hand, giving up its middle when it is longer than its line. */
-function DescriptionRun({ text }: { text: string }): React.ReactElement {
-  const runRef = React.useRef<HTMLSpanElement | null>(null);
-  const fullRef = React.useRef<HTMLSpanElement | null>(null);
-  const cutRef = React.useRef<HTMLSpanElement | null>(null);
-  useMiddleTruncation({ runRef, fullRef, cutRef }, DESCRIPTION_HEAD_FRACTION);
-  return (
-    <span ref={runRef} className="tug-progress-figure-description-run">
-      <span ref={fullRef} className="tug-progress-figure-description-full">{text}</span>
-      <span ref={cutRef} className="tug-progress-figure-description-cut" aria-hidden="true" />
-    </span>
-  );
-}
 
 /* ---------------------------------------------------------------------------
  * The track
@@ -270,11 +240,9 @@ function FigureLevels({
     <div className="tug-progress-figure-levels">
       {levels.map((level, i) => (
         <React.Fragment key={i}>
-          <span className="tug-progress-figure-level-name">{level.name}</span>
+          <TugMiddleCut text={level.name} className="tug-progress-figure-level-name" />
           <FigureTrack track={level.track} state={state} />
-          <TugTooltip content={level.description} truncated>
-            <span className="tug-progress-figure-level-description">{level.description}</span>
-          </TugTooltip>
+          <TugMiddleCut text={level.description} className="tug-progress-figure-level-description" />
         </React.Fragment>
       ))}
     </div>
