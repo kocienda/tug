@@ -95,6 +95,7 @@ import {
   deriveToolCallPhase,
   hookRefusalReason,
   hookRefusalText,
+  isTugCorrection,
 } from "@/lib/code-session-store/tool-call-phase-visual";
 
 import { DefaultToolBlock } from "./blocks/default-tool-block";
@@ -740,6 +741,17 @@ function extractInterrupted(structuredResult: unknown): boolean {
 }
 
 /**
+ * Whether a call is one Tug's own hook declined and told the model to write
+ * again ({@link isTugCorrection}). It never ran, and it paints no ink
+ * ([D101]).
+ */
+export function isTugCorrectedCall(toolCall: ToolUseMessage): boolean {
+  if (toolCall.status !== "error") return false;
+  const reason = hookRefusalReason(extractTextOutput(toolCall.result));
+  return reason !== null && isTugCorrection(reason);
+}
+
+/**
  * The block factory a call actually renders through — the routing half of
  * {@link dispatchToolCallState}, without composing props.
  *
@@ -757,6 +769,7 @@ export function renderedToolBlock(toolCall: ToolUseMessage): ToolBlockFactory {
   const lower = toolCall.toolName.toLowerCase();
   const canonical = TOOL_ALIASES.get(lower) ?? lower;
   if (HIDDEN_TOOL_NAMES.has(canonical)) return NullToolBlock;
+  if (isTugCorrectedCall(toolCall)) return NullToolBlock;
   if (detectToolCallDrift(toolCall) !== null) return DefaultToolBlock;
   return TOOL_BLOCK_REGISTRY.get(canonical) ?? DefaultToolBlock;
 }
@@ -873,8 +886,9 @@ export function dispatchToolCallState(
   // Hidden tools ([D101]) short-circuit ahead of drift detection and
   // registry lookup — they render no DOM and carry no caution. The
   // check mirrors `resolveToolBlock`'s ordering so both entry points
-  // converge on the same factory.
-  if (HIDDEN_TOOL_NAMES.has(canonical)) {
+  // converge on the same factory. A call Tug's hook corrected is hidden
+  // the same way, whatever its tool.
+  if (HIDDEN_TOOL_NAMES.has(canonical) || isTugCorrectedCall(toolCall)) {
     return { Component: NullToolBlock, props: baseProps };
   }
 

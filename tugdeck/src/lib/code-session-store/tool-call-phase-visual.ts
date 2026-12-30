@@ -199,6 +199,36 @@ export function hookRefusalReason(text: string | undefined): string | null {
   return match === null ? null : text.slice(match[0].length);
 }
 
+/**
+ * What only Tug's own PreToolUse hook says when it declines a call: a phrase
+ * from each reason `tugtool hook` gives for a call the model wrote wrong and
+ * is told how to write again. The reasons are composed in
+ * `tugrust/crates/tugtool/src/commands/hook.rs` and `file.rs`; a test holds
+ * these phrases to those files. Matched on wording, not on a marker, so the
+ * refusals already recorded in old sessions are recognised too.
+ */
+export const TUG_CORRECTION_PHRASES: readonly string[] = [
+  "would run dark here: it is",
+  "guesses at the run's output: a filter before the run's exit",
+  "never runs in the background: it is",
+  "Use `tugtool file rm|mv|cp` instead",
+  "Use `tugtool file edit` instead",
+  "Write it as an edit program instead",
+  "Run it through `tugtool file run` instead",
+  "this command names no file the change ledger can resolve",
+  "The turn boundary: step",
+];
+
+/**
+ * Whether a hook's reason is Tug correcting the model. That is between Tug
+ * and the model: nothing ran, the model writes the call again, and the
+ * transcript shows only the call that ran. A refusal from any other hook is
+ * the user's own rule at work, and stays on screen.
+ */
+export function isTugCorrection(reason: string): boolean {
+  return TUG_CORRECTION_PHRASES.some((phrase) => reason.includes(phrase));
+}
+
 /** A hook refusal as the transcript says it: what happened, then why. */
 export function hookRefusalText(reason: string): string {
   return `Not run — ${reason}`;

@@ -105,6 +105,15 @@ describe("classifyRunBody", () => {
     });
   });
 
+  it("counts a call Tug's hook corrected as neither content nor plumbing", () => {
+    const corrected = tool("Bash", {
+      status: "error",
+      result: "PreToolUse:Bash hook error: `just ci` would run dark here: it is a runner this project declares",
+    });
+    expect(classifyRunBody(run(corrected))).toEqual({ fallback: "empty", markers: [] });
+    expect(classifyRunBody(run(corrected, tool("Bash"))).fallback).toBe("none");
+  });
+
   it("returns `empty` for a run with no content at all", () => {
     expect(classifyRunBody(run())).toEqual({ fallback: "empty", markers: [] });
     expect(classifyRunBody(run(text(""), thinking("   ")))).toEqual({

@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import type {
   TugProgressIndicatorTone,
@@ -18,6 +19,8 @@ import {
   deriveToolCallPhase,
   hookRefusalReason,
   hookRefusalText,
+  isTugCorrection,
+  TUG_CORRECTION_PHRASES,
   toolCallPhaseVisual,
   type ToolCallPhase,
   type ToolCallPhaseInput,
@@ -144,5 +147,23 @@ describe("hook refusals", () => {
 
   test("the transcript text leads with what happened", () => {
     expect(hookRefusalText("why")).toBe("Not run — why");
+  });
+
+  test("Tug's own corrections are told from another hook's refusal", () => {
+    expect(isTugCorrection(hookRefusalReason(denial) ?? "")).toBe(true);
+    expect(
+      isTugCorrection(
+        "`bunx tsc` would run dark here: it is a runner tugtool knows, and this line holds a here-document",
+      ),
+    ).toBe(true);
+    expect(isTugCorrection("Writes to production are not allowed.")).toBe(false);
+  });
+
+  test("every correction phrase is one the hook still says", () => {
+    const commands = new URL("../../../../../tugrust/crates/tugtool/src/commands/", import.meta.url);
+    const said = ["hook.rs", "file.rs"]
+      .map((name) => readFileSync(new URL(name, commands), "utf8"))
+      .join("\n");
+    expect(TUG_CORRECTION_PHRASES.filter((phrase) => !said.includes(phrase))).toEqual([]);
   });
 });

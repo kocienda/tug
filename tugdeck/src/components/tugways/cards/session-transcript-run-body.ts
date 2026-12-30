@@ -38,7 +38,7 @@
 
 import type { Message } from "@/lib/code-session-store";
 
-import { resolveToolBlock, NullToolBlock } from "./session-assistant-renderer-dispatch";
+import { isTugCorrectedCall, resolveToolBlock, NullToolBlock } from "./session-assistant-renderer-dispatch";
 
 /**
  * User-legible phrase for a `hidden`-policy tool whose per-call events
@@ -100,6 +100,9 @@ export function classifyRunBody(
       case "tool_use":
         // Subagent children render inside their parent's AgentTranscriptBlock.
         if (message.parentToolUseId !== undefined) break;
+        // A call Tug's hook corrected never ran and paints nothing, so it is
+        // neither content nor plumbing to leave a trace of.
+        if (isTugCorrectedCall(message)) break;
         if (isHiddenTool(message.toolName)) {
           const label = markerLabel(message.toolName);
           if (!markers.includes(label)) markers.push(label);

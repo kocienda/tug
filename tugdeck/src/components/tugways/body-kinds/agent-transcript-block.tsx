@@ -69,7 +69,10 @@ import "./agent-transcript-block.css";
 
 import React from "react";
 
-import { dispatchToolCallState } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
+import {
+  dispatchToolCallState,
+  isTugCorrectedCall,
+} from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import {
   ToolBlockHistoryCollapse,
@@ -226,11 +229,11 @@ export function shouldCollapseAgentDepth(
   return depth > maxDepth;
 }
 
-/** Count the nested tool-call entries in a transcript. */
+/** Count the nested tool calls a transcript shows: one Tug's hook corrected has no row. */
 export function countNestedToolCalls(data: AgentTranscriptData): number {
   let count = 0;
   for (const entry of data.entries) {
-    if (entry.kind === "tool_use") count += 1;
+    if (entry.kind === "tool_use" && !isTugCorrectedCall(entry.toolCall)) count += 1;
   }
   return count;
 }
@@ -355,6 +358,8 @@ const AgentEntryView: React.FC<AgentEntryViewProps> = ({
     );
   }
   const call = entry.toolCall;
+  // No row, and no empty wrapper to hold a gap open where one would be.
+  if (isTugCorrectedCall(call)) return null;
   const { Component, props } = dispatchToolCallState(
     call,
     depth + 1,

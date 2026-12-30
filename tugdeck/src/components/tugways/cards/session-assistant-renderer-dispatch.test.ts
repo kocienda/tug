@@ -36,6 +36,7 @@ import {
   logDriftEvent,
   registerToolBlock,
   registeredTools,
+  renderedToolBlock,
   resolveToolBlock,
   summarizeDrift,
   versionDriftCaution,
@@ -376,6 +377,27 @@ describe("dispatchToolCallState — phase", () => {
       true,
     ).props as { phase: string };
     expect(props.phase).toBe("error");
+  });
+});
+
+describe("a call a hook declined", () => {
+  const declined = (reason: string): ToolUseMessage =>
+    fakeToolCall("Bash", { status: "error", result: `PreToolUse:Bash hook error: ${reason}` });
+
+  it("paints nothing when Tug's hook corrected it", () => {
+    registerToolBlock("bash", FakeEditWrapper);
+    const call = declined("`bunx tsc` would run dark here: it is a runner tugtool knows");
+    expect(dispatchToolCallState(call).Component).toBe(NullToolBlock);
+    expect(renderedToolBlock(call)).toBe(NullToolBlock);
+  });
+
+  it("keeps its row when another hook refused it", () => {
+    registerToolBlock("bash", FakeEditWrapper);
+    const call = declined("Writes to production are not allowed.");
+    const { Component, props } = dispatchToolCallState(call);
+    expect(Component).toBe(FakeEditWrapper);
+    expect((props as { phase: string }).phase).toBe("steered");
+    expect(renderedToolBlock(call)).toBe(FakeEditWrapper);
   });
 });
 
