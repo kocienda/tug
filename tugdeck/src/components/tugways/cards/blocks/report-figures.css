@@ -11,6 +11,8 @@
 /**
  * report-figures.css — ReportFigures and what stands beneath each figure.
  *
+ *  - Everything beneath a figure is `sm`, inherited from the root, and nothing
+ *    is smaller. Rank is weight and ink.
  *  - [L06] status is `data-status` on a row or a card; the rules below paint
  *    from it. A bar's length is an inline width.
  *  - [L16] every rule that sets a colour without a background declares the
@@ -82,12 +84,16 @@ body {
   align-items: baseline;
   gap: var(--tug-space-sm);
   padding: var(--tug-space-2xs) 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+.report-figure-fold-label {
+  font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tugx-report-surface */
 .report-figure-fold-count {
   color: var(--tugx-report-muted-color);
-  font-size: var(--tug-font-size-2xs);
   font-weight: var(--tug-font-weight-regular);
 }
 
@@ -107,7 +113,7 @@ body {
 .report-figure-rows {
   display: flex;
   flex-direction: column;
-  max-height: calc(20 * 20px);
+  max-height: calc(20 * 24px);
   margin-inline-start: -4px;
   padding-inline-start: 4px;
   overflow-y: auto;
@@ -121,8 +127,7 @@ body {
   grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--tug-space-sm);
-  min-height: 20px;
-  font-size: var(--tug-font-size-xs);
+  min-height: 24px;
 }
 
 /* @tug-renders-on: --tugx-report-surface */
@@ -136,19 +141,13 @@ body {
 
 /* @tug-renders-on: --tugx-report-surface, --tugx-report-card-surface */
 .report-figure-name {
-  min-width: 0;
-  overflow: hidden;
   color: var(--tugx-report-text-color);
   font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* @tug-renders-on: --tugx-report-surface, --tugx-report-card-surface */
 .report-figure-history {
   color: var(--tugx-report-subtle-color);
-  font-size: var(--tug-font-size-2xs);
 }
 
 .report-figure-word {
@@ -172,6 +171,7 @@ body {
 }
 
 .report-figure-phases {
+  --tugx-step-row-compact-detail-size: var(--tug-font-size-sm);
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-2xs);
@@ -196,13 +196,6 @@ body {
   gap: var(--tug-space-xs);
   color: var(--tugx-report-muted-color);
   font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
-}
-
-.report-figure-duration-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .report-figure-duration-track {
@@ -277,16 +270,12 @@ body {
   gap: var(--tug-space-sm);
   min-height: 1.4em;
   color: var(--tugx-report-muted-color);
-  font-size: var(--tug-font-size-xs);
   line-height: 1.4;
   white-space: nowrap;
 }
 
 .report-figure-child-description {
   flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .report-figure-child-time {
@@ -316,7 +305,6 @@ body {
   border-radius: var(--tug-radius-sm);
   background-color: var(--tugx-report-card-surface);
   color: var(--tugx-report-text-color);
-  font-size: var(--tug-font-size-xs);
   line-height: 1.35;
 }
 
@@ -337,7 +325,6 @@ body {
   margin-left: auto;
   color: var(--tugx-report-subtle-color);
   font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
   white-space: nowrap;
 }
 
@@ -346,7 +333,6 @@ body {
 .report-figure-red-message {
   color: var(--tugx-report-text-color);
   font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -382,7 +368,6 @@ body {
   flex-wrap: wrap;
   gap: 0 var(--tug-space-sm);
   color: var(--tugx-report-muted-color);
-  font-size: var(--tug-font-size-xs);
 }
 
 /* @tug-renders-on: --tugx-report-surface */
@@ -396,5 +381,4 @@ body {
 
 .report-figure-next code {
   font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
 }

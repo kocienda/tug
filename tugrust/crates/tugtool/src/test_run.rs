@@ -997,10 +997,9 @@ impl Follow {
             crates: 0,
             compile_error: None,
             vite_error: false,
-            progress: Progress {
-                text: "running".into(),
-                ..Progress::default()
-            },
+            // No line until there is a name to give: bun's dots name nothing
+            // until a test fails.
+            progress: Progress::default(),
         }
     }
 
@@ -1914,7 +1913,7 @@ mod tests {
             assert_eq!(
                 texts,
                 [
-                    "running",
+                    "",
                     "compiling alpha · 1 crate",
                     "compiling beta · 2 crates",
                     "finished"

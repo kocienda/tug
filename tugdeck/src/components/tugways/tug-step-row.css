@@ -22,6 +22,7 @@
  * @knob --tugx-step-row-pad — room above and below the content, none unless a host asks
  * @knob --tugx-step-row-body-gap — the gap between the body's controls
  * @knob --tugx-step-row-body-space-above — room above the body, apart from the detail line
+ * @knob --tugx-step-row-compact-detail-size (inherits) — the compact row's detail text size, for a host that sets no text that small
  * @knob --tugx-block-surface — the block surface the row paints
  */
 
@@ -146,7 +147,7 @@
 }
 
 .tug-step-row[data-density="compact"] .tug-step-row-detail {
-  font-size: 12px;
+  font-size: var(--tugx-step-row-compact-detail-size, 12px);
   line-height: 1.3;
 }
 

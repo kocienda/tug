@@ -12,6 +12,9 @@
  * taller than another. Colour is `data-state` on the figure and `data-status`
  * on a cell or a stage.
  *
+ * Two sizes of text and none smaller: `md` for the figure's own words, `sm` for
+ * its levels and for the line layout.
+ *
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context |
  * |------------------------------------------------|--------------------------------------------------|---------------|---------|
@@ -43,7 +46,7 @@ body {
   flex-direction: column;
   gap: 7px;
   min-width: 0;
-  font-size: var(--tug-font-size-sm);
+  font-size: var(--tug-font-size-md);
 }
 
 /* ---- The words ----------------------------------------------------------- */
@@ -63,11 +66,8 @@ body {
 .tug-progress-figure-label {
   flex: 0 1 auto;
   min-width: 4ch;
-  overflow: hidden;
   color: var(--tug7-element-global-text-normal-default-rest);
   font-weight: var(--tug-font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Words in the text face; the digits hold their columns as they climb. */
@@ -99,7 +99,6 @@ body {
   margin-inline-start: auto;
   overflow: hidden;
   color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -110,36 +109,7 @@ body {
 .tug-progress-figure-description {
   block-size: 1.4em;
   color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-xs);
   line-height: 1.4;
-}
-
-.tug-progress-figure-description-run {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A line longer than its room gives up its middle: a test's name is told from
-   its neighbours by its end. The run holds the whole text and the cut one, and
-   `data-truncated` picks (`internal/middle-truncation.ts`). */
-.tug-progress-figure-description-cut {
-  display: none;
-}
-
-.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-cut {
-  display: inline;
-}
-
-/* Out of sight, still read aloud and still in a copy. */
-.tug-progress-figure-description-run[data-truncated] > .tug-progress-figure-description-full {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 /* ---- The track: one height for every shape ------------------------------- */
@@ -297,23 +267,19 @@ body {
   grid-template-columns: fit-content(12ch) minmax(0, 1fr) minmax(0, 12ch);
   align-items: center;
   gap: 5px 10px;
-  font-size: var(--tug-font-size-xs);
+  font-size: var(--tug-font-size-sm);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-figure-level-name,
 .tug-progress-figure-level-description {
-  min-width: 0;
-  overflow: hidden;
   color: var(--tug7-element-global-text-normal-muted-rest);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---- One line ------------------------------------------------------------ */
 
 .tug-progress-figure[data-layout="line"] {
-  font-size: var(--tug-font-size-xs);
+  font-size: var(--tug-font-size-sm);
 }
 
 .tug-progress-figure[data-layout="line"] .tug-progress-figure-head {
@@ -323,5 +289,5 @@ body {
     minmax(0, var(--tugx-progress-figure-label-width, 12ch))
     minmax(40px, 1fr)
     minmax(0, var(--tugx-progress-figure-count-width, max-content));
-  min-block-size: 22px;
+  min-block-size: 24px;
 }

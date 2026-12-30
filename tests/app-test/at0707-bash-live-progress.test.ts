@@ -391,6 +391,15 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             line: run.querySelector(${JSON.stringify(RESULTS)}).getBoundingClientRect().left,
           };
         })()`);
+        // Every word the report draws, folds open, is 13px or more.
+        const small = await card.evalJS<string[]>(`(function () {
+          const run = document.querySelector(${JSON.stringify(RUN)});
+          return Array.from(run.querySelectorAll("*"))
+            .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== ""))
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13)
+            .map((el) => el.className + ": " + el.textContent);
+        })()`);
+        expect(small, "no small text in a report").toEqual([]);
         expect(room.dot - room.clip, "the pulse is not clipped").toBeGreaterThanOrEqual(room.width * 0.375);
         expect(Math.abs(room.dot - room.line), "the dots keep their column").toBeLessThan(1);
         expect(await text(card, `${RUN} [data-slot="report-figure-phases"]`)).toContain("Xcode build");
