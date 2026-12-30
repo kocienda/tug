@@ -2,6 +2,7 @@
    - --tugx-block-chrome-bg / --tugx-block-text-color           (shared chrome frame; from tugx-block.css)
    - --tugx-block-strip-bg / --tugx-block-strip-color           (shared header / footer strip)
    - --tugx-block-well-bg / --tugx-block-text-color-muted       (words in place of output, on the body's well)
+   - --tugx-block-well-bg / --tugx-block-text-color             (a well's text, under the header)
    - --tugx-block-tone-caution-bg / --tugx-block-tone-caution-color (shared caution chip)
    - --tugx-block-tone-remove-bg / --tugx-block-tone-remove-color   (shared error band)
    The chrome frames tool-call content as a flush, borderless row — a
@@ -255,6 +256,66 @@ body {
   padding: var(--tugx-toolnotice-padding);
   background-color: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color-muted);
+}
+
+/* ---- Well ---- */
+
+/* A part of the block opened under the header by its own disclosure, in both
+ * collapse states: a Bash block's whole command. It is recessed onto the
+ * body's well surface and ringed in the body's hairline, so it reads as
+ * content the header disclosed and not as more header. The text wraps and is
+ * never clamped; the Copy sits on its first line. Its top hairline is the
+ * header's divider (`block-header.css` drops the header's own when a well
+ * follows), and its bottom one divides it from a body beneath. */
+.tool-block-chrome-well {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tugx-block-header-gap);
+  padding: var(--tugx-toolnotice-padding);
+  background: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color);
+  border: 1px solid var(--tugx-block-hairline);
+  font-family: var(--tugx-block-code-font);
+  font-size: var(--tugx-toolnotice-text-size);
+  line-height: var(--tugx-toolnotice-line);
+}
+
+/* A notice band beneath draws its own top rule; the well yields its bottom
+ * one so the two never double. */
+.tool-block-chrome-well:has(+ [data-slot="tool-block-notice"]) {
+  border-bottom: 0;
+}
+
+/* Last in the panel: follow the panel's rounded corners, as the body does. */
+.tool-block-chrome-well:last-child {
+  border-bottom-left-radius: var(--tugx-block-chrome-radius);
+  border-bottom-right-radius: var(--tugx-block-chrome-radius);
+}
+
+.tool-block-chrome-well-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tool-block-chrome-well-content code {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+
+/* A line about the well's content, under it, on the well's own ground. */
+.tool-block-chrome-well-note {
+  margin-top: var(--tugx-block-header-gap);
+  background-color: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color-muted);
+  white-space: normal;
 }
 
 /* The failure explanation now rides the collapse-independent notice band

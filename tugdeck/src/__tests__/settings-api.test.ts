@@ -16,6 +16,7 @@
 import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
   parseCompactFloor,
+  parseDescribeCommands,
   fetchCardState,
   putCardState,
   putLayout,
@@ -790,6 +791,19 @@ describe("default project directory", () => {
       kind: "string",
       value: "",
     });
+  });
+});
+
+describe("parseDescribeCommands", () => {
+  test("reads on only for a stored true", () => {
+    expect(parseDescribeCommands({ kind: "bool", value: true })).toBe(true);
+  });
+
+  test("reads off for absent, false and mistyped values", () => {
+    expect(parseDescribeCommands(undefined)).toBe(false);
+    expect(parseDescribeCommands({ kind: "bool", value: false })).toBe(false);
+    expect(parseDescribeCommands({ kind: "string", value: "true" })).toBe(false);
+    expect(parseDescribeCommands({ kind: "i64", value: 1 })).toBe(false);
   });
 });
 

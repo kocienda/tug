@@ -27,10 +27,12 @@
 
 import { Subscribable } from "@/lib/subscribable";
 
-/** Serialized shape on the [A9] axis: only the overrides. */
+/** Serialized shape on the [A9] axis: only what the user changed. */
 export interface PersistedExpansionState {
   /** `toolUseId` → collapsed, recorded only where it differs from the default. */
   overrides: Record<string, boolean>;
+  /** The blocks whose well is open; absent when none is. */
+  wells?: string[];
 }
 
 export class ToolBlockExpansionState extends Subscribable {
@@ -41,6 +43,12 @@ export class ToolBlockExpansionState extends Subscribable {
    * reloaded block has no box to keep.
    */
   private openedRunning = new Set<string>();
+  /**
+   * Blocks whose well is open: the part of a block that opens under its
+   * header by a press of its own, apart from the body's fold. A Bash block's
+   * holds its whole command.
+   */
+  private wells = new Set<string>();
   private _version = 0;
 
   /**
@@ -93,22 +101,50 @@ export class ToolBlockExpansionState extends Subscribable {
     return this.overrides.size;
   }
 
+  /** Whether a block's well is open. Closed is the default. */
+  isWellOpen(toolUseId: string): boolean {
+    return this.wells.has(toolUseId);
+  }
+
   /**
-   * Serialize for [A9] capture. Returns `undefined` when no overrides
-   * exist so the bag carries no entry at all for the untouched case.
+   * Open or close a block's well. An open well's text is on screen, so a
+   * change bumps `version` and notifies as a fold does; a same-value write is
+   * silent.
+   */
+  setWellOpen(toolUseId: string, open: boolean): void {
+    if (this.wells.has(toolUseId) === open) return;
+    if (open) this.wells.add(toolUseId);
+    else this.wells.delete(toolUseId);
+    this._version += 1;
+    this.notify();
+  }
+
+  /**
+   * Serialize for [A9] capture. Returns `undefined` when no override and no
+   * open well exists, so the bag carries no entry at all for the untouched
+   * case.
    */
   toPersisted(): PersistedExpansionState | undefined {
-    if (this.overrides.size === 0) return undefined;
-    return { overrides: Object.fromEntries(this.overrides) };
+    if (this.overrides.size === 0 && this.wells.size === 0) return undefined;
+    return {
+      overrides: Object.fromEntries(this.overrides),
+      ...(this.wells.size > 0 ? { wells: [...this.wells] } : {}),
+    };
   }
 
   /** Seed from a saved [A9] value. Ignores malformed input. */
   seed(saved: PersistedExpansionState | undefined): void {
     if (saved === undefined || typeof saved !== "object") return;
     const overrides = saved.overrides;
-    if (overrides === null || typeof overrides !== "object") return;
-    for (const [key, value] of Object.entries(overrides)) {
-      if (typeof value === "boolean") this.overrides.set(key, value);
+    if (overrides !== null && typeof overrides === "object") {
+      for (const [key, value] of Object.entries(overrides)) {
+        if (typeof value === "boolean") this.overrides.set(key, value);
+      }
+    }
+    if (Array.isArray(saved.wells)) {
+      for (const id of saved.wells) {
+        if (typeof id === "string") this.wells.add(id);
+      }
     }
   }
 }

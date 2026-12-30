@@ -138,3 +138,24 @@
   border-top: 1px solid var(--tugx-block-hairline);
 }
 
+/* ---- The header's one line, in plain words ----
+ *
+ * A call with a description holds two texts in its header: the command and
+ * the description. `<html>` carries `data-describe-commands` while the switch
+ * is on (`lib/describe-commands-store.ts`), and these rules show one of the
+ * two by it, so flipping the switch restyles every block and renders none
+ * ([L06]). Off, the description is not shown. On, it stands in the command's
+ * place, and a call with no description keeps its command.
+ *
+ * On, the collapsed header is one line whichever text it holds, so a
+ * description that arrives late changes the words and not the height. The
+ * whole command is in the block's well. */
+:root:not([data-describe-commands]) [data-slot="bash-tool-block"] [data-slot="bash-tool-block-description"],
+:root[data-describe-commands]
+  [data-slot="bash-tool-block-command"]:has(+ [data-slot="bash-tool-block-description"]) {
+  display: none;
+}
+:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header[data-collapsed="true"] {
+  --tugx-toolheader-clamp-lines: 1;
+}
+

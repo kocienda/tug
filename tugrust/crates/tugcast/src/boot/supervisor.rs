@@ -431,6 +431,9 @@ pub(crate) async fn supervisor(
     // this pool for a summary: it is sentence-class work, which is this
     // pool's, and building the pool spawns nothing.
     supervisor.set_handover_agent(Arc::clone(&overview_agent));
+    // A Bash call that arrives with no description is given one line by the
+    // auxiliary pool, while the setting that shows such lines is on.
+    supervisor.set_describe_agent(Arc::clone(&aux_agent));
 
     // OVERVIEW — the Observer's live bridge. It taps the same CODE_OUTPUT
     // frames the digester narrates from plus the submission wire and

@@ -1679,6 +1679,12 @@ export interface CodeSessionSnapshot {
    */
   goal: GoalState | null;
   /**
+   * The one line a side model wrote for a Bash call that arrived with no
+   * description of its own, by `toolUseId`. The reference passes through
+   * from the reducer unchanged ([L02]). Read via `useCommandDescription`.
+   */
+  commandDescriptions: Readonly<Record<string, string>>;
+  /**
    * Wall-clock ms when the user-initiated interrupt round-trip
    * started (`interrupt()` from a content-bearing phase — CASE B), or
    * `null` while no interrupt is in flight. Mirrors the semantics of

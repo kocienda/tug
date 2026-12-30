@@ -954,6 +954,14 @@ export class SessionEngine {
           };
         }
         return { ...frame, turnKey: mintTurnKey() };
+      case "command_descriptions":
+        // The line tugcast had written for a Bash call with no description
+        // of its own: live when the answer comes back, replayed from the
+        // session ledger after the line that carried the call.
+        return {
+          type: "command_descriptions",
+          calls: frame.calls.map((call) => ({ toolUseId: call.tool_use_id, text: call.text })),
+        };
       case "task_started":
         // Background-job lifecycle frames (the JOBS cell's feed — unrelated
         // to the TaskCreate/TaskUpdate tool calls of the task list), folded into

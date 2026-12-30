@@ -4252,6 +4252,41 @@ async fn relay_session_io_tracked(
                                 }
                             }
                         }
+                        // The line written for a call that had no description
+                        // follows the replayed `tool_use`, not its result: a
+                        // card that reloads or wakes while the command still
+                        // runs replays the call with no result to follow.
+                        if in_replay
+                            && line_to_emit.windows(TOOL_USE_MARK.len()).any(|w| w == TOOL_USE_MARK)
+                            && let Some(ledger) = session_ledger
+                        {
+                            let ids = bash_call_ids(&line_to_emit);
+                            if !ids.is_empty() {
+                                match ledger.run(move |l| l.command_descriptions_for(&ids)).await {
+                                    Ok(calls) if !calls.is_empty() => {
+                                        let restore = Frame::new(
+                                            FeedId::CODE_OUTPUT,
+                                            splice_tug_session_id(
+                                                &crate::describe_commands::command_descriptions_frame(&calls),
+                                                tug_session_id.as_str(),
+                                            ),
+                                        );
+                                        if merger_tx.send(restore).await.is_err() {
+                                            warn!(session = %tug_session_id, "merger receiver closed; ending relay");
+                                            return RelayOutcome::Cancelled;
+                                        }
+                                    }
+                                    Ok(_) => {}
+                                    Err(e) => {
+                                        warn!(
+                                            session = %tug_session_id,
+                                            error = %e,
+                                            "command_descriptions_for failed; replayed calls show their commands"
+                                        );
+                                    }
+                                }
+                            }
+                        }
                     }
                     Ok(None) => {
                         if let Some((stale, reason)) = resume_failed.take() {
@@ -4665,14 +4700,29 @@ fn inject_replay_telemetry(
 /// replayed line is parsed for its ids.
 const TOOL_RESULT_MARK: &[u8] = b"\"type\":\"tool_result\"";
 
-/// The `tool_use_id` of every `tool_result` a line carries: the line itself,
-/// or each frame of a `replay_batch`. An unparseable line carries none.
+/// The bytes every line carrying a `tool_use` holds, tested the same way.
+const TOOL_USE_MARK: &[u8] = b"\"type\":\"tool_use\"";
+
+/// The `tool_use_id` of every `tool_result` a line carries.
 fn tool_result_ids(line: &[u8]) -> Vec<String> {
+    tool_frame_ids(line, |frame| frame["type"] == "tool_result")
+}
+
+/// The `tool_use_id` of every Bash `tool_use` a line carries.
+fn bash_call_ids(line: &[u8]) -> Vec<String> {
+    tool_frame_ids(line, |frame| {
+        frame["type"] == "tool_use" && frame["tool_name"] == "Bash"
+    })
+}
+
+/// The `tool_use_id` of every frame of a line that `wanted` picks: the line
+/// itself, or each frame of a `replay_batch`. An unparseable line carries none.
+fn tool_frame_ids(line: &[u8], wanted: impl Fn(&serde_json::Value) -> bool) -> Vec<String> {
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(line) else {
         return Vec::new();
     };
     let id_of = |frame: &serde_json::Value| -> Option<String> {
-        if frame.get("type").and_then(|t| t.as_str()) != Some("tool_result") {
+        if !wanted(frame) {
             return None;
         }
         frame
@@ -8979,6 +9029,23 @@ mod tests {
     }
 
     #[test]
+    fn bash_call_ids_reads_only_bash_calls() {
+        let batch = serde_json::json!({
+            "type": "replay_batch",
+            "frames": [
+                { "type": "tool_use", "tool_use_id": "toolu_1", "tool_name": "Bash" },
+                { "type": "tool_use", "tool_use_id": "toolu_2", "tool_name": "Read" },
+                { "type": "tool_result", "tool_use_id": "toolu_3", "output": "" },
+                { "type": "tool_use", "tool_use_id": "toolu_4", "tool_name": "Bash" },
+            ],
+        })
+        .to_string()
+        .into_bytes();
+        assert_eq!(bash_call_ids(&batch), ["toolu_1", "toolu_4"]);
+        assert!(bash_call_ids(b"not json").is_empty());
+    }
+
+    #[test]
     fn settled_runs_frame_gives_each_calls_runs_back_as_written() {
         let calls = vec![
             (
@@ -8997,25 +9064,15 @@ mod tests {
         );
     }
 
-    /// End to end through the real relay: a call's recorded runs follow the
-    /// replayed line that carried its `tool_result`, spliced like every
-    /// CODE_OUTPUT frame; a live `tool_result` outside the bracket brings
-    /// nothing back.
-    #[tokio::test]
-    async fn a_replayed_tool_result_is_followed_by_its_recorded_runs() {
+    /// Feed `frames` to the real relay as tugcode's lines, over `ledger`, and
+    /// return every frame it forwarded.
+    async fn relayed(
+        ledger: Arc<crate::session_ledger::SessionLedger>,
+        frames: &[&str],
+    ) -> Vec<serde_json::Value> {
         use crate::feeds::agent_supervisor::CountingSessionsRecorder;
         use crate::feeds::workspace_registry::WorkspaceKey;
 
-        let ledger =
-            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
-        ledger
-            .record_settled_runs(
-                "toolu_R",
-                "claude-1",
-                br#"[{"run_id":"r","unit":"file","units":[]}]"#,
-                1,
-            )
-            .expect("record");
         let handle = crate::ledger_handle::LedgerHandle::new(ledger);
 
         let tug_session_id = TugSessionId::new("tug-settled".to_string());
@@ -9057,26 +9114,53 @@ mod tests {
             .await
         });
 
-        for frame in [
-            r#"{"type":"protocol_ack"}"#,
-            r#"{"type":"replay_started"}"#,
-            r#"{"type":"tool_result","tool_use_id":"toolu_R","output":"","is_error":false}"#,
-            r#"{"type":"replay_complete","count":0,"firstLoadedTurnIndex":0,"totalTurns":0,"hasOlder":false,"ipc_version":2}"#,
-            r#"{"type":"tool_result","tool_use_id":"toolu_R","output":"","is_error":false}"#,
-        ] {
+        for frame in frames {
             feed_w.write_all(frame.as_bytes()).await.expect("write");
             feed_w.write_all(b"\n").await.expect("write newline");
         }
         drop(feed_w);
         let _ = relay.await.expect("relay task");
 
+        let mut forwarded = Vec::new();
+        while let Ok(frame) = merger_rx.try_recv() {
+            if let Ok(value) = serde_json::from_slice(&frame.payload) {
+                forwarded.push(value);
+            }
+        }
+        forwarded
+    }
+
+    /// End to end through the real relay: a call's recorded runs follow the
+    /// replayed line that carried its `tool_result`, spliced like every
+    /// CODE_OUTPUT frame; a live `tool_result` outside the bracket brings
+    /// nothing back.
+    #[tokio::test]
+    async fn a_replayed_tool_result_is_followed_by_its_recorded_runs() {
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        ledger
+            .record_settled_runs(
+                "toolu_R",
+                "claude-1",
+                br#"[{"run_id":"r","unit":"file","units":[]}]"#,
+                1,
+            )
+            .expect("record");
+        let forwarded = relayed(
+            ledger,
+            &[
+                r#"{"type":"protocol_ack"}"#,
+                r#"{"type":"replay_started"}"#,
+                r#"{"type":"tool_result","tool_use_id":"toolu_R","output":"","is_error":false}"#,
+                r#"{"type":"replay_complete","count":0,"firstLoadedTurnIndex":0,"totalTurns":0,"hasOlder":false,"ipc_version":2}"#,
+                r#"{"type":"tool_result","tool_use_id":"toolu_R","output":"","is_error":false}"#,
+            ],
+        )
+        .await;
+
         let mut kinds = Vec::new();
         let mut restore = None;
-        while let Ok(frame) = merger_rx.try_recv() {
-            let value: serde_json::Value = match serde_json::from_slice(&frame.payload) {
-                Ok(v) => v,
-                Err(_) => continue,
-            };
+        for value in forwarded {
             let kind = value["type"].as_str().unwrap_or("").to_string();
             if kind == "settled_runs" {
                 restore = Some(value.clone());
@@ -9103,6 +9187,57 @@ mod tests {
         assert_eq!(restore["calls"][0]["tool_use_id"], "toolu_R");
         assert_eq!(restore["calls"][0]["runs"][0]["run_id"], "r");
     }
+
+    /// A call still running when its card reloads replays with no
+    /// `tool_result`, so the line written for it follows the `tool_use`. A
+    /// live `tool_use` outside the bracket brings nothing back.
+    #[tokio::test]
+    async fn a_replayed_running_call_is_followed_by_its_written_line() {
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        ledger
+            .record_command_description("toolu_W", "claude-1", "Run the tests", 1)
+            .expect("record");
+        let call = r#"{"type":"tool_use","msg_id":"m","seq":1,"tool_name":"Bash","tool_use_id":"toolu_W","input":{"command":"just test"},"ipc_version":2}"#;
+        let forwarded = relayed(
+            ledger,
+            &[
+                r#"{"type":"protocol_ack"}"#,
+                r#"{"type":"replay_started"}"#,
+                call,
+                r#"{"type":"replay_complete","count":0,"firstLoadedTurnIndex":0,"totalTurns":0,"hasOlder":false,"ipc_version":2}"#,
+                call,
+            ],
+        )
+        .await;
+        let kinds: Vec<&str> = forwarded
+            .iter()
+            .filter_map(|frame| frame["type"].as_str())
+            .filter(|kind| {
+                matches!(
+                    *kind,
+                    "tool_use" | "command_descriptions" | "replay_complete"
+                )
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "tool_use",
+                "command_descriptions",
+                "replay_complete",
+                "tool_use"
+            ]
+        );
+        let restore = forwarded
+            .iter()
+            .find(|frame| frame["type"] == "command_descriptions")
+            .unwrap();
+        assert_eq!(restore["tug_session_id"], "tug-settled");
+        assert_eq!(restore["calls"][0]["tool_use_id"], "toolu_W");
+        assert_eq!(restore["calls"][0]["text"], "Run the tests");
+    }
+
     // ---- parse_session_title ------------------------------------------
 
     #[test]

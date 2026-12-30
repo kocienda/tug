@@ -801,6 +801,26 @@ const settledRuns = obj({
 });
 
 /**
+ * `command_descriptions` — from tugcast: the one line a side model wrote for
+ * each named Bash call that arrived with no description of its own. Sent
+ * once when a live call's answer comes back, and again after a replayed
+ * line that carried the call's `tool_use`, from the session ledger. The
+ * deck holds the line per call and shows it as the call's header while
+ * commands are described in plain words.
+ */
+export interface CommandDescriptionsFrame {
+  type: "command_descriptions";
+  calls: { tool_use_id: string; text: string }[];
+  tug_session_id?: string;
+}
+
+const commandDescriptions = obj({
+  type: lit("command_descriptions"),
+  calls: arr(obj({ tool_use_id: str, text: str })),
+  tug_session_id: opt(str),
+});
+
+/**
  * `job_progress` — from tugcast, while a background Bash job runs: the newest
  * progress line in the job's output, parsed. tugcast follows the file the
  * harness writes the job's output to and every literal file its command
@@ -986,6 +1006,8 @@ export const OUTBOUND_DECODERS = {
   settled_runs: settledRuns,
   // From tugcast, not tugcode — see {@link JobProgressFrame}.
   job_progress: jobProgress,
+  // From tugcast, not tugcode — see {@link CommandDescriptionsFrame}.
+  command_descriptions: commandDescriptions,
 } as const satisfies {
   readonly [T in Exclude<OutboundTag, "replay_batch">]?: Decoder<Admitted<T>>;
 } & {
@@ -994,6 +1016,7 @@ export const OUTBOUND_DECODERS = {
   readonly report: Decoder<ReportFrame>;
   readonly settled_runs: Decoder<SettledRunsFrame>;
   readonly job_progress: Decoder<JobProgressFrame>;
+  readonly command_descriptions: Decoder<CommandDescriptionsFrame>;
 };
 
 /** A wire tag with a decoder. */

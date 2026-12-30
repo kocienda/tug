@@ -1765,6 +1765,18 @@ export interface ServerTurnEvent {
   cardId: string;
 }
 
+/**
+ * The one line a side model wrote for each named Bash call that arrived with
+ * no description of its own. Live it carries one call, when its answer comes
+ * back; on replay it carries the calls a replayed line held, read back
+ * from the session ledger. The reducer holds a line per call.
+ */
+export interface CommandDescriptionsEvent {
+  type: "command_descriptions";
+  calls: ReadonlyArray<{ toolUseId: string; text: string }>;
+  tug_session_id?: string;
+}
+
 /** Discriminated union of events the reducer accepts. */
 export type CodeSessionEvent =
   | SendActionEvent
@@ -1841,6 +1853,7 @@ export type CodeSessionEvent =
   | TaskProgressEvent
   | BackgroundTasksChangedEvent
   | ClearJobsActionEvent
+  | CommandDescriptionsEvent
   | BindResumeAcknowledgedEvent
   | BeginLoadPreviousEvent
   | BeginCatchUpEvent

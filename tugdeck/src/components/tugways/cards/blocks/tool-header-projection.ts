@@ -26,6 +26,12 @@
  * the reader, and the summaries are formatted metadata rather than the
  * call's content.
  *
+ * A block's **well** — the part that opens under the header by its own
+ * disclosure, a Bash block's whole command — is a third unit, directly after
+ * the header's, and only while it is open: its container is mounted only
+ * then. {@link toolWellParts} projects it, and the index gates it on the
+ * card's expansion state.
+ *
  * **Routing must mirror the dispatch, not the registry.** A drifted call (an
  * unknown tool, or a registered wrapper whose `structured_result` failed its
  * shape schema) renders `DefaultToolBlock` regardless of what
@@ -56,6 +62,7 @@ import {
   narrowBashInput,
   narrowStructured as narrowBashStructured,
 } from "./bash-tool-block";
+import { bashDescription } from "./bash-description";
 import { parseGitCommit } from "@/components/tugways/body-kinds/commit-block";
 import {
   CronToolBlock,
@@ -148,6 +155,8 @@ import {
   narrowWorktreeInput,
 } from "./worktree-tool-block";
 
+const NO_WRITTEN_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({});
+
 /** The name + target a block's header displays; either may be absent. */
 interface HeaderProjection {
   name?: string;
@@ -158,9 +167,27 @@ interface HeaderProjection {
  * Bash takes the name "Git Commit" for a commit and keeps its command row; the
  * receipt line at the block's foot is unmarked. Mirrors the wrapper's own
  * routing via the same helpers it uses.
+ *
+ * The header holds two texts, the command and the call's description, and a
+ * stylesheet shows one: the description while the Describe Commands switch is
+ * on and the call has one, the command otherwise. `describeCommands` is that
+ * switch, so the target projected is the one on screen. A call with no
+ * description of its own may have been given a line by a side model;
+ * `written` is the session's lines by call, and the call's stands where its
+ * own would.
  */
-function bashHeader(message: ToolUseMessage): HeaderProjection {
-  const command = narrowBashInput(message.input).command;
+function bashHeader(
+  message: ToolUseMessage,
+  describeCommands: boolean,
+  written: Readonly<Record<string, string>>,
+): HeaderProjection {
+  const input = narrowBashInput(message.input);
+  const command = input.command;
+  // The block draws neither text until the command has begun to arrive.
+  const described =
+    describeCommands && command !== undefined
+      ? (bashDescription(input.description) ?? bashDescription(written[message.toolUseId]))
+      : undefined;
   const terminal = composeTerminalData(
     narrowBashStructured(message.structuredResult),
     extractTextOutput(message.result),
@@ -172,12 +199,23 @@ function bashHeader(message: ToolUseMessage): HeaderProjection {
     /\bgit\b[\s\S]*\bcommit\b/.test(command) &&
     parseGitCommit(command, terminal.stdout ?? "") !== null
   ) {
-    return { name: "Git Commit", target: command };
+    return { name: "Git Commit", target: described ?? command };
   }
   return {
     name: message.toolName,
-    target: command !== undefined && command !== "" ? command : undefined,
+    target: described ?? (command !== undefined && command !== "" ? command : undefined),
   };
+}
+
+/**
+ * The text of a block's open well, in DOM order: a Bash call's whole command.
+ * Empty for every other block, and for a Bash call with no command yet. The
+ * caller gates it on the well being open.
+ */
+export function toolWellParts(message: ToolUseMessage): string[] {
+  if (renderedToolBlock(message) !== BashToolBlock) return [];
+  const command = narrowBashInput(message.input).command;
+  return command !== undefined && command !== "" ? [command] : [];
 }
 
 /** The Agent header's args span — the agent type and description, adjacent. */
@@ -208,11 +246,18 @@ function fileRefHeader(
 /**
  * The header text of one top-level tool call, in DOM order. Empty for a
  * hidden tool (no ink at all) and for `TaskInlineToolBlock`, which renders a
- * quiet marker line rather than a block header.
+ * quiet marker line rather than a block header. `describeCommands` is the
+ * Describe Commands switch, which decides which of a Bash header's two texts
+ * is on screen, and `written` the lines a side model wrote for calls that
+ * had no description, by call.
  */
-export function toolHeaderParts(message: ToolUseMessage): string[] {
+export function toolHeaderParts(
+  message: ToolUseMessage,
+  describeCommands = false,
+  written: Readonly<Record<string, string>> = NO_WRITTEN_DESCRIPTIONS,
+): string[] {
   const factory = renderedToolBlock(message);
-  const projection = projectHeader(factory, message);
+  const projection = projectHeader(factory, message, describeCommands, written);
   const parts: string[] = [];
   if (projection.name !== undefined && projection.name !== "") {
     parts.push(projection.name);
@@ -226,11 +271,13 @@ export function toolHeaderParts(message: ToolUseMessage): string[] {
 function projectHeader(
   factory: ReturnType<typeof renderedToolBlock>,
   message: ToolUseMessage,
+  describeCommands: boolean,
+  written: Readonly<Record<string, string>>,
 ): HeaderProjection {
   const name = message.toolName;
   switch (factory) {
     case BashToolBlock:
-      return bashHeader(message);
+      return bashHeader(message, describeCommands, written);
     case ReadToolBlock:
       return fileRefHeader(message, narrowReadInput(message.input).file_path);
     case WriteToolBlock: {

@@ -743,7 +743,12 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // Raised from 35 for `retry-offer.ts`, the offer to send a turn again after
     // a renewed sign-in: `send()` clears it on every turn a test declaring this
     // subtree drives, so it is the same reach. Raised in place.
-    "tugdeck/src/lib/code-session-store/": 36,
+    //
+    // Raised from 36 for `hooks/use-command-description.ts`, the one-key read
+    // of the line written for a Bash call: every Bash block a test declaring
+    // this subtree draws subscribes through it, so it is the same reach.
+    // Raised in place.
+    "tugdeck/src/lib/code-session-store/": 37,
 
     // Raised from 19 for `streaming-flush.ts`, which is not new reach: it is
     // the streaming block's frame coalescer, lifted out of

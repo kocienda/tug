@@ -59,6 +59,17 @@
  * general, not error-only: the tone selects the icon. The full detail still
  * lives in the body, one expand away.
  *
+ * ## Well — a part that opens by a press of its own
+ *
+ * A wrapper that passes `well` gets a disclosure on the header's trailing
+ * edge and, while it is open, a recessed region directly under the header
+ * with its own Copy. It is apart from the body's fold: it opens under a
+ * collapsed header, under a running call and under an ended one, and opening
+ * it opens nothing else. A Bash block's holds its whole command, unclamped.
+ * Its open state is the card's, per tool use id ({@link useToolBlockWell}),
+ * and its content is mounted only while it is open, so a closed well holds
+ * no text Find could count and nobody could see.
+ *
  * `caution` is rendered as an inline `SessionCautionBadge` in the header
  * per [D04] / [Q03] — three reasons surface: `unknown_tool`,
  * `unknown_shape`, `version_drift`. The chrome owns only the
@@ -111,12 +122,16 @@
 import "./block-chrome.css";
 
 import React from "react";
+import { SquareTerminal } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { BlockFoldSuppressedContext } from "@/components/tugways/body-kinds/affordances";
 
-import { ToolBlockCollapseContext, ToolUseIdContext } from "./collapse-context";
+import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
+
+import { ToolBlockCollapseContext, ToolUseIdContext, useToolBlockWell } from "./collapse-context";
 import { BlockHeader } from "./block-header";
 import type { BlockAltitude } from "./block-strip";
 import { BlockNoticeBand, type BlockNotice } from "./block-notice";
@@ -180,6 +195,24 @@ export function useChromeActionsTarget(): HTMLDivElement | null {
  * without one component carrying every variant's structure.
  */
 export type BlockVariant = "tool" | "receipt" | "note" | "data";
+
+/**
+ * A block's well: one part of it that opens under the header by a press of
+ * its own, apart from the body's fold. See the module docstring.
+ */
+export interface BlockWell {
+  /** What the well holds, as its disclosure names it ("command"). */
+  label: string;
+  /** What the well's own Copy writes. */
+  copyText: string;
+  /** The well's content. Mounted only while the well is open. */
+  content: React.ReactNode;
+  /**
+   * A line about the content, set under it in muted text: where it came
+   * from, or what the header shows in its place. Not searched by Find.
+   */
+  note?: string;
+}
 
 export interface BlockChromeProps {
   /**
@@ -304,6 +337,12 @@ export interface BlockChromeProps {
    */
   progress?: React.ReactNode;
   /**
+   * A part of the block that opens directly under the header by a disclosure
+   * of its own, in both collapse states and in every state of the call. See
+   * {@link BlockWell}.
+   */
+  well?: BlockWell;
+  /**
    * The body is what the call printed. While the call runs the block can be
    * opened to a box of one height, which it keeps when the result replaces the
    * stream, and the header counts the lines as they come. Standing alone, with
@@ -392,6 +431,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   footerBadges,
   notice,
   progress,
+  well,
   holdsOutput = false,
   figures,
   variant = "tool",
@@ -429,6 +469,10 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   // root, not just collapsed ones ([P01]).
   const toolUseIdFromContext = React.useContext(ToolUseIdContext);
   const toolUseId = blockCollapse?.toolUseId ?? toolUseIdFromContext ?? undefined;
+  // The well's open state is the card's, beside the fold's; the press that
+  // changes it is the only thing that mounts or unmounts the well ([L44]).
+  const { open: wellOpen, setOpen: setWellOpen } = useToolBlockWell(toolUseId);
+  const wellShown = well !== undefined && wellOpen;
   // The actions-slot target is a real DOM node that descendants portal
   // into. Tracking it in React state (rather than a ref alone) so the
   // context value re-publishes once the node mounts — the body kind's
@@ -584,6 +628,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
       data-caution={caution?.reason ?? undefined}
       data-block-collapsed={blockCollapsed ? "true" : undefined}
       data-empty-body={hasExpandableContent ? undefined : "true"}
+      data-well-open={wellShown ? "true" : undefined}
       data-tool-use-id={toolUseId}
       className={cn("tool-block-chrome", className)}
     >
@@ -607,9 +652,49 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         disclosure={disclosure}
         actions={headerActions}
         actionsLeading={headerActionsLeading}
-        actionsTrailing={headerActionsTrailing}
+        actionsTrailing={
+          well !== undefined ? (
+            <>
+              <TugBlockFoldCue
+                open={wellOpen}
+                onOpenChange={setWellOpen}
+                icon={<SquareTerminal />}
+                subtype="icon"
+                size="xs"
+                collapsedLabel={`Show ${well.label}`}
+                expandedLabel={`Hide ${well.label}`}
+                collapsedAriaLabel={`Show the whole ${well.label}`}
+                expandedAriaLabel={`Hide the whole ${well.label}`}
+                tooltip={wellOpen ? `Hide the whole ${well.label}` : `Show the whole ${well.label}`}
+                data-slot="tool-block-well-toggle"
+              />
+              {headerActionsTrailing}
+            </>
+          ) : (
+            headerActionsTrailing
+          )
+        }
         actionsSlotRef={setActionsTarget}
       />
+      {wellShown ? (
+        <div className="tool-block-chrome-well" data-slot="tool-block-well">
+          <div className="tool-block-chrome-well-content">
+            {well.content}
+            {well.note !== undefined ? (
+              <div className="tool-block-chrome-well-note" data-slot="tool-block-well-note">
+                {well.note}
+              </div>
+            ) : null}
+          </div>
+          <BlockCopyButton
+            subtype="icon"
+            size="xs"
+            getText={() => well.copyText}
+            aria-label={`Copy ${well.label}`}
+            data-slot="tool-block-well-copy"
+          />
+        </div>
+      ) : null}
       {progress}
       {/* The notice band sits OUTSIDE the collapse guard — between the header
           and the body — so a short explanation stays readable while

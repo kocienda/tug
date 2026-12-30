@@ -525,6 +525,10 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     "task_updated",
     "task_progress",
     "background_tasks_changed",
+    // The line written for a Bash call with no description. Live it follows
+    // the call by seconds; on a replay it rides after the line that carried
+    // the call, which is the frame that says the replay is still arriving.
+    "command_descriptions",
     // A folder grant's or removal's answer — a live tugcode's, never a replay's.
     "directory_result",
     // A refused mode change — a live claude's answer, never a replay's.

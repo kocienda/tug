@@ -2256,6 +2256,31 @@ impl SessionLedger {
                 DELETE FROM settled_runs WHERE session_id = OLD.session_id;
             END;
 
+            -- The one line a side model wrote for a Bash call that arrived
+            -- with no description of its own, shown as the call's header
+            -- while commands are described in plain words. Written once,
+            -- when the answer comes back, and given back on replay after the
+            -- line that carried the call's `tool_use`, so a reloaded card
+            -- reads the line it read live and nothing is asked twice. Keyed
+            -- by the globally unique `tool_use_id`; it lives as long as its
+            -- session and goes with it.
+            CREATE TABLE IF NOT EXISTS command_descriptions (
+                tool_use_id TEXT PRIMARY KEY,
+                session_id  TEXT NOT NULL,
+                text        TEXT NOT NULL,
+                recorded_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS command_descriptions_session
+                ON command_descriptions(session_id);
+
+            CREATE TRIGGER IF NOT EXISTS command_descriptions_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM command_descriptions WHERE session_id = OLD.session_id;
+            END;
+
             -- The stretches of time each segment held a line that moved
             -- between engines: one row per run, a run ending where the next
             -- begins. The first are written when a switch is acknowledged,
@@ -7990,6 +8015,49 @@ impl SessionLedger {
         let rows = stmt
             .query_map(rusqlite::params_from_iter(tool_use_ids.iter()), |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Record the line written for one call. The first line a call is given
+    /// stays: a call is asked about once, and a second answer for it would
+    /// change words a reader has already seen.
+    pub fn record_command_description(
+        &self,
+        tool_use_id: &str,
+        session_id: &str,
+        text: &str,
+        recorded_at: i64,
+    ) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO command_descriptions (tool_use_id, session_id, text, recorded_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![tool_use_id, session_id, text, recorded_at],
+        )?;
+        Ok(())
+    }
+
+    /// The written lines of the calls asked for, as `(tool_use_id, text)`; a
+    /// call with none is absent. One query however many ids a replayed line
+    /// carries.
+    pub fn command_descriptions_for(
+        &self,
+        tool_use_ids: &[String],
+    ) -> Result<Vec<(String, String)>, LedgerError> {
+        if tool_use_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.db.lock();
+        let marks = vec!["?"; tool_use_ids.len()].join(", ");
+        let mut stmt = conn.prepare(&format!(
+            "SELECT tool_use_id, text FROM command_descriptions WHERE tool_use_id IN ({marks})
+             ORDER BY recorded_at ASC, tool_use_id ASC"
+        ))?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(tool_use_ids.iter()), |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
@@ -22786,6 +22854,91 @@ mod tests {
                 Finding::Absent => panic!("the finder missed {spelling}, which the ledger answers"),
             }
         }
+    }
+
+    // ── command descriptions ─────────────────────────────────────────────────
+
+    #[test]
+    fn a_command_description_reads_back_by_call_and_the_first_one_stays() {
+        let ledger = fresh();
+        ledger
+            .record_command_description("toolu_a", "s1", "Run the tests", 10)
+            .unwrap();
+        ledger
+            .record_command_description("toolu_a", "s1", "A second answer", 20)
+            .unwrap();
+        ledger
+            .record_command_description("toolu_b", "s1", "List the files", 30)
+            .unwrap();
+        let got = ledger
+            .command_descriptions_for(&[
+                "toolu_b".to_string(),
+                "toolu_a".to_string(),
+                "toolu_z".to_string(),
+            ])
+            .unwrap();
+        assert_eq!(
+            got,
+            vec![
+                ("toolu_a".to_string(), "Run the tests".to_string()),
+                ("toolu_b".to_string(), "List the files".to_string()),
+            ]
+        );
+        assert!(ledger.command_descriptions_for(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn trashing_a_session_removes_its_command_descriptions() {
+        let ledger = fresh();
+        seed_live(&ledger, "s1", WS_A, "card-1", millis(0));
+        seed_live(&ledger, "s2", WS_A, "card-2", millis(0));
+        ledger
+            .record_command_description("toolu_a", "s1", "Run the tests", 10)
+            .unwrap();
+        ledger
+            .record_command_description("toolu_b", "s2", "List the files", 10)
+            .unwrap();
+        {
+            let conn = ledger.db.lock();
+            conn.execute("DELETE FROM sessions WHERE session_id = 's1'", [])
+                .expect("delete session row");
+        }
+        let ids = vec!["toolu_a".to_string(), "toolu_b".to_string()];
+        assert_eq!(
+            ledger.command_descriptions_for(&ids).unwrap(),
+            vec![("toolu_b".to_string(), "List the files".to_string())]
+        );
+    }
+
+    /// A ledger written before the table existed gains it when the schema is
+    /// next brought up, as every open does.
+    #[test]
+    fn a_ledger_predating_command_descriptions_gains_the_table_at_open() {
+        let ledger = fresh();
+        {
+            let conn = ledger.db.lock();
+            conn.execute_batch(
+                "DROP TRIGGER command_descriptions_cascade_delete_on_session;
+                 DROP TABLE command_descriptions;",
+            )
+            .unwrap();
+            assert!(
+                SessionLedger::table_columns(&conn, "command_descriptions")
+                    .unwrap()
+                    .is_empty()
+            );
+            SessionLedger::bootstrap_schema(&conn, false).expect("bring the schema up again");
+        }
+        ledger
+            .record_command_description("toolu_a", "s1", "Run the tests", 10)
+            .unwrap();
+        assert_eq!(
+            ledger
+                .command_descriptions_for(&["toolu_a".to_string()])
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     // ── settled runs ─────────────────────────────────────────────────────────

@@ -92,6 +92,16 @@ export const FINDABLE_ATTR = "data-tugx-findable";
  */
 export const FIND_HIDDEN_ATTR = "data-tugx-find-hidden";
 
+/**
+ * Marks a container a stylesheet may hide whole: one of two texts in the DOM
+ * of which a page-wide attribute shows one (a Bash header's command and its
+ * description). No attribute on the element says which is shown, since the
+ * choice re-renders nothing, so the walk asks the element's computed style
+ * and skips one that is `display: none`. Only marked containers pay for the
+ * style read.
+ */
+export const FIND_SWITCHED_ATTR = "data-tugx-find-switched";
+
 const MATCH_HIGHLIGHT = "transcript-find-match";
 const ACTIVE_HIGHLIGHT = "transcript-find-active";
 
@@ -347,6 +357,7 @@ export function collectFindableUnits(rowEl: HTMLElement): HTMLElement[] {
     const parent = el.parentElement;
     if (parent !== null && parent.closest(`[${FINDABLE_ATTR}]`) !== null) continue;
     if (el.closest(`[${FIND_HIDDEN_ATTR}]`) !== null) continue;
+    if (el.hasAttribute(FIND_SWITCHED_ATTR) && getComputedStyle(el).display === "none") continue;
     units.push(el);
   }
   return units;

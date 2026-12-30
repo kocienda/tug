@@ -1055,6 +1055,9 @@ export class CodeSessionStore extends Subscribable {
       // The session's `/goal` — reference passed through unchanged
       // ([L02]). Read via `useGoalState`.
       goal: this.state.goal,
+      // The lines written for Bash calls with no description of their own;
+      // reference passed through unchanged ([L02]).
+      commandDescriptions: this.state.commandDescriptions,
     };
     this._cachedSnapshot = snap;
     return snap;

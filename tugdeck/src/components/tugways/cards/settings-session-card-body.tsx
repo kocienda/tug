@@ -8,7 +8,8 @@
  *   1. **Transcript** — Magnification (CSS `zoom` on the transcript
  *      root, per card). The macOS app's View › Zoom (a transform on the
  *      deck root) scales the whole window and composes with the per-card
- *      magnification.
+ *      magnification. Under it, the app-wide switch that heads a shell
+ *      command with what it is for.
  *   2. **Prompt Editor** — typography, view toggles, tab policy, and
  *      submit-key policy for the prompt editor.
  *   3. **AI Model** — the deck-wide default model / reasoning effort /
@@ -100,14 +101,18 @@ import {
   AUTO_RESUME_KEEP_AWAKE_KEY,
   type BatteryFloor,
   DEFAULT_BATTERY_FLOOR,
+  DESCRIBE_COMMANDS_DOMAIN,
+  DESCRIBE_COMMANDS_KEY,
   parseAutoResumeEnabled,
   parseBatteryFloor,
   parseHasBattery,
   parseCompactFloor,
+  parseDescribeCommands,
   parseKeepAwake,
   putAutoResumeEnabled,
   putCompactFloor,
   putBatteryFloor,
+  putDescribeCommands,
   putKeepAwake,
 } from "@/settings-api";
 
@@ -274,6 +279,13 @@ export function SettingsSessionCardBody() {
   const returnKeyId = useId();
   const enterKeyId = useId();
   const transcriptMagnificationSliderId = useId();
+  const describeCommandsId = useId();
+  const describeCommands = useTugbankValue(
+    DESCRIBE_COMMANDS_DOMAIN,
+    DESCRIBE_COMMANDS_KEY,
+    parseDescribeCommands,
+    false,
+  );
   const autoResumeId = useId();
   const keepAwakeId = useId();
   const batteryFloorId = useId();
@@ -319,6 +331,7 @@ export function SettingsSessionCardBody() {
       [activeLineGutterId]: (v: boolean) =>
         editorStore.set({ highlightActiveLineGutter: v }),
       [softTabsId]: (v: boolean) => editorStore.set({ softTabs: v }),
+      [describeCommandsId]: (v: boolean) => putDescribeCommands(v),
       [autoResumeId]: (v: boolean) => putAutoResumeEnabled(v),
       [keepAwakeId]: (v: boolean) => putKeepAwake(v),
     },
@@ -365,6 +378,15 @@ export function SettingsSessionCardBody() {
             />
             </TugSettingsRow>
           </TugSettingsGrid>
+          <TugSettingsSwitches>
+            <TugSwitch
+              label="Describe shell commands in plain words"
+              checked={describeCommands}
+              senderId={describeCommandsId}
+              size="md"
+              data-testid="settings-describe-commands"
+            />
+          </TugSettingsSwitches>
         </TugSettingsGroup>
 
         <TugSettingsGroup

@@ -441,6 +441,11 @@ pub struct LedgerEntry {
     /// and attaches it to a block only when exactly one run fits. Capped at
     /// [`OPEN_RUNS_CAP`], oldest out first.
     pub open_runs: std::collections::BTreeMap<String, OpenRun>,
+    /// The Bash calls a line has been asked for, so a call is asked about
+    /// once however many frames carry it. Held only to refuse a repeat, and
+    /// emptied when it passes [`super::OPEN_RUNS_CAP`] entries: a call that
+    /// old has had every frame it will have.
+    pub described_calls: std::collections::HashSet<String>,
     /// The last state each progress report label showed — its `done` count
     /// and its unit rows — kept on the session rather than on a run, because
     /// a card-level report with no call attached is still the session's
@@ -643,6 +648,7 @@ impl LedgerEntry {
             queued_commands: std::collections::BTreeSet::new(),
             ended_launches: std::collections::BTreeSet::new(),
             open_runs: std::collections::BTreeMap::new(),
+            described_calls: std::collections::HashSet::new(),
             report_marks: std::collections::HashMap::new(),
             quiesced: Arc::new(tokio::sync::Notify::new()),
             input_tx: None,

@@ -112,6 +112,12 @@ body {
   border-bottom: none;
 }
 
+/* The same for an open well: it is ringed in its own hairline, whose top edge
+ * is the header's divider in both collapse states. */
+.tool-call-header:has(+ [data-slot="tool-block-well"]) {
+  border-bottom: none;
+}
+
 /* The same, for a notice band one wrapper deep — the chrome's live band is a
  * tool's own wrapper (carrying its own `data-slot`) around a notice band. */
 .tool-call-header:has(+ * > [data-slot="tool-block-notice"]:first-child) {

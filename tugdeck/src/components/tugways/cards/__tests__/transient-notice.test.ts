@@ -42,6 +42,7 @@ function baseSnap(
     wakeTrigger: null,
     jobs: [],
     goal: null,
+    commandDescriptions: {},
     pendingDraftRestore: null,
     heldPrompt: null,
     pendingCommandInsert: null,

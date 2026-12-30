@@ -47,6 +47,7 @@ import { installGestureScope, NEVER_HELD } from "../lib/gesture-scope";
 import { setConnection } from "../lib/connection-singleton";
 import { TugbankClient } from "../lib/tugbank-client";
 import { setTugbankClient } from "../lib/tugbank-singleton";
+import { describeCommandsStore } from "../lib/describe-commands-store";
 import { ConnectionLifecycle, registerConnectionLifecycle } from "../lib/connection-lifecycle";
 import { registerCardDeck, registerDeckView } from "../lib/deck-store-registry";
 import { registerCardLifecycle } from "../lib/card-lifecycle";
@@ -322,6 +323,8 @@ const tugbankClient = new TugbankClient(connection);
 setTugbankClient(tugbankClient);
 // The page's diagnostic handles install when the Diagnostics switch says so.
 attachDiagnostics(tugbankClient);
+// A Bash header reads the Describe Commands switch off `<html>`.
+describeCommandsStore.install(tugbankClient);
 
 const isTestMode = window.__tugTestMode === true;
 

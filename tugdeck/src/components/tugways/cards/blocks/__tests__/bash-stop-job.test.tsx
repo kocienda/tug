@@ -16,7 +16,7 @@ afterAll(() => substrate.restore());
 function sessionWith(status: string) {
   const stopped: string[] = [];
   const job = (jobId: string, toolUseId: string) => ({ jobId, toolUseId, status, kind: "shell", description: "", startedAtMs: 0 });
-  const snapshot = { jobs: [job("other", "tu-other"), job("bjob1", "tu-1")] };
+  const snapshot = { jobs: [job("other", "tu-other"), job("bjob1", "tu-1")], commandDescriptions: {} };
   const session = {
     subscribe: () => () => {},
     getSnapshot: () => snapshot,

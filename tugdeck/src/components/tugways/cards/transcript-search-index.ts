@@ -95,7 +95,7 @@ import {
   extractTextOutput,
   renderedToolBlock,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
-import { toolHeaderParts } from "@/components/tugways/cards/blocks/tool-header-projection";
+import { toolHeaderParts, toolWellParts } from "@/components/tugways/cards/blocks/tool-header-projection";
 import { readWheelRow, wheelTurnFindUnits } from "@/lib/wheel-turn";
 import {
   computePreview,
@@ -361,6 +361,7 @@ function messageSegments(
   turnKey: string,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
+  describeCommands: DescribedCommands,
 ): RowSegment[] {
   switch (message.kind) {
     case "user_message":
@@ -462,7 +463,12 @@ function messageSegments(
       // the body outside the collapse; only the body, which `BlockChrome`
       // unmounts while collapsed, is expansion-gated.
       if (message.parentToolUseId !== undefined) return [];
-      const segments: RowSegment[] = domSegments(toolHeaderParts(message));
+      const segments: RowSegment[] = domSegments(toolHeaderParts(message, describeCommands.on, describeCommands.written));
+      // An open well stands directly under the header, in both collapse
+      // states; a closed one is not mounted.
+      if (expansion.isWellOpen(message.toolUseId)) {
+        segments.push(...domSegments(toolWellParts(message)));
+      }
       const collapsed = expansion.resolve(
         message.toolUseId,
         collapseDefaultForMessage(message),
@@ -600,11 +606,24 @@ function domSegments(parts: string[]): RowSegment[] {
   return parts.map((text) => ({ kind: "dom" as const, text }));
 }
 
+/**
+ * What decides which text a Bash header shows: the Describe Commands switch,
+ * and the lines a side model wrote for calls that had no description of
+ * their own, by call.
+ */
+export interface DescribedCommands {
+  on: boolean;
+  written: Readonly<Record<string, string>>;
+}
+
+const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {} };
+
 /** Ordered search segments of one transcript row. */
 function rowSegments(
   descriptor: SessionRowDescriptor,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
+  describeCommands: DescribedCommands,
 ): RowSegment[] {
   if (descriptor.kind === "ghost" || descriptor.kind === "held") return [];
   if (descriptor.kind === "shell") {
@@ -644,7 +663,7 @@ function rowSegments(
     const message = messages[j];
     if (message !== undefined) {
       segments.push(
-        ...messageSegments(message, descriptor.turnKey, streamingStore, expansion),
+        ...messageSegments(message, descriptor.turnKey, streamingStore, expansion, describeCommands),
       );
     }
   }
@@ -655,17 +674,19 @@ function rowSegments(
  * Build the whole-transcript row→segments index: `result[i]` is the ordered
  * list of search segments of data-source row `i` (empty for non-searchable
  * rows). The array length equals `dataSource.numberOfItems()`, so a match's
- * `row` is a valid `scrollToIndex` target.
+ * `row` is a valid `scrollToIndex` target. `describeCommands` says which of a
+ * Bash header's two texts is on screen, and the index projects that one.
  */
 export function buildTranscriptSearchSegments(
   dataSource: SessionTranscriptDataSource,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
+  describeCommands: DescribedCommands = COMMANDS_NOT_DESCRIBED,
 ): RowSegment[][] {
   const n = dataSource.numberOfItems();
   const rows: RowSegment[][] = new Array(n);
   for (let i = 0; i < n; i++) {
-    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion);
+    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion, describeCommands);
   }
   return rows;
 }

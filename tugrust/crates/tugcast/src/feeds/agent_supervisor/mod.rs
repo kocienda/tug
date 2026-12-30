@@ -537,6 +537,11 @@ pub struct AgentSupervisor {
     /// for the incoming model ([P14]). `None` until wired; a switch without
     /// one trims instead.
     pub handover_agent: Option<Arc<crate::shared_agent::SharedAgentPool>>,
+    /// The pool that writes one line for a Bash call that arrived with no
+    /// description of its own. `None` until wired, and in tests that do not
+    /// exercise it; without one no call is asked about. Set via
+    /// [`AgentSupervisor::set_describe_agent`].
+    pub describe_agent: Option<Arc<crate::shared_agent::SharedAgentPool>>,
     /// The one digester, read by the `list_digest_lines` CONTROL op — the
     /// deck's mount-time tail. Shared with the digest bridge, which is its
     /// only writer. `None` in tests that don't exercise the read (and before
@@ -2593,6 +2598,7 @@ impl AgentSupervisor {
             report_gaps: None,
             semantic_index: None,
             handover_agent: None,
+            describe_agent: None,
             digester: None,
             scribe: None,
             paid_login_gate: None,
@@ -4014,6 +4020,12 @@ impl AgentSupervisor {
         self.handover_agent = Some(pool);
     }
 
+    /// Wire the pool that describes a Bash call with no description, called
+    /// once from `main.rs`.
+    pub fn set_describe_agent(&mut self, pool: Arc<crate::shared_agent::SharedAgentPool>) {
+        self.describe_agent = Some(pool);
+    }
+
     /// Record a moved session's prompt lineage: the chain the session it moved
     /// away from reads through, followed by the new id.
     ///
@@ -4654,6 +4666,91 @@ impl AgentSupervisor {
             let Some(oldest) = oldest else { break };
             entry.open_runs.remove(&oldest);
         }
+    }
+
+    /// Ask the side model for one line about a live Bash call that arrived
+    /// with no description, when the setting is on and the session is not
+    /// private. The `tool_use` frame is the whole trigger: nothing waits on
+    /// the answer, nothing retries, and a call is asked about once.
+    ///
+    /// The answer is kept in the session ledger by call and published as a
+    /// `command_descriptions` frame for the call's block. Replay-guarded like
+    /// every fold here: a replayed call reads its line back from the ledger.
+    pub(super) async fn describe_command(&self, session_id: &TugSessionId, payload: &[u8]) {
+        use crate::describe_commands as describe;
+        let Some(call) = describe::parse_bash_call(payload) else {
+            return;
+        };
+        let (Some(pool), Some(ledger)) = (self.describe_agent.clone(), self.session_ledger.clone())
+        else {
+            return;
+        };
+        if call.described || call.command.is_empty() {
+            return;
+        }
+        let switch_on = describe::describe_commands_enabled(self.bank.as_deref());
+        if !switch_on {
+            return;
+        }
+        let entry_arc = {
+            let ledger = self.ledger.lock().await;
+            ledger.get(session_id).cloned()
+        };
+        let Some(entry_arc) = entry_arc else {
+            return;
+        };
+        let engine_session_id = {
+            let mut entry = entry_arc.lock().await;
+            let Some(engine_session_id) = entry.engine_session_id.clone() else {
+                return;
+            };
+            let gates = describe::Gates {
+                switch_on,
+                // Unreadable is private: a private session's commands never
+                // reach a second model.
+                private: ledger
+                    .is_session_private(&engine_session_id)
+                    .unwrap_or(true),
+                replaying: entry.replay_brackets_open != 0,
+                already_asked: entry.described_calls.contains(&call.tool_use_id),
+            };
+            if !describe::should_ask(&call, gates) {
+                return;
+            }
+            if entry.described_calls.len() >= OPEN_RUNS_CAP {
+                entry.described_calls.clear();
+            }
+            entry.described_calls.insert(call.tool_use_id.clone());
+            engine_session_id
+        };
+        let said = self.digester.as_ref().and_then(|digester| {
+            crate::feeds::session_digest::lock_digester(digester)
+                .digest(session_id.as_str())
+                .and_then(describe::last_said)
+        });
+        let code_output = self.code_output.clone();
+        let card = session_id.to_string();
+        tokio::spawn(async move {
+            let Some(line) = describe::write_line(&pool, &call.command, said.as_deref()).await
+            else {
+                return;
+            };
+            let now_ms = crate::session_ledger::now_millis();
+            if let Err(err) = ledger.record_command_description(
+                &call.tool_use_id,
+                &engine_session_id,
+                &line,
+                now_ms,
+            ) {
+                crate::ledger_integrity::health::note_error("sessions", &err);
+                warn!(error = %err, tool_use_id = %call.tool_use_id, "command description not recorded");
+            }
+            let frame = describe::command_descriptions_frame(&[(call.tool_use_id, line)]);
+            code_output.publish_tagged(Frame::new(
+                FeedId::CODE_OUTPUT,
+                splice_tug_session_id(&frame, &card),
+            ));
+        });
     }
 
     /// A call answered: a foreground run is over — unless the answer says the
@@ -5823,6 +5920,7 @@ impl AgentSupervisor {
                     if is_tool_use(&frame.payload) {
                         self.record_job_launch(&id, &frame.payload).await;
                         self.record_run_open(&id, &frame.payload).await;
+                        self.describe_command(&id, &frame.payload).await;
                     }
                     // The launch that never ran. A backgrounded call the
                     // PreToolUse gate denies answers with an errored
@@ -11339,6 +11437,151 @@ mod tests {
         assert_eq!(second["units"][0]["status"], "pass");
         assert_eq!(second["units"][1]["status"], "running");
         assert_eq!(second["done"], 1);
+    }
+
+    /// A supervisor wired to describe commands: a ledger, a bank with the
+    /// setting as given, a pool that answers every turn with `answer`, and a
+    /// session with an engine id.
+    async fn describing_supervisor(
+        switch_on: bool,
+        answer: &str,
+    ) -> (
+        AgentSupervisor,
+        Arc<crate::session_ledger::SessionLedger>,
+        TugSessionId,
+        tempfile::TempDir,
+    ) {
+        let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+        let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+        sup.session_ledger = Some(Arc::clone(&ledger));
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bank = Arc::new(
+            tugbank_core::TugbankClient::open(dir.path().join("bank.db")).expect("open a bank"),
+        );
+        bank.set(
+            crate::describe_commands::DESCRIBE_COMMANDS_DOMAIN,
+            crate::describe_commands::DESCRIBE_COMMANDS_KEY,
+            tugbank_core::Value::Bool(switch_on),
+        )
+        .expect("set");
+        bank.refresh_domain(crate::describe_commands::DESCRIBE_COMMANDS_DOMAIN);
+        sup.set_bank(Some(bank));
+        sup.set_describe_agent(crate::shared_agent::test_support::scripted_aux_pool(Ok(
+            answer.to_owned(),
+        )));
+        let id = TugSessionId::new("sess-describe");
+        let entry = insert_ledger_entry(&sup, &id).await;
+        entry.lock().await.engine_session_id = Some("claude-describe".to_owned());
+        (sup, ledger, id, dir)
+    }
+
+    fn bash_use_described(id: &str, command: &str, description: &str) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "type": "tool_use",
+            "tool_name": "Bash",
+            "tool_use_id": id,
+            "input": {"command": command, "description": description},
+        }))
+        .unwrap()
+    }
+
+    async fn next_code_frame(rx: &mut broadcast::Receiver<Frame>) -> serde_json::Value {
+        let frame = tokio::time::timeout(Duration::from_secs(10), rx.recv())
+            .await
+            .expect("a frame was published")
+            .expect("the feed is open");
+        serde_json::from_slice(&frame.payload).unwrap()
+    }
+
+    /// A live Bash call with no description is given one line: published for
+    /// its block, kept in the ledger by call, and asked for once however many
+    /// frames carry the call.
+    #[tokio::test]
+    async fn an_undescribed_live_call_is_given_one_line_once() {
+        let (sup, ledger, id, _dir) = describing_supervisor(true, "\"Run the tests.\"").await;
+        let mut code_rx = sup.code_output.subscribe();
+
+        // The call's first frame carries no input yet, and asks nothing.
+        sup.describe_command(&id, &bash_use("toolu_D", "", false))
+            .await;
+        sup.describe_command(&id, &bash_use("toolu_D", "just test", false))
+            .await;
+        let frame = next_code_frame(&mut code_rx).await;
+        assert_eq!(frame["type"], "command_descriptions");
+        assert_eq!(frame["tug_session_id"], "sess-describe");
+        assert_eq!(frame["calls"][0]["tool_use_id"], "toolu_D");
+        assert_eq!(frame["calls"][0]["text"], "Run the tests");
+        assert_eq!(
+            ledger
+                .command_descriptions_for(&["toolu_D".to_owned()])
+                .unwrap(),
+            vec![("toolu_D".to_owned(), "Run the tests".to_owned())]
+        );
+
+        // The same call again is not asked about again.
+        sup.describe_command(&id, &bash_use("toolu_D", "just test", false))
+            .await;
+        tokio::task::yield_now().await;
+        assert!(code_rx.try_recv().is_err());
+    }
+
+    /// The setting off, a call its author described, and a replayed call each
+    /// leave the side model unasked: nothing is published and nothing kept.
+    #[tokio::test]
+    async fn a_gated_call_asks_the_side_model_nothing() {
+        // A call is marked asked before its turn is spawned, so the mark
+        // says whether the gate opened without waiting on the answer.
+        async fn asked(sup: &AgentSupervisor, id: &TugSessionId) -> bool {
+            let entry = sup.ledger.lock().await.get(id).cloned().unwrap();
+            let entry = entry.lock().await;
+            !entry.described_calls.is_empty()
+        }
+
+        let (sup, _ledger, id, _dir) = describing_supervisor(false, "Run the tests").await;
+        sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
+            .await;
+        assert!(!asked(&sup, &id).await, "the setting is off");
+
+        let (sup, ledger, id, _dir) = describing_supervisor(true, "Run the tests").await;
+        sup.describe_command(&id, &bash_use_described("toolu_G", "just test", "Run them"))
+            .await;
+        assert!(!asked(&sup, &id).await, "described by its author");
+
+        {
+            let outer = sup.ledger.lock().await;
+            outer.get(&id).unwrap().lock().await.replay_brackets_open = 1;
+        }
+        sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
+            .await;
+        assert!(!asked(&sup, &id).await, "a replayed call");
+        {
+            let outer = sup.ledger.lock().await;
+            outer.get(&id).unwrap().lock().await.replay_brackets_open = 0;
+        }
+
+        ledger
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "claude-describe",
+                "ws-1",
+                "/proj",
+                "card-A",
+                1_000,
+                "claude-describe",
+                None,
+            )
+            .unwrap();
+        ledger.set_session_private("claude-describe", true).unwrap();
+        sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
+            .await;
+        assert!(!asked(&sup, &id).await, "a private session");
+
+        ledger
+            .set_session_private("claude-describe", false)
+            .unwrap();
+        sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
+            .await;
+        assert!(asked(&sup, &id).await, "every gate open, it is asked about");
     }
 
     /// A foreground call that reported leaves its runs in the ledger when

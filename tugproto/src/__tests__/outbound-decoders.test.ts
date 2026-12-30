@@ -24,7 +24,7 @@ describe("table", () => {
   test("every key is a tugcode wire tag, or one of tugcast's own frames", () => {
     const tags = new Set<string>(OUTBOUND_TAGS);
     const foreign = Object.keys(OUTBOUND_DECODERS).filter((key) => !tags.has(key));
-    expect(foreign.sort()).toEqual(["job_progress", "report", "settled_runs", "tug_notice"]);
+    expect(foreign.sort()).toEqual(["command_descriptions", "job_progress", "report", "settled_runs", "tug_notice"]);
   });
 
   test("hasDecoder reads own keys only", () => {
@@ -533,6 +533,17 @@ describe("unwrapped before admission", () => {
     expect(decodeOutbound("settled_runs", { type: "settled_runs", calls: [] })).toEqual({ type: "settled_runs", calls: [] });
     expect(failPath("settled_runs", { ...frame, calls: [{ runs: [] }] })).toBe("$.calls[0].tool_use_id");
     expect(failPath("settled_runs", { ...frame, calls: [{ tool_use_id: "tu", runs: "x" }] })).toBe("$.calls[0].runs");
+  });
+
+  test("command_descriptions: each call's written line", () => {
+    const frame = {
+      type: "command_descriptions",
+      calls: [{ tool_use_id: "tu", text: "Run the tests" }],
+      tug_session_id: "s",
+    };
+    expect(decodeOutbound("command_descriptions", frame)).toEqual(frame);
+    expect(failPath("command_descriptions", { ...frame, calls: [{ text: "x" }] })).toBe("$.calls[0].tool_use_id");
+    expect(failPath("command_descriptions", { ...frame, calls: [{ tool_use_id: "tu", text: 1 }] })).toBe("$.calls[0].text");
   });
 
   test("job_progress: a background job's parsed progress line", () => {

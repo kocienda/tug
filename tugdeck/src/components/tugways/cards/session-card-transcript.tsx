@@ -170,6 +170,7 @@ import type { FindSession } from "@/lib/find-session";
 import { TranscriptFindEngine } from "@/lib/transcript-find-engine";
 import type { RowSegment, SegmentedFindMatch } from "@/lib/transcript-search";
 import { buildTranscriptSearchSegments } from "./transcript-search-index";
+import { describeCommandsStore } from "@/lib/describe-commands-store";
 import { TranscriptFindHighlighter } from "@/components/tugways/transcript-find-highlighter";
 import {
   findTrace,
@@ -3211,17 +3212,33 @@ export const SessionTranscriptHost = forwardRef<
   const findQueuedSendsKey = findOpen ? queuedSendsKey : null;
   const findStreamTextVersion = findOpen ? streamTextVersion : null;
   const findExpansionVersion = findOpen ? expansionVersion : null;
+  // Which of a Bash header's two texts is on screen. Followed only while find
+  // is open, so flipping the switch with the bar closed renders nothing here.
+  const describeCommands = useSyncExternalStore(
+    findOpen ? describeCommandsStore.subscribe : NOOP_SUBSCRIBE,
+    describeCommandsStore.getSnapshot,
+  );
+  // The lines written for calls that had no description: one arriving swaps
+  // a header's text under an open bar, so it re-projects the index too.
+  const writtenDescriptions = useSyncExternalStore(
+    findSubscribe,
+    () => codeSessionStore.getSnapshot().commandDescriptions,
+  );
+  const findWrittenDescriptions = findOpen ? writtenDescriptions : null;
   const searchIndex = useMemo(
     () =>
       findOpen
-        ? buildTranscriptSearchSegments(dataSource, streamingStore, toolBlockExpansion)
+        ? buildTranscriptSearchSegments(dataSource, streamingStore, toolBlockExpansion, {
+            on: describeCommands,
+            written: writtenDescriptions,
+          })
         : CLOSED_FIND_INDEX,
     // The three row keys change identity on every structural transcript
     // mutation; `streamTextVersion` moves as text streams; `expansionVersion`
     // bumps on every expand/collapse toggle. All of them key the memo only
     // while find is open, so a closed bar rebuilds nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the row keys, `streamTextVersion` and `expansionVersion` are the invalidation keys named above; the builder reads the live stores
-    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion],
+    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion, describeCommands, findWrittenDescriptions],
   );
   // The transcript's find ENGINE — the session's delegate: the session owns
   // query/options/wrap semantics; this engine owns the index search, the

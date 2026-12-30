@@ -221,6 +221,7 @@ function snapshotWith(args: {
     wakeTrigger: null,
     jobs: [],
     goal: null,
+    commandDescriptions: {},
     interruptInFlightSegmentStartedAt: null,
   };
 }

@@ -15,6 +15,7 @@ mod control;
 mod cycle_emblems;
 mod dead_branch;
 mod defaults;
+mod describe_commands;
 mod dev;
 mod diagnostics;
 #[cfg(test)]

@@ -37,6 +37,7 @@
  */
 
 import React from "react";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { ToolBlockExpansionState } from "./expansion-state";
 
@@ -54,6 +55,45 @@ export const ToolBlockExpansionContext =
  * provider — so it doesn't perturb the transcript's block layout.
  */
 export const ToolUseIdContext = React.createContext<string | null>(null);
+
+/** A subscription to nothing, for a block outside any transcript. */
+const subscribeToNothing = (): (() => void) => () => {};
+
+/**
+ * Whether a block's well is open, and the setter its disclosure calls. The
+ * well is the part of a block that opens under its header by a press of its
+ * own, apart from the body's fold (a Bash block's holds its whole command).
+ *
+ * In a transcript the boolean lives in the card's
+ * {@link ToolBlockExpansionState}, keyed by tool use id beside the block's
+ * fold, so it survives a windowed unmount and a reload and Find's index
+ * hears it change. It enters React through `useSyncExternalStore` ([L02]).
+ * Outside a transcript (a gallery, a standalone mount), or for a block with
+ * no id, it is the component's own local state ([L24]).
+ */
+export function useToolBlockWell(toolUseId: string | undefined): {
+  open: boolean;
+  setOpen: (next: boolean) => void;
+} {
+  const expansion = React.useContext(ToolBlockExpansionContext);
+  const held = expansion !== null && toolUseId !== undefined;
+  const stored = useSyncExternalStore(
+    expansion?.subscribe ?? subscribeToNothing,
+    () => held && expansion.isWellOpen(toolUseId),
+  );
+  const [local, setLocal] = React.useState(false);
+  const setOpen = React.useCallback(
+    (next: boolean): void => {
+      if (expansion !== null && toolUseId !== undefined) {
+        expansion.setWellOpen(toolUseId, next);
+      } else {
+        setLocal(next);
+      }
+    },
+    [expansion, toolUseId],
+  );
+  return { open: held ? stored : local, setOpen };
+}
 
 /**
  * Ambient lifecycle / identity / timing metadata for the tool call a

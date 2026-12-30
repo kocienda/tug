@@ -88,6 +88,7 @@ import type {
   ToolUseEvent,
   ToolUseStructuredEvent,
   TaskStartedEvent,
+  CommandDescriptionsEvent,
   TaskUpdatedEvent,
   TaskProgressEvent,
   BackgroundTasksChangedEvent,
@@ -1505,6 +1506,15 @@ export interface CodeSessionState {
    * for stable `Object.is` identity across quiescent rebuilds ([L02]).
    */
   goal: GoalState | null;
+  /**
+   * The one line a side model wrote for a Bash call that arrived with no
+   * description of its own, by `toolUseId`. Filled live when an answer
+   * comes back and on replay from the session ledger, so a line is the same
+   * before and after a reload. The first line a call is given stays.
+   * Mirrored unchanged onto `CodeSessionSnapshot.commandDescriptions`
+   * ([L02]).
+   */
+  commandDescriptions: Readonly<Record<string, string>>;
 }
 
 /**
@@ -2213,6 +2223,9 @@ export function streamStallCancelEffect(
   return { kind: "cancel_timer", name: "stream_stall" };
 }
 
+/** The shared empty map, so a session with no written line keeps one identity. */
+const EMPTY_COMMAND_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({});
+
 /** Build the initial state for a freshly constructed store. */
 export function createInitialState(
   tugSessionId: string,
@@ -2302,6 +2315,7 @@ export function createInitialState(
     wakeTrigger: null,
     jobs: EMPTY_JOBS_LEDGER,
     goal: null,
+    commandDescriptions: EMPTY_COMMAND_DESCRIPTIONS,
   };
 }
 
@@ -9153,6 +9167,28 @@ function handleClearJobs(
   return { state: { ...state, jobs }, effects: [] };
 }
 
+/**
+ * Hold the line written for each named call. In every phase: a replayed
+ * line is how a reloaded card gets back what it showed live. A call that
+ * already has a line keeps it, and an empty line is no line.
+ */
+function handleCommandDescriptions(
+  state: CodeSessionState,
+  event: CommandDescriptionsEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  let next: Record<string, string> | undefined;
+  for (const call of event.calls) {
+    if (call.toolUseId === "" || call.text === "") continue;
+    if (Object.prototype.hasOwnProperty.call(next ?? state.commandDescriptions, call.toolUseId)) continue;
+    next ??= { ...state.commandDescriptions };
+    next[call.toolUseId] = call.text;
+  }
+  if (next === undefined) {
+    return { state, effects: [] };
+  }
+  return { state: { ...state, commandDescriptions: next }, effects: [] };
+}
+
 // ---------------------------------------------------------------------------
 // Replay-clock handlers (preflight + soft-budget + timeout-dwell)
 // ---------------------------------------------------------------------------
@@ -10836,6 +10872,8 @@ function reduceEvent(
       return handleBackgroundTasksChanged(state, event);
     case "clear_jobs_action":
       return handleClearJobs(state);
+    case "command_descriptions":
+      return handleCommandDescriptions(state, event);
     case "bind_resume_acknowledged":
       return handleBindResumeAcknowledged(state);
     case "begin_load_previous":

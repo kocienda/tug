@@ -12,6 +12,10 @@ Most of what Tug says about tool calls, edits and waiting holds on any coding en
 
 A command run in the background already reports when it finishes. Never start a second job to poll it. If the result is needed before anything else can happen, do not run it in the background at all.
 
+## A Bash call's description
+
+The `description` you give a Bash call is what a person reads as the call's header, in place of the command, when they have asked for commands in plain words. Write it for that reader: one short line saying what the call is for, such as "Run the parser's tests" or "See what changed since the last commit". No flags, no paths and no restated command, because the command is one press away. Give every Bash call one.
+
 ## An edit program's body
 
 A body in an edit program is the file's bytes, verbatim. It is the same thing an `Edit`'s `old_string` is.

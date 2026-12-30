@@ -37,6 +37,11 @@ export interface ToolHeaderDetailProps {
   "data-slot": string;
   /** The full text, shown in a truncation tooltip when given. */
   tooltip?: string;
+  /**
+   * One of two texts a stylesheet chooses between, so it may be in the DOM
+   * and not on screen. Find asks the element's style before counting it.
+   */
+  switched?: boolean;
   /** Forwarded to the `<code>` element. */
   ref?: React.Ref<HTMLElement>;
   children: React.ReactNode;
@@ -45,6 +50,7 @@ export interface ToolHeaderDetailProps {
 export function ToolHeaderDetail({
   "data-slot": dataSlot,
   tooltip,
+  switched = false,
   ref,
   children,
 }: ToolHeaderDetailProps): React.ReactElement {
@@ -53,6 +59,7 @@ export function ToolHeaderDetail({
       ref={ref}
       data-slot={dataSlot}
       data-tugx-findable=""
+      data-tugx-find-switched={switched ? "" : undefined}
       className={TOOL_HEADER_DETAIL_CLASS}
     >
       {children}

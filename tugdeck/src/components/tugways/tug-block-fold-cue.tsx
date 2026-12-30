@@ -174,6 +174,14 @@ export interface TugBlockFoldCueProps
    */
   stabilizeScroll?: boolean;
   /**
+   * A glyph shown in both states, in place of the chevron that turns with
+   * `open`. For a cue that opens one part of a block and sits beside the cue
+   * that folds the whole of it, where two chevron pairs would read as one
+   * control drawn twice. The state is then said by `aria-expanded`, the
+   * `tooltip` and the part itself.
+   */
+  icon?: React.ReactNode;
+  /**
    * Render the cue visible but non-interactive (`aria-disabled`). Used when
    * there is nothing to reveal — e.g. a tool block whose body is empty, where
    * the whole-block chevron would otherwise expand to nothing. The button
@@ -226,6 +234,7 @@ export function TugBlockFoldCue({
   size = "2xs",
   subtype = "icon-text",
   stabilizeScroll = true,
+  icon,
   disabled = false,
   focusGroup,
   focusOrder,
@@ -300,7 +309,7 @@ export function TugBlockFoldCue({
       className={className}
       data-slot={dataSlot}
       {...rest}
-      icon={collapsed ? <ChevronsDown /> : <ChevronsUp />}
+      icon={icon ?? (collapsed ? <ChevronsDown /> : <ChevronsUp />)}
       subtype={subtype}
       emphasis="ghost"
       size={size}

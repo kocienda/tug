@@ -644,6 +644,26 @@ export function putCompactFloor(family: string): void {
   putAppDefault(MODEL_DEFAULT_DOMAIN, COMPACT_FLOOR_KEY, { kind: "string", value: family });
 }
 
+// ── Plain-words shell command headers ──────────────────────────────────────
+
+/**
+ * tugbank domain and key of **Describe shell commands in plain words**. It is
+ * app-wide: the deck reads it to choose what a Bash block's header shows, and
+ * tugcast reads the same key before it asks a side model to write a line.
+ */
+export const DESCRIBE_COMMANDS_DOMAIN = "dev.tugapp.transcript";
+export const DESCRIBE_COMMANDS_KEY = "describe_commands";
+
+/** Plain-words headers are off unless set on: absent or mistyped reads as off. */
+export function parseDescribeCommands(entry: TaggedValue | undefined): boolean {
+  return entry?.kind === "bool" && entry.value === true;
+}
+
+/** Persist **Describe shell commands in plain words**. */
+export function putDescribeCommands(on: boolean): void {
+  putAppDefault(DESCRIBE_COMMANDS_DOMAIN, DESCRIBE_COMMANDS_KEY, { kind: "bool", value: on });
+}
+
 // ── Auto-resume after a usage limit ────────────────────────────────────────
 
 /**

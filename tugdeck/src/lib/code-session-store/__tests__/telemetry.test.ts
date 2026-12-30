@@ -477,6 +477,7 @@ describe("deriveInflightActiveMs", () => {
       wakeTrigger: null,
       jobs: [],
       goal: null,
+      commandDescriptions: {},
       ...overrides,
     };
   }
@@ -637,6 +638,7 @@ describe("deriveTimeCellMs", () => {
       wakeTrigger: null,
       jobs: [],
       goal: null,
+      commandDescriptions: {},
       ...overrides,
     };
   }

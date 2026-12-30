@@ -40,6 +40,39 @@ describe("ToolBlockExpansionState", () => {
     expect(state.isOpenedRunning("t1")).toBe(false);
   });
 
+  test("holds a block's open well apart from its fold, and persists it", () => {
+    const state = new ToolBlockExpansionState();
+    expect(state.isWellOpen("t1")).toBe(false);
+    const before = state.version;
+    let heard = 0;
+    state.subscribe(() => {
+      heard += 1;
+    });
+
+    state.setWellOpen("t1", true);
+    expect(state.isWellOpen("t1")).toBe(true);
+    expect(state.isWellOpen("t2")).toBe(false);
+    // The fold is untouched: a well opens under a collapsed header.
+    expect(state.resolve("t1", true)).toBe(true);
+    expect(state.version).toBe(before + 1);
+    expect(heard).toBe(1);
+
+    state.setWellOpen("t1", true); // same value — silent
+    expect(state.version).toBe(before + 1);
+    expect(heard).toBe(1);
+
+    expect(state.toPersisted()).toEqual({ overrides: {}, wells: ["t1"] });
+    const restored = new ToolBlockExpansionState();
+    restored.seed(state.toPersisted());
+    expect(restored.isWellOpen("t1")).toBe(true);
+    restored.seed({ overrides: {}, wells: [3, "t9"] } as unknown as PersistedExpansionState);
+    expect(restored.isWellOpen("t9")).toBe(true);
+
+    state.setWellOpen("t1", false);
+    expect(state.isWellOpen("t1")).toBe(false);
+    expect(state.toPersisted()).toBeUndefined();
+  });
+
   test("persists nothing when no overrides exist", () => {
     const state = new ToolBlockExpansionState();
     expect(state.toPersisted()).toBeUndefined();

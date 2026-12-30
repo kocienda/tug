@@ -51,6 +51,14 @@
  *     error message, and the body still renders the structured /
  *     text output below in case it's diagnostic.
  *
+ * The command's own disclosure:
+ *
+ *   - The header shows the command clamped while the block is collapsed. The
+ *     chrome's `well` opens the whole of it under the header, with its own
+ *     Copy, by a control of its own: while the input streams, while the call
+ *     runs, after it returns and while its background job runs, and without
+ *     opening the output. Not in preview, whose header is the command whole.
+ *
  * Preview mode (`preview === true`):
  *
  *   - The permission dialog mounts this wrapper as the approve/deny
@@ -113,13 +121,15 @@ import {
   type CommitData,
 } from "@/components/tugways/body-kinds/commit-block";
 
-import { BlockChrome } from "../../blocks/block-chrome";
+import { BlockChrome, type BlockWell } from "../../blocks/block-chrome";
 import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
+import { bashDescription } from "./bash-description";
 import type { BlockNotice } from "../../blocks/block-notice";
 import { TugIconButton } from "../../tug-icon-button";
 import { useReport, useSettledRun } from "../../blocks/report-context";
 import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
+import { useCommandDescription } from "@/lib/code-session-store/hooks/use-command-description";
 import { useLiveTick } from "@/lib/live-tick";
 import { stripCallIdPrefix } from "@/lib/call-id-prefix";
 import { ReportFigures } from "./report-figures";
@@ -381,6 +391,28 @@ function tellBlockItsWidestFigure(figure: HTMLElement): void {
   else block.style.setProperty(FIGURE_NATURAL_WIDTH_PROPERTY, `${widest}px`);
 }
 
+/**
+ * The whole command, in the block's well. Mounted only while the well is open,
+ * so its text is on screen whenever it is in the DOM: it is marked findable,
+ * and `tool-header-projection`'s `toolWellParts` projects it for an open well.
+ * The paths in it are annotated in place, as the header's are.
+ */
+const BashCommandWell: React.FC<{ command: string }> = ({ command }) => {
+  const ref = useAnnotatedElement<HTMLElement>([command]);
+  return (
+    <code ref={ref} data-slot="bash-tool-block-command-well" data-tugx-findable="">
+      {command}
+    </code>
+  );
+};
+
+/**
+ * What the well says when the header's line was not the call's own: a second
+ * model wrote it, with the command and little else to go on.
+ */
+export const WRITTEN_DESCRIPTION_NOTE =
+  "The heading above was written by a second model from this command, not by the model that ran it.";
+
 export const BashToolBlock: React.FC<ToolBlockProps> = ({
   toolUseId,
   toolName,
@@ -452,11 +484,52 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // The paths inside the command line are annotated in place, so a file a
   // command names opens on a click like a file named anywhere else. The
   // ref scans the rendered `<code>`; the command text is its only input.
+  //
+  // A call's description stands beside it in the DOM, and `bash-tool-block.css`
+  // shows one of the two by the Describe Commands attribute on `<html>`, so the
+  // switch re-renders nothing ([L06]). Both are marked `switched`, which is how
+  // Find knows to count only the one on screen. Not in preview: what is
+  // approved there is the command, whatever the switch says.
+  //
+  // A call that arrived with no description may be given one line by a side
+  // model (`useCommandDescription`); it stands where the call's own would,
+  // and the well says who wrote it.
+  const ownDescription = bashDescription(bashInput.description);
+  const writtenDescription = bashDescription(useCommandDescription(session, toolUseId));
+  const description = preview ? undefined : (ownDescription ?? writtenDescription);
+  const descriptionWritten = !preview && ownDescription === undefined && writtenDescription !== undefined;
+  const descriptionRef = useAnnotatedElement<HTMLElement>([description]);
   const command = bashInput.command !== undefined ? (
-    <ToolHeaderDetail ref={commandRef} data-slot="bash-tool-block-command">
-      {bashInput.command}
-    </ToolHeaderDetail>
+    <>
+      <ToolHeaderDetail
+        ref={commandRef}
+        data-slot="bash-tool-block-command"
+        switched={description !== undefined}
+      >
+        {bashInput.command}
+      </ToolHeaderDetail>
+      {description !== undefined ? (
+        <ToolHeaderDetail ref={descriptionRef} data-slot="bash-tool-block-description" switched>
+          {description}
+        </ToolHeaderDetail>
+      ) : null}
+    </>
   ) : undefined;
+
+  // The whole command, one press away in every state of the call, apart from
+  // the output's fold. The preview's header already shows the command whole.
+  const well = React.useMemo<BlockWell | undefined>(
+    () =>
+      preview || bashInput.command === undefined || bashInput.command === ""
+        ? undefined
+        : {
+            label: "command",
+            copyText: bashInput.command,
+            content: <BashCommandWell command={bashInput.command} />,
+            note: descriptionWritten ? WRITTEN_DESCRIPTION_NOTE : undefined,
+          },
+    [preview, bashInput.command, descriptionWritten],
+  );
 
   // On error, the failure rides the notice band so it's readable while
   // collapsed; the full output still renders in the body below (one expand
@@ -637,6 +710,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
         copyText={`${commit.hash} ${commit.summary}`}
         holdsOutput
         progress={progress}
+        well={well}
         figures={<CommitReceiptLine commit={commit} />}
       >
         {body}
@@ -656,6 +730,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
       notice={notice}
       holdsOutput={!preview}
       progress={progress}
+      well={well}
       headerActionsLeading={
         jobRunning && !preview && session !== undefined ? (
           <BashStopJob onStop={() => session.stopJob(job.jobId)} />

@@ -11,6 +11,7 @@ import { setConnection } from "./lib/connection-singleton";
 import { quitGuard } from "./lib/quit-guard-store";
 import { TugbankClient } from "./lib/tugbank-client";
 import { setTugbankClient } from "./lib/tugbank-singleton";
+import { describeCommandsStore } from "./lib/describe-commands-store";
 import { DeckManager, type TerminationVerdict } from "./deck-manager";
 import { dispatchAction, initActionDispatch } from "./action-dispatch";
 import type { DeckState } from "./layout-tree";
@@ -369,6 +370,8 @@ setTugbankClient(tugbankClient);
 // The page's diagnostic handles install when the Diagnostics switch says so,
 // and not before the bank has loaded.
 attachDiagnostics(tugbankClient);
+// A Bash header reads the Describe Commands switch off `<html>`.
+describeCommandsStore.install(tugbankClient);
 
 // Get the deck container from the DOM (module scope — must be synchronous)
 const container = document.getElementById("deck-container");
