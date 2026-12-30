@@ -38,6 +38,10 @@
 // is not the current one, read it back, and switch home, so the capture says
 // whether a typed switch takes effect mid-session and whether `output_style`
 // echoes it. Its files are capture-output-style-<timestamp>.*.
+//
+// PROBE_BIG_BETS=1 runs `/big-bets` alone (new in claude 2.1.354), bare and
+// with an argument: does either form run a real turn headless, or does it need
+// a terminal? Its files are capture-big-bets-<timestamp>.*.
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -74,6 +78,7 @@ delete env.CLAUDE_CODE_OAUTH_TOKEN;
 
 const FAST_OPTIN = process.env.PROBE_FAST_OPTIN === "1";
 const OUTPUT_STYLE = process.env.PROBE_OUTPUT_STYLE === "1";
+const BIG_BETS = process.env.PROBE_BIG_BETS === "1";
 
 const args = [
   "--output-format", "stream-json",
@@ -87,7 +92,12 @@ const args = [
   ...(FAST_OPTIN ? ["--settings", JSON.stringify({ fastMode: true })] : []),
 ];
 
-const COMMANDS = OUTPUT_STYLE
+const COMMANDS = BIG_BETS
+  ? [
+      { text: "/big-bets", wait: 60 },
+      { text: "/big-bets speed up a small static website", wait: 240 },
+    ]
+  : OUTPUT_STYLE
   ? [
       { text: "/output-style Concise", wait: 60 },
       { text: "/output-style", wait: 60 },
@@ -204,7 +214,9 @@ if (!exited) {
   if (!exited) proc.kill("SIGKILL");
 }
 
-const base = OUTPUT_STYLE
+const base = BIG_BETS
+  ? `capture-big-bets-${TS}`
+  : OUTPUT_STYLE
   ? `capture-output-style-${TS}`
   : FAST_OPTIN
     ? `capture-fast-optin-${TS}`

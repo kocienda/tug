@@ -267,6 +267,20 @@ fn normalize_number(key: Option<&str>, value: &serde_json::Number) -> Value {
     Value::Number(value.clone())
 }
 
+/// Fields of a frame's `account` object that name the person who ran the
+/// capture. Replaced by their length, as `wire/` does.
+const ACCOUNT_IDENTITY_KEYS: &[&str] = &["email", "organization"];
+
+fn redact_account(account: &mut serde_json::Map<String, Value>) {
+    for key in ACCOUNT_IDENTITY_KEYS {
+        if let Some(Value::String(s)) = account.get_mut(*key)
+            && !s.starts_with("{{text:len=")
+        {
+            *s = format!("{{{{text:len={}}}}}", s.len());
+        }
+    }
+}
+
 /// Leaf-only normalize. Walks `value` in place, replacing leaf strings
 /// and leaf numbers according to [#deep-normalization]. Object keys and
 /// array structure are preserved exactly.
@@ -295,6 +309,9 @@ pub fn normalize_event_with(value: &mut Value, prefixes: PathPrefixes<'_>) {
 fn normalize_inner(value: &mut Value, parent_key: Option<&str>, prefixes: PathPrefixes<'_>) {
     match value {
         Value::Object(map) => {
+            if parent_key == Some("account") {
+                redact_account(map);
+            }
             for (k, v) in map.iter_mut() {
                 let k_owned = k.clone();
                 normalize_inner(v, Some(k_owned.as_str()), prefixes);
@@ -386,6 +403,18 @@ pub fn event_type_of(event: &Value) -> Option<&str> {
     event.get("type").and_then(|v| v.as_str())
 }
 
+/// Whether an event is claude announcing a **foreground** Bash call as a
+/// task. Claude sends one only when the call runs a few seconds, so its
+/// presence is the command's timing and not protocol: one run of
+/// `test-30-tugplug-arc-status` carries it and the next does not. No consumer
+/// opens a job from it. [`derive_schema`] leaves it out of probe sequences
+/// and still pins its fields; a background `task_started` stays in both.
+pub fn is_foreground_bash_start(event: &Value) -> bool {
+    event_type_of(event) == Some("task_started")
+        && event.get("task_type").and_then(Value::as_str) == Some("local_bash")
+        && event.get("is_backgrounded").and_then(Value::as_bool) == Some(false)
+}
+
 /// Derive a [`Schema`] from a set of captured probe runs. Aggregates
 /// across all probes; a field that is present in every instance of an
 /// event type goes to `required_fields`, present in some goes to
@@ -413,7 +442,9 @@ pub fn derive_schema(claude_version: &str, captures: &[CapturedProbe]) -> Schema
             let Some(et) = event_type_of(event) else {
                 continue;
             };
-            seq.push(et.to_string());
+            if !is_foreground_bash_start(event) {
+                seq.push(et.to_string());
+            }
 
             if et == "tool_use_structured" {
                 // Key by tool_name if present, else "unknown".

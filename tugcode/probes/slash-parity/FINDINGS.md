@@ -9,6 +9,7 @@ Probes for the Session card's slash-command classification on the CLI version in
 - `capture-2026-10-27T22-13-04-794Z.*` — the main round of twelve commands.
 - `capture-fast-optin-2026-10-27T22-18-44-966Z.*` — `/fast` under a flag-settings opt-in.
 - `capture-output-style-2026-10-27T22-20-19-211Z.*` — `/output-style` switching away and back.
+- `capture-big-bets-2026-12-30T01-07-46-969Z.*` — `/big-bets`, bare and with an argument, on claude 2.1.354.
 
 **How the probe was kept safe:**
 
@@ -33,6 +34,10 @@ Probes for the Session card's slash-command classification on the CLI version in
 | `/list-agents` | Lists this session's message name and the other Claude sessions on the machine, 0 turns. | **pass-through** |
 | `/code-review ultra` | In a non-repo it is refused before any launch with `… is not inside a git repository …`, 0 turns, $0. In a repo it reaches the cloud launch path (see below). | **refuse the `ultra` argument at submit** |
 | `/doctor` | A bundled skill that starts a long diagnostic of the user's whole setup. It made 56 tool calls in 240 s and had not finished. It asks for approval to write files and to use `WebFetch`, and over the bridge every one of those is a permission prompt. | **hidden** (unchanged) |
+
+## /big-bets — cancels itself headless (claude 2.1.354) {#big-bets}
+
+New in claude 2.1.354, described as "Find the big jobs that could make or save you the most money", with the argument hint `[area or idea]`. Over the bridge, `/big-bets` and `/big-bets speed up a small static website` both answer `/big-bets canceled` at once: 0 turns, $0, no tool calls. The capture does not say why it cancels. Neither form does anything useful over the bridge, so it is **hidden**.
 
 ## /fast — no headless set path {#fast}
 

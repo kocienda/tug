@@ -1,0 +1,54 @@
+{
+  "sessionId": "1abe8f7a-555d-4a5b-b5a8-c0b6abe112d8",
+  "capture": "capture-big-bets-2026-12-30T01-07-46-969Z",
+  "cwd": "/private/tmp/slash-parity-probe",
+  "cwdIsGitRepo": false,
+  "stdoutLines": 6,
+  "settingsJsonChanged": false,
+  "commands": [
+    {
+      "command": "/big-bets",
+      "closed": true,
+      "events": 3,
+      "inits": [
+        {
+          "fast_mode_state": "off",
+          "output_style": "default"
+        }
+      ],
+      "toolUses": [],
+      "texts": [
+        "/big-bets canceled"
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "num_turns": 0,
+        "total_cost_usd": 0,
+        "result": "/big-bets canceled"
+      }
+    },
+    {
+      "command": "/big-bets speed up a small static website",
+      "closed": true,
+      "events": 3,
+      "inits": [
+        {
+          "fast_mode_state": "off",
+          "output_style": "default"
+        }
+      ],
+      "toolUses": [],
+      "texts": [
+        "/big-bets canceled"
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "num_turns": 0,
+        "total_cost_usd": 0,
+        "result": "/big-bets canceled"
+      }
+    }
+  ]
+}

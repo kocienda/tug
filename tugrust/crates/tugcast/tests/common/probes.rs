@@ -404,7 +404,10 @@ pub static PROBES: &[ProbeRecord] = &[
     ProbeRecord {
         name: "test-10-long-streaming-300-words",
         input_script: &[ProbeMsg::UserMessage {
-            text: "Write exactly 300 words about the history of the internet. Count carefully.",
+            // "Count carefully" alone made Opus 5.6 write the answer and then
+            // reach for a tool to count it, which stalls on a permission nobody
+            // here answers. This probe is about a long stream, not tools.
+            text: "Write exactly 300 words about the history of the internet. Count carefully, and do not use any tools.",
         }],
         required_events: &[
             "system_metadata",

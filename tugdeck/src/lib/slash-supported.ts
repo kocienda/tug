@@ -102,6 +102,7 @@ export const HIDDEN_SLASH_COMMANDS: ReadonlySet<string> = new Set<string>([
   "memory-pause", // alias of /pause-memory.
   "toggle-memory", // alias of /pause-memory.
   "use-case", // picks a Life Sciences use case in an Ink picker (claude 2.1.322).
+  "big-bets", // cancels itself headless, bare or with an argument (slash-parity FINDINGS, claude 2.1.354).
 
   // Conversation-structure / automation deferred to a future plan — no
   // surface this pass. Kept here (rather than dropped) as a marker for

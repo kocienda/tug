@@ -44,10 +44,12 @@ is [slash-commands.md](slash-commands.md).
 `/vim`, `/theme`, `/color`, `/tui`, `/keybindings`, `/terminal-setup`,
 `/chrome`, `/focus`, `/fast`, `/status`, `/statusline`, `/scroll-speed`,
 `/voice`, `/artifacts`, `/pause-memory` (aliases `/memory-pause`,
-`/toggle-memory`), `/use-case` — these render Ink components or set terminal-local UI state; nothing
+`/toggle-memory`), `/use-case`, `/big-bets` — these render Ink components or set terminal-local UI state; nothing
 happens over a headless bridge. (`/status` is a no-op specifically because the
 Z4B chrome already shows session status; `/statusline` is the same, the Z4B
-chrome owns ours.)
+chrome owns ours. `/big-bets` answers `/big-bets canceled` over the bridge and
+runs no turn, with or without an argument; see
+`tugcode/probes/slash-parity/FINDINGS.md`.)
 
 ### Conversation-structure / automation
 `/branch`, `/plan`, `/autofix-pr`, `/workflows`, `/fork`, `/subtask`, `/ultraplan`,

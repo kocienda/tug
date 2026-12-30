@@ -563,6 +563,33 @@ mod tests {
         assert!(read_wire_tap(&dir.path().join("absent.wire.jsonl")).is_empty());
     }
 
+    #[test]
+    fn normalize_redacts_who_ran_the_capture() {
+        let mut v = json!({
+            "type": "session_capabilities",
+            "account": {
+                "apiProvider": "firstParty",
+                "email": "someone@example.com",
+                "organization": "Someone's Org",
+                "subscriptionType": "Claude Max",
+            },
+        });
+        normalize_event(&mut v);
+        let expected = json!({
+            "type": "session_capabilities",
+            "account": {
+                "apiProvider": "firstParty",
+                "email": "{{text:len=19}}",
+                "organization": "{{text:len=13}}",
+                "subscriptionType": "Claude Max",
+            },
+        });
+        assert_eq!(v, expected);
+        // Idempotent: a second pass moves nothing.
+        normalize_event(&mut v);
+        assert_eq!(v, expected);
+    }
+
     // ---- derive_schema ----
 
     fn mk_capture(name: &str, events: Vec<Value>) -> CapturedProbe {
@@ -697,6 +724,33 @@ mod tests {
                 "turn_complete",
             ]
         );
+    }
+
+    #[test]
+    fn derive_schema_leaves_foreground_bash_starts_out_of_sequences() {
+        let start = |task_type: &str, backgrounded: bool| {
+            json!({
+                "type": "task_started",
+                "task_type": task_type,
+                "is_backgrounded": backgrounded,
+            })
+        };
+        let captures = vec![
+            mk_capture("foreground-bash", vec![start("local_bash", false)]),
+            mk_capture("background-bash", vec![start("local_bash", true)]),
+            mk_capture("foreground-agent", vec![start("local_agent", false)]),
+            mk_capture(
+                "older-claude",
+                vec![json!({"type": "task_started", "task_type": "local_bash"})],
+            ),
+        ];
+        let schema = derive_schema("2.1.354", &captures);
+        assert!(schema.probe_sequences["foreground-bash"].is_empty());
+        for kept in ["background-bash", "foreground-agent", "older-claude"] {
+            assert_eq!(schema.probe_sequences[kept], ["task_started"], "{kept}");
+        }
+        // Its field shape is still pinned.
+        assert!(schema.event_types.contains_key("task_started"));
     }
 
     #[test]
