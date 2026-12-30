@@ -1,0 +1,63 @@
+/**
+ * mockup-transcript-evolution.css — the Transcript Evolution mockup.
+ *
+ * The rows are the Session card's own components and wear their own styles.
+ * What is here is the mockup's layout and a call's line in plain words, as
+ * the Bash block draws it.
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role         | Context      |
+ * |--------------------------------------------------|--------------------------------------------------|--------------|--------------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .mk-te-note  |
+ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-te-note {
+  margin: 0;
+  max-width: 76ch;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-te-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  margin: 0;
+  padding-inline-start: var(--tug-space-xl);
+}
+
+.mk-te-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-sm) var(--tug-space-md);
+}
+
+.mk-te-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+}
+
+.mk-te-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding: var(--tug-space-sm);
+}
+
+.mk-te-turn .tool-call-header:has([data-slot="mk-te-line"]) {
+  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
+}
+/* @tug-renders-on: --tugx-block-header-bg */
+.mk-te-turn [data-slot="mk-te-line"] {
+  display: block;
+  overflow: visible;
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tug-font-size-md);
+  color: var(--tugx-block-header-text-color);
+}

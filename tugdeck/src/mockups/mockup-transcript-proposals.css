@@ -1,0 +1,107 @@
+/**
+ * mockup-transcript-proposals.css — the Transcript Proposals mockup.
+ *
+ * The blocks, figures, quiet line and markdown are the Session card's own and
+ * wear their own styles. What is here is the mockup's layout, the description
+ * line as the Bash block now draws it, and the rules that show a call's blocks
+ * or the row a proposal draws in their place, each keyed on an attribute of
+ * the turn so a switch restyles the turn and renders none of it ([L06]).
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role         | Context      |
+ * |--------------------------------------------------|--------------------------------------------------|--------------|--------------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .mk-tp-note  |
+ */
+
+/* ---- The mockup's own layout ---- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-tp-note {
+  margin: 0;
+  max-width: 76ch;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mk-tp-figures {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  gap: var(--tug-space-lg);
+}
+
+.mk-tp-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+}
+
+.mk-tp-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+}
+
+.mk-tp-proposal > .mk-tp-note {
+  padding-inline-start: var(--tug-space-xl);
+}
+
+.mk-tp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-md);
+}
+
+/* ---- The turn ---- */
+
+.mk-tp-turn,
+.mk-tp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+}
+
+.mk-tp-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding: var(--tug-space-sm);
+}
+
+/* A call's line in plain words, as the Bash block draws it. */
+.mk-tp-turn .tool-call-header:has([data-slot="mk-tp-line"]) {
+  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
+}
+/* @tug-renders-on: --tugx-block-header-bg */
+.mk-tp-turn [data-slot="mk-tp-line"] {
+  display: block;
+  overflow: visible;
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tug-font-size-md);
+  color: var(--tugx-block-header-text-color);
+}
+
+/* ---- A proposal on: its calls' blocks go, and its one row stands ---- */
+
+.mk-tp-turn[data-reading] [data-folds="reading"],
+.mk-tp-turn[data-checks] [data-folds="checks"],
+.mk-tp-turn[data-edits] [data-folds="edits"],
+.mk-tp-turn[data-records] [data-folds="records"],
+.mk-tp-turn[data-answer] [data-folds="answer"],
+.mk-tp-turn:not([data-reading]) [data-shows="reading"],
+.mk-tp-turn:not([data-checks]) [data-shows="checks"],
+.mk-tp-turn:not([data-edits]) [data-shows="edits"],
+.mk-tp-turn:not([data-records]) [data-shows="records"],
+.mk-tp-turn:not([data-answer]) [data-shows="answer"],
+.mk-tp-turn:not([data-time]) [data-shows="time"],
+.mk-tp-turn[data-work]:not([data-work-open]) [data-folds="work"],
+.mk-tp-turn:not([data-work]) [data-shows="work"],
+.mk-tp-turn[data-reds] [data-folds="reds"],
+.mk-tp-turn:not([data-reds]) [data-shows="reds"],
+.mk-tp-turn:not([data-session]) [data-shows="session"] {
+  display: none;
+}
