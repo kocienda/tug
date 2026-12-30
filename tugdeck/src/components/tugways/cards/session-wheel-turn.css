@@ -131,39 +131,6 @@
   white-space: pre;
 }
 
-/* ---- Steps: the selection as numerals, the one in hand set apart ---------- */
-
-.session-wheel-turn-steps {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--tug-space-md);
-}
-
-.session-wheel-turn-steps > .session-wheel-turn-quiet {
-  font-size: var(--tug-font-size-xs);
-}
-
-.session-wheel-turn-steps-run {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--tug-space-sm);
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-step {
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-step[data-in-hand] {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  box-shadow: 0 1px 0 0 currentColor;
-}
-
 /* ---- Files: words, not buttons -------------------------------------------- */
 
 /* A file is plain mono text that opens on a press. No icon and no rule at

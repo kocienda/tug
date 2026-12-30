@@ -13,6 +13,7 @@ import {
   selectionSteps,
   wheelTurnFacts,
   wheelTurnFindUnits,
+  wheelTurnHeadline,
 } from "@/lib/wheel-turn";
 
 const WHERE =
@@ -65,6 +66,13 @@ describe("parseWheelTurn", () => {
     expect(
       parseWheelTurn("/tugplug:arc-implement demo implement one step and end the turn"),
     ).toMatchObject({ act: { kind: "one-step" }, remainder: null });
+  });
+
+  test("names a step by its number and the count it is one of, when the prompt says it", () => {
+    const object = (ask: string): string => wheelTurnHeadline(parseWheelTurn(`/tugplug:arc-implement demo ${ask}`)!).object;
+    expect(object("implement Step 4 and end the turn; Steps 4-15 remain on this arc")).toBe("Step 4 of 15");
+    expect(object("implement Step 9 and end the turn; it is the arc's last step")).toBe("Step 9 of 9");
+    expect(object("implement Step 4 and end the turn")).toBe("Step 4");
   });
 
   test("reads a hand-off off the where line, middle dots and all", () => {
@@ -164,7 +172,6 @@ describe("parseWheelTurn", () => {
     expect(wheelTurnFacts(turn).map((fact) => fact.label)).toEqual([
       "Resuming",
       "Uncommitted",
-      "Steps",
       "Worktree",
       "Session",
       "Cites 3",
@@ -172,7 +179,7 @@ describe("parseWheelTurn", () => {
     ]);
     expect(wheelTurnFindUnits(turn)).toEqual([
       "Finish",
-      "Step 4 still open",
+      "Step 4 of 9 still open",
       "demo",
       "You stopped it",
       "in implement",

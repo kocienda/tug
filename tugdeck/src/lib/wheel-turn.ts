@@ -277,7 +277,7 @@ export function readWheelRow(message: {
 // The row's content: a headline and labelled facts
 // ---------------------------------------------------------------------------
 
-/** The act in three parts: the verb, what it acts on, a caution word. */
+/** The act in three parts: the verb, what it acts on (a step as `Step N of M`), a caution word. */
 export interface WheelHeadline {
   verb: string;
   object: string;
@@ -285,15 +285,17 @@ export interface WheelHeadline {
 }
 
 export function wheelTurnHeadline(turn: WheelTurn): WheelHeadline {
+  const through = selectionSteps(turn)?.through;
+  const stepText = (step: number): string => `Step ${step}${through !== undefined ? ` of ${through}` : ""}`;
   switch (turn.act.kind) {
     case "step":
-      return { verb: "Implement", object: `Step ${turn.act.step}`, flag: null };
+      return { verb: "Implement", object: stepText(turn.act.step), flag: null };
     case "one-step":
       return { verb: "Implement", object: "one step", flag: null };
     case "still-open":
-      return { verb: "Finish", object: `Step ${turn.act.step}`, flag: "still open" };
+      return { verb: "Finish", object: stepText(turn.act.step), flag: "still open" };
     case "resume":
-      return { verb: "Resume", object: `Step ${turn.act.step}`, flag: "from its hand-off" };
+      return { verb: "Resume", object: stepText(turn.act.step), flag: "from its hand-off" };
     case "devise":
       return { verb: "Devise", object: "a plan", flag: null };
     case "review":
@@ -314,7 +316,6 @@ export type WheelFactValue =
   | { kind: "text"; text: string }
   /** A stop, now past: the state's word, then where it happened. */
   | { kind: "stop"; stop: ArcStopReading }
-  | { kind: "steps"; inHand: number; through: number }
   | { kind: "path"; path: string }
   | { kind: "session"; id: string }
   /** Files named side by side. */
@@ -392,8 +393,6 @@ export function wheelTurnFacts(turn: WheelTurn): WheelFact[] {
     facts.push({ key, label, exception: false, value });
   };
   if (turn.act.kind === "devise") routine("brief", "Brief", { kind: "files", paths: [turn.act.brief] });
-  const steps = selectionSteps(turn);
-  if (steps !== null) routine("steps", "Steps", { kind: "steps", ...steps });
   if (place !== null) {
     routine("place", place.kind === "worktree" ? "Worktree" : "Checkout", {
       kind: "path",
@@ -411,9 +410,9 @@ export function wheelTurnFacts(turn: WheelTurn): WheelFact[] {
 /**
  * The row as transcript Find reads it: one unit per marked container, in the
  * order the row draws them. The headline sentence, the arc's name, then each
- * fact's value; labels are chrome, the step numerals are a figure, and the
- * session is its live atom, whose words are the ledger's, so none of them is
- * a unit. Files are a unit each: a name, or a cited path whole.
+ * fact's value; labels are chrome, and the session is its live atom, whose
+ * words are the ledger's, so neither is a unit. Files are a unit each: a
+ * name, or a cited path whole.
  * `session-wheel-turn.tsx` marks exactly these, and `at0602` fails on any
  * disagreement.
  */
@@ -429,8 +428,6 @@ export function wheelTurnFindUnits(turn: WheelTurn): string[] {
         break;
       case "stop":
         units.push(value.stop.word, value.stop.why);
-        break;
-      case "steps":
         break;
       case "path":
         units.push(value.path);

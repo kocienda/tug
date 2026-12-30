@@ -3341,8 +3341,24 @@ export function SessionCardBody({
       animated: true,
     });
   }, []);
-  // A press on a landed arc's session opens it where the arc began.
-  useRevealMoment(cardId, codeSessionStore, handleScrollToRow);
+  // A press on a landed arc's session opens it where the arc began, and one on
+  // the turn that queued an arc opens it at that turn. The press can come from
+  // this card's own arc shade, which stands over the transcript, so what
+  // covers the row comes down first. A landing in progress keeps its shade.
+  // A transcript following its end would be pinned back there as the shade
+  // gives it room, or as a turn streams, so it stops following.
+  const revealMomentRow = useCallback(
+    (rowIndex: number): void => {
+      arcShadeController.lower();
+      if (!commitModeController.getSnapshot().active && !joinModeController.getSnapshot().active) {
+        shadeViewController.hide();
+      }
+      transcriptRef.current?.disengageFollowBottom("reveal-moment");
+      handleScrollToRow(rowIndex);
+    },
+    [arcShadeController, commitModeController, joinModeController, shadeViewController, handleScrollToRow],
+  );
+  useRevealMoment(cardId, codeSessionStore, revealMomentRow);
 
   // Card-content responder scope for key-card-routed keyboard
   // shortcuts. Registers a `kind: "card-content"` node under the

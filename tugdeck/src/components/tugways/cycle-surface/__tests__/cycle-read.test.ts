@@ -127,7 +127,11 @@ describe("the sessions of an entry", () => {
   });
 
   test("the session that queued it is named with its turn when there is one", () => {
-    expect(only(entry(1, "ready", { stated_by: { session: "s-q", turn: 3 } })).startedFrom).toEqual({ session: "s-q", turn: 3 });
+    expect(only(entry(1, "ready", { kind: "arc", stated_by: { session: "s-q", turn: 3 } })).startedFrom).toEqual({
+      session: "s-q",
+      turn: 3,
+      subject: { cycle: "0000beef", entry: 1 },
+    });
     expect(only(entry(1, "ready", { stated_by: { session: "s-q" } })).startedFrom).toEqual({ session: "s-q" });
     expect(only(entry(1, "ready")).startedFrom).toBeUndefined();
   });

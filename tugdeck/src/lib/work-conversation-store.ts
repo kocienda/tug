@@ -32,6 +32,7 @@ import { readFileFromDisk } from "@/lib/file-io";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   conversationUrl,
+  leftOutUrl,
   mergeConversation,
   readLeftOut,
   readWorkConversation,
@@ -153,6 +154,26 @@ export const leftOuts = new HeldReads<LeftOut>(async (url, signal) => {
   if (leftOut === null) throw new Error(`nothing left out at ${url}: ${answer.status}`);
   return leftOut;
 });
+
+/**
+ * When turn `turn` of `session` opened, as `subject`'s conversation has it, or
+ * undefined when it can no longer be read. A turn is numbered within its own
+ * segment and a card numbers its whole line, so a card is sent to a turn by
+ * this instant and never by the number.
+ */
+export async function turnOpenedAt(
+  subject: ConversationSubject,
+  session: string,
+  turn: number,
+): Promise<string | undefined> {
+  try {
+    const answer = await fetch(leftOutUrl(subject, { session_id: session, first: turn, last: turn }));
+    const found = answer.ok ? readLeftOut(await answer.json()) : null;
+    return found?.kind === "turns" ? found.turns[0]?.opened_at : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Keyed by the file's path. */
 export const briefTexts = new HeldReads<string>(async (path) => {

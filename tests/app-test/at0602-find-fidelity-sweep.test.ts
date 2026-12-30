@@ -175,7 +175,7 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
         note(`wheel rows: ${JSON.stringify(wheelRows)}`);
         const wheelRow = wheelRows[0] ?? { sentence: "", labels: [] };
         expect(wheelRow.sentence, "the Wheel prompt's act is the grid's first row").toBe(
-          "Step 2 from its hand-off",
+          "Step 2 of 4 from its hand-off",
         );
         expect(wheelRow.labels, "and every clause it carries is a labelled fact").toEqual([
           "Resume",
@@ -183,7 +183,6 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
           "Resuming",
           "You said",
           "Uncommitted",
-          "Steps",
           "Worktree",
           "Session",
           "Cites 4",

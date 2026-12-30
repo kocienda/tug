@@ -70,6 +70,7 @@ import type {
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
+import { entrySubject, type ConversationSubject } from "@/lib/work-conversation";
 
 // ---------------------------------------------------------------------------
 // The read
@@ -90,6 +91,8 @@ export interface CycleWorkedBy {
 export interface CycleStartedFrom {
   session: string;
   turn?: number;
+  /** Whose conversation holds that turn: what its opening time is asked for by. */
+  subject?: ConversationSubject;
 }
 
 export interface CycleReadEntry {
@@ -592,6 +595,7 @@ function readStub(wire: CycleStubWire): CycleReadStub {
 }
 
 function readEntry(
+  cycle: string,
   entry: CycleEntryWire,
   present: ReadonlySet<number>,
   joined: ReadonlySet<number>,
@@ -604,6 +608,9 @@ function readEntry(
   const arcEntry = entry.owner_id !== undefined ? (ctx.lookup.arcs.get(entry.owner_id) ?? null) : null;
   const planEntry = entry.owner_id !== undefined ? (ctx.lookup.plans.get(entry.owner_id) ?? null) : null;
   const name = entry.name ?? entry.arc?.name;
+  // The wire names an arc's kind too; an entry read here names only the others.
+  const kind = entry.kind === "spike" || entry.kind === "checklist" ? entry.kind : undefined;
+  const subject = entrySubject(cycle, { n: entry.n, kind, stub: entry.stub });
   return {
     n: entry.n,
     key: entryKey(entry.n),
@@ -617,7 +624,7 @@ function readEntry(
     brief: entry.brief,
     ...(entry.project !== undefined && entry.project !== "" ? { project: entry.project } : {}),
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
-    ...(entry.kind === "spike" || entry.kind === "checklist" ? { kind: entry.kind } : {}),
+    ...(kind !== undefined ? { kind } : {}),
     ...(entry.spike !== undefined ? { spike: entry.spike } : {}),
     ...(entry.suggested !== undefined ? { suggested: entry.suggested } : {}),
     ...(entry.checklist !== undefined ? { checklist: entry.checklist } : {}),
@@ -638,6 +645,7 @@ function readEntry(
           startedFrom: {
             session: entry.stated_by.session,
             ...(entry.stated_by.turn !== undefined ? { turn: entry.stated_by.turn } : {}),
+            ...(entry.stated_by.turn !== undefined && subject !== undefined ? { subject } : {}),
           },
         }
       : {}),
@@ -890,7 +898,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   const wires = [...cycle.entries].sort((a, b) => a.n - b.n);
   const present = new Set(wires.map((e) => e.n));
   const joined = new Set(wires.filter((e) => e.state === "joined").map((e) => e.n));
-  const entries = wires.map((e) => readEntry(e, present, joined, ctx));
+  const entries = wires.map((e) => readEntry(cycle.id, e, present, joined, ctx));
 
   // The sketches the record names, in its order, then any letter an entry
   // names that the record lacks, in the order the entries name them.

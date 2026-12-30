@@ -102,6 +102,16 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
+/* A turn's address that goes to the turn: the quiet ink, ruled as a link. */
+.cycle-surface-turn-link {
+  text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.cycle-surface-turn-link:hover {
+  text-decoration-color: currentColor;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
 .cycle-surface-note {
   color: var(--tug7-element-global-text-normal-caution-rest);

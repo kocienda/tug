@@ -2548,6 +2548,13 @@ export interface SessionTranscriptHandle {
   ): void;
 
   /**
+   * Stop following the transcript's end, on behalf of a named `source`: for a
+   * jump that must hold while the view is resized or a turn streams. Thin
+   * pass-through to the inner `TugListView`'s `disengageFollowBottom`.
+   */
+  disengageFollowBottom(source: string): void;
+
+  /**
    * Step the transcript one turn (one entry) up or down. Thin
    * pass-through to the inner `TugListView`'s `pageByEntry`. The dev
    * card binds Opt-Cmd-Up / Opt-Cmd-Down at the card root to this, so
@@ -3149,6 +3156,9 @@ export const SessionTranscriptHost = forwardRef<
         options?: { block?: ScrollLogicalPosition; animated?: boolean },
       ): void {
         listViewRef.current?.scrollToIndex(index, options);
+      },
+      disengageFollowBottom(source: string): void {
+        listViewRef.current?.disengageFollowBottom(source);
       },
       pageByEntry(direction: "up" | "down"): void {
         listViewRef.current?.pageByEntry(direction);

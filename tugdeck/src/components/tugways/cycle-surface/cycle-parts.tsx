@@ -28,8 +28,13 @@ import type {
   CycleWorkedBy,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
+import { useCitedSession } from "@/lib/session-citation-store";
 import { useSessionIdentity } from "@/lib/session-identity";
+import { performSessionOpenAct, sessionOpenAct } from "@/lib/session-open";
+import { turnOpenedAt } from "@/lib/work-conversation-store";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
+import { TugPressable } from "@/components/tugways/tug-pressable";
+import { formatTurnAddress } from "@/components/tugways/tug-transcript-entry";
 
 /** What a user answers a proposal with: a want of its own, or keep following. */
 export type CycleProposalAnswer = "own" | "follows";
@@ -97,8 +102,42 @@ export function CycleStartedFromLine({ from }: { from: CycleStartedFrom }): Reac
   return (
     <span className="cycle-surface-line">
       <SessionCitation citedId={from.session} arc={false} />
-      {from.turn !== undefined ? <span className="cycle-surface-quiet">{`#a${from.turn}`}</span> : null}
+      {from.turn !== undefined ? <CycleStartedFromTurn from={from} turn={from.turn} /> : null}
     </span>
+  );
+}
+
+/**
+ * The turn an entry was queued in, as a press that shows it in its session: on
+ * the card that has it, or one that resumes it. When the turn can no longer be
+ * read the press only opens the session, and a session that cannot be opened
+ * leaves the address as words.
+ */
+function CycleStartedFromTurn({ from, turn }: { from: CycleStartedFrom; turn: number }): React.ReactElement {
+  const { session, subject } = from;
+  // Subscribed, so the link follows its session's card opening and closing.
+  useCitedSession(session);
+  useCardIdForSession(session);
+  const address = formatTurnAddress({ speaker: "assistant", turn });
+  if (subject === undefined || sessionOpenAct(session) === null) {
+    return <span className="cycle-surface-quiet">{address}</span>;
+  }
+  const open = async (): Promise<void> => {
+    const at = await turnOpenedAt(subject, session, turn);
+    // Asked again: a card may have opened or closed while the turn was looked up.
+    const act = sessionOpenAct(session);
+    if (act !== null) performSessionOpenAct(act, at);
+  };
+  return (
+    <TugPressable
+      variant="link"
+      className="cycle-surface-quiet cycle-surface-turn-link"
+      data-slot="cycle-started-from-turn"
+      aria-label={`Show ${address} in its session`}
+      onClick={() => void open()}
+    >
+      {address}
+    </TugPressable>
   );
 }
 

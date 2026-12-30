@@ -134,36 +134,6 @@ function PathList({ paths, root }: { paths: string[]; root: string | null }): Re
   );
 }
 
-/** The steps the selection still holds, the one in hand set apart. */
-export function WheelTurnSteps({
-  inHand,
-  through,
-}: {
-  inHand: number;
-  through: number;
-}): React.ReactElement {
-  const after = through - inHand;
-  const numbers = Array.from({ length: after + 1 }, (_, i) => inHand + i);
-  return (
-    <span className="session-wheel-turn-steps" aria-label={`step ${inHand}, through ${through}`}>
-      <span className="session-wheel-turn-steps-run">
-        {numbers.map((n) => (
-          <span
-            key={n}
-            className="session-wheel-turn-step"
-            data-in-hand={n === inHand ? "" : undefined}
-          >
-            {n}
-          </span>
-        ))}
-      </span>
-      <span className="session-wheel-turn-quiet">
-        {after === 0 ? "the last step" : `${after} more after this`}
-      </span>
-    </span>
-  );
-}
-
 /** Every cited path in the order the document cited them. */
 function citedPaths(value: Extract<WheelFactValue, { kind: "cites" }>): string[] {
   return value.groups.flatMap((group) => group.paths);
@@ -188,8 +158,6 @@ export function WheelTurnValue({
           description={<span {...FINDABLE}>{value.stop.why}</span>}
         />
       );
-    case "steps":
-      return <WheelTurnSteps inHand={value.inHand} through={value.through} />;
     case "path": {
       const dataset = datasetForPayload({ kind: "directory", path: value.path });
       return (
