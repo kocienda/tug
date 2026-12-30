@@ -194,6 +194,8 @@ unit = "file"
 
 A row with a `kind` is wrapped in `tugtool test run`. A row with only a `unit` names a command that reports for itself, with any of the verbs above, and the hook records the call's id, changing nothing in the command, so its reports reach the right block.
 
+A row with a `kind` may also say `cores = <n>`, the number of cores the command uses at its widest. `tugtool test run` is the one place that asks how much of the machine a run may use: when `burse` is on the `PATH` it asks before it starts a known runner or a row with `cores`, and tells the command what it was told, as its jobs or as `BURSE_CORES`. With no `burse` the command runs exactly as written. A row with no `cores` is asked nothing, and a row with only a `unit` never takes one, because a command that reports for itself asks for itself. `tugtool test run --cores <n>` says the same for a command wrapped by hand, and `tugtool report runners` shows how each runner is asked. Never write `burse run` in front of a runner yourself: the wrapper would ask a second time.
+
 A command that runs another command after a `--`, such as a job queue or a lock, is declared as a wrapper, and the runner behind it then reports as it would on its own:
 
 ```toml

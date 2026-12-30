@@ -4,6 +4,7 @@ mod apptest;
 mod arc;
 mod arc_turn;
 mod brief;
+mod burse;
 mod changes;
 mod chart;
 mod checklist;
@@ -291,6 +292,7 @@ fn main() -> ExitCode {
                     total,
                     stream,
                     unit,
+                    cores,
                     command,
                 } => test_run::run(test_run::RunArgs {
                     suite,
@@ -302,6 +304,7 @@ fn main() -> ExitCode {
                     total,
                     stream,
                     unit_word: unit,
+                    cores,
                     command,
                 }),
                 cli::TestCommands::Last {

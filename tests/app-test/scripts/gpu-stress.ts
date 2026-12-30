@@ -27,6 +27,9 @@
  *
  * The whole run holds the machine-wide app-test gate (`tugtool host gate run --name apptest`), so
  * it never overlaps an app-test run, and it reports each round as a unit (`tugtool report unit`).
+ * Inside the gate it asks burse for a quiet Mac (`tugrust/scripts/burse-run.sh --quiet --wait=60`),
+ * as an app-test run does, so that while it measures, the other projects that ask burse keep to one
+ * core each. It starts after that wait whatever the answer, and at once on a Mac with no burse.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -347,9 +350,12 @@ async function main(argv: string[]): Promise<void> {
         return;
     }
     if (!process.env.TUG_GPU_STRESS_GATED) {
-        // Hold the machine-wide app-test gate for the whole run, re-entering this script under it.
+        // Hold the machine-wide app-test gate for the whole run, re-entering this script under it,
+        // and inside the gate ask burse for a quiet Mac.
         const tugtool = resolve(import.meta.dir, "../../../tugrust/target/debug/tugtool");
-        const proc = Bun.spawn([tugtool, "host", "gate", "run", "--name", "apptest", "--label", "gpu-stress", "--", "bun", import.meta.path, ...argv], {
+        const burseRun = resolve(import.meta.dir, "../../../tugrust/scripts/burse-run.sh");
+        const quiet = [burseRun, "--quiet", "--wait=60", "--what", "gpu-stress", "--"];
+        const proc = Bun.spawn([tugtool, "host", "gate", "run", "--name", "apptest", "--label", "gpu-stress", "--", ...quiet, "bun", import.meta.path, ...argv], {
             stdout: "inherit",
             stderr: "inherit",
             env: { ...process.env, TUG_GPU_STRESS_GATED: "1" },

@@ -928,11 +928,14 @@ pub(crate) const HARNESS_MAX_TIMEOUT_MS: u64 = 600_000;
 const MEDIAN_OVER_RUNS: usize = 10;
 
 /// The foreground timeout a wrapped run is given from its suites' recorded
-/// medians, summed: twice the usual time plus half a minute — a run at twice
-/// its usual length is slow rather than hung, and the margin keeps a short
-/// suite's compile from being the cliff — clamped to the harness ceiling.
+/// medians, summed: four times the usual time plus a minute, clamped to the
+/// harness ceiling. A run at several times its usual length is slow rather
+/// than hung: on a busy Mac burse tells a run to use one core where it would
+/// have used them all, and the fast Rust lane, 126 s at full width, was
+/// measured at 490 s told one core. The minute keeps a short suite's compile
+/// from being the cliff.
 pub(crate) fn supplied_timeout_ms(median_secs: f64) -> u64 {
-    let ms = ((median_secs * 2.0 + 30.0) * 1000.0).round();
+    let ms = ((median_secs * 4.0 + 60.0) * 1000.0).round();
     (ms.max(0.0) as u64).min(HARNESS_MAX_TIMEOUT_MS)
 }
 
@@ -2419,6 +2422,19 @@ mod tests {
         );
     }
 
+    /// How a row asks burse is `test run`'s to read from the table when it
+    /// starts the command, so the hook writes the same line for a row that
+    /// names its `cores` as for one that does not.
+    #[test]
+    fn a_rows_cores_change_nothing_in_the_line_the_hook_writes() {
+        let row = "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"tap\"\n";
+        let plain = project_declaring(row);
+        let wide = project_declaring(&format!("{row}cores = 8\n"));
+        let line = rewritten_in(&plain, "make check | tail -3");
+        assert!(line.as_deref().is_some_and(|l| l.contains("-- make check")));
+        assert_eq!(line, rewritten_in(&wide, "make check | tail -3"));
+    }
+
     #[test]
     fn a_declared_lines_row_carries_its_rule_single_quoted() {
         let dir = project_declaring(
@@ -2966,8 +2982,8 @@ mod tests {
         ) {
             Some(Decision::Deny(reason)) => {
                 assert!(
-                    reason.contains("`timeout: 230000`"),
-                    "twice the median plus 30s: {reason}"
+                    reason.contains("`timeout: 460000`"),
+                    "four times the median plus a minute: {reason}"
                 );
             }
             other => panic!("expected a deny, got {other:?}"),
@@ -3051,7 +3067,7 @@ mod tests {
                 other => panic!("expected a rewrite, got {other:?}"),
             }
         };
-        assert_eq!(supplied_timeout_ms(100.0), 230_000);
+        assert_eq!(supplied_timeout_ms(100.0), 460_000);
         assert_eq!(
             supplied_timeout_ms(400.0),
             HARNESS_MAX_TIMEOUT_MS,
@@ -3060,17 +3076,17 @@ mod tests {
 
         let input = rewritten(&payload(None), Some(100.0));
         assert_eq!(
-            input["timeout"], 230_000,
+            input["timeout"], 460_000,
             "none passed: the default was less"
         );
         let input = rewritten(&payload(Some(600_000)), Some(100.0));
         assert_eq!(input["timeout"], 600_000, "a longer timeout is kept");
         let input = rewritten(&payload(Some(60_000)), Some(20.0));
-        assert_eq!(input["timeout"], 70_000, "a shorter one is raised");
+        assert_eq!(input["timeout"], 140_000, "a shorter one is raised");
         let input = rewritten(&payload(None), Some(10.0));
         assert!(
             input.get("timeout").is_none(),
-            "50s is under the default, which stands"
+            "100s is under the default, which stands"
         );
         let input = rewritten(&payload(None), None);
         assert!(input.get("timeout").is_none(), "no record, no opinion");

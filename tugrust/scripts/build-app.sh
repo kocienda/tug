@@ -157,6 +157,7 @@ cp "$TUGCODE_DIR/target/release/tugedit" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugexec" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugcode" "$STAGING_APP/Contents/MacOS/"
 cp "$TUGCODE_DIR/target/release/tugembed" "$STAGING_APP/Contents/MacOS/"
+cp "$TUGCODE_DIR/target/release/burse" "$STAGING_APP/Contents/MacOS/"
 
 # Step 6: Produce each engine's plugin in Contents/Resources/
 echo "==> Producing tugplug and tugplug-codex in Contents/Resources/"
@@ -180,6 +181,7 @@ cp "$TMUX_OUT/bin/tmux" "$STAGING_APP/Contents/Resources/bin/tmux"
 cp -R "$TMUX_OUT/terminfo" "$STAGING_APP/Contents/Resources/terminfo"
 mkdir -p "$STAGING_APP/Contents/Resources/third-party-licenses"
 cp "$TMUX_OUT/licenses/"*.txt "$STAGING_APP/Contents/Resources/third-party-licenses/"
+cp "$REPO_ROOT/burse/LICENSE" "$STAGING_APP/Contents/Resources/third-party-licenses/burse-LICENSE.txt"
 
 # Step 7: Pin the distributed identity, and the nightly's name and icon
 #

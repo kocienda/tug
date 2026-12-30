@@ -9,6 +9,10 @@
 //! the call id in front of it and nothing else, and its reports attach to the
 //! block exactly instead of by needle.
 //!
+//! A row also says how its command asks burse how much of the Mac it may
+//! use, its [`Width`]. `tugtool test run` reads that when it starts the
+//! command (`burse.rs`); the hook writes nothing of it into the line.
+//!
 //! Beside the runners are the commands that run another command: `time`,
 //! `env` and their like, `tugtool file probe`, and what a project declares as
 //! `[[tugtool.report.wrapper]]`. [`Runners::find`] looks through them, so the
@@ -25,6 +29,7 @@ use clap::ValueEnum;
 use serde::Serialize;
 use tugtool_core::config::{Config, Runner, find_project_root, find_project_root_from};
 
+use crate::burse::Width;
 use crate::changes::AppError;
 use crate::output::print_ok;
 use crate::run_parsers::default_unit;
@@ -118,6 +123,8 @@ pub(crate) struct RunnerSpec {
     /// and left as typed where another runner would be refused: in the
     /// background, on a line that does not read, in front of a filter.
     pub general: bool,
+    /// How `tugtool test run` asks burse when it starts the command.
+    pub width: Width,
 }
 
 impl RunnerSpec {
@@ -385,6 +392,7 @@ fn built_in_row(head: &[&str], kind: RunKind, suite: SuiteRule) -> RunnerSpec {
         asks: &[],
         runs_any_target: false,
         general: false,
+        width: Width::One,
     }
 }
 
@@ -393,12 +401,24 @@ fn built_in_row(head: &[&str], kind: RunKind, suite: SuiteRule) -> RunnerSpec {
 /// `rust` suite with the workspace recipe, so a crate run and the workspace
 /// run are one history; every other run takes the name of the directory it
 /// runs in.
+///
+/// Each asks burse for what it uses with no burse. A cargo test run and the
+/// builds that take a number of jobs are as wide as the Mac, and are told
+/// what they may use: cargo's builds and ninja by job slots, cargo's test
+/// runs by environment, `swift` and `xcodebuild` by their flag. `make` and
+/// `cmake --build` do one job at a time unless the line says otherwise, and
+/// a line that names its width is asked for by that number. The rest are one
+/// core.
 pub(crate) fn built_in() -> Runners {
     let rust = || SuiteRule::Fixed("rust".into());
     let dir = |name: &str| SuiteRule::DirName(name.into());
+    let cargo_test = |head: &[&str], kind| RunnerSpec {
+        width: Width::CargoTest,
+        ..built_in_row(head, kind, rust())
+    };
     let mut rows = vec![
-        built_in_row(&["cargo", "nextest", "run"], RunKind::Nextest, rust()),
-        built_in_row(&["cargo", "test"], RunKind::CargoTest, rust()),
+        cargo_test(&["cargo", "nextest", "run"], RunKind::Nextest),
+        cargo_test(&["cargo", "test"], RunKind::CargoTest),
         built_in_row(&["bun", "test"], RunKind::Bun, dir("bun")),
     ];
     let named: &[(&[&str], RunKind, &str)] = &[
@@ -422,6 +442,10 @@ pub(crate) fn built_in() -> Runners {
     for (head, kind, suite) in named {
         rows.push(RunnerSpec {
             unit: default_unit(*kind).into(),
+            width: match kind {
+                RunKind::Swift => Width::Flag("-j"),
+                _ => Width::One,
+            },
             ..built_in_row(head, *kind, dir(suite))
         });
     }
@@ -443,12 +467,17 @@ pub(crate) fn built_in() -> Runners {
     for (head, kind, suite) in builds {
         rows.push(RunnerSpec {
             unit: default_unit(*kind).into(),
+            width: match kind {
+                RunKind::Cargo => Width::Jobs,
+                _ => Width::One,
+            },
             ..built_in_row(head, *kind, SuiteRule::Fixed((*suite).into()))
         });
     }
     rows.push(RunnerSpec {
         unit: default_unit(RunKind::SwiftBuild).into(),
         asks: &["--show-bin-path", "--help", "-h", "-help", "--version"],
+        width: Width::Flag("-j"),
         ..built_in_row(
             &["swift", "build"],
             RunKind::SwiftBuild,
@@ -461,6 +490,7 @@ pub(crate) fn built_in() -> Runners {
         unit: default_unit(RunKind::Ninja).into(),
         asks: &["-t", "-n", "--help", "-h", "--version"],
         runs_any_target: true,
+        width: Width::Jobs,
         ..built_in_row(&["ninja"], RunKind::Ninja, SuiteRule::Fixed("ninja".into()))
     });
     // `cmake` without `--build` configures, and is no runner. Its own `-t`
@@ -501,6 +531,7 @@ pub(crate) fn built_in() -> Runners {
             "-n",
         ],
         runs_any_target: true,
+        width: Width::Flag("-jobs"),
         ..built_in_row(
             &["xcodebuild"],
             RunKind::Xcodebuild,
@@ -576,6 +607,12 @@ fn declared(runner: &Runner) -> Option<RunnerSpec> {
         asks: &[],
         runs_any_target: false,
         general: false,
+        // A row with a kind asks for the cores it names, and one that names
+        // none, or reports for itself, is started with nothing asked.
+        width: match (&runner.kind, runner.cores) {
+            (Some(_), Some(cores)) => Width::Cores(cores),
+            _ => Width::Unasked,
+        },
     })
 }
 
@@ -635,6 +672,9 @@ struct Row {
     suite: Option<String>,
     label: String,
     source: Source,
+    /// How `tugtool test run` asks burse when it starts the command; absent
+    /// when it asks for nothing.
+    burse: Option<String>,
 }
 
 impl Row {
@@ -656,6 +696,7 @@ impl Row {
             suite,
             label: spec.label_text(),
             source: spec.source,
+            burse: (spec.width != Width::Unasked).then(|| spec.width.name()),
         }
     }
 }
@@ -690,7 +731,7 @@ pub(crate) fn run_runners(json: bool) -> Result<(), AppError> {
         );
         return Ok(());
     }
-    let mut cells: Vec<[String; 3]> = rows
+    let mut cells: Vec<[String; 4]> = rows
         .iter()
         .map(|row| {
             let action = match &row.kind {
@@ -702,26 +743,34 @@ pub(crate) fn run_runners(json: bool) -> Result<(), AppError> {
                 (Some(_), Some(suite)) => format!("suite={suite}"),
                 (Some(_), None) => "suite=<dir>".to_string(),
             };
-            [row.head.clone(), action, suite]
+            let burse = match &row.burse {
+                Some(how) => format!("burse={how}"),
+                None => "-".to_string(),
+            };
+            [row.head.clone(), action, suite, burse]
         })
         .collect();
-    cells.extend(
-        wrappers
-            .iter()
-            .map(|w| [w.head.clone(), "looked through".into(), "-".into()]),
-    );
+    cells.extend(wrappers.iter().map(|w| {
+        [
+            w.head.clone(),
+            "looked through".into(),
+            "-".into(),
+            "-".into(),
+        ]
+    }));
     let sources = rows
         .iter()
         .map(|r| r.source)
         .chain(wrappers.iter().map(|w| w.source));
     let width = |i: usize| cells.iter().map(|c| c[i].len()).max().unwrap_or(0);
-    let (w0, w1, w2) = (width(0), width(1), width(2));
+    let (w0, w1, w2, w3) = (width(0), width(1), width(2), width(3));
     for (cell, source) in cells.iter().zip(sources) {
         println!(
-            "{:<w0$}  {:<w1$}  {:<w2$}  source={}",
+            "{:<w0$}  {:<w1$}  {:<w2$}  {:<w3$}  source={}",
             cell[0],
             cell[1],
             cell[2],
+            cell[3],
             source.name()
         );
     }
@@ -812,5 +861,54 @@ mod tests {
         assert!(cargo_test.matches(&["cargo", "test", "-p", "x"]));
         assert!(!cargo_test.matches(&["cargo"]));
         assert!(!cargo_test.matches(&["cargo", "tests"]));
+    }
+
+    #[test]
+    fn each_runner_says_how_it_asks_burse() {
+        let rows = built_in();
+        let width = |head: &str| {
+            rows.iter()
+                .find(|r| r.head_text() == head)
+                .map(|r| r.width)
+                .unwrap()
+        };
+        for head in ["cargo build", "cargo check", "cargo clippy", "ninja"] {
+            assert_eq!(width(head), Width::Jobs, "{head}");
+        }
+        for head in ["cargo nextest run", "cargo test"] {
+            assert_eq!(width(head), Width::CargoTest, "{head}");
+        }
+        assert_eq!(width("swift test"), Width::Flag("-j"));
+        assert_eq!(width("swift build"), Width::Flag("-j"));
+        assert_eq!(width("xcodebuild"), Width::Flag("-jobs"));
+        for head in [
+            "bun test",
+            "tsc",
+            "bunx vite build",
+            "pytest",
+            "make",
+            "cmake --build",
+        ] {
+            assert_eq!(width(head), Width::One, "{head}");
+        }
+    }
+
+    #[test]
+    fn a_declared_row_asks_for_its_cores_or_for_nothing() {
+        let rows = merged(&config(
+            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"tap\"\ncores = 8\n\n\
+             [[tugtool.report.runner]]\nmatch = \"make lint\"\nkind = \"tap\"\n\n\
+             [[tugtool.report.runner]]\nmatch = \"just app-test\"\nunit = \"file\"\n",
+        ));
+        let found = |line: &str| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            rows.find(&words).map(|f| f.spec.width)
+        };
+        assert_eq!(found("make check -j 2"), Some(Width::Cores(8)));
+        // A declared head is the row for its command, ahead of the shorter
+        // built-in it begins with.
+        assert_eq!(found("make lint"), Some(Width::Unasked));
+        assert_eq!(found("just app-test a.test.ts"), Some(Width::Unasked));
+        assert_eq!(found("make all"), Some(Width::One));
     }
 }

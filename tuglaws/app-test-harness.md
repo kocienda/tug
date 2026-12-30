@@ -254,6 +254,8 @@ Foreground-tier gestures post via `CGEvent.post(tap: .cgSessionEventTap)` and ac
 
 So the runner partitions rather than serializes: **background files run `TUG_APPTEST_JOBS` at a time (default 4), screen-takers strictly one at a time, and the invocation gate still serializes whole runs against each other.** Measured on the core tier: 103s serial → 59s, repeatably, with the same 29/29.
 
+**The gate orders Tug's own runs; burse says how busy the rest of the Mac is.** They answer different questions, so the run takes both, the gate first: once it holds the gate, the recipe's body starts under `burse run --quiet --wait=60` (`tugrust/scripts/burse-run.sh`, which runs the body as written on a Mac with no burse). The ask is made inside the gate, never in front of it, so a run waiting for the gate holds no part of the Mac in burse's books. It waits at most a minute for room and then runs regardless: an app-test's budgets are sized for a quiet machine, and a minute is what a neighbour's build usually needs, but nothing about a busy Mac is a reason to refuse a run. `TUG_APPTEST_JOBS` stays the one number for how many apps run at once, and `gate.rs` knows nothing of burse. `subject-door-smoke` and `gpu-stress` take the gate the same way and ask the same way.
+
 Two things had to move for that to be true, and both are the sort of thing that is invisible until concurrency exists:
 
 - **The straggler reap is prefix-scoped, so it runs between batches and never inside one.** `tugtool host instance stop` over `${TUG_APPTEST_ID_PREFIX}-*` reaches every concurrent file's app as readily as its own; called per-file, the first file to finish SIGTERMs every app still under test. The symptom is a batch of unrelated timeouts with one `exitCode=143` buried in it.

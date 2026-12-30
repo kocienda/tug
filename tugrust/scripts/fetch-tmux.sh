@@ -81,6 +81,9 @@ SDKROOT="$(xcrun --show-sdk-path)"; export SDKROOT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# Each build below asks burse how many of the Mac's cores it may use.
+# shellcheck source=tugrust/scripts/burse.sh
+. "$SCRIPT_DIR/burse.sh"
 
 # Bumped when the build recipe changes what the binary holds, so a cached
 # binary from the old recipe is rebuilt. r2: ncurses' default terminfo dir is
@@ -166,7 +169,7 @@ NC_DATA_ROOT="$DEPS/terminfo-root"
         --with-terminfo-dirs="/usr/share/terminfo" \
         --with-default-terminfo-dir="/usr/share/terminfo" \
         --enable-termcap
-    make -j"$(sysctl -n hw.ncpu)"
+    burse_run --jobs "$(sysctl -n hw.ncpu)" -- make
     make install.libs install.includes
     make -C misc install.data DESTDIR="$NC_DATA_ROOT"
 )
@@ -187,7 +190,7 @@ log "building libevent ${LIBEVENT_VER} (static)"
         --prefix="$DEPS" \
         --disable-shared --enable-static \
         --disable-openssl --disable-samples --disable-debug-mode --disable-libevent-regress
-    make -j"$(sysctl -n hw.ncpu)"
+    burse_run --jobs "$(sysctl -n hw.ncpu)" -- make
     make install
 )
 
@@ -197,7 +200,7 @@ extract "$U8_TGZ"
 log "building utf8proc ${UTF8PROC_VER} (static)"
 (
     cd "$WORK/utf8proc-${UTF8PROC_VER}"
-    make -j"$(sysctl -n hw.ncpu)" CC="$CC" CFLAGS="$COMMON_FLAGS" libutf8proc.a
+    burse_run --jobs "$(sysctl -n hw.ncpu)" -- make CC="$CC" CFLAGS="$COMMON_FLAGS" libutf8proc.a
     make install prefix="$DEPS"
     # Drop the shared lib so tmux is forced to link the static archive.
     rm -f "$DEPS"/lib/libutf8proc*.dylib
@@ -223,7 +226,7 @@ log "building tmux ${TMUX_VER}"
     LIBUTF8PROC_CFLAGS="-I$DEPS/include" \
     LIBUTF8PROC_LIBS="$DEPS/lib/libutf8proc.a" \
     ./configure "${NEW_SDK_FUNCS[@]}" --prefix="$OUT" --enable-sixel --enable-utf8proc
-    make -j"$(sysctl -n hw.ncpu)"
+    burse_run --jobs "$(sysctl -n hw.ncpu)" -- make
     cp tmux "$OUT/bin/tmux"
 )
 

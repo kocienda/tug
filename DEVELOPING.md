@@ -321,6 +321,19 @@ just app-test          # the core tier, about twenty files, one app launch each
 
 Each app-test file launches its own copy of the app, so the full corpus is slow and `just app-test-all` is rarely what you want. `just app-test-changed` runs the tests that cover the files you have modified, and `just app-test <file...>` runs exactly what you name. [`tests/app-test/README.md`](tests/app-test/README.md) covers writing and selecting app-tests; [`tuglaws/app-test-harness.md`](tuglaws/app-test-harness.md) explains how the harness works.
 
+### burse
+
+Tug's builds and tests ask [burse](https://github.com/kocienda/burse) how much of this Mac they may use, so that several checkouts and several projects working at once do not each take every core. burse only advises: with no burse on the Mac, or with its agent stopped, every command runs at the width it always had.
+
+- **`tugtool test run` asks for every runner it wraps**, which covers a command typed in a Session card (the hook wraps it) and every check of `tugtool arc verify`. How a runner is asked is a column of `tugtool report runners`: a cargo build gets a jobserver (`burse run --jobs`), `cargo nextest run` and `cargo test` get `CARGO_BUILD_JOBS`, `NEXTEST_TEST_THREADS` and `RUST_TEST_THREADS` from what burse said unless the environment sets them already, `swift test` and `xcodebuild` get `-j` and `-jobs`, and `bun test`, `tsc` and `vite` are asked for one core. A line that names its own width is asked for that many and runs as written. It never waits for room.
+- **A recipe that runs cargo by itself goes through `tugrust/scripts/cargo-asked.sh`**, and `tugrust/scripts/xcodebuild-quiet.sh` asks for every `xcodebuild`. A new recipe or script that starts a compiler does the same, with `burse_run` from `tugrust/scripts/burse.sh`, or `tugrust/scripts/burse-run.sh` where a command is needed rather than a shell function.
+- **An app-test run asks inside its gate** and waits at most a minute ([the invocation gate](tuglaws/app-test-harness.md#the-invocation-gate)); a lab run tells burse what its guest holds.
+- **Tests never speak to the Mac's agent.** `tugrust/.cargo/config.toml` points `BURSE_DIR` at an empty folder for everything cargo runs, and `tugrust/crates/tugtool/tests/test_run_burse.rs` puts a stand-in `burse` on a scratch `PATH`.
+
+`burse log --project tug --since 1h` shows what each ask was told, and `burse held` what is running now. To see a run with no burse, set `BURSE_DIR=/tmp/no-burse`.
+
+Tug.app carries burse: its source is in `burse/`, unedited, at the commit `burse/VENDORED.md` names; `tugrust/scripts/build-burse.sh` builds it into `tugrust/target/`, and the bundle's copy phase puts it in `Contents/MacOS/`, first on the `PATH` of everything Tug starts. The released app runs `burse install` at launch, which starts the agent; a debug build, an app-test's app and an app in a lab guest never do, and nothing in Tug uninstalls it. `just build` leaves `burse` out of `~/.local/bin`, because `burse install` owns that link.
+
 ## 6. Lint
 
 ```sh

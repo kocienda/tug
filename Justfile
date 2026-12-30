@@ -60,12 +60,14 @@ build:
     #!/usr/bin/env bash
     set -euo pipefail
     bash tugrust/scripts/report-phase.sh build 0 "Rust debug binaries" --of "Rust debug binaries" "tugcode" "tugembed" --needle "just app-debug" --needle "just launch"
-    cd tugrust && cargo build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank
+    cd tugrust && bash scripts/cargo-asked.sh build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank
     cd ..
     bash tugrust/scripts/report-phase.sh build 1 "tugcode"
     bash tugrust/scripts/compile-tugcode.sh tugrust/target/debug/tugcode
     bash tugrust/scripts/report-phase.sh build 2 "tugembed"
     bash tugrust/scripts/compile-tugembed.sh tugrust/target/debug/tugembed
+    # The burse the bundle carries, built from burse/ (burse/VENDORED.md).
+    bash tugrust/scripts/build-burse.sh tugrust/target/debug/burse
     bash tugrust/scripts/report-phase.sh build 3
     # Only the main checkout owns ~/.local/bin. A linked worktree (an arc under
     # .tug/worktrees/) builds its own ephemeral binaries; pointing the global
@@ -78,6 +80,9 @@ build:
         # checkout has rebuilt — a stale-cleanup line that outlives its
         # rename is how ~/.local/bin collects junk in the first place.
         rm -f ~/.local/bin/tugutil
+        # `burse` is left out on purpose: `burse install` puts its own link
+        # there, to the copy that every project on this Mac asks, and a link
+        # to this checkout's build would put a debug build in its place.
         for bin in tugcast tugexec tugtool tugedit tugcode tugembed tugrelaunch tugbank; do
             ln -sf "$(pwd)/tugrust/target/debug/$bin" ~/.local/bin/"$bin"
         done
@@ -99,7 +104,7 @@ dev-watch: build
         echo "cargo-watch not found. Install with: cargo install cargo-watch"
         exit 1
     fi
-    (cd tugrust && cargo watch -w crates -s "cargo build -p tugcast") &
+    (cd tugrust && cargo watch -w crates -s "bash scripts/cargo-asked.sh build -p tugcast") &
     CARGO_WATCH_PID=$!
     trap "kill $CARGO_WATCH_PID 2>/dev/null" EXIT
     tugrust/target/debug/tugexec
@@ -167,7 +172,7 @@ test: test-fast
 [group('test')]
 test-standalone:
     #!/usr/bin/env bash
-    (cd tugrust && cargo build -p tugtool) || exit 1
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool) || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     cd tugplug || exit 1
     if [ -z "$TUGTOOL_BIN" ]; then
@@ -194,7 +199,7 @@ test-rust:
     cd tugrust || exit 1
     if [ -z "$TUGTOOL_BIN" ]; then
         echo "[test] not recorded: no tugtool that knows test run" >&2
-        exec cargo nextest run --workspace --no-fail-fast -E "$filter"
+        exec bash scripts/cargo-asked.sh nextest run --workspace --no-fail-fast -E "$filter"
     fi
     exec "$TUGTOOL_BIN" test run --suite rust --kind nextest --junit target/nextest/default/junit.xml --label rust --needle "just test" --needle "cargo nextest" -- cargo nextest run --workspace --no-fail-fast -E "$filter"
 
@@ -209,7 +214,7 @@ test-rust-slow:
     cd tugrust || exit 1
     if [ -z "$TUGTOOL_BIN" ]; then
         echo "[test] not recorded: no tugtool that knows test run" >&2
-        exec cargo nextest run --workspace --no-fail-fast -E "$filter"
+        exec bash scripts/cargo-asked.sh nextest run --workspace --no-fail-fast -E "$filter"
     fi
     exec "$TUGTOOL_BIN" test run --suite rust-slow --kind nextest --junit target/nextest/default/junit.xml --label rust-slow --needle "just test" --needle "cargo nextest" -- cargo nextest run --workspace --no-fail-fast -E "$filter"
 
@@ -279,7 +284,7 @@ test-ts-rest:
     # The app-test selection tests drive the real `tugtool apptest reach`
     # verb from `tugrust/target/debug/`, so the binary is built here rather
     # than assumed — a CI cache that happens to hold one is not a dependency.
-    (cd tugrust && cargo build -p tugtool) || exit 1
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool) || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     [ -n "$TUGTOOL_BIN" ] || echo "[test] not recorded: no tugtool that knows test run" >&2
     # Every suite runs under the one hang guard, `BUN_HANG_GUARD_MS`.
@@ -325,7 +330,7 @@ test-ts-slow:
     # it: `-p tugtool -p tugcast` unifies features across both crates, so its
     # tugcast is not the artifact `cargo build -p tugcast` looks for, and the
     # hook recompiled tugcast and its deps inside the suite (97 s on CI).
-    (cd tugrust && cargo build -p tugtool && cargo build -p tugcast && cargo build -p tugbank) || exit 1
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool && bash scripts/cargo-asked.sh build -p tugcast && bash scripts/cargo-asked.sh build -p tugbank) || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     cd tugdeck || exit 1
     if [ -z "$TUGTOOL_BIN" ]; then
@@ -402,7 +407,7 @@ golden:
     @bash tugrust/scripts/report-phase.sh golden 2 "host parity"
     cd tugdeck && HOST_PARITY_UPDATE=1 bun test --timeout {{BUN_HANG_GUARD_MS}} src/host/__tests__/host-parity.test.ts
     @bash tugrust/scripts/report-phase.sh golden 3 "session digest"
-    cd tugrust && TUG_DIGEST_GOLDEN_UPDATE=1 cargo nextest run -p tugcast session_digest
+    cd tugrust && TUG_DIGEST_GOLDEN_UPDATE=1 bash scripts/cargo-asked.sh nextest run -p tugcast session_digest
     @bash tugrust/scripts/report-phase.sh golden 4 "tugmark golden"
     just tugmark-golden
     @bash tugrust/scripts/report-phase.sh golden 5
@@ -417,7 +422,7 @@ tugmark-golden:
     set -euo pipefail
     report="{{justfile_directory()}}/tugrust/scripts/report-phase.sh"
     bash "$report" tugmark-golden 0 "write golden" --of "write golden" "page drift"
-    (cd tugrust && TUGMARK_GOLDEN_WRITE=1 cargo nextest run -p tugcast --test tugmark_drift)
+    (cd tugrust && TUGMARK_GOLDEN_WRITE=1 bash scripts/cargo-asked.sh nextest run -p tugcast --test tugmark_drift)
     bash "$report" tugmark-golden 1 "page drift"
     (cd tugdeck && bun test --timeout {{BUN_HANG_GUARD_MS}} src/lib/markdown/__tests__/tugmark-drift.test.ts)
     bash "$report" tugmark-golden 2
@@ -436,7 +441,7 @@ tugmark-fuzz seed="":
     echo "tugmark-fuzz: seed $seed"
     report="{{justfile_directory()}}/tugrust/scripts/report-phase.sh"
     bash "$report" tugmark-fuzz 0 "rust invariant" --of "rust invariant"
-    (cd tugrust && TUGMARK_FUZZ_SEED="$seed" TUGMARK_FUZZ_CASES=200000 cargo nextest run -p tugcast --test tugmark_invariant fuzz)
+    (cd tugrust && TUGMARK_FUZZ_SEED="$seed" TUGMARK_FUZZ_CASES=200000 bash scripts/cargo-asked.sh nextest run -p tugcast --test tugmark_invariant fuzz)
     bash "$report" tugmark-fuzz 1
 
 # Capture Codex's app-server protocol and behaviour into capabilities-codex/<version>/ (~3 min; real codex on the signed-in ChatGPT plan)
@@ -452,7 +457,7 @@ capture-codex-capabilities:
     codex --version
     # The checkout's own tugtool: it is the one that knows `openai run`, which
     # hands the ChatGPT sign-in to the capture by environment.
-    (cd tugrust && cargo build -p tugtool)
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool)
     TUGTOOL="{{justfile_directory()}}/tugrust/target/debug/tugtool"
     "$TUGTOOL" test run --suite codex-capture --kind lines --unit probe \
         --item '^\[capture\] \[[0-9]+/[0-9]+\] (?P<name>\S+) — (?P<status>ok|fail)\b' \
@@ -812,6 +817,11 @@ clippy-repair *ARGS:
 # The script auto-discovers crates by globbing tugdeck/crates/*/Cargo.toml
 # and normalizes pkg/.gitignore so the built artifacts can be committed
 # without `git add -f`. See tuglaws/wasm-crates.md for the convention.
+# Build the burse that Tug.app carries, from burse/ into tugrust/target/debug/.
+[group('build')]
+build-burse:
+    @bash tugrust/scripts/build-burse.sh tugrust/target/debug/burse
+
 # Build every WASM crate under tugdeck/crates/.
 [group('build')]
 wasm:
@@ -949,7 +959,7 @@ app-release: wasm
     set -euo pipefail
     # Dev loop = cwd-derived identity; the forced bundle id is app-test-only.
     unset TUG_FORCE_BUNDLE_ID
-    (cd tugrust && cargo build -p tugbank)
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugbank)
     INSTANCE_ID="$(bash tugrust/scripts/instance-id-from-cwd.sh release)"
     BUNDLE_ID="$(bash tugrust/scripts/bundle-id-from-cwd.sh release)"
     export TUG_PRODUCT_NAME="$(bash tugrust/scripts/product-name-from-cwd.sh release)"
@@ -1238,7 +1248,7 @@ reap *MODE:
     TUGTOOL="tugrust/target/debug/tugtool"
     if [ ! -x "$TUGTOOL" ]; then
         echo "==> building tugtool (needed to identify live instances)…"
-        (cd tugrust && cargo build -p tugtool) || { echo "error: could not build tugtool" >&2; exit 1; }
+        (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool) || { echo "error: could not build tugtool" >&2; exit 1; }
     fi
     if [ "{{MODE}}" = "apply" ]; then
         "$TUGTOOL" host sweep --yes
@@ -2076,11 +2086,13 @@ build-app:
 
     echo "==> [1/5] Rust debug binaries"
     report_phase 0
-    (cd tugrust && cargo build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank)
+    (cd tugrust && bash scripts/cargo-asked.sh build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank)
     # The app-test runner's GPU canary helper, checkout-only (never bundled).
     bash tugrust/scripts/compile-gpu-canary.sh tugrust/target/debug/tug-gpu-canary
     bash tugrust/scripts/compile-tugcode.sh tugrust/target/debug/tugcode
     bash tugrust/scripts/compile-tugembed.sh tugrust/target/debug/tugembed
+    # The burse the bundle carries, built from burse/ (burse/VENDORED.md).
+    bash tugrust/scripts/build-burse.sh tugrust/target/debug/burse
 
     echo "==> [2/5] tugdeck deps + prebuilt dist"
     report_phase 1
@@ -2373,7 +2385,7 @@ rest-gauge *ARGS:
 # Score the Operator against the help documents (spends real model turns).
 [group('eval')]
 operator-eval *ARGS:
-    @cd tugrust && cargo build -p tugcast
+    @cd tugrust && bash scripts/cargo-asked.sh build -p tugcast
     @bash tugrust/scripts/compile-tugembed.sh tugrust/target/debug/tugembed
     @bun scripts/operator-eval.ts {{ARGS}}
 
@@ -2387,7 +2399,7 @@ operator-eval *ARGS:
 # Score the cycle keeper against liven's recorded day (spends real model turns).
 [group('eval')]
 keeper-eval *ARGS:
-    @cd tugrust && cargo build -p tugcast
+    @cd tugrust && bash scripts/cargo-asked.sh build -p tugcast
     @scratch="$(mktemp -d)" && tugtool test run --suite keeper-eval --kind lines --item '^(?P<status>ok|fail|skip|error) (?P<name>\S+)' -- tugrust/target/debug/tugcast keeper-replay --script tests/keeper-eval/liven-day.json --scratch "$scratch" {{ARGS}}
 
 # Judge calls with the judge of Auto on Codex: does it draw the line where the
@@ -2416,7 +2428,7 @@ codex-judge-eval *ARGS:
 # Check Auto on Codex in a real session (spends real model turns).
 [group('eval')]
 codex-auto-check *ARGS:
-    @cd tugrust && cargo build --quiet -p tugtool
+    @cd tugrust && bash scripts/cargo-asked.sh build --quiet -p tugtool
     @bun scripts/codex-auto-check.ts {{ARGS}}
 
 # Score shell routing against a RUNNING instance: did that line mean the shell?
@@ -2476,7 +2488,7 @@ model-stats INSTANCE="debug-main":
 arc-lab *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
-    (cd tugrust && cargo build -q -p tugtool -p tugarclab)
+    (cd tugrust && bash scripts/cargo-asked.sh build -q -p tugtool -p tugarclab)
     exec tugrust/target/debug/tugarclab {{ARGS}}
 
 # Force a fresh app-test build, then run the files you name. Use after
@@ -2523,7 +2535,7 @@ subject-door-smoke:
     APP_DIR="$(bash tugrust/scripts/derived-data-path.sh debug)/Build/Products/Debug/${PRODUCT_NAME}.app"
     if [ ! -x tugrust/target/debug/tugtool ]; then
         echo "==> building tugtool (needed for the app-test gate)…"
-        (cd tugrust && cargo build -p tugtool >/dev/null)
+        (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool >/dev/null)
     fi
     run=(python3 tests/subject-door/smoke.py "$APP_DIR")
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
@@ -2533,7 +2545,10 @@ subject-door-smoke:
     else
         echo "[test] not recorded: no tugtool that knows test run" >&2
     fi
-    exec tugrust/target/debug/tugtool host gate run --name apptest --label subject-door -- "${run[@]}"
+    # Inside the gate the run asks burse for a quiet Mac, as an app-test run
+    # does (tests/app-test/scripts/app-test.sh).
+    exec tugrust/target/debug/tugtool host gate run --name apptest --label subject-door -- \
+        tugrust/scripts/burse-run.sh --quiet --wait=60 --what "subject-door" -- "${run[@]}"
 
 # One-time, reliable Accessibility grant for the app-test identity.
 #
@@ -2615,7 +2630,7 @@ overview-replay JSONL *FLAGS:
     JSONL="${JSONL/#\~/$HOME}"
     JSONL="$(cd "$(dirname "$JSONL")" && pwd)/$(basename "$JSONL")"
     cd tugrust
-    cargo build -p tugcast
+    bash scripts/cargo-asked.sh build -p tugcast
     ./target/debug/tugcast overview-replay "$JSONL" {{FLAGS}}
 
 # Remove the interactive debug build's per-variant DerivedData (matches

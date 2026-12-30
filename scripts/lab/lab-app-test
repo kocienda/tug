@@ -78,10 +78,17 @@ fi
 tugrust/scripts/fetch-tmux.sh >/dev/null
 
 # Everything from here on runs holding a lab slot: the script runs itself again
-# under lab-slot, which sets LAB_SLOT.
+# under lab-slot, which sets LAB_SLOT. Inside the slot, and around that second
+# run, burse is asked for the guest: its cores and memory, all or nothing, held
+# for as long as the guest runs. The slots are what keep a third guest from
+# starting, which macOS refuses whatever burse says, so they stay as they are.
+# The run waits for room, and then starts whatever the answer.
 if [ -z "${LAB_SLOT:-}" ]; then
     bash "$REPORT" lab-app-test 0 "slot" --of "slot" "stage" "clone" "boot" "guest run"
-    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-app-test $BASE" -- "$REPO_ROOT/scripts/lab/lab-app-test" "${ARGS[@]}"
+    read -r -a GUEST_ASK <<< "$(lab_guest_ask "$BASE")"
+    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-app-test $BASE" -- \
+        "$REPO_ROOT/tugrust/scripts/burse-run.sh" --guest "${GUEST_ASK[@]}" --wait --what "lab-app-test $BASE" -- \
+        "$REPO_ROOT/scripts/lab/lab-app-test" "${ARGS[@]}"
 fi
 bash "$REPORT" lab-app-test 1 "stage"
 

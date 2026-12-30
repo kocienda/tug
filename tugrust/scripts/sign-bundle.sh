@@ -19,8 +19,8 @@ set -euo pipefail
 # bundle with heterogeneous nested binaries (macOS 13+):
 #
 #   1. Native helpers (tugcast, tugtool, tugedit, tugexec, tugrelaunch,
-#      tugbank, and the Swift tugembed) — default hardened runtime, no custom
-#      entitlements file.
+#      tugbank, the Swift tugembed, and the C burse) — default hardened
+#      runtime, no custom entitlements file.
 #   2. Swift debug dylibs (`Tug.debug.dylib`, `__preview.dylib` —
 #      Debug builds only). Hardened runtime requires nested dylibs
 #      to share the Team ID of the loading binary, so we re-sign
@@ -153,7 +153,7 @@ note "    Identity: $IDENTITY"
 # tugrelaunch are present in some bundle configurations and not
 # others, and a missing entry is benign (the bundle just doesn't ship
 # that helper).
-HELPER_BINS=(tugcast tugtool tugedit tugexec tugrelaunch tugbank tugembed)
+HELPER_BINS=(tugcast tugtool tugedit tugexec tugrelaunch tugbank tugembed burse)
 for bin in "${HELPER_BINS[@]}"; do
     bin_path="$APP_PATH/Contents/MacOS/$bin"
     if [ -x "$bin_path" ]; then

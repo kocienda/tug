@@ -506,6 +506,12 @@ pub struct Wrapper {
 /// `tugtool report` — and the hook puts nothing in front of it but the
 /// call id, so its reports attach to the block exactly. On a `kind` row,
 /// `unit` is the word the panel counts in.
+///
+/// A `kind` row may say how wide its command is with `cores`: the number of
+/// cores it uses when nothing holds it back. `tugtool test run` then asks
+/// burse for that many before it starts the command, which reads the number
+/// it may use from `BURSE_CORES`. A row with no `cores` is started with
+/// nothing asked, so a command that asks for itself is asked for once.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Runner {
     /// The command head, as typed: whole words, space-separated.
@@ -533,6 +539,10 @@ pub struct Runner {
     /// Which stream a `lines` run reads: one of [`RUN_STREAMS`].
     #[serde(default)]
     pub stream: Option<String>,
+    /// How many cores the command uses when nothing holds it back, which is
+    /// what `tugtool test run` asks burse for. A `kind` row's alone.
+    #[serde(default)]
+    pub cores: Option<u32>,
 }
 
 /// The `tugtool test run --kind` names a declared runner may name. The kinds
@@ -963,6 +973,10 @@ pub enum ConfigRefusal {
     /// Two runners declaring the same `match`, which the hook can honour
     /// only one of.
     DuplicateRunnerMatch(String),
+    /// A `cores` on a row that reports itself, which `test run` never starts.
+    CoresOnSelfReporting(String),
+    /// A `cores` of zero.
+    NoCores(String),
     /// A wrapper with an empty `match`.
     EmptyWrapperMatch,
     /// A wrapper whose `match` holds the `--` its command starts after.
@@ -1114,6 +1128,17 @@ impl std::fmt::Display for ConfigRefusal {
                 f,
                 "two runners declare the match {head:?} — the hook honours one row per head; \
                  merge them into one row, or give one a longer head"
+            ),
+            Self::CoresOnSelfReporting(runner) => write!(
+                f,
+                "runner {runner:?} reports itself in its unit and declares cores — cores is \
+                 what `tugtool test run` asks burse for when it starts a kind row's command; a \
+                 self-reporting command asks for itself, where it does its work"
+            ),
+            Self::NoCores(runner) => write!(
+                f,
+                "runner {runner:?} declares cores = 0 — cores is how many the command uses \
+                 when nothing holds it back, 1 or more; leave it out to ask for nothing"
             ),
             Self::EmptyWrapperMatch => {
                 f.write_str("a [[tugtool.report.wrapper]] declares an empty match")
@@ -1350,6 +1375,13 @@ impl ReportConfig {
                         kind: runner.kind.clone(),
                     });
                 }
+            }
+            match runner.cores {
+                Some(_) if runner.kind.is_none() => {
+                    return Err(ConfigRefusal::CoresOnSelfReporting(name));
+                }
+                Some(0) => return Err(ConfigRefusal::NoCores(name)),
+                _ => {}
             }
             let fields: [(&'static str, &Option<String>, &[&'static str]); 2] = [
                 ("item", &runner.item, &["name", "status"]),
@@ -1731,6 +1763,16 @@ mod tests {
                 "two kind rows with the same match",
                 "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"bun\"\n\n[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"junit\"\n",
                 &["two runners", "\"make check\"", "one row per head"],
+            ),
+            (
+                "cores on a self-reporting row",
+                "[[tugtool.report.runner]]\nmatch = \"just app-test\"\nunit = \"file\"\ncores = 8\n",
+                &["\"just app-test\"", "reports itself", "asks for itself"],
+            ),
+            (
+                "cores of zero",
+                "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"tap\"\ncores = 0\n",
+                &["\"make check\"", "cores = 0", "1 or more"],
             ),
             (
                 "a lines row with no item",

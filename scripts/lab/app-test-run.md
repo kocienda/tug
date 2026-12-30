@@ -47,7 +47,11 @@ On the host, `scripts/lab/lab-app-test`:
    branch, product, DerivedData leaf and bundle id.
 3. Takes one of the lab's two slots (`scripts/lab/lab-slot`, the gates
    `lab-vm-1` and `lab-vm-2`), waiting on the calling block when both are held,
-   since the host runs at most two macOS guests. Clones a fresh
+   since the host runs at most two macOS guests. Inside the slot it tells
+   burse, when the host has one, what the guest will hold for the whole run
+   (`burse run --guest --cores <n> --memory <gb> --wait`, the numbers read
+   from `base-<os>`'s `config.json` by `lab_guest_ask`), so other projects'
+   builds leave the guest its cores. Clones a fresh
    `run-apptest-<os>-p<pid>r<n>` from `base-<os>` (sweeping clones a killed run
    left behind), boots it headless with
    that folder shared read-only, waits for the guest agent, and runs

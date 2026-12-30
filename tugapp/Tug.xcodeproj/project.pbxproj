@@ -79,6 +79,10 @@
 		CA11AE010000000000000002 /* KeepAwakeDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11AE020000000000000002 /* KeepAwakeDecision.swift */; };
 		CA11AE010000000000000003 /* KeepAwakeDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11AE020000000000000002 /* KeepAwakeDecision.swift */; };
 		CA11AE010000000000000004 /* KeepAwakeDecisionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11AE020000000000000003 /* KeepAwakeDecisionTests.swift */; };
+		B0A5E0010000000000000001 /* BurseInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A5E0020000000000000001 /* BurseInstall.swift */; };
+		B0A5E0010000000000000002 /* BurseInstallDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A5E0020000000000000003 /* BurseInstallDecision.swift */; };
+		B0A5E0010000000000000004 /* BurseInstallDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A5E0020000000000000003 /* BurseInstallDecision.swift */; };
+		B0A5E0010000000000000003 /* BurseInstallTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A5E0020000000000000002 /* BurseInstallTests.swift */; };
 		AA0000010000000000001A00 /* PageLoadStallWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A00 /* PageLoadStallWatch.swift */; };
 		AA0000010000000000001A01 /* PageLoadStallWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A00 /* PageLoadStallWatch.swift */; };
 		AA0000010000000000001A02 /* PageLoadStallWatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A01 /* PageLoadStallWatchTests.swift */; };
@@ -218,6 +222,9 @@
 		DA6E00020000000000000001 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
 		CA11AE020000000000000002 /* KeepAwakeDecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeDecision.swift; sourceTree = "<group>"; };
 		CA11AE020000000000000003 /* KeepAwakeDecisionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeDecisionTests.swift; sourceTree = "<group>"; };
+		B0A5E0020000000000000001 /* BurseInstall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurseInstall.swift; sourceTree = "<group>"; };
+		B0A5E0020000000000000003 /* BurseInstallDecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurseInstallDecision.swift; sourceTree = "<group>"; };
+		B0A5E0020000000000000002 /* BurseInstallTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurseInstallTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000001A00 /* PageLoadStallWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallWatch.swift; sourceTree = "<group>"; };
 		AA0000020000000000001A01 /* PageLoadStallWatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallWatchTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000001A02 /* PageLoadStallReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallReading.swift; sourceTree = "<group>"; };
@@ -322,6 +329,8 @@
 				CA11AE020000000000000001 /* KeepAwake.swift */,
 				DA6E00020000000000000001 /* Diagnostics.swift */,
 				CA11AE020000000000000002 /* KeepAwakeDecision.swift */,
+				B0A5E0020000000000000001 /* BurseInstall.swift */,
+				B0A5E0020000000000000003 /* BurseInstallDecision.swift */,
 				AA0000020000000000001A00 /* PageLoadStallWatch.swift */,
 				AA0000020000000000001A02 /* PageLoadStallReading.swift */,
 				AA0000020000000000001A03 /* GpuCanary.swift */,
@@ -414,6 +423,7 @@
 				AA0000020000000000000044 /* DictationStateTests.swift */,
 				AA00000200000000000000F1 /* QuitGateTests.swift */,
 				CA11AE020000000000000003 /* KeepAwakeDecisionTests.swift */,
+				B0A5E0020000000000000002 /* BurseInstallTests.swift */,
 				AA0000020000000000001A01 /* PageLoadStallWatchTests.swift */,
 				AA00000200000000000000F3 /* OpenableFilesTests.swift */,
 				AA00000200000000000000F5 /* ExportChoiceTests.swift */,
@@ -555,6 +565,8 @@
 				CA11AE010000000000000001 /* KeepAwake.swift in Sources */,
 				DA6E00010000000000000001 /* Diagnostics.swift in Sources */,
 				CA11AE010000000000000002 /* KeepAwakeDecision.swift in Sources */,
+				B0A5E0010000000000000001 /* BurseInstall.swift in Sources */,
+				B0A5E0010000000000000004 /* BurseInstallDecision.swift in Sources */,
 				AA0000010000000000001A00 /* PageLoadStallWatch.swift in Sources */,
 				AA0000010000000000001A03 /* PageLoadStallReading.swift in Sources */,
 				AA0000010000000000001A04 /* GpuCanary.swift in Sources */,
@@ -643,7 +655,9 @@
 				AA00000100000000000000F1 /* QuitGate.swift in Sources */,
 				AA00000100000000000000F2 /* QuitGateTests.swift in Sources */,
 				CA11AE010000000000000003 /* KeepAwakeDecision.swift in Sources */,
+				B0A5E0010000000000000002 /* BurseInstallDecision.swift in Sources */,
 				CA11AE010000000000000004 /* KeepAwakeDecisionTests.swift in Sources */,
+				B0A5E0010000000000000003 /* BurseInstallTests.swift in Sources */,
 				AA0000010000000000001A01 /* PageLoadStallWatch.swift in Sources */,
 				AA0000010000000000001A02 /* PageLoadStallWatchTests.swift in Sources */,
 				AA00000100000000000000F4 /* OpenableFiles.swift in Sources */,
@@ -715,6 +729,7 @@
 				"$(SRCROOT)/../tugrust/target/$(CONFIGURATION)/tugexec",
 				"$(SRCROOT)/../tugrust/target/$(CONFIGURATION)/tugrelaunch",
 				"$(SRCROOT)/../tugrust/target/$(CONFIGURATION)/tugembed",
+				"$(SRCROOT)/../tugrust/target/$(CONFIGURATION)/burse",
 				"$(SRCROOT)/../tugdeck/dist",
 				"$(SRCROOT)/../capabilities/LATEST",
 				"$(SRCROOT)/../docs",
@@ -729,13 +744,14 @@
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/tugexec",
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/tugrelaunch",
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/tugembed",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/MacOS/burse",
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/tugdeck/dist",
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/capabilities/system-metadata.jsonl",
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/docs",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -euo pipefail\n\nSRC_BINS=\"$SRCROOT/../tugrust/target/$CONFIGURATION\"\nSRC_DIST=\"$SRCROOT/../tugdeck/dist\"\nSRC_CAPS=\"$SRCROOT/../capabilities\"\nDST_MACOS=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/MacOS\"\nDST_RES=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\n\nmkdir -p \"$DST_MACOS\"\nmkdir -p \"$DST_RES\"\n\nfor bin in tugcast tugcode tugtool tugedit tugexec tugrelaunch tugembed; do\n  if [ -f \"$SRC_BINS/$bin\" ]; then\n    # Renamed into place, never copied over: a process running the old binary\n    # keeps its own file, where a write into it is a SIGKILL for code signing.\n    cp \"$SRC_BINS/$bin\" \"$DST_MACOS/.$bin.new\"\n    mv -f \"$DST_MACOS/.$bin.new\" \"$DST_MACOS/$bin\"\n  else\n    echo \"error: $SRC_BINS/$bin not found -- run 'cargo build' first\" >&2\n    exit 1\n  fi\ndone\n\nrm -rf \"$DST_RES/tugdeck/dist\"\nmkdir -p \"$DST_RES/tugdeck/dist\"\nif [ -d \"$SRC_DIST\" ] && [ -n \"$(ls -A \"$SRC_DIST\" 2>/dev/null)\" ]; then\n  cp -R \"$SRC_DIST/\" \"$DST_RES/tugdeck/dist/\"\nelse\n  # Dev bundles serve the frontend via Vite HMR by default; the bundled\n  # dist is only the fallback when the user toggles dev mode off, and\n  # 'just app-dev' deliberately skips the static build. Production\n  # builds run 'bun run build' before xcodebuild, so this branch only\n  # fires on dev launches.\n  echo \"note: tugdeck/dist is empty; dev bundle uses Vite HMR for the frontend\" >&2\nfi\n\nif [ -f \"$SRC_CAPS/LATEST\" ]; then\n  CAP_VER=\"$(tr -d '[:space:]' < \"$SRC_CAPS/LATEST\")\"\n  CAP_SRC=\"$SRC_CAPS/$CAP_VER/system-metadata.jsonl\"\n  if [ ! -f \"$CAP_SRC\" ]; then\n    echo \"error: $CAP_SRC not found -- capabilities/LATEST points at missing version $CAP_VER\" >&2\n    exit 1\n  fi\n  mkdir -p \"$DST_RES/capabilities\"\n  cp \"$CAP_SRC\" \"$DST_RES/capabilities/system-metadata.jsonl\"\nelse\n  echo \"error: $SRC_CAPS/LATEST not found -- capabilities snapshot is missing\" >&2\n  exit 1\nfi\n\n# Bundle the help documents (the feature guide, the recipes, the glossary and the release notes) into\n# Resources/docs. tugcast resolves them there for the Help menu cards and the\n# Overview Operator.\nSRC_DOCS=\"$SRCROOT/../docs\"\nif [ -f \"$SRC_DOCS/features.md\" ] && [ -f \"$SRC_DOCS/getting-started.md\" ] && [ -f \"$SRC_DOCS/recipes.md\" ] && [ -f \"$SRC_DOCS/glossary.md\" ] && [ -f \"$SRCROOT/../release-notes/README.md\" ]; then\n  rm -rf \"$DST_RES/docs\"\n  mkdir -p \"$DST_RES/docs\"\n  cp \"$SRC_DOCS/features.md\" \"$SRC_DOCS/getting-started.md\" \"$SRC_DOCS/recipes.md\" \"$SRC_DOCS/glossary.md\" \"$DST_RES/docs/\"\n  mkdir -p \"$DST_RES/docs/release-notes\"\n  cp \"$SRCROOT/../release-notes/\"*.md \"$DST_RES/docs/release-notes/\"\nelse\n  echo \"error: $SRC_DOCS/features.md, getting-started.md, recipes.md, glossary.md or release-notes not found -- help documents missing\" >&2\n  exit 1\nfi\n";
+			shellScript = "set -euo pipefail\n\nSRC_BINS=\"$SRCROOT/../tugrust/target/$CONFIGURATION\"\nSRC_DIST=\"$SRCROOT/../tugdeck/dist\"\nSRC_CAPS=\"$SRCROOT/../capabilities\"\nDST_MACOS=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/MacOS\"\nDST_RES=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\n\nmkdir -p \"$DST_MACOS\"\nmkdir -p \"$DST_RES\"\n\nfor bin in tugcast tugcode tugtool tugedit tugexec tugrelaunch tugembed burse; do\n  if [ -f \"$SRC_BINS/$bin\" ]; then\n    # Renamed into place, never copied over: a process running the old binary\n    # keeps its own file, where a write into it is a SIGKILL for code signing.\n    cp \"$SRC_BINS/$bin\" \"$DST_MACOS/.$bin.new\"\n    mv -f \"$DST_MACOS/.$bin.new\" \"$DST_MACOS/$bin\"\n  else\n    echo \"error: $SRC_BINS/$bin not found -- run 'cargo build' first\" >&2\n    exit 1\n  fi\ndone\n\nrm -rf \"$DST_RES/tugdeck/dist\"\nmkdir -p \"$DST_RES/tugdeck/dist\"\nif [ -d \"$SRC_DIST\" ] && [ -n \"$(ls -A \"$SRC_DIST\" 2>/dev/null)\" ]; then\n  cp -R \"$SRC_DIST/\" \"$DST_RES/tugdeck/dist/\"\nelse\n  # Dev bundles serve the frontend via Vite HMR by default; the bundled\n  # dist is only the fallback when the user toggles dev mode off, and\n  # 'just app-dev' deliberately skips the static build. Production\n  # builds run 'bun run build' before xcodebuild, so this branch only\n  # fires on dev launches.\n  echo \"note: tugdeck/dist is empty; dev bundle uses Vite HMR for the frontend\" >&2\nfi\n\nif [ -f \"$SRC_CAPS/LATEST\" ]; then\n  CAP_VER=\"$(tr -d '[:space:]' < \"$SRC_CAPS/LATEST\")\"\n  CAP_SRC=\"$SRC_CAPS/$CAP_VER/system-metadata.jsonl\"\n  if [ ! -f \"$CAP_SRC\" ]; then\n    echo \"error: $CAP_SRC not found -- capabilities/LATEST points at missing version $CAP_VER\" >&2\n    exit 1\n  fi\n  mkdir -p \"$DST_RES/capabilities\"\n  cp \"$CAP_SRC\" \"$DST_RES/capabilities/system-metadata.jsonl\"\nelse\n  echo \"error: $SRC_CAPS/LATEST not found -- capabilities snapshot is missing\" >&2\n  exit 1\nfi\n\n# Bundle the help documents (the feature guide, the recipes, the glossary and the release notes) into\n# Resources/docs. tugcast resolves them there for the Help menu cards and the\n# Overview Operator.\nSRC_DOCS=\"$SRCROOT/../docs\"\nif [ -f \"$SRC_DOCS/features.md\" ] && [ -f \"$SRC_DOCS/getting-started.md\" ] && [ -f \"$SRC_DOCS/recipes.md\" ] && [ -f \"$SRC_DOCS/glossary.md\" ] && [ -f \"$SRCROOT/../release-notes/README.md\" ]; then\n  rm -rf \"$DST_RES/docs\"\n  mkdir -p \"$DST_RES/docs\"\n  cp \"$SRC_DOCS/features.md\" \"$SRC_DOCS/getting-started.md\" \"$SRC_DOCS/recipes.md\" \"$SRC_DOCS/glossary.md\" \"$DST_RES/docs/\"\n  mkdir -p \"$DST_RES/docs/release-notes\"\n  cp \"$SRCROOT/../release-notes/\"*.md \"$DST_RES/docs/release-notes/\"\nelse\n  echo \"error: $SRC_DOCS/features.md, getting-started.md, recipes.md, glossary.md or release-notes not found -- help documents missing\" >&2\n  exit 1\nfi\n";
 		};
 		AA0000110000000000000001 /* Capture build-time identity into Info.plist */ = {
 			isa = PBXShellScriptBuildPhase;

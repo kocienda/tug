@@ -29,8 +29,21 @@ fi
 LABEL="$1"
 shift
 
+# xcodebuild is as wide as the Mac has cores, so burse is asked how many of
+# them the build may use, and xcodebuild is given the answer as its `-jobs`.
+# With no burse that is every core, which is what xcodebuild takes by itself.
+# The shell that burse starts becomes xcodebuild.
+# shellcheck source=tugrust/scripts/burse.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/burse.sh"
+asked_xcodebuild() {
+    # shellcheck disable=SC2016  # The shell that burse starts expands it.
+    burse_run --cores "$(sysctl -n hw.ncpu)" --what "xcodebuild · $LABEL" -- \
+        /bin/sh -c 'exec xcodebuild -jobs "$BURSE_CORES" "$@"' sh "$@"
+}
+
 if [ -n "${TUG_BUILD_STREAM:-}" ]; then
-    exec xcodebuild "$@"
+    asked_xcodebuild "$@"
+    exit 0
 fi
 
 LOG="$(mktemp -t tugapp-xcode.XXXX.log)"
@@ -41,7 +54,7 @@ START=$SECONDS
 # branch: `! cmd` *is* the negation, so `$?` there is the inverted 0 and the
 # failure exits 0 — which lets a BUILD FAILED sail on into signing.
 status=0
-xcodebuild "$@" > "$LOG" 2>&1 || status=$?
+asked_xcodebuild "$@" > "$LOG" 2>&1 || status=$?
 if [ "$status" -ne 0 ]; then
     echo "==> xcodebuild failed for ${LABEL} (status ${status}) — full log:" >&2
     cat "$LOG" >&2

@@ -85,7 +85,7 @@ ts() {
 }
 
 rust() {
-    check clippy "cd tugrust && cargo clippy --workspace --all-targets -- -D warnings"
+    check clippy "cd tugrust && bash scripts/cargo-asked.sh clippy --workspace --all-targets -- -D warnings"
     check fmt "cd tugrust && cargo fmt --all -- --check"
 }
 

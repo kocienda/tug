@@ -88,10 +88,14 @@ cd "$REPO_ROOT"
 REPORT="$REPO_ROOT/tugrust/scripts/report-phase.sh"
 
 # Everything from here on runs holding a lab slot: the script runs itself again
-# under lab-slot, which sets LAB_SLOT.
+# under lab-slot, which sets LAB_SLOT. Inside the slot, and around that second
+# run, burse is asked for the guest, as lab-app-test asks.
 if [ -z "${LAB_SLOT:-}" ]; then
     bash "$REPORT" lab-update-rehearsal 0 "slot" --of "slot" "stage" "clone" "boot" "guest run"
-    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-update-rehearsal $BASE" -- "$REPO_ROOT/scripts/lab/lab-update-rehearsal" "${ARGS[@]}"
+    read -r -a GUEST_ASK <<< "$(lab_guest_ask "$BASE")"
+    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-update-rehearsal $BASE" -- \
+        "$REPO_ROOT/tugrust/scripts/burse-run.sh" --guest "${GUEST_ASK[@]}" --wait --what "lab-update-rehearsal $BASE" -- \
+        "$REPO_ROOT/scripts/lab/lab-update-rehearsal" "${ARGS[@]}"
 fi
 bash "$REPORT" lab-update-rehearsal 1 "stage"
 

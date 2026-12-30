@@ -265,6 +265,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         lap("start", entering: .starting)
 
+        // The released app installs the burse it carries, so that builds and
+        // tests under Tug can ask how much of this Mac to use. It runs off the
+        // main thread and waits for nothing.
+        BurseInstall.runAtLaunch()
+
         // The Session Notifications settings' host half. The delegate is set
         // here, at launch, so a click on a notification an earlier run posted
         // still opens its card; a click reaches the shell as the same

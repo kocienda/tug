@@ -29,6 +29,20 @@ lab_vm_exists() {
     [ -f "$TART_HOME/vms/$1/config.json" ]
 }
 
+# What a guest of this base takes of the host, as the words burse is asked with:
+# lab_guest_ask <base> prints `--cores <n> --memory <gb>`. The two are the
+# base's own `cpuCount` and `memorySize`, in bytes, in Tart's config, since a
+# clone starts with what its base has. A base whose config cannot be read is
+# taken to be the size the lab makes one, 4 cores and 8 GB.
+lab_guest_ask() {
+    local config="$TART_HOME/vms/base-$1/config.json" cores bytes
+    cores="$(plutil -extract cpuCount raw -o - "$config" 2>/dev/null || true)"
+    bytes="$(plutil -extract memorySize raw -o - "$config" 2>/dev/null || true)"
+    case "$cores" in '' | *[!0-9]* | 0) cores=4 ;; esac
+    case "$bytes" in '' | *[!0-9]* | 0) bytes=8589934592 ;; esac
+    printf -- '--cores %s --memory %s\n' "$cores" "$(((bytes + 1073741823) / 1073741824))"
+}
+
 # The run name `lab-new` and `lab-wipe` take (no `run-` prefix) for this script's
 # clone of <base>: lab_run_name <kind> <base>.
 lab_run_name() {

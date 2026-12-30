@@ -56,6 +56,13 @@ audit_model = "opus"
 # recipe that reports nothing gets no row: the id would have nobody to carry
 # it.
 #
+# A row with a `kind` may also say `cores = <n>`: how many cores the command
+# uses at its widest, which `tugtool test run` asks burse for before it starts
+# the command. With no `cores` nothing is asked, and a row with only a `unit`
+# never takes one, because a command that reports itself asks for itself. No
+# row here has one: `just` recipes ask inside themselves, through
+# `tugrust/scripts/cargo-asked.sh` and `xcodebuild-quiet.sh`.
+#
 # Schema and refusals: Runner in tugtool-core/src/config.rs.
 
 [[tugtool.report.runner]]
@@ -386,6 +393,14 @@ commit_check_only = ["*.ts", "*.tsx"]
 name       = "docs"
 paths      = ["docs/"]
 checked_by = ["rust", "deck"]
+
+# burse, carried as source at the commit `burse/VENDORED.md` names and built
+# into the bundle. Nothing here is edited by hand; a refresh from burse's
+# repository is checked by building it and by the tugtool tests that ask it.
+[[tugtool.arc.surface]]
+name  = "burse"
+paths = ["burse/"]
+check = ["just build-burse"]
 
 [[tugtool.arc.surface]]
 name  = "app"

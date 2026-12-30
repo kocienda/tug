@@ -26,3 +26,9 @@ TUG_TEST_ISOLATION = { value = "1", force = true }
 # file — the same path TUG_DATA_DIR + TUG_INSTANCE_ID resolve to — so the
 # override and the data dir agree instead of racing.
 TUG_SESSIONS_DB = { value = "target/tug-test-data/Tug/instances/cargo-test/sessions.db", relative = true, force = true }
+
+# No test speaks to this Mac's own burse agent. A test that starts `tugtool
+# test run`, or a script that asks, finds no agent under this empty folder, so
+# the command starts as it does on a Mac with no burse and nothing a test
+# does is counted among what the Mac is told it may use.
+BURSE_DIR = { value = "target/tug-test-data/burse", relative = true, force = true }

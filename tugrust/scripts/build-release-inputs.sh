@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Compile the release "inputs" every release bundle is made of: the optimized
-# Rust binaries, the bun-compiled tugcode, the swiftc-built tugembed, and the
-# tugdeck static assets.
+# Rust binaries, the bun-compiled tugcode, the swiftc-built tugembed, the
+# clang-built burse, and the tugdeck static assets.
 # Both `just app-release` (the developer launch bundle) and
 # build-app.sh (the distribution bundle) get their compiled inputs from here,
 # so the set of binaries and the build flags can't drift between the two paths.
 #
 # Populates tugrust/target/release/{tugcast,tug,tugexec,
-# tugrelaunch,tugcode,tugembed} and tugdeck/dist/. The Tug Xcode target's copy
+# tugrelaunch,tugcode,tugembed,burse} and tugdeck/dist/. The Tug Xcode target's copy
 # phase reads these binaries from target/$CONFIGURATION and errors if any are
 # missing, so this script must build the full set.
 #
@@ -64,7 +64,7 @@ RUSTFLAGS_CONFIG="build.rustflags=[$(IFS=,; echo "${REMAPS[*]}")]"
 (
     cd "$REPO_ROOT/tugrust"
     if [ "$DEV" = 1 ]; then export CARGO_INCREMENTAL=1; fi
-    cargo build --release --config "$RUSTFLAGS_CONFIG" -p tugcast -p tugtool -p tugexec -p tugrelaunch
+    bash "$SCRIPT_DIR/cargo-asked.sh" build --release --config "$RUSTFLAGS_CONFIG" -p tugcast -p tugtool -p tugexec -p tugrelaunch
 )
 
 echo "==> Compiling tugcode (bun)"
@@ -76,6 +76,9 @@ bash "$SCRIPT_DIR/compile-tugcode.sh" "$REPO_ROOT/tugrust/target/release/tugcode
 
 echo "==> Compiling tugembed (swiftc)"
 bash "$SCRIPT_DIR/compile-tugembed.sh" "$REPO_ROOT/tugrust/target/release/tugembed"
+
+echo "==> Building burse (clang)"
+bash "$SCRIPT_DIR/build-burse.sh" "$REPO_ROOT/tugrust/target/release/burse"
 
 echo "==> Building tugdeck static assets"
 (cd "$REPO_ROOT/tugdeck" && bun install --frozen-lockfile)

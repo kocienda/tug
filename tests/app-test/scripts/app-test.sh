@@ -65,7 +65,7 @@ export TUG_APPTEST_ID_PREFIX="apptest-${WTSLUG}"
 if [ "${TUG_APPTEST_GATED:-}" != "1" ]; then
     if [ ! -x tugrust/target/debug/tugtool ]; then
         echo "==> building tug (needed for the app-test gate)…"
-        (cd tugrust && cargo build -p tugtool >/dev/null)
+        (cd tugrust && bash scripts/cargo-asked.sh build -p tugtool >/dev/null)
     fi
 
     # Most tests now run in the background and are nobody's business but
@@ -165,7 +165,16 @@ if [ "${TUG_APPTEST_GATED:-}" != "1" ]; then
     # once from the inner `just` under the gate and once from this one, the
     # recipe having re-exec'd itself. Quiet suppresses only that line; the
     # exit code, and everything the recipe body prints, are unchanged.
-    exec tugrust/target/debug/tugtool host gate run --name apptest --label "$WTSLUG" -- just --quiet app-test "$@"
+    #
+    # Inside the gate, once it is held, the run asks burse for a quiet Mac:
+    # while it runs, every other project that asks is told to keep to one
+    # core, so a timing in a test is not spoiled by somebody else's build.
+    # The gate is what keeps two runs apart, and burse is only advice. So the
+    # wait for quiet is a short one, since other runs stand behind the gate,
+    # and the run then starts whatever the answer. With no burse it starts at
+    # once, as it did before.
+    exec tugrust/target/debug/tugtool host gate run --name apptest --label "$WTSLUG" -- \
+        tugrust/scripts/burse-run.sh --quiet --wait=60 --what "app-test · $WTSLUG" -- just --quiet app-test "$@"
 fi
 echo "==> app-test instance prefix: $TUG_APPTEST_ID_PREFIX"
 

@@ -1887,6 +1887,15 @@ pub enum TestCommands {
         /// What the run counts (`test`, `file`, `check`); `test` when left off.
         #[arg(long)]
         unit: Option<String>,
+        /// How many cores the command uses when nothing holds it back. Burse
+        /// is asked for that many before the command starts, and the command
+        /// reads what it may use from `BURSE_CORES`. Left off, a runner
+        /// tugtool knows asks as `tugtool report runners` says, a declared
+        /// row asks for the `cores` it names, and any other command is
+        /// started with nothing asked. With no burse on this Mac the command
+        /// starts as it would have.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+        cores: Option<u32>,
         /// The command to run.
         #[arg(last = true, required = true, allow_hyphen_values = true)]
         command: Vec<String>,

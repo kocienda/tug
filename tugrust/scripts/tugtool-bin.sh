@@ -17,7 +17,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # Cargo's progress goes to stderr; stdout carries only the path.
-if ! (cd "$REPO_ROOT/tugrust" && cargo build -p tugtool >&2); then
+if ! (cd "$REPO_ROOT/tugrust" && bash scripts/cargo-asked.sh build -p tugtool >&2); then
     echo "error: could not build tugtool" >&2
     exit 1
 fi

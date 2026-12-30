@@ -296,8 +296,13 @@ gate 'apptest' held by <worktree-slug> (pid <pid>, since <iso8601>) — waiting�
 
 and queues until the holder finishes — nothing is killed, both runs
 complete. The wait is event-driven (the gate releases the moment the
-holder exits, even on SIGKILL). For scripted callers that prefer
-fail-fast over queueing:
+holder exits, even on SIGKILL). Inside the gate the run asks burse, when the
+Mac has one, whether there is room for it (`burse run --quiet --wait=60`,
+through `tugrust/scripts/burse-run.sh`): it waits up to a minute for other
+projects' builds to ease and then runs whatever it was told, so a run is
+never refused and never held up for long. `TUG_APPTEST_JOBS` is still what
+sets how many files run at once. For scripted callers that prefer fail-fast
+over queueing at the gate:
 
 ```bash
 tugrust/target/debug/tugtool gate run --name apptest --no-wait -- true

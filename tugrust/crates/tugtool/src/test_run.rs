@@ -1,3 +1,9 @@
+//! `tugtool test run` is also the one place that asks burse how much of the
+//! Mac a run may use ([`crate::burse`]): the hook and `arc verify` both come
+//! through here, so neither writes `burse run` into a line. The runners table
+//! says how each command is asked; a Mac with no burse runs it as written.
+//! The ask never waits for room.
+//!
 //! `tugtool test run` — wrap a test command so every run leaves a record
 //! beside its output.
 //!
@@ -44,12 +50,13 @@
 use parking_lot::{Condvar, Mutex};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use tugtool_core::test_ledger::{self, JunitFailure, JunitRun, TestRun};
 
+use crate::burse;
 use crate::changes::AppError;
 use crate::report::{RunReport, post_report};
 use crate::run_parsers::{
@@ -418,13 +425,18 @@ fn collect_bun_total(command: &[String]) -> Option<u64> {
         .iter()
         .position(|a| a == "--")
         .unwrap_or(command.len());
-    let out = Command::new(command.first()?)
-        .args(&command[1..split])
-        .args(["-t", NO_TEST_NAME])
-        .args(&command[split..])
-        .stdin(Stdio::null())
-        .output()
-        .ok()?;
+    let mut argv = command[..split].to_vec();
+    argv.extend(["-t".to_string(), NO_TEST_NAME.to_string()]);
+    argv.extend_from_slice(&command[split..]);
+    // The pass loads every file, which is work, so it asks as the run does.
+    let (width, head) = burse::width_of(&argv);
+    let out = burse::start(width, "counting the tests", &argv, head, |c| {
+        c.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+    })
+    .and_then(std::process::Child::wait_with_output)
+    .ok()?;
     parse_bun_collected(&strip_ansi(&String::from_utf8_lossy(&out.stderr)))
 }
 
@@ -483,14 +495,18 @@ fn collect_swift_total(command: &[String]) -> Option<u64> {
     if command.get(1).map(String::as_str) != Some("test") {
         return None;
     }
-    let out = Command::new(command.first()?)
-        .arg("test")
-        .arg("list")
-        .args(&command[2..])
-        .stdin(Stdio::null())
-        .stderr(Stdio::inherit())
-        .output()
-        .ok()?;
+    let mut argv = vec![command.first()?.clone(), "test".into(), "list".into()];
+    argv.extend_from_slice(&command[2..]);
+    // The listing builds what the run would build, so it asks as the run
+    // does, with the width given after `list`, where the run's options are.
+    let (width, _) = burse::width_of(&argv);
+    let out = burse::start(width, "listing the tests", &argv, 3, |c| {
+        c.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit());
+    })
+    .and_then(std::process::Child::wait_with_output)
+    .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -1467,6 +1483,10 @@ pub struct RunArgs {
     pub stream: Stream,
     /// What the run counts; `test` when not said.
     pub unit_word: Option<String>,
+    /// How many cores the command uses when nothing holds it back, which is
+    /// then what burse is asked for. Not said, the command's row in the
+    /// runners table says how it asks.
+    pub cores: Option<u32>,
     pub command: Vec<String>,
 }
 
@@ -1584,13 +1604,19 @@ pub fn run(args: RunArgs) -> Result<(), AppError> {
     let started_at = now_epoch();
     let started_wall = SystemTime::now();
     let clock = Instant::now();
-    let mut child = match Command::new(program)
-        .args(&argv[1..])
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+    // The command asks burse how much of the Mac it may use, as its row
+    // says, and starts at once with the answer. With no burse it starts as
+    // it always did.
+    let (width, head) = match args.cores {
+        Some(cores) => (burse::Width::Cores(cores), 0),
+        None => burse::width_of(&argv),
+    };
+    let what = args.label.as_deref().unwrap_or(&args.suite);
+    let mut child = match burse::start(width, what, &argv, head, |c| {
+        c.stdin(Stdio::inherit())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+    }) {
         Ok(c) => c,
         Err(err) => {
             eprintln!("[test] cannot run {program}: {err}");
@@ -2928,6 +2954,7 @@ mod tests {
             total: None,
             stream: Stream::Both,
             unit_word: None,
+            cores: None,
             command: vec!["true".into()],
         }
     }
