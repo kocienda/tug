@@ -481,6 +481,20 @@ pub struct ReportConfig {
     /// One row per runner, declared as `[[tugtool.report.runner]]`.
     #[serde(default, rename = "runner")]
     pub runners: Vec<Runner>,
+    /// One row per command that runs another command, declared as
+    /// `[[tugtool.report.wrapper]]`.
+    #[serde(default, rename = "wrapper")]
+    pub wrappers: Vec<Wrapper>,
+}
+
+/// One declared wrapper: a command that runs the command after its `--`, such
+/// as a queue or a lock. The PreToolUse hook looks through it, so a runner
+/// behind it is wrapped and refused as it would be on its own.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct Wrapper {
+    /// The command head, as typed: whole words, space-separated, without the
+    /// `--`.
+    pub r#match: String,
 }
 
 /// One declared runner: the command head it answers for, and how its run
@@ -541,6 +555,11 @@ pub const RUN_KIND_NAMES: &[&str] = &[
     "cargo",
     "tsc",
     "vite",
+    "swift-build",
+    "ninja",
+    "cmake",
+    "xcodebuild",
+    "make",
 ];
 
 /// The streams a `lines` run may read.
@@ -944,6 +963,15 @@ pub enum ConfigRefusal {
     /// Two runners declaring the same `match`, which the hook can honour
     /// only one of.
     DuplicateRunnerMatch(String),
+    /// A wrapper with an empty `match`.
+    EmptyWrapperMatch,
+    /// A wrapper whose `match` holds the `--` its command starts after.
+    WrapperMatchHoldsDashes(String),
+    /// Two wrappers declaring the same `match`.
+    DuplicateWrapperMatch(String),
+    /// A wrapper whose `match` a runner also declares; the runner would win,
+    /// and the wrapper never be looked through.
+    WrapperIsRunner(String),
 }
 
 impl std::fmt::Display for ConfigRefusal {
@@ -1086,6 +1114,22 @@ impl std::fmt::Display for ConfigRefusal {
                 f,
                 "two runners declare the match {head:?} — the hook honours one row per head; \
                  merge them into one row, or give one a longer head"
+            ),
+            Self::EmptyWrapperMatch => {
+                f.write_str("a [[tugtool.report.wrapper]] declares an empty match")
+            }
+            Self::WrapperMatchHoldsDashes(head) => write!(
+                f,
+                "wrapper {head:?} declares a match holding `--` — the match is the words before \
+                 it, and the command a wrapper runs is read after it"
+            ),
+            Self::DuplicateWrapperMatch(head) => {
+                write!(f, "two wrappers declare the match {head:?}")
+            }
+            Self::WrapperIsRunner(head) => write!(
+                f,
+                "{head:?} is declared as a runner and as a wrapper — a runner is the run \
+                 itself, a wrapper runs the command after its `--`; keep one"
             ),
         }
     }
@@ -1336,6 +1380,24 @@ impl ReportConfig {
                     stream: stream.clone(),
                 });
             }
+        }
+        let mut wrappers: Vec<String> = Vec::new();
+        for wrapper in &self.wrappers {
+            let words: Vec<&str> = wrapper.r#match.split_whitespace().collect();
+            let head = words.join(" ");
+            if words.is_empty() {
+                return Err(ConfigRefusal::EmptyWrapperMatch);
+            }
+            if words.contains(&"--") {
+                return Err(ConfigRefusal::WrapperMatchHoldsDashes(head));
+            }
+            if wrappers.contains(&head) {
+                return Err(ConfigRefusal::DuplicateWrapperMatch(head));
+            }
+            if heads.contains(&head) {
+                return Err(ConfigRefusal::WrapperIsRunner(head));
+            }
+            wrappers.push(head);
         }
         Ok(())
     }
@@ -1695,6 +1757,26 @@ mod tests {
                 "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"lines\"\nitem = '^(?P<status>ok'\n",
                 &["\"make check\"", "item regex that does not compile"],
             ),
+            (
+                "a wrapper with an empty match",
+                "[[tugtool.report.wrapper]]\nmatch = \" \"\n",
+                &["[[tugtool.report.wrapper]]", "empty match"],
+            ),
+            (
+                "a wrapper naming its own dashes",
+                "[[tugtool.report.wrapper]]\nmatch = \"queue run --\"\n",
+                &["\"queue run --\"", "the words before"],
+            ),
+            (
+                "two wrappers with the same match",
+                "[[tugtool.report.wrapper]]\nmatch = \"queue run\"\n\n[[tugtool.report.wrapper]]\nmatch = \"queue  run\"\n",
+                &["two wrappers", "\"queue run\""],
+            ),
+            (
+                "a wrapper that is also a runner",
+                "[[tugtool.report.runner]]\nmatch = \"queue run\"\nunit = \"job\"\n\n[[tugtool.report.wrapper]]\nmatch = \"queue run\"\n",
+                &["\"queue run\"", "as a runner and as a wrapper"],
+            ),
         ];
 
         for (label, toml_text, fragments) in cases {
@@ -1717,7 +1799,7 @@ mod tests {
         // that names the unit it counts in, and a `lines` row whose regexes
         // carry every group they need and which alone names a stream.
         let legal: Config = toml::from_str(
-            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"cargo-test\"\nsuite = \"checks\"\nlabel = \"checks\"\n\n[[tugtool.report.runner]]\nmatch = \"just app-test\"\nunit = \"file\"\n\n[[tugtool.report.runner]]\nmatch = \"bun run check\"\nkind = \"bun\"\nunit = \"file\"\n\n[[tugtool.report.runner]]\nmatch = \"make lint\"\nkind = \"lines\"\nitem = '^(?P<status>PASS|FAIL): (?P<name>\\S+)'\ntotal = '^running (?P<total>\\d+) checks'\nstream = \"both\"\nunit = \"check\"\n",
+            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"cargo-test\"\nsuite = \"checks\"\nlabel = \"checks\"\n\n[[tugtool.report.runner]]\nmatch = \"just app-test\"\nunit = \"file\"\n\n[[tugtool.report.runner]]\nmatch = \"bun run check\"\nkind = \"bun\"\nunit = \"file\"\n\n[[tugtool.report.runner]]\nmatch = \"make lint\"\nkind = \"lines\"\nitem = '^(?P<status>PASS|FAIL): (?P<name>\\S+)'\ntotal = '^running (?P<total>\\d+) checks'\nstream = \"both\"\nunit = \"check\"\n\n[[tugtool.report.wrapper]]\nmatch = \"queue run\"\n",
         )
         .expect("the legal neighbour should parse");
         legal
@@ -1725,6 +1807,7 @@ mod tests {
             .validate()
             .expect("the legal neighbour must still load");
         assert_eq!(legal.tugtool.report.runners.len(), 4);
+        assert_eq!(legal.tugtool.report.wrappers[0].r#match, "queue run");
         assert_eq!(
             legal.tugtool.report.runners[1].unit.as_deref(),
             Some("file")

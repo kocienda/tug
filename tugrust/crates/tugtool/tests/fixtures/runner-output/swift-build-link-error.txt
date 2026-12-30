@@ -1,0 +1,14 @@
+Building for debugging...
+[Planning deferred tasks]
+[23 / 38]
+[26 / 44]
+[38 / 45] s-product
+[41 / 47] L
+Undefined symbols for architecture arm64:
+  "_nowhere", referenced from:
+      _main in main.o
+ld: symbol(s) not found for architecture arm64
+/private/tmp/br-swift/link/Package.swift: s-product: clang: error: linker command failed with exit code 1 (use -v to see invocation)
+error: Ld /private/tmp/br-swift/link/.build/out/Products/Debug/s normal failed with a nonzero exit code. Command line:     cd /private/tmp/br-swift/link
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -Xlinker -reproducible -target arm64-apple-macos12.0 -emit-executable -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -Xlinker -no_warn_duplicate_libraries -L/private/tmp/br-swift/link/.build/out/Intermediates.noindex/EagerLinkingTBDs/Debug -L/private/tmp/br-swift/link/.build/out/Products/Debug -L/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F/private/tmp/br-swift/link/.build/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F/private/tmp/br-swift/link/.build/out/Products/Debug/PackageFrameworks -F/private/tmp/br-swift/link/.build/out/Products/Debug -Fsystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks @/private/tmp/br-swift/link/.build/out/Intermediates.noindex/s.build/Debug/s-p.build/Objects-normal/arm64/s.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path -Xlinker -rpath -Xlinker /private/tmp/br-swift/link/.build/out/Products/Debug/PackageFrameworks -Xlinker -rpath -Xlinker /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.jPZzwf/Metal.xctoolchain/usr/lib/swift-6.2/macosx -Xlinker -rpath -Xlinker /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /private/tmp/br-swift/link/.build/out/Intermediates.noindex/s.build/Debug/s-p.build/Objects-normal/arm64/s_lto.o -Xclang-linker -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /private/tmp/br-swift/link/.build/out/Intermediates.noindex/s.build/Debug/s-p.build/Objects-normal/arm64/s_dependency_info.dat -link-objc-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /private/tmp/br-swift/link/.build/out/Intermediates.noindex/s.build/Debug/s-p.build/Objects-normal/arm64/s.swiftmodule -Xlinker -no_adhoc_codesign -o /private/tmp/br-swift/link/.build/out/Products/Debug/s -no-stdlib-rpath
+error: Build failed

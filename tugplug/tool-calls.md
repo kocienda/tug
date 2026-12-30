@@ -26,7 +26,7 @@ The reason is not tidiness. A red block that turns out to mean nothing teaches t
 
 ## A test run is a call of its own
 
-A {{tool:run-commands}} block that runs a test suite draws the run as it goes — a count, a track with a cell per unit, the reds as they land — and the block can only do that for a call it can read. Before the call runs, the line is read to find the test runner in it (a known or declared runner, which `tugtool report runners` lists — see *Every long call reports* below) and arrange for the run to report to its block. A line holding a here-document, a `$(…)` or a backtick cannot be read with certainty, so nothing in it is touched, and a run inside it would sit silent for its whole length, however long that is — so a known or declared runner on such a line is refused outright, with the split that fixes it, and a line of that shape with no runner in it is left as typed.
+A {{tool:run-commands}} block that runs a test suite draws the run as it goes — a count, a track with a cell per unit, the reds as they land — and the block can only do that for a call it can read. Before the call runs, the line is read to find the test runner in it (a known or declared runner, which `tugtool report runners` lists — see *Every long call reports* below) and arrange for the run to report to its block. A line holding a here-document or a backtick cannot be read with certainty, and neither can a run typed inside a `$(…)`, so nothing there is touched and the run would sit silent for its whole length, however long that is — so a known or declared runner in such a place is refused outright, with the split that fixes it, and a line of that shape with no runner in it is left as typed. A `$(…)` anywhere else on the line is read past: `swift build $(cat build-flags)` reports like any other build.
 
 So **give a test run its own {{tool:run-commands}} call**:
 
@@ -49,7 +49,7 @@ EOF
 cd web && bun test src/lib 2>&1 | tail -20
 ```
 
-What may share the run's call is what cannot hide it: a `cd` in front, environment assignments, a redirection, a pipe into a filter, a type check chained ahead of it. What may not is a here-document, a `$(…)` or a backtick anywhere in the line — an edit program, a captured variable, a `for f in $(…)` loop. Do the edit, take the reading, build the list in one call, and run the tests in the next.
+What may share the run's call is what cannot hide it: a `cd` in front, environment assignments, a `$(…)` among its arguments, a redirection, a pipe into `tail`, a type check chained ahead of it. What may not is a here-document or a backtick anywhere in the line, a `$(…)` around the run itself, as in `out=$(cargo test)`, or a loop around it, which leaves it as typed and silent. Do the edit in one call, and run the tests in the next.
 
 ## Tail the screen, never the record
 
@@ -57,7 +57,7 @@ What may share the run's call is what cannot hide it: a `cd` in front, environme
 
 **A wrapped run ends with its verdict line, and that is the contract a tail relies on.** Every run the hook wraps ends on a `[test]` line carrying its verdict — the count when green, the reds and a pointer at the record when red — and a build wrapped the same way ends on the same shape. So `2>&1 | tail -3` is always enough to read a run's answer, for a build as for a test suite, and anything the tail hid is in the record: `tugtool test last --failures` names the reds of each suite's latest run, and `tugtool test last --call <id> --failures` names every red recorded under one call when several runs went under it, as a verify's do. Tail the screen, never the record.
 
-**A runner is never piped into `grep` or `head`.** A filter in front of a run's output guesses in advance which lines will matter, and a build or a suite is the one kind of command whose interesting lines cannot be guessed: a `grep` for `error` misses the panic, a `head` stops before the verdict, and either one takes the pipeline's exit status with it. The hook refuses a known or declared runner piped into `grep`, `egrep`, `fgrep` or `head` and shows the `tail -3` form; a `tail` is fine, and a `grep` after a `tail` is fine, because the verdict has already been kept.
+**A runner is never piped into `grep` or `head`.** A filter in front of a run's output guesses in advance which lines will matter, and a build or a suite is the one kind of command whose interesting lines cannot be guessed: a `grep` for `error` misses the panic, a `head` stops before the verdict, and either one takes the pipeline's exit status with it. The hook refuses a known or declared runner piped into `grep`, `egrep`, `fgrep` or `head` and shows the `tail -3` form; a `tail` is fine, and a `grep` after a `tail` is fine, because the verdict has already been kept. `make` is the one exception, because it runs servers and scripts as often as builds: it is never refused, and in front of a filter, in the background or behind a here-document it runs as typed and reports nothing. So a `make` that builds follows the same rules as any other build, though nothing will stop you.
 
 **The sentence the rest rests on: never need to recover data after a long call.** Every way of reporting below, the foreground rule above, and the record behind `tugtool test last` exist so that a long call is written, before it runs, to put its result where a cheap read finds it — on the block as it runs, in its last three lines when it ends, and in the record when the tail was not enough. A call that leaves you searching its output for what happened was written wrong, and the fix is in how the next one is written, never in a second run to read what the first one lost.
 
@@ -67,7 +67,7 @@ Before a {{tool:run-commands}} call, apply one test: **could this run twenty sec
 
 A {{tool:run-commands}} block draws what its command reports as a **progress figure**: a dot, a name, a count in words, the time, one track, and one line for what is in hand. The figure stays when the call ends, at the same height, and says how it went. It is the same figure for every kind of work, in one of six shapes, and the verb you report with decides the shape.
 
-**A known or declared runner needs nothing.** The hook reads the command before it runs and wraps a known or declared runner, so its block reports by itself; `tugtool report runners` lists what is known from where you stand. For anything else, ask what the reader will want to know, and take the first row that fits:
+**A known or declared runner needs nothing.** The hook reads the command before it runs and wraps a known or declared runner, so its block reports by itself; `tugtool report runners` lists what is known from where you stand. That covers the common test runners and the common builds: `cargo`, `swift build`, `xcodebuild`, `make`, `ninja`, `cmake --build`, `tsc` and `vite build`. A build draws the tool's own count of its steps where it prints one, and otherwise how much it has compiled so far. Its reds say what broke: a compiler error by its file and line, or the crate `cargo` could not build. `time`, `env`, `nice`, `caffeinate` and `tugtool file probe … --` in front of a runner are looked through to it. For anything else, ask what the reader will want to know, and take the first row that fits:
 
 | The reader asks | Shape | Report with |
 |---|---|---|
@@ -194,4 +194,13 @@ unit = "file"
 
 A row with a `kind` is wrapped in `tugtool test run`. A row with only a `unit` names a command that reports for itself, with any of the verbs above, and the hook records the call's id, changing nothing in the command, so its reports reach the right block.
 
-**What to adopt next is on record.** `tugtool report gaps` ranks the command heads that ran twenty seconds or more and reported nothing, by count and by total time. The head at the top is where the next declared runner or the next report pays for itself. A quick command that once hung is listed apart, under stalled calls, since it wants a look rather than a report; and a head marked *declared, still silent* is a runner the hook knows that ran dark all the same — behind a heredoc, or by a row that does not report.
+A command that runs another command after a `--`, such as a job queue or a lock, is declared as a wrapper, and the runner behind it then reports as it would on its own:
+
+```toml
+[[tugtool.report.wrapper]]
+match = "scripts/with-lock"
+```
+
+`scripts/with-lock --wait -- swift build` is now read as `swift build`. The `match` is the words before the wrapper's own options, without the `--`.
+
+**What to adopt next is on record.** `tugtool report gaps` ranks the command heads that ran twenty seconds or more and reported nothing, by count and by total time. The head at the top is where the next declared runner or the next report pays for itself. A quick command that once hung is listed apart, under stalled calls, since it wants a look rather than a report; and a head marked *declared, still silent* is a runner the hook knows that ran dark all the same — behind a heredoc, in a loop, as a `make` left as typed, or by a row that does not report.

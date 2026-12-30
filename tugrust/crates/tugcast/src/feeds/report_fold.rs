@@ -66,6 +66,10 @@ pub struct RunState {
     pub units: Option<serde_json::Value>,
     /// How long a wait may take in all, in ms.
     pub limit_ms: Option<u64>,
+    /// The count, `(done, total)`, at which the most of the run was done. A
+    /// build finds more to do as it goes, so its total can grow faster than
+    /// its count; the words keep the count and the track keeps this.
+    pub furthest: Option<(u64, u64)>,
     /// The counters of a loop inside loops; empty for any other run.
     pub levels: Levels,
     /// tugcast's clock at the run's first report.
@@ -81,6 +85,11 @@ pub struct RunState {
 /// The unit `tugtool report level` sends: what such a run counts is named by
 /// its counters.
 const LEVEL_UNIT: &str = "level";
+
+/// Whether `a` is a larger share done than `b`, each `(done, total)`.
+fn further(a: (u64, u64), b: (u64, u64)) -> bool {
+    u128::from(a.0) * u128::from(b.1) > u128::from(b.0) * u128::from(a.1)
+}
 
 /// The key a report folds under: its run id, else its label.
 pub fn run_key(report: &Report) -> String {
@@ -138,6 +147,9 @@ impl RunState {
                 body.insert(key.into(), n.into());
             }
         }
+        if let Some((done, total)) = self.held_back() {
+            body.insert("furthest".into(), (done as f64 / total as f64).into());
+        }
         if let Some(unit) = &self.unit {
             body.insert("unit".into(), unit.clone().into());
         }
@@ -158,6 +170,24 @@ impl RunState {
         body
     }
 
+    /// The furthest count, when the run stands behind it. A run that has said
+    /// it finished stands where its count does.
+    fn held_back(&self) -> Option<(u64, u64)> {
+        let furthest = self.furthest.filter(|_| !self.finished)?;
+        let now = self.done.zip(self.total)?;
+        further(furthest, now).then_some(furthest)
+    }
+
+    /// Hold the run's count when it is the furthest yet.
+    fn note_furthest(&mut self) {
+        if let Some(now) = self.done.zip(self.total)
+            && now.1 > 0
+            && self.furthest.is_none_or(|held| further(now, held))
+        {
+            self.furthest = Some(now);
+        }
+    }
+
     /// Take the report's fields whole, keeping what is sticky: the first
     /// report of a run no call holds.
     fn take(&mut self, report: &Report, at_ms: i64) {
@@ -176,6 +206,8 @@ impl RunState {
         if let Some(level) = &report.level {
             self.levels.take(level);
             self.read_levels();
+        } else if listed_rows(report).is_none() {
+            self.note_furthest();
         }
     }
 
@@ -269,6 +301,7 @@ impl RunState {
         if report.total.is_some() {
             self.total = report.total;
         }
+        self.note_furthest();
     }
 
     /// The index of the unit row called `name`, if the run has one.
@@ -945,6 +978,39 @@ mod tests {
         call.fold(&wait(Some(20_000)), 1);
         let run = call.fold(&wait(None), 2);
         assert_eq!(run.body(true)["limit_ms"], 20_000);
+    }
+
+    /// The counts of a real Swift build, whose total grew faster than its
+    /// count once it had planned the rest.
+    #[test]
+    fn a_total_that_grows_leaves_the_track_at_its_furthest_and_the_count_true() {
+        let mut call = CallRuns::default();
+        let mut fold = |done: u64, total: u64, finished: bool| {
+            let report = Report {
+                run_id: Some("b".into()),
+                unit: Some("step".into()),
+                done: Some(done),
+                total: Some(total),
+                failures: Some(0),
+                units: Some(serde_json::json!([])),
+                finished,
+                ..Report::default()
+            };
+            call.fold(&report, 1).body(true)
+        };
+        assert!(fold(89, 169, false).get("furthest").is_none());
+        for (done, total) in [(99, 250), (102, 296)] {
+            let body = fold(done, total, false);
+            assert_eq!(
+                (&body["done"], &body["total"]),
+                (&done.into(), &total.into())
+            );
+            assert_eq!(body["furthest"], 89.0 / 169.0);
+        }
+        // Past it again, the count speaks for itself.
+        assert!(fold(163, 296, false).get("furthest").is_none());
+        assert_eq!(fold(163, 400, false)["furthest"], 163.0 / 296.0);
+        assert!(fold(163, 400, true).get("furthest").is_none());
     }
 
     fn level(name: &str, n: u64, total: u64, item: &str) -> Report {

@@ -53,7 +53,8 @@ use tugtool_core::test_ledger::{self, JunitFailure, JunitRun, TestRun};
 use crate::changes::AppError;
 use crate::report::{RunReport, post_report};
 use crate::run_parsers::{
-    GoForward, GoReader, ItemStatus, LineRead, LineRule, Stream, TapReader, default_unit, rule_for,
+    BuildError, GaveUp, GoForward, GoReader, ItemStatus, LineRead, LineRule, Stream, TapReader,
+    default_unit, rule_for,
 };
 use crate::session_identity::have_calling_session;
 use crate::test_ledger_cli::{git_facts, now_epoch, read_junit, record};
@@ -100,6 +101,21 @@ pub enum RunKind {
     /// `vite build`: its phase lines as the text, and the build itself as
     /// the one unit, passing on `✓ built in` and failing on `✗ Build failed`.
     Vite,
+    /// `swift build`: its own `[n / m]` as the count, whose total grows as it
+    /// plans, and each error the compiler prints as a red.
+    SwiftBuild,
+    /// `ninja`: its own `[n/m]` as the count, and each error the compiler
+    /// prints as a red.
+    Ninja,
+    /// `cmake --build`: ninja's count when the project is built by ninja, and
+    /// a count of the files compiled, with no total, when it is by makefiles.
+    Cmake,
+    /// `xcodebuild`: a count of the files it compiles, with no total, and
+    /// each error the compiler prints as a red.
+    Xcodebuild,
+    /// `make`: a count of the compile commands it prints, with no total, and
+    /// each error the compiler prints as a red.
+    Make,
 }
 
 impl RunKind {
@@ -117,6 +133,11 @@ impl RunKind {
                 | RunKind::Ctest
                 | RunKind::Tsc
                 | RunKind::Vite
+                | RunKind::SwiftBuild
+                | RunKind::Ninja
+                | RunKind::Cmake
+                | RunKind::Xcodebuild
+                | RunKind::Make
         )
     }
 }
@@ -977,6 +998,16 @@ struct Follow {
     /// vite printed `error during build:`, so its next line is the failed
     /// build's message.
     vite_error: bool,
+    /// Where each compiler error read so far is: a build prints one more than
+    /// once, and it is one red.
+    errors_at: std::collections::HashSet<String>,
+    /// What a build that gives no count has compiled so far.
+    compiled: std::collections::HashSet<String>,
+    /// What a build said of its own failure that says the most, the first of
+    /// its kind, which is its red when no compiler error is.
+    gave_up: Option<GaveUp>,
+    /// The directory the run is in, which an error's path is shown from.
+    root: Option<PathBuf>,
     progress: Progress,
 }
 
@@ -1000,6 +1031,10 @@ impl Follow {
             // No line until there is a name to give: bun's dots name nothing
             // until a test fails.
             progress: Progress::default(),
+            errors_at: std::collections::HashSet::new(),
+            compiled: std::collections::HashSet::new(),
+            gave_up: None,
+            root: None,
         }
     }
 
@@ -1164,6 +1199,29 @@ impl Follow {
         if let Some(note) = read.note {
             self.progress.text = note;
         }
+        if let Some(counted) = read.counted {
+            self.progress.done = counted.done;
+            self.progress.total = Some(counted.total);
+            return;
+        }
+        // A build with a count of its own keeps it, whatever it runs inside.
+        if !read.compiling.is_empty() && self.progress.total.is_none() {
+            self.compiled.extend(read.compiling);
+            self.progress.done = self.compiled.len() as u64;
+            return;
+        }
+        if let Some(error) = read.error {
+            self.build_error(error);
+            return;
+        }
+        if let Some(why) = read.gave_up
+            && self
+                .gave_up
+                .as_ref()
+                .is_none_or(|kept| why.rank < kept.rank)
+        {
+            self.gave_up = Some(why);
+        }
         // The runner's own count of the run replaces what was counted.
         if let Some(tally) = read.tally {
             self.progress.done = tally.done;
@@ -1188,6 +1246,37 @@ impl Follow {
             }
         }
         self.progress.text = item.name;
+    }
+
+    /// A compiler's error: a red the first time its place is seen, named by
+    /// that place and shown from the run's directory.
+    fn build_error(&mut self, error: BuildError) {
+        if !self.errors_at.insert(error.at.clone()) {
+            return;
+        }
+        let at = self
+            .root
+            .as_ref()
+            .and_then(|root| Path::new(&error.at).strip_prefix(root).ok())
+            .map_or(error.at.clone(), |at| at.to_string_lossy().into_owned());
+        self.progress.failures += 1;
+        self.progress.note_failure(&at, &error.message);
+        self.progress.text = at;
+    }
+
+    /// The command ended with `code`. A build that failed with no compiler
+    /// error to show for it — a link, a manifest — has its own word as its
+    /// red. Only the exit says it failed: a build may print such a line and
+    /// go on.
+    fn ended(&mut self, code: u8) {
+        if code != 0
+            && self.progress.failures == 0
+            && let Some(why) = self.gave_up.take()
+        {
+            self.progress.failures = 1;
+            self.progress.note_failure("build", &why.message);
+            self.progress.text = why.message;
+        }
     }
 
     /// cargo started on a crate: counted, and shown as the compile phase.
@@ -1512,6 +1601,7 @@ pub fn run(args: RunArgs) -> Result<(), AppError> {
     let follow = Arc::new(Mutex::new(Follow {
         swallow_marks: asks_for_marks(args.kind, &args.command),
         rule,
+        root: std::env::current_dir().ok(),
         ..Follow::new(args.kind)
     }));
     follow.lock().progress.total = collected;
@@ -1577,7 +1667,8 @@ pub fn run(args: RunArgs) -> Result<(), AppError> {
 
     // Record. Telemetry-grade: a failure here is one stderr line and changes
     // nothing about the run's own status.
-    let follow = follow.lock();
+    let mut follow = follow.lock();
+    follow.ended(code);
     let mut doc = match &junit_path {
         Some(junit_path) => {
             let fresh = std::fs::metadata(junit_path)
@@ -2004,6 +2095,359 @@ mod tests {
         let green = include_str!("../tests/fixtures/runner-output/vite.txt");
         let (follow, _, _) = follow_stderr(RunKind::Vite, green);
         assert_eq!((follow.progress.done, follow.progress.failures), (1, 0));
+    }
+
+    /// A Swift build's captured output, both streams as they came.
+    fn swift_build(fixture: &str) -> Follow {
+        let mut follow = Follow::new(RunKind::SwiftBuild);
+        follow.root = Some("/private/tmp/br-swift".into());
+        for line in fixture.split_inclusive('\n') {
+            assert_eq!(follow.feed_stdout(line.as_bytes()), line.as_bytes());
+        }
+        follow
+    }
+
+    #[test]
+    fn a_swift_build_is_counted_by_its_own_steps() {
+        let mut follow = swift_build(include_str!(
+            "../tests/fixtures/runner-output/swift-build.txt"
+        ));
+        follow.ended(0);
+        assert_eq!(follow.progress.done, 45);
+        assert_eq!(follow.progress.total, Some(47));
+        assert_eq!(follow.progress.failures, 0);
+        assert_eq!(follow.progress.text, "s-product");
+        assert_eq!(follow.tally().tests, 45);
+    }
+
+    /// The total is the latest line's, never the first's.
+    #[test]
+    fn a_swift_builds_total_grows_with_what_it_finds_to_do() {
+        let large = include_str!("../tests/fixtures/runner-output/swift-build-large.txt");
+        let mut follow = Follow::new(RunKind::SwiftBuild);
+        let mut counts = Vec::new();
+        for line in large.split_inclusive('\n') {
+            follow.feed_stdout(line.as_bytes());
+            let count = (follow.progress.done, follow.progress.total);
+            if count.1.is_some() && counts.last() != Some(&count) {
+                counts.push(count);
+            }
+        }
+        assert_eq!(counts.first(), Some(&(83, Some(166))));
+        assert!(counts.contains(&(99, Some(250))));
+        assert_eq!(counts.last(), Some(&(367, Some(369))));
+        assert!(counts.iter().all(|(done, total)| Some(*done) <= *total));
+    }
+
+    #[test]
+    fn a_failed_swift_build_has_one_red_for_each_place_an_error_is() {
+        let red = include_str!("../tests/fixtures/runner-output/swift-build-error.txt");
+        // The same errors a second time are the same reds.
+        for fixture in [red.to_string(), format!("{red}{red}")] {
+            let mut follow = swift_build(&fixture);
+            follow.ended(1);
+            let reds: Vec<(&str, &str)> = follow
+                .progress
+                .failed
+                .iter()
+                .map(|f| (f.name.as_str(), f.message.as_str()))
+                .collect();
+            assert_eq!(
+                reds,
+                [
+                    (
+                        "red/Sources/L/b.swift:2:21",
+                        "cannot convert value of type 'Int' to specified type 'String'"
+                    ),
+                    (
+                        "red/Sources/L/b.swift:3:12",
+                        "cannot find 'missing' in scope"
+                    ),
+                    (
+                        "red/Sources/L/a.swift:1:26",
+                        "cannot convert return expression of type 'String' to return type 'Int'"
+                    ),
+                ]
+            );
+            let record = follow.tally();
+            assert_eq!((record.tests, record.failed), (41, 3));
+        }
+    }
+
+    /// The older engine prints its steps with a plain slash and what each is.
+    #[test]
+    fn the_native_swift_engine_is_read_alike() {
+        let follow = swift_build(include_str!(
+            "../tests/fixtures/runner-output/swift-build-native-error.txt"
+        ));
+        assert_eq!((follow.progress.done, follow.progress.total), (7, Some(10)));
+        assert_eq!(follow.progress.failures, 3);
+    }
+
+    #[test]
+    fn a_build_no_compiler_error_explains_has_the_tools_own_word_as_its_red() {
+        let link = include_str!("../tests/fixtures/runner-output/swift-build-link-error.txt");
+        let mut follow = swift_build(link);
+        assert_eq!(follow.progress.failures, 0, "the exit is what says it");
+        follow.ended(1);
+        assert_eq!(follow.progress.failures, 1);
+        assert_eq!(follow.progress.failed[0].name, "build");
+        assert_eq!(
+            follow.progress.failed[0].message,
+            "ld: symbol(s) not found for architecture arm64"
+        );
+        let mut follow = swift_build("error: Could not find target named 'nope-product'\n");
+        follow.ended(1);
+        assert_eq!(
+            follow.progress.failed[0].message,
+            "Could not find target named 'nope-product'"
+        );
+        // A build that went on past the line has no red.
+        let mut follow = swift_build(link);
+        follow.ended(0);
+        assert_eq!(follow.progress.failures, 0);
+    }
+
+    /// A captured build of a small C project, read to its exit.
+    fn c_build(kind: RunKind, fixture: &str, code: u8) -> Follow {
+        let mut follow = Follow::new(kind);
+        follow.root = Some("/tmp/br-cmake".into());
+        for line in fixture.split_inclusive('\n') {
+            assert_eq!(follow.feed_stdout(line.as_bytes()), line.as_bytes());
+        }
+        follow.ended(code);
+        follow
+    }
+
+    fn reds(follow: &Follow) -> Vec<(&str, &str)> {
+        follow
+            .progress
+            .failed
+            .iter()
+            .map(|f| (f.name.as_str(), f.message.as_str()))
+            .collect()
+    }
+
+    /// The two errors in the red project, whichever tool built it.
+    const C_ERRORS: [(&str, &str); 2] = [
+        ("red/f2.c:2:10", "use of undeclared identifier 'nope'"),
+        ("red/f2.c:4:21", "use of undeclared identifier 'also'"),
+    ];
+
+    #[test]
+    fn a_ninja_build_is_counted_by_its_own_steps() {
+        for (kind, fixture) in [
+            (
+                RunKind::Ninja,
+                include_str!("../tests/fixtures/runner-output/ninja.txt"),
+            ),
+            (
+                RunKind::Cmake,
+                include_str!("../tests/fixtures/runner-output/cmake-ninja.txt"),
+            ),
+        ] {
+            let follow = c_build(kind, fixture, 0);
+            let seen = &follow.progress;
+            assert_eq!((seen.done, seen.total), (6, Some(6)), "{kind:?}");
+            // A warning is no red.
+            assert_eq!(seen.failures, 0, "{kind:?}");
+            assert_eq!(seen.text, "Linking CXX executable app");
+        }
+    }
+
+    #[test]
+    fn a_failed_ninja_build_has_the_compilers_errors_as_its_reds() {
+        for (kind, fixture) in [
+            (
+                RunKind::Ninja,
+                include_str!("../tests/fixtures/runner-output/ninja-error.txt"),
+            ),
+            (
+                RunKind::Cmake,
+                include_str!("../tests/fixtures/runner-output/cmake-ninja-error.txt"),
+            ),
+        ] {
+            let follow = c_build(kind, fixture, 1);
+            assert_eq!(reds(&follow), C_ERRORS, "{kind:?}");
+            assert_eq!(follow.progress.total, Some(6), "{kind:?}");
+        }
+    }
+
+    /// Four files are compiled. The two links are shown and not counted, and
+    /// no total is made of the percentage.
+    #[test]
+    fn a_cmake_build_over_makefiles_counts_the_files_it_compiles() {
+        let green = include_str!("../tests/fixtures/runner-output/cmake-make.txt");
+        let follow = c_build(RunKind::Cmake, green, 0);
+        let seen = &follow.progress;
+        assert_eq!((seen.done, seen.total, seen.failures), (4, None, 0));
+        assert_eq!(seen.text, "Built target app");
+
+        let red = include_str!("../tests/fixtures/runner-output/cmake-make-error.txt");
+        let follow = c_build(RunKind::Cmake, red, 2);
+        assert_eq!((follow.progress.done, follow.progress.total), (2, None));
+        assert_eq!(reds(&follow), C_ERRORS);
+    }
+
+    /// Five files, though each Swift one is on two lines and the last has a
+    /// space in its name. The C errors' project stops after its two C files.
+    #[test]
+    fn an_xcodebuild_run_counts_each_file_it_compiles_once() {
+        let green = include_str!("../tests/fixtures/runner-output/xcodebuild.txt");
+        let follow = c_build(RunKind::Xcodebuild, green, 0);
+        let seen = &follow.progress;
+        assert_eq!((seen.done, seen.total, seen.failures), (5, None, 0));
+        assert_eq!(seen.text, "linking L.o");
+
+        // The compiles and links of a release build for two architectures:
+        // the Swift module is one line for each, naming every file.
+        let release =
+            include_str!("../tests/fixtures/runner-output/xcodebuild-release-actions.txt");
+        let follow = c_build(RunKind::Xcodebuild, release, 0);
+        assert_eq!((follow.progress.done, follow.progress.total), (5, None));
+    }
+
+    #[test]
+    fn a_failed_xcodebuild_run_has_the_compilers_errors_as_its_reds() {
+        let swift = include_str!("../tests/fixtures/runner-output/xcodebuild-error.txt");
+        let mut follow = c_build(RunKind::Xcodebuild, swift, 65);
+        assert_eq!(
+            reds(&follow),
+            [(
+                "/private/tmp/br5/xr/Sources/L/b.swift:1:26",
+                "cannot find 'missing' in scope"
+            )]
+        );
+        assert_eq!(follow.progress.done, 5);
+        assert_eq!(follow.finish(), (Vec::new(), Vec::new()));
+
+        let c = include_str!("../tests/fixtures/runner-output/xcodebuild-c-error.txt");
+        let follow = c_build(RunKind::Xcodebuild, c, 65);
+        assert_eq!(
+            reds(&follow),
+            [(
+                "/private/tmp/br5/xc/Sources/C/c2.c:1:21",
+                "use of undeclared identifier 'nope'"
+            )]
+        );
+        assert_eq!(follow.progress.done, 2);
+    }
+
+    #[test]
+    fn a_make_run_counts_the_compile_commands_it_prints() {
+        let green = include_str!("../tests/fixtures/runner-output/make.txt");
+        let follow = c_build(RunKind::Make, green, 0);
+        let seen = &follow.progress;
+        assert_eq!((seen.done, seen.total, seen.failures), (4, None, 0));
+        assert_eq!(seen.text, "compiling main.c");
+
+        let red = include_str!("../tests/fixtures/runner-output/make-error.txt");
+        let follow = c_build(RunKind::Make, red, 2);
+        assert_eq!((follow.progress.done, follow.progress.total), (2, None));
+        assert_eq!(
+            reds(&follow),
+            [("f2.c:1:33", "use of undeclared identifier 'nope'")]
+        );
+
+        // The makefile cmake wrote, run by make itself.
+        let cmake = include_str!("../tests/fixtures/runner-output/cmake-make.txt");
+        assert_eq!(c_build(RunKind::Make, cmake, 0).progress.done, 4);
+    }
+
+    #[test]
+    fn a_make_line_is_a_compile_when_a_compiler_is_given_a_source_file() {
+        for line in [
+            "cc -o one main.c f1.c f2.c src/f3.c",
+            "/usr/bin/arm-none-eabi-gcc-13 -c -o a.o a.c",
+            "ccache clang++ -c 'a.cpp' -o a.o",
+            "cd src && LANG=C g++ -c a.cc",
+            "libtool: compile:  gcc -c a.c -o .libs/a.o",
+            "swiftc -o app main.swift",
+            "  CC      src/a.o",
+            "  CC [M]  drivers/a.o",
+        ] {
+            let whole = format!("{line}\n");
+            assert_eq!(c_build(RunKind::Make, &whole, 0).progress.done, 1, "{line}");
+        }
+        for line in [
+            "cc -o app f1.o f2.o",
+            "cc -MM a.c",
+            "rm -f a.c",
+            "echo cc a.c",
+            "CC is the compiler",
+            "make[1]: Entering directory `/tmp/a.c'",
+        ] {
+            let whole = format!("{line}\n");
+            assert_eq!(c_build(RunKind::Make, &whole, 0).progress.done, 0, "{line}");
+        }
+    }
+
+    /// Whatever order the lines come in, the red is the one that says the
+    /// most: ninja names the step before the linker's reason, and make after.
+    #[test]
+    fn a_c_build_no_compiler_error_explains_has_the_word_that_says_the_most() {
+        let link = "ld: symbol(s) not found for architecture arm64";
+        for (kind, fixture, why) in [
+            (
+                RunKind::Ninja,
+                include_str!("../tests/fixtures/runner-output/ninja-link-error.txt"),
+                link,
+            ),
+            (
+                RunKind::Cmake,
+                include_str!("../tests/fixtures/runner-output/cmake-make-link-error.txt"),
+                link,
+            ),
+            (
+                RunKind::Cmake,
+                include_str!("../tests/fixtures/runner-output/cmake-configure-error.txt"),
+                "CMake Error at CMakeLists.txt:4 (add_executable)",
+            ),
+            (
+                RunKind::Ninja,
+                "ninja: error: unknown target 'nope', did you mean 'app'?\n",
+                "unknown target 'nope', did you mean 'app'?",
+            ),
+            (
+                RunKind::Ninja,
+                "[1/3] gen\nFAILED: [code=3] CMakeFiles/gen \noops\n",
+                "FAILED: [code=3] CMakeFiles/gen",
+            ),
+            (
+                RunKind::Cmake,
+                "make[2]: *** [CMakeFiles/gen] Error 3\nmake: *** [all] Error 2\n",
+                "[CMakeFiles/gen] Error 3",
+            ),
+            (
+                RunKind::Cmake,
+                "make: *** No rule to make target `nope'.  Stop.\n",
+                "No rule to make target `nope'",
+            ),
+            (
+                RunKind::Cmake,
+                "Error: not a CMake build directory (missing CMakeCache.txt)\n",
+                "not a CMake build directory (missing CMakeCache.txt)",
+            ),
+            (
+                RunKind::Make,
+                include_str!("../tests/fixtures/runner-output/make-link-error.txt"),
+                link,
+            ),
+            (
+                RunKind::Make,
+                "make: *** [deploy] Error 1\n",
+                "[deploy] Error 1",
+            ),
+            (RunKind::Xcodebuild, "** BUILD FAILED **\n", "BUILD FAILED"),
+            (
+                RunKind::Xcodebuild,
+                "xcodebuild: error: The workspace named \"s\" does not contain a scheme named \"nope\".\n",
+                "The workspace named \"s\" does not contain a scheme named \"nope\".",
+            ),
+        ] {
+            assert_eq!(reds(&c_build(kind, fixture, 1)), [("build", why)]);
+            assert!(reds(&c_build(kind, fixture, 0)).is_empty(), "{why}");
+        }
     }
 
     #[test]

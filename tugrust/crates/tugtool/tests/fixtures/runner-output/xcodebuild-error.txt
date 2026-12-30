@@ -1,0 +1,268 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme s -destination platform=macOS,arch=arm64 -derivedDataPath /tmp/br5/xr-dd build
+
+Resolve Package Graph
+2026-12-30 11:15:21.148 xcodebuild[84010:14636226] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+
+
+Resolved source packages:
+  s: /tmp/br5/xr
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00006041-0010316E1E44801C, name:My Mac }
+{ platform:macOS, arch:arm64, variant:Mac Catalyst, id:00006041-0010316E1E44801C, name:My Mac }
+{ platform:macOS, arch:arm64, variant:DriverKit, id:00006041-0010316E1E44801C, name:My Mac }
+{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00006041-0010316E1E44801C, name:My Mac }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 's-product' in project 's'
+        ➜ Explicit dependency on target 'L' in project 's'
+        ➜ Explicit dependency on target 'C' in project 's'
+    Target 'L' in project 's'
+        ➜ Explicit dependency on target 'C' in project 's'
+    Target 'C' in project 's' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -arch arm64 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 1a7685ac9684b501cfe51b48a68e4e66
+Build description path: /tmp/br5/xr-dd/Build/Intermediates.noindex/XCBuildData/1a7685ac9684b501cfe51b48a68e4e66.xcbuilddata
+CreateBuildDirectory /tmp/br5/xr-dd/SDKExplicitPrecompiledModules
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/SDKExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/br5/xr-dd/ModuleCache.noindex
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/ModuleCache.noindex
+
+CreateBuildDirectory /tmp/br5/xr-dd/CompilationCache.noindex
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/CompilationCache.noindex
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Intermediates.noindex
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Intermediates.noindex
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Products
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Products
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+    cd /tmp/br5/xr/.swiftpm/xcode
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Products/Debug
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Products/Debug
+
+CreateBuildDirectory /tmp/br5/xr-dd/Build/Products/Debug/PackageFrameworks
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-create-build-directory /tmp/br5/xr-dd/Build/Products/Debug/PackageFrameworks
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.DependencyMetadataFileList (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.DependencyStaticMetadataFileList (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.modulemap (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.modulemap
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.modulemap (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.modulemap
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.DependencyMetadataFileList (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-OutputFileMap.json (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.LinkFileList (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.LinkFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftFileList (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/C.LinkFileList (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/C.LinkFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+-fmodules -gmodules '-fmodules-cache-path=/tmp/br5/xr-dd/ModuleCache.noindex' '-fmodule-name=C' -fpascal-strings -O0 -DSWIFT_PACKAGE '-DDEBUG=1' -g -I/tmp/br5/xr-dd/Build/Products/Debug/include -I/tmp/br5/xr/Sources/C/include -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/DerivedSources-normal/arm64 -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/DerivedSources/arm64 -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/DerivedSources -F/tmp/br5/xr-dd/Build/Products/Debug -iframework /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -DXcode
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.DependencyStaticMetadataFileList (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftConstValuesFileList (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L_const_extract_protocols.json (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    write-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L_const_extract_protocols.json
+
+Copy /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/C.modulemap /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.modulemap (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/C.modulemap /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps
+
+Copy /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/L.modulemap /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.modulemap (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/L.modulemap /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps
+
+ScanDependencies /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.o /private/tmp/br5/xr/Sources/C/c1.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'C' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    
+    Using response file: /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    builtin-ScanDependencies -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.o.scan -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -target arm64-apple-macos12.0 -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Wno-return-type -Wno-missing-braces -Wparentheses -Wswitch -Wno-unused-function -Wno-unused-label -Wno-unused-parameter -Wno-unused-variable -Wunused-value -Wno-empty-body -Wno-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wno-constant-conversion -Wno-int-conversion -Wno-bool-conversion -Wno-enum-conversion -Wno-float-conversion -Wno-non-literal-null-conversion -Wno-objc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Wno-infinite-recursion -Wno-comma -Wno-block-capture-autoreleasing -Wno-strict-prototypes -Wno-semicolon-before-method-body -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.d --serialize-diagnostics /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.dia -c /private/tmp/br5/xr/Sources/C/c1.c -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.o -index-unit-output-path /s.build/Debug/C-t.build/Objects-normal/arm64/c1.o
+
+ScanDependencies /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.o /private/tmp/br5/xr/Sources/C/c2.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'C' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    
+    Using response file: /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    builtin-ScanDependencies -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.o.scan -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -target arm64-apple-macos12.0 -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Wno-return-type -Wno-missing-braces -Wparentheses -Wswitch -Wno-unused-function -Wno-unused-label -Wno-unused-parameter -Wno-unused-variable -Wunused-value -Wno-empty-body -Wno-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wno-constant-conversion -Wno-int-conversion -Wno-bool-conversion -Wno-enum-conversion -Wno-float-conversion -Wno-non-literal-null-conversion -Wno-objc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Wno-infinite-recursion -Wno-comma -Wno-block-capture-autoreleasing -Wno-strict-prototypes -Wno-semicolon-before-method-body -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.d --serialize-diagnostics /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.dia -c /private/tmp/br5/xr/Sources/C/c2.c -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.o -index-unit-output-path /s.build/Debug/C-t.build/Objects-normal/arm64/c2.o
+
+SwiftDriver L normal arm64 com.apple.xcode.tools.swift.compiler (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name L -Onone @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -Xcc -fmodule-map-file\=/tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/C.modulemap -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos12.0 -g -module-cache-path /tmp/br5/xr-dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/br5/xr-dd/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/br5/xr-dd/Build/Products/Debug/PackageFrameworks -F /tmp/br5/xr-dd/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j16 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/br5/xr-dd/ModuleCache.noindex -sdk-module-cache-path /tmp/br5/xr-dd/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name xr -emit-const-values -const-gather-protocols-list /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L_const_extract_protocols.json -Xcc -I/tmp/br5/xr/Sources/C/include -Xcc -I/tmp/br5/xr-dd/Build/Products/Debug/include -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources-normal/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-Swift.h -working-directory /tmp/br5/xr/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+CompileC /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.o /private/tmp/br5/xr/Sources/C/c1.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'C' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    
+    Using response file: /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -target arm64-apple-macos12.0 -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Wno-return-type -Wno-missing-braces -Wparentheses -Wswitch -Wno-unused-function -Wno-unused-label -Wno-unused-parameter -Wno-unused-variable -Wunused-value -Wno-empty-body -Wno-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wno-constant-conversion -Wno-int-conversion -Wno-bool-conversion -Wno-enum-conversion -Wno-float-conversion -Wno-non-literal-null-conversion -Wno-objc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Wno-infinite-recursion -Wno-comma -Wno-block-capture-autoreleasing -Wno-strict-prototypes -Wno-semicolon-before-method-body -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.d --serialize-diagnostics /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.dia -c /private/tmp/br5/xr/Sources/C/c1.c -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c1.o -index-unit-output-path /s.build/Debug/C-t.build/Objects-normal/arm64/c1.o
+
+CompileC /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.o /private/tmp/br5/xr/Sources/C/c2.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'C' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    
+    Using response file: /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -target arm64-apple-macos12.0 -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Wno-return-type -Wno-missing-braces -Wparentheses -Wswitch -Wno-unused-function -Wno-unused-label -Wno-unused-parameter -Wno-unused-variable -Wunused-value -Wno-empty-body -Wno-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wno-constant-conversion -Wno-int-conversion -Wno-bool-conversion -Wno-enum-conversion -Wno-float-conversion -Wno-non-literal-null-conversion -Wno-objc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Wno-infinite-recursion -Wno-comma -Wno-block-capture-autoreleasing -Wno-strict-prototypes -Wno-semicolon-before-method-body -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.d --serialize-diagnostics /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.dia -c /private/tmp/br5/xr/Sources/C/c2.c -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/c2.o -index-unit-output-path /s.build/Debug/C-t.build/Objects-normal/arm64/c2.o
+
+Ld /tmp/br5/xr-dd/Build/Products/Debug/C.o normal (in target 'C' from project 's')
+    cd /tmp/br5/xr
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos12.0 -r -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F/tmp/br5/xr-dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -F/tmp/br5/xr-dd/Build/Products/Debug -iframework /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/C.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/C_lto.o -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/C-t.build/Objects-normal/arm64/C_dependency_info.dat -o /tmp/br5/xr-dd/Build/Products/Debug/C.o
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/br5/xr-dd/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-B40HGG2CTBM679UVUJKY7HDJ8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/br5/xr-dd/SDKExplicitPrecompiledModules/SwiftShims-BZETFYJ5U5ZV1YBNYDDZVJB9Y.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ L (in target 'L' from project 's')
+
+SwiftCompile normal arm64 (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    
+
+SwiftCompile normal arm64 Compiling\ b.swift /private/tmp/br5/xr/Sources/L/b.swift (in target 'L' from project 's')
+
+SwiftCompile normal arm64 /private/tmp/br5/xr/Sources/L/b.swift (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-SwiftPerFileCompile b.swift
+
+/private/tmp/br5/xr/Sources/L/b.swift:1:26: error: cannot find 'missing' in scope
+1 | public func b() -> Int { missing }
+  |                          `- error: cannot find 'missing' in scope
+2 | 
+Failed frontend command:
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /private/tmp/br5/xr/Sources/L/a.swift -primary-file /private/tmp/br5/xr/Sources/L/b.swift /private/tmp/br5/xr/Sources/L/d\ e.swift -emit-dependencies-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/b.d -emit-const-values-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/b.swiftconstvalues -emit-reference-dependencies-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/b.swiftdeps -serialize-diagnostics-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/b.dia -target arm64-apple-macos12.0 -disable-cross-import-overlay-search -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftMacros -disable-implicit-swift-modules -Xcc -fno-implicit-modules -Xcc -fno-implicit-module-maps -explicit-swift-module-map-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-dependencies-1.json -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /tmp/br5/xr-dd/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/br5/xr-dd/Build/Products/Debug/PackageFrameworks -F /tmp/br5/xr-dd/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -module-cache-path /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -no-color-diagnostics -Xcc -fno-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 5 -Onone -D SWIFT_PACKAGE -D DEBUG -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /tmp/br5/xr/.swiftpm/xcode -enable-anonymous-context-mangled-names -file-compilation-dir /tmp/br5/xr/.swiftpm/xcode -Xcc -fmodule-map-file\=/tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/C.modulemap -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -ivfsstatcache -Xcc /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/tmp/br5/xr/Sources/C/include -Xcc -I/tmp/br5/xr-dd/Build/Products/Debug/include -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources-normal/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name L -package-name xr -const-gather-protocols-file /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L_const_extract_protocols.json -disable-clang-spi -clang-target arm64-apple-macos27.2 -target-sdk-version 27.2 -target-sdk-name macosx27.2 -in-process-plugin-server-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -parse-as-library -o /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/b.o -debug-module-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftmodule -index-unit-output-path /s.build/Debug/L-t.build/Objects-normal/arm64/b.o -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore -index-system-modules
+SwiftCompile normal arm64 Compiling\ d\ e.swift /private/tmp/br5/xr/Sources/L/d\ e.swift (in target 'L' from project 's')
+
+SwiftCompile normal arm64 /private/tmp/br5/xr/Sources/L/d\ e.swift (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-SwiftPerFileCompile d\ e.swift
+
+SwiftCompile normal arm64 Compiling\ a.swift /private/tmp/br5/xr/Sources/L/a.swift (in target 'L' from project 's')
+
+SwiftCompile normal arm64 /private/tmp/br5/xr/Sources/L/a.swift (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-SwiftPerFileCompile a.swift
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for L (in target 'L' from project 's')
+
+SwiftDriver\ Compilation\ Requirements L normal arm64 com.apple.xcode.tools.swift.compiler (in target 'L' from project 's')
+    cd /tmp/br5/xr/.swiftpm/xcode
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -parse-as-library -module-name L -Onone @/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -Xcc -fmodule-map-file\=/tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/C.modulemap -DXcode -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos12.0 -g -module-cache-path /tmp/br5/xr-dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/br5/xr-dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/br5/xr-dd/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/br5/xr-dd/Build/Products/Debug/PackageFrameworks -F /tmp/br5/xr-dd/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j16 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/br5/xr-dd/SDKStatCaches.noindex/macosx27.2-26B118-9aa026f88bf9ed31cff8761912ac5bd1a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/br5/xr-dd/ModuleCache.noindex -sdk-module-cache-path /tmp/br5/xr-dd/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/br5/xr-dd/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name xr -emit-const-values -const-gather-protocols-list /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L_const_extract_protocols.json -Xcc -I/tmp/br5/xr/Sources/C/include -Xcc -I/tmp/br5/xr-dd/Build/Products/Debug/include -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources-normal/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources/arm64 -Xcc -I/tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-Swift.h -working-directory /tmp/br5/xr/.swiftpm/xcode -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/L-Swift.h /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-Swift.h (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-swiftHeaderTool -arch arm64 /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L-Swift.h -o /tmp/br5/xr-dd/Build/Intermediates.noindex/GeneratedModuleMaps/L-Swift.h
+
+Copy /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.swiftdoc /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftdoc (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftdoc /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.abi.json /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.abi.json (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.abi.json /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.abi.json
+
+Copy /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.swiftmodule /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftmodule (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftmodule /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftsourceinfo (in target 'L' from project 's')
+    cd /tmp/br5/xr
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/br5/xr-dd/Build/Intermediates.noindex/s.build/Debug/L-t.build/Objects-normal/arm64/L.swiftsourceinfo /tmp/br5/xr-dd/Build/Products/Debug/L.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+PruneExplicitPrecompiledModules /tmp/br5/xr-dd/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/br5/xr-dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/br5/xr-dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 /private/tmp/br5/xr/Sources/L/b.swift (in target 'L' from project 's')
+	SwiftCompile normal arm64 Compiling\ b.swift /private/tmp/br5/xr/Sources/L/b.swift (in target 'L' from project 's')
+	Building workspace s with scheme s
+(3 failures)

@@ -220,19 +220,19 @@ describe("the hook script, from the bundle alone", () => {
    * the data dir instead, which costs the command nothing.
    */
   test("never changes the input of a call with no runner in it", () => {
-    for (const command of ["cargo tree", "cd src; sed -n 1,5p a.rs | head -3", "make check"]) {
+    for (const command of ["cargo tree", "cd src; sed -n 1,5p a.rs | head -3", "just check"]) {
       const decision = hook({ tool_name: "Bash", tool_input: { command }, cwd: project, tool_use_id: "toolu_01plain" });
       expect(decision).toBeNull();
     }
     // A runner beside other work is wrapped and left for Claude Code to judge.
     const mixed = hook({
       tool_name: "Bash",
-      tool_input: { command: "make clean && cargo nextest run" },
+      tool_input: { command: "npm install && cargo nextest run" },
       cwd: project,
       tool_use_id: "toolu_01mixed",
     });
     expect(mixed.hookSpecificOutput.permissionDecision).toBeUndefined();
-    expect(mixed.hookSpecificOutput.updatedInput.command.startsWith("make clean && ")).toBe(true);
+    expect(mixed.hookSpecificOutput.updatedInput.command.startsWith("npm install && ")).toBe(true);
   });
 
   /**
@@ -383,7 +383,7 @@ describe("the hook, on a project that declares its runners", () => {
   });
 
   test("the same command on the project that declares nothing is not wrapped or changed", () => {
-    const decision = hook({ tool_name: "Bash", tool_input: { command: "make check" }, cwd: project, tool_use_id: "toolu_01x" });
+    const decision = hook({ tool_name: "Bash", tool_input: { command: "just app-test" }, cwd: project, tool_use_id: "toolu_01x" });
     expect(decision).toBeNull();
   });
 
@@ -412,7 +412,7 @@ describe("the hook, on a project that declares its runners", () => {
       join(refusing, ".tugtool/config.toml"),
       [
         "[[tugtool.report.runner]]",
-        'match = "make check"',
+        'match = "just check"',
         'kind  = "junit"',
         `item  = "^(?P<status>ok) (?P<name>\\\\S+)"`,
         "",
@@ -425,9 +425,9 @@ describe("the hook, on a project that declares its runners", () => {
       env: env({ PATH: `${join(bundle, "Contents/MacOS")}:${BARE_PATH}` }),
     });
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('runner "make check" is kind "junit" and declares item');
+    expect(r.err).toContain('runner "just check" is kind "junit" and declares item');
     expect(r.err).toContain('belong to kind "lines"');
-    const decision = hook({ tool_name: "Bash", tool_input: { command: "make check" }, cwd: refusing, tool_use_id: "toolu_01refused" });
+    const decision = hook({ tool_name: "Bash", tool_input: { command: "just check" }, cwd: refusing, tool_use_id: "toolu_01refused" });
     expect(decision).toBeNull();
   });
 });

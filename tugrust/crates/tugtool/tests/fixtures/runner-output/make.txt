@@ -1,0 +1,5 @@
+cc -Wall -c -o f1.o f1.c
+cc -Wall -c -o f2.o f2.c
+cc -Wall -c -o src/f3.o src/f3.c
+cc -Wall -c -o main.o main.c
+cc -o app f1.o f2.o src/f3.o main.o

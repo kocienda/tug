@@ -258,6 +258,18 @@ describe("amounts and open work", () => {
     expect(figure(run, "finished", true).description).toBe("Failed at B3a from its formulas");
   });
 
+  test("a total that grew leaves the track at its furthest and the words at the true count", () => {
+    const build: Partial<Run> = { label: "swift build", unit: "step", done: 102, total: 296, furthest: 0.5, text: "Kit" };
+    const amount = figure(build, "running");
+    expect(amount.count).toBe("102 of 296 steps");
+    expect(amount.track).toEqual({ kind: "amount", fill: 0.5 });
+    // Reporting its reds from the start, as a wrapped build does.
+    const tally = { ...build, failures: 0, units: [] };
+    expect(figure(tally, "running").track).toEqual({ kind: "items", total: 296, passed: 148, failed: 0 });
+    // Past its furthest the count is the track.
+    expect(figure({ ...tally, done: 200 }, "running").track).toEqual({ kind: "items", total: 296, passed: 200, failed: 0 });
+  });
+
   test("a count with no total is open, and says how many so far", () => {
     const run: Partial<Run> = { label: "crawl", done: 1412, text: "docs/layout" };
     expect(figure(run, "running").track).toEqual({ kind: "open" });

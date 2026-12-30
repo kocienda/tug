@@ -1,0 +1,26 @@
+Building for debugging...
+[0/7] Write s-entitlement.plist
+[1/7] Write sources
+[3/7] Write swift-version--58304C5D6DBC2206.txt
+[5/10] Compiling L b.swift
+/private/tmp/br-swift/nat/Sources/L/b.swift:2:21: error: cannot convert value of type 'Int' to specified type 'String'
+1 | public func b() -> Int {
+2 |     let x: String = 2
+  |                     `- error: cannot convert value of type 'Int' to specified type 'String'
+3 |     return missing
+4 | }
+
+/private/tmp/br-swift/nat/Sources/L/b.swift:3:12: error: cannot find 'missing' in scope
+1 | public func b() -> Int {
+2 |     let x: String = 2
+3 |     return missing
+  |            `- error: cannot find 'missing' in scope
+4 | }
+5 | 
+[6/10] Emitting module L
+[7/10] Compiling L a.swift
+/private/tmp/br-swift/nat/Sources/L/a.swift:1:26: error: cannot convert return expression of type 'String' to return type 'Int'
+1 | public func a() -> Int { "one" }
+  |                          `- error: cannot convert return expression of type 'String' to return type 'Int'
+2 | 
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.

@@ -148,6 +148,8 @@ export interface Run {
   finished?: boolean;
   /** How long a wait may take in all, in ms. */
   limitMs?: number;
+  /** The most of the run that was ever done, 0…1, while its count stands behind it. */
+  furthest?: number;
   /** The counters of a loop inside loops, outermost first; never empty. */
   levels?: readonly RunLevel[];
   /** A background job's download, read from its output and not reported. */
@@ -544,6 +546,7 @@ function runOfFrame(frame: ReportFrame, nowMs: number): Run {
     ...(unit !== undefined && frame.nests === true ? { nests: true } : {}),
     ...(frame.finished === true ? { finished: true } : {}),
     ...(num(frame.limit_ms) !== undefined ? { limitMs: num(frame.limit_ms) } : {}),
+    ...(num(frame.furthest) !== undefined ? { furthest: num(frame.furthest) } : {}),
     ...(levels !== undefined ? { levels } : {}),
     ...(under !== undefined && str(under.run_id) !== undefined && num(under.slot) !== undefined
       ? { under: { runId: under.run_id, slot: under.slot } }

@@ -40,7 +40,7 @@ The name is a module or product, and is often missing. A failed build prints `pa
 
 **[F06] Plain `make` prints only the commands it runs** — `cc -c -o f1.o f1.c`. A failure ends `make: *** [f3.o] Error 1`. `make -n` could count the commands ahead of a run, but under cmake it printed 12 lines for a five-step build. **(verified)**
 
-**[F07] `xcodebuild` prints an unnumbered line per action** — `SwiftCompile normal arm64 Compiling\ a.swift <path> (in target 'L' from project 's')`, `CompileC`, `Ld`, among many bookkeeping actions. A compile can also appear on further `SwiftCompile` lines that lack the `Compiling\ ` word. **(verified for `SwiftCompile` and `Ld`; `CompileC` was not captured)**
+**[F07] `xcodebuild` prints an unnumbered line per action** — `SwiftCompile normal arm64 Compiling\ a.swift <path> (in target 'L' from project 's')`, `CompileC`, `Ld`, among many bookkeeping actions. A compile can also appear on further `SwiftCompile` lines that lack the `Compiling\ ` word. `CompileC` is `CompileC <object> <path> normal arm64 c …`, and in a release build one `SwiftCompile` line names every file of the module, once for each architecture. **(verified)**
 
 **[F08] The line reader cannot take a runner's own count** — `LineRead` carries an item, a total and a closing tally. `take_read` adds one to `done` per item, and keeps the first total it is given (`tugrust/crates/tugtool/src/test_run.rs`). A `[28 / 43]` line needs `done` set to 28 and the total moved to 43. **(verified)**
 
@@ -68,6 +68,8 @@ The name is a module or product, and is often missing. A failed build prints `pa
 
 **[B06] `make` is wrapped but never refused.** Its row is marked as a general command: wrapped when it is typed in the foreground on a readable line, and left alone in the background, behind a here-document or in front of a `grep` ([F12]). A project's declared `make check` row still wins, being longer.
 
+A line that runs `make`, `ninja`, `cmake --build` or `xcodebuild` is never approved for being a runner's, because each takes the names of targets and a target such as `install` can run anything. It keeps whatever decision the engine would have made. `ninja`, `cmake --build` and `xcodebuild` are refused in the background and in front of a `grep` as the other builds are.
+
 **[B07] Commands that run another command are looked through.** `time`, `/usr/bin/time`, `env`, `nice` and `caffeinate` are built in, and a project declares its own as `[[tugtool.report.wrapper]]` with a `match`, whose command starts after its `--`. `burse_run` is declared that way, never built in, because it is not a tool other people have. `tugtool file probe` becomes a row of the same kind rather than a special case.
 
 **[B08] Each build records under a suite of its own**, as cargo's do, so a build never stands as the last run of a project's tests.
@@ -78,7 +80,10 @@ The name is a module or product, and is often missing. A failed build prints `pa
 
 ## Open Questions {#open-questions}
 
-- Whether a growing total makes the track step backwards often enough to look wrong. In the small capture the fraction only rose (61%, 65%, 87%, 96%). A capture from a large Swift build settles it. If it does step back, the figure keeps its furthest point and the words keep the true numbers.
+- **Answered: a growing total does make the track step backwards.** In a large Swift build of 90 counted lines the total went from 169 to 296 while the count went from 89 to 102, so the fraction fell from 53% to 34% and took until step 163 to recover. The track keeps its furthest point and the words keep the true numbers. tugcast holds the furthest point where it already keeps a count from falling, and sends it with the report.
+- **`swift build --show-bin-path` is not a build.** It answers with a path, usually inside a `$(…)`, where a build is refused. A row names the arguments that make its command a question, and such a command is left as typed.
+- **A build that failed with no compiler error shows the most specific line the tool printed**, such as `ld: symbol(s) not found` or a missing product, before its bare `Build failed`. It becomes the red only when the command exits with a failure.
+- **The spaces in SwiftPM’s `[23 / 38]` are thin spaces**, U+2009, so the reader matches any space there.
 
 ---
 

@@ -1,0 +1,95 @@
+Building for debugging...
+[Computing dependencies]
+[Planning 1 / 443]
+[Planning deferred tasks]
+[83 / 166] pkg_Kit
+[86 / 166]
+[89 / 169] Engine
+[99 / 250]
+[102 / 296]
+[106 / 296]
+[111 / 296]
+[113 / 296]
+[119 / 296]
+[121 / 296]
+[124 / 296]
+[130 / 296]
+[135 / 296]
+[136 / 296]
+[148 / 296]
+[151 / 296]
+[152 / 296]
+[157 / 296]
+[162 / 296]
+[163 / 296]
+[166 / 296] Worker
+[180 / 296]
+[182 / 296] Shoot
+[183 / 296] Worker
+[185 / 296] Engine
+[197 / 296] Worker
+[211 / 296] Worker
+[215 / 296] Shoot
+[217 / 296] Shoot
+[222 / 296] Engine
+[229 / 296] Engine
+[230 / 296] Engine
+[232 / 296] Kit
+[234 / 296] Shoot
+[235 / 296]
+[237 / 297]
+[241 / 298]
+[245 / 301] Shoot-product
+[254 / 302]
+[254 / 302] ShootFakes
+[261 / 319] Kit
+[261 / 321] Engine
+[264 / 321] Kit
+[266 / 321] Engine
+[269 / 321] Engine
+[272 / 321] Kit
+[273 / 321] Kit
+[273 / 321] Engine
+[274 / 321] Engine
+[276 / 321] Kit
+[277 / 321] Kit
+[278 / 321] Kit
+[282 / 321] Kit
+[292 / 323] Agent-product
+[294 / 325] AppCore
+[297 / 344]
+[307 / 344] AppCore
+[307 / 344] Kit
+[308 / 344] Kit
+[310 / 344] AppCore
+[311 / 344] AppCore
+[312 / 344] AppCore
+[313 / 344] AppCore
+[316 / 344] Agent-product
+[326 / 345] AppCore
+[327 / 346]
+[330 / 352] tool-product
+[332 / 369] AppCore
+[334 / 369] tool-product
+[336 / 369] App-product
+[340 / 369] App-product
+[342 / 369] App-product
+[343 / 369] App-product
+[344 / 369] App-product
+[346 / 369] App-product
+[347 / 369] App-product
+[348 / 369] App-product
+[350 / 369] App-product
+[351 / 369] App-product
+[352 / 369] tool-product
+[353 / 369] App-product
+[354 / 369] App-product
+[354 / 369] Kit
+[356 / 369] App-product
+[361 / 369] AppCore-product
+[361 / 369] App-product
+[361 / 369] Agent-product
+[364 / 369] tool-product
+[365 / 369] App-product
+[367 / 369] App-product
+Build complete! (29.52 sec)

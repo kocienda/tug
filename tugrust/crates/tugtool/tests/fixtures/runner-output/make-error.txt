@@ -1,0 +1,7 @@
+cc -Wall -c -o f1.o f1.c
+cc -Wall -c -o f2.o f2.c
+f2.c:1:33: error: use of undeclared identifier 'nope'
+    1 | int f2(void){int unused; return nope;}
+      |                                 ^~~~
+1 error generated.
+make: *** [f2.o] Error 1

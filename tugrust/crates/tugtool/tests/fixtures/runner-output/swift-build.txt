@@ -1,0 +1,8 @@
+Building for debugging...
+[Planning deferred tasks]
+[23 / 38]
+[29 / 44] L
+[40 / 47] s-product
+[41 / 47] L
+[45 / 47] s-product
+Build complete! (2.15 sec)

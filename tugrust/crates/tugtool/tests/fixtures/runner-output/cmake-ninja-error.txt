@@ -1,0 +1,14 @@
+[1/6] Building C object CMakeFiles/l.dir/f2.c.o
+FAILED: [code=1] CMakeFiles/l.dir/f2.c.o 
+/usr/bin/cc   -Wall -arch arm64 -MD -MT CMakeFiles/l.dir/f2.c.o -MF CMakeFiles/l.dir/f2.c.o.d -o CMakeFiles/l.dir/f2.c.o -c /tmp/br-cmake/red/f2.c
+/tmp/br-cmake/red/f2.c:2:10: error: use of undeclared identifier 'nope'
+    2 |   return nope;
+      |          ^~~~
+/tmp/br-cmake/red/f2.c:4:21: error: use of undeclared identifier 'also'
+    4 | int g(void){ return also; }
+      |                     ^~~~
+2 errors generated.
+[2/6] Building C object CMakeFiles/l.dir/f1.c.o
+[3/6] Building CXX object CMakeFiles/l.dir/f3.cpp.o
+[4/6] Building C object CMakeFiles/app.dir/main.c.o
+ninja: build stopped: subcommand failed.

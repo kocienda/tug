@@ -1,0 +1,12 @@
+[ 16%] Building C object CMakeFiles/l.dir/f1.c.o
+[ 33%] Building C object CMakeFiles/l.dir/f2.c.o
+/tmp/br-cmake/red/f2.c:2:10: error: use of undeclared identifier 'nope'
+    2 |   return nope;
+      |          ^~~~
+/tmp/br-cmake/red/f2.c:4:21: error: use of undeclared identifier 'also'
+    4 | int g(void){ return also; }
+      |                     ^~~~
+2 errors generated.
+make[2]: *** [CMakeFiles/l.dir/f2.c.o] Error 1
+make[1]: *** [CMakeFiles/l.dir/all] Error 2
+make: *** [all] Error 2

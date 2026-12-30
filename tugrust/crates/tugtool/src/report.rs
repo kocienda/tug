@@ -271,9 +271,9 @@ pub struct GapListing {
 /// command a runner in `runners_for(its project)` matches.
 pub(crate) fn gap_listing(
     summaries: Vec<tugcore::report_gaps::GapSummary>,
-    runners_for: impl Fn(&str) -> Vec<crate::runners::RunnerSpec>,
+    runners_for: impl Fn(&str) -> crate::runners::Runners,
 ) -> GapListing {
-    let mut tables: std::collections::HashMap<String, Vec<crate::runners::RunnerSpec>> =
+    let mut tables: std::collections::HashMap<String, crate::runners::Runners> =
         std::collections::HashMap::new();
     let mut listing = GapListing::default();
     for summary in summaries {
@@ -281,7 +281,7 @@ pub(crate) fn gap_listing(
             .entry(summary.last_project_dir.clone())
             .or_insert_with(|| runners_for(&summary.last_project_dir));
         let words = tugcore::report_gaps::command_words(&summary.last_command);
-        let declared = runners.iter().any(|spec| spec.matches(&words));
+        let declared = runners.find(&words).is_some();
         let stalled = summary.stalled();
         let line = GapLine { summary, declared };
         if stalled {
@@ -956,6 +956,7 @@ mod tests {
                     90_000,
                     240_000,
                 ),
+                summary("time cargo", "time cargo build", 30_000, 30_000),
                 summary("grep -rn", "grep -rn needle .", 800, 420_000),
             ],
             |_| crate::runners::built_in(),
@@ -968,7 +969,11 @@ mod tests {
         };
         assert_eq!(
             heads(&listing.gaps),
-            vec![("cargo nextest".into(), true), ("until grep".into(), false)]
+            vec![
+                ("cargo nextest".into(), true),
+                ("until grep".into(), false),
+                ("time cargo".into(), true),
+            ]
         );
         assert_eq!(heads(&listing.stalled), vec![("grep -rn".into(), false)]);
         let json = serde_json::to_value(&listing).unwrap();

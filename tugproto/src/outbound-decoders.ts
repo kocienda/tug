@@ -738,6 +738,8 @@ export interface ReportFrame {
   finished?: boolean;
   /** How long a wait may take in all, in ms. */
   limit_ms?: number;
+  /** The most of the run that was ever done, 0…1; sent only while its count stands behind it. */
+  furthest?: number;
   /** The counters of a loop inside loops, outermost first; narrowed by the deck. */
   levels?: unknown[];
   run_id?: string;
@@ -768,6 +770,7 @@ const report = obj({
   nests: opt(bool),
   finished: opt(bool),
   limit_ms: opt(num),
+  furthest: opt(num),
   levels: opt(arr(raw)),
   run_id: opt(str),
   run_ord: opt(num),

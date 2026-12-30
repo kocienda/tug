@@ -9,6 +9,11 @@
 //! the call id in front of it and nothing else, and its reports attach to the
 //! block exactly instead of by needle.
 //!
+//! Beside the runners are the commands that run another command: `time`,
+//! `env` and their like, `tugtool file probe`, and what a project declares as
+//! `[[tugtool.report.wrapper]]`. [`Runners::find`] looks through them, so the
+//! runner behind one is the runner every reader sees.
+//!
 //! `tugtool report runners` prints the table the hook would use from the current
 //! directory, and it is where a refused config is shown: the hook itself
 //! falls back to the built-ins in silence, because a hook that failed would
@@ -102,6 +107,17 @@ pub(crate) struct RunnerSpec {
     /// The panel's label; the head when absent.
     pub label: Option<String>,
     pub source: Source,
+    /// Arguments that make the command a question answered at once rather
+    /// than a run, such as `swift build --show-bin-path`.
+    pub asks: &'static [&'static str],
+    /// Whether its arguments name targets that may run any command, as
+    /// `ninja install` does: such a line is never approved for being a run.
+    pub runs_any_target: bool,
+    /// Whether the command is a general one, for which a build is only one
+    /// use: `make serve` starts a server. It is wrapped where a run can report,
+    /// and left as typed where another runner would be refused: in the
+    /// background, on a line that does not read, in front of a filter.
+    pub general: bool,
 }
 
 impl RunnerSpec {
@@ -115,9 +131,236 @@ impl RunnerSpec {
         self.label.clone().unwrap_or_else(|| self.head_text())
     }
 
-    /// Whether these words start with this runner's head.
+    /// Whether these words start with this runner's head, and ask for a run.
     pub fn matches(&self, words: &[&str]) -> bool {
-        words.len() >= self.head.len() && self.head.iter().zip(words).all(|(h, w)| h == w)
+        words.len() >= self.head.len()
+            && self.head.iter().zip(words).all(|(h, w)| h == w)
+            && !words.iter().any(|w| self.asks.contains(w))
+    }
+}
+
+/// The table: the runners, longest head first, and the heads of the declared
+/// commands to look through. The built-in ones are [`SYSTEM_WRAPPERS`] and
+/// the probe, the same in every project.
+#[derive(Debug, Clone)]
+pub(crate) struct Runners {
+    rows: Vec<RunnerSpec>,
+    wrappers: Vec<Vec<String>>,
+}
+
+impl std::ops::Deref for Runners {
+    type Target = [RunnerSpec];
+
+    fn deref(&self) -> &[RunnerSpec] {
+        &self.rows
+    }
+}
+
+/// A runner found in a simple command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Found<'r> {
+    /// The index of the runner's own first word.
+    pub first: usize,
+    pub spec: &'r RunnerSpec,
+    /// Whether what stands in front of the runner does nothing of its own: it
+    /// is no command the project declared, and it writes no file.
+    pub vouched: bool,
+}
+
+/// A command of the system's that runs the command after its options.
+struct SystemWrapper {
+    name: &'static str,
+    /// Its options that take no value, and the ones that take one.
+    flags: &'static str,
+    valued: &'static str,
+    /// The valued option that names a file to write.
+    writes: Option<char>,
+}
+
+/// The commands looked through on every machine, bare or in `/usr/bin`. An
+/// option not listed here leaves the line as typed. Three of `env`'s are left
+/// out on purpose: `-P` finds the command on a path the wrap would not search,
+/// `-C` moves the run to a directory its suite would not be named for, and
+/// `-S` holds the command inside a string.
+const SYSTEM_WRAPPERS: &[SystemWrapper] = &[
+    SystemWrapper {
+        name: "time",
+        flags: "ahlp",
+        valued: "o",
+        writes: Some('o'),
+    },
+    SystemWrapper {
+        name: "env",
+        flags: "iv",
+        valued: "u",
+        writes: None,
+    },
+    SystemWrapper {
+        name: "nice",
+        flags: "0123456789",
+        valued: "n",
+        writes: None,
+    },
+    SystemWrapper {
+        name: "caffeinate",
+        flags: "dimsu",
+        valued: "tw",
+        writes: None,
+    },
+];
+
+/// The command `tugtool` itself runs another command behind.
+const PROBE: [&str; 3] = ["tugtool", "file", "probe"];
+
+impl SystemWrapper {
+    /// Where the command these words run begins, and whether an option on the
+    /// way writes a file. `None` when they are not this wrapper, run no
+    /// command, or carry an option it is not known to take.
+    fn inner(&self, words: &[&str]) -> Option<(usize, bool)> {
+        let first = words.first()?;
+        if first.strip_prefix("/usr/bin/").unwrap_or(first) != self.name {
+            return None;
+        }
+        let mut writes = false;
+        let mut at = 1;
+        while let Some(options) = words.get(at)?.strip_prefix('-') {
+            at += 1;
+            if options == "-" {
+                break;
+            }
+            if options.is_empty() {
+                return None;
+            }
+            for (i, option) in options.char_indices() {
+                if self.flags.contains(option) {
+                    continue;
+                }
+                if !self.valued.contains(option) {
+                    return None;
+                }
+                writes |= self.writes == Some(option);
+                // The value is the rest of the word, or the next one.
+                let value = match &options[i + option.len_utf8()..] {
+                    "" => {
+                        at += 1;
+                        words.get(at - 1)?
+                    }
+                    rest => rest,
+                };
+                // A quoted value may hold spaces the word split cut through.
+                if value.contains(['\'', '"']) {
+                    return None;
+                }
+                break;
+            }
+        }
+        (at < words.len()).then_some((at, writes))
+    }
+}
+
+/// Where the command after the first `--` past `head` words begins, or `None`
+/// when there is none, or when that `--` is inside a quoted argument.
+fn after_dashes(words: &[&str], head: usize) -> Option<usize> {
+    let dashes = head + words[head..].iter().position(|w| *w == "--")?;
+    (dashes + 1 < words.len() && quotes_close(&words[head..dashes])).then_some(dashes + 1)
+}
+
+/// Whether every quote these words open is closed among them.
+fn quotes_close(words: &[&str]) -> bool {
+    let mut open: Option<char> = None;
+    for word in words {
+        let mut chars = word.chars();
+        while let Some(c) = chars.next() {
+            match (open, c) {
+                (Some('\''), '\'') | (Some('"'), '"') => open = None,
+                (Some('\''), _) => {}
+                (_, '\\') => {
+                    chars.next();
+                }
+                (None, '\'' | '"') => open = Some(c),
+                _ => {}
+            }
+        }
+    }
+    open.is_none()
+}
+
+/// `NAME=value` with a plain value — an environment assignment the wrap can
+/// leave standing in front of it. A quoted value may hold spaces the word
+/// split cut through, so it is not read as one.
+pub(crate) fn is_assignment(word: &str) -> bool {
+    assigned_value(word).is_some_and(|value| !value.contains(['\'', '"']))
+}
+
+/// What follows the `=` in a word that opens `NAME=`, quotes and all.
+pub(crate) fn assigned_value(word: &str) -> Option<&str> {
+    let (name, value) = word.split_once('=')?;
+    let named = !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    named.then_some(value)
+}
+
+impl Runners {
+    /// The runner a simple command's words run, past any environment
+    /// assignments and through any commands that run another, one behind the
+    /// next. The row is the first whose head the words start with, which is
+    /// the longest, since the table is sorted so.
+    pub fn find(&self, words: &[&str]) -> Option<Found<'_>> {
+        let mut first = 0;
+        let mut vouched = true;
+        loop {
+            first += words[first..].iter().position(|w| !is_assignment(w))?;
+            let rest = &words[first..];
+            if let Some(spec) = self.rows.iter().find(|spec| spec.matches(rest)) {
+                return Some(Found {
+                    first,
+                    spec,
+                    vouched,
+                });
+            }
+            let (inner, safe) = self.look_through(rest)?;
+            first += inner;
+            vouched &= safe;
+        }
+    }
+
+    /// Where the command that these words run begins, when they are a command
+    /// that runs another, and whether that command is one to vouch for.
+    fn look_through(&self, words: &[&str]) -> Option<(usize, bool)> {
+        let declared = self
+            .wrappers
+            .iter()
+            .filter(|head| words.len() >= head.len() && head.iter().zip(words).all(|(h, w)| h == w))
+            .find_map(|head| after_dashes(words, head.len()));
+        if let Some(at) = declared {
+            return Some((at, false));
+        }
+        // `tugtool` by any path.
+        if let [tool, "file", "probe", ..] = words
+            && tool.rsplit('/').next() == Some(PROBE[0])
+        {
+            return after_dashes(words, PROBE.len()).map(|at| (at, true));
+        }
+        SYSTEM_WRAPPERS
+            .iter()
+            .find_map(|wrapper| wrapper.inner(words))
+            .map(|(at, writes)| (at, !writes))
+    }
+
+    /// Every command looked through, as `tugtool report runners` lists them.
+    fn wrapper_rows(&self) -> Vec<WrapperRow> {
+        let declared = self.wrappers.iter().map(|head| WrapperRow {
+            head: head.join(" "),
+            source: Source::Config,
+        });
+        let built_in = std::iter::once(PROBE.join(" "))
+            .chain(SYSTEM_WRAPPERS.iter().map(|w| w.name.to_string()))
+            .map(|head| WrapperRow {
+                head,
+                source: Source::BuiltIn,
+            });
+        declared.chain(built_in).collect()
     }
 }
 
@@ -139,6 +382,9 @@ fn built_in_row(head: &[&str], kind: RunKind, suite: SuiteRule) -> RunnerSpec {
         suite,
         label: None,
         source: Source::BuiltIn,
+        asks: &[],
+        runs_any_target: false,
+        general: false,
     }
 }
 
@@ -147,7 +393,7 @@ fn built_in_row(head: &[&str], kind: RunKind, suite: SuiteRule) -> RunnerSpec {
 /// `rust` suite with the workspace recipe, so a crate run and the workspace
 /// run are one history; every other run takes the name of the directory it
 /// runs in.
-pub(crate) fn built_in() -> Vec<RunnerSpec> {
+pub(crate) fn built_in() -> Runners {
     let rust = || SuiteRule::Fixed("rust".into());
     let dir = |name: &str| SuiteRule::DirName(name.into());
     let mut rows = vec![
@@ -200,10 +446,94 @@ pub(crate) fn built_in() -> Vec<RunnerSpec> {
             ..built_in_row(head, *kind, SuiteRule::Fixed((*suite).into()))
         });
     }
+    rows.push(RunnerSpec {
+        unit: default_unit(RunKind::SwiftBuild).into(),
+        asks: &["--show-bin-path", "--help", "-h", "-help", "--version"],
+        ..built_in_row(
+            &["swift", "build"],
+            RunKind::SwiftBuild,
+            SuiteRule::Fixed("swift-build".into()),
+        )
+    });
+    // `-t` is ninja's door to its other tools, `clean` among them, and `-n`
+    // builds nothing.
+    rows.push(RunnerSpec {
+        unit: default_unit(RunKind::Ninja).into(),
+        asks: &["-t", "-n", "--help", "-h", "--version"],
+        runs_any_target: true,
+        ..built_in_row(&["ninja"], RunKind::Ninja, SuiteRule::Fixed("ninja".into()))
+    });
+    // `cmake` without `--build` configures, and is no runner. Its own `-t`
+    // names a target; a `-n` can only be for the tool behind its `--`.
+    rows.push(RunnerSpec {
+        unit: default_unit(RunKind::Cmake).into(),
+        asks: &["-n", "--list-presets", "--help", "-h"],
+        runs_any_target: true,
+        ..built_in_row(
+            &["cmake", "--build"],
+            RunKind::Cmake,
+            SuiteRule::Fixed("cmake".into()),
+        )
+    });
+    // Without an action it builds. These are what it does that compiles
+    // nothing: answer a question, or work on what is already built.
+    rows.push(RunnerSpec {
+        unit: default_unit(RunKind::Xcodebuild).into(),
+        asks: &[
+            "-list",
+            "-version",
+            "-help",
+            "-usage",
+            "-license",
+            "-showsdks",
+            "-showBuildSettings",
+            "-showdestinations",
+            "-showTestPlans",
+            "-checkFirstLaunchStatus",
+            "-runFirstLaunch",
+            "-downloadPlatform",
+            "-resolvePackageDependencies",
+            "-exportArchive",
+            "-create-xcframework",
+            "-exportLocalizations",
+            "-importLocalizations",
+            "-dry-run",
+            "-n",
+        ],
+        runs_any_target: true,
+        ..built_in_row(
+            &["xcodebuild"],
+            RunKind::Xcodebuild,
+            SuiteRule::Fixed("xcodebuild".into()),
+        )
+    });
+    rows.push(RunnerSpec {
+        unit: default_unit(RunKind::Make).into(),
+        asks: &[
+            "-n",
+            "--dry-run",
+            "--just-print",
+            "--recon",
+            "-q",
+            "--question",
+            "-p",
+            "--print-data-base",
+            "-v",
+            "--version",
+            "-h",
+            "--help",
+        ],
+        runs_any_target: true,
+        general: true,
+        ..built_in_row(&["make"], RunKind::Make, SuiteRule::Fixed("make".into()))
+    });
     // Longest head first, as `merged` orders the table, so `vitest run` is
     // found before `vitest`.
     rows.sort_by_key(|r| std::cmp::Reverse(r.head.len()));
-    rows
+    Runners {
+        rows,
+        wrappers: Vec::new(),
+    }
 }
 
 /// A declared row as a runner, or `None` for one the loader should already
@@ -243,13 +573,16 @@ fn declared(runner: &Runner) -> Option<RunnerSpec> {
         suite: SuiteRule::Fixed(runner.suite.clone().unwrap_or(last)),
         label: runner.label.clone(),
         source: Source::Config,
+        asks: &[],
+        runs_any_target: false,
+        general: false,
     })
 }
 
 /// The project's declared rows and the built-ins as one table, longest head
 /// first so the most specific row wins. A declared head equal to a built-in's
 /// replaces it, and among equal lengths a declared row comes first.
-pub(crate) fn merged(config: &Config) -> Vec<RunnerSpec> {
+pub(crate) fn merged(config: &Config) -> Runners {
     let mut rows: Vec<RunnerSpec> = config
         .tugtool
         .report
@@ -257,20 +590,27 @@ pub(crate) fn merged(config: &Config) -> Vec<RunnerSpec> {
         .iter()
         .filter_map(declared)
         .collect();
-    for row in built_in() {
+    for row in built_in().rows {
         if !rows.iter().any(|r| r.head == row.head) {
             rows.push(row);
         }
     }
     rows.sort_by_key(|r| std::cmp::Reverse(r.head.len()));
-    rows
+    let wrappers = config
+        .tugtool
+        .report
+        .wrappers
+        .iter()
+        .map(|w| w.r#match.split_whitespace().map(String::from).collect())
+        .collect();
+    Runners { rows, wrappers }
 }
 
 /// The table for a call made from `cwd`: its project's declarations beside
 /// the built-ins. A directory in no project, or a project whose config does
 /// not load, gets the built-ins alone and no word about it — the hook must
 /// never fail the call it was asked about.
-pub(crate) fn for_cwd(cwd: Option<&str>) -> Vec<RunnerSpec> {
+pub(crate) fn for_cwd(cwd: Option<&str>) -> Runners {
     let Some(cwd) = cwd else {
         return built_in();
     };
@@ -320,22 +660,37 @@ impl Row {
     }
 }
 
+/// One command the hook looks through, in `tugtool report runners --json`.
+#[derive(Serialize)]
+struct WrapperRow {
+    head: String,
+    source: Source,
+}
+
 /// `tugtool report runners`: the table the hook would use from here.
 pub(crate) fn run_runners(json: bool) -> Result<(), AppError> {
-    let rows = match find_project_root() {
+    let table = match find_project_root() {
         Ok(root) => merged(&Config::load_from_project(&root).map_err(|e| e.to_string())?),
         Err(_) => built_in(),
     };
-    let rows: Vec<Row> = rows.iter().map(Row::of).collect();
+    let rows: Vec<Row> = table.iter().map(Row::of).collect();
+    let wrappers = table.wrapper_rows();
     if json {
         #[derive(Serialize)]
         struct Report {
             runners: Vec<Row>,
+            wrappers: Vec<WrapperRow>,
         }
-        print_ok("report runners", Report { runners: rows });
+        print_ok(
+            "report runners",
+            Report {
+                runners: rows,
+                wrappers,
+            },
+        );
         return Ok(());
     }
-    let cells: Vec<[String; 3]> = rows
+    let mut cells: Vec<[String; 3]> = rows
         .iter()
         .map(|row| {
             let action = match &row.kind {
@@ -350,15 +705,24 @@ pub(crate) fn run_runners(json: bool) -> Result<(), AppError> {
             [row.head.clone(), action, suite]
         })
         .collect();
+    cells.extend(
+        wrappers
+            .iter()
+            .map(|w| [w.head.clone(), "looked through".into(), "-".into()]),
+    );
+    let sources = rows
+        .iter()
+        .map(|r| r.source)
+        .chain(wrappers.iter().map(|w| w.source));
     let width = |i: usize| cells.iter().map(|c| c[i].len()).max().unwrap_or(0);
     let (w0, w1, w2) = (width(0), width(1), width(2));
-    for (cell, row) in cells.iter().zip(&rows) {
+    for (cell, source) in cells.iter().zip(sources) {
         println!(
             "{:<w0$}  {:<w1$}  {:<w2$}  source={}",
             cell[0],
             cell[1],
             cell[2],
-            row.source.name()
+            source.name()
         );
     }
     Ok(())
@@ -435,6 +799,10 @@ mod tests {
         assert_eq!(unit("cargo clippy"), "crate");
         assert_eq!(unit("bunx tsc"), "error");
         assert_eq!(unit("bunx vite build"), "build");
+        assert_eq!(unit("ninja"), "step");
+        assert_eq!(unit("cmake --build"), "step");
+        assert_eq!(unit("xcodebuild"), "file");
+        assert_eq!(unit("make"), "file");
     }
 
     #[test]

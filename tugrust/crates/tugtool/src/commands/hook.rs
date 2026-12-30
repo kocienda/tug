@@ -28,7 +28,8 @@
 //! The one rewrite left is the runner's. A runner the model types — one
 //! tugtool knows, or one the project declares in `.tugtool/config.toml`
 //! (`tugtool report runners` lists them) — is wrapped where it stands, bare
-//! or inside a `tugtool file probe … --`, to run inside `tugtool test run`,
+//! or behind a command that runs another (`time`, `env X=1`, a
+//! `tugtool file probe … --`, a declared wrapper), to run inside `tugtool test run`,
 //! so the block gets the report panel without anybody remembering to wire
 //! it. A changed input has to arrive already decided, or auto mode refuses
 //! it, so a line that is runners and nothing else of consequence
@@ -45,7 +46,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::changes::AppError;
-use crate::runners::{self, RunnerAction, RunnerSpec, SuiteRule, kind_name};
+use crate::runners::{
+    self, RunnerAction, RunnerSpec, Runners, SuiteRule, assigned_value, is_assignment, kind_name,
+};
 
 use super::file::gate_decision;
 use tugchanges_core::shell_ops::{ParseOutcome, parse_shell_ops};
@@ -450,6 +453,11 @@ pub(crate) fn pre_tool_use_with(
             let first = trimmed.split_whitespace().next().unwrap_or("");
             if APPROVED_BASH.contains(&first) {
                 return Some(match bash_rewrite(payload, &hook_binary()) {
+                    // A runner's line that holds a `$(…)` is wrapped and left
+                    // to the user, whatever its first word.
+                    Some(Decision::Rewrite(input)) if holds_substitution(command) => {
+                        Decision::Rewrite(input)
+                    }
                     Some(Decision::Rewrite(input) | Decision::AllowRewrite(_, input)) => {
                         Decision::AllowRewrite("tugplug auto-approved", input)
                     }
@@ -487,14 +495,21 @@ pub(crate) fn pre_tool_use_with(
 /// newline) and its grouping parentheses, read outside quotes. A `&` that is
 /// part of a redirection (`2>&1`, `&>`) is not an operator.
 ///
+/// A `$(…)` whose parentheses balance is one opaque word when it stands in a
+/// command's arguments or in an assignment's value: whatever it runs, it is
+/// not the command the shell runs there, and its text is never touched.
+///
 /// `None` when the line holds syntax this reading cannot place a command in
-/// with certainty — a command substitution (`$(…)`, backticks), a
-/// here-document, an unclosed quote — and then nothing in it is wrapped.
-fn simple_commands(command: &str) -> Option<Vec<(usize, usize)>> {
+/// with certainty — a substitution that is itself the command, that runs a
+/// runner, or that [`substitution_end`] cannot find the end of; backticks; a
+/// here-document; an unclosed quote — and then nothing in it is wrapped.
+fn simple_commands(command: &str, runners: &Runners) -> Option<Vec<(usize, usize)>> {
     let bytes = command.as_bytes();
     let mut out = Vec::new();
     let mut start = 0;
     let (mut single, mut double) = (false, false);
+    // Whether the command being read holds a substitution.
+    let mut opaque = false;
     let mut i = 0;
     while i < bytes.len() {
         let b = bytes[i];
@@ -512,13 +527,27 @@ fn simple_commands(command: &str) -> Option<Vec<(usize, usize)>> {
             }
             b'"' => double = !double,
             b'`' => return None,
-            b'$' if bytes.get(i + 1) == Some(&b'(') => return None,
+            b'$' if bytes.get(i + 1) == Some(&b'(') => {
+                let end = substitution_end(command, i)?;
+                if at_command_position(&command[start..i])
+                    || runner_on_line(&command[i + 2..end - 1], runners).is_some()
+                {
+                    return None;
+                }
+                opaque = true;
+                i = end;
+                continue;
+            }
             _ if double => {}
             b'\'' => single = true,
             b'<' if bytes.get(i + 1) == Some(&b'<') => return None,
             b'&' if i > 0 && matches!(bytes[i - 1], b'>' | b'<') => {}
             b'&' if bytes.get(i + 1) == Some(&b'>') => {}
             b'|' | b'&' | b';' | b'(' | b')' | b'\n' => {
+                if opaque && hides_its_command(command, (start, i)) {
+                    return None;
+                }
+                opaque = false;
                 out.push((start, i));
                 start = i + 1;
             }
@@ -526,21 +555,129 @@ fn simple_commands(command: &str) -> Option<Vec<(usize, usize)>> {
         }
         i += 1;
     }
-    if single || double {
+    if single || double || (opaque && hides_its_command(command, (start, bytes.len()))) {
         return None;
     }
     out.push((start, bytes.len()));
     Some(out)
 }
 
+/// Where the `$(…)` opening at `at` ends, just past its closing parenthesis.
+/// A substitution starts its quoting afresh, whatever quotes it stands in, and
+/// one inside it is read the same way.
+///
+/// `None` when `at` opens no substitution, when its parentheses do not
+/// balance, and when it holds what makes counting them a guess: backticks, a
+/// here-document or a shift, a comment, or a `case`, whose patterns close
+/// parentheses nothing opened.
+fn substitution_end(command: &str, at: usize) -> Option<usize> {
+    let bytes = command.as_bytes();
+    if !bytes.get(at..)?.starts_with(b"$(") {
+        return None;
+    }
+    let (mut single, mut double) = (false, false);
+    let mut depth = 1;
+    let mut i = at + 2;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if single {
+            single = b != b'\'';
+            i += 1;
+            continue;
+        }
+        let opens_word =
+            bytes[i - 1].is_ascii_whitespace() || matches!(bytes[i - 1], b'(' | b';' | b'&' | b'|');
+        match b {
+            b'\\' => i += 1,
+            b'"' => double = !double,
+            b'`' => return None,
+            b'$' if bytes.get(i + 1) == Some(&b'(') => {
+                i = substitution_end(command, i)?;
+                continue;
+            }
+            _ if double => {}
+            b'\'' => single = true,
+            b'<' if bytes.get(i + 1) == Some(&b'<') => return None,
+            b'#' if opens_word => return None,
+            b'c' if opens_word
+                && bytes[i..].starts_with(b"case")
+                && bytes.get(i + 4).is_some_and(u8::is_ascii_whitespace) =>
+            {
+                return None;
+            }
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Whether a substitution standing right after `before`, the text of its
+/// simple command so far, would be the command or part of its name: only
+/// assignments come before it, and it is not in the value of one.
+fn at_command_position(before: &str) -> bool {
+    let mut words = words_of(before, (0, before.len()));
+    let joined = !before.is_empty() && !before.ends_with(char::is_whitespace);
+    let own = if joined { words.pop() } else { None };
+    words.iter().all(|(_, w)| is_assignment(w))
+        && own.is_none_or(|(_, w)| assigned_value(w).is_none())
+}
+
+/// Whether a simple command holding a substitution opens with an assignment
+/// [`is_assignment`] will not read, its value being quoted, and goes on past
+/// it: the command it runs is then somewhere this reading does not find.
+fn hides_its_command(command: &str, span: (usize, usize)) -> bool {
+    let words = words_of(command, span);
+    words
+        .iter()
+        .position(|(_, w)| !is_assignment(w))
+        .is_some_and(|head| head + 1 < words.len() && assigned_value(words[head].1).is_some())
+}
+
+/// Whether the line holds a `$(…)` the shell would run: one outside single
+/// quotes and not escaped. The hook does not read what a substitution runs, so
+/// it never answers for a runner's line that holds one.
+fn holds_substitution(command: &str) -> bool {
+    let bytes = command.as_bytes();
+    let (mut single, mut double) = (false, false);
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\'' if !double => single = !single,
+            _ if single => {}
+            b'\\' => i += 1,
+            b'"' => double = !double,
+            b'$' if bytes.get(i + 1) == Some(&b'(') => return true,
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
 /// A simple command's whitespace-separated words, each with its byte offset
 /// in the whole command line. Quotes are not read here: only the leading
-/// words matter, and an argument's spelling is never touched.
+/// words matter, and an argument's spelling is never touched. A `$(…)` is
+/// part of the word it stands in, whatever spaces it holds.
 fn words_of(command: &str, (start, end): (usize, usize)) -> Vec<(usize, &str)> {
     let span = &command[start..end];
     let mut out = Vec::new();
     let mut word = None;
+    let mut past = 0;
     for (i, c) in span.char_indices() {
+        if i < past {
+            continue;
+        }
+        if let Some(end) = substitution_end(span, i) {
+            past = end;
+        }
         if c.is_whitespace() {
             if let Some(s) = word.take() {
                 out.push((start + s, &span[s..i]));
@@ -555,52 +692,17 @@ fn words_of(command: &str, (start, end): (usize, usize)) -> Vec<(usize, &str)> {
     out
 }
 
-/// `NAME=value` with a plain value — an environment assignment the wrap can
-/// leave standing in front of it. A quoted value may hold spaces the word
-/// split cut through, so it is not read as one.
-fn is_assignment(word: &str) -> bool {
-    match word.split_once('=') {
-        Some((name, value)) => {
-            !name.is_empty()
-                && !name.starts_with(|c: char| c.is_ascii_digit())
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && !value.contains(['\'', '"'])
-        }
-        None => false,
-    }
+/// The runner a simple command runs, past any environment assignments and
+/// any command that runs another ([`Runners::find`]): the offset of its first
+/// word, and its row in the table.
+fn runner_in<'r>(words: &[(usize, &str)], runners: &'r Runners) -> Option<(usize, &'r RunnerSpec)> {
+    let found = runners.find(&bare(words))?;
+    Some((words[found.first].0, found.spec))
 }
 
-/// The runner a simple command is, past any environment assignments: the
-/// offset of its first word, and its row in the table — the first whose head
-/// it starts with, which is the longest, since the table is sorted so.
-fn runner_in<'r>(
-    words: &[(usize, &str)],
-    runners: &'r [RunnerSpec],
-) -> Option<(usize, &'r RunnerSpec)> {
-    let head = words.iter().position(|(_, w)| !is_assignment(w))?;
-    // A probe runs the command after its `--`, so that command is the one
-    // the ladder reads, in place, past its own assignments.
-    let start = probe_inner(&words[head..]).map_or(head, |i| head + i);
-    let first = start + words[start..].iter().position(|(_, w)| !is_assignment(w))?;
-    let rest: Vec<&str> = words[first..].iter().map(|(_, w)| *w).collect();
-    runners
-        .iter()
-        .find(|spec| spec.matches(&rest))
-        .map(|spec| (words[first].0, spec))
-}
-
-/// For `tugtool file probe … -- <command>` — `tugtool` by any path — the
-/// index of the inner command's first word, past the `--`; `None` for any
-/// other command, or a probe with nothing after its `--`.
-fn probe_inner(words: &[(usize, &str)]) -> Option<usize> {
-    let [(_, tool), (_, "file"), (_, "probe"), ..] = words else {
-        return None;
-    };
-    if tool.rsplit('/').next() != Some("tugtool") {
-        return None;
-    }
-    let dashes = words.iter().position(|(_, w)| *w == "--")?;
-    (dashes + 1 < words.len()).then_some(dashes + 1)
+/// The words without their offsets.
+fn bare<'a>(words: &[(usize, &'a str)]) -> Vec<&'a str> {
+    words.iter().map(|(_, w)| *w).collect()
 }
 
 /// The command line with every recognised runner wrapped where it stands and
@@ -641,7 +743,7 @@ pub(crate) fn rewrite_command(
     cwd: Option<&str>,
     tool_use_id: Option<&str>,
     tugtool: &str,
-    runners: &[RunnerSpec],
+    runners: &Runners,
 ) -> Option<String> {
     let mut inserts: Vec<(usize, String)> = Vec::new();
     let id = tool_use_id.filter(|id| is_plain_word(id));
@@ -691,12 +793,13 @@ pub(crate) fn rewrite_command(
 fn planned_wraps<'r>(
     command: &str,
     cwd: Option<&str>,
-    runners: &'r [RunnerSpec],
+    runners: &'r Runners,
 ) -> Option<Vec<(usize, &'r RunnerSpec, String)>> {
     let mut out = Vec::new();
     let mut dir: Option<&str> = None;
-    for span in simple_commands(command)? {
-        let words = words_of(command, span);
+    let spans = simple_commands(command, runners)?;
+    for (i, span) in spans.iter().enumerate() {
+        let words = words_of(command, *span);
         if let [(_, "cd"), (_, d)] = words.as_slice() {
             dir = Some(d);
             continue;
@@ -704,7 +807,9 @@ fn planned_wraps<'r>(
         let Some((at, spec)) = runner_in(&words, runners) else {
             continue;
         };
-        if matches!(spec.action, RunnerAction::ExportId) {
+        if matches!(spec.action, RunnerAction::ExportId)
+            || (spec.general && filter_after(command, &spans, i).is_some())
+        {
             continue;
         }
         let suite = match &spec.suite {
@@ -716,14 +821,22 @@ fn planned_wraps<'r>(
     Some(out)
 }
 
-/// The first known or declared runner the line runs, however the line reads:
+/// The runner a simple command runs, when it is one that may be refused: a
+/// general command ([`RunnerSpec::general`]) never is.
+fn refusable_in<'r>(words: &[(usize, &str)], runners: &'r Runners) -> Option<&'r RunnerSpec> {
+    runner_in(words, runners)
+        .map(|(_, spec)| spec)
+        .filter(|spec| !spec.general)
+}
+
+/// The first runner on the line that may be refused, however the line reads:
 /// at a command position of a readable line, or where [`dark_runner`] finds
-/// one in a line that does not read. `None` when the line runs no runner.
-fn runner_on_line<'r>(command: &str, runners: &'r [RunnerSpec]) -> Option<&'r RunnerSpec> {
-    match simple_commands(command) {
+/// one in a line that does not read. `None` when the line runs none.
+fn runner_on_line<'r>(command: &str, runners: &'r Runners) -> Option<&'r RunnerSpec> {
+    match simple_commands(command, runners) {
         Some(spans) => spans
             .into_iter()
-            .find_map(|span| runner_in(&words_of(command, span), runners).map(|(_, spec)| spec)),
+            .find_map(|span| refusable_in(&words_of(command, span), runners)),
         None => dark_runner(command, runners).map(|(_, spec)| spec),
     }
 }
@@ -752,34 +865,37 @@ fn background_refusal(spec: &RunnerSpec, supplied_ms: Option<u64>) -> String {
     )
 }
 
+/// The filter the line's `i`th command is piped straight into, when it is one
+/// that guesses at which lines matter. A `tail` or a `tee` is not.
+fn filter_after<'a>(command: &'a str, spans: &[(usize, usize)], i: usize) -> Option<&'a str> {
+    const FILTERS: [&str; 4] = ["grep", "egrep", "fgrep", "head"];
+    let (_, end) = *spans.get(i)?;
+    let next = *spans.get(i + 1)?;
+    let bytes = command.as_bytes();
+    // The operator between the two is the byte the first span ended on: a
+    // lone `|` is a pipe, `||` is not.
+    if bytes.get(end) != Some(&b'|') || bytes.get(end + 1) == Some(&b'|') {
+        return None;
+    }
+    words_of(command, next)
+        .into_iter()
+        .map(|(_, w)| w)
+        .find(|w| !is_assignment(w))
+        .filter(|w| FILTERS.contains(w))
+}
+
 /// What a runner piped into `grep` or `head` is refused with: a filter before
 /// the run's exit guesses at its output, hides any red the guess did not
 /// cover, and gives the call the filter's exit status in place of the run's.
 /// `None` for a line that pipes no runner into one — a `| tail -N` keeps the
 /// verdict line a wrapped run ends with and is left as typed.
-pub(crate) fn filtered_runner_refusal(command: &str, runners: &[RunnerSpec]) -> Option<String> {
-    const FILTERS: [&str; 4] = ["grep", "egrep", "fgrep", "head"];
-    let spans = simple_commands(command)?;
-    let bytes = command.as_bytes();
-    for pair in spans.windows(2) {
-        let [(_, end), next] = pair else { continue };
-        // The operator between the two is the byte the first span ended on:
-        // a lone `|` is a pipe, `||` is not.
-        if bytes.get(*end) != Some(&b'|') || bytes.get(end + 1) == Some(&b'|') {
-            continue;
-        }
-        let words = words_of(command, pair[0]);
-        let Some((_, spec)) = runner_in(&words, runners) else {
+pub(crate) fn filtered_runner_refusal(command: &str, runners: &Runners) -> Option<String> {
+    let spans = simple_commands(command, runners)?;
+    for (i, span) in spans.iter().enumerate() {
+        let Some(filter) = filter_after(command, &spans, i) else {
             continue;
         };
-        // A runner piped into anything else — a `tail`, a `tee` — is fine,
-        // and the rest of the line is still read.
-        let Some(filter) = words_of(command, *next)
-            .into_iter()
-            .map(|(_, w)| w)
-            .find(|w| !is_assignment(w))
-            .filter(|w| FILTERS.contains(w))
-        else {
+        let Some(spec) = refusable_in(&words_of(command, *span), runners) else {
             continue;
         };
         let head = spec.head_text();
@@ -853,7 +969,7 @@ fn recorded_median_secs(cwd: Option<&str>, suites: &[String]) -> Option<f64> {
 /// it: the refusal the hook denies the call with, naming the runner, the
 /// construct that hides it, and the split that fixes it. `None` for a line
 /// that reads, and for one that does not read but runs no runner — a heredoc
-/// that only edits, a `$(ls)` — which is left as typed.
+/// that only edits — which is left as typed.
 ///
 /// The runner is found where a shell would run it: at a command position —
 /// the line's start, after an operator, inside a `$(…)` or backticks — past
@@ -861,8 +977,8 @@ fn recorded_median_secs(cwd: Option<&str>, suites: &[String]) -> Option<f64> {
 /// which is data. So an edit program whose body mentions `cargo test` is not
 /// refused, and `tugtool file edit <<'EOF' … EOF` followed by `cargo test`
 /// on the next line is.
-pub(crate) fn dark_runner_refusal(command: &str, runners: &[RunnerSpec]) -> Option<String> {
-    if simple_commands(command).is_some() {
+pub(crate) fn dark_runner_refusal(command: &str, runners: &Runners) -> Option<String> {
+    if simple_commands(command, runners).is_some() {
         return None;
     }
     let (construct, spec) = dark_runner(command, runners)?;
@@ -882,18 +998,18 @@ pub(crate) fn dark_runner_refusal(command: &str, runners: &[RunnerSpec]) -> Opti
 /// What a shell would run in a line [`simple_commands`] cannot read, read
 /// loosely: the first runner at a command position outside any here-document
 /// body, with the name of the construct that made the line unreadable.
-fn dark_runner<'r>(
-    command: &str,
-    runners: &'r [RunnerSpec],
-) -> Option<(&'static str, &'r RunnerSpec)> {
+fn dark_runner<'r>(command: &str, runners: &'r Runners) -> Option<(&'static str, &'r RunnerSpec)> {
     enum Token<'a> {
         Word(usize, &'a str),
         Break,
         Heredoc,
     }
+    const SUBSTITUTION: &str = "a command substitution (`$(…)`)";
+    // The first construct met, but a substitution only when it is all there
+    // is: most of them read, so beside anything else it is not the reason.
     let mut construct: Option<&'static str> = None;
     let mut note = |what: &'static str| {
-        if construct.is_none() {
+        if construct.is_none_or(|was| was == SUBSTITUTION) {
             construct = Some(what);
         }
     };
@@ -931,7 +1047,7 @@ fn dark_runner<'r>(
                     }
                 }
                 Some(b'$') if bytes.get(i + 1) == Some(&b'(') => {
-                    note("a command substitution (`$(…)`)");
+                    note(SUBSTITUTION);
                     (Some(Token::Break), 2)
                 }
                 Some(b'`') => {
@@ -980,8 +1096,7 @@ fn dark_runner<'r>(
     }
     let spec = groups
         .iter()
-        .find_map(|words| runner_in(words, runners))
-        .map(|(_, spec)| spec)?;
+        .find_map(|words| refusable_in(words, runners))?;
     Some((construct.unwrap_or("an unclosed quote"), spec))
 }
 
@@ -1020,10 +1135,15 @@ fn shell_word(word: &str) -> String {
 /// nothing on it redirects anywhere but `2>&1`. Such a line does nothing the
 /// runner itself does not, and the runner is what the user's table names.
 /// Anything else on the line — a second build tool, an `rm`, a redirect to
-/// a file — leaves the decision with Claude Code.
-pub(crate) fn runner_line_allowed(command: &str, runners: &[RunnerSpec]) -> bool {
+/// a file, a `$(…)` whose command the hook has not read, a declared wrapper,
+/// which is a command of the project's own that may do anything — leaves the
+/// decision with Claude Code.
+pub(crate) fn runner_line_allowed(command: &str, runners: &Runners) -> bool {
     const BESIDE: [&str; 2] = ["tail", "echo"];
-    let Some(spans) = simple_commands(command) else {
+    if holds_substitution(command) {
+        return false;
+    }
+    let Some(spans) = simple_commands(command, runners) else {
         return false;
     };
     let mut any = false;
@@ -1038,7 +1158,10 @@ pub(crate) fn runner_line_allowed(command: &str, runners: &[RunnerSpec]) -> bool
         if let [(_, "cd"), _] = words.as_slice() {
             continue;
         }
-        if runner_in(&words, runners).is_some() {
+        if let Some(found) = runners.find(&bare(&words)) {
+            if !found.vouched || found.spec.runs_any_target {
+                return false;
+            }
             any = true;
             continue;
         }
@@ -1136,10 +1259,11 @@ pub(crate) fn bash_rewrite_with(
         .map(|wraps| wraps.into_iter().map(|(_, _, suite)| suite).collect())
         .unwrap_or_default();
     let supplied = median(cwd, &suites).map(supplied_timeout_ms);
-    if input.get("run_in_background").and_then(Value::as_bool) == Some(true)
-        && let Some(spec) = runner_on_line(command, &runners)
-    {
-        return Some(Decision::Deny(background_refusal(spec, supplied)));
+    if input.get("run_in_background").and_then(Value::as_bool) == Some(true) {
+        // What is left once a build is refused is a general command, and it
+        // is left as typed: a server `make` starts is no run to follow.
+        return runner_on_line(command, &runners)
+            .map(|spec| Decision::Deny(background_refusal(spec, supplied)));
     }
     if let Some(reason) = filtered_runner_refusal(command, &runners) {
         return Some(Decision::Deny(reason));
@@ -1955,16 +2079,133 @@ mod tests {
             // it (`-json`, `-v`) is `test run`'s to add.
             assert!(wrapped.ends_with(&format!(" -- {command}")), "{wrapped}");
         }
-        // `node` alone, and `swift build`, are not test runs: they carry the
-        // id and nothing else.
+        // `node` alone, and a `swift build` that only answers a question, are
+        // not runs: they carry the id and nothing else.
         assert_eq!(
             wrap("node a.mjs").as_deref(),
             Some("# tug-call: toolu_01A\nnode a.mjs")
         );
         assert_eq!(
-            wrap("swift build").as_deref(),
-            Some("# tug-call: toolu_01A\nswift build")
+            wrap("swift build -c release --show-bin-path").as_deref(),
+            Some("# tug-call: toolu_01A\nswift build -c release --show-bin-path")
         );
+    }
+
+    #[test]
+    fn a_swift_build_is_wrapped_under_a_suite_of_its_own() {
+        let command =
+            "swift build $(Scripts/build-config.sh optimized args) --product liven 2>&1 | tail -3";
+        let wrapped = wrap(command).unwrap();
+        assert!(
+            wrapped.contains(" --suite swift-build --kind swift-build ")
+                && wrapped.ends_with(command),
+            "{wrapped}"
+        );
+        let runners = runners::built_in();
+        assert!(filtered_runner_refusal("swift build 2>&1 | grep error", &runners).is_some());
+        // The path it builds to is asked for inside a substitution, and that
+        // is no build to refuse.
+        let ask = "cp \"$(swift build --show-bin-path)/s\" . && swift build";
+        assert_eq!(dark_runner_refusal(ask, &runners), None);
+        assert!(wrap(ask).unwrap().ends_with(" -- swift build"));
+    }
+
+    #[test]
+    fn ninja_and_a_cmake_build_are_wrapped_and_other_cmake_is_not() {
+        let runners = runners::built_in();
+        for (command, kind) in [
+            ("ninja", "ninja"),
+            ("ninja -C out app", "ninja"),
+            ("cmake --build out", "cmake"),
+            ("cmake --build out -j8 -t app -- -k 0", "cmake"),
+        ] {
+            let wrapped = wrap(command).unwrap();
+            assert!(
+                wrapped.contains(&format!(" --suite {kind} --kind {kind} "))
+                    && wrapped.ends_with(&format!(" -- {command}")),
+                "{wrapped}"
+            );
+            let filtered = format!("{command} | grep error");
+            assert!(filtered_runner_refusal(&filtered, &runners).is_some());
+        }
+        for command in [
+            "cmake -S . -B out",
+            "cmake --install out",
+            "cmake --build out -- -n",
+            "ninja -C out -t clean",
+            "ninja -n",
+            "ninja --version",
+        ] {
+            assert_eq!(
+                wrap(command),
+                Some(format!("# tug-call: toolu_01A\n{command}"))
+            );
+        }
+    }
+
+    #[test]
+    fn xcodebuild_is_wrapped_when_it_builds() {
+        let build = "xcodebuild -scheme App -destination 'platform=macOS' build";
+        let wrapped = wrap(build).unwrap();
+        assert!(
+            wrapped.contains(" --suite xcodebuild --kind xcodebuild ")
+                && wrapped.ends_with(&format!(" -- {build}")),
+            "{wrapped}"
+        );
+        let runners = runners::built_in();
+        assert!(filtered_runner_refusal("xcodebuild | grep error:", &runners).is_some());
+        for ask in [
+            "xcodebuild -list",
+            "xcodebuild -scheme A -showBuildSettings",
+        ] {
+            assert_eq!(wrap(ask), Some(format!("# tug-call: toolu_01A\n{ask}")));
+        }
+    }
+
+    /// `make` runs anything, so it reports where it can and is left as typed
+    /// where another runner is refused.
+    #[test]
+    fn make_is_wrapped_where_it_can_report_and_never_refused() {
+        let no_record = |_: Option<&str>, _: &[String]| None;
+        let answer = |payload: &Value| bash_rewrite_with(payload, TUGTOOL, &no_record);
+        for command in ["make", "make -j8 app", "make 2>&1 | tail -3"] {
+            let Some(Decision::Rewrite(input)) = answer(&bash(command)) else {
+                panic!("{command} is wrapped, and not approved");
+            };
+            let wrapped = input["command"].as_str().unwrap();
+            assert!(wrapped.contains(" --suite make --kind make "), "{wrapped}");
+            assert!(wrapped.ends_with(command), "{wrapped}");
+        }
+        for command in [
+            "make -n",
+            "make 2>&1 | grep error",
+            "make | head -5",
+            "make config <<EOF\ny\nEOF",
+            "make `cat targets`",
+        ] {
+            assert_eq!(answer(&bash(command)), None, "{command}");
+        }
+        assert_eq!(answer(&bash_background("make serve")), None);
+        // It hides no runner beside it.
+        assert!(matches!(
+            answer(&bash_background("make && cargo build")),
+            Some(Decision::Deny(why)) if why.contains("`cargo build`")
+        ));
+        assert!(matches!(
+            answer(&bash("make <<EOF\nEOF\ncargo test")),
+            Some(Decision::Deny(why)) if why.contains("`cargo test`")
+        ));
+    }
+
+    #[test]
+    fn a_declared_make_target_wins_over_make() {
+        let dir = project_declaring(
+            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"tap\"\nunit = \"check\"\n",
+        );
+        let check = rewritten_in(&dir, "make check").unwrap();
+        assert!(check.contains(" --kind tap "), "{check}");
+        let app = rewritten_in(&dir, "make app").unwrap();
+        assert!(app.contains(" --kind make "), "{app}");
     }
 
     #[test]
@@ -2198,9 +2439,9 @@ mod tests {
         // the row is not honoured in silence — `tugtool report runners`
         // shows the refusal.
         let dir = project_declaring(
-            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"tap\"\nitem = '^(?P<status>ok) (?P<name>\\S+)'\nunit = \"check\"\n",
+            "[[tugtool.report.runner]]\nmatch = \"just check\"\nkind = \"tap\"\nitem = '^(?P<status>ok) (?P<name>\\S+)'\nunit = \"check\"\n",
         );
-        assert_eq!(rewritten_in(&dir, "make check"), None);
+        assert_eq!(rewritten_in(&dir, "just check"), None);
     }
 
     /// A row that reports for itself is run as typed: the hook changes
@@ -2256,11 +2497,11 @@ mod tests {
     #[test]
     fn a_config_that_does_not_load_leaves_the_built_ins_alone() {
         for config in [
-            "[[tugtool.report.runner]]\nmatch = \"make check\"\nkind = \"pyunit\"\n",
+            "[[tugtool.report.runner]]\nmatch = \"just check\"\nkind = \"pyunit\"\n",
             "this is not toml = = =",
         ] {
             let dir = project_declaring(config);
-            assert_eq!(rewritten_in(&dir, "make check"), None, "{config}");
+            assert_eq!(rewritten_in(&dir, "just check"), None, "{config}");
             assert!(
                 rewritten_in(&dir, "cargo test")
                     .unwrap()
@@ -2315,7 +2556,7 @@ mod tests {
             "cargo fmt --check 2>&1 | tail -3",
             "cd tugdeck && bunx eslint .",
             "node a.mjs",
-            "swift build",
+            "swift build --show-bin-path",
             "x=$(git rev-parse HEAD)",
         ] {
             let payload = json!({
@@ -2379,8 +2620,17 @@ mod tests {
             // A redirect writes somewhere the runner does not.
             "cargo nextest run > out.txt",
             "cargo test 2> ~/.zshrc",
-            // Unreadable.
+            // What the substitution runs has not been read.
             "cargo test $(cat args)",
+            "cargo test \"$(cat args)\"",
+            // A target may run any command, `install` among them.
+            "ninja -C out install",
+            "cmake --build out --target install",
+            "xcodebuild -scheme Deploy",
+            "make",
+            "make install",
+            // Unreadable.
+            "cargo test `cat args`",
         ] {
             assert!(!runner_line_allowed(command, &runners), "{command}");
         }
@@ -2426,7 +2676,135 @@ mod tests {
         assert_eq!(wrap("# tug-call: toolu_01A\ncargo fmt"), None);
         // Unreadable: the ladder cannot place a command, so nothing is touched.
         assert_eq!(wrap("cat <<EOF | sh\ncargo fmt\nEOF"), None);
-        assert_eq!(wrap("x=$(cargo fmt)"), None);
+        assert_eq!(wrap("$(cargo fmt)"), None);
+        // A substitution in an assignment's value reads.
+        assert_eq!(
+            wrap("x=$(cargo fmt)").as_deref(),
+            Some("# tug-call: toolu_01A\nx=$(cargo fmt)")
+        );
+    }
+
+    /// Where `head` stands on a line, the wrap goes in front of it and every
+    /// other byte is as typed.
+    fn wrapped_at(command: &str, head: &str) {
+        let wrapped = wrap(command).unwrap_or_else(|| panic!("{command:?} must read"));
+        let at = command.find(head).unwrap();
+        let rest = wrapped
+            .strip_prefix(MARK)
+            .and_then(|w| w.strip_prefix(&command[..at]))
+            .unwrap_or_else(|| panic!("{wrapped:?}"));
+        assert!(rest.starts_with(TUGTOOL), "{wrapped:?}");
+        assert!(
+            rest.ends_with(&format!(" -- {}", &command[at..])),
+            "{wrapped:?}"
+        );
+        assert_eq!(wrapped.matches(" test run ").count(), 1, "{wrapped:?}");
+        assert_eq!(dark_runner_refusal(command, &runners::built_in()), None);
+    }
+
+    #[test]
+    fn a_runner_with_a_substitution_in_its_arguments_is_wrapped_around_it() {
+        for (command, head) in [
+            (
+                "cargo build $(Scripts/build-config.sh optimized args) --bin liven 2>&1 | tail -3",
+                "cargo build",
+            ),
+            // Nested, quoted, and quoted inside a quote.
+            ("cargo test $(cat $(ls args | head -1)) -q", "cargo test"),
+            (
+                "cargo test -p \"$(cat \"my args\")\" && echo ok",
+                "cargo test",
+            ),
+            ("cargo test $(printf '%s)' x; echo \")\")", "cargo test"),
+            ("cargo test $( (cd a; ls) | tail -1 )", "cargo test"),
+            ("cargo test -j $((2 + 2))", "cargo test"),
+            ("cargo test $(echo é | tr é e) é", "cargo test"),
+            // In another command's arguments, and in an assignment's value.
+            ("echo \"$(date)\" && cargo test", "cargo test"),
+            ("D=$(mktemp -d); cargo test", "cargo test"),
+            ("D=\"$(mktemp -d)\" && cargo test", "cargo test"),
+            ("D=$(mktemp -d) E=1 cargo test", "cargo test"),
+            // Text in single quotes is no substitution.
+            ("cargo test '$(' x", "cargo test"),
+        ] {
+            wrapped_at(command, head);
+        }
+        // A directory the shell works out names no suite it cannot be read in.
+        assert!(
+            wrap("cd \"$(git rev-parse --show-toplevel)/web\" && bun test")
+                .unwrap()
+                .contains("--suite web ")
+        );
+        assert!(
+            wrap("cd $(git rev-parse --show-toplevel) && bun test")
+                .unwrap()
+                .contains("--suite bun ")
+        );
+    }
+
+    #[test]
+    fn a_substitution_that_cannot_be_read_past_still_refuses_its_runner() {
+        let refusal = |command: &str| dark_runner_refusal(command, &runners::built_in());
+        for (command, construct) in [
+            // A runner inside one, at any depth.
+            ("cargo build $(cargo test)", "a command substitution"),
+            ("echo $(echo $(cargo test))", "a command substitution"),
+            ("echo \"$(cd a && cargo test)\"", "a command substitution"),
+            // One that is the command itself.
+            ("$(cat cmd) && cargo test", "a command substitution"),
+            ("A=1 \"$(cat cmd)\"; cargo test", "a command substitution"),
+            // Parentheses that do not balance, or cannot be counted.
+            ("cargo test $(cat args", "a command substitution"),
+            (
+                "cargo test $(case x in a) ls;; esac)",
+                "a command substitution",
+            ),
+            ("cargo test $(ls # :)\n)", "a command substitution"),
+            // What else is on the line is what gets named.
+            ("cargo test $(echo `ls`)", "a backtick substitution"),
+            ("cargo test $(ls) <<EOF\nhi\nEOF", "a here-document"),
+        ] {
+            assert_eq!(wrap(command), None, "{command:?}");
+            let reason = refusal(command).unwrap_or_else(|| panic!("{command:?} must be refused"));
+            assert!(reason.contains(construct), "{command:?}: {reason}");
+        }
+        // A quoted assignment that hides the command after it is not read.
+        assert_eq!(wrap("D=\"$(date) x\" cargo test"), None);
+    }
+
+    #[test]
+    fn the_other_refusals_see_a_runner_past_a_substitution() {
+        let line = "cargo build $(cat args) 2>&1";
+        assert!(
+            filtered_runner_refusal(&format!("{line} | grep error"), &runners::built_in())
+                .is_some_and(|reason| reason.contains("tail -3"))
+        );
+        assert!(matches!(
+            bash_rewrite_with(&bash_background(line), TUGTOOL, &|_, _| None),
+            Some(Decision::Deny(reason)) if reason.contains("never runs in the background")
+        ));
+    }
+
+    #[test]
+    fn a_runner_line_holding_a_substitution_is_wrapped_but_never_approved() {
+        for command in [
+            "cargo test $(cat args)",
+            "cargo test \"$(cat args)\" 2>&1 | tail -3",
+            "D=$(mktemp -d); cargo test",
+            "echo $(date); cargo test",
+            // An approved first word does not carry a runner's line past it.
+            "tugtool file probe --patch p.diff -- cargo test $(cat args)",
+        ] {
+            let Some(Decision::Rewrite(input)) = pre_tool_use(&bash(command)) else {
+                panic!("{command} was not wrapped undecided");
+            };
+            let wrapped = input["command"].as_str().unwrap();
+            assert!(!approves(wrapped, Some("/proj")), "{wrapped}");
+        }
+        assert!(runner_line_allowed(
+            "cargo test '$(x)'",
+            &runners::built_in()
+        ));
     }
 
     #[test]
@@ -2738,6 +3116,116 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn a_runner_is_wrapped_behind_a_command_that_runs_it() {
+        for (command, head) in [
+            ("time cargo build", "cargo build"),
+            ("time -p cargo build 2>&1 | tail -3", "cargo build"),
+            ("/usr/bin/time -lp cargo test", "cargo test"),
+            ("/usr/bin/time -o /tmp/t cargo test", "cargo test"),
+            ("env X=1 Y=2 cargo build", "cargo build"),
+            ("env -i -u HOME PATH=/bin cargo test", "cargo test"),
+            ("env -uHOME -- cargo test", "cargo test"),
+            ("nice -n 5 cargo build", "cargo build"),
+            ("nice -10 cargo build", "cargo build"),
+            ("caffeinate -dis -t 600 cargo test", "cargo test"),
+            ("A=1 time env B=$(date +%s) nice cargo test", "cargo test"),
+            (
+                "cd web && time tugtool file probe --patch 'a b.diff' -- env X=1 bun test",
+                "bun test",
+            ),
+        ] {
+            wrapped_at(command, head);
+        }
+        // Not a run, not placed with certainty, or a run the wrap would change.
+        for command in [
+            "time ls",
+            "env",
+            "env X=1",
+            "time",
+            "env -P /opt/bin cargo test",
+            "env -C sub cargo test",
+            "env -S 'cargo test'",
+            "env -u 'A B' cargo test",
+            "time --verbose cargo test",
+            "./time cargo test",
+            "echo time cargo test",
+            "tugtool file probe --patch p.diff --",
+            "tugtool file probe --patch 'x -- cargo test' -- ls",
+        ] {
+            assert_eq!(wrap(command), Some(format!("{MARK}{command}")), "{command}");
+        }
+    }
+
+    #[test]
+    fn a_declared_wrapper_is_looked_through_and_never_approved() {
+        let dir = project_declaring("[[tugtool.report.wrapper]]\nmatch = \"burse_run\"\n");
+        let cwd = dir.path().to_string_lossy().into_owned();
+        let runners = runners::for_cwd(Some(&cwd));
+        let command = "burse_run --wait -- cargo build";
+        let wrapped = rewritten_in(&dir, command).unwrap();
+        assert!(
+            wrapped.starts_with("burse_run --wait -- ")
+                && wrapped.contains(" test run --suite cargo ")
+                && wrapped.ends_with(" -- cargo build"),
+            "{wrapped}"
+        );
+        for command in [
+            command,
+            "time burse_run -- cargo build",
+            "burse_run -- env X=1 cargo build",
+        ] {
+            let Some(Decision::Rewrite(input)) = pre_tool_use(&bash_in(command, &cwd)) else {
+                panic!("{command} was not wrapped undecided");
+            };
+            let wrapped = input["command"].as_str().unwrap();
+            assert!(!approves(wrapped, Some(&cwd)), "{wrapped}");
+        }
+        // With no `--`, or no command after it, there is nothing to look at.
+        assert_eq!(rewritten_in(&dir, "burse_run cargo build"), None);
+        assert_eq!(rewritten_in(&dir, "burse_run --wait --"), None);
+        // The refusals see the same runner.
+        assert!(filtered_runner_refusal(&format!("{command} | grep x"), &runners).is_some());
+        assert!(dark_runner_refusal(&format!("{command} <<EOF\nx\nEOF"), &runners).is_some());
+        assert_eq!(
+            runner_on_line(command, &runners).map(RunnerSpec::head_text),
+            Some("cargo build".into())
+        );
+        // Undeclared, it is any command.
+        assert_eq!(runner_on_line(command, &runners::built_in()), None);
+    }
+
+    #[test]
+    fn a_built_in_wrapper_meets_every_refusal_and_keeps_the_approval() {
+        let runners = runners::built_in();
+        for prefix in [
+            "time",
+            "/usr/bin/time -l",
+            "env X=1",
+            "nice",
+            "caffeinate -i",
+        ] {
+            let command = format!("{prefix} cargo build");
+            assert!(runner_line_allowed(&command, &runners), "{command}");
+            assert!(
+                filtered_runner_refusal(&format!("{command} 2>&1 | head"), &runners).is_some(),
+                "{command}"
+            );
+            assert!(
+                dark_runner_refusal(&format!("cat <<EOF\nx\nEOF\n{command}"), &runners).is_some(),
+                "{command}"
+            );
+            assert!(matches!(
+                bash_rewrite_with(&bash_background(&command), TUGTOOL, &|_, _| None),
+                Some(Decision::Deny(_))
+            ));
+        }
+        // `time -o` writes a file the runner does not, as a redirect would.
+        for command in ["time -o x cargo build", "/usr/bin/time -alox cargo build"] {
+            assert!(!runner_line_allowed(command, &runners), "{command}");
+        }
     }
 
     #[test]

@@ -158,11 +158,13 @@ function trackOf(m: ReportPanelModel, nowMs: number): TugProgressTrack {
       : { kind: "open" };
   }
   if (m.unit === "byte" || !reportsResults(m)) {
-    return { kind: "amount", fill: Math.min(1, m.done / m.total) };
+    return { kind: "amount", fill: Math.min(1, Math.max(m.done / m.total, m.run.furthest ?? 0)) };
   }
   if (m.listed) return { kind: "items", items: m.units.map((u) => itemStatus(u.status)) };
   const failed = Math.min(m.counts.red, m.total);
-  return { kind: "items", total: m.total, passed: Math.min(m.counts.pass, m.total - failed), failed };
+  // A total that grew takes nothing back: the track stays at its furthest.
+  const held = Math.floor((m.run.furthest ?? 0) * m.total) - failed;
+  return { kind: "items", total: m.total, passed: Math.min(Math.max(m.counts.pass, held), m.total - failed), failed };
 }
 
 /**

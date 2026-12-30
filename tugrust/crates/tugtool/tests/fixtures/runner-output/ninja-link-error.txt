@@ -1,0 +1,19 @@
+ninja: Entering directory `/tmp/br-cap/link-n'
+[1/6] Building C object CMakeFiles/l.dir/f1.c.o
+[2/6] Building C object CMakeFiles/l.dir/f2.c.o
+/tmp/br-cmake/link/f2.c:1:18: warning: unused variable 'unused' [-Wunused-variable]
+    1 | int f2(void){int unused; return 2;}
+      |                  ^~~~~~
+1 warning generated.
+[3/6] Building C object CMakeFiles/app.dir/main.c.o
+[4/6] Building CXX object CMakeFiles/l.dir/f3.cpp.o
+[5/6] Linking CXX static library libl.a
+[6/6] Linking CXX executable app
+FAILED: [code=1] app 
+: && /usr/bin/c++ -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/app.dir/main.c.o -o app  libl.a && :
+Undefined symbols for architecture arm64:
+  "_f9", referenced from:
+      _main in main.c.o
+ld: symbol(s) not found for architecture arm64
+clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+ninja: build stopped: subcommand failed.

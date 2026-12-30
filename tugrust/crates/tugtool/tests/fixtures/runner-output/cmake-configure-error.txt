@@ -1,0 +1,16 @@
+[0/1] Re-running CMake...
+-- Configuring done (0.0s)
+CMake Error at CMakeLists.txt:4 (add_executable):
+  Cannot find source file:
+
+    missing.c
+
+
+CMake Error at CMakeLists.txt:4 (add_executable):
+  No SOURCES given to target: x
+
+
+CMake Generate step failed.  Build files cannot be regenerated correctly.
+FAILED: [code=1] build.ninja /tmp/br-cmake2.iUAN/regen/b-Ninja/cmake_install.cmake 
+/opt/homebrew/bin/cmake --regenerate-during-build -S/tmp/br-cmake2.iUAN/regen -B/tmp/br-cmake2.iUAN/regen/b-Ninja
+ninja: error: rebuilding 'build.ninja': subcommand failed

@@ -58,10 +58,46 @@ pub struct Tally {
     pub skipped: u64,
 }
 
+/// Where a build stands, by its own count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counted {
+    pub done: u64,
+    pub total: u64,
+}
+
+/// An error a build printed: where it is, and what it says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuildError {
+    /// `path:line:column`, as the compiler wrote it.
+    pub at: String,
+    pub message: String,
+}
+
+/// A tool's own word that its build failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GaveUp {
+    /// The place of the pattern that read it in [`BuildRule::gave_up`]. The
+    /// lowest says the most, wherever in the output it comes.
+    pub rank: usize,
+    pub message: String,
+}
+
 /// What one line told a reader.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LineRead {
     pub item: Option<Item>,
+    /// The runner's own count, which stands in place of counting items. Its
+    /// total may differ from the last line's: a build finds more to do.
+    pub counted: Option<Counted>,
+    /// What the line says is being compiled, for a build that gives no count
+    /// of its own. Each is one more done the first time it is named, and the
+    /// total stays unknown.
+    pub compiling: Vec<String>,
+    /// A compiler's error. It is a red, and no step of the count.
+    pub error: Option<BuildError>,
+    /// The tool saying itself that it failed, for a build no compiler error
+    /// explains.
+    pub gave_up: Option<GaveUp>,
     /// How many items the run will hold, when the line says so.
     pub total: Option<u64>,
     /// The run's own closing count, which replaces what was counted.
@@ -126,6 +162,219 @@ pub struct LineRule {
     pub summary: Option<Regex>,
     pub notes: Vec<Regex>,
     pub stream: Stream,
+    /// How to read a build; absent for a run of tests.
+    pub build: Option<BuildRule>,
+}
+
+/// Where a build is, by a line of a tool that gives no count.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Uncounted {
+    /// What it compiles, each by a name that stands for it alone. Empty for a
+    /// line that is worth showing and compiles nothing.
+    pub compiling: Vec<String>,
+    pub note: String,
+}
+
+/// What a build's lines are read by, beside its compiler's errors, which
+/// every build kind reads alike ([`compiler_error`]).
+#[derive(Clone, Debug)]
+pub struct BuildRule {
+    /// `[n/m] <what>`: groups `done` and `total`, and `note` for the rest.
+    pub counted: Option<Regex>,
+    /// Reads a line that shows where a build is that gives no count.
+    pub uncounted: Option<fn(&str) -> Option<Uncounted>>,
+    /// The tool's own word that it failed: a `message` group each, the one
+    /// that says the most first.
+    pub gave_up: Vec<Regex>,
+}
+
+/// A compiler's error line, `path:line:column: error: message`, the form clang
+/// and swiftc both print. An indented repeat of it, as swiftc draws under the
+/// source line, is not one.
+fn compiler_error() -> &'static Regex {
+    static ERROR: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        built(r"^(?P<at>[^\s:][^:]*:\d+:\d+): (?:fatal )?error: (?P<message>.+)$")
+    });
+    &ERROR
+}
+
+/// The step count SwiftPM and ninja print. `\s` takes in the thin spaces
+/// SwiftPM sets around the slash.
+fn step_count() -> Regex {
+    built(r"^\[(?P<done>\d+)\s*/\s*(?P<total>\d+)\](?:\s+(?P<note>\S.*))?$")
+}
+
+/// What a linker says when it fails.
+const LINK_FAILED: &str =
+    r"^(?P<message>ld: (?:symbol|library|framework|file|unknown|\d+ duplicate).*)$";
+
+/// cmake refusing the project, which any build of it may run into by
+/// configuring it again. The reason is on the lines below.
+const CONFIGURE_FAILED: &str = r"^(?P<message>CMake Error at .+?):?$";
+
+/// ninja's own errors, then the step it failed at.
+const NINJA_FAILED: [&str; 2] = [
+    r"^ninja: error: (?P<message>.+)$",
+    r"^(?P<message>FAILED: .*\S)\s*$",
+];
+
+/// The target make failed at, the innermost make first.
+const MAKE_FAILED: &str = r"^g?make(?:\[\d+\])?: \*\*\* (?P<message>.+?)(?:\.\s+Stop\.)?$";
+
+/// `[ 20%] Building C object …/main.c.o`, from a makefile cmake wrote. The
+/// percentage is of the whole project and no number of files, so the
+/// `Building` lines are what is counted.
+fn cmake_makefile_line(line: &str) -> Option<Uncounted> {
+    static STEP: std::sync::LazyLock<Regex> =
+        std::sync::LazyLock::new(|| built(r"^\[\s*\d+%\]\s+(?P<note>.*\S)\s*$"));
+    let note = STEP.captures(line)?["note"].to_string();
+    let compiles = note.starts_with("Building ");
+    Some(Uncounted {
+        compiling: compiles.then(|| note.clone()).into_iter().collect(),
+        note,
+    })
+}
+
+/// A file a C-family or Swift compiler takes as source.
+fn is_source(word: &str) -> bool {
+    const SOURCES: [&str; 11] = [
+        "c", "cc", "cpp", "cxx", "c++", "m", "mm", "s", "S", "swift", "C",
+    ];
+    word.rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && SOURCES.contains(&ext))
+}
+
+/// What `make` prints is each command as it runs it, so a compile is a
+/// command whose program is a compiler and which names a source file: `cc
+/// -Wall -c -o f1.o f1.c`. A makefile that keeps its commands quiet commonly
+/// prints `  CC  f1.o` in place of one, and a makefile cmake wrote prints its
+/// own lines.
+fn make_line(line: &str) -> Option<Uncounted> {
+    static COMPILER: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        built(r"^(?:\S*/)?(?:[\w.]+-)*(?:cc|gcc|g\+\+|c\+\+|clang|clang\+\+|swiftc)(?:-\d[\d.]*)?$")
+    });
+    static QUIET: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        built(r"^\s+(?:CC|CXX|OBJC|OBJCXX|AS)(?:\s+\[M\])?\s+(?P<file>\S+\.\w+)$")
+    });
+    // Words that run the compiler named after them.
+    const BEFORE: [&str; 5] = ["ccache", "sccache", "distcc", "libtool:", "compile:"];
+    // Arguments that make the compiler print what it read, and compile nothing.
+    const PRINTS: [&str; 3] = ["-E", "-M", "-MM"];
+
+    if let Some(step) = cmake_makefile_line(line) {
+        return Some(step);
+    }
+    let file = if let Some(caps) = QUIET.captures(line) {
+        caps["file"].to_string()
+    } else {
+        line.split("&&")
+            .flat_map(|part| part.split(';'))
+            .find_map(|command| {
+                let words: Vec<&str> = command
+                    .split_whitespace()
+                    .skip_while(|w| BEFORE.contains(w) || crate::runners::is_assignment(w))
+                    .collect();
+                let (program, arguments) = words.split_first()?;
+                if !COMPILER.is_match(program) || arguments.iter().any(|a| PRINTS.contains(a)) {
+                    return None;
+                }
+                arguments
+                    .iter()
+                    .map(|a| a.trim_matches(['\'', '"']))
+                    .find(|a| !a.starts_with('-') && is_source(a))
+                    .map(str::to_string)
+            })?
+    };
+    Some(Uncounted {
+        // The command, not the file: one source compiled two ways is two.
+        compiling: vec![line.trim().to_string()],
+        note: format!("compiling {file}"),
+    })
+}
+
+/// A line's words as `xcodebuild` writes them, a space inside a word behind a
+/// backslash.
+fn escaped_words(line: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => words.last_mut().unwrap().extend(chars.next()),
+            ' ' => words.push(String::new()),
+            c => words.last_mut().unwrap().push(c),
+        }
+    }
+    words.retain(|w| !w.is_empty());
+    words
+}
+
+/// `CompileC <object> <path> …` and `SwiftCompile normal arm64 [Compiling\
+/// a.swift] <path>… (in target 'L' …)`. A Swift file has a line with the word
+/// and one without, a whole module is one line of many paths beside the
+/// modules it reads, and each architecture says it all again, so a file is
+/// named by its path. The list of failed commands that ends a build is
+/// indented, and is not read.
+fn xcodebuild_line(line: &str) -> Option<Uncounted> {
+    if let Some(rest) = line.strip_prefix("Ld ") {
+        let product = escaped_words(rest).into_iter().next()?;
+        return Some(Uncounted {
+            compiling: Vec::new(),
+            note: format!("linking {}", file_name(&product)),
+        });
+    }
+    let files: Vec<String> = if let Some(rest) = line.strip_prefix("CompileC ") {
+        escaped_words(rest).into_iter().skip(1).take(1).collect()
+    } else {
+        escaped_words(line.strip_prefix("SwiftCompile ")?)
+            .into_iter()
+            .take_while(|w| w != "(in")
+            .filter(|w| w.starts_with('/') && w.ends_with(".swift"))
+            .collect()
+    };
+    let note = match files.as_slice() {
+        [] => return None,
+        [file] => format!("compiling {}", file_name(file)),
+        many => format!("compiling {} files", many.len()),
+    };
+    Some(Uncounted {
+        compiling: files,
+        note,
+    })
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+impl BuildRule {
+    fn read(&self, line: &str) -> LineRead {
+        let mut read = LineRead::default();
+        let text = |caps: &regex::Captures, group: &str| {
+            caps.name(group).map(|m| m.as_str().trim().to_string())
+        };
+        if let Some(caps) = compiler_error().captures(line) {
+            read.error = Some(BuildError {
+                at: text(&caps, "at").unwrap_or_default(),
+                message: text(&caps, "message").unwrap_or_default(),
+            });
+        } else if let Some(caps) = self.counted.as_ref().and_then(|c| c.captures(line)) {
+            read.counted = caps["done"]
+                .parse()
+                .ok()
+                .zip(caps["total"].parse().ok())
+                .map(|(done, total)| Counted { done, total });
+            read.note = text(&caps, "note");
+        } else if let Some(uncounted) = self.uncounted.and_then(|read| read(line)) {
+            read.compiling = uncounted.compiling;
+            read.note = Some(uncounted.note);
+        } else {
+            read.gave_up = self.gave_up.iter().enumerate().find_map(|(rank, g)| {
+                let message = text(&g.captures(line)?, "message")?;
+                Some(GaveUp { rank, message })
+            });
+        }
+        read
+    }
 }
 
 fn compiled(flag: &str, pattern: &str, groups: &[&str]) -> Result<Regex, RuleError> {
@@ -215,11 +464,15 @@ impl LineRule {
             summary: None,
             notes: Vec::new(),
             stream,
+            build: None,
         })
     }
 
     /// Read one line, its newline already gone.
     pub fn read(&self, line: &str) -> LineRead {
+        if let Some(build) = &self.build {
+            return build.read(line);
+        }
         let mut read = LineRead::default();
         if self.stop.as_ref().is_some_and(|s| s.is_match(line)) {
             read.stop = true;
@@ -277,8 +530,78 @@ pub fn rule_for(kind: RunKind) -> Option<LineRule> {
         summary: None,
         notes: Vec::new(),
         stream,
+        build: None,
+    };
+    let build = |counted, gave_up: &[&str]| LineRule {
+        build: Some(BuildRule {
+            counted,
+            uncounted: None,
+            gave_up: gave_up.iter().map(|p| built(p)).collect(),
+        }),
+        ..rule(Vec::new(), Stream::Both)
+    };
+    let uncounted = |mut rule: LineRule, read: fn(&str) -> Option<Uncounted>| {
+        if let Some(build) = rule.build.as_mut() {
+            build.uncounted = Some(read);
+        }
+        rule
     };
     Some(match kind {
+        // `[28 / 43] L` on stdout, the name often missing. A link that fails
+        // says so as `ld: …`, and any other failure as `error: …`, whose
+        // command line is no part of the reason.
+        RunKind::SwiftBuild => build(
+            Some(step_count()),
+            &[
+                LINK_FAILED,
+                r"^error: (?P<message>.+?)\.?(?: Command line:.*)?$",
+            ],
+        ),
+        // `[1/5] Building C object …/f1.c.o`, everything on stdout.
+        RunKind::Ninja => build(
+            Some(step_count()),
+            &[
+                LINK_FAILED,
+                CONFIGURE_FAILED,
+                NINJA_FAILED[0],
+                NINJA_FAILED[1],
+            ],
+        ),
+        // ninja's own lines when ninja builds the project, and a makefile's
+        // when make does.
+        RunKind::Cmake => uncounted(
+            build(
+                Some(step_count()),
+                &[
+                    LINK_FAILED,
+                    CONFIGURE_FAILED,
+                    NINJA_FAILED[0],
+                    NINJA_FAILED[1],
+                    MAKE_FAILED,
+                    r"^Error: (?P<message>.+)$",
+                ],
+            ),
+            cmake_makefile_line,
+        ),
+        // An error with no line to it is the project's, such as a missing
+        // signing team, and may name the project first.
+        RunKind::Xcodebuild => uncounted(
+            build(
+                None,
+                &[
+                    LINK_FAILED,
+                    r"^xcodebuild: error: (?P<message>.+)$",
+                    r"^(?:/[^:]+: )?error: (?P<message>.+?)(?: \(in target .*\))?$",
+                    r"^(?P<message>Command \w+ failed with .+)$",
+                    r"^\*\* (?P<message>[A-Z ]+ FAILED) \*\*$",
+                ],
+            ),
+            xcodebuild_line,
+        ),
+        RunKind::Make => uncounted(
+            build(None, &[LINK_FAILED, CONFIGURE_FAILED, MAKE_FAILED]),
+            make_line,
+        ),
         // `pytest -v`: `path::test PASSED   [ 25%]`; the count is on
         // `collecting ... collected 4 items`.
         RunKind::Pytest => LineRule {
@@ -376,13 +699,16 @@ pub fn rule_for(kind: RunKind) -> Option<LineRule> {
 }
 
 /// What a kind counts when the command says nothing: jest and vitest report
-/// per file, a cargo build per crate, tsc per error, and vite its build.
+/// per file, a cargo build per crate, tsc per error, vite its build, and a
+/// build that numbers its steps those.
 pub fn default_unit(kind: RunKind) -> &'static str {
     match kind {
         RunKind::Jest | RunKind::Vitest => "file",
         RunKind::Cargo => "crate",
         RunKind::Tsc => "error",
         RunKind::Vite => "build",
+        RunKind::SwiftBuild | RunKind::Ninja | RunKind::Cmake => "step",
+        RunKind::Xcodebuild | RunKind::Make => "file",
         _ => "test",
     }
 }

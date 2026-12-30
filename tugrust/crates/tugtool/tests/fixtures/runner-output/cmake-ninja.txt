@@ -1,0 +1,10 @@
+[1/6] Building C object CMakeFiles/l.dir/f1.c.o
+[2/6] Building C object CMakeFiles/l.dir/f2.c.o
+/tmp/br-cmake/src/f2.c:1:18: warning: unused variable 'unused' [-Wunused-variable]
+    1 | int f2(void){int unused; return 2;}
+      |                  ^~~~~~
+1 warning generated.
+[3/6] Building CXX object CMakeFiles/l.dir/f3.cpp.o
+[4/6] Building C object CMakeFiles/app.dir/main.c.o
+[5/6] Linking CXX static library libl.a
+[6/6] Linking CXX executable app

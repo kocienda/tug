@@ -412,7 +412,9 @@ pub enum ReportCommands {
     /// declares, longest head first, one per line — the head, its
     /// `kind=` (wrapped in `tugtool test run`) or `unit=` (reports itself;
     /// the hook exports the call id), the suite, and where the row came
-    /// from. A config that does not load is refused here, by name; the hook
+    /// from. After them, the commands the hook looks through to the runner
+    /// they run (`time`, `env`, and the `[[tugtool.report.wrapper]]` rows).
+    /// A config that does not load is refused here, by name; the hook
     /// itself falls back to the built-ins in silence.
     Runners,
     /// The hook's rewrite of one command read on stdin, for a process that
