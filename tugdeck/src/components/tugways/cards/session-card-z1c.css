@@ -21,10 +21,10 @@
  * @module components/tugways/cards/session-card-z1c
  */
 
-/* Z1C indicator nudge — push 2 × `--tug-space-xs` (8 px) right so
- * the thinking bars don't sit flush against the body-column edge
- * underneath the identifier line. Twice the standard inline spacing
- * unit reads as a deliberate gutter without losing alignment. */
-[data-slot="session-z1c"] {
+/* Z1C indicator nudge — push `--tug-space-xs` right so the thinking
+ * bars don't sit flush against the body-column edge underneath the
+ * identifier line. The compaction band is left out: it has a ground of
+ * its own, whose edge lines up with the tool blocks above it. */
+[data-slot="session-z1c"]:not([data-layout="band"]) {
   margin-left: var(--tug-space-xs);
 }
