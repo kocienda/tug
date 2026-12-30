@@ -71,15 +71,12 @@
      pixels it was being charged on top read as the name drifting away from
      the mark leading it. */
   --tugx-session-row-name-gap: 6px;
-  /* And a little air before the mark, which the rail is the one mount that
-     needs. The row's leading edge is the dot's INK, and the ring of breath
-     reaches most of a 28px glyph past it in both directions — so an ink flush
-     with the section's own leading edge puts the ring on the rail's border and
-     over the movement caret drawn there. Less than the ring's full overhang,
-     deliberately: giving all of it back would seat the reading where it was,
-     hanging a visible indent inside the margin the section header sets. TUNE
-     HERE — the whole entry, dot and every line, moves with it. */
-  --tugx-session-row-leading-inset: 4px;
+  /* No air before the mark: the callsign capsule holds the dot's whole pulse
+     inside its own border, so nothing reaches past the row's leading edge and
+     the capsule stands exactly on the row level's step
+     (`CARDS_PANE_ROW_INDENT`). TUNE HERE — the whole entry, capsule and every
+     line, moves with it. */
+  --tugx-session-row-leading-inset: 0px;
   /* The two header levels are the list's heading bands (the delegate answers
      `heading` and `section-heading` for them), tuned from the knobs below and
      washed against the well this list stands on. */
