@@ -22,6 +22,7 @@ use crate::ledger_integrity;
 use crate::prompt_ledger::{self, PromptLedger};
 use crate::prompt_lineage;
 use crate::refs_ledger::{self, RefsLedger};
+use crate::retired_lines::{self, Follower};
 use crate::session_ledger::{self, LedgerError, SessionLedger};
 use crate::shell_ledger::{self, ShellLedger};
 
@@ -137,7 +138,7 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     };
 
     spawn_checkpoint_watchdog(Arc::clone(&ledger));
-    spawn_ledger_upkeep(Arc::clone(&ledger), ledger_path);
+    spawn_ledger_upkeep(Arc::clone(&ledger), ledger_path.clone());
 
     // Demote any rows still marked `live` from a previous run that didn't
     // shut down cleanly. The subprocesses they pointed at are gone; their
@@ -148,6 +149,20 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
             tug_instance::instance_id().as_deref(),
             &tug_instance::session_index_db_path(),
         )
+    });
+
+    // Put the arcs whose stages were recorded on another line back on the
+    // line they were opened on. After the demote, so no segment it moves is
+    // running, and before the bindings are seated, because a split left the
+    // arc's binding on the opening line and the segment to seat it on is one
+    // this brings over.
+    guard::optional("rejoining arcs split across two sessions", || match ledger
+        .rejoin_split_lines(session_ledger::now_millis(), || {
+            ledger_integrity::snapshot_backup("main", &ledger_path)
+        }) {
+        Ok(folded) if folded.is_empty() => {}
+        Ok(folded) => info!(count = folded.len(), "rejoined split arcs"),
+        Err(e) => warn!(error = %e, "failed to rejoin split arcs"),
     });
 
     // A relaunch seats each card on its line's tip, and the tip a rotation
@@ -272,7 +287,8 @@ pub(crate) struct InkLedgers {
 
 /// Open the shell and refs ledgers and run the two ink migrations. Called
 /// ahead of the supervisor's first restore read.
-pub(crate) fn ink_ledgers(ledger: &SessionLedger) -> InkLedgers {
+pub(crate) fn ink_ledgers(ledgers: &Ledgers, bank_path: &Path) -> InkLedgers {
+    let ledger = &ledgers.ledger;
     // Shell-exchange ledger — non-fatal: a failure means the `$` route just
     // won't persist exchanges (the deck degrades to no shell restore), which
     // must not take tugcast down.
@@ -329,6 +345,32 @@ pub(crate) fn ink_ledgers(ledger: &SessionLedger) -> InkLedgers {
             refs_ledger.as_deref(),
             session_ledger::now_millis(),
         )
+    });
+    // Carry the arcs rejoined in the session ledger over to every ledger
+    // apart from it. Here because this is where the last two of them open,
+    // and still ahead of the first restore, which reads receipts by line, and
+    // of the first settings frame, which carries what a page files by line.
+    guard::optional("carrying rejoined arcs to the other ledgers", || {
+        let copy_first = |ledger: Follower| {
+            let (name, path) = match ledger {
+                Follower::Changes => ("changes", Some(tug_instance::changes_db_path())),
+                Follower::Shell => ("shell", ShellLedger::default_path()),
+                Follower::Refs => ("refs", RefsLedger::default_path()),
+                Follower::Index => ("index", Some(tug_instance::session_index_db_path())),
+                Follower::Settings => ("settings", Some(bank_path.to_path_buf())),
+            };
+            path.is_some_and(|path| ledger_integrity::snapshot_backup(name, &path))
+        };
+        if let Err(e) = retired_lines::follow(
+            ledger,
+            shell_ledger.as_deref(),
+            refs_ledger.as_deref(),
+            ledgers.bank_client.as_deref(),
+            session_ledger::now_millis(),
+            copy_first,
+        ) {
+            warn!(error = %e, "failed to carry rejoined arcs to the other ledgers");
+        }
     });
 
     InkLedgers {

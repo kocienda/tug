@@ -15,6 +15,9 @@
  * and its first state, and is asked for once, with them, when released; a
  * card whose page is already attached — kept across a shell reload — is
  * never deferred.
+ * A `fresh` intent names the line and callsign the shell holds for the
+ * session, and a page that holds no line of its own spawns on the ones it was
+ * handed.
  *
  * @covers tugdeck/src/lib/body-handoff.ts
  * @covers tugdeck/src/lib/session-restore.ts
@@ -22,9 +25,10 @@
  * @covers tugdeck/src/body/body-intent.ts
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { BodyIntent } from "../../body/body-intent";
+import { parseBodyIntent, replayBodyIntent, type BodyIntent } from "../../body/body-intent";
 import type { TugConnection } from "../../connection";
 import type { IDeckManagerStore } from "../../deck-manager-store";
+import type { DeckState } from "../../layout-tree";
 import { BodyCardsStore, bodyCardsStore, bodyReadyQuiet } from "../body-cards-store";
 import {
   _resetHandOffForTest,
@@ -55,6 +59,8 @@ import {
   stashOpeningCommand,
 } from "../session-restore";
 import { publishListCardBindingsOk } from "../session-ledger-events";
+import { sessionLineStore } from "../session-line-store";
+import { sessionTagStore } from "../session-tag-store";
 
 let bus: TestBus | null = null;
 
@@ -225,6 +231,8 @@ describe("with the capability", () => {
   });
 
   test("a fresh spawn carries its stashed opening command into the intent", () => {
+    sessionLineStore.seat("tug-1", "line-1");
+    sessionTagStore.setTag("line-1", "curly-apple");
     stashOpeningCommand("s1", { name: "arc", args: "go" });
     fireFreshSpawn("s1", "tug-1", "/p", connection, "launch");
     expect(controlActions).toEqual([]);
@@ -236,10 +244,30 @@ describe("with the capability", () => {
         tugSessionId: "tug-1",
         projectDir: "/p",
         reason: "launch",
+        lineId: "line-1",
+        tag: "curly-apple",
         openingCommand: { name: "arc", args: "go" },
       },
     });
     expect(drainOpeningCommand("s1")).toBeUndefined();
+  });
+
+  test("a fresh spawn carries the line and callsign the shell holds for the session", () => {
+    sessionLineStore.seat("tug-held", "line-held");
+    sessionTagStore.setTag("line-held", "hale-gift");
+    fireFreshSpawn("s1", "tug-held", "/p", connection, "launch");
+    expect(posted[0]?.body).toEqual({
+      cardId: "s1",
+      componentId: "handoff-spawn",
+      intent: {
+        kind: "fresh",
+        tugSessionId: "tug-held",
+        projectDir: "/p",
+        reason: "launch",
+        lineId: "line-held",
+        tag: "hale-gift",
+      },
+    });
   });
 
   test("a new spawn carries the line and tag the shell minted", () => {
@@ -395,6 +423,38 @@ describe("with the capability", () => {
     expect(handOffToBody("s1", () => ({ kind: "restore" }))).toBe(true);
     expect(bodyCardsStore.stateOf("s1")).toBe("unmade");
     expect(posted).toHaveLength(1);
+  });
+});
+
+describe("in a page that holds no line", () => {
+  test("a fresh intent spawns on the line and callsign it was handed", () => {
+    // The page a restart loads: its stores are empty, and no body of its own
+    // to hand the card to.
+    _setHostCapabilitiesForTest({ bodyViews: false });
+    expect(sessionLineStore.lineOf("tug-returning")).toBeNull();
+    const intent = parseBodyIntent({
+      kind: "fresh",
+      tugSessionId: "tug-returning",
+      projectDir: "/p",
+      reason: "launch",
+      lineId: "line-returning",
+      tag: "chic-rock",
+    });
+    const sent: Array<Record<string, unknown>> = [];
+    const page = {
+      ...connection,
+      setSessions: () => {},
+      send: (_feedId: number, payload: Uint8Array) => {
+        sent.push(JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>);
+      },
+    } as unknown as TugConnection;
+    replayBodyIntent(intent!, "s1", page, deck as unknown as { getSnapshot(): DeckState });
+    const spawn = sent.find((frame) => frame.action === "spawn_session");
+    expect({ session: spawn?.tug_session_id, line: spawn?.line_id, tag: spawn?.tag }).toEqual({
+      session: "tug-returning",
+      line: "line-returning",
+      tag: "chic-rock",
+    });
   });
 });
 

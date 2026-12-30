@@ -40,6 +40,7 @@ mod ink_backfill;
 mod jots;
 mod ledger_handle;
 mod ledger_integrity;
+mod line_rejoin;
 mod pages;
 mod panic_hook;
 /// Crate-root path utilities (firmlink/synthetic/symlink resolution). Lives
@@ -54,6 +55,7 @@ mod prompt_ledger;
 mod prompt_lineage;
 mod refs_ledger;
 mod resources;
+mod retired_lines;
 mod router;
 mod scribe;
 /// Sub-word vocabulary for the facts library's full-text indexes. A leaf with
@@ -116,6 +118,9 @@ async fn async_main() {
     let mut bound = boot::bind(&cli).await;
     let streams = boot::streams(&cli);
     let ledgers = boot::ledgers(bound.actual_port, &bound.bank_path);
+    // Ahead of the feeds, because it can move settings filed by line and the
+    // feeds stage builds the first settings frame a page reads.
+    let ink = boot::ink_ledgers(&ledgers, &bound.bank_path);
     let feeds = boot::feeds(
         &cli,
         &bound.bank_path,
@@ -123,7 +128,6 @@ async fn async_main() {
         &ledgers,
         streams,
     );
-    let ink = boot::ink_ledgers(&ledgers.ledger);
     let runtime = boot::supervisor(&cli, bound, ledgers, ink, feeds).await;
     let shutdown = boot::serve(runtime).await;
     boot::shutdown(shutdown).await

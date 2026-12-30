@@ -265,6 +265,36 @@ impl SessionIndex {
         Ok(touched)
     }
 
+    /// Whether any segment of `instance` is still recorded on `line_id`.
+    pub fn names_line(&self, instance: &str, line_id: &str) -> Result<bool, SessionIndexError> {
+        let conn = self.db.lock();
+        Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM session_index
+                            WHERE instance = ?1 AND line_id = ?2)",
+            params![instance, line_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Move every segment of one line onto `became`, the line it was folded
+    /// into, under the callsign that line wears. Scoped by instance as
+    /// [`retitle_line`](Self::retitle_line) is, and for its reason.
+    pub fn rejoin_line(
+        &self,
+        instance: &str,
+        line_id: &str,
+        became: &str,
+        callsign: &str,
+    ) -> Result<usize, SessionIndexError> {
+        let conn = self.db.lock();
+        let moved = conn.execute(
+            "UPDATE session_index SET line_id = ?3, callsign = ?4, updated_at_ms = ?5
+             WHERE instance = ?1 AND line_id = ?2",
+            params![instance, line_id, became, callsign, now_ms()],
+        )?;
+        Ok(moved)
+    }
+
     /// Refile every segment recorded under instance `from` as `to`'s.
     ///
     /// For an instance whose data dir was renamed: the ledger that minted

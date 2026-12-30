@@ -2429,3 +2429,349 @@ async fn a_background_owners_session_survives_a_cards_spawn() {
         vec!["new".to_string()]
     );
 }
+
+// ---- The recorded line of a session is the one it is on ----
+
+/// Every spawn hands back a child that has said `script`, then stays up.
+struct ScriptedSpawner {
+    script: &'static str,
+}
+
+impl ChildSpawner for ScriptedSpawner {
+    fn spawn_child(&self, _request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
+        use tokio::io::AsyncWriteExt;
+        let script = self.script;
+        Box::pin(async move {
+            let (bridge_stdin, child_stdin) = tokio::io::duplex(1 << 16);
+            let (mut child_stdout, bridge_stdout) = tokio::io::duplex(1 << 16);
+            child_stdout.write_all(script.as_bytes()).await?;
+            Ok(SessionChild {
+                stdin: Box::new(bridge_stdin),
+                stdout: Box::new(bridge_stdout),
+                pid: None,
+                // Both far ends stay open, so the child neither closes its
+                // output nor refuses the handshake.
+                _keepalive: Box::new((child_stdin, child_stdout)),
+                stderr_tail: Arc::new(parking_lot::Mutex::new(std::collections::VecDeque::new())),
+            })
+        })
+    }
+}
+
+/// A session nothing was typed in, as an app restart finds it: recorded on
+/// `line-1` for `card-1`, and bound from its row.
+async fn a_restart_before_the_first_prompt(sup: &AgentSupervisor, ledger: &SessionLedger) {
+    a_restart_on(tugcore::engine::Engine::default(), sup, ledger).await;
+}
+
+async fn a_restart_on(
+    engine: tugcore::engine::Engine,
+    sup: &AgentSupervisor,
+    ledger: &SessionLedger,
+) {
+    ledger
+        .record_spawn(
+            engine,
+            "root",
+            test_project_dir(),
+            test_project_dir(),
+            "card-1",
+            crate::session_ledger::now_millis(),
+            "line-1",
+            None,
+        )
+        .expect("record_spawn");
+    assert_eq!(sup.rebind_from_ledger().await.expect("rebound"), 1);
+}
+
+async fn line_in_memory(sup: &AgentSupervisor, id: &str) -> Option<String> {
+    let live = sup.ledger.lock().await;
+    let entry = live
+        .get(&TugSessionId::new(id))
+        .expect("entry")
+        .lock()
+        .await;
+    entry.line_id.clone()
+}
+
+/// A card comes back after the restart and spawns its session again as `new`,
+/// naming a line it made up. The session's row says which line it is on, and
+/// the name the card sent does not replace it.
+#[tokio::test]
+async fn a_spawn_naming_another_line_keeps_the_recorded_one() {
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    a_restart_before_the_first_prompt(&sup, &ledger).await;
+
+    sup.handle_control(
+        "spawn_session",
+        &spawn_payload_on_line("card-1", "root", "line-2"),
+        10,
+    )
+    .await
+    .expect_handled();
+
+    assert_eq!(ledger.line_of("root").as_deref(), Some("line-1"));
+    assert_eq!(
+        line_in_memory(&sup, "root").await.as_deref(),
+        Some("line-1"),
+        "the server's memory names the line the session is recorded on"
+    );
+}
+
+/// A session the ledger has never seen is a conversation beginning, on the
+/// line its page named.
+#[tokio::test]
+async fn a_session_the_ledger_does_not_know_starts_on_the_line_its_page_names() {
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    assert_eq!(ledger.line_of("root"), None);
+
+    sup.handle_control(
+        "spawn_session",
+        &spawn_payload_on_line("card-1", "root", "line-new"),
+        10,
+    )
+    .await
+    .expect_handled();
+
+    assert_eq!(
+        line_in_memory(&sup, "root").await.as_deref(),
+        Some("line-new")
+    );
+}
+
+/// A bridge that began a new conversation is still addressed by its first id,
+/// whose row names the line it left. A spawn of that address stays on the line
+/// the bridge is running.
+#[tokio::test]
+async fn a_spawn_of_a_bridge_that_began_another_conversation_stays_on_its_line() {
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    a_restart_before_the_first_prompt(&sup, &ledger).await;
+    ledger
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "next",
+            test_project_dir(),
+            test_project_dir(),
+            "card-1",
+            crate::session_ledger::now_millis(),
+            "line-next",
+            None,
+        )
+        .expect("the conversation the bridge went on to");
+    {
+        let live = sup.ledger.lock().await;
+        let mut entry = live
+            .get(&TugSessionId::new("root"))
+            .expect("entry")
+            .lock()
+            .await;
+        entry.engine_session_id = Some("next".to_string());
+        entry.line_id = Some("line-next".to_string());
+        entry.spawn_state = SpawnState::Live;
+    }
+
+    sup.handle_control("spawn_session", &resume_payload("card-1", "root"), 10)
+        .await
+        .expect_handled();
+
+    assert_eq!(
+        line_in_memory(&sup, "root").await.as_deref(),
+        Some("line-next")
+    );
+}
+
+/// `root` restarted before its first prompt on `engine`, then `spawn` sent to
+/// a server whose child says `script`. Answers the ledger, once the bridge has
+/// said that the card's seat moved to `seat`.
+async fn seated_after_a_restart(
+    engine: tugcore::engine::Engine,
+    script: &'static str,
+    spawn: &[u8],
+    seat: &str,
+) -> Arc<SessionLedger> {
+    let (state_tx, _state_rx) = broadcast::channel(512);
+    let (meta_tx, _meta_rx) = broadcast::channel(32);
+    let (code_tx, _code_rx) = broadcast::channel(32);
+    let (control_tx, mut control_rx) = broadcast::channel(512);
+    let ledger = Arc::new(SessionLedger::open_in_memory().expect("ledger open"));
+    let recorder: Arc<dyn SessionsRecorder> =
+        Arc::new(LedgerSessionsRecorder::new(Arc::clone(&ledger)));
+    let factory: SpawnerFactory =
+        Arc::new(move || Arc::new(ScriptedSpawner { script }) as Arc<dyn ChildSpawner>);
+    let (mut sup, mut register_rx) = AgentSupervisor::new_with_ledger(
+        SessionScopedFeed::from_sender(FeedId::SESSION_STATE, state_tx, LagPolicy::Warn),
+        SessionScopedFeed::from_sender(FeedId::SESSION_SIDEBAND, meta_tx, LagPolicy::Warn),
+        SessionScopedFeed::from_sender(FeedId::CODE_OUTPUT, code_tx, LagPolicy::Warn),
+        SessionScopedFeed::new(FeedId::ACTIVITY, 64, LagPolicy::Warn),
+        control_tx,
+        recorder,
+        Some(Arc::clone(&ledger)),
+        factory,
+        AgentSupervisorConfig::default(),
+        Arc::new(WorkspaceRegistry::new_for_test()),
+        CancellationToken::new(),
+        SupervisorDeps::default(),
+    );
+    sup.auth_probe = AuthProbe::Fixed(crate::feeds::agent_bridge::Readiness::Ready);
+    // The registrations are held, not dropped, so the bridge's output has a
+    // reader for as long as the test runs.
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Some(registration) = register_rx.recv().await {
+            held.push(registration);
+        }
+    });
+    a_restart_on(engine, &sup, &ledger).await;
+
+    sup.handle_control("spawn_session", spawn, 10)
+        .await
+        .expect_handled();
+
+    // The bridge says the card's seat moved once the segment's row is written.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let frame = control_rx.recv().await.expect("the control feed is open");
+            let said: serde_json::Value =
+                serde_json::from_slice(&frame.payload).unwrap_or_default();
+            if said["action"] == "session_line_seated" && said.to_string().contains(seat) {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the segment was seated within 5s");
+    ledger
+}
+
+/// And the arc stage that follows such a spawn is recorded on the line of the
+/// session it rotates away from.
+#[tokio::test]
+async fn a_stage_after_a_spawn_naming_another_line_joins_the_recorded_one() {
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Claude,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"root"}"#,
+            "\n",
+            r#"{"type":"session_segment","kind":"rotation","parentSessionId":"root","newSessionId":"stage-1","stage":"implement","ipc_version":2}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"stage-1"}"#,
+            "\n",
+        ),
+        &spawn_payload_on_line("card-1", "root", "line-2"),
+        "stage-1",
+    )
+    .await;
+    assert_eq!(
+        ledger.line_of("stage-1").as_deref(),
+        Some("line-1"),
+        "the stage is another segment of the line its parent is recorded on"
+    );
+}
+
+#[tokio::test]
+async fn a_rewind_after_a_spawn_naming_another_line_joins_the_recorded_one() {
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Claude,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"root"}"#,
+            "\n",
+            r#"{"type":"session_segment","kind":"rewind","parentSessionId":"root","newSessionId":"rewound","forkPoint":"prompt-uuid","ipc_version":2}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"rewound"}"#,
+            "\n",
+        ),
+        &spawn_payload_on_line("card-1", "root", "line-2"),
+        "rewound",
+    )
+    .await;
+    assert_eq!(ledger.line_of("rewound").as_deref(), Some("line-1"));
+}
+
+#[tokio::test]
+async fn a_fork_after_a_spawn_naming_another_line_joins_the_recorded_one() {
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Claude,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"root"}"#,
+            "\n",
+            r#"{"type":"session_segment","kind":"fork","parentSessionId":"root","newSessionId":"forked","ipc_version":2}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"forked"}"#,
+            "\n",
+        ),
+        &spawn_payload_on_line("card-1", "root", "line-2"),
+        "forked",
+    )
+    .await;
+    assert_eq!(ledger.line_of("forked").as_deref(), Some("line-1"));
+}
+
+/// Codex keeps nothing of a thread with no turn in it, so the session comes
+/// back under a new thread id that nothing announced.
+#[tokio::test]
+async fn an_empty_codex_session_back_under_a_new_thread_stays_on_its_line() {
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Codex,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"thread-2"}"#,
+            "\n",
+        ),
+        &spawn_payload_on_line("card-1", "root", "line-2"),
+        "thread-2",
+    )
+    .await;
+    assert_eq!(ledger.line_of("thread-2").as_deref(), Some("line-1"));
+}
+
+/// The session a switch opens is one the ledger has never seen, and it is
+/// still not a conversation beginning: it goes on with the one it leaves.
+#[tokio::test]
+async fn an_engine_switch_naming_another_line_joins_the_one_it_leaves() {
+    let mut switch: serde_json::Value =
+        serde_json::from_slice(&switch_payload("card-1", "switched", "root")).unwrap();
+    switch["line_id"] = "line-2".into();
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Claude,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"thread-1"}"#,
+            "\n",
+        ),
+        &serde_json::to_vec(&switch).unwrap(),
+        "thread-1",
+    )
+    .await;
+    assert_eq!(ledger.line_of("thread-1").as_deref(), Some("line-1"));
+}
+
+/// A move to another directory is the one spawn from a known session that
+/// begins a line, and the page names it.
+#[tokio::test]
+async fn a_move_to_another_directory_after_a_restart_starts_its_own_line() {
+    let elsewhere = tempfile::tempdir().unwrap();
+    let ledger = seated_after_a_restart(
+        tugcore::engine::Engine::Codex,
+        concat!(
+            r#"{"type":"protocol_ack","version":1}"#,
+            "\n",
+            r#"{"type":"session_segment","kind":"relocate","parentSessionId":"root","newSessionId":"thread-b","ipc_version":2}"#,
+            "\n",
+            r#"{"type":"session_init","session_id":"thread-b"}"#,
+            "\n",
+        ),
+        &relocate_payload("card-1", "moved", &elsewhere.path().to_string_lossy(), "root"),
+        "thread-b",
+    )
+    .await;
+    assert_eq!(ledger.line_of("thread-b").as_deref(), Some("line-moved"));
+    assert_eq!(ledger.line_of("root").as_deref(), Some("line-1"));
+}

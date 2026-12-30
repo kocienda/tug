@@ -58,6 +58,8 @@ type BodyIntentKind =
       tugSessionId: string;
       projectDir: string;
       reason: ReloadReason;
+      lineId: string;
+      tag: string;
       openingCommand?: OpeningCommand;
     }
   | {
@@ -129,7 +131,15 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
           : {}),
       };
     case "fresh": {
-      if (!str(r.tugSessionId) || !str(r.projectDir) || !isReloadReason(r.reason)) return null;
+      if (
+        !str(r.tugSessionId) ||
+        !str(r.projectDir) ||
+        !isReloadReason(r.reason) ||
+        !str(r.lineId) ||
+        !str(r.tag)
+      ) {
+        return null;
+      }
       const opening = r.openingCommand as
         | { name?: unknown; args?: unknown; prompt?: unknown }
         | undefined;
@@ -140,6 +150,8 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
         tugSessionId: r.tugSessionId,
         projectDir: r.projectDir,
         reason: r.reason,
+        lineId: r.lineId,
+        tag: r.tag,
         ...(opening !== undefined &&
         typeof opening.name === "string" &&
         (isPrompt || str(opening.name)) &&
@@ -219,7 +231,10 @@ export function replayBodyIntent(
     case "fresh":
       narrow(intent.tugSessionId);
       if (intent.openingCommand !== undefined) stashOpeningCommand(cardId, intent.openingCommand);
-      fireFreshSpawn(cardId, intent.tugSessionId, intent.projectDir, connection, intent.reason);
+      fireFreshSpawn(cardId, intent.tugSessionId, intent.projectDir, connection, intent.reason, {
+        lineId: intent.lineId,
+        tag: intent.tag,
+      });
       return;
     case "new":
       narrow(intent.tugSessionId);

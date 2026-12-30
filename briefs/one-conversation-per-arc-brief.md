@@ -59,7 +59,7 @@ In this document a *line* is a conversation: a row in `lines`, with one callsign
 
 **[B07] The opening line survives.** The segments move onto it, and it keeps its callsign and takes over the card. The later callsign and the later line's short id both still find the conversation, because commits already cite them ([F11]).
 
-**[B08] The repair covers every record that names a line.** Those are in the session, change, shell and search ledgers and the session index: segments, minted callsigns, wheel prompts, line runs, automatic resumes, scan rows, file changes, shell exchanges, landing marks, pull request links, search runs and index rows. Where a table allows one row per line and both lines have one, the later line's row wins, since it is the newer state. Each receipt and note is placed after the turn it followed.
+**[B08] The repair covers every record that names a line.** Those are in the session, change, shell and search ledgers, the session index and the settings a card's page keeps: segments, minted callsigns, wheel prompts, line runs, automatic resumes, scan rows, file changes, shell exchanges, landing marks, pull request links, search runs, index rows, side questions and staged context. Where a table allows one row per line and both lines have one, the later line's row wins, since it is the newer state. A landing mark is the exception: the higher of the two stands, because its number is the ledger's and not the line's, and a lower one would tell the model again of landings it was already told. Each receipt and note is placed after the turn it followed.
 
 **[B09] The rule for filing receipts does not change.** Filing by the arc's binding instead would not have helped, because the binding stays behind in a split too ([F08]).
 

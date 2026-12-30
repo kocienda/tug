@@ -68,6 +68,14 @@
 // covers) emit an `error` event with `recoverable: false` and
 // shut down. Underrun (fewer user_messages than turns) is fine
 // — extra turns are simply not played.
+//
+// ## Rotations
+//
+// A `session_command` of `new` is announced as production announces it: a
+// `session_segment` naming the parent and a freshly minted id, then the
+// `session_init` that records it. The turn cursor carries over, so one
+// transcript, named for the session the card opened on, plays through every
+// stage an arc seats on that card.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -98,7 +106,7 @@ import type {
 import { IPC_VERSION } from "./types.ts";
 import { errorFrame } from "./ipc.ts";
 import { turnAfterHeld } from "./replay.ts";
-import type { ContentBlock, ReplayAfterTurn, ReplayWindow, UserMessage } from "@tugproto/inbound";
+import type { ContentBlock, ReplayAfterTurn, ReplayWindow, SessionStageSpec, UserMessage } from "@tugproto/inbound";
 import type { SessionEngine, UserMessageOutcome } from "./engine.ts";
 
 /**
@@ -320,7 +328,8 @@ function openerFields(opener: StubTurnOpener | undefined): { content: ContentBlo
 export class StubReplayEngine implements SessionEngine {
   private readonly transcript: TugcodeTranscript;
   private readonly emit: (msg: OutboundMessage) => void;
-  private readonly sessionId: string;
+  /** The segment the engine is on; a rotation moves it. */
+  private sessionId: string;
   private nextTurnIndex = 0;
   /** The paced turns, chained so a second turn never interleaves the first. */
   private pacing: Promise<void> = Promise.resolve();
@@ -592,8 +601,8 @@ export class StubReplayEngine implements SessionEngine {
   // ---- The engine interface ---------------------------------------------
   //
   // The required part of `SessionEngine`, mapped onto the methods above. The
-  // optional verbs are absent: a stub session has no permissions, model,
-  // folders, tasks or rewind, and drops them as it always has.
+  // optional verbs are absent but one: a stub session has no permissions,
+  // model, folders, tasks or rewind, and drops them as it always has.
 
   /** The handshake: the synthesized `protocol_ack` and `session_init`. */
   async handshake(version: number): Promise<void> {
@@ -612,6 +621,38 @@ export class StubReplayEngine implements SessionEngine {
     if (ok) return "taken";
     await this.paced;
     return "exhausted";
+  }
+
+  /**
+   * Start a fresh session, as production's `newSession` does: a turn still
+   * streaming ends cancelled, then the new segment is announced, with the
+   * stage's facts when an arc originated it, ahead of the `session_init` that
+   * records it. A stub cannot fork or continue, and drops both.
+   */
+  async handleSessionCommand(command: "fork" | "continue" | "new", stage?: SessionStageSpec): Promise<void> {
+    if (command !== "new") return;
+    if (!this.turnEnded) this.interrupt();
+    const parentSessionId = this.sessionId;
+    this.sessionId = crypto.randomUUID();
+    this.emit({
+      type: "session_segment",
+      kind: stage ? "rotation" : "new",
+      parentSessionId,
+      newSessionId: this.sessionId,
+      ...(stage
+        ? {
+            stage: stage.name,
+            model: "",
+            ...(stage.document !== undefined ? { document: stage.document } : {}),
+            ...(stage.arc !== undefined ? { arc: stage.arc } : {}),
+            ...(stage.steps !== undefined ? { steps: stage.steps } : {}),
+            ...(stage.prompt !== undefined ? { prompt: stage.prompt } : {}),
+            ...(stage.submission_id !== undefined ? { submission_id: stage.submission_id } : {}),
+          }
+        : {}),
+      ipc_version: IPC_VERSION,
+    });
+    this.emit({ type: "session_init", session_id: this.sessionId, ipc_version: IPC_VERSION });
   }
 
   /** A stub turn has no queued message to take back, so `retract` changes nothing. */

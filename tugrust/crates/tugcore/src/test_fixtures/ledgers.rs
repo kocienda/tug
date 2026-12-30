@@ -39,6 +39,7 @@ pub fn ledgers(dir: &Path) -> Ledgers {
         session_schema::CREATE_LINES_SQL,
         session_schema::CREATE_SESSIONS_SQL,
         session_schema::CREATE_MINTED_TAGS_SQL,
+        session_schema::CREATE_RETIRED_LINES_SQL,
     ] {
         sessions
             .execute_batch(sql)

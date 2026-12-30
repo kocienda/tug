@@ -34,6 +34,13 @@ describe("parseBodyIntent", () => {
   test("a resume without its session is not an intent", () => {
     expect(parseBodyIntent({ kind: "resume", projectDir: "/p" })).toBeNull();
   });
+
+  test("a fresh spawn without its line or its callsign is not an intent", () => {
+    const fresh = { kind: "fresh", tugSessionId: "t1", projectDir: "/p", reason: "launch", lineId: "l1", tag: "odd-kiln" };
+    expect(parseBodyIntent(fresh)).toEqual(fresh as ReturnType<typeof parseBodyIntent>);
+    expect(parseBodyIntent({ ...fresh, lineId: undefined })).toBeNull();
+    expect(parseBodyIntent({ ...fresh, tag: undefined })).toBeNull();
+  });
 });
 
 describe("replayBodyIntent", () => {

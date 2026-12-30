@@ -1348,6 +1348,10 @@ function isCardBinding(value: unknown): value is CardBinding {
  * the hold spans only the bind round-trip — typically single-digit
  * milliseconds, below the placeholder's panel-reveal budget, so a
  * healthy fresh spawn shows only the quiet backdrop.
+ *
+ * `provisioned` is the line and callsign the shell handed over with the card.
+ * A card's page starts with an empty line store, so it cannot find them for
+ * itself.
  */
 export function fireFreshSpawn(
   cardId: string,
@@ -1355,16 +1359,21 @@ export function fireFreshSpawn(
   projectDir: string,
   connection: TugConnection,
   reason: ReloadReason,
+  provisioned?: { lineId: string; tag: string },
 ): void {
-  // A card that becomes a body spawns there, its opening command with it.
+  // A card that becomes a body spawns there, its opening command with it, on
+  // the line the shell holds for the session.
   if (
     handOffToBody(cardId, () => {
       const openingCommand = drainOpeningCommand(cardId);
+      const lineId = provisionSpawnLine(tugSessionId, provisioned?.lineId);
       return {
         kind: "fresh",
         tugSessionId,
         projectDir,
         reason,
+        lineId,
+        tag: provisionSpawnTag(lineId, provisioned?.tag),
         ...(openingCommand !== undefined ? { openingCommand } : {}),
       };
     })
@@ -1377,10 +1386,12 @@ export function fireFreshSpawn(
   // delay-gates its centered panel on this, so a fast fresh spawn
   // shows only the backdrop and a slow one explains itself.
   restoreStartedAt.set(cardId, Date.now());
-  // The card's own line, not a new one: a zero-turn binding is a conversation
-  // that has not started yet, and it keeps the callsign it was born with.
-  const lineId = provisionSpawnLine(tugSessionId);
-  const tag = provisionSpawnTag(lineId);
+  // A zero-turn binding is a conversation that has not started yet, and it
+  // keeps the line and callsign it was born with: the ones handed over with
+  // the card, else the ones this page's stores hold from the bindings. A line
+  // is minted here only for a session neither knows, such as a card just added.
+  const lineId = provisionSpawnLine(tugSessionId, provisioned?.lineId);
+  const tag = provisionSpawnTag(lineId, provisioned?.tag);
   sendSpawnSession(
     connection,
     cardId,

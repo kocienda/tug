@@ -266,7 +266,8 @@ fn here_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<HereRow> {
 }
 
 /// The read-only mirror of the ledger's five arms, in the ledger's order:
-/// uuid exact; short-id segment prefix (two rows refuse) then line prefix;
+/// uuid exact; short-id segment prefix (two rows refuse), then line prefix,
+/// then the prefix of a line folded into another;
 /// callsign by `lines.tag`; the `external_scan_cache` fallback when
 /// `sessions` had no answer; and the `minted_tags` alias arm for a callsign
 /// nothing wears anymore.
@@ -334,7 +335,24 @@ fn here_row_for(conn: &Connection, parsed: &Reference) -> Option<HereRow> {
                          LIMIT 1"
                     ),
                     needle,
-                ),
+                )
+                // The short id of a line since folded into another. A query
+                // of its own, because a ledger older than the table fails
+                // the whole statement that names it.
+                .or_else(|| {
+                    query_one(
+                        conn,
+                        &format!(
+                            "SELECT {HERE_COLUMNS} FROM {HERE_JOINED}
+                             WHERE s.line_id IN (SELECT became FROM retired_lines
+                                                 WHERE line_id LIKE ?1 || '%')
+                               AND s.state != 'failed'
+                             {RESUME_SEGMENT_ORDER}
+                             LIMIT 1"
+                        ),
+                        needle,
+                    )
+                }),
             }
         }
         RefKind::Callsign => query_one(
@@ -964,6 +982,21 @@ mod tests {
         let fx = Fixture::new();
         fx.line("abcdef01-line", "curly-apple", None);
         fx.session(UUID_A, "abcdef01-line", "/u/src/tug", "live");
+        assert_eq!(found(fx.find("abcdef01")).session_id, UUID_A);
+    }
+
+    #[test]
+    fn a_retired_lines_prefix_resolves_here_to_the_line_it_became() {
+        let fx = Fixture::new();
+        fx.line("line-1", "curly-apple", None);
+        fx.session(UUID_A, "line-1", "/u/src/tug", "live");
+        fx.ledger()
+            .execute(
+                "INSERT INTO retired_lines (line_id, became, retired_at)
+                 VALUES ('abcdef01-line', 'line-1', 0)",
+                [],
+            )
+            .unwrap();
         assert_eq!(found(fx.find("abcdef01")).session_id, UUID_A);
     }
 

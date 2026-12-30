@@ -572,6 +572,10 @@ pub struct AgentSupervisor {
     pub merger_register_tx: mpsc::Sender<MergerRegistration>,
     /// Runtime configuration.
     pub config: AgentSupervisorConfig,
+    /// Who a session's bridge asks whether its engine is signed in. A test
+    /// states the answer, so that a Codex spawn reads no login of the
+    /// machine's.
+    pub(crate) auth_probe: AuthProbe,
     /// Per-workspace feed registry. `do_spawn_session` calls
     /// `registry.get_or_create`; `do_close_session` calls
     /// `registry.release`. Shared across the whole tugcast process.
@@ -2582,6 +2586,7 @@ impl AgentSupervisor {
             pages,
         } = deps;
         let sup = Self {
+            auth_probe: AuthProbe::ByEngine,
             ledger: Arc::new(Mutex::new(HashMap::new())),
             session_state,
             session_sideband,
@@ -6556,6 +6561,7 @@ impl AgentSupervisor {
         let panic_recorder = self.sessions_recorder.clone();
         let held_return = self.held_return();
         let start_gate = self.config.spawn_gate.clone();
+        let auth_probe = self.auth_probe.clone();
         tokio::spawn(async move {
             // Wait for a turn to start, if a launch's restores are starting
             // ahead of this one ([`spawn_gate`]). The states are subscribed
@@ -6588,7 +6594,7 @@ impl AgentSupervisor {
                 changeset_bumper_for_bridge,
                 cancel_for_bridge,
                 DEFAULT_RETRY_DELAY,
-                AuthProbe::ByEngine,
+                auth_probe,
                 Some(held_return.clone()),
             );
             // The handle to this task is dropped, so an unwind out of the

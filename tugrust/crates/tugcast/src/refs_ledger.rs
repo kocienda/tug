@@ -22,6 +22,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::feeds::text_ref::TextRef;
+use crate::retired_lines::RetiredLine;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RefsLedgerError {
@@ -349,6 +350,48 @@ impl RefsLedger {
             params![line_id, anchor_msg_id],
         )?;
         Ok(moved)
+    }
+
+    /// Whether a run is recorded on `line_id`.
+    pub fn names_line(&self, line_id: &str) -> Result<bool, RefsLedgerError> {
+        let conn = self.db.lock();
+        Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM refs_runs WHERE line_id = ?1)",
+            params![line_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Move each retired line's run onto the line it became, replacing the
+    /// older run that line holds, after giving the run on each line in
+    /// `anchors` its new anchor. Marks each line's pass done, all in one
+    /// transaction.
+    pub fn rejoin_lines(
+        &self,
+        retired: &[&RetiredLine],
+        anchors: &[(String, String)],
+        now_ms: i64,
+    ) -> Result<(), RefsLedgerError> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        for (line_id, anchor) in anchors {
+            tx.execute(
+                "UPDATE refs_runs SET anchor_msg_id = ?2 WHERE line_id = ?1",
+                params![line_id, anchor],
+            )?;
+        }
+        for line in retired {
+            tx.execute(
+                "UPDATE OR REPLACE refs_runs SET line_id = ?2 WHERE line_id = ?1",
+                params![line.line_id, line.became],
+            )?;
+            tx.execute(
+                "INSERT OR REPLACE INTO backfills (name, done_at_ms) VALUES (?1, ?2)",
+                params![line.pass_name(), now_ms],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// The line's latest run, or `None` if it has never completed one.

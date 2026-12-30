@@ -1,12 +1,13 @@
 //! The `sessions.db` tables other crates read, in one place.
 //!
 //! `sessions.db` is tugcast's per-instance ledger, and tugcast's
-//! `SessionLedger` creates every one of its tables. Three of them are a
+//! `SessionLedger` creates every one of its tables. Four of them are a
 //! contract beyond tugcast: tugarc-core joins `sessions` to `lines` to name
 //! the session behind a commit and reads `sessions` for an arc's seat,
 //! tugtool's `restore-names` writes a stranded line's segment back, and
-//! `session_finder` resolves a callsign through all three — `minted_tags`
-//! being the arbiter a retired callsign still resolves through. Their
+//! `session_finder` resolves a citation through all four — `minted_tags`
+//! being the arbiter a retired callsign still resolves through, and
+//! `retired_lines` the same for a retired line's short id. Their
 //! DDL lives here so that contract is written once, on purpose; tugcast runs
 //! these strings, and the ledger fixture builds its `sessions.db` from them.
 //!
@@ -180,27 +181,49 @@ pub const CREATE_MINTED_TAGS_SQL: &str = "
     );
 ";
 
+/// The lines folded into another, and which one each became.
+pub const CREATE_RETIRED_LINES_SQL: &str = "
+    -- A line whose segments were moved onto the line they were split from
+    -- (tugcast's `line_rejoin`). Its `lines` row is gone, and this is what is
+    -- left of its id: commits cite a line by the first eight characters of
+    -- it, and the machine-wide session index may still name it. `became` is
+    -- always a line that stands, never another retired one.
+    --
+    -- ROWS ARE NEVER DELETED FROM THIS TABLE, for the reason `minted_tags`
+    -- gives: a commit's citation outlives the row it named.
+    --
+    -- `followed_at` is when the ledgers kept apart from this one had all
+    -- followed. NULL is work still owed, which the next launch does.
+    CREATE TABLE IF NOT EXISTS retired_lines (
+        line_id     TEXT PRIMARY KEY,
+        became      TEXT NOT NULL,
+        retired_at  INTEGER NOT NULL,
+        followed_at INTEGER
+    );
+";
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rusqlite::Connection;
 
     #[test]
-    fn the_three_tables_create_in_order_and_idempotently() {
+    fn the_tables_create_in_order_and_idempotently() {
         let conn = Connection::open_in_memory().unwrap();
         for _ in 0..2 {
             conn.execute_batch(CREATE_LINES_SQL).unwrap();
             conn.execute_batch(CREATE_SESSIONS_SQL).unwrap();
             conn.execute_batch(CREATE_MINTED_TAGS_SQL).unwrap();
+            conn.execute_batch(CREATE_RETIRED_LINES_SQL).unwrap();
         }
         let tables: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'
-                 AND name IN ('lines', 'sessions', 'minted_tags')",
+                 AND name IN ('lines', 'sessions', 'minted_tags', 'retired_lines')",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(tables, 3);
+        assert_eq!(tables, 4);
     }
 }

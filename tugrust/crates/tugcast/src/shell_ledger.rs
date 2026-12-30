@@ -24,6 +24,7 @@
 //! rides the line's next user message; the watermark was seeded past every
 //! receipt that existed when it was introduced, so nothing old is told.
 
+use crate::retired_lines::RetiredLine;
 use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -584,6 +585,68 @@ impl ShellLedger {
             params![id, anchor_msg_id],
         )?;
         Ok(moved)
+    }
+
+    /// Whether anything here is recorded on `line_id`.
+    pub fn names_line(&self, line_id: &str) -> Result<bool, ShellLedgerError> {
+        let conn = self.db.lock();
+        Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM shell_exchanges WHERE line_id = ?1)
+                 OR EXISTS (SELECT 1 FROM landing_watermarks WHERE line_id = ?1)
+                 OR EXISTS (SELECT 1 FROM pr_links WHERE line_id = ?1)",
+            params![line_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Move everything recorded on each retired line onto the line it became,
+    /// give each row in `anchors` its new anchor, and mark each line's move
+    /// done, in one transaction.
+    ///
+    /// Of two landing watermarks the higher stands. Ids are the ledger's, not
+    /// a line's, so the higher one covers all the lower one did, and no
+    /// landing the model has been told is told again.
+    pub fn rejoin_lines(
+        &self,
+        retired: &[&RetiredLine],
+        anchors: &[(i64, String)],
+        now_ms: i64,
+    ) -> Result<(), ShellLedgerError> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        for (id, anchor) in anchors {
+            tx.execute(
+                "UPDATE shell_exchanges SET anchor_msg_id = ?2 WHERE id = ?1",
+                params![id, anchor],
+            )?;
+        }
+        for line in retired {
+            for table in ["shell_exchanges", "pr_links"] {
+                tx.execute(
+                    &format!("UPDATE {table} SET line_id = ?2 WHERE line_id = ?1"),
+                    params![line.line_id, line.became],
+                )?;
+            }
+            tx.execute(
+                "INSERT INTO landing_watermarks (line_id, told_through_id, updated_at_ms)
+                 SELECT ?2, told_through_id, updated_at_ms FROM landing_watermarks
+                 WHERE line_id = ?1
+                 ON CONFLICT(line_id) DO UPDATE SET
+                     told_through_id = MAX(told_through_id, excluded.told_through_id),
+                     updated_at_ms = MAX(updated_at_ms, excluded.updated_at_ms)",
+                params![line.line_id, line.became],
+            )?;
+            tx.execute(
+                "DELETE FROM landing_watermarks WHERE line_id = ?1",
+                params![line.line_id],
+            )?;
+            tx.execute(
+                "INSERT OR REPLACE INTO backfills (name, done_at_ms) VALUES (?1, ?2)",
+                params![line.pass_name(), now_ms],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Exchanges matching a filter, newest-first — the read behind the

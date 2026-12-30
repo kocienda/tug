@@ -297,23 +297,14 @@ impl AgentSupervisor {
                 .collect()
         };
         let requested_has_entry = entries.iter().any(|(id, _)| id == requested);
-        // The requested segment's row: whether it is live decides a line
-        // match, and its line is the fallback for a payload that named none.
-        let row = self
+        // Whether the requested segment's row is live decides a line match.
+        let requested_closed = self
             .session_ledger
             .as_ref()
-            .and_then(|l| l.get(&requested.0).ok().flatten());
-        let requested_closed = row
-            .as_ref()
+            .and_then(|l| l.get(&requested.0).ok().flatten())
             .is_some_and(|row| row.state != crate::session_ledger::SessionState::Live);
-        // The line the requested id belongs to: the one the payload named,
-        // else the one the sessions ledger files that segment under. A reload
-        // carries the line it is seating on, so the ledger read is the
-        // fallback rather than the path.
-        let line = line_id
-            .map(str::to_owned)
-            .filter(|id| !id.is_empty())
-            .or_else(|| row.map(|row| row.line_id).filter(|id| !id.is_empty()));
+        // The line `settled_line` answered for the requested id.
+        let line = line_id.map(str::to_owned);
         let mut by_line: Option<TugSessionId> = None;
         for (key, entry_arc) in entries {
             if &key == requested {
@@ -355,6 +346,71 @@ impl AgentSupervisor {
                 HeldBridge::Attach(key)
             }
         })
+    }
+
+    /// **The line `requested` is on, settled once for the whole spawn**
+    /// ([D167]). The recorded line is the only answer for a session the ledger
+    /// knows; the one the page named is used for a session it does not, which
+    /// is how a conversation begins. A page may repeat the recorded line and
+    /// can never replace it: one that came back after a restart with nothing in
+    /// its stores used to make a line up, and the arc stages that followed were
+    /// recorded on that.
+    ///
+    /// The session asked about is the one the address is running now. A bridge
+    /// that began a new conversation under its first id has moved to another
+    /// line, and that id's own row still names the one it left.
+    ///
+    /// A switch to another engine opens a session the ledger has not seen, and
+    /// goes on with the conversation it leaves: `switch_from`'s recorded line
+    /// answers for it. A move to another directory is not asked about here,
+    /// because it begins a line and the page names it.
+    ///
+    /// `None` when the ledger knows neither session and the page named no
+    /// line.
+    async fn settled_line(
+        &self,
+        card_id: &str,
+        requested: &TugSessionId,
+        switch_from: Option<&TugSessionId>,
+        named: Option<String>,
+    ) -> Option<String> {
+        let named = named.filter(|id| !id.is_empty());
+        let mut recorded = self.recorded_line(requested).await;
+        if let (None, Some(from)) = (&recorded, switch_from) {
+            recorded = self.recorded_line(from).await;
+        }
+        let Some(recorded) = recorded else {
+            return named;
+        };
+        if let Some(named) = named.filter(|named| *named != recorded) {
+            warn!(
+                event = "spawn.named_another_line",
+                card_id,
+                session = %requested,
+                recorded_line = %recorded,
+                named_line = %named,
+                "spawn_session: the page named a line the session is not on; keeping the recorded one"
+            );
+        }
+        Some(recorded)
+    }
+
+    /// The line the ledger has for the session `address` is running, or for
+    /// the address itself when nothing is held under it.
+    async fn recorded_line(&self, address: &TugSessionId) -> Option<String> {
+        let held = self.ledger.lock().await.get(address).cloned();
+        let running = match held {
+            Some(entry) => entry.lock().await.engine_session_id.clone(),
+            None => None,
+        };
+        let address = address.as_str().to_owned();
+        self.ledger_handle()?
+            .run(move |ledger| {
+                running
+                    .and_then(|id| ledger.line_of(&id))
+                    .or_else(|| ledger.line_of(&address))
+            })
+            .await
     }
 
     /// **The pay-per-token gate ([B08]).** A session never starts on a login
@@ -466,6 +522,12 @@ impl AgentSupervisor {
             );
             return Err(ControlError::SwitchOnArc);
         }
+        // Settled before anything below reads it: the search for a bridge to
+        // re-hold, the entry, the hand-over to another engine and the closing
+        // of what the card left all take this answer.
+        let line_id = self
+            .settled_line(card_id, &tug_session_id, switch_from.as_ref(), line_id)
+            .await;
         // **One card, one bridge ([B03]).** Before anything is acquired or
         // inserted, ask whether this card is already hosting the session it
         // is asking for under another of its line's ids. A hit re-points the
@@ -829,20 +891,10 @@ impl AgentSupervisor {
                 // authoritatively when the bridge promotes the session.
                 entry.tag = tag;
             }
-            // The line the entry is on ([P03]/[P04]). The payload's is the
-            // authority — the deck mints it from the drop on a fresh spawn and
-            // sends the binding's on a resume. A resume that carries none
-            // (every client before this model) reads it off the row it is
-            // resuming, so a card restored by an older deck still lands on its
-            // own line rather than starting a second one.
-            if let Some(line_id) = line_id.filter(|id| !id.is_empty()) {
-                entry.line_id = Some(line_id);
-            } else if entry.line_id.is_none() {
-                entry.line_id = entry
-                    .engine_session_id
-                    .as_deref()
-                    .or(Some(tug_session_id.as_str()))
-                    .and_then(|id| self.session_ledger.as_ref()?.line_of(id));
+            // The line the entry is on, as settled above. The bridge records
+            // every later segment on what stands here, without a lookup.
+            if line_id.is_some() {
+                entry.line_id = line_id;
             }
             entry.session_mode
         };

@@ -16,6 +16,8 @@ const fresh = (openingCommand: unknown) => ({
   tugSessionId: "s-1",
   projectDir: "/p",
   reason: "restore-open",
+  lineId: "line-1",
+  tag: "curly-apple",
   openingCommand,
 });
 
@@ -27,6 +29,8 @@ describe("parseBodyIntent fresh opening command", () => {
       tugSessionId: "s-1",
       projectDir: "/p",
       reason: "restore-open",
+      lineId: "line-1",
+      tag: "curly-apple",
       openingCommand: { name: "arc", args: "x @b.md" },
     });
   });

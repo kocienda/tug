@@ -22,8 +22,11 @@
 //! gateways read the live head now; this pass gives the rows already on disk
 //! the anchor they would have carried, and runs once.
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use crate::refs_ledger::RefsLedger;
-use crate::session_ledger::{LineSegment, SessionLedger};
+use crate::session_ledger::{AssistantTimeline, LineSegment, SessionLedger};
 use crate::shell_ledger::ShellLedger;
 
 /// How many rows each ledger's backfill touched.
@@ -143,19 +146,7 @@ pub fn reanchor_rotated_lines(
     now_ms: i64,
 ) -> ReanchorCounts {
     let mut counts = ReanchorCounts::default();
-    let mut segments_by_line: std::collections::HashMap<String, Vec<LineSegment>> =
-        std::collections::HashMap::new();
-    let mut segments_of = |line_id: &str| -> Vec<LineSegment> {
-        segments_by_line
-            .entry(line_id.to_owned())
-            .or_insert_with(|| {
-                sessions.segments_of_line(line_id).unwrap_or_else(|err| {
-                    tracing::warn!(line = %line_id, error = %err, "reanchor: segments read failed");
-                    Vec::new()
-                })
-            })
-            .clone()
-    };
+    let mut seats = Seats::new(sessions);
 
     if let Some(shell) = shell {
         match shell.backfill_done(REANCHOR_PASS) {
@@ -163,10 +154,8 @@ pub fn reanchor_rotated_lines(
             Ok(false) => match shell.anchored_rows() {
                 Ok(rows) => {
                     for row in rows {
-                        let segments = segments_of(&row.line_id);
-                        let Some(anchor) = corrected_anchor(
-                            sessions,
-                            &segments,
+                        let Some(anchor) = seats.corrected_anchor(
+                            &row.line_id,
                             &row.tug_session_id,
                             row.at_ms,
                             &row.anchor_msg_id,
@@ -198,10 +187,8 @@ pub fn reanchor_rotated_lines(
             Ok(false) => match refs.anchored_runs() {
                 Ok(runs) => {
                     for run in runs {
-                        let segments = segments_of(&run.line_id);
-                        let Some(anchor) = corrected_anchor(
-                            sessions,
-                            &segments,
+                        let Some(anchor) = seats.corrected_anchor(
+                            &run.line_id,
                             &run.tug_session_id,
                             run.at_ms,
                             &run.anchor_msg_id,
@@ -237,36 +224,76 @@ pub fn reanchor_rotated_lines(
     counts
 }
 
-/// The anchor a row written at `at_ms` under `writer` should carry, when the
-/// one it carries is not it. `None` when the row is not affected — its line
-/// has one segment, or the writer *was* the seated segment — or when the
-/// right anchor cannot be recomputed.
-fn corrected_anchor(
-    sessions: &SessionLedger,
-    segments: &[LineSegment],
-    writer: &str,
-    at_ms: i64,
-    stored: &str,
-) -> Option<String> {
-    if segments.len() < 2 {
-        return None;
+/// Which segment held a line at a moment, and what had been said by then.
+/// Each line's segments and each transcript are read once, however many rows
+/// ask about them.
+pub(crate) struct Seats<'a> {
+    sessions: &'a SessionLedger,
+    segments: HashMap<String, Rc<Vec<LineSegment>>>,
+    timelines: HashMap<String, Option<AssistantTimeline>>,
+}
+
+impl<'a> Seats<'a> {
+    pub(crate) fn new(sessions: &'a SessionLedger) -> Self {
+        Self {
+            sessions,
+            segments: HashMap::new(),
+            timelines: HashMap::new(),
+        }
     }
-    // The segment seated at the row's moment: the newest recorded at or
-    // before it. A row older than every segment — a clock the ledger never
-    // saw — belongs to the first.
-    let seated = segments
-        .iter()
-        .rev()
-        .find(|segment| segment.created_at <= at_ms)
-        .unwrap_or(&segments[0]);
-    if seated.session_id == writer {
-        return None;
+
+    fn segments_of(&mut self, line_id: &str) -> Rc<Vec<LineSegment>> {
+        let sessions = self.sessions;
+        Rc::clone(self.segments.entry(line_id.to_owned()).or_insert_with(|| {
+            Rc::new(sessions.segments_of_line(line_id).unwrap_or_else(|err| {
+                tracing::warn!(line = %line_id, error = %err, "reanchor: segments read failed");
+                Vec::new()
+            }))
+        }))
     }
-    let anchor = sessions.assistant_msg_id_at(&seated.session_id, &seated.project_dir, at_ms)?;
-    if anchor == stored {
-        return None;
+
+    /// The anchor a row written on `line_id` at `at_ms` under `writer` should
+    /// carry, when the one it carries is not it. `None` when the row is not
+    /// affected — its line has one segment, or the writer *was* the seated
+    /// segment — or when the right anchor cannot be recomputed.
+    pub(crate) fn corrected_anchor(
+        &mut self,
+        line_id: &str,
+        writer: &str,
+        at_ms: i64,
+        stored: &str,
+    ) -> Option<String> {
+        let segments = self.segments_of(line_id);
+        if segments.len() < 2 {
+            return None;
+        }
+        // The segment seated at the row's moment: the newest recorded at or
+        // before it. A row older than every segment — a clock the ledger
+        // never saw — belongs to the first.
+        let seated = segments
+            .iter()
+            .rposition(|segment| segment.created_at <= at_ms)
+            .unwrap_or(0);
+        // A row written as a segment was seated, before it had said anything,
+        // follows the last word of the one before it. The walk stops at the
+        // writer, whose own word the row already carries.
+        for segment in segments[..=seated].iter().rev() {
+            if segment.session_id == writer {
+                return None;
+            }
+            let sessions = self.sessions;
+            let timeline = self
+                .timelines
+                .entry(segment.session_id.clone())
+                .or_insert_with(|| {
+                    sessions.assistant_timeline(&segment.session_id, &segment.project_dir)
+                });
+            if let Some(anchor) = timeline.as_ref().and_then(|said| said.newest_at(at_ms)) {
+                return (anchor != stored).then(|| anchor.to_owned());
+            }
+        }
+        None
     }
-    Some(anchor)
 }
 
 #[cfg(test)]

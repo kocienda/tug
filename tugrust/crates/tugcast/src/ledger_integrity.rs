@@ -619,37 +619,40 @@ fn newest_backup_ms(dir: &Path, stem: &str) -> Option<u128> {
 /// Failures are logged, never fatal — a backup pass must not take down
 /// the server.
 pub fn snapshot_backups(targets: &[(&str, &Path)]) {
-    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     for (db, live_path) in targets {
-        let Some(parent) = live_path.parent() else {
-            continue;
-        };
-        let Some(stem) = live_path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        let backups = parent.join("backups");
-        if let Err(err) = std::fs::create_dir_all(&backups) {
-            tracing::warn!(dir = %backups.display(), error = %err, "cannot create ledger backups dir");
-            continue;
-        }
-        let ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or(0);
-        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        // Zero-padded so lexicographic name order is age order for prune.
-        let dest = backups.join(format!("{stem}-{ms:013}-{seq:06}.db"));
-        match snapshot_into(live_path, &dest) {
-            Ok(()) => {
-                tracing::info!(db, dest = %dest.display(), "ledger snapshot backup written")
-            }
-            Err(err) => {
-                tracing::warn!(db, error = %err, "ledger snapshot backup failed");
-                continue;
-            }
-        }
-        prune_backups(&backups, stem);
+        snapshot_backup(db, live_path);
     }
+}
+
+/// [`snapshot_backups`] for one ledger, saying whether the backup was
+/// written: what a repair asks before it changes the file.
+pub fn snapshot_backup(db: &str, live_path: &Path) -> bool {
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let Some(parent) = live_path.parent() else {
+        return false;
+    };
+    let Some(stem) = live_path.file_stem().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    let backups = parent.join("backups");
+    if let Err(err) = std::fs::create_dir_all(&backups) {
+        tracing::warn!(dir = %backups.display(), error = %err, "cannot create ledger backups dir");
+        return false;
+    }
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // Zero-padded so lexicographic name order is age order for prune.
+    let dest = backups.join(format!("{stem}-{ms:013}-{seq:06}.db"));
+    if let Err(err) = snapshot_into(live_path, &dest) {
+        tracing::warn!(db, error = %err, "ledger snapshot backup failed");
+        return false;
+    }
+    tracing::info!(db, dest = %dest.display(), "ledger snapshot backup written");
+    prune_backups(&backups, stem);
+    true
 }
 
 /// Online snapshot backup of the database at `live_path`: `VACUUM INTO dest`,

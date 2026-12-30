@@ -1806,21 +1806,20 @@ impl SessionLedger {
         anchor
     }
 
-    /// The assistant `message.id` that was the newest in `session_id`'s
-    /// transcript **as of** `at_ms` — the anchor a row written at that moment
-    /// would have carried, had it read this file.
+    /// When each assistant message in `session_id`'s transcript was said, so
+    /// a repair can ask which was the newest **as of** a moment: the anchor a
+    /// row written then would have carried, had it read this file.
     ///
     /// The repair's read, not the gateway's: it takes the segment outright
-    /// rather than resolving one, and it scans the whole file rather than the
+    /// rather than resolving one, and it reads the whole file rather than the
     /// tail, because the moment asked about may be hours up the transcript.
     /// `None` on any surprise, exactly as the live read.
-    pub fn assistant_msg_id_at(
+    pub fn assistant_timeline(
         &self,
         session_id: &str,
         project_dir: &str,
-        at_ms: i64,
-    ) -> Option<String> {
-        assistant_msg_id_at_in(&self.segment_history(session_id, project_dir)?, at_ms)
+    ) -> Option<AssistantTimeline> {
+        AssistantTimeline::read(&self.segment_history(session_id, project_dir)?)
     }
 
     /// Where segment `session_id`'s history is when it runs under
@@ -2086,6 +2085,7 @@ impl SessionLedger {
         conn.execute_batch(tugcore::session_schema::CREATE_LINES_SQL)?;
         conn.execute_batch(tugcore::session_schema::CREATE_SESSIONS_SQL)?;
         conn.execute_batch(tugcore::session_schema::CREATE_MINTED_TAGS_SQL)?;
+        conn.execute_batch(tugcore::session_schema::CREATE_RETIRED_LINES_SQL)?;
         conn.execute_batch(
             "
             CREATE TABLE IF NOT EXISTS turns (
@@ -4460,10 +4460,14 @@ impl SessionLedger {
         // The same eight characters, read as a line's. A `Tug-Session:`
         // trailer parenthesizes the **line's** short id, so this is the arm a
         // citation written by this build resolves through; the segment-prefix
-        // arm above answers every trailer written before it.
+        // arm above answers every trailer written before it. A line folded
+        // into another is cited by the id it had, so it answers here too.
         let mut line_prefixed = conn.prepare(&format!(
             "SELECT {SESSION_COLUMNS} FROM {SESSIONS_JOINED}
-             WHERE s.line_id IN (SELECT line_id FROM lines WHERE line_id LIKE ?1 || '%')
+             WHERE s.line_id IN (SELECT line_id FROM lines WHERE line_id LIKE ?1 || '%'
+                                 UNION
+                                 SELECT became FROM retired_lines
+                                 WHERE line_id LIKE ?1 || '%')
                AND s.state != 'failed'
              {RESUME_SEGMENT_ORDER}
              LIMIT 1"
@@ -5202,7 +5206,7 @@ impl SessionLedger {
                 // meeting a transcript for the first time — rebuilt after a
                 // loss, or opened by another instance — revives that line
                 // rather than minting a stranger's callsign over the user's.
-                let remembered = self.remembered_line(session_id);
+                let remembered = self.remembered_line(&tx, session_id);
                 let (line_id, tag) = match remembered.as_ref() {
                     Some((line_id, tag, _)) => (Some(line_id.as_str()), Some(tag.as_str())),
                     None => (None, None),
@@ -5265,14 +5269,205 @@ impl SessionLedger {
     /// What the machine-wide session index remembers of `session_id`: the
     /// line it belonged to, the callsign that line wore, and its title —
     /// `None` when the index has no row, or a row with no line or callsign.
-    fn remembered_line(&self, session_id: &str) -> Option<(String, String, Option<String>)> {
+    ///
+    /// The index may still name a line this ledger has since folded into
+    /// another ([`crate::line_rejoin`]). The answer is then the line it
+    /// became, under the callsign that line wears: read as written, the
+    /// memory would undo the fold.
+    fn remembered_line(
+        &self,
+        conn: &Connection,
+        session_id: &str,
+    ) -> Option<(String, String, Option<String>)> {
         let index = self.session_index.as_ref()?;
         let entry = index.lookup_uuid(session_id)?;
         let tag = entry.callsign.filter(|t| !t.is_empty())?;
         if entry.line_id.is_empty() {
             return None;
         }
-        Some((entry.line_id, tag, entry.title.filter(|t| !t.is_empty())))
+        let title = entry.title.filter(|t| !t.is_empty());
+        match crate::line_rejoin::survivor_of(conn, &entry.line_id) {
+            Ok(None) => Some((entry.line_id, tag, title)),
+            Ok(Some(survivor)) => conn
+                .query_row(
+                    "SELECT tag FROM lines WHERE line_id = ?1",
+                    params![survivor],
+                    |row| row.get(0),
+                )
+                .ok()
+                .map(|worn| (survivor, worn, title)),
+            Err(err) => {
+                tracing::warn!(session_id, error = %err, "retired line lookup failed");
+                None
+            }
+        }
+    }
+
+    /// Put every arc whose stages were recorded on another line back on the
+    /// line it was opened on ([`crate::line_rejoin`]), and return the lines
+    /// that were folded.
+    ///
+    /// `copy_first` is called once, before anything is written, and only when
+    /// there is something to repair: it keeps a copy of this ledger and says
+    /// whether it did. Without a copy nothing is changed, and the next launch
+    /// tries again. Every fold is in one transaction, so a launch cut short
+    /// leaves the ledger as it was.
+    pub fn rejoin_split_lines(
+        &self,
+        now: i64,
+        copy_first: impl FnOnce() -> bool,
+    ) -> Result<Vec<crate::line_rejoin::SplitLine>, LedgerError> {
+        // Its own statement, so the lock is released before the copy reads
+        // the file through a connection of its own.
+        let found = crate::line_rejoin::next_split(&self.db.lock())?;
+        if found.is_none() {
+            return Ok(Vec::new());
+        }
+        if !copy_first() {
+            tracing::warn!("split arcs left as they are: the session ledger could not be copied");
+            return Ok(Vec::new());
+        }
+        let mut folded = Vec::new();
+        {
+            let mut conn = self.db.lock();
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            // Asked again after each fold: a stage whose parent was itself on
+            // a folded line is judged by where that parent is now.
+            while let Some(split) = crate::line_rejoin::next_split(&tx)? {
+                crate::line_rejoin::rejoin(&tx, &split, now)?;
+                folded.push(split);
+            }
+            tx.commit()?;
+        }
+        for split in &folded {
+            tracing::info!(
+                line = %split.opening,
+                retired = %split.later,
+                "an arc's stages rejoined the line it was opened on"
+            );
+        }
+        self.notify_sessions_changed();
+        Ok(folded)
+    }
+
+    /// The retired lines the other ledgers may still name, oldest first
+    /// ([`crate::retired_lines`]).
+    pub fn retired_lines_to_follow(
+        &self,
+    ) -> Result<Vec<crate::retired_lines::RetiredLine>, LedgerError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT line_id, became FROM retired_lines
+             WHERE followed_at IS NULL ORDER BY retired_at, rowid",
+        )?;
+        let retired = stmt
+            .query_map([], |row| {
+                Ok(crate::retired_lines::RetiredLine {
+                    line_id: row.get(0)?,
+                    became: row.get(1)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(retired)
+    }
+
+    /// Record that no other ledger names a retired line any longer.
+    pub fn mark_retired_lines_followed(&self, now: i64) -> Result<(), LedgerError> {
+        self.db.lock().execute(
+            "UPDATE retired_lines SET followed_at = ?1 WHERE followed_at IS NULL",
+            params![now],
+        )?;
+        Ok(())
+    }
+
+    /// Move the file changes recorded on a retired line onto the line it
+    /// became. Says whether none is left behind.
+    ///
+    /// Only the instance that holds the writer claim does it; another leaves
+    /// the rows for a launch that does. It is not journaled: a replay stamps
+    /// each row from its session, which is on the surviving line by now.
+    ///
+    /// `copy_first` is asked only when there is a row to move, and nothing is
+    /// changed if it answers no.
+    pub fn rejoin_file_events(
+        &self,
+        copy_first: impl FnOnce() -> bool,
+    ) -> Result<bool, LedgerError> {
+        const OWED: &str = "line_id IN (SELECT line_id FROM main.retired_lines
+                                        WHERE followed_at IS NULL)";
+        let named: bool = self.db.lock().query_row(
+            &format!("SELECT EXISTS (SELECT 1 FROM changes.file_events WHERE {OWED})"),
+            [],
+            |row| row.get(0),
+        )?;
+        if !named {
+            return Ok(true);
+        }
+        if !self.owns_changes_writer() {
+            tracing::info!(
+                "another instance owns the change ledger; a later launch moves its rows"
+            );
+            return Ok(false);
+        }
+        self.guard_changes_write()?;
+        if !copy_first() {
+            return Ok(false);
+        }
+        self.db.lock().execute(
+            &format!(
+                "UPDATE changes.file_events
+                 SET line_id = (SELECT r.became FROM main.retired_lines r
+                                WHERE r.line_id = file_events.line_id)
+                 WHERE {OWED}"
+            ),
+            [],
+        )?;
+        self.notify_sessions_changed();
+        Ok(true)
+    }
+
+    /// Move the machine-wide index's rows for `retired` onto the lines they
+    /// became, under the callsign and name those wear. Says whether none is
+    /// left behind; `copy_first` is as in
+    /// [`rejoin_file_events`](Self::rejoin_file_events).
+    pub fn rejoin_index_rows(
+        &self,
+        retired: &[crate::retired_lines::RetiredLine],
+        copy_first: impl FnOnce() -> bool,
+    ) -> Result<bool, LedgerError> {
+        let Some(index) = self.session_index.as_ref() else {
+            return Ok(false);
+        };
+        let failed = |err: tugcore::session_index::SessionIndexError| {
+            LedgerError::InvalidState(format!("session index: {err}"))
+        };
+        let instance = tugcore::instance::instance_id().unwrap_or_default();
+        let mut named = Vec::new();
+        for line in retired {
+            // A line the user has since deleted wears nothing to refile under.
+            if index.names_line(&instance, &line.line_id).map_err(failed)?
+                && let Some(survivor) = self.get_line(&line.became)?
+            {
+                named.push((line, survivor));
+            }
+        }
+        if named.is_empty() {
+            return Ok(true);
+        }
+        if !copy_first() {
+            return Ok(false);
+        }
+        for (line, survivor) in named {
+            index
+                .rejoin_line(&instance, &line.line_id, &line.became, &survivor.tag)
+                .map_err(failed)?;
+            if let Some(name) = survivor.name.as_deref() {
+                index
+                    .retitle_line(&instance, &line.became, Some(name))
+                    .map_err(failed)?;
+            }
+        }
+        Ok(true)
     }
 
     /// Rebind every session this ledger holds to the line and callsign the
@@ -5325,7 +5520,8 @@ impl SessionLedger {
         let mut rebound = 0usize;
         for (session_id, current, project_dir, created_at, last_used_at) in held {
             let born = if created_at > 0 { created_at } else { now };
-            let Some((line_id, tag, title)) = self.remembered_line(&session_id) else {
+            let remembered = self.remembered_line(&self.db.lock(), &session_id);
+            let Some((line_id, tag, title)) = remembered else {
                 continue;
             };
             let current = current.filter(|id| !id.is_empty());
@@ -11271,51 +11467,64 @@ fn entry_time_in(path: &Path, id: &str) -> Option<i64> {
     })
 }
 
-/// The newest assistant `message.id` in `path` whose entry is stamped at or
-/// before `at_ms`. The whole file is read, in order, and the last qualifying
-/// line wins; entries with no parseable `timestamp` are skipped, as are the
-/// sidechain and meta lines replay drops (see
-/// [`latest_assistant_msg_id_in`] for why that exclusion is load-bearing).
-fn assistant_msg_id_at_in(path: &Path, at_ms: i64) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let mut found: Option<String> = None;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
+/// The assistant messages of one transcript in file order, each with the
+/// moment it was stamped. Read once and asked as often as there are rows to
+/// place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssistantTimeline(Vec<(i64, String)>);
+
+impl AssistantTimeline {
+    /// Read the whole file at `path`. Entries with no parseable `timestamp`
+    /// are skipped, as are the sidechain and meta lines replay drops (see
+    /// [`latest_assistant_msg_id_in`] for why that exclusion is load-bearing).
+    fn read(path: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let mut said = Vec::new();
+        for line in text.lines() {
+            // Most of a transcript is tool output, so a line that cannot be
+            // an assistant's is dropped before the cost of parsing it.
+            if !line.contains("\"assistant\"") {
+                continue;
+            }
+            let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
+                continue;
+            };
+            if entry.get("type").and_then(|v| v.as_str()) != Some("assistant") {
+                continue;
+            }
+            if entry.get("isSidechain").and_then(|v| v.as_bool()) == Some(true)
+                || entry.get("isMeta").and_then(|v| v.as_bool()) == Some(true)
+            {
+                continue;
+            }
+            let Some(stamp) = entry
+                .get("timestamp")
+                .and_then(|v| v.as_str())
+                .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+                .map(|dt| dt.timestamp_millis())
+            else {
+                continue;
+            };
+            let id = entry
+                .get("message")
+                .and_then(|m| m.get("id"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            said.push((stamp, id.to_owned()));
         }
-        let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        if entry.get("type").and_then(|v| v.as_str()) != Some("assistant") {
-            continue;
-        }
-        if entry.get("isSidechain").and_then(|v| v.as_bool()) == Some(true)
-            || entry.get("isMeta").and_then(|v| v.as_bool()) == Some(true)
-        {
-            continue;
-        }
-        let Some(stamp) = entry
-            .get("timestamp")
-            .and_then(|v| v.as_str())
-            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
-            .map(|dt| dt.timestamp_millis())
-        else {
-            continue;
-        };
-        if stamp > at_ms {
-            break;
-        }
-        let id = entry
-            .get("message")
-            .and_then(|m| m.get("id"))
-            .and_then(|v| v.as_str())
-            .unwrap_or_default();
-        if !id.is_empty() {
-            found = Some(id.to_string());
-        }
+        Some(Self(said))
     }
-    found
+
+    /// The `message.id` that was the newest at `at_ms`: the last one before
+    /// the first entry stamped later.
+    pub fn newest_at(&self, at_ms: i64) -> Option<&str> {
+        self.0
+            .iter()
+            .take_while(|(stamp, _)| *stamp <= at_ms)
+            .filter(|(_, id)| !id.is_empty())
+            .last()
+            .map(|(_, id)| id.as_str())
+    }
 }
 
 /// Move `<root>/<encoded>/<sessionId>.jsonl` to
@@ -22010,8 +22219,9 @@ mod tests {
         );
         assert_eq!(
             fx.sessions
-                .assistant_msg_id_at("s1", "/proj", late)
-                .as_deref(),
+                .assistant_timeline("s1", "/proj")
+                .expect("the transcript")
+                .newest_at(late),
             Some("msg_01CLAUDE"),
         );
 
@@ -22021,7 +22231,7 @@ mod tests {
             fx.sessions.latest_assistant_msg_id("s1", Some("/proj")),
             None
         );
-        assert_eq!(fx.sessions.assistant_msg_id_at("s1", "/proj", late), None);
+        assert!(fx.sessions.assistant_timeline("s1", "/proj").is_none());
         assert_eq!(fx.sessions.segment_history("s1", "/proj"), None);
     }
 
@@ -23028,11 +23238,12 @@ mod tests {
             Some("01a29a19-daef-7b31-83fa-ef110d4f50eb")
         );
         // 2026-12-21T09:00:01Z, when the first turn's reply landed.
+        let timeline = AssistantTimeline::read(&path).expect("the journal");
         assert_eq!(
-            assistant_msg_id_at_in(&path, 1_797_843_601_000).as_deref(),
+            timeline.newest_at(1_797_843_601_000),
             Some("01a29a19-d3c5-70f3-b9cc-b6e3cf1aad1c")
         );
-        assert_eq!(assistant_msg_id_at_in(&path, 1_797_843_599_000), None);
+        assert_eq!(timeline.newest_at(1_797_843_599_000), None);
     }
 
     /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
@@ -23048,10 +23259,8 @@ mod tests {
             Some("resp_a3")
         );
         // 2026-12-21T15:00:04Z, the moment the first turn's last reply landed.
-        assert_eq!(
-            assistant_msg_id_at_in(&path, 1_797_865_204_000).as_deref(),
-            Some("resp_a2")
-        );
-        assert_eq!(assistant_msg_id_at_in(&path, 1_797_865_200_000), None);
+        let timeline = AssistantTimeline::read(&path).expect("the transcript");
+        assert_eq!(timeline.newest_at(1_797_865_204_000), Some("resp_a2"));
+        assert_eq!(timeline.newest_at(1_797_865_200_000), None);
     }
 }

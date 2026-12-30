@@ -576,6 +576,77 @@ describe("request_replay", () => {
   });
 });
 
+describe("a session command", () => {
+  function stubEngine(captured: OutboundMessage[], outputs: TranscriptOutboundMessage[]): StubReplayEngine {
+    return new StubReplayEngine({
+      transcript: {
+        schemaVersion: TRANSCRIPT_SCHEMA_VERSION,
+        tugcodeVersion: "stub",
+        turns: [
+          { index: 0, outputs },
+          { index: 1, outputs: makeMinimalTranscript().turns[0].outputs },
+        ],
+      },
+      sessionId: "sess-1",
+      emit: (m) => captured.push(m),
+    });
+  }
+
+  test("a rotation announces its stage before the init, and each one names the last as its parent", async () => {
+    const captured: OutboundMessage[] = [];
+    const engine = stubEngine(captured, makeMinimalTranscript().turns[0].outputs);
+    engine.dispatchTurn();
+    captured.length = 0;
+    await engine.handleSessionCommand("new", {
+      name: "implement",
+      arc: "an-arc",
+      document: ".tug/arcs/an-arc/brief.md",
+      prompt: "walk it",
+      submission_id: "sub-1",
+    });
+    expect(captured.map((m) => m.type)).toEqual(["session_segment", "session_init"]);
+    const [segment, init] = captured as unknown as Record<string, unknown>[];
+    expect(segment).toMatchObject({
+      kind: "rotation",
+      parentSessionId: "sess-1",
+      stage: "implement",
+      model: "",
+      arc: "an-arc",
+      document: ".tug/arcs/an-arc/brief.md",
+      prompt: "walk it",
+      submission_id: "sub-1",
+    });
+    expect(segment).not.toHaveProperty("steps");
+    expect(init.session_id).toBe(segment.newSessionId);
+
+    captured.length = 0;
+    await engine.handleSessionCommand("new", { name: "audit" });
+    expect(captured[0]).toMatchObject({ stage: "audit", parentSessionId: init.session_id });
+    // The transcript plays on across the rotations.
+    expect(engine.dispatchTurn()).toBe(true);
+    expect(engine.currentTurnIndex).toBe(2);
+  });
+
+  test("a plain new carries no stage, and ends a turn still streaming first", async () => {
+    const captured: OutboundMessage[] = [];
+    const engine = stubEngine(captured, makeMinimalTranscript().turns[0].outputs.slice(0, 1));
+    engine.dispatchTurn();
+    captured.length = 0;
+    await engine.handleSessionCommand("new");
+    expect(captured.map((m) => m.type)).toEqual(["turn_cancelled", "session_segment", "session_init"]);
+    expect(captured[1]).toMatchObject({ kind: "new", parentSessionId: "sess-1" });
+    expect(captured[1]).not.toHaveProperty("stage");
+  });
+
+  test("a fork or a continue is dropped", async () => {
+    const captured: OutboundMessage[] = [];
+    const engine = stubEngine(captured, []);
+    await engine.handleSessionCommand("fork");
+    await engine.handleSessionCommand("continue");
+    expect(captured).toEqual([]);
+  });
+});
+
 describe("stubTranscriptForSession", () => {
   test("finds the session's transcript in the named directory, and nothing else", () => {
     writeFileSync(join(workdir, "sess-stub.json"), JSON.stringify(makeMinimalTranscript()));
