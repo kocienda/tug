@@ -22,6 +22,8 @@ import {
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { BashToolBlock } from "@/components/tugways/cards/blocks/bash-tool-block";
 import { ReadToolBlock } from "@/components/tugways/cards/blocks/read-tool-block";
+import { EditToolBlock } from "@/components/tugways/cards/blocks/edit-tool-block";
+import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
 import { ToolBlockExpansionState } from "@/components/tugways/blocks/expansion-state";
 import type { SessionTranscriptDataSource, SessionRowDescriptor } from "@/lib/session-transcript-data-source";
 import type { PropertyStore } from "@/lib/property-store";
@@ -33,6 +35,7 @@ beforeAll(() => {
   _resetToolBlockRegistryForTests();
   registerToolBlock("bash", BashToolBlock);
   registerToolBlock("read", ReadToolBlock);
+  registerToolBlock("edit", EditToolBlock);
 });
 
 const NO_OPTIONS = { caseSensitive: false, wholeWord: false, grep: false };
@@ -425,6 +428,215 @@ describe("searchSegments — per-unit semantics", () => {
   test("the match limit caps the walk", () => {
     const rows = domRows([["aaaa", "aaaa"]]);
     expect(searchSegments(rows, "a", NO_OPTIONS, 5)).toHaveLength(5);
+  });
+});
+
+describe("grouped rows", () => {
+  const call = (id: string, toolName: string, input: unknown, more: Record<string, unknown> = {}): unknown => ({
+    kind: "tool_use",
+    messageKey: `m-${id}`,
+    toolUseId: id,
+    toolName,
+    input,
+    status: "done",
+    result: "",
+    structuredResult: null,
+    ...more,
+  });
+  const turn = assistantRow([
+    call("r1", "Read", { file_path: "/w/one.ts" }),
+    call("r2", "Read", { file_path: "/w/two.ts" }),
+    call("e1", "Edit", { file_path: "/w/three.ts" }),
+    call("b1", "Bash", { command: "rm -r out" }),
+  ]);
+  const GROUPED: TranscriptView = { ...TRANSCRIPT_VIEW_OFF, group_reading: true, group_edits: true };
+  const project = (view?: TranscriptView, expansion = new ToolBlockExpansionState(), row = turn): string[] =>
+    buildTranscriptSearchSegments(fixtureSource([row]), emptyStore, expansion, undefined, view)[0].map((s) => s.text);
+  const opened = (...keys: string[]): ToolBlockExpansionState => {
+    const expansion = new ToolBlockExpansionState();
+    for (const key of keys) expansion.set(key, false, true);
+    return expansion;
+  };
+  const EVERY_BLOCK = ["Read", "one.ts", "Read", "two.ts", "Edit", "three.ts", "Bash", "rm -r out"];
+
+  test("with every switch off, each call projects its own header", () => {
+    expect(project()).toEqual(EVERY_BLOCK);
+    expect(project(TRANSCRIPT_VIEW_OFF)).toEqual(EVERY_BLOCK);
+  });
+
+  test("a closed row projects its head and none of its calls", () => {
+    expect(project(GROUPED)).toEqual(["Read", "two.ts", "Changed", "three.ts", "Bash", "rm -r out"]);
+  });
+
+  test("one switch groups its own kind alone", () => {
+    expect(project({ ...TRANSCRIPT_VIEW_OFF, group_edits: true })).toEqual([
+      ...EVERY_BLOCK.slice(0, 4),
+      "Changed",
+      "three.ts",
+      "Bash",
+      "rm -r out",
+    ]);
+  });
+
+  test("an open row projects its head, its changed files, then its calls", () => {
+    expect(project(GROUPED, opened("row:r1", "row:e1"))).toEqual([
+      ...["Read", "two.ts", "Read", "one.ts", "Read", "two.ts"],
+      ...["Changed", "three.ts", "three.ts", "Edit", "three.ts"],
+      ...["Bash", "rm -r out"],
+    ]);
+  });
+
+  test("a row of checks projects its latest call's words, and open its calls too", () => {
+    const row = assistantRow([
+      call("c1", "Bash", { command: "bunx tsc --noEmit" }),
+      call("c2", "Bash", { command: "bun test src" }),
+    ]);
+    const view = { ...TRANSCRIPT_VIEW_OFF, group_checks: true };
+    expect(project(view, undefined, row)).toEqual(["Checks", "bun test src"]);
+    expect(project(view, opened("row:c1"), row)).toEqual([
+      ...["Checks", "bun test src"],
+      ...["Bash", "bunx tsc --noEmit", "Bash", "bun test src"],
+    ]);
+  });
+
+  test("consecutive work records project one line, and another call parts them", () => {
+    const row = assistantRow([
+      call("w1", "Bash", { command: "tugtool arc commit x", description: "Commit the round" }),
+      call("w2", "Bash", { command: "tugtool arc step x done 1", description: "Close the step" }),
+      call("r1", "Read", { file_path: "/w/one.ts" }),
+      call("w3", "Edit", { file_path: "/w/.tug/arcs/x/baseline.md" }),
+    ]);
+    const view = { ...TRANSCRIPT_VIEW_OFF, quiet_records: true };
+    const line = "Commit the round · Close the step";
+    expect(project(view, undefined, row)).toEqual([line, "Read", "one.ts", "baseline.md"]);
+  });
+
+  test("a red made good projects its mark, under the head of a closed row or in its own block", () => {
+    const row = assistantRow([
+      call("c1", "Bash", { command: "bunx tsc" }, { status: "error", result: "Exit code 2" }),
+      call("c2", "Bash", { command: "bunx tsc" }),
+    ]);
+    const records = { reports: { get: () => null, getSettled: () => null }, jobs: [] };
+    const marked = (view: Partial<TranscriptView>, expansion = new ToolBlockExpansionState()): string[] =>
+      buildTranscriptSearchSegments(
+        fixtureSource([row]),
+        emptyStore,
+        expansion,
+        undefined,
+        { ...TRANSCRIPT_VIEW_OFF, ...view },
+        records,
+      )[0].map((s) => s.text);
+    const blocks = ["Bash", "bunx tsc", "Made good later", "Bash", "bunx tsc"];
+    expect(marked({ reds_made_good: true })).toEqual(blocks);
+    expect(marked({ reds_made_good: true, group_checks: true })).toEqual(["Checks", "bunx tsc", "Made good later"]);
+    expect(marked({ reds_made_good: true, group_checks: true }, opened("row:c1"))).toEqual([
+      ...["Checks", "bunx tsc"],
+      ...blocks,
+    ]);
+    expect(marked({})).toEqual(["Bash", "bunx tsc", "Bash", "bunx tsc"]);
+  });
+
+  test("a call not placed yet is not on screen, and projects nothing", () => {
+    const messages = [call("r1", "Read", { file_path: "/w/one.ts" }), call("b1", "Bash", {}, { status: "pending" })];
+    const live = {
+      kind: "assistant",
+      turnKey: "t1",
+      messageStart: 0,
+      messageEnd: messages.length,
+      activeTurn: { turnKey: "t1", messages },
+    } as unknown as SessionRowDescriptor;
+    expect(project(GROUPED, undefined, live)).toEqual(["Read", "one.ts"]);
+  });
+});
+
+describe("a finished turn's folded work", () => {
+  let made = 0;
+  const call = (toolName: string, input: unknown, more: Record<string, unknown> = {}): Record<string, unknown> => {
+    made += 1;
+    return {
+      kind: "tool_use",
+      messageKey: `m-${made}`,
+      toolUseId: `w-${made}`,
+      toolName,
+      input,
+      status: "done",
+      result: "",
+      structuredResult: null,
+      ...more,
+    };
+  };
+  const said = (text: string, more: Record<string, unknown> = {}): unknown => {
+    made += 1;
+    return { kind: "assistant_text", messageKey: `m-${made}`, text, ...more };
+  };
+  const note = (text: string): unknown => ({ kind: "system_note", messageKey: `n-${text}`, source: "arc", text });
+  const thought = { kind: "assistant_thinking", messageKey: "m-thought", text: "hmm" };
+
+  const FOLD: TranscriptView = { ...TRANSCRIPT_VIEW_OFF, fold_finished: true };
+  /** The row's units; prose, which is projected elsewhere, reads as `¶`. */
+  const project = (
+    messages: unknown[],
+    { view = FOLD, open, workFolded = true }: { view?: TranscriptView; open?: string; workFolded?: boolean } = {},
+  ): string[] => {
+    const expansion = new ToolBlockExpansionState();
+    if (open !== undefined) expansion.set(open, false, true);
+    const row = { ...assistantRow(messages), workFolded };
+    const records = { reports: { get: () => null, getSettled: () => null }, jobs: [] };
+    return buildTranscriptSearchSegments(fixtureSource([row]), emptyStore, expansion, undefined, view, records)[0].map(
+      (s) => (s.kind === "dom" && s.pending === true ? "¶" : s.text),
+    );
+  };
+
+  const read = call("Read", { file_path: "/w/one.ts" });
+  const check = call("Bash", { command: "bun test" });
+  const turn = [said("Looking."), read, note("step started"), thought, check, said("Done.")];
+  const WORKED = ["Worked", "Read once and left the checks green"];
+  const EVERYTHING = ["¶", "Read", "one.ts", "step started", "Thinking", "¶", "Bash", "bun test", "¶"];
+
+  test("closed, the answer and the notes stand under one line", () => {
+    expect(project(turn)).toEqual([...WORKED, "step started", "¶"]);
+  });
+
+  test("open, the work follows its line", () => {
+    expect(project(turn, { open: `worked:${String(read.toolUseId)}` })).toEqual([...WORKED, ...EVERYTHING]);
+  });
+
+  test("nothing folds with the switch off, or before the user moves on", () => {
+    expect(project(turn, { view: TRANSCRIPT_VIEW_OFF })).toEqual(EVERYTHING);
+    expect(project(turn, { workFolded: false })).toEqual(EVERYTHING);
+  });
+
+  test("a turn with no answer after its last call does not fold", () => {
+    expect(project([said("Looking."), read])).toEqual(["¶", "Read", "one.ts"]);
+    const refused = said("You've hit your limit", { apiError: { error: "rate_limit" } });
+    expect(project([read, refused])).toEqual(["Read", "one.ts", "¶"]);
+  });
+
+  test("thinking after the last call is work, and prose there is the answer", () => {
+    expect(project([read, thought, said("One."), said("Two.")])).toEqual(["Worked", "Read once", "¶", "¶"]);
+  });
+
+  test("a call that drew a chart stands, and a turn that did nothing else does not fold", () => {
+    const spec = JSON.stringify({ tugchart: 1, form: "sparkline", values: [1, 2, 3] });
+    const chart = call(
+      "Bash",
+      { command: "tugtool chart commits" },
+      { result: `TUG-CHART: ${spec}`, structuredResult: { stdout: `TUG-CHART: ${spec}`, stderr: "" } },
+    );
+    const units = project([read, chart, said("Done.")]);
+    expect(units.slice(0, 4)).toEqual(["Worked", "Read once", "Bash", "tugtool chart commits"]);
+    expect(units[units.length - 1]).toBe("¶");
+    expect(project([chart, said("Done.")])[0]).toBe("Bash");
+  });
+
+  test("a grouped row's head folds with its calls, and is still closed when the work is open", () => {
+    const view: TranscriptView = { ...FOLD, group_reading: true };
+    const reads = [read, call("Read", { file_path: "/w/two.ts" }), said("Done.")];
+    expect(project(reads, { view })).toEqual(["Worked", "Read 2 times", "¶"]);
+    expect(project(reads, { view, open: `worked:${String(read.toolUseId)}` })).toEqual([
+      ...["Worked", "Read 2 times"],
+      ...["Read", "two.ts", "¶"],
+    ]);
   });
 });
 

@@ -204,7 +204,8 @@ export interface ClaudeSpawnConfig {
  * names, then the working rules that hold on every project,
  * then the charts the card draws: when to chart, the fence and its forms,
  * and the verbs that emit one; then the diagrams it draws, their fence, forms
- * and refusals; then the commands the card runs for the
+ * and refusals; then the block that says the user wants an answer to draw
+ * what it describes; then the commands the card runs for the
  * user: when a command is an offer, and the fence that declares one; and
  * last the run of arcs a session lays out, and the fence that queues it.
  */
@@ -222,6 +223,7 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
   "working-rules.md",
   "graphics.md",
   "diagrams.md",
+  "answer-figures.md",
   "run-offers.md",
   "prompt-offers.md",
   "arc-statements.md",

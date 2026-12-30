@@ -372,6 +372,23 @@ describe("ReportStore — a run that names its unit", () => {
     expect(store.getSettled("none")).toBeNull();
   });
 
+  test("a reader of many calls hears each one settle, and nothing in between", () => {
+    const store = new ReportStore();
+    let heard = 0;
+    const leave = store.subscribeSettled(() => {
+      heard += 1;
+    });
+    store.applyReport({ tool_use_id: "t", run_id: "l", label: "l", text: "a line" } as never, 1);
+    expect([heard, store.getSettledVersion()]).toEqual([0, 0]);
+    store.close("t");
+    store.close("quiet");
+    store.restoreSettled("u", [{ run_id: "l", text: "a line" }], 2);
+    expect([heard, store.getSettledVersion()]).toEqual([2, 2]);
+    leave();
+    store.restoreSettled("v", [{ run_id: "l", text: "a line" }], 3);
+    expect(heard).toBe(2);
+  });
+
   test("a restore does not replace a settled entry the page already holds", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "live", unit: "file", units: ROWS, run_id: "r" }, 1000);

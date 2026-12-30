@@ -26,8 +26,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    ARC_BLOCK_HEADING, ARC_BLOCK_MARKER, LANDINGS_HEADING, LANDINGS_MARKER, keep_user_text,
-    landings, main_line_records, user_record_opens_turn,
+    LANDINGS_HEADING, LANDINGS_MARKER, keep_user_text, landings, main_line_records,
+    user_record_opens_turn, without_appended_blocks,
 };
 
 /// The picture types a history's reader will name or serve. Anything else is
@@ -514,9 +514,7 @@ impl Submission {
             None => (raw, ""),
         };
         self.landed.extend(landings(tail).unwrap_or_default());
-        let arc_key = format!("{ARC_BLOCK_MARKER}\n{ARC_BLOCK_HEADING}");
-        let own = raw.rfind(&arc_key).map_or(raw, |at| &raw[..at]);
-        let kept = keep_user_text(own);
+        let kept = keep_user_text(without_appended_blocks(raw));
         if !kept.is_empty() {
             words.push(kept);
         }

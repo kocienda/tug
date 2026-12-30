@@ -774,7 +774,7 @@ function hasTable(table: ChartTable): boolean {
  * figures through that one registration, and no caller can leave one out.
  */
 export function renderChartInto(el: HTMLElement, source: string, options: RenderChartOptions = {}): Promise<void> {
-  return trackEnhancement(drawChartInto(el, source, options));
+  return trackEnhancement(drawChartInto(el, source, options), el);
 }
 
 /** The render itself; synchronous up to its first wait, as an `async` body is. */

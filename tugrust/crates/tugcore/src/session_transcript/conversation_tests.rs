@@ -289,6 +289,22 @@ fn ended(records: &[String]) -> (Vec<Vec<ConversationItem>>, bool) {
     (read.turns.into_iter().map(|t| t.items).collect(), taking)
 }
 
+/// The three blocks tugcast appends, run together after the words as one
+/// flat string, which is how a submission is stored before its engine writes it.
+#[test]
+fn the_appended_blocks_run_together_leave_the_words_and_the_landing() {
+    use super::super::{
+        ANSWER_FIGURES_HEADING, ANSWER_FIGURES_MARKER, ARC_BLOCK_HEADING, ARC_BLOCK_MARKER,
+    };
+    let figures = format!("{ANSWER_FIGURES_MARKER}\n{ANSWER_FIGURES_HEADING}\n- draw it");
+    let arc = format!("{ARC_BLOCK_MARKER}\n{ARC_BLOCK_HEADING}\n- arc lane");
+    let landings = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}\n- pushed main");
+    let read = conversation_str(&user(format!("Next.{figures}{arc}{landings}").into()), &[]);
+    let items = &read.turns[0].items;
+    assert_eq!(items.last(), Some(&said("Next.")));
+    assert_eq!(items.len(), 2, "{items:?}");
+}
+
 #[test]
 fn a_turn_being_taken_is_told_from_one_that_has_ended() {
     let first = [user("One.".into()), reply("Done.", "end_turn")];

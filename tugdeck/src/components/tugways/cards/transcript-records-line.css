@@ -1,0 +1,47 @@
+/* @tug-pairings: none — layout only; the line's colours are `TugQuietLine`'s. */
+
+/**
+ * transcript-records-line.css — the quiet line for a stretch of work records,
+ * and the calls it stands for.
+ */
+
+/* The line has no fold: its calls are hidden for as long as it is there. */
+:root[data-transcript-quiet-records] .tool-block-chrome[data-row-kind="records"][data-row-open="false"] {
+  display: none;
+}
+
+/* ---- Spacing ---- */
+
+/* The line stands off its neighbours as a run of blocks does from prose. */
+* + .transcript-records-line {
+  margin-top: var(--tugx-block-run-gap);
+}
+
+/* The sibling before the next block is a hidden call, so without this the
+ * block would sit as close to the line as to another block. */
+:root[data-transcript-quiet-records]
+  .tool-block-chrome[data-row-kind="records"][data-row-open="false"]
+  + .tool-block-chrome:not([data-row-kind="records"]) {
+  margin-top: var(--tugx-block-run-gap);
+}
+
+/* ---- The words ---- */
+
+/* One line, whatever the words. The whole of it is in the tooltip. */
+[data-slot="transcript-records-words"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+/* Find's active match sits past the cut, so the line is shown whole. */
+[data-slot="transcript-records-words"][data-tugx-find-unclamp] {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
+}

@@ -74,6 +74,12 @@ describe("sameTranscriptRowData", () => {
       sameTranscriptRowData(row, { ...row, perTurnTokens: 99 }),
     ).toBe(false);
   });
+
+  test("a finished turn whose work folds compares unequal, though its turn is the same", () => {
+    const row = { ...committedRow("t1"), workFolded: false };
+    expect(sameTranscriptRowData(row, { ...row })).toBe(true);
+    expect(sameTranscriptRowData(row, { ...row, workFolded: true })).toBe(false);
+  });
 });
 
 describe("transcriptCellPropsEqual", () => {

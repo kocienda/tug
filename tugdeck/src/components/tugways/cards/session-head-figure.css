@@ -1,0 +1,30 @@
+/* @tug-pairings: none — layout only; the figure's colours are the chart block's. */
+
+/**
+ * session-head-figure.css — the session's turns, above its first one.
+ *
+ * What stands here moves the whole transcript when it changes height, so the
+ * figure has one height from its first drawing: its header, the 160px the
+ * spec states, and the padding and borders between. The table scrolls inside
+ * it.
+ */
+
+.session-head-figure {
+  padding-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
+  padding-block-end: var(--tug-space-md);
+}
+
+.session-head-figure > .tugx-chart {
+  /* It stands above every entry, so there is no entry header for its own to
+   * pin beneath; in table view its header pins to its own scroller. */
+  --tugx-pin-stack-top: 0px;
+  box-sizing: border-box;
+  height: calc(
+    160px + 2 * var(--tug-space-sm) + var(--tug-button-xs-height) + 2 * var(--tug-space-xs) + 3px
+  );
+  margin-block: 0;
+}
+
+.session-head-figure > .tugx-chart[data-tugx-chart-view="table"] {
+  overflow-y: auto;
+}

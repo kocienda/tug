@@ -20,6 +20,7 @@
 import React from "react";
 import { heldResizeObserver } from "@/lib/gesture-scope";
 import type { VisibleScrollSample } from "@/lib/list-view-reveal";
+import { enhancementsIn } from "@/lib/markdown/pending-enhancements";
 import { registerOwedReflow } from "@/lib/owed-reflow";
 import { pageZoomStore } from "@/lib/page-zoom-store";
 import type { CapturedElementAnchor } from "@/lib/resize-episode";
@@ -94,12 +95,26 @@ export interface ListViewMeasurementInputs {
   releaseSettleIfArmed: () => void;
   renderedItemCount: number;
   rowGapPxRef: React.RefObject<number | null>;
+  rowLayoutKey: string | undefined;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   scrollTick: () => void;
   seedHeightsFromRecord: (record: PersistedHeightLedger, count: number) => boolean;
   smartScrollRef: React.RefObject<SmartScroll | null>;
   syncRowGap: () => boolean;
   uncheckedSeedsRef: React.RefObject<{ sample: HeightSample; indices: number[] }[]>;
+}
+
+/** Take back a cell's offscreen-skip stamp: it is laid out in full until it is measured again. */
+function clearSkipStamp(el: HTMLElement): void {
+  el.removeAttribute("data-cv-ready");
+  el.style.removeProperty("contain-intrinsic-size");
+  // The relevance mark goes with the readiness mark it was earned
+  // under: with `content-visibility: auto` no longer applying, the
+  // engine will fire nothing more for this cell, and a stale
+  // `data-cv-skipped` left behind would hide a rendered cell the
+  // next time a settle armed.
+  el.removeAttribute(CV_SKIPPED_ATTRIBUTE);
+  el.removeEventListener("contentvisibilityautostatechange", onCellContentVisibilityChange);
 }
 
 export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void {
@@ -137,6 +152,7 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
     releaseSettleIfArmed,
     renderedItemCount,
     rowGapPxRef,
+    rowLayoutKey,
     scrollContainerRef,
     scrollTick,
     seedHeightsFromRecord,
@@ -410,6 +426,30 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
           currentHeight === undefined ||
           Math.abs(currentHeight - newOuterHeight) >= 0.5;
 
+        // A row with a figure still to be drawn has not reached its height:
+        // the engine that draws it loads lazily, and its placeholder is
+        // much shorter. The height is held as stale, so the measure segment
+        // keeps the row mounted until it is measured drawn, and the row
+        // earns no stamp, which off screen would hold it at the
+        // placeholder's height whatever landed in it. It is observed again
+        // once drawn, since a figure as tall as its placeholder resizes
+        // nothing.
+        const undrawn = enhancementsIn(target);
+        if (undrawn.length > 0) {
+          clearSkipStamp(target);
+          void Promise.allSettled(undrawn).then(() => {
+            if (observerRef.current !== observer || cellElementMapRef.current.get(index) !== target) return;
+            observer.unobserve(target);
+            observer.observe(target);
+          });
+          if (heightChanged) {
+            heightIndex.set(ledgerIndex, newOuterHeight);
+            anyChanged = true;
+          }
+          heightIndex.markStale(ledgerIndex);
+          continue;
+        }
+
         // Offscreen-skip stamping: the exact measured height just
         // delivered becomes the cell's `contain-intrinsic-size`, and
         // the `data-cv-ready` mark lets the CSS apply
@@ -549,6 +589,44 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [dataSource, releaseSettleIfArmed, syncRowGap, scrollTick, isScrollBatteryFrozen]);
 
+  // Every row's height is in doubt: drain rather than wipe. Every height
+  // stays as a stale stand-in, the mounted cells are re-observed so they
+  // re-deliver, and each commit after this one mounts one capped measure
+  // segment of stale rows until none is left. `anchor` is the reader's
+  // place, sampled before the rows moved.
+  const remeasureEveryRow = (anchor: ReflowAnchor | null): void => {
+    if (offscreenSkip) {
+      for (const el of cellElementMapRef.current.values()) clearSkipStamp(el);
+    }
+    if (!evictModeEnabled) return;
+    heightIndexRef.current.markAllStale();
+    liveExtentsRef.current.clear();
+    const cellObserver = observerRef.current;
+    if (cellObserver !== null) {
+      for (const el of cellElementMapRef.current.values()) {
+        cellObserver.unobserve(el);
+        cellObserver.observe(el);
+      }
+    }
+    installDrainHoldRef.current(anchor, { release: "drain-end" });
+    scrollTick();
+  };
+
+  // A setting that changes how tall rows are (`rowLayoutKey`). It arrives as
+  // a commit and not as a resize, so there is no settle to wait for.
+  const measuredLayoutKeyRef = React.useRef(rowLayoutKey);
+  React.useLayoutEffect(() => {
+    if (measuredLayoutKeyRef.current === rowLayoutKey) return;
+    measuredLayoutKeyRef.current = rowLayoutKey;
+    const sample = lastVisibleScrollRef.current;
+    remeasureEveryRow(
+      sample === null
+        ? null
+        : { element: sample.element, index: sample.anchorIndex, rowOffset: sample.anchorRowOffset },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs for a new key alone; the helper reads refs and this render's modes
+  }, [rowLayoutKey]);
+
   // Offscreen-skip width invalidation: a remembered
   // `contain-intrinsic-size` is exact only for the width it was
   // measured at — text reflows when the container narrows or widens.
@@ -682,40 +760,7 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
         }
         return;
       }
-      if (offscreenSkip) {
-        for (const el of cellElementMapRef.current.values()) {
-          el.removeAttribute("data-cv-ready");
-          el.style.removeProperty("contain-intrinsic-size");
-          // The relevance mark goes with the readiness mark it was earned
-          // under: with `content-visibility: auto` no longer applying, the
-          // engine will fire nothing more for this cell, and a stale
-          // `data-cv-skipped` left behind would hide a rendered cell the
-          // next time a settle armed.
-          el.removeAttribute(CV_SKIPPED_ATTRIBUTE);
-          el.removeEventListener(
-            "contentvisibilityautostatechange",
-            onCellContentVisibilityChange,
-          );
-        }
-      }
-      if (evictModeEnabled) {
-        // A reflow drains rather than wipes. Every height stays as a
-        // stale stand-in, the mounted cells are re-observed so they
-        // re-deliver at the new width (the freeze dropped their
-        // deliveries), and each commit after this one mounts one capped
-        // measure segment of stale rows until none is left.
-        heightIndexRef.current.markAllStale();
-        liveExtentsRef.current.clear();
-        const cellObserver = observerRef.current;
-        if (cellObserver !== null) {
-          for (const el of cellElementMapRef.current.values()) {
-            cellObserver.unobserve(el);
-            cellObserver.observe(el);
-          }
-        }
-        installDrainHoldRef.current(reflowAnchorRef.current, { release: "drain-end" });
-        scrollTick();
-      }
+      remeasureEveryRow(reflowAnchorRef.current);
     };
     // Held by the motion gate, with the cell observer ([B05] of
     // set-up-and-go-fixups): a width the set-up settled re-windows once,

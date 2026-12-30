@@ -287,6 +287,8 @@ export class ReportStore {
   /** A closed call's last report, kept so its block can show the end. */
   private readonly settled = new Map<string, Report>();
   private readonly listeners = new Map<string, Set<() => void>>();
+  private readonly settledListeners = new Set<() => void>();
+  private settledCount = 0;
   /**
    * What a running call has printed so far, by call, from an engine that
    * streams it (`tool_output_delta`). Held apart from the reports, and
@@ -415,7 +417,7 @@ export class ReportStore {
     const entry = this.entries.get(toolUseId);
     if (entry !== undefined && entry.runs.length > 0) {
       this.settled.delete(toolUseId);
-      this.settled.set(toolUseId, entry);
+      this.settle(toolUseId, entry);
     }
     this.resent.delete(toolUseId);
     const hadOutput = this.liveOutput.delete(toolUseId);
@@ -451,7 +453,7 @@ export class ReportStore {
     if (runs.length === 0) return;
     const held = this.settled.get(toolUseId);
     if (held !== undefined && !runs.some((run) => isNewer(run, held.runs))) return;
-    this.settled.set(toolUseId, { toolUseId, runs, reportAtMs: nowMs });
+    this.settle(toolUseId, { toolUseId, runs, reportAtMs: nowMs });
     this.notify(toolUseId);
   }
 
@@ -486,6 +488,21 @@ export class ReportStore {
       s.delete(cb);
       if (s.size === 0) this.listeners.delete(k);
     };
+  }
+
+  /** Subscribe to any call's runs settling, for a reader of many calls. */
+  subscribeSettled = (cb: () => void): (() => void) => {
+    this.settledListeners.add(cb);
+    return () => this.settledListeners.delete(cb);
+  };
+
+  /** Goes up each time a call's runs settle. */
+  getSettledVersion = (): number => this.settledCount;
+
+  private settle(toolUseId: string, entry: Report): void {
+    this.settled.set(toolUseId, entry);
+    this.settledCount += 1;
+    for (const cb of [...this.settledListeners]) cb();
   }
 
   /** The entry, or `null`. The same object until the entry next changes. */

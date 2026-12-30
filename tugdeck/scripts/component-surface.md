@@ -38,10 +38,10 @@ stageProps?: React.ComponentProps<"span"> // 1 caller
 ### TugButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value' | 'aria-disabled'>`
 
 ```ts
-subtype?: TugButtonSubtype // 111 callers
+subtype?: TugButtonSubtype // 113 callers
 emphasis?: TugButtonEmphasis // 257 callers
 role?: TugButtonRole | (string & {}) // 152 callers
-size?: TugButtonSize // 269 callers
+size?: TugButtonSize // 271 callers
 labelSize?: TugButtonSize // 2 callers
 iconSize?: TugButtonSize // 1 caller
 fillFollowsFocus?: boolean // 1 caller
@@ -427,11 +427,11 @@ fit?: boolean // 0 callers
 ### TugAtomRefProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-entity: TugAtomRefEntity // 23 callers
+entity: TugAtomRefEntity // 24 callers
 label?: React.ReactNode // 2 callers
 icon?: React.ReactNode // 2 callers
 "data-slot"?: string // 4 callers
-ellipsis?: TugAtomRefEllipsis // 10 callers
+ellipsis?: TugAtomRefEllipsis // 11 callers
 ```
 
 ## tug-badge
@@ -496,15 +496,15 @@ message: string // 1 caller
 ### TugBlockFoldCueProps extends `Omit<TugPushButtonProps, | "size" | "subtype" | "children" | "icon" | "emphasis" | "onClick" | "widthStabilize" | "disabled" | "focusGroup" | "focusOrder" | "className">`
 
 ```ts
-open: boolean // 22 callers
-onOpenChange: (open: boolean) => void // 22 callers
-collapsedLabel: string // 22 callers
-expandedLabel?: string // 8 callers
-collapsedAriaLabel: string // 22 callers
-expandedAriaLabel: string // 22 callers
-"data-slot"?: string // 14 callers
-size?: Extract<TugSize, "2xs" | "xs"> // 18 callers
-subtype?: "icon-text" | "icon" // 18 callers
+open: boolean // 24 callers
+onOpenChange: (open: boolean) => void // 24 callers
+collapsedLabel: string // 24 callers
+expandedLabel?: string // 10 callers
+collapsedAriaLabel: string // 24 callers
+expandedAriaLabel: string // 24 callers
+"data-slot"?: string // 16 callers
+size?: Extract<TugSize, "2xs" | "xs"> // 20 callers
+subtype?: "icon-text" | "icon" // 20 callers
 stabilizeScroll?: boolean // 13 callers
 icon?: React.ReactNode // 1 caller
 disabled?: boolean // 1 caller
@@ -1385,6 +1385,7 @@ onRenderedRangeChange?: (range: TugListRenderedRange) => void // 2 callers
 inline?: boolean // 13 callers
 offscreenSkip?: boolean // 1 caller
 evictOffscreen?: boolean // 1 caller
+rowLayoutKey?: string // 1 caller
 interactive?: boolean // 6 callers
 rowVariant?: TugListRowVariant // 17 callers
 sizing?: TugListViewSizing // 12 callers
@@ -1862,14 +1863,14 @@ onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 48 callers
 ### TugProgressFigureProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
 
 ```ts
-label: string // 3 callers
-state: TugProgressFigureState // 3 callers
-count: string // 3 callers
-track: TugProgressTrack // 3 callers
+label: string // 4 callers
+state: TugProgressFigureState // 4 callers
+count: string // 4 callers
+track: TugProgressTrack // 4 callers
 description?: string // 1 caller
 failed?: number // 1 caller
 time?: string // 1 caller
-layout?: TugProgressFigureLayout // 2 callers
+layout?: TugProgressFigureLayout // 3 callers
 ```
 
 ## tug-progress-indicator
@@ -1930,11 +1931,11 @@ labelCase?: TugPushButtonLabelCase // 6 callers
 ### TugQuietLineProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-icon: React.ReactNode // 9 callers
+icon: React.ReactNode // 11 callers
 label?: React.ReactNode // 8 callers
-description?: React.ReactNode // 8 callers
-detail?: React.ReactNode // 2 callers
-tone?: TugQuietLineTone // 7 callers
+description?: React.ReactNode // 10 callers
+detail?: React.ReactNode // 3 callers
+tone?: TugQuietLineTone // 8 callers
 layout?: TugQuietLineLayout // 2 callers
 ```
 
@@ -2649,11 +2650,11 @@ busyTone?: TugProgressIndicatorTone // 2 callers
 ### TugSwitchProps extends `Omit<React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root>, "checked" | "defaultChecked" | "onCheckedChange" | "role" | "asChild" | "children">`
 
 ```ts
-checked?: boolean // 24 callers
+checked?: boolean // 25 callers
 defaultChecked?: boolean // 0 callers
-senderId?: string // 24 callers
-label?: string // 24 callers
-size?: TugSwitchSize // 24 callers
+senderId?: string // 25 callers
+label?: string // 25 callers
+size?: TugSwitchSize // 25 callers
 disabled?: boolean // 2 callers
 name?: string // 0 callers
 value?: string // 0 callers

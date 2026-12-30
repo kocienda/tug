@@ -485,7 +485,19 @@ function marksOf(node: Node): Marks {
   return marks;
 }
 
-/** Walk the text runs inside `range`, clipped to the selection. */
+/**
+ * What is mounted and not on screen says so with this attribute, the one Find
+ * skips it by: a closed row's calls, a folded turn's work. A range drawn
+ * across it holds its text all the same, and nobody selected that.
+ */
+const NOT_ON_SCREEN: NodeFilter = {
+  acceptNode: (node) =>
+    node.nodeType === Node.ELEMENT_NODE && (node as Element).hasAttribute("data-tugx-find-hidden")
+      ? NodeFilter.FILTER_REJECT
+      : NodeFilter.FILTER_ACCEPT,
+};
+
+/** Walk the text runs inside `range` that are on screen, clipped to the selection. */
 function collectRuns(range: Range): Run[] {
   const root =
     range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
@@ -511,6 +523,7 @@ function collectRuns(range: Range): Run[] {
   const walker = doc.createTreeWalker(
     root,
     NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+    NOT_ON_SCREEN,
   );
   const runs: Run[] = [];
   const seenKatex = new Set<Element>();

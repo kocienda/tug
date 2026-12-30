@@ -74,6 +74,7 @@ import type { PropertyStore } from "@/lib/property-store";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { ToolBlockExpansionContext } from "@/components/tugways/blocks/collapse-context";
+import { WorkedPartContext } from "@/components/tugways/blocks/transcript-row-context";
 
 /**
  * The card-scoped expansion key for the thinking block of one transcript
@@ -231,6 +232,21 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const previewRef = React.useRef<HTMLSpanElement | null>(null);
 
+  // Find skips a block with nothing in it and one its turn has folded away.
+  // The first is learned from the text and the second from the fold, and both
+  // write the one attribute, so each reads the other's answer.
+  const workedPart = React.useContext(WorkedPartContext);
+  const foldedAwayRef = React.useRef(false);
+  const markFindHidden = React.useCallback((): void => {
+    const root = rootRef.current;
+    if (root === null) return;
+    if (root.dataset.empty === "true" || foldedAwayRef.current) root.dataset.tugxFindHidden = "true";
+    else delete root.dataset.tugxFindHidden;
+  }, []);
+  React.useLayoutEffect(() => {
+    foldedAwayRef.current = workedPart === "closed";
+    markFindHidden();
+  }, [workedPart, markFindHidden]);
   // Collapse default per [D14]: streaming → expanded; static → collapsed.
   const defaultCollapsed = !isStreaming;
   // The card's expansion overrides when a key is supplied — the same store
@@ -296,11 +312,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       r.dataset.empty = empty ? "true" : "false";
       // An empty block is `display: none` — nothing in it is on screen, so
       // nothing in it is findable (the index projects nothing for it either).
-      if (empty) {
-        r.dataset.tugxFindHidden = "true";
-      } else {
-        delete r.dataset.tugxFindHidden;
-      }
+      markFindHidden();
       p.textContent = computePreview(text);
     }
 
@@ -324,7 +336,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       }
       unsubscribe();
     };
-  }, [isStreaming, streamingStore, streamingPath]);
+  }, [isStreaming, streamingStore, streamingPath, markFindHidden]);
 
   // ---------- Static mode: one-shot chrome state at mount.
   React.useLayoutEffect(() => {
@@ -335,11 +347,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
     const text = initialText ?? "";
     const empty = text.length === 0;
     root.dataset.empty = empty ? "true" : "false";
-    if (empty) {
-      root.dataset.tugxFindHidden = "true";
-    } else {
-      delete root.dataset.tugxFindHidden;
-    }
+    markFindHidden();
     preview.textContent = computePreview(text);
     // Mount-once contract — initialText changes after mount are
     // ignored; consumers remount via a fresh React key when the
@@ -356,6 +364,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       data-mode={isStreaming ? "streaming" : "static"}
       data-collapsed={collapsed ? "true" : "false"}
       data-empty="true"
+      data-worked-part={workedPart ?? undefined}
       className={
         className === undefined
           ? "session-thinking-block"

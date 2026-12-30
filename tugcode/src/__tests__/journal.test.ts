@@ -1,5 +1,11 @@
 import { describe, test, expect } from "bun:test";
-import { buildContentBlocksFromLegacyJournal, jsonlPathFor } from "../journal.ts";
+import { readFileSync } from "node:fs";
+import {
+  ANSWER_FIGURES_HEADING,
+  ANSWER_FIGURES_MARKER,
+  buildContentBlocksFromLegacyJournal,
+  jsonlPathFor,
+} from "../journal.ts";
 import { ClaudeHome } from "../claude-home.ts";
 import { ENGINE_NAMES } from "../spawn-config.ts";
 import type { ContentBlockText } from "../types.ts";
@@ -73,6 +79,40 @@ describe("buildContentBlocksFromLegacyJournal", () => {
 
   test("the bare arc marker typed by a user is not cut", () => {
     for (const text of ["what does <!-- tug:arc --> mean?", "<!-- tug:arc -->\nwhat is this?"]) {
+      expect(texts(buildContentBlocksFromLegacyJournal(text, []))).toEqual([text]);
+    }
+  });
+
+  // tugcast's `tug:answer-figures` block, as it appends it before the others.
+  const FIGURES_BLOCK = `${ANSWER_FIGURES_MARKER}\n${ANSWER_FIGURES_HEADING}\n- Where the answer has a shape, draw it.`;
+
+  test("the answer-figures copies equal the Rust source", () => {
+    const source = readFileSync(
+      new URL("../../../tugrust/crates/tugcore/src/session_transcript.rs", import.meta.url),
+      "utf8",
+    );
+    const constant = (name: string) =>
+      new RegExp(`pub const ${name}: &str =\\s*"([^"]*)";`).exec(source)?.[1];
+    expect(constant("ANSWER_FIGURES_MARKER")).toBe(ANSWER_FIGURES_MARKER);
+    expect(constant("ANSWER_FIGURES_HEADING")).toBe(ANSWER_FIGURES_HEADING);
+  });
+
+  test("an answer-figures block is split out, alone and ahead of the others, in order", () => {
+    for (const appended of [
+      [FIGURES_BLOCK],
+      [FIGURES_BLOCK, LANDINGS_BLOCK],
+      [FIGURES_BLOCK, ARC_BLOCK, LANDINGS_BLOCK],
+    ]) {
+      const blocks = buildContentBlocksFromLegacyJournal("hello" + appended.join(""), []);
+      expect(texts(blocks)).toEqual(["hello", ...appended]);
+    }
+  });
+
+  test("the bare answer-figures marker typed by a user is not cut", () => {
+    for (const text of [
+      "what does <!-- tug:answer-figures --> mean?",
+      "<!-- tug:answer-figures -->\nwhat is this?",
+    ]) {
       expect(texts(buildContentBlocksFromLegacyJournal(text, []))).toEqual([text]);
     }
   });

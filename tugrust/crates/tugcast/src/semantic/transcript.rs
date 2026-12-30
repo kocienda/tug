@@ -1295,6 +1295,7 @@ mod tests {
     #[test]
     fn what_is_not_a_conversation_makes_no_block() {
         let landings = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}\n- committed abc");
+        let figures = crate::answer_figures::answer_figures_block();
         let jsonl = [
             user(
                 "w1",
@@ -1322,6 +1323,7 @@ mod tests {
                 json!([
                     { "type": "text", "text": "what I asked" },
                     { "type": "text", "text": "<!-- tug:session-refs -->\nSession references" },
+                    { "type": "text", "text": figures },
                     { "type": "text", "text": landings },
                 ]),
             ),

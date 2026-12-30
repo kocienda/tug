@@ -12,6 +12,7 @@ import { quitGuard } from "./lib/quit-guard-store";
 import { TugbankClient } from "./lib/tugbank-client";
 import { setTugbankClient } from "./lib/tugbank-singleton";
 import { describeCommandsStore } from "./lib/describe-commands-store";
+import { transcriptViewStore } from "./lib/transcript-view-store";
 import { DeckManager, type TerminationVerdict } from "./deck-manager";
 import { dispatchAction, initActionDispatch } from "./action-dispatch";
 import type { DeckState } from "./layout-tree";
@@ -372,6 +373,8 @@ setTugbankClient(tugbankClient);
 attachDiagnostics(tugbankClient);
 // A Bash header reads the Describe Commands switch off `<html>`.
 describeCommandsStore.install(tugbankClient);
+// The transcript reads how it draws a turn's work the same way.
+transcriptViewStore.install(tugbankClient);
 
 // Get the deck container from the DOM (module scope — must be synchronous)
 const container = document.getElementById("deck-container");

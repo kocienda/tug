@@ -127,6 +127,26 @@ pub fn is_arc_block(raw: &str) -> bool {
         .is_some_and(|rest| rest.starts_with(ARC_BLOCK_HEADING))
 }
 
+/// Opens the `tug:answer-figures` block tugcast appends to an ordinary user
+/// message while the user wants answers to draw what they describe. It rides
+/// before any `tug:arc` and `tug:landings` block. Every reader cuts it, on the
+/// same terms as the arc block; the TypeScript copies are marked as copies,
+/// and this is the source.
+pub const ANSWER_FIGURES_MARKER: &str = "<!-- tug:answer-figures -->";
+
+/// The answer-figures block's second line, part of the wire contract on the
+/// same terms as [`LANDINGS_HEADING`].
+pub const ANSWER_FIGURES_HEADING: &str = "The user wants this answer to draw what it describes:";
+
+/// Whether a text block is the `tug:answer-figures` block — marker, newline
+/// and heading at its head.
+pub fn is_answer_figures_block(raw: &str) -> bool {
+    raw.trim_start()
+        .strip_prefix(ANSWER_FIGURES_MARKER)
+        .and_then(|rest| rest.strip_prefix('\n'))
+        .is_some_and(|rest| rest.starts_with(ANSWER_FIGURES_HEADING))
+}
+
 /// The opening words of every consequence clause a landing line ends with —
 /// what tugcast's formatter appends after a final ` — `. A reader drops a
 /// tail only when it starts with one of these, so a commit subject carrying
@@ -253,6 +273,7 @@ fn absorb_user(out: &mut Transcript, record: &serde_json::Value) {
 pub fn keep_user_text(raw: &str) -> String {
     let trimmed = raw.trim();
     if is_arc_block(trimmed)
+        || is_answer_figures_block(trimmed)
         || SWALLOWED_MARKERS
             .iter()
             .any(|marker| trimmed.starts_with(marker))
@@ -304,22 +325,23 @@ fn landings(raw: &str) -> Option<Vec<String>> {
 }
 
 /// The user's own words from a flat text that may end in tugcast's appended
-/// blocks — a `tug:arc` block, a `tug:landings` block, or the arc block
-/// followed by the landings block. The journal stores a submission's text
+/// blocks — any of a `tug:answer-figures` block, a `tug:arc` block and a
+/// `tug:landings` block, in that order. The journal stores a submission's text
 /// with its blocks appended, and a reader listing what the user asked wants
 /// it without. Each block is found by its marker, a newline and its heading
 /// together, so a user who typed a bare marker in a sentence is never cut.
 pub fn without_appended_blocks(text: &str) -> &str {
-    let landings_key = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}");
-    let own = match text.rfind(&landings_key) {
-        Some(at) => &text[..at],
-        None => text,
-    };
-    let arc_key = format!("{ARC_BLOCK_MARKER}\n{ARC_BLOCK_HEADING}");
-    match own.rfind(&arc_key) {
-        Some(at) => &own[..at],
-        None => own,
-    }
+    // Cut from the end, so the last block written is the first one found.
+    [
+        (LANDINGS_MARKER, LANDINGS_HEADING),
+        (ARC_BLOCK_MARKER, ARC_BLOCK_HEADING),
+        (ANSWER_FIGURES_MARKER, ANSWER_FIGURES_HEADING),
+    ]
+    .iter()
+    .fold(text, |own, (marker, heading)| {
+        own.rfind(&format!("{marker}\n{heading}"))
+            .map_or(own, |at| &own[..at])
+    })
 }
 
 /// An assistant record's prose and tool calls, appended to the open turn.
@@ -649,6 +671,41 @@ mod tests {
             without_appended_blocks(&format!("hello{arc}{landings}")),
             "hello"
         );
+    }
+
+    #[test]
+    fn the_answer_figures_block_is_dropped_and_a_bare_marker_is_kept() {
+        let figures = format!("{ANSWER_FIGURES_MARKER}\n{ANSWER_FIGURES_HEADING}\n- draw it");
+        let landings = landings_block(&["- arc complete · x — its stages are finished"]);
+        let jsonl = user_blocks(serde_json::json!([
+            { "type": "text", "text": "next thing" },
+            { "type": "text", "text": figures },
+            { "type": "text", "text": arc_block() },
+            { "type": "text", "text": landings },
+        ]));
+        assert_eq!(
+            read_str(&jsonl).turns[0].user,
+            "next thing\n\n[landing] arc complete · x"
+        );
+        let arc = arc_block();
+        for appended in [
+            figures.clone(),
+            format!("{figures}{landings}"),
+            format!("{figures}{arc}"),
+            format!("{figures}{arc}{landings}"),
+        ] {
+            assert_eq!(
+                without_appended_blocks(&format!("hello{appended}")),
+                "hello"
+            );
+        }
+        for typed in [
+            "what does <!-- tug:answer-figures --> mean?",
+            "<!-- tug:answer-figures -->\nwhat is this?",
+        ] {
+            assert_eq!(keep_user_text(typed), typed);
+            assert_eq!(without_appended_blocks(typed), typed);
+        }
     }
 
     #[test]

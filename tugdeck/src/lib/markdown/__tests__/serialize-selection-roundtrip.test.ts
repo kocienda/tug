@@ -843,6 +843,23 @@ describe("plain form — blocks", () => {
   });
 });
 
+describe("a selection across what is not on screen", () => {
+  test("leaves it out of both forms", () => {
+    const container = render("before");
+    const hidden = render("folded *work*");
+    hidden.setAttribute("data-tugx-find-hidden", "");
+    container.append(hidden, render("after"));
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    const selection = select(range);
+    const plain = selectionToTranscriptPlainSubstrate(selection, container)?.text;
+    const markdown = selectionToTranscriptMarkdown(selection, container);
+    container.remove();
+    expect(plain).toBe("before\n\nafter");
+    expect(markdown).toBe("before\n\nafter");
+  });
+});
+
 describe("plain form — atoms", () => {
   // A chip built the way `atomIdentityAttrs` writes one: identity in the
   // `data-atom-*` attributes, a drawn label that is not prose.

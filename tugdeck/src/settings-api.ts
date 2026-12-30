@@ -664,6 +664,42 @@ export function putDescribeCommands(on: boolean): void {
   putAppDefault(DESCRIBE_COMMANDS_DOMAIN, DESCRIBE_COMMANDS_KEY, { kind: "bool", value: on });
 }
 
+// ── How the transcript draws a turn's work ─────────────────────────────────
+
+/**
+ * The switches under **Describe shell commands in plain words**, in the order
+ * Settings shows them. They are app-wide and live in the same domain. Each
+ * `key` is the tugbank key, and `label` is the switch's own.
+ */
+export const TRANSCRIPT_VIEW_SWITCHES = [
+  { key: "group_reading", label: "Group reading" },
+  { key: "group_checks", label: "Group checks" },
+  { key: "group_edits", label: "Group edits" },
+  { key: "quiet_records", label: "Quiet work records" },
+  { key: "turn_time", label: "Show where a turn's time went" },
+  { key: "answer_figures", label: "Let the answer draw what it describes" },
+  { key: "fold_finished", label: "Fold a finished turn's work" },
+  { key: "reds_made_good", label: "Mark reds made good" },
+  { key: "session_head", label: "Show the session's turns at its head" },
+] as const;
+
+/** The tugbank key of one transcript switch. */
+export type TranscriptViewKey = (typeof TRANSCRIPT_VIEW_SWITCHES)[number]["key"];
+
+export const TRANSCRIPT_VIEW_KEYS: readonly TranscriptViewKey[] = TRANSCRIPT_VIEW_SWITCHES.map(
+  ({ key }) => key,
+);
+
+/** A transcript switch is off unless set on: absent or mistyped reads as off. */
+export function parseTranscriptSwitch(entry: TaggedValue | undefined): boolean {
+  return entry?.kind === "bool" && entry.value === true;
+}
+
+/** Persist one transcript switch. */
+export function putTranscriptSwitch(key: TranscriptViewKey, on: boolean): void {
+  putAppDefault(DESCRIBE_COMMANDS_DOMAIN, key, { kind: "bool", value: on });
+}
+
 // ── Auto-resume after a usage limit ────────────────────────────────────────
 
 /**

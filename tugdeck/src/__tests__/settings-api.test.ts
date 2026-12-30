@@ -17,6 +17,8 @@ import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
   parseCompactFloor,
   parseDescribeCommands,
+  parseTranscriptSwitch,
+  TRANSCRIPT_VIEW_KEYS,
   fetchCardState,
   putCardState,
   putLayout,
@@ -804,6 +806,34 @@ describe("parseDescribeCommands", () => {
     expect(parseDescribeCommands({ kind: "bool", value: false })).toBe(false);
     expect(parseDescribeCommands({ kind: "string", value: "true" })).toBe(false);
     expect(parseDescribeCommands({ kind: "i64", value: 1 })).toBe(false);
+  });
+});
+
+describe("parseTranscriptSwitch", () => {
+  test("reads on only for a stored true", () => {
+    expect(parseTranscriptSwitch({ kind: "bool", value: true })).toBe(true);
+  });
+
+  test("reads off for absent, false and mistyped values", () => {
+    expect(parseTranscriptSwitch(undefined)).toBe(false);
+    expect(parseTranscriptSwitch({ kind: "bool", value: false })).toBe(false);
+    expect(parseTranscriptSwitch({ kind: "string", value: "true" })).toBe(false);
+    expect(parseTranscriptSwitch({ kind: "i64", value: 1 })).toBe(false);
+  });
+
+  // These are the names on disk: a changed spelling turns a stored switch off.
+  test("the stored keys, in the order Settings shows them", () => {
+    expect([...TRANSCRIPT_VIEW_KEYS]).toEqual([
+      "group_reading",
+      "group_checks",
+      "group_edits",
+      "quiet_records",
+      "turn_time",
+      "answer_figures",
+      "fold_finished",
+      "reds_made_good",
+      "session_head",
+    ]);
   });
 });
 

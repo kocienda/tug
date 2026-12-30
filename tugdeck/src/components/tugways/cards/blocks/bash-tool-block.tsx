@@ -129,9 +129,13 @@ import { BashCommandWell } from "./bash-command-well";
 import { bashDescription } from "./bash-description";
 import type { BlockNotice } from "../../blocks/block-notice";
 import { TugIconButton } from "../../tug-icon-button";
+import { MadeGoodMark } from "../../blocks/made-good-mark";
 import { useReport, useSettledRun } from "../../blocks/report-context";
 import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
+import type { CodeSessionStore } from "@/lib/code-session-store";
+import type { JobItem } from "@/lib/code-session-store/select-jobs";
+import type { Report } from "@/lib/report-store";
 import { useCommandDescription } from "@/lib/code-session-store/hooks/use-command-description";
 import { useLiveTick } from "@/lib/live-tick";
 import { stripCallIdPrefix } from "@/lib/call-id-prefix";
@@ -319,6 +323,37 @@ export function tryParseBashDiff(
 }
 
 /**
+ * How the command a call ran stands. A call that became a background job, a
+ * `run_in_background` launch or one the harness moved there at its `timeout`,
+ * has returned while its command still runs, so it is live until the job ends;
+ * and the job's failure is its own, since the call that launched it returned
+ * well.
+ */
+export function useCommandStanding(
+  session: CodeSessionStore | undefined,
+  toolUseId: string,
+  call: { pending: boolean; failed: boolean },
+): { job: JobItem | undefined; live: boolean; callFailed: boolean; jobCompleted: boolean } {
+  const job = useJobForToolUse(session, toolUseId);
+  return {
+    job,
+    live: call.pending || job?.status === "running",
+    callFailed: call.failed || job?.status === "failed",
+    jobCompleted: job?.status === "completed",
+  };
+}
+
+/** A call's runs, live or settled, and the clock to read them against. */
+export function useCallRuns(toolUseId: string, live: boolean): { entry: Report | null; nowMs: number } {
+  const report = useReport(toolUseId);
+  const settled = useSettledRun(toolUseId);
+  // The engine's heartbeat makes an entry with no runs in it. The store
+  // settles a call's runs a moment before the block hears that it ended.
+  const entry = report !== null && report.runs.length > 0 ? report : settled;
+  return { entry, nowMs: useLiveTick(live && entry !== null) };
+}
+
+/**
  * What the call's command has reported about itself, from its first report
  * through the end and after it: one component, mounted once, whose figures
  * change colour and words when the call returns. It subscribes to its own
@@ -334,22 +369,19 @@ export const BashProgress: React.FC<{
   callFailed: boolean;
   /** Whether the background job the call became is known to have completed. */
   jobCompleted: boolean;
-}> = ({ toolUseId, live, callFailed, jobCompleted }) => {
-  const report = useReport(toolUseId);
-  const settled = useSettledRun(toolUseId);
-  // The engine's heartbeat makes an entry with no runs in it. The store
-  // settles a call's runs a moment before the block hears that it ended.
-  const entry = report !== null && report.runs.length > 0 ? report : settled;
-  const now = useLiveTick(live && entry !== null);
+  /** Keys the folds; a second drawing of one call takes a key of its own. */
+  foldKey?: string;
+}> = ({ toolUseId, live, callFailed, jobCompleted, foldKey = toolUseId }) => {
+  const { entry, nowMs } = useCallRuns(toolUseId, live);
   if (entry === null) return null;
   return (
     <ReportFigures
       entry={entry}
       state={live ? "running" : "finished"}
-      nowMs={now}
+      nowMs={nowMs}
       callFailed={!live && callFailed}
       jobCompleted={jobCompleted}
-      foldKey={toolUseId}
+      foldKey={foldKey}
     />
   );
 };
@@ -447,18 +479,21 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // latest report — until the job's row ends, and only then settles. The
   // header says which it is, so a block whose result reads "moved to the
   // background" is not mistaken for a call that finished.
-  const job = useJobForToolUse(session, toolUseId);
+  const { job, live, callFailed, jobCompleted } = useCommandStanding(session, toolUseId, {
+    pending: status === "streaming",
+    failed: isError || status === "error",
+  });
   const jobRunning = job?.status === "running";
-  const live = status === "streaming" || jobRunning;
-  // A job's failure is its own: the call that launched it returned well.
-  const callFailed = isError || status === "error" || job?.status === "failed";
   const progress = preview ? undefined : (
-    <BashProgress
-      toolUseId={toolUseId}
-      live={live}
-      callFailed={callFailed}
-      jobCompleted={job?.status === "completed"}
-    />
+    <>
+      <BashProgress
+        toolUseId={toolUseId}
+        live={live}
+        callFailed={callFailed}
+        jobCompleted={jobCompleted}
+      />
+      <MadeGoodMark toolUseId={toolUseId} />
+    </>
   );
 
   // The command renders on the header's wrapping command row. While the

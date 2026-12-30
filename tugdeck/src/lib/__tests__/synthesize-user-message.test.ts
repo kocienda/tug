@@ -926,6 +926,46 @@ describe("synthesizeUserMessageFromBlocks — the `tug:arc` block", () => {
   });
 });
 
+describe("synthesizeUserMessageFromBlocks — the `tug:answer-figures` block", () => {
+  const text = (...lines: string[]): ContentBlock => ({ type: "text", text: lines.join("\n") });
+  const FIGURES = text(
+    "<!-- tug:answer-figures -->",
+    "The user wants this answer to draw what it describes:",
+    "- Where the answer has a shape, draw it.",
+  );
+  const ARC = text(
+    "<!-- tug:arc -->",
+    "This card is bound to an arc (changes asked for here belong on its worktree):",
+    "- arc lane — worktree /w/lane — ready to join",
+  );
+  const LANDINGS = text(
+    "<!-- tug:landings -->",
+    "Since your last turn (the user's acts; your view of the tree may be stale):",
+    "- pushed main → origin/main · 1 commit(s) · a..b — the upstream now has these commits",
+  );
+
+  test("alone or before the other two, the row shows only the user's words", () => {
+    for (const blocks of [[FIGURES], [FIGURES, ARC, LANDINGS]]) {
+      const synth = synthesizeUserMessageFromBlocks(
+        [text("how did the build time move?"), ...blocks],
+        createAtomBytesStore(),
+      );
+      expect(synth.text).toBe("how did the build time move?");
+      expect(synth.atoms).toEqual([]);
+    }
+  });
+
+  test("the bare marker typed by a user is still prose", () => {
+    for (const typed of [
+      "what does <!-- tug:answer-figures --> mean?",
+      "<!-- tug:answer-figures -->\nwhat is this?",
+    ]) {
+      const synth = synthesizeUserMessageFromBlocks([text(typed)], createAtomBytesStore());
+      expect(synth.text).toBe(typed);
+    }
+  });
+});
+
 describe("synthesizeUserMessageFromBlocks — the typed `@arc:` and `@sketch:` markers", () => {
   test("re-mint arc and sketch atoms, not file chips", () => {
     const store = createAtomBytesStore();

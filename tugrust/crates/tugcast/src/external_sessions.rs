@@ -505,8 +505,10 @@ pub(crate) fn user_submission_opens_turn(
 /// user never sees it, so it is not part of what the user submitted.
 /// tugcast's own `tug:landings` block
 /// ([`tugcore::session_transcript::LANDINGS_MARKER`]) is the same kind of
-/// plumbing and is dropped beside it, as is its `tug:arc` block
-/// ([`tugcore::session_transcript::is_arc_block`]).
+/// plumbing and is dropped beside it, as are its `tug:arc` block
+/// ([`tugcore::session_transcript::is_arc_block`]) and its
+/// `tug:answer-figures` block
+/// ([`tugcore::session_transcript::is_answer_figures_block`]).
 const SESSION_REFS_MARKER: &str = "<!-- tug:session-refs -->";
 
 /// The arc, sketch, cycle and commit reference blocks, written beside the
@@ -531,14 +533,16 @@ pub(crate) fn submission_text(content: &serde_json::Value) -> String {
                     o.get("text")
                         .and_then(|t| t.as_str())
                         // The session-reference and landings blocks are
-                        // plumbing, and so is the arc block. Left in, they
-                        // would be the tail of every prompt preview and every
-                        // search of what the user wrote.
+                        // plumbing, and so are the arc and answer-figures
+                        // blocks. Left in, they would be the tail of every
+                        // prompt preview and every search of what the user
+                        // wrote.
                         .filter(|t| {
                             !t.starts_with(SESSION_REFS_MARKER)
                                 && !RECORD_REFS_MARKERS.iter().any(|m| t.starts_with(m))
                                 && !t.starts_with(tugcore::session_transcript::LANDINGS_MARKER)
                                 && !tugcore::session_transcript::is_arc_block(t)
+                                && !tugcore::session_transcript::is_answer_figures_block(t)
                         })
                 } else {
                     None
@@ -1893,6 +1897,22 @@ mod tests {
             { "type": "text", "text": "<!-- tug:arc --> is what?" },
         ]);
         assert_eq!(submission_text(&typed), "<!-- tug:arc --> is what?");
+    }
+
+    #[test]
+    fn submission_text_drops_the_answer_figures_block() {
+        let content = serde_json::json!([
+            { "type": "text", "text": "next thing" },
+            { "type": "text", "text": crate::answer_figures::answer_figures_block() },
+        ]);
+        assert_eq!(submission_text(&content), "next thing");
+        let typed = serde_json::json!([
+            { "type": "text", "text": "<!-- tug:answer-figures --> is what?" },
+        ]);
+        assert_eq!(
+            submission_text(&typed),
+            "<!-- tug:answer-figures --> is what?"
+        );
     }
 
     // The sanitized golden-corpus contract (`scanner_turn_counts_match_golden_corpus`,

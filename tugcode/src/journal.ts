@@ -547,6 +547,16 @@ const ARC_BLOCK_HEADING =
   "This card is bound to an arc (changes asked for here belong on its worktree):";
 
 /**
+ * The `tug:answer-figures` block's first two lines — copies of
+ * `ANSWER_FIGURES_MARKER` and `ANSWER_FIGURES_HEADING` in the same file,
+ * which is the source. tugcast appends the block to an ordinary user message
+ * while the user wants answers to draw what they describe, before any arc
+ * block. Exported for the test that holds the copies to the source.
+ */
+export const ANSWER_FIGURES_MARKER = "<!-- tug:answer-figures -->";
+export const ANSWER_FIGURES_HEADING = "The user wants this answer to draw what it describes:";
+
+/**
  * Build Anthropic-API content blocks from the tugcast journal's
  * legacy `(text, attachments)` shape — flat: `text` first (if
  * non-empty), then all attachments in order. Used on the never-drop
@@ -581,9 +591,10 @@ const ARC_BLOCK_HEADING =
  * marker, a newline and the heading together, so a user who types the
  * bare marker in a sentence is never cut.
  *
- * A `tug:arc` block, which tugcast appends before any landings block, is
- * split out on the same terms, so a row may come back as the user's words,
- * the arc block, then the landings block.
+ * A `tug:arc` block, which tugcast appends before any landings block, and a
+ * `tug:answer-figures` block, which it appends before either, are split out
+ * on the same terms, so a row may come back as the user's words, then up to
+ * three blocks in that order.
  */
 export function buildContentBlocksFromLegacyJournal(
   text: string,
@@ -591,24 +602,23 @@ export function buildContentBlocksFromLegacyJournal(
 ): ContentBlock[] {
   const blocks: ContentBlock[] = [];
 
-  // Text always comes first — the user's words, then any arc block, then
-  // any landings block.
+  // Text always comes first — the user's words, then the blocks tugcast
+  // appended. They are cut from the end, so the last one written is the
+  // first one found.
   let rest = text;
-  let landings: string | null = null;
-  const landingsAt = rest.lastIndexOf(LANDINGS_MARKER + "\n" + LANDINGS_HEADING);
-  if (landingsAt >= 0) {
-    landings = rest.slice(landingsAt);
-    rest = rest.slice(0, landingsAt);
-  }
-  let arc: string | null = null;
-  const arcAt = rest.lastIndexOf(ARC_BLOCK_MARKER + "\n" + ARC_BLOCK_HEADING);
-  if (arcAt >= 0) {
-    arc = rest.slice(arcAt);
-    rest = rest.slice(0, arcAt);
+  const appended: string[] = [];
+  for (const [marker, heading] of [
+    [LANDINGS_MARKER, LANDINGS_HEADING],
+    [ARC_BLOCK_MARKER, ARC_BLOCK_HEADING],
+    [ANSWER_FIGURES_MARKER, ANSWER_FIGURES_HEADING],
+  ]) {
+    const at = rest.lastIndexOf(marker + "\n" + heading);
+    if (at < 0) continue;
+    appended.unshift(rest.slice(at));
+    rest = rest.slice(0, at);
   }
   if (rest.length > 0) blocks.push({ type: "text", text: rest });
-  if (arc !== null) blocks.push({ type: "text", text: arc });
-  if (landings !== null) blocks.push({ type: "text", text: landings });
+  for (const block of appended) blocks.push({ type: "text", text: block });
 
   for (const att of attachments) {
     // Inline attachments are images-only — the Claude Agent SDK's

@@ -47,8 +47,10 @@
  * stripped on the same terms and contributes nothing at all.
  * A `tug:arc` block — tugcast's note of which arc the card is bound to,
  * which rides before any landings block — is stripped the same way, and so
- * is a leading `tug:handover` block, the earlier turns a switch to Claude
- * carried on the next message.
+ * is the `tug:answer-figures` block, which rides before both and says the
+ * user wants the answer to draw what it describes, and a leading
+ * `tug:handover` block, the earlier turns a switch to Claude carried on the
+ * next message.
  *
  * The `tug:arc-refs`, `tug:sketch-refs` and `tug:cycle-refs` blocks are
  * stripped the same way, and each puts its identity back: an arc atom takes
@@ -137,6 +139,7 @@ import { isCommitRefBlock, parseCommitRefBlock } from "./commit-ref-block";
 import { isCommitSha } from "./annotator/detect-commit-sha";
 import { isLandingsBlock } from "./landings-block";
 import { isArcBindingBlock } from "./arc-binding-block";
+import { isAnswerFiguresBlock } from "./answer-figures-block";
 import { isHandoverBlock } from "./handover-block";
 
 // ---------------------------------------------------------------------------
@@ -426,6 +429,7 @@ export function synthesizeUserMessageFromBlocks(
     }
     if (block.type === "text" && isLandingsBlock(block.text)) continue;
     if (block.type === "text" && isArcBindingBlock(block.text)) continue;
+    if (block.type === "text" && isAnswerFiguresBlock(block.text)) continue;
     if (block.type === "text" && isHandoverBlock(block.text)) continue;
     bodyBlocks.push(block);
   }

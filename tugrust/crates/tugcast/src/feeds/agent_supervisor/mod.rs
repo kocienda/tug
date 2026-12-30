@@ -4264,6 +4264,11 @@ impl AgentSupervisor {
         // begins with a slash, so a stage's opening is never touched; and a
         // block that cannot be built from facts read now is not sent at all.
         //
+        // While the user wants answers to draw what they describe, an
+        // ordinary message carries one `tug:answer-figures` block, under the
+        // same guard and before the other two. The setting is read here, per
+        // message, which is what lets it take effect on the next one.
+        //
         // Order is load-bearing:
         // row-persisted-before-forwarded. A failure before the forward
         // drops the inbound frame (the supervisor emits a CONTROL error);
@@ -4287,6 +4292,13 @@ impl AgentSupervisor {
             let user_attachments = inspected.attachments.clone().unwrap_or_default();
             let mut journal_text = user_text.clone();
             let ordinary = !user_text.trim_start().starts_with('/') && inspected.content.is_some();
+            if ordinary && crate::answer_figures::answer_figures_enabled(self.bank.as_deref()) {
+                let block = crate::answer_figures::answer_figures_block();
+                if let Some(bytes) = append_text_block(&frame.payload, &block) {
+                    frame = Frame::new(FeedId::CODE_INPUT, bytes);
+                    journal_text.push_str(&block);
+                }
+            }
             if ordinary
                 && let Some(block) = self.arc_block_for(&tug_session_id).await
                 && let Some(bytes) = append_text_block(&frame.payload, &block)
@@ -15447,6 +15459,81 @@ mod tests {
             tugcore::session_transcript::without_appended_blocks(&rows[0].user_text),
             "hello"
         );
+    }
+
+    /// A bank holding the answer-figures setting, in a directory that has to
+    /// outlive it.
+    fn bank_with_answer_figures(on: bool) -> (Arc<tugbank_core::TugbankClient>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bank = Arc::new(
+            tugbank_core::TugbankClient::open(dir.path().join("bank.db")).expect("open a bank"),
+        );
+        bank.set(
+            crate::answer_figures::ANSWER_FIGURES_DOMAIN,
+            crate::answer_figures::ANSWER_FIGURES_KEY,
+            tugbank_core::Value::Bool(on),
+        )
+        .expect("set");
+        bank.refresh_domain(crate::answer_figures::ANSWER_FIGURES_DOMAIN);
+        (bank, dir)
+    }
+
+    #[tokio::test]
+    async fn the_answer_figures_block_rides_first_and_the_journal_holds_it() {
+        let worktree = tempfile::tempdir().unwrap();
+        let (mut sup, ledger, shell, _tx) =
+            make_supervisor_with_arc(worktree.path().to_str().unwrap());
+        let (bank, _dir) = bank_with_answer_figures(true);
+        Arc::get_mut(&mut sup)
+            .expect("the only holder")
+            .set_bank(Some(bank));
+        let session = "sess-figures";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        bind_to_lane(&ledger, session);
+        record_commit_receipt(&shell, session);
+
+        sup.dispatch_one(Frame::new(
+            FeedId::CODE_INPUT,
+            content_payload(session, "hello"),
+        ))
+        .await;
+
+        let blocks = queued_text_blocks(&entry_arc.lock().await.queue.pop().unwrap());
+        assert_eq!(blocks.len(), 4, "{blocks:?}");
+        assert_eq!(blocks[0], "hello");
+        assert!(tugcore::session_transcript::is_answer_figures_block(
+            &blocks[1]
+        ));
+        assert!(tugcore::session_transcript::is_arc_block(&blocks[2]));
+        assert!(blocks[3].starts_with("<!-- tug:landings -->\n"));
+        let rows = ledger.list_pending_turns_for_session(session).unwrap();
+        assert_eq!(rows[0].user_text, blocks.concat());
+        assert_eq!(
+            tugcore::session_transcript::without_appended_blocks(&rows[0].user_text),
+            "hello"
+        );
+    }
+
+    #[tokio::test]
+    async fn no_answer_figures_block_rides_a_slash_command_or_with_the_setting_off() {
+        for (on, text) in [(true, "/compact"), (false, "hello")] {
+            let (mut sup, ledger, _rx) = make_supervisor_with_ledger();
+            let (bank, _dir) = bank_with_answer_figures(on);
+            Arc::get_mut(&mut sup)
+                .expect("the only holder")
+                .set_bank(Some(bank));
+            let session = "sess-no-figures";
+            let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+            seed_session_for_journal_test(&ledger, session);
+            let payload = content_payload(session, text);
+
+            sup.dispatch_one(Frame::new(FeedId::CODE_INPUT, payload.clone()))
+                .await;
+
+            let queued = entry_arc.lock().await.queue.pop().expect("frame queued");
+            assert_eq!(queued.payload, payload, "on: {on}, text: {text}");
+        }
     }
 
     /// A server-injected turn is an ordinary turn on the server side: the same

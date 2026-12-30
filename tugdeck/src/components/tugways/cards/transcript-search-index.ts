@@ -120,6 +120,14 @@ import {
   STAGE_BOUNDARY_EVENT,
   stageBoundaryParts,
 } from "@/lib/code-session-store/stages";
+import { ROW_CLOSED_BY_DEFAULT } from "@/components/tugways/blocks/transcript-row-context";
+import type { MadeGoodMarks } from "@/components/tugways/blocks/made-good-mark";
+import { type CheckRecords, redsMadeGood, workLeftChecks } from "@/components/tugways/cards/reds-made-good";
+import { type HeadedRow, turnRows } from "@/components/tugways/cards/transcript-turn-rows";
+import { workedRow } from "@/components/tugways/cards/transcript-worked";
+import { basename } from "@/lib/display-path";
+import { recordsLine, ROW_NAMES, rowFiles, rowLine, WORKED_NAME, workedLine } from "@/lib/transcript-rows/head-text";
+import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
 import type { ToolBlockExpansionState } from "@/components/tugways/blocks/expansion-state";
 import type { ToolUseMessage } from "@/lib/code-session-store/types";
 import type { PropertyStore } from "@/lib/property-store";
@@ -362,6 +370,7 @@ function messageSegments(
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
   describeCommands: DescribedCommands,
+  marks: MadeGoodMarks,
 ): RowSegment[] {
   switch (message.kind) {
     case "user_message":
@@ -459,9 +468,10 @@ function messageSegments(
       // Subagent children render inside their parent Agent block (out of
       // scope). A top-level call's HEADER is on screen in both collapse
       // states — it is the whole block when collapsed — so it projects
-      // unconditionally, and so do a Bash call's charts, which stand beneath
-      // the body outside the collapse; only the body, which `BlockChrome`
-      // unmounts while collapsed, is expansion-gated.
+      // unconditionally, and so do a Bash call's made-good mark, which stands
+      // above the body, and its charts, which stand beneath it, both outside
+      // the collapse; only the body, which `BlockChrome` unmounts while
+      // collapsed, is expansion-gated.
       if (message.parentToolUseId !== undefined) return [];
       const segments: RowSegment[] = domSegments(toolHeaderParts(message, describeCommands.on, describeCommands.written));
       // An open well stands directly under the header, in both collapse
@@ -469,6 +479,8 @@ function messageSegments(
       if (expansion.isWellOpen(message.toolUseId)) {
         segments.push(...domSegments(toolWellParts(message)));
       }
+      const isBash = renderedToolBlock(message) === BashToolBlock;
+      if (isBash) segments.push(...markSegments([message], marks));
       const collapsed = expansion.resolve(
         message.toolUseId,
         collapseDefaultForMessage(message),
@@ -478,7 +490,7 @@ function messageSegments(
           ...toolUseSegments(message, message.toolUseId, streamingStore),
         );
       }
-      if (renderedToolBlock(message) === BashToolBlock) {
+      if (isBash) {
         segments.push(...bashSegments(message, message.toolUseId).charts);
       }
       return segments;
@@ -618,12 +630,38 @@ export interface DescribedCommands {
 
 const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {} };
 
+/**
+ * A grouped row's head, in DOM order: its name, its line, and, open, the
+ * files of an edit row. Its counts are unmarked, as every header's are, and
+ * so is a reading row's list of paths. A stretch of work records has its line
+ * alone.
+ */
+function rowHeadParts(row: HeadedRow, open: boolean, written: DescribedCommands["written"]): string[] {
+  if (row.kind === "records") {
+    const words = recordsLine(row.calls, written);
+    return words === "" ? [] : [words];
+  }
+  const line = rowLine(row.calls, written);
+  return [
+    ROW_NAMES[row.kind],
+    ...(line === undefined ? [] : [line]),
+    ...(open && row.kind === "edit" ? rowFiles(row.calls).map((file) => basename(file.path)) : []),
+  ];
+}
+
+/** The marks on `calls`, in order: a `MadeGoodMark` is one unit. */
+function markSegments(calls: readonly ToolUseMessage[], marks: MadeGoodMarks): RowSegment[] {
+  return domSegments(calls.map((call) => marks.get(call.toolUseId)).filter((words) => words !== undefined));
+}
+
 /** Ordered search segments of one transcript row. */
 function rowSegments(
   descriptor: SessionRowDescriptor,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
   describeCommands: DescribedCommands,
+  view: TranscriptView,
+  records: CheckRecords | null,
 ): RowSegment[] {
   if (descriptor.kind === "ghost" || descriptor.kind === "held") return [];
   if (descriptor.kind === "shell") {
@@ -659,13 +697,42 @@ function rowSegments(
     return [];
   }
   const segments: RowSegment[] = [];
-  for (let j = descriptor.messageStart; j < descriptor.messageEnd; j++) {
-    const message = messages[j];
-    if (message !== undefined) {
-      segments.push(
-        ...messageSegments(message, descriptor.turnKey, streamingStore, expansion, describeCommands),
-      );
+  const slice = messages.slice(descriptor.messageStart, descriptor.messageEnd);
+  const rows = turnRows(slice, view, descriptor.turnKey, streamingStore, descriptor.turn !== undefined);
+  const { turn } = descriptor;
+  const interrupted = turn !== undefined && turn.turnEndReason !== "complete";
+  const marks: MadeGoodMarks =
+    view.reds_made_good && records !== null ? redsMadeGood(messages, records, interrupted) : new Map();
+  const work =
+    view.fold_finished && descriptor.workFolded === true
+      ? workedRow(slice, descriptor.turnKey, streamingStore, rows)
+      : null;
+  if (work !== null) {
+    const checks = records === null ? null : workLeftChecks(messages, work.calls, records, interrupted);
+    const line = workedLine(work.calls, checks);
+    segments.push(...domSegments(line === undefined ? [WORKED_NAME] : [WORKED_NAME, line]));
+  }
+  const workHidden = work !== null && expansion.resolve(work.key, ROW_CLOSED_BY_DEFAULT);
+  for (const message of slice) {
+    // The parts of a closed fold are mounted and not shown, their heads too.
+    if (workHidden && work.folds.has(message.messageKey)) continue;
+    if (rows !== null && message.kind === "tool_use" && message.parentToolUseId === undefined) {
+      if (!rows.placed.has(message.toolUseId)) continue;
+      const row = rows.rowOf.get(message.toolUseId);
+      if (row !== undefined) {
+        const open = !expansion.resolve(row.key, ROW_CLOSED_BY_DEFAULT);
+        if (rows.headBefore.has(message.toolUseId)) {
+          segments.push(...domSegments(rowHeadParts(row, open, describeCommands.written)));
+          // Closed, a row of checks draws its calls' marks with their figures.
+          if (!open && row.kind === "check") segments.push(...markSegments(row.calls, marks));
+        }
+        // A closed row's calls are mounted and not shown.
+        if (!open) continue;
+      }
     }
+    segments.push(
+      ...messageSegments(message, descriptor.turnKey, streamingStore, expansion, describeCommands, marks),
+    );
   }
   return segments;
 }
@@ -676,17 +743,23 @@ function rowSegments(
  * rows). The array length equals `dataSource.numberOfItems()`, so a match's
  * `row` is a valid `scrollToIndex` target. `describeCommands` says which of a
  * Bash header's two texts is on screen, and the index projects that one.
+ * `view` is the transcript's switches: calls grouped under a closed row are
+ * not on screen, and its head's text stands for them, and so with a finished
+ * turn's folded work. `records` are what the marks on reds made good, and how
+ * a turn left its checks, are read from.
  */
 export function buildTranscriptSearchSegments(
   dataSource: SessionTranscriptDataSource,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
   describeCommands: DescribedCommands = COMMANDS_NOT_DESCRIBED,
+  view: TranscriptView = TRANSCRIPT_VIEW_OFF,
+  records: CheckRecords | null = null,
 ): RowSegment[][] {
   const n = dataSource.numberOfItems();
   const rows: RowSegment[][] = new Array(n);
   for (let i = 0; i < n; i++) {
-    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion, describeCommands);
+    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion, describeCommands, view, records);
   }
   return rows;
 }

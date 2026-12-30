@@ -1,0 +1,280 @@
+/**
+ * TranscriptRowHead — the head of a grouped row: a stretch of one kind of
+ * call, drawn as one tool block above the calls themselves.
+ *
+ * It is a `BlockChrome` like any call's, so it reads as one more block in the
+ * run. Its line is always its latest call's words, on one line however long
+ * they are, so a new call changes the words and never the height ([L44]).
+ * Open, it lists the files behind the row, and the calls follow it.
+ *
+ * A row of checks draws what each of its calls reported, running and ended
+ * alike, with the figures the call's own block draws. A check that ran earlier
+ * in the turn has those runs above it, a line each, so the latest row tells
+ * the check's whole story. A new call comes last, so the stack only grows at
+ * its foot. Open, the calls show their own figures and these are hidden.
+ *
+ * The words and the facts are `lib/transcript-rows/head-text`'s, which Find
+ * projects from as well. The fold is the card's ({@link useTranscriptRowFold}).
+ *
+ * Laws: [L02] the fold, the jobs and the reports through
+ * `useSyncExternalStore`; [L06] a closed row's calls and an open row's figures
+ * are hidden by the stylesheet; [L23] the folds in these figures have keys of
+ * their own; [L26] the head is keyed by its row and mounts beside its calls;
+ * [L43] composed from library parts.
+ *
+ * @module components/tugways/cards/transcript-row-head
+ */
+
+import "./transcript-row-head.css";
+
+import React from "react";
+
+import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
+import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
+import { MadeGoodContext, MadeGoodMark } from "@/components/tugways/blocks/made-good-mark";
+import { useReportStore } from "@/components/tugways/blocks/report-context";
+import { ToolHeaderDetail } from "@/components/tugways/blocks/tool-header-detail";
+import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row-context";
+import { PathListBlock } from "@/components/tugways/body-kinds/path-list-block";
+import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
+import { TugProgressFigure } from "@/components/tugways/tug-progress-figure";
+import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
+import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { reportFigures } from "@/lib/report-figure-model";
+import { checkOutcome, type TurnCheck } from "@/lib/transcript-rows/checks";
+import {
+  type ChangedFile,
+  ROW_NAMES,
+  rowFiles,
+  rowLine,
+  rowPaths,
+  rowPhase,
+  rowSummary,
+} from "@/lib/transcript-rows/head-text";
+
+import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-tool-block";
+import type { GroupedRow } from "./transcript-turn-rows";
+
+export interface TranscriptRowHeadProps {
+  row: GroupedRow;
+  /** Each call's own dot, parallel to the row's calls. */
+  phases: readonly ToolCallPhase[];
+  /** The whole turn's checks, by call; read by a row of them. */
+  checks: ReadonlyMap<string, TurnCheck> | null;
+  session: CodeSessionStore;
+}
+
+/** Whether a background job any of `calls` became is still running. */
+export function useAnyJobRunning(session: CodeSessionStore, calls: readonly ToolUseMessage[]): boolean {
+  const ids = React.useMemo(() => new Set(calls.map((call) => call.toolUseId)), [calls]);
+  return useSyncExternalStore(session.subscribe, () =>
+    session.getSnapshot().jobs.some((job) => job.status === "running" && ids.has(job.toolUseId)),
+  );
+}
+
+const nothing = (): void => {};
+
+/**
+ * Each call's dot, a check's read from what it reported as well: a run can be
+ * red under an exit status that is not its own, as behind a pipe.
+ */
+function useMemberPhases(
+  row: GroupedRow,
+  phases: readonly ToolCallPhase[],
+  session: CodeSessionStore,
+): readonly ToolCallPhase[] {
+  const reports = useReportStore();
+  const subscribe = React.useCallback(
+    (changed: () => void): (() => void) => {
+      if (row.kind !== "check") return nothing;
+      const leave = [
+        session.subscribe(changed),
+        ...row.calls.map((call) => reports?.subscribe(call.toolUseId, changed) ?? nothing),
+      ];
+      return () => leave.forEach((one) => one());
+    },
+    [row, session, reports],
+  );
+  // One string, so an answer that has not changed renders nothing.
+  const reds = useSyncExternalStore(subscribe, () => {
+    if (row.kind !== "check") return "";
+    const { jobs } = session.getSnapshot();
+    return row.calls
+      .map((call, at) => {
+        const id = call.toolUseId;
+        const live = reports?.get(id) ?? null;
+        const report = live !== null && live.runs.length > 0 ? live : (reports?.getSettled(id) ?? null);
+        const job = jobs.find((one) => one.toolUseId === id);
+        return checkOutcome(call, { phase: phases[at], job }, report) === "red" ? "r" : "-";
+      })
+      .join("");
+  });
+  return phases.map((phase, at) => (reds[at] === "r" ? "error" : phase));
+}
+
+const standingOf = (call: ToolUseMessage): { pending: boolean; failed: boolean } => ({
+  pending: call.status === "pending",
+  failed: call.status === "error",
+});
+
+/** What one of the row's calls reported, and its mark, as its own block draws them. */
+function CallRuns({ call, session }: { call: ToolUseMessage; session: CodeSessionStore }): React.ReactElement {
+  const { live, callFailed, jobCompleted } = useCommandStanding(session, call.toolUseId, standingOf(call));
+  return (
+    <>
+      <BashProgress
+        toolUseId={call.toolUseId}
+        live={live}
+        callFailed={callFailed}
+        jobCompleted={jobCompleted}
+        foldKey={`checks:${call.toolUseId}`}
+      />
+      <MadeGoodMark toolUseId={call.toolUseId} />
+    </>
+  );
+}
+
+/** What an earlier call of the same check reported, a line for each run. */
+function EarlierRuns({ call, session }: { call: ToolUseMessage; session: CodeSessionStore }): React.ReactElement | null {
+  const { live, callFailed, jobCompleted } = useCommandStanding(session, call.toolUseId, standingOf(call));
+  const { entry, nowMs } = useCallRuns(call.toolUseId, live);
+  if (entry === null) return null;
+  return (
+    <>
+      {reportFigures(entry, live ? "running" : "finished", nowMs, {
+        callFailed: !live && callFailed,
+        jobCompleted,
+      }).map((figure) => (
+        <TugProgressFigure
+          key={figure.runId}
+          layout="line"
+          label={figure.label}
+          state={figure.state}
+          count={figure.count}
+          track={figure.track}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Every run so far of each check the row touched, in the order they ran. */
+function CheckRuns({
+  row,
+  checks,
+  open,
+  session,
+}: {
+  row: GroupedRow;
+  checks: ReadonlyMap<string, TurnCheck> | null;
+  open: boolean;
+  session: CodeSessionStore;
+}): React.ReactElement {
+  const told = new Set<string>();
+  return (
+    <div
+      className="transcript-row-runs"
+      data-slot="transcript-row-runs"
+      data-open={open ? "" : undefined}
+      data-tugx-find-hidden={open ? "" : undefined}
+    >
+      {row.calls.map((call) => {
+        const check = checks?.get(call.toolUseId);
+        // A second run in the same row stands under the first.
+        const earlier = check === undefined || told.has(check.key) ? [] : check.earlierRuns;
+        if (check !== undefined) told.add(check.key);
+        return (
+          <React.Fragment key={call.toolUseId}>
+            {earlier.length > 0 ? (
+              <div className="transcript-row-earlier-runs" data-slot="transcript-row-earlier-runs">
+                {earlier.map((one) => (
+                  <EarlierRuns key={one.toolUseId} call={one} session={session} />
+                ))}
+              </div>
+            ) : null}
+            <CallRuns call={call} session={session} />
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Each file a row changed, with its size where a call reported one. */
+function ChangedFiles({ files }: { files: readonly ChangedFile[] }): React.ReactElement {
+  return (
+    <ul className="transcript-row-files" data-slot="transcript-row-files">
+      {files.map((file) => (
+        <li key={file.path} className="transcript-row-file">
+          <TugAtomRef entity={{ kind: "file", path: file.path }} ellipsis="end" />
+          {file.size !== undefined ? (
+            <span className="transcript-row-file-size">
+              <DiffSummaryBadges added={file.size.added} removed={file.size.removed} />
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function rowBody(row: GroupedRow): React.ReactNode {
+  if (row.kind === "edit") {
+    const files = rowFiles(row.calls);
+    return files.length > 0 ? <ChangedFiles files={files} /> : null;
+  }
+  const paths = row.kind === "read" ? rowPaths(row.calls) : [];
+  return paths.length > 0 ? <PathListBlock data={{ paths }} embedded /> : null;
+}
+
+export function TranscriptRowHead({ row, phases, checks, session }: TranscriptRowHeadProps): React.ReactElement {
+  const { open, setOpen } = useTranscriptRowFold(row.key);
+  const jobRunning = useAnyJobRunning(session, row.calls);
+  const written = useSyncExternalStore(session.subscribe, () => session.getSnapshot().commandDescriptions);
+  const line = rowLine(row.calls, written);
+  const members = useMemberPhases(row, phases, session);
+  const failed = members.filter((phase) => phase === "error").length;
+  const marks = React.useContext(MadeGoodContext);
+  const states = members.map((phase, at) => ({
+    phase,
+    jobRunning,
+    madeGood: marks.has(row.calls[at].toolUseId),
+  }));
+  const allMadeGood = states.every(({ phase, madeGood }) => phase !== "error" || madeGood);
+  return (
+    <BlockChrome
+      rootSlot="transcript-row-head"
+      toolName={ROW_NAMES[row.kind]}
+      command={
+        line !== undefined ? (
+          <ToolHeaderDetail data-slot="transcript-row-line" tooltip={line}>
+            {line}
+          </ToolHeaderDetail>
+        ) : undefined
+      }
+      flowTrailing
+      resultSummary={rowSummary(row.kind, row.calls, failed, allMadeGood)}
+      phase={rowPhase(row.kind, states)}
+      progress={
+        row.kind === "check" ? <CheckRuns row={row} checks={checks} open={open} session={session} /> : undefined
+      }
+      headerActionsTrailing={
+        <TugBlockFoldCue
+          open={open}
+          onOpenChange={setOpen}
+          subtype="icon"
+          size="xs"
+          collapsedLabel="Expand"
+          expandedLabel="Collapse"
+          collapsedAriaLabel={`Show the calls under ${ROW_NAMES[row.kind]}`}
+          expandedAriaLabel={`Hide the calls under ${ROW_NAMES[row.kind]}`}
+          data-slot="transcript-row-fold"
+        />
+      }
+    >
+      {open ? rowBody(row) : null}
+    </BlockChrome>
+  );
+}

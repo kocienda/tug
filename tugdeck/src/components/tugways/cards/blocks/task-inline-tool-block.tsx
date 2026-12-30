@@ -133,6 +133,7 @@ import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store"
 import { TugQuietLine } from "@/components/tugways/tug-quiet-line";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
+import { useWorkedPartAttributes } from "../../blocks/transcript-row-context";
 import type { ToolBlockProps } from "../../blocks/types";
 
 // ---------------------------------------------------------------------------
@@ -407,6 +408,7 @@ function markerIcon(state: TaskMarkerState): React.ReactNode {
 const TaskInlineRow: React.FC<RowProps> = ({ baseProps, tasks }) => {
   const { toolName, input, textOutput, status } = baseProps;
   const kind = deriveTaskInlineKind(toolName);
+  const workedPart = useWorkedPartAttributes();
 
   // Error branch: surface the error with a danger tint carried by the
   // row's `data-tone` (icon + text both tint via CSS). A recognised
@@ -431,6 +433,7 @@ const TaskInlineRow: React.FC<RowProps> = ({ baseProps, tasks }) => {
         className="task-inline-tool-block"
         data-slot="task-inline-tool-block"
         data-kind={kind ?? undefined}
+        {...workedPart}
       >
         <TugQuietLine
           icon={<CircleAlert size={MARKER_ICON_SIZE} aria-hidden="true" />}
@@ -453,6 +456,7 @@ const TaskInlineRow: React.FC<RowProps> = ({ baseProps, tasks }) => {
       data-slot="task-inline-tool-block"
       data-kind={kind ?? undefined}
       data-state={state}
+      {...workedPart}
     >
       <TugQuietLine
         icon={markerIcon(state)}
@@ -567,6 +571,7 @@ interface RunRowProps {
 
 const TaskInlineRunRow: React.FC<RunRowProps> = ({ baseProps, tasks }) => {
   const { state, verb, members } = baseProps;
+  const workedPart = useWorkedPartAttributes();
   const detail = resolveTaskRunSubjects(members, tasks)
     .filter((s) => s.length > 0)
     .join(" · ");
@@ -577,6 +582,7 @@ const TaskInlineRunRow: React.FC<RunRowProps> = ({ baseProps, tasks }) => {
       data-kind={deriveTaskInlineKind(members[0].toolName) ?? undefined}
       data-state={state}
       data-run="true"
+      {...workedPart}
     >
       <TugQuietLine
         icon={markerIcon(state)}

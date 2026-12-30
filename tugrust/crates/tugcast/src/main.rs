@@ -1,4 +1,5 @@
 mod actions;
+mod answer_figures;
 mod arc_api;
 mod attachments;
 mod auth;

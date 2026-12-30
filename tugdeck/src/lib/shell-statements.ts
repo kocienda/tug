@@ -23,6 +23,9 @@
  * The result is for the eye. Whatever copies or runs a command takes the
  * command.
  *
+ * {@link shellPipelines} is the same reading for a program: the commands
+ * themselves, word by word, or `null` where the split does not follow.
+ *
  * Pure: no DOM, no state.
  *
  * @module lib/shell-statements
@@ -102,12 +105,24 @@ function pastGroup(text: string, at: number): number {
   return text.length;
 }
 
+/** An operator between two commands, by its offsets in the piece's text. */
+interface Join {
+  from: number;
+  to: number;
+  /** Output runs through it, so the two commands are one pipeline. */
+  pipe: boolean;
+}
+
 /** One statement, or a line that opens or closes a body. */
 interface Piece {
   text: string;
   indent: number;
   /** Offsets in `text` after a `|`, `&&` or `||`, where a long one may break. */
   breaks: number[];
+  /** Every operator in `text` that ends one command and begins another. */
+  joins: Join[];
+  /** Where a here-document's body begins in `text`, or its whole length. */
+  head: number;
   /** Which newline-ended run of the source it came from. */
   run: number;
   /** An empty line of the source stood before it. */
@@ -118,6 +133,7 @@ function read(source: string): Piece[] {
   const pieces: Piece[] = [];
   let text = "";
   let breaks: number[] = [];
+  let joins: Join[] = [];
   let depth = 0;
   let run = 0;
   let spaced = false;
@@ -132,17 +148,24 @@ function read(source: string): Piece[] {
     const trimmed = text.trim();
     if (trimmed !== "") {
       // `text` starts at a statement's first character, so offsets hold.
-      pieces.push({ text: text.trimEnd(), indent: depth, breaks, run, spaced });
+      const whole = text.trimEnd();
+      pieces.push({ text: whole, indent: depth, breaks, joins, head: whole.length, run, spaced });
       spaced = false;
     }
     text = "";
     breaks = [];
+    joins = [];
     leading = true;
     inTest = false;
   };
   const take = (to: number): void => {
     text += source.slice(i, to);
     i = to;
+  };
+  /** Take the operator of `length` here, which ends a command. */
+  const join = (length: number, pipe = false): void => {
+    if (!inTest) joins.push({ from: text.length, to: text.length + length, pipe });
+    take(i + length);
   };
 
   while (i < source.length) {
@@ -171,7 +194,8 @@ function read(source: string): Piece[] {
         heredocs = [];
         const body = source.slice(i, at).replace(/\n$/, "");
         // The body is data: it is carried whole, and never trimmed.
-        pieces.push({ text: text.trimEnd() + body, indent: depth, breaks, run, spaced });
+        const head = text.trimEnd();
+        pieces.push({ text: head + body, indent: depth, breaks, joins, head: head.length, run, spaced });
         spaced = false;
         text = "";
         flush();
@@ -213,7 +237,7 @@ function read(source: string): Piece[] {
     if (ch === ";") {
       if (next === ";" || next === "&") throw new Unread();
       if (heredocs.length > 0) {
-        take(i + 1);
+        join(1);
         leading = true;
         continue;
       }
@@ -221,7 +245,9 @@ function read(source: string): Piece[] {
       const follows = /^[ \t]*(do|then)(?=[\s;(]|$)/.exec(source.slice(i, i + 200));
       if (follows !== null && text !== "") {
         i += follows[0].length;
-        text = `${text.trimEnd()}; ${follows[1]}`;
+        text = text.trimEnd();
+        joins.push({ from: text.length, to: text.length + 1, pipe: false });
+        text = `${text}; ${follows[1]}`;
         flush();
         depth += 1;
         continue;
@@ -232,7 +258,7 @@ function read(source: string): Piece[] {
 
     if (ch === "&") {
       if (next === "&") {
-        take(i + 2);
+        join(2);
         leading = true;
         if (heredocs.length === 0 && !inTest) breaks.push(text.length);
         continue;
@@ -242,14 +268,14 @@ function read(source: string): Piece[] {
         take(i + 1);
         continue;
       }
-      take(i + 1);
+      join(1);
       if (heredocs.length > 0) leading = true;
       else flush();
       continue;
     }
 
     if (ch === "|") {
-      take(i + (next === "|" || next === "&" ? 2 : 1));
+      join(next === "|" || next === "&" ? 2 : 1, next !== "|");
       leading = true;
       if (heredocs.length === 0 && !inTest) breaks.push(text.length);
       continue;
@@ -318,6 +344,119 @@ function read(source: string): Piece[] {
   flush();
   return pieces;
 }
+
+/** One command of a pipeline, as a program would meet it. */
+export interface ShellCommand {
+  /**
+   * Its words, quotes taken off, with no redirection and no reserved word of
+   * a loop or an `if`. Empty when only a redirection is left, as on a loop's
+   * `done > log`. A substitution stays in its word as written.
+   */
+  words: readonly string[];
+  /** It sends output to a file. `/dev/null` and another stream are not one. */
+  writes: boolean;
+}
+
+/** Words that stand before a command, or close a body, and name neither. */
+const RESERVED = new Set([...OPENS, ...CLOSES, ...LEADS]);
+
+/** Targets a redirection may name without writing a file. */
+const NO_FILE = /^(?:&(?:\d+|-)|\/dev\/(?:null|stdout|stderr|tty|fd\/\d+))$/;
+
+/** The command written in `text`, or `null` when nothing in it is one. */
+function commandIn(text: string): ShellCommand | null {
+  const words: string[] = [];
+  let word: string | null = null;
+  let writes = false;
+  /** What the word being read is: a command's own, or a redirection's end. */
+  let target: "output" | "input" | null = null;
+  const end = (): void => {
+    if (word === null) return;
+    if (target === null) words.push(word);
+    else if (target === "output" && !NO_FILE.test(word)) writes = true;
+    target = null;
+    word = null;
+  };
+
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (/\s/.test(ch) || (ch === "\\" && text[i + 1] === "\n")) {
+      end();
+      i += ch === "\\" ? 2 : 1;
+      continue;
+    }
+    if (ch === "#" && word === null) {
+      const stop = text.indexOf("\n", i);
+      i = stop === -1 ? text.length : stop;
+      continue;
+    }
+    const redirect = /^(?:&>>?|>>|>\||>(?=&)|>(?!\()|<<<|<<-?|<>|<(?=&)|<(?!\())/.exec(text.slice(i, i + 4))?.[0];
+    if (redirect !== undefined) {
+      // A number against the arrow is the stream's, not a word.
+      if (word !== null && /^\d+$/.test(word)) word = null;
+      end();
+      target = redirect.includes(">") ? "output" : "input";
+      i += redirect.length;
+      if (text[i] === "&") {
+        i += 1;
+        // `>&2` names a stream, and `>& file` a file.
+        if (!/\s/.test(text[i] ?? " ")) word = "&";
+      }
+      continue;
+    }
+    if (ch === "(" && word === null && words.every((one) => RESERVED.has(one))) throw new Unread();
+    let to = i + 1;
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "\\") to = pastQuote(text, i);
+    else if (ch === "(") to = pastGroup(text, i);
+    else if (/[$<>]/.test(ch) && (text[i + 1] === "(" || (ch === "$" && text[i + 1] === "{"))) to = pastGroup(text, i + 1);
+    let part = text.slice(i, to);
+    if (ch === "'") part = part.slice(1, -1);
+    else if (ch === '"') part = part.slice(1, -1).replace(/\\(["\\$`])/g, "$1");
+    else if (ch === "\\") part = part.slice(1);
+    word = (word ?? "") + part;
+    i = to;
+  }
+  end();
+
+  while (words.length > 0 && RESERVED.has(words[0])) words.shift();
+  // A loop's header names a variable and its values, and runs nothing.
+  if (words[0] === "for") words.length = 0;
+  return words.length === 0 && !writes ? null : { words, writes };
+}
+
+/**
+ * The commands `command` runs, in order: a list of pipelines, each the list of
+ * commands whose output runs from one to the next. It breaks at `;`, `&`, a
+ * newline, `&&` and `||`, then at `|`, and leaves out comments and the bodies
+ * of here-documents.
+ *
+ * `null` when the command holds something the split does not follow, or a
+ * subshell, whose commands it does not look into.
+ */
+export function shellPipelines(command: string): readonly (readonly ShellCommand[])[] | null {
+  try {
+    const pipelines: ShellCommand[][] = [];
+    for (const piece of read(command)) {
+      let pipeline: ShellCommand[] = [];
+      let from = 0;
+      const ends = [...piece.joins, { from: piece.head, to: piece.head, pipe: false }];
+      for (const join of ends) {
+        const one = commandIn(piece.text.slice(from, join.from));
+        if (one !== null) pipeline.push(one);
+        from = join.to;
+        if (join.pipe) continue;
+        if (pipeline.length > 0) pipelines.push(pipeline);
+        pipeline = [];
+      }
+    }
+    return pipelines;
+  } catch (error) {
+    if (error instanceof Unread) return null;
+    throw error;
+  }
+}
+
 
 /** One piece as its lines, broken at its operators when it is long. */
 function laid(piece: Piece): string {

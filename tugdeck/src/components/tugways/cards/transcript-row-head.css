@@ -1,0 +1,116 @@
+/* @tug-pairings:
+   - --tugx-block-header-bg / --tugx-block-header-text-color   (the head's line, on the shared header strip)
+   - --tugx-block-well-bg / --tugx-block-text-color            (the files behind an open row, on the body's well)
+*/
+
+/**
+ * transcript-row-head.css — a grouped row: its head, and the calls under it.
+ *
+ * The calls are the head's next siblings in the transcript's flat list, each a
+ * `.tool-block-chrome` as the head is. So the spacing rules in
+ * `block-chrome.css` and beside it, which read the sibling before, answer the
+ * same whether that sibling is a head or a hidden call, and need nothing here.
+ */
+
+/* ---- The calls of a row ---- */
+
+/* `BlockChrome` stamps the row on each of its calls, and `<html>` carries the
+ * switch (`lib/transcript-view-store.ts`). A closed row shows its head alone. */
+:root[data-transcript-group-reading] .tool-block-chrome[data-row-kind="read"][data-row-open="false"],
+:root[data-transcript-group-checks] .tool-block-chrome[data-row-kind="check"][data-row-open="false"],
+:root[data-transcript-group-edits] .tool-block-chrome[data-row-kind="edit"][data-row-open="false"] {
+  display: none;
+}
+
+/* Open, they are set in under their head. */
+.tool-block-chrome[data-row-open="true"] {
+  margin-inline-start: var(--tug-space-lg);
+}
+
+/* ---- The head's line ---- */
+
+/* Words and not a command: the sans face a size up from the mono, as a Bash
+ * header sets its description. The height is the line's own from the start, so
+ * it is the same before any words have arrived. */
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header {
+  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
+}
+
+/* One line, whatever the words: the line changes with every call, and a row
+ * never gets shorter by itself. The whole of it is in the tooltip. */
+/* @tug-renders-on: --tugx-block-header-bg */
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tug-font-size-md);
+  color: var(--tugx-block-header-text-color);
+}
+
+/* Find's active match sits past the cut, so the line is shown whole. */
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"][data-tugx-find-unclamp] {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
+}
+
+/* ---- What a row of checks reported ---- */
+
+/* The calls of an open row show their own. */
+.transcript-row-runs[data-open] {
+  display: none;
+}
+
+/* A check's earlier runs, on the surface `report-figures.css` gives the
+ * figure beneath them, and close above it. */
+.transcript-row-earlier-runs {
+  --tugx-progress-figure-label-width: 24ch;
+  --tugx-progress-figure-count-width: 18ch;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  background-color: var(--tugx-report-surface);
+}
+
+.transcript-row-earlier-runs:empty {
+  display: none;
+}
+
+.transcript-row-earlier-runs:not(:empty) + .report-figures {
+  padding-block-start: 0;
+}
+
+/* ---- The files behind an open row ---- */
+
+.transcript-row-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  margin: 0;
+  padding: var(--tugx-toolnotice-padding);
+  list-style: none;
+  background-color: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color);
+  font-family: var(--tugx-block-code-font);
+  font-size: var(--tugx-toolnotice-text-size);
+  line-height: var(--tugx-toolnotice-line);
+}
+
+.transcript-row-file {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.transcript-row-file-size {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--tug-space-2xs);
+}

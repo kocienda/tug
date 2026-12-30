@@ -1,0 +1,85 @@
+/**
+ * transcript-worked — which parts of one assistant row a finished turn's
+ * "Worked" row folds away.
+ *
+ * What folds is the work: the calls, the heads over them, the thinking, and
+ * what the model said between calls. What stays is the answer, which is the
+ * text after the last call, every note, and any call that drew a chart, which
+ * the reader asked to see. A row with no answer folds nothing, since nothing
+ * would be left to say what came of it.
+ *
+ * The transcript and Find's index both read the fold here, so what is hidden
+ * is what is not searched.
+ *
+ * @module components/tugways/cards/transcript-worked
+ */
+
+import type { Message, ToolUseMessage } from "@/lib/code-session-store";
+import type { PropertyStore } from "@/lib/property-store";
+
+import { BashToolBlock, composeTerminalData, narrowStructured } from "./blocks/bash-tool-block";
+import { extractTextOutput, isTugCorrectedCall, renderedToolBlock } from "./session-assistant-renderer-dispatch";
+import { neverPaints, shownText, type TurnRows } from "./transcript-turn-rows";
+
+export interface WorkedRow {
+  /** The fold's key in the card's expansion state. */
+  key: string;
+  /** The messages that fold, by `messageKey`. A head folds with its row's first call. */
+  folds: ReadonlySet<string>;
+  /** The calls among them, oldest first; never empty. */
+  calls: readonly ToolUseMessage[];
+}
+
+/** The fold's key. The row's first call is Claude's own and outlives a replay. */
+const workedKey = (toolUseId: string): string => `worked:${toolUseId}`;
+
+function drewChart(call: ToolUseMessage): boolean {
+  if (call.status === "pending" || renderedToolBlock(call) !== BashToolBlock) return false;
+  const structured = narrowStructured(call.structuredResult);
+  return composeTerminalData(structured, extractTextOutput(call.result), call.status === "error").charts.length > 0;
+}
+
+/**
+ * The fold over `messages`, one assistant row's slice of a finished turn, or
+ * `null` when it has nothing to fold or no answer to leave standing. `rows`
+ * are the grouped rows the same messages are drawn as.
+ */
+export function workedRow(
+  messages: readonly Message[],
+  turnKey: string,
+  streamingStore: PropertyStore,
+  rows: TurnRows | null,
+): WorkedRow | null {
+  const calls = messages.filter(
+    (message): message is ToolUseMessage =>
+      message.kind === "tool_use" &&
+      message.parentToolUseId === undefined &&
+      !neverPaints(message) &&
+      !isTugCorrectedCall(message),
+  );
+  if (calls.length === 0) return null;
+  const lastCall = messages.indexOf(calls[calls.length - 1]);
+  const textOf = shownText(messages, turnKey, streamingStore);
+  // An error Claude Code wrote in place of a reply is not an answer.
+  const answered = messages
+    .slice(lastCall + 1)
+    .some((message) => message.kind === "assistant_text" && message.apiError === undefined && textOf(message).trim() !== "");
+  if (!answered) return null;
+
+  // A chart inside a grouped row keeps the row, whose head stands for it.
+  const kept = new Set<string>();
+  for (const call of calls) {
+    if (!drewChart(call)) continue;
+    kept.add(call.toolUseId);
+    for (const one of rows?.rowOf.get(call.toolUseId)?.calls ?? []) kept.add(one.toolUseId);
+  }
+  const folded = calls.filter((call) => !kept.has(call.toolUseId));
+  if (folded.length === 0) return null;
+
+  const folds = new Set(folded.map((call) => call.messageKey));
+  messages.forEach((message, at) => {
+    const said = message.kind === "assistant_text" && message.apiError === undefined && at < lastCall;
+    if (said || message.kind === "assistant_thinking") folds.add(message.messageKey);
+  });
+  return { key: workedKey(calls[0].toolUseId), folds, calls: folded };
+}

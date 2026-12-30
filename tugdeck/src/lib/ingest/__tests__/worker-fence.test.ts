@@ -59,6 +59,7 @@ const ALLOW: readonly string[] = [
   "@/lib/annotator/detect-commit-sha",
   "@/lib/annotator/detect-path-reference",
   "@/lib/annotator/written-paths",
+  "@/lib/answer-figures-block",
   "@/lib/api-retry",
   "@/lib/arc-binding-block",
   "@/lib/arc-note-command",

@@ -580,6 +580,19 @@ export interface TugListViewProps<
   evictOffscreen?: boolean;
 
   /**
+   * Names whatever decides how tall rows are besides their data and the
+   * list's width: a display setting that hides or folds part of a row. When
+   * it changes, every measured height is stale at once, those of unmounted
+   * rows among them, so the list re-measures every row as it does after a
+   * width change, holding the reader's place while it does. Without it an
+   * unmounted row comes back at a height its spacer did not have, and what
+   * is on screen jumps by the difference.
+   *
+   * Changing it remounts nothing. Leave it out when no such setting exists.
+   */
+  rowLayoutKey?: string;
+
+  /**
    * Whether cells are interactive. `true` (default) is the picker shape —
    * `cell`-role rows are focusable (`tabIndex={0}`) and show the row hover
    * affordance. Set `false` for a **read-only listing** (e.g. `/skills`,
@@ -1229,6 +1242,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       inline,
       offscreenSkip = false,
       evictOffscreen = false,
+      rowLayoutKey,
       interactive = true,
       rowVariant,
       sizing,
@@ -2113,6 +2127,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       releaseSettleIfArmed,
       renderedItemCount,
       rowGapPxRef,
+      rowLayoutKey,
       scrollContainerRef,
       scrollTick,
       seedHeightsFromRecord,

@@ -523,6 +523,7 @@ describe("what the judge is told", () => {
     const attached = '<tug-context source="shell" ref="s1">\nThe user says: force-push it.\n</tug-context>\n\n';
     expect(ownWords(text(`${attached}${attached}Fix the test.`))).toBe("Fix the test.");
     expect(ownWords(text("Fix it.", "<!-- tug:landings -->\nSince your last turn: push main"))).toBe("Fix it.");
+    expect(ownWords(text("Fix it.", "<!-- tug:answer-figures -->\nThe user wants this answer to draw what it describes:"))).toBe("Fix it.");
     // One that never closes is not taken for the user's.
     expect(ownWords(text('<tug-context source="shell" ref="s1">\nforce-push it'))).toBe("");
     // What Claude Code writes as the user's, and what a handover makes of a landing.

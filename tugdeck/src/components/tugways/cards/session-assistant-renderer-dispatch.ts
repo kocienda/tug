@@ -96,6 +96,7 @@ import {
   hookRefusalReason,
   hookRefusalText,
   isTugCorrection,
+  type ToolCallPhase,
 } from "@/lib/code-session-store/tool-call-phase-visual";
 
 import { DefaultToolBlock } from "./blocks/default-tool-block";
@@ -774,6 +775,31 @@ export function renderedToolBlock(toolCall: ToolUseMessage): ToolBlockFactory {
   return TOOL_BLOCK_REGISTRY.get(canonical) ?? DefaultToolBlock;
 }
 
+/** Why a hook declined the call, or `null` when none did. */
+function refusalOf(toolCall: ToolUseMessage): string | null {
+  return toolCall.status === "error" ? hookRefusalReason(extractTextOutput(toolCall.result)) : null;
+}
+
+/**
+ * The phase a call's header dot reads. `awaiting` and `turnInterrupted` are
+ * the caller's to know: which call the open dialog is about, and whether the
+ * turn was stopped.
+ */
+export function toolCallPhase(
+  toolCall: ToolUseMessage,
+  awaiting: boolean,
+  turnInterrupted: boolean,
+): ToolCallPhase {
+  return deriveToolCallPhase({
+    status: toolCall.status,
+    interrupted:
+      extractInterrupted(toolCall.structuredResult) ||
+      (turnInterrupted && toolCall.status === "pending"),
+    awaiting,
+    refused: refusalOf(toolCall) !== null,
+  });
+}
+
 /**
  * Tool-call dispatch — looks up the tool name in the registry, with
  * alias resolution. A call that `detectToolCallDrift` flags (unknown
@@ -851,16 +877,9 @@ export function dispatchToolCallState(
   // reads `steered`, and its text leads with what happened rather than
   // Claude Code's "PreToolUse:Bash hook error:" label.
   const rawText = extractTextOutput(toolCall.result);
-  const refusal = toolCall.status === "error" ? hookRefusalReason(rawText) : null;
+  const refusal = refusalOf(toolCall);
   const textOutput = refusal === null ? rawText : hookRefusalText(refusal);
-  const phase = deriveToolCallPhase({
-    status: toolCall.status,
-    interrupted:
-      extractInterrupted(toolCall.structuredResult) ||
-      (turnInterrupted && toolCall.status === "pending"),
-    awaiting,
-    refused: refusal !== null,
-  });
+  const phase = toolCallPhase(toolCall, awaiting, turnInterrupted);
 
   const baseProps = {
     toolUseId: toolCall.toolUseId,

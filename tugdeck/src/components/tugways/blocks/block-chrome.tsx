@@ -132,6 +132,7 @@ import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/blo
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 
 import { ToolBlockCollapseContext, ToolUseIdContext, useToolBlockWell } from "./collapse-context";
+import { TranscriptRowContext, useWorkedPartAttributes } from "./transcript-row-context";
 import { BlockHeader } from "./block-header";
 import type { BlockAltitude } from "./block-strip";
 import { BlockNoticeBand, type BlockNotice } from "./block-notice";
@@ -478,6 +479,10 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   // root, not just collapsed ones ([P01]).
   const toolUseIdFromContext = React.useContext(ToolUseIdContext);
   const toolUseId = blockCollapse?.toolUseId ?? toolUseIdFromContext ?? undefined;
+  // The grouped row this block is in, if any. A closed row's calls are hidden
+  // by the row's stylesheet, so their text is marked hidden from Find as well.
+  const row = React.useContext(TranscriptRowContext);
+  const workedPart = useWorkedPartAttributes();
   // The well's open state is the card's, beside the fold's; the press that
   // changes it is the only thing that mounts or unmounts the well ([L44]).
   const { open: wellOpen, setOpen: setWellOpen } = useToolBlockWell(toolUseId);
@@ -639,6 +644,10 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
       data-empty-body={hasExpandableContent ? undefined : "true"}
       data-well-open={wellShown ? "true" : undefined}
       data-tool-use-id={toolUseId}
+      data-row-kind={row?.kind}
+      data-row-open={row?.open}
+      data-tugx-find-hidden={row?.open === false ? "" : undefined}
+      {...workedPart}
       className={cn("tool-block-chrome", className)}
     >
       <BlockHeader

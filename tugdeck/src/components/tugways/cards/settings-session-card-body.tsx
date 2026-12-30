@@ -8,8 +8,9 @@
  *   1. **Transcript** — Magnification (CSS `zoom` on the transcript
  *      root, per card). The macOS app's View › Zoom (a transform on the
  *      deck root) scales the whole window and composes with the per-card
- *      magnification. Under it, the app-wide switch that heads a shell
- *      command with what it is for.
+ *      magnification. Under it, the app-wide switches: the one that heads a
+ *      shell command with what it is for, then the ones that say how a turn's
+ *      work is drawn.
  *   2. **Prompt Editor** — typography, view toggles, tab policy, and
  *      submit-key policy for the prompt editor.
  *   3. **AI Model** — the deck-wide default model / reasoning effort /
@@ -86,6 +87,7 @@ import {
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
+import { transcriptViewStore } from "@/lib/transcript-view-store";
 import {
   COMPACT_FLOOR_KEY,
   DEFAULT_COMPACT_FLOOR,
@@ -113,7 +115,9 @@ import {
   putCompactFloor,
   putBatteryFloor,
   putDescribeCommands,
+  putTranscriptSwitch,
   putKeepAwake,
+  TRANSCRIPT_VIEW_SWITCHES,
 } from "@/settings-api";
 
 import "./settings-session-card-body.css";
@@ -286,6 +290,11 @@ export function SettingsSessionCardBody() {
     parseDescribeCommands,
     false,
   );
+  const transcriptSwitchId = useId();
+  const transcriptView = useSyncExternalStore(
+    transcriptViewStore.subscribe,
+    transcriptViewStore.getSnapshot,
+  );
   const autoResumeId = useId();
   const keepAwakeId = useId();
   const batteryFloorId = useId();
@@ -332,6 +341,12 @@ export function SettingsSessionCardBody() {
         editorStore.set({ highlightActiveLineGutter: v }),
       [softTabsId]: (v: boolean) => editorStore.set({ softTabs: v }),
       [describeCommandsId]: (v: boolean) => putDescribeCommands(v),
+      ...Object.fromEntries(
+        TRANSCRIPT_VIEW_SWITCHES.map(({ key }) => [
+          `${transcriptSwitchId}-${key}`,
+          (v: boolean) => putTranscriptSwitch(key, v),
+        ]),
+      ),
       [autoResumeId]: (v: boolean) => putAutoResumeEnabled(v),
       [keepAwakeId]: (v: boolean) => putKeepAwake(v),
     },
@@ -386,6 +401,16 @@ export function SettingsSessionCardBody() {
               size="md"
               data-testid="settings-describe-commands"
             />
+            {TRANSCRIPT_VIEW_SWITCHES.map(({ key, label }) => (
+              <TugSwitch
+                key={key}
+                label={label}
+                checked={transcriptView[key]}
+                senderId={`${transcriptSwitchId}-${key}`}
+                size="md"
+                data-testid={`settings-transcript-${key.replace(/_/g, "-")}`}
+              />
+            ))}
           </TugSettingsSwitches>
         </TugSettingsGroup>
 

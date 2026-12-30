@@ -1,0 +1,15 @@
+/* @tug-pairings: none — layout and the reports' ground; the line's colours are `TugQuietLine`'s. */
+
+/**
+ * made-good-mark.css — the mark stands on the figures' own ground, close
+ * under the figure it speaks of, or alone where the call reported nothing.
+ */
+
+.made-good-mark {
+  padding: 10px 12px;
+  background-color: var(--tugx-report-surface);
+}
+
+.report-figures + .made-good-mark {
+  padding-block-start: 0;
+}

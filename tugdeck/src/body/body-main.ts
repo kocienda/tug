@@ -48,6 +48,7 @@ import { setConnection } from "../lib/connection-singleton";
 import { TugbankClient } from "../lib/tugbank-client";
 import { setTugbankClient } from "../lib/tugbank-singleton";
 import { describeCommandsStore } from "../lib/describe-commands-store";
+import { transcriptViewStore } from "../lib/transcript-view-store";
 import { ConnectionLifecycle, registerConnectionLifecycle } from "../lib/connection-lifecycle";
 import { registerCardDeck, registerDeckView } from "../lib/deck-store-registry";
 import { registerCardLifecycle } from "../lib/card-lifecycle";
@@ -325,6 +326,8 @@ setTugbankClient(tugbankClient);
 attachDiagnostics(tugbankClient);
 // A Bash header reads the Describe Commands switch off `<html>`.
 describeCommandsStore.install(tugbankClient);
+// The transcript reads how it draws a turn's work the same way.
+transcriptViewStore.install(tugbankClient);
 
 const isTestMode = window.__tugTestMode === true;
 
