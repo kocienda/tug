@@ -1054,6 +1054,28 @@ export interface ActiveTurnSnapshot {
    * consumers comparing `messages[i]` by reference can detect changes.
    */
   messages: ReadonlyArray<Message>;
+  /** The input of each call the model is still writing, by `toolUseId`. */
+  inputProgress: Readonly<Record<string, CallInputProgress>>;
+  /**
+   * When each call's input was complete, by `toolUseId`. It parts a call that
+   * takes no input from one whose input has not arrived.
+   */
+  inputLandedAt: Readonly<Record<string, number>>;
+  /**
+   * When the turn's last stream event arrived, or `null` before the first.
+   * Text arriving publishes no snapshot, so this can trail while an answer
+   * streams. It is exact whenever a stall or a retry is raised, which is when
+   * the silence is worth counting.
+   */
+  lastHeardAt: number | null;
+}
+
+/** How much of a call's input the model has written so far. */
+export interface CallInputProgress {
+  /** Zero until a frame has said. */
+  bytes: number;
+  /** The file the call is about, once its path has been written. */
+  path?: string;
 }
 
 /**
@@ -1198,6 +1220,8 @@ export interface CodeSessionSnapshot {
    * while the dialog is up.
    */
   pendingAsk: PendingAsk | null;
+  /** When {@link pendingAsk} reached this session, or `null` with none. */
+  pendingAskSince: number | null;
   /**
    * User messages submitted while a turn was running, in submit order
    * — the reducer's FIFO of held sends, drained head-first on each

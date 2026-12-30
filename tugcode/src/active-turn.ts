@@ -75,6 +75,14 @@ interface ThinkingBlockState {
   text: string;
 }
 
+/**
+ * How far a call's input grows, in bytes and in time, before a frame says so
+ * for its size alone. Both have to pass, so a fast stream is held to the time
+ * and a slow one to the bytes.
+ */
+const PROGRESS_BYTES = 1024;
+const PROGRESS_MS = 1000;
+
 interface ToolUseBlockState {
   index: number;
   kind: "tool_use";
@@ -96,9 +104,11 @@ interface ToolUseBlockState {
   partialInputJson?: string;
   /**
    * Last `(file_path|content_lines)` tuple emitted as a `tool_input_progress`
-   * frame, so progress emits only when the narratable state changes.
+   * frame, so a path or a new line is told once.
    */
   progressKey?: string;
+  /** Where the last `tool_input_progress` frame stood, or the first fragment. */
+  progressAt?: { bytes: number; ms: number };
   /** Populated when the matching `tool_result` lands. */
   toolResult?: { output: string; isError: boolean };
   /** Populated when the matching `tool_use_structured` lands. */
@@ -541,9 +551,10 @@ export class ActiveTurn {
 
   /**
    * Accumulate one streaming `input_json_delta` fragment onto its tool block
-   * and, when the narratable state advances, return a `tool_input_progress`
-   * frame for the caller to emit. Returns null when the block isn't a known
-   * tool_use block or when nothing display-relevant changed (throttle).
+   * and return a `tool_input_progress` frame for the caller to emit when the
+   * file path or the content's line count advances, or when the input has
+   * grown by {@link PROGRESS_BYTES} over {@link PROGRESS_MS}. Returns null
+   * otherwise, and when the block isn't a known tool_use block.
    *
    * Correlation lives here, not in `mapStreamEvent`: the delta carries only
    * `block_index`, and the block was minted (with its tool_use_id / name) by
@@ -555,6 +566,7 @@ export class ActiveTurn {
     blockIndex: number,
     fragment: string,
     laneKey: string | null = MAIN_LANE,
+    nowMs: number = Date.now(),
   ): ToolInputProgress | null {
     const blocks = this.laneFor(laneKey).messageBlocks.get(msgId);
     const block = blocks?.find((b) => b.index === blockIndex);
@@ -564,13 +576,13 @@ export class ActiveTurn {
     const prog = parseToolInputProgress(block.partialInputJson);
     const lines = prog.contentLines ?? 0;
 
-    // Only Write/Edit-shaped inputs (a file path or growing content) are
-    // worth narrating; skip frames that would render as a bare tool name.
-    if (prog.filePath === null && lines === 0) return null;
-
+    const last = (block.progressAt ??= { bytes: 0, ms: nowMs });
     const key = `${prog.filePath ?? ""}|${lines}`;
-    if (key === block.progressKey) return null;
+    const told = key === (block.progressKey ?? "|0");
+    const grown = prog.bytes - last.bytes >= PROGRESS_BYTES && nowMs - last.ms >= PROGRESS_MS;
+    if (told && !grown) return null;
     block.progressKey = key;
+    block.progressAt = { bytes: prog.bytes, ms: nowMs };
 
     return {
       type: "tool_input_progress",

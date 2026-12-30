@@ -539,6 +539,7 @@ export class CodeSessionStore extends Subscribable {
    * over the session's wire, and belongs to no turn.
    */
   private _pendingAsk: PendingAsk | null = null;
+  private _pendingAskSince: number | null = null;
   /**
    * The last `user_message` the engine put on the wire, kept for
    * {@link _lastSentUserMessageForTest} and read by nothing else.
@@ -916,6 +917,7 @@ export class CodeSessionStore extends Subscribable {
       canInterrupt: phaseCanInterrupt(this.state.phase),
       pendingApproval: this.state.pendingApproval,
       pendingAsk: this._pendingAsk,
+      pendingAskSince: this._pendingAskSince,
       pendingQuestion: this.state.pendingQuestion,
       waitingQuestions: this.state.waitingQuestions,
       // The reducer rebuilds `queuedSends` only on enqueue / flush /
@@ -2744,6 +2746,7 @@ export class CodeSessionStore extends Subscribable {
   setPendingAsk(ask: PendingAsk | null): void {
     if (this._pendingAsk === ask) return;
     this._pendingAsk = ask;
+    this._pendingAskSince = ask === null ? null : Date.now();
     this._cachedSnapshot = null;
     this.notify();
   }

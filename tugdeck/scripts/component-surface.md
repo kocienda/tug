@@ -1532,7 +1532,7 @@ size?: TugMetaRunSize // 4 callers
 ### TugMiddleCutProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-text: string // 8 callers
+text: string // 9 callers
 ```
 
 ## tug-modal-panel
@@ -1892,7 +1892,7 @@ value?: number // 6 callers
 max?: number // 6 callers
 showValue?: boolean // 2 callers
 formatValue?: (value: number, max: number) => string // 2 callers
-size?: number // 63 callers
+size?: number // 64 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
@@ -1904,7 +1904,7 @@ layout?: TugProgressIndicatorLayout // 1 caller
 labelPosition?: TugProgressIndicatorLabelPosition // 0 callers
 labelAlign?: TugProgressIndicatorLabelAlign // 1 caller
 glyphPosition?: TugProgressIndicatorGlyphPosition // 3 callers
-"aria-label"?: string // 32 callers
+"aria-label"?: string // 31 callers
 ```
 
 ## tug-push-button
@@ -2270,7 +2270,7 @@ legendRoom?: boolean // 6 callers
 ### TugSettingsSwitchesProps extends `React.HTMLAttributes<HTMLDivElement>`
 
 ```ts
-layout?: "wrap" | "columns" // 1 caller
+layout?: "wrap" | "columns" | "stacked" // 2 callers
 ```
 
 ## tug-sheet
@@ -2583,9 +2583,9 @@ children?: React.ReactNode // 0 callers
 ### TugStateMarkProps extends `React.ComponentPropsWithoutRef<"span">`
 
 ```ts
-icon: React.ReactNode // 2 callers
-label: React.ReactNode // 2 callers
-description?: React.ReactNode // 2 callers
+icon: React.ReactNode // 3 callers
+label: React.ReactNode // 3 callers
+description?: React.ReactNode // 3 callers
 tone?: TugStateMarkTone // 2 callers
 layout?: TugStateMarkLayout // 2 callers
 trailing?: React.ReactNode // 2 callers

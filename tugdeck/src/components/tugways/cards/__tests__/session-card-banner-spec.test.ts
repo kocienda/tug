@@ -70,6 +70,7 @@ function baseSnap(
     canInterrupt: false,
     pendingApproval: null,
     pendingAsk: null,
+    pendingAskSince: null,
     pendingQuestion: null,
     waitingQuestions: [],
     queuedSends: [],

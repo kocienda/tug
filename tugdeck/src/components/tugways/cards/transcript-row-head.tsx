@@ -7,6 +7,12 @@
  * they are, so a new call changes the words and never the height ([L44]).
  * Open, it lists the files behind the row, and the calls follow it.
  *
+ * A row at work times its current call, in the header's own clock, once the
+ * call has run long enough to be worth timing ({@link CLOCK_FROM_MS}).
+ *
+ * Closed, its line comes up from faint each time it names a new call, so a row
+ * whose words change in place is seen to have moved ({@link useLineBeat}).
+ *
  * A row of checks draws what each of its calls reported, running and ended
  * alike, with the figures the call's own block draws. A check that ran earlier
  * in the turn has those runs above it, a line each, so the latest row tells
@@ -18,9 +24,11 @@
  *
  * Laws: [L02] the fold, the jobs and the reports through
  * `useSyncExternalStore`; [L06] a closed row's calls and an open row's figures
- * are hidden by the stylesheet; [L23] the folds in these figures have keys of
- * their own; [L26] the head is keyed by its row and mounts beside its calls;
- * [L43] composed from library parts.
+ * are hidden by the stylesheet, and the mark of a new line is written on its
+ * element for the stylesheet to play;
+ * [L23] the folds in these figures have keys of their own; [L26] the head is
+ * keyed by its row and mounts beside its calls; [L43] composed from library
+ * parts.
  *
  * @module components/tugways/cards/transcript-row-head
  */
@@ -32,6 +40,7 @@ import React from "react";
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
 import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
 import { MadeGoodContext, MadeGoodMark } from "@/components/tugways/blocks/made-good-mark";
+import { ToolCallMetaContext, type ToolCallMeta } from "@/components/tugways/blocks/collapse-context";
 import { useReportStore } from "@/components/tugways/blocks/report-context";
 import { ToolHeaderDetail } from "@/components/tugways/blocks/tool-header-detail";
 import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row-context";
@@ -46,6 +55,10 @@ import { reportFigures } from "@/lib/report-figure-model";
 import { checkOutcome, type TurnCheck } from "@/lib/transcript-rows/checks";
 import {
   type ChangedFile,
+  CLOCK_FROM_MS,
+  currentCall,
+  inputCompleteAt,
+  lineCall,
   ROW_NAMES,
   rowFiles,
   rowLine,
@@ -64,6 +77,54 @@ export interface TranscriptRowHeadProps {
   /** The whole turn's checks, by call; read by a row of them. */
   checks: ReadonlyMap<string, TurnCheck> | null;
   session: CodeSessionStore;
+}
+
+const NONE_LANDED: Readonly<Record<string, number>> = {};
+
+/**
+ * What the header's clock reads: the row's current call, counted from when its
+ * input was complete, as the line at the turn's foot counts it. `null` when no
+ * call is running, so a row at rest shows no time.
+ */
+function useCurrentCallMeta(row: GroupedRow, session: CodeSessionStore): ToolCallMeta | null {
+  const landedAt = useSyncExternalStore(
+    session.subscribe,
+    () => session.getSnapshot().activeTurn?.inputLandedAt ?? NONE_LANDED,
+  );
+  const call = currentCall(row.calls, landedAt);
+  return React.useMemo(
+    () =>
+      call === undefined
+        ? null
+        : {
+            toolUseId: call.toolUseId,
+            toolName: call.toolName,
+            status: call.status,
+            startedAtMs: inputCompleteAt(call, landedAt) ?? call.createdAt,
+            clockFromMs: CLOCK_FROM_MS,
+            toolWallMs: null,
+          },
+    [call, landedAt],
+  );
+}
+
+/**
+ * Marks the line's words each time they come to name another call (`named`).
+ * The mark is one of two alike, written on the element in turn, and each names
+ * keyframes of its own, so it plays again with nothing remounted. A row drawn
+ * anew, as by scrolling back to it, starts unmarked.
+ */
+function useLineBeat(named: string | undefined): React.RefObject<HTMLSpanElement | null> {
+  const words = React.useRef<HTMLSpanElement>(null);
+  const last = React.useRef(named);
+  React.useLayoutEffect(() => {
+    const before = last.current;
+    last.current = named;
+    // The line's first words are not a change of them.
+    if (before === undefined || before === named || words.current === null) return;
+    words.current.dataset.beat = words.current.dataset.beat === "0" ? "1" : "0";
+  }, [named]);
+  return words;
 }
 
 /** Whether a background job any of `calls` became is still running. */
@@ -235,6 +296,8 @@ export function TranscriptRowHead({ row, phases, checks, session }: TranscriptRo
   const written = useSyncExternalStore(session.subscribe, () => session.getSnapshot().commandDescriptions);
   const line = rowLine(row.calls, written);
   const members = useMemberPhases(row, phases, session);
+  const clock = useCurrentCallMeta(row, session);
+  const words = useLineBeat(lineCall(row.calls, written)?.toolUseId);
   const failed = members.filter((phase) => phase === "error").length;
   const marks = React.useContext(MadeGoodContext);
   const states = members.map((phase, at) => ({
@@ -243,14 +306,16 @@ export function TranscriptRowHead({ row, phases, checks, session }: TranscriptRo
     madeGood: marks.has(row.calls[at].toolUseId),
   }));
   const allMadeGood = states.every(({ phase, madeGood }) => phase !== "error" || madeGood);
-  return (
+  const head = (
     <BlockChrome
       rootSlot="transcript-row-head"
       toolName={ROW_NAMES[row.kind]}
       command={
         line !== undefined ? (
           <ToolHeaderDetail data-slot="transcript-row-line" tooltip={line}>
-            {line}
+            <span ref={words} className="transcript-row-words" data-open={open ? "" : undefined}>
+              {line}
+            </span>
           </ToolHeaderDetail>
         ) : undefined
       }
@@ -277,4 +342,6 @@ export function TranscriptRowHead({ row, phases, checks, session }: TranscriptRo
       {open ? rowBody(row) : null}
     </BlockChrome>
   );
+  // Always here, whatever it holds, so a call's end remounts nothing.
+  return <ToolCallMetaContext.Provider value={clock}>{head}</ToolCallMetaContext.Provider>;
 }

@@ -82,13 +82,48 @@ export function callWords(call: ToolUseMessage, written: WrittenDescriptions): s
 }
 
 /**
- * The row's line: its latest call's words. A call whose words have not arrived
- * leaves the line as it was.
+ * The call the row's line names: the latest that has words. A call can join
+ * its row before its input has come, and leaves the line as it was until then.
  */
-export function rowLine(calls: readonly ToolUseMessage[], written: WrittenDescriptions): string | undefined {
+export function lineCall(calls: readonly ToolUseMessage[], written: WrittenDescriptions): ToolUseMessage | undefined {
   for (let i = calls.length - 1; i >= 0; i--) {
-    const words = callWords(calls[i], written);
-    if (words !== undefined) return words;
+    if (callWords(calls[i], written) !== undefined) return calls[i];
+  }
+  return undefined;
+}
+
+/** The row's line: the words of the call it names. */
+export function rowLine(calls: readonly ToolUseMessage[], written: WrittenDescriptions): string | undefined {
+  const call = lineCall(calls, written);
+  return call && callWords(call, written);
+}
+
+/** How long a row's current call runs before the head times it: a shorter one ends before its time says anything. */
+export const CLOCK_FROM_MS = 5_000;
+
+/**
+ * When a call's input was complete, or `undefined` while the model still
+ * writes it. `landedAt` holds the calls seen to land, one that takes no input
+ * included. A call told again after a reload is in none of it, and one that
+ * has its input counts from when it was made.
+ */
+export function inputCompleteAt(
+  call: ToolUseMessage,
+  landedAt: Readonly<Record<string, number>>,
+): number | undefined {
+  return landedAt[call.toolUseId] ?? (Object.keys(inputOf(call)).length > 0 ? call.createdAt : undefined);
+}
+
+/**
+ * The row's current call: the latest still running, or `undefined` when none
+ * is. One still being written is not running yet.
+ */
+export function currentCall(
+  calls: readonly ToolUseMessage[],
+  landedAt: Readonly<Record<string, number>>,
+): ToolUseMessage | undefined {
+  for (let i = calls.length - 1; i >= 0; i--) {
+    if (calls[i].status === "pending" && inputCompleteAt(calls[i], landedAt) !== undefined) return calls[i];
   }
   return undefined;
 }

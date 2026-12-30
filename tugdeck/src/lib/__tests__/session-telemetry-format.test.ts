@@ -10,6 +10,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   formatDurationMs,
+  formatRunningTime,
   formatTimeMinutesSeconds,
   formatTokenCap,
   formatTokens,
@@ -120,6 +121,13 @@ describe("formatTimeMinutesSeconds", () => {
   it("guards against NaN / negatives", () => {
     expect(formatTimeMinutesSeconds(Number.NaN)).toBe("0m 00s");
     expect(formatTimeMinutesSeconds(-1)).toBe("0m 00s");
+  });
+});
+
+describe("formatRunningTime", () => {
+  it("shows from the start when nothing holds it back", () => {
+    expect(formatRunningTime(0)).toBe("0m 00s");
+    expect(formatRunningTime(7_000)).toBe("0m 07s");
   });
 });
 

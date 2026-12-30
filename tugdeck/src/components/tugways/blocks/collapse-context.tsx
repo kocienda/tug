@@ -122,6 +122,11 @@ export interface ToolCallMeta {
    */
   startedAtMs: number;
   /**
+   * How long the call must have run before its clock shows. Absent, the clock
+   * shows from the start.
+   */
+  clockFromMs?: number;
+  /**
    * Recorded wall time of the completed call — the `ToolUseMessage`'s
    * `toolWallMs` (ms between `tool_use` and the matching `tool_result`).
    * `null` while pending (the live clock covers that) and for a call

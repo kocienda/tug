@@ -1,30 +1,41 @@
+/* @tug-pairings: none — the words and their ink are TugStateMark's; this only places them */
+
 /**
- * session-card-z1c.css — SessionZ1C in-flight indicator visual chrome.
+ * session-card-z1c.css — the now line's place at the foot of a running turn.
  *
- * Per [D19] / `#spec-z1c`, SessionZ1C is rendered inside
- * `TugTranscriptEntry`'s `inflightFooter` slot — the slot owns the
- * row-level layout (left edge, top margin, gap with neighbouring
- * footer chrome), so this file carries only the indicator's own
- * fine-grained visual nudges, if any. Today the indicator renders
- * with `TugThinkingIndicator`'s default token family and needs no
- * overrides — the file exists for symmetry with the rest of the
- * session-card chrome (every component has a paired CSS file per
- * [L19]) and as the hook for any future tweaks scoped to the
- * `data-slot="session-z1c"` selector.
- *
- * Tuglaw cross-check:
- *  - [L19] file pair with `session-card-z1c.tsx`; `data-slot` on the
- *    indicator anchors any future rules.
- *  - [L20] no `--tug7-*` redefinitions; no neighbour-component
- *    token namespace touched.
- *
- * @module components/tugways/cards/session-card-z1c
+ * The slot around it is `TugTranscriptEntry`'s, which collapses when there is
+ * no line.
  */
 
-/* Z1C indicator nudge — push `--tug-space-xs` right so the thinking
- * bars don't sit flush against the body-column edge underneath the
- * identifier line. The compaction band is left out: it has a ground of
- * its own, whose edge lines up with the tool blocks above it. */
-[data-slot="session-z1c"]:not([data-layout="band"]) {
-  margin-left: var(--tug-space-xs);
+/* One height in every state, with the Stop control or without it: the height
+ * of that control, the tallest thing the line holds. */
+.session-z1c {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: var(--tug-button-2xs-height);
+  min-inline-size: 0;
+  padding-inline-start: var(--tug-space-xs);
+}
+
+/* The whole width, so the Stop control keeps its place as the words change. */
+.session-z1c-mark {
+  flex: 1 1 auto;
+}
+
+/* What the state is about gives way; how much and how long never do. The
+ * spaces are the text's own, so a copy keeps them. */
+.session-z1c-about {
+  display: flex;
+  min-inline-size: 0;
+  white-space: pre;
+}
+
+.session-z1c-about > * {
+  flex: 0 0 auto;
+}
+
+.session-z1c-about > .session-z1c-subject {
+  flex: 0 1 auto;
 }

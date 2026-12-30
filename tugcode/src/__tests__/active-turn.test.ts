@@ -54,4 +54,29 @@ describe("ActiveTurn.recordToolInputDelta", () => {
     // Unknown block index → no correlation, no frame.
     expect(turn.recordToolInputDelta("m1", 9, '{"x":1}')).toBeNull();
   });
+
+  test("a call with no file reports its size, once a kilobyte and a second have passed", () => {
+    const turn = new ActiveTurn(7, [{ type: "text", text: "" }]);
+    turn.updateBlockStateFromMessages([
+      {
+        type: "content_block_start",
+        msg_id: "m1",
+        block_index: 0,
+        kind: "tool_use",
+        tool_use_id: "toolu_1",
+        tool_name: "Bash",
+        ipc_version: 2,
+      },
+    ]);
+    const write = (text: string, atMs: number) => turn.recordToolInputDelta("m1", 0, text, null, atMs);
+
+    expect(write('{"command":"', 0)).toBeNull();
+    // A kilobyte, too soon.
+    expect(write("x".repeat(1100), 500)).toBeNull();
+    // Both have passed.
+    expect(write("x", 1000)).toMatchObject({ tool_name: "Bash", bytes: 1113, content_lines: 0, file_path: null });
+    // Time has passed, and too little was written.
+    expect(write("x".repeat(100), 9000)).toBeNull();
+    expect(write("x".repeat(1000), 9001)).toMatchObject({ bytes: 2213 });
+  });
 });

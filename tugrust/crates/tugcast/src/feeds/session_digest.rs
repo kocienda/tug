@@ -1108,6 +1108,16 @@ pub fn narrate_tool(tool_name: &str, input: Option<&Value>, root: Option<&str>) 
     }
 }
 
+/// Whether a `tool_input_progress` frame names a file or counts lines.
+fn says_what_is_written(payload: &Value) -> bool {
+    let names_file = payload
+        .get("file_path")
+        .and_then(|v| v.as_str())
+        .is_some_and(|p| !p.is_empty());
+    let lines = payload.get("content_lines").and_then(|v| v.as_u64());
+    names_file || lines.is_some_and(|n| n > 0)
+}
+
 /// Render a `tool_input_progress` frame into a one-line beat, e.g. "Writing
 /// voice.ts — 37 lines". Falls back to the bare file name (or verb) before any
 /// content has streamed.
@@ -1674,6 +1684,11 @@ pub fn digest_line_for_code_frame(
         }
 
         "tool_input_progress" => {
+            // A call that names no file and counts no lines says only that it
+            // grows, and its line would be a bare tool name.
+            if !says_what_is_written(payload) {
+                return None;
+            }
             let text = synthesize_tool_line(payload, None);
             tool(text, tool_use_id)
         }
@@ -2577,6 +2592,24 @@ mod tests {
             .expect("a settled beat");
         assert_eq!(settled.line.text, "Searching FORWARD_ALLOWLIST");
         assert_eq!(digester.digest("s1").map(SessionDigest::len), Some(1));
+    }
+
+    #[test]
+    fn a_growing_call_with_no_file_is_left_unsaid() {
+        let mut digester = SessionDigester::new();
+        let beat = digester.on_code_frame(
+            "s1",
+            &json!({
+                "type": "tool_input_progress",
+                "tool_use_id": "toolu_b",
+                "tool_name": "Bash",
+                "bytes": 2048,
+                "file_path": Value::Null,
+                "content_lines": 0,
+            }),
+            1,
+        );
+        assert!(beat.is_none());
     }
 
     #[test]

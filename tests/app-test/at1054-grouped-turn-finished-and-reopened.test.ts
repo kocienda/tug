@@ -61,6 +61,9 @@ const checksOf = (id: string): string => `(function () {
   }));
 })()`;
 
+/** A chart that is drawn. A fresh app shows its source while the engine loads. */
+const DRAWN = '.tugx-chart[data-tugx-chart-state="rendered"]';
+
 interface Checks {
   words: string;
   cells: string[];
@@ -144,7 +147,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         const { card, tell, until } = await stand(again);
         await setSwitches(card, EVERY_SWITCH, true);
         await tell.replay([workTurn("t1"), workTurn("t2")]);
-        await until(`${count(WORKED)} === 2 && ${count(`${TURN_TIME} .tugx-chart`)} === 2 && ${count(`${SESSION_HEAD} .tugx-chart`)} === 1`);
+        await until(`${count(WORKED)} === 2 && ${count(`${TURN_TIME} ${DRAWN}`)} === 2 && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
         const reopened = await card.evalJS<Checks[]>(checksOf("t1"));
         note("at1054 reopened checks", JSON.stringify(reopened));
         const titles = await card.evalJS<string[]>(
@@ -163,7 +166,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         const head = await card.evalJS<{ height: number; gap: number }>(readHead);
         const three = workTurn("t3");
         await tell.live(three);
-        await until(`document.querySelector(${JSON.stringify(SESSION_HEAD)}).textContent.includes("3 turns")`);
+        await until(`document.querySelector(${JSON.stringify(SESSION_HEAD)}).textContent.includes("3 turns") && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
         const later = await card.evalJS<{ height: number; gap: number }>(readHead);
         note("at1054 session head", JSON.stringify({ head, later, titles }));
 

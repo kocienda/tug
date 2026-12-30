@@ -59,7 +59,7 @@ import { SessionCautionBadge } from "@/components/tugways/chrome/session-caution
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { useLiveTick } from "@/lib/live-tick";
-import { formatTimeMinutesSeconds } from "@/lib/session-telemetry-format";
+import { formatRunningTime, formatTimeMinutesSeconds } from "@/lib/session-telemetry-format";
 import { useToolCallMeta, type ToolCallMeta } from "./collapse-context";
 import { useHasLiveOutput, useReport, useReportStore } from "./report-context";
 import { engineLiveness, liveElapsedMs } from "@/lib/report-store";
@@ -85,12 +85,15 @@ import { engineLiveness, liveElapsedMs } from "@/lib/report-store";
  * Formatting mirrors the Z2 status row's TIME cell exactly
  * ({@link formatTimeMinutesSeconds}): whole seconds only — the 1 Hz tick
  * can't honestly render sub-second — `0m 00s` from the start, zero-padded
- * seconds for a width-stable read under ten minutes. Tabular figures and
- * the `sm` badge size come from the wrapping badge / CSS.
+ * seconds for a width-stable read under ten minutes. A caller may hold it
+ * back until the call has run a while ({@link ToolCallMeta.clockFromMs}).
+ * Tabular figures and the `sm` badge size come from the wrapping badge / CSS.
  */
-function InFlightTiming({ meta }: { meta: ToolCallMeta }): React.ReactElement {
+function InFlightTiming({ meta }: { meta: ToolCallMeta }): React.ReactElement | null {
   const now = useLiveTick();
   const progress = useReport(meta.toolUseId);
+  const time = formatRunningTime(liveElapsedMs(meta.startedAtMs, progress, now), meta.clockFromMs);
+  if (time === null) return null;
   return (
     <span
       className="tool-call-header-timing tug-line-box"
@@ -103,7 +106,7 @@ function InFlightTiming({ meta }: { meta: ToolCallMeta }): React.ReactElement {
         size="sm"
         className="tool-call-header-timing-badge"
       >
-        {formatTimeMinutesSeconds(liveElapsedMs(meta.startedAtMs, progress, now))}
+        {time}
       </TugBadge>
     </span>
   );

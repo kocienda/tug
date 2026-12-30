@@ -532,9 +532,8 @@ body {
 }
 
 /* Collapse the slot to zero when its only React child is a component
- * whose render is currently `null` (e.g. `SessionZ1C` returns `null` for
- * `awaiting_approval` / `interruptInFlight` / `idle` / `replaying` /
- * `errored`). The wrapper is in the DOM but has no child nodes, so
+ * whose render is currently `null` (e.g. `SessionZ1C` once its turn is no
+ * longer running). The wrapper is in the DOM but has no child nodes, so
  * `:empty` matches and we zero the vertical rhythm. */
 .tug-transcript-entry__inflight-footer:empty {
   margin-top: 0;

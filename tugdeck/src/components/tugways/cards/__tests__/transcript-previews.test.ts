@@ -96,7 +96,7 @@ function turn(messages: Message[]): TurnEntry {
 }
 
 function active(messages: Message[], suppressed = false): ActiveTurnSnapshot {
-  return { turnKey: "t", submitAt: 0, origin: "user", suppressed, messages };
+  return { turnKey: "t", submitAt: 0, origin: "user", suppressed, messages, inputProgress: {}, inputLandedAt: {}, lastHeardAt: null };
 }
 
 type Snap = Pick<CodeSessionSnapshot, "transcript" | "activeTurn">;

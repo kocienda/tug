@@ -1,6 +1,6 @@
 /**
  * grouped-turn-fixture.ts — turns of real-looking work for the tests of the
- * transcript's grouped rows (`at1053`, `at1054`, `at1055`): what each turn
+ * transcript's grouped rows (`at1053` to `at1056`): what each turn
  * did, and the frames that tell it, live or replayed.
  *
  * A turn is written once and told both ways, so a test that compares a live
@@ -169,6 +169,12 @@ function liveStep(turn: Turn, at: number): Decoded[] {
   ];
 }
 
+function callAt(turn: Turn, at: number): Call {
+  const step = turn.steps[at];
+  if (step === undefined || "say" in step) throw new Error(`step ${at} of ${turn.id} is not a call`);
+  return step;
+}
+
 const endOf = (turn: Turn): Decoded => ({
   type: "turn_complete",
   seq: 0,
@@ -205,6 +211,42 @@ export class Teller {
   /** Begin the check at step `at` and leave it running, its first unit landed. */
   begin(turn: Turn, at: number): Promise<void> {
     return this.frames(liveStep(turn, at).slice(0, 5));
+  }
+
+  /** The model begins to write the call at step `at`. */
+  announce(turn: Turn, at: number): Promise<void> {
+    const call = callAt(turn, at);
+    const msgId = `${turn.id}-m${at}`;
+    return this.frames([announce(call, msgId), callFrame(call, msgId, at + 1, {})]);
+  }
+
+  /** It has written `bytes` of the call's input so far, the path included when it takes one. */
+  write(turn: Turn, at: number, bytes: number): Promise<void> {
+    const call = callAt(turn, at);
+    return this.frames([
+      {
+        type: "tool_input_progress",
+        msg_id: `${turn.id}-m${at}`,
+        seq: at + 1,
+        block_index: 0,
+        tool_use_id: call.id,
+        tool_name: call.tool,
+        bytes,
+        content_lines: 0,
+        file_path: call.input.file_path ?? null,
+      },
+    ]);
+  }
+
+  /** The whole input has come, and the call runs. */
+  run(turn: Turn, at: number): Promise<void> {
+    const call = callAt(turn, at);
+    return this.frames([callFrame(call, `${turn.id}-m${at}`, at + 1, call.input)]);
+  }
+
+  /** The call has ended. */
+  finish(turn: Turn, at: number): Promise<void> {
+    return this.frames(resultOf(callAt(turn, at)));
   }
 
   end(turn: Turn): Promise<void> {

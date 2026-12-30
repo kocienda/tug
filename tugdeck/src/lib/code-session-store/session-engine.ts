@@ -703,6 +703,7 @@ export class SessionEngine {
         return frame;
       }
       case "content_block_start":
+      case "tool_input_progress":
       case "assistant_text":
       case "thinking_text":
       case "tool_use":

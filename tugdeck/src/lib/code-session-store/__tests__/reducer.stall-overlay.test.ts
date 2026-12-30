@@ -34,6 +34,7 @@ import { describe, it, expect } from "bun:test";
 import {
   reduce,
   createInitialState,
+  deriveActiveTurnSnapshot,
   streamStallEffect,
   streamStallCancelEffect,
   STREAM_SILENCE_STALL_MS,
@@ -308,6 +309,25 @@ describe("streamStallCancelEffect — leaving a live turn cancels", () => {
   it("says nothing when no turn was open to begin with", () => {
     expect(streamStallCancelEffect("idle", "replaying")).toBeNull();
     expect(streamStallCancelEffect("errored", "idle")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Since when
+// ---------------------------------------------------------------------------
+
+describe("a stall says since when", () => {
+  it("the turn carries when the model was last heard from", () => {
+    const sent = applyAll(fresh(), [send()]);
+    expect(deriveActiveTurnSnapshot(sent)?.lastHeardAt).toBeNull();
+
+    const heard = applyAll(sent, [assistantText()]);
+    const at = heard.lastStreamEventAt;
+    expect(at).toBeNumber();
+    // Neither the stall nor a retry is a word from the model.
+    for (const quiet of [TICK, apiRetry("overloaded", 529)]) {
+      expect(deriveActiveTurnSnapshot(reduce(heard, quiet).state)?.lastHeardAt).toBe(at);
+    }
   });
 });
 

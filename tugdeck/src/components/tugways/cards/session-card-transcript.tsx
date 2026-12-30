@@ -2450,13 +2450,10 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
             </div>
           }
           inflightFooter={
-            // SessionZ1C — in-flight indicator zone per [D19]. Mounted
-            // only on the in-flight assistant row (`!isCommitted`); every
-            // other row passes `null` and the `inflightFooter` slot
-            // doesn't render. The component subscribes via
-            // `useSyncExternalStore` to phase + interruptInFlight;
-            // only this one row holds that subscription so other
-            // rows don't wake on each snapshot dispatch.
+            // SessionZ1C — the now line ([D97]). Mounted only on the
+            // in-flight assistant row (`!isCommitted`); every other row
+            // passes `null` and the `inflightFooter` slot doesn't render,
+            // so no other row wakes on each snapshot dispatch.
             !isCommitted && isLastAssistant ? (
               <SessionZ1C codeSessionStore={codeSessionStore} />
             ) : null

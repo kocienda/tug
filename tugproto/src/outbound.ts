@@ -133,14 +133,15 @@ export interface ToolResult {
 /**
  * Live progress for an in-flight tool call, derived from the streaming
  * `input_json_delta` fragments claude emits while assembling a tool's
- * argument JSON. Emitted only while the argument carries something worth
- * narrating (a `file_path` or growing `content`), so a long Write reads as
- * "Writing foo.ts — 37 lines and climbing" instead of a frozen strip.
+ * argument JSON. Emitted for every tool when the `file_path` arrives or the
+ * `content` gains a line, and otherwise as the argument grows by a kilobyte
+ * and a second, so a short call may arrive whole and send none.
  *
  * Display-only telemetry: the authoritative tool input still arrives on the
- * terminal `tool_use` frame. The deck's transcript reducer drops this type
- * (not in `KNOWN_CODE_OUTPUT_TYPES`); tugcast's session digester
- * (`feeds/session_digest.rs`) is the consumer.
+ * terminal `tool_use` frame. The deck keeps the latest frame of a call being
+ * written, for the line that says what a turn is doing; tugcast's session
+ * digester (`feeds/session_digest.rs`) narrates the ones that name a file or
+ * count lines.
  */
 export interface ToolInputProgress {
   type: "tool_input_progress";
@@ -155,6 +156,8 @@ export interface ToolInputProgress {
   content_lines: number;
   /** `file_path` argument once its value has finished streaming, else null. */
   file_path: string | null;
+  /** The parent `Agent` call's id, on a subagent's call. */
+  parent_tool_use_id?: string;
   ipc_version: number;
 }
 

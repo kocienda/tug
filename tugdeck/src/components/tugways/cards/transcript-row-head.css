@@ -52,6 +52,44 @@
   color: var(--tugx-block-header-text-color);
 }
 
+/* The line names a new call: its words come up from faint. Two alike names,
+ * because an animation plays again only when its name changes. An open row
+ * shows the call itself, so its words hold still. That is set on where the
+ * mark starts and not on the animation, so closing a row does not play it. */
+.transcript-row-words {
+  --tugx-row-words-from: 0.25;
+}
+
+.transcript-row-words[data-open] {
+  --tugx-row-words-from: 1;
+}
+
+.transcript-row-words[data-beat="0"] {
+  animation: transcript-row-renamed-a var(--tug-motion-duration-glacial) var(--tug-motion-easing-standard);
+}
+
+.transcript-row-words[data-beat="1"] {
+  animation: transcript-row-renamed-b var(--tug-motion-duration-glacial) var(--tug-motion-easing-standard);
+}
+
+@keyframes transcript-row-renamed-a {
+  from {
+    opacity: var(--tugx-row-words-from);
+  }
+}
+
+@keyframes transcript-row-renamed-b {
+  from {
+    opacity: var(--tugx-row-words-from);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript-row-words[data-beat] {
+    animation: none;
+  }
+}
+
 /* Find's active match sits past the cut, so the line is shown whole. */
 :is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"][data-tugx-find-unclamp] {
   display: block;

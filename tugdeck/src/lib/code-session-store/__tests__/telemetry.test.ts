@@ -428,6 +428,7 @@ describe("deriveInflightActiveMs", () => {
       canInterrupt: true,
       pendingApproval: null,
       pendingAsk: null,
+      pendingAskSince: null,
       pendingQuestion: null,
       waitingQuestions: [],
       queuedSends: [],
@@ -483,7 +484,7 @@ describe("deriveInflightActiveMs", () => {
   }
 
   function inflight(submitAt: number): CodeSessionSnapshot["activeTurn"] {
-    return { turnKey: "k", submitAt, origin: "user", suppressed: false, messages: [] };
+    return { turnKey: "k", submitAt, origin: "user", suppressed: false, messages: [], inputProgress: {}, inputLandedAt: {}, lastHeardAt: null };
   }
 
   it("returns null when no turn is in flight", () => {
@@ -589,6 +590,7 @@ describe("deriveTimeCellMs", () => {
       canInterrupt: true,
       pendingApproval: null,
       pendingAsk: null,
+      pendingAskSince: null,
       pendingQuestion: null,
       waitingQuestions: [],
       queuedSends: [],
@@ -643,7 +645,7 @@ describe("deriveTimeCellMs", () => {
     };
   }
   function inflight(submitAt: number): CodeSessionSnapshot["activeTurn"] {
-    return { turnKey: "k", submitAt, origin: "user", suppressed: false, messages: [] };
+    return { turnKey: "k", submitAt, origin: "user", suppressed: false, messages: [], inputProgress: {}, inputLandedAt: {}, lastHeardAt: null };
   }
 
   it("falls back to the post-commit value when no turn is in flight", () => {

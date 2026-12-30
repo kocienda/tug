@@ -32,7 +32,7 @@ import {
 import type { CodeSessionEvent } from "@/lib/code-session-store/events";
 import type { CodeSessionPhase } from "@/lib/code-session-store/types";
 import { FIXTURE_IDS } from "@/lib/code-session-store/testing/golden-catalog";
-import { sessionZ1CContent } from "@/components/tugways/cards/session-card-z1c";
+import { sessionZ1CMoves } from "@/components/tugways/cards/session-card-z1c";
 
 /** Phases on which no in-flight indicator may animate. */
 const QUIET_PHASES: ReadonlySet<CodeSessionPhase> = new Set<CodeSessionPhase>([
@@ -212,20 +212,20 @@ describe("a write rejected mid-turn still ends the turn", () => {
     const rejected = applyAll(answered, [{ type: "session_not_owned" }]);
     expect(rejected.phase).toBe("errored");
     expect(
-      sessionZ1CContent(rejected.phase, rejected.interruptInFlight),
-    ).toBeNull();
+      sessionZ1CMoves(rejected.phase, rejected.interruptInFlight),
+    ).toBe(false);
   });
 });
 
 describe("the wave itself falls with the phase", () => {
   it("shows on every live phase and on no quiet one", () => {
     for (const route of LIVE_PHASE_ROUTES) {
-      expect([route.phase, sessionZ1CContent(route.phase, false) !== null]).toEqual(
+      expect([route.phase, sessionZ1CMoves(route.phase, false)]).toEqual(
         [route.phase, true],
       );
     }
     for (const phase of QUIET_PHASES) {
-      expect([phase, sessionZ1CContent(phase, false)]).toEqual([phase, null]);
+      expect([phase, sessionZ1CMoves(phase, false)]).toEqual([phase, false]);
     }
   });
 
@@ -237,7 +237,7 @@ describe("the wave itself falls with the phase", () => {
     ]);
     expect(mid.interruptInFlight).toBe(true);
     expect(QUIET_PHASES.has(mid.phase)).toBe(false);
-    expect(sessionZ1CContent(mid.phase, mid.interruptInFlight)).toBeNull();
+    expect(sessionZ1CMoves(mid.phase, mid.interruptInFlight)).toBe(false);
   });
 
   it("reaches a quiet phase once the interrupt's echo lands", () => {
@@ -247,7 +247,7 @@ describe("the wave itself falls with the phase", () => {
     ]);
     expect(QUIET_PHASES.has(done.phase)).toBe(true);
     expect(done.interruptInFlight).toBe(false);
-    expect(sessionZ1CContent(done.phase, done.interruptInFlight)).toBeNull();
+    expect(sessionZ1CMoves(done.phase, done.interruptInFlight)).toBe(false);
   });
 
   it("pulls a no-content turn straight back to idle", () => {
@@ -257,6 +257,6 @@ describe("the wave itself falls with the phase", () => {
       { type: "interrupt_action" },
     ]);
     expect(after.phase).toBe("idle");
-    expect(sessionZ1CContent(after.phase, after.interruptInFlight)).toBeNull();
+    expect(sessionZ1CMoves(after.phase, after.interruptInFlight)).toBe(false);
   });
 });

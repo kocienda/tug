@@ -59,6 +59,7 @@ import type {
   InsertFilesActionEvent,
   CodeSessionEvent,
   ContentBlockStartEvent,
+  ToolInputProgressEvent,
   ContextBreakdownEvent,
   DirectoryResultEvent,
   ControlRequestForwardEvent,
@@ -111,6 +112,7 @@ import type {
 } from "./events";
 import type {
   ActiveTurnSnapshot,
+  CallInputProgress,
   ApiRetryState,
   RefusalFallbackState,
   UnknownEventState,
@@ -236,6 +238,10 @@ export interface ScratchEntry {
   messages: Message[];
   blockIndex: Map<string, number>;
   toolCallIndex: Map<string, number>;
+  /** See {@link ActiveTurnSnapshot.inputProgress}. */
+  inputProgress: ActiveTurnSnapshot["inputProgress"];
+  /** See {@link ActiveTurnSnapshot.inputLandedAt}. */
+  inputLandedAt: ActiveTurnSnapshot["inputLandedAt"];
   systemNoteSeq: number;
   /**
    * Honest post-compaction resident window for this turn ([P01], Spec S04),
@@ -354,6 +360,8 @@ function newScratchEntry(
     messages: initialMessages,
     blockIndex: new Map(),
     toolCallIndex: new Map(),
+    inputProgress: {},
+    inputLandedAt: {},
     systemNoteSeq: 0,
   };
 }
@@ -3885,10 +3893,14 @@ function handleToolUse(
     nextMessages[arrayIdx] = mutated;
   }
 
+  const now = Date.now();
   const nextEntry: ScratchEntry = {
     ...entry,
     messages: nextMessages,
     toolCallIndex: nextToolCallIndex,
+    ...(state.phase === "replaying"
+      ? {}
+      : foldCallInput(entry, toolUseId, Object.keys(incomingInput).length > 0, now)),
   };
 
   // Phase transition is live-only: a `tool_use` flips `streaming` /
@@ -3904,7 +3916,6 @@ function handleToolUse(
   // so fold and capture TTFTC just like a normal turn. Continuations
   // of the same tool_use_id still count for the stream-gap fold but
   // do NOT advance `firstToolUseAt` past the first call.
-  const now = Date.now();
   const streamFold = isReplaying ? {} : foldStreamEvent(state, now);
   // The path proved itself — release any hold, as at the other stream sites.
   const heldRelease = isReplaying
@@ -3935,6 +3946,60 @@ function handleToolUse(
     effects: isReplaying
       ? []
       : [streamStallEffect(keepsPhase ? state.phase : "tool_work")],
+  };
+}
+
+/**
+ * What a live `tool_use` says of its call's input. A streamed call sends one
+ * with an empty input as it opens, and another when the input is complete;
+ * so an empty one completes only a call already opened, which is a call that
+ * takes no input.
+ */
+function foldCallInput(
+  entry: ScratchEntry,
+  toolUseId: string,
+  filled: boolean,
+  now: number,
+): Pick<ScratchEntry, "inputProgress" | "inputLandedAt"> {
+  const { inputProgress, inputLandedAt } = entry;
+  if (inputLandedAt[toolUseId] !== undefined) return { inputProgress, inputLandedAt };
+  if (!filled && inputProgress[toolUseId] === undefined) {
+    return { inputProgress: { ...inputProgress, [toolUseId]: { bytes: 0 } }, inputLandedAt };
+  }
+  const { [toolUseId]: _written, ...writing } = inputProgress;
+  return { inputProgress: writing, inputLandedAt: { ...inputLandedAt, [toolUseId]: now } };
+}
+
+/**
+ * `tool_input_progress` — keep how much of a call has been written, for a
+ * call this turn holds and whose input has not arrived. It touches no
+ * Message. It is the model heard from, so it feeds the stall clock: a long
+ * input is minutes with no other event.
+ */
+function handleToolInputProgress(
+  state: CodeSessionState,
+  event: ToolInputProgressEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  const turnKey = state.pendingTurn?.turnKey;
+  if (turnKey === undefined || state.phase === "replaying") return { state, effects: [] };
+  const entry = state.scratch.get(turnKey);
+  if (entry === undefined || !entry.toolCallIndex.has(event.tool_use_id)) return { state, effects: [] };
+  if (entry.inputLandedAt[event.tool_use_id] !== undefined) return { state, effects: [] };
+  const progress: CallInputProgress = {
+    bytes: event.bytes,
+    ...(event.file_path === null ? {} : { path: event.file_path }),
+  };
+  return {
+    state: {
+      ...state,
+      scratch: withScratchEntry(state.scratch, turnKey, {
+        ...entry,
+        inputProgress: { ...entry.inputProgress, [event.tool_use_id]: progress },
+      }),
+      ...foldStreamEvent(state, Date.now()),
+      queuedSends: releaseHeldSends(state.queuedSends),
+    },
+    effects: [streamStallEffect(state.phase)],
   };
 }
 
@@ -9775,7 +9840,8 @@ function abandonBracket(
  * State fields a streamed text or thinking delta may move without anything
  * the snapshot's readers draw having changed: the in-flight turn's scratch
  * (whose growing text the `PropertyStore` already carries, [L22]) and the
- * stream clock, which no snapshot field projects.
+ * stream clock, whose one projection ({@link ActiveTurnSnapshot.lastHeardAt})
+ * is read only once the stream has gone quiet, which publishes.
  */
 const TEXT_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "scratch",
@@ -9850,6 +9916,9 @@ export function deriveActiveTurnSnapshot(
     origin: pending.origin,
     suppressed: pending.suppressed === true,
     messages,
+    inputProgress: entry?.inputProgress ?? {},
+    inputLandedAt: entry?.inputLandedAt ?? {},
+    lastHeardAt: state.lastStreamEventAt,
   };
 }
 
@@ -10665,6 +10734,8 @@ function reduceEvent(
       return handleSessionInit(state, event);
     case "content_block_start":
       return handleContentBlockStart(state, event);
+    case "tool_input_progress":
+      return handleToolInputProgress(state, event);
     case "assistant_text":
       return handleTextDelta(state, event, "assistant_text");
     case "thinking_text":

@@ -151,6 +151,9 @@ function activeTurn(args: {
     origin: args.isWake ? "assistant" : "user",
     suppressed: false,
     messages,
+    inputProgress: {},
+    inputLandedAt: {},
+    lastHeardAt: null,
   };
 }
 
@@ -175,6 +178,7 @@ function snapshotWith(args: {
     canInterrupt: false,
     pendingApproval: null,
     pendingAsk: null,
+    pendingAskSince: null,
     pendingQuestion: null,
     waitingQuestions: [],
     queuedSends: args.queuedSends ?? [],

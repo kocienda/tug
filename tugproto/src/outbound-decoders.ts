@@ -695,6 +695,20 @@ const toolProgress = obj({
   parent_tool_use_id: union(str, lit(null)),
 });
 
+const toolInputProgress = obj({
+  type: lit("tool_input_progress"),
+  ...envelope,
+  msg_id: str,
+  seq: num,
+  block_index: num,
+  tool_use_id: str,
+  tool_name: str,
+  bytes: num,
+  content_lines: num,
+  file_path: union(str, lit(null)),
+  parent_tool_use_id: opt(str),
+});
+
 const toolOutputDelta = obj({
   type: lit("tool_output_delta"),
   ...envelope,
@@ -954,6 +968,7 @@ export const OUTBOUND_DECODERS = {
   assistant_text: assistantText,
   thinking_text: thinkingText,
   tool_use: toolUse,
+  tool_input_progress: toolInputProgress,
   tool_result: toolResult,
   tool_use_structured: toolUseStructured,
   turn_complete: turnComplete,

@@ -506,6 +506,8 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     // reported hang: a claude retrying a dead API emits it more often
     // than every 15 s.
     "api_retry",
+    // A live call being written; a replay carries only the finished call.
+    "tool_input_progress",
     "model_refusal_fallback",
     "output_truncated",
     // A live compaction's start and end; a replay carries only its boundary.

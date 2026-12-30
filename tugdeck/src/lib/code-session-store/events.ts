@@ -276,6 +276,12 @@ export type ThinkingTextEvent = WireEvent<Wire.ThinkingText, "block_index"> & {
 export type ContentBlockStartEvent = WireEvent<Wire.ContentBlockStart>;
 
 /**
+ * `tool_input_progress` — how much of a call's input the model has written.
+ * Display state alone: the input itself arrives on `tool_use`.
+ */
+export type ToolInputProgressEvent = WireEvent<Wire.ToolInputProgress>;
+
+/**
  * `tool_use` — Claude opens or updates a tool call. The first event
  * for a logical call arrives with `input: {}`; a second `tool_use` with
  * the same `tool_use_id` carries the filled-in input.
@@ -1784,6 +1790,7 @@ export type CodeSessionEvent =
   | AssistantTextEvent
   | ThinkingTextEvent
   | ContentBlockStartEvent
+  | ToolInputProgressEvent
   | ToolUseEvent
   | ToolResultEvent
   | ToolUseStructuredEvent

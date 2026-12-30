@@ -44,7 +44,6 @@ const DROPPED_ON_PURPOSE: Record<string, string> = {
   control_request_cancel: "consumed by tugcast's session digest",
   session_rewound: "consumed by tugcast's supervisor",
   session_title: "consumed by tugcast's agent bridge, which carries titles on its own feeds",
-  tool_input_progress: "consumed by tugcast's digest and observer feeds",
   tool_approval_request: "declared but emitted nowhere; approvals travel as control_request_forward",
   question: "declared but emitted nowhere; AskUserQuestion travels as control_request_forward",
 };

@@ -114,6 +114,14 @@ export function formatTimeMinutesSeconds(ms: number): string {
   return `${h}h ${m.toString().padStart(2, "0")}m ${s}s`;
 }
 
+/**
+ * A running call's clock, or `null` while it has run for less than `fromMs`:
+ * where calls come and go quickly, only a long one is worth timing.
+ */
+export function formatRunningTime(ms: number, fromMs = 0): string | null {
+  return ms < fromMs ? null : formatTimeMinutesSeconds(ms);
+}
+
 /** Format a USD cost as `$0.0123` (4 decimals when small, 2 when ≥ $1). */
 export function formatUsd(usd: number): string {
   if (!Number.isFinite(usd) || usd < 0) return "$0";

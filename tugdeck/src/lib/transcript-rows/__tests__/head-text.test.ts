@@ -5,9 +5,14 @@
 import { describe, expect, test } from "bun:test";
 
 import type { ToolUseMessage } from "@/lib/code-session-store";
+import { formatRunningTime } from "@/lib/session-telemetry-format";
 
 import {
   callWords,
+  CLOCK_FROM_MS,
+  currentCall,
+  inputCompleteAt,
+  lineCall,
   type MemberState,
   recordsLine,
   recordsTrouble,
@@ -82,6 +87,49 @@ describe("a row's line", () => {
   test("holds until the next call has words", () => {
     expect(rowLine([call("Read", { file_path: "a.ts" }), call("Read", {})], {})).toBe("a.ts");
     expect(rowLine([call("Read", {})], {})).toBeUndefined();
+  });
+});
+
+describe("the call a row's line names", () => {
+  test("changes when a new call has words, and not when it joins or when words are rewritten", () => {
+    const first = call("Bash", { command: "bun test" });
+    const joining = call("Bash", {}, { status: "pending" });
+    expect(lineCall([first], {})).toBe(first);
+    expect(lineCall([first, joining], {})).toBe(first);
+    expect(lineCall([first], { [first.toolUseId]: "Run the tests" })).toBe(first);
+    const landed = { ...joining, input: { command: "bun test src" } };
+    expect(lineCall([first, landed], {})).toBe(landed);
+  });
+});
+
+describe("a row's clock", () => {
+  test("times the latest call still running, and nothing once none is", () => {
+    const [ended, first, second, writing] = [
+      call("Read", { file_path: "a.ts" }),
+      call("Read", { file_path: "b.ts" }, { status: "pending" }),
+      call("Read", { file_path: "c.ts" }, { status: "pending" }),
+      call("Read", {}, { status: "pending" }),
+    ];
+    const landed = { [ended.toolUseId]: 1, [first.toolUseId]: 2, [second.toolUseId]: 3 };
+    expect(currentCall([ended, first, second], landed)).toBe(second);
+    expect(currentCall([first, ended], landed)).toBe(first);
+    expect(currentCall([ended], landed)).toBeUndefined();
+    // A call still being written is not running yet.
+    expect(currentCall([first, writing], landed)).toBe(first);
+    expect(currentCall([ended, writing], landed)).toBeUndefined();
+  });
+
+  test("times a call told again after a reload, whose input nothing saw land", () => {
+    const running = call("Bash", { command: "bun test" }, { status: "pending", createdAt: 7 });
+    expect(currentCall([running], {})).toBe(running);
+    expect(inputCompleteAt(running, {})).toBe(7);
+    expect(inputCompleteAt(running, { [running.toolUseId]: 9 })).toBe(9);
+  });
+
+  test("shows once the call has run five seconds", () => {
+    expect(formatRunningTime(4_999, CLOCK_FROM_MS)).toBeNull();
+    expect(formatRunningTime(5_000, CLOCK_FROM_MS)).toBe("0m 05s");
+    expect(formatRunningTime(65_000, CLOCK_FROM_MS)).toBe("1m 05s");
   });
 });
 
