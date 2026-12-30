@@ -11,7 +11,7 @@ must-not: start-subagent
 
 A **spike** is one question and the test made to answer it. This skill runs the test. It ends with the findings on the record and, when they point one way, a lean toward one answer. It never answers the question: the answer is the user's.
 
-The address is the one token in the arguments that is `<cycle>/<n>`, eight hex characters, a slash and a number, or eight hex characters alone. Words around it are for the person. With no address, run `tugtool spike list`, show the open questions, and stop.
+The address is the one token in the arguments that is `<cycle>/<n>`, eight hex characters, a slash and a number, or eight hex characters alone. It may stand alone or inside a sentence: the question's Spike button leaves `/spike Run the spike “Swift tokens”, entry 10 of the Memory safety cycle (16cb427f/10).` for the user to read before sending. The words around it are for the person, and the record, not the sentence, says what the question is. With no address, run `tugtool spike list`, show the open questions, and stop.
 
 ## Take it up
 

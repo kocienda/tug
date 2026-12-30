@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { CycleEntryWire, CycleWire } from "@/lib/changeset-types";
+import type { CycleEntryWire, CycleWire, SpikeWire } from "@/lib/changeset-types";
 import { cycleEmblem, laneCallsign, resolveCallsign } from "../callsign";
 
 function entry(n: number, rest: Partial<CycleEntryWire> = {}): CycleEntryWire {
@@ -105,6 +105,68 @@ describe("resolveCallsign", () => {
   test("a line with no emblem, or one this build does not know, has nothing to draw", () => {
     expect(resolveCallsign(cycles, {})).toEqual({ emblem: null, tint: null, lane: null, cycleId: null });
     expect(resolveCallsign(cycles, { emblem: "nonesuch" }).emblem).toBeNull();
+  });
+});
+
+describe("a session that took up a spike", () => {
+  const spike = (n: number, over: Partial<SpikeWire>): CycleEntryWire =>
+    entry(n, {
+      brief: "",
+      kind: "spike",
+      state: over.state === "answered" ? "done" : "ready",
+      spike: {
+        id: `5000000${n}`,
+        title: "Which font?",
+        question: "Which font?",
+        state: "open",
+        effect: "blocks",
+        options: [],
+        created: "2026-12-01T00:00:00Z",
+        updated: "2026-12-01T00:00:00Z",
+        ...over,
+      },
+    });
+  const took = (line: string, at: string, state: SpikeWire["state"] = "open"): Partial<SpikeWire> => ({
+    taken_by: `${line}-seg`,
+    taken_line: line,
+    taken_at: at,
+    state,
+  });
+  const on = [
+    cycle(
+      "dddd0004",
+      [
+        entry(1, { arc: { name: "search-index" } }),
+        spike(8, took("line-1", "2026-12-30T21:38:00Z", "answered")),
+        spike(15, took("line-1", "2026-12-30T21:45:00Z")),
+        spike(16, took("line-2", "2026-12-30T21:50:00Z", "answered")),
+        spike(17, took("line-3", "2026-12-30T21:50:00Z", "dropped")),
+        spike(18, {}),
+      ],
+      "crane",
+    ),
+  ];
+  const wears = (line: string, rest = {}) => {
+    const c = resolveCallsign(on, { line, emblem: "sun", ...rest });
+    return [c.emblem?.id, c.lane?.n];
+  };
+
+  test("wears the cycle's emblem and the number of the one it took up last", () => {
+    expect(wears("line-1")).toEqual(["crane", 15]);
+  });
+
+  test("is found by its segment while its line is not known", () => {
+    expect(wears("line-2-seg")).toEqual(["crane", 16]);
+  });
+
+  test("keeps the number once the question is answered, and not once it is dropped", () => {
+    expect(wears("line-2")).toEqual(["crane", 16]);
+    expect(wears("line-3")).toEqual(["sun", undefined]);
+  });
+
+  test("wears its arc's number while it is bound to one, on a cycle or not", () => {
+    expect(wears("line-1", { arcName: "search-index" })).toEqual(["crane", 1]);
+    expect(wears("line-1", { arcName: "loose-arc" })).toEqual(["sun", undefined]);
   });
 });
 

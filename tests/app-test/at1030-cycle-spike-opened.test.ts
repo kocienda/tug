@@ -6,9 +6,11 @@
  * on, whose first option would make one of them and a third arc pointless.
  *
  *   1. On the full-size card the spike opens to its question, what was tried,
- *      its two answers as one choice, and what it is blocking. It has no
- *      Start. Nothing is marked, so there is no answer to record yet.
- *   2. A session that takes it up is named, and the answer it leans to is
+ *      its two answers as one choice, and what it is blocking. Its verbs are
+ *      the row every entry has, Drop and Spike. Nothing is marked, so there is
+ *      no answer to record yet.
+ *   2. A session that takes it up is named, and wears the spike's number in
+ *      its own masthead from then on. The answer it leans to is
  *      marked. The user marks the other one, and Record Answer records that.
  *      Ask Again stands under it, and each entry the answer names has Keep
  *      and Drop.
@@ -22,12 +24,15 @@
  *      surface, and lets the arc that waited go. The sidebar card's heading
  *      and the status cell count the arcs alone, and say the open question
  *      beside them on hover.
- *   6. Run in New Session leaves `/spike` and the question's address in a new
- *      card's composer, unsent.
+ *   6. Spike leaves `/spike` and a sentence naming the question and its place,
+ *      ending on its address, in a new card's composer, unsent.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-body.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-body.css
  * @covers tugdeck/src/components/tugways/cycle-surface/spike-read.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-start-button.tsx
+ * @covers tugdeck/src/lib/callsign.ts
+ * @covers tugdeck/src/lib/arc-lane.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-relations.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-list.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-list.css
@@ -153,7 +158,7 @@ interface Opened {
   suggestions: { text: string; buttons: string[] }[];
   stays: string | null;
   effect: string | null;
-  /** The verbs the surface stands outside the body. */
+  /** The verbs row, wherever the surface seats it. */
   verbs: string[];
   /** Whether everything in the body stands within its width. */
   fits: boolean;
@@ -178,7 +183,7 @@ const readOf = (surface: string): string => `(() => {
       label: el.firstElementChild.textContent,
       standing: el.dataset.standing,
     })),
-    acts: Array.from(body.querySelectorAll('[data-slot="spike-run"] button, [data-slot="spike-acts"] button')).map((b) => [b.textContent.trim(), !b.disabled && b.getAttribute("aria-disabled") !== "true"]),
+    acts: Array.from(body.querySelectorAll('[data-slot="spike-acts"] button')).map((b) => [b.textContent.trim(), !b.disabled && b.getAttribute("aria-disabled") !== "true"]),
     running: said("spike-running"),
     leaning: said("spike-leaning"),
     relations: Array.from(body.querySelectorAll('[data-slot="cycle-entry-group"]')).map((el) => ({
@@ -260,14 +265,13 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
           ["In memory", false],
         ]);
         expect(open.choices[0]!.found).toContain("Opens in 40 ms, and survives a restart");
-        expect(open.acts, "given up with Drop, and never started").toEqual([
-          ["Run in New Session", true],
-          ["Record Answer", false],
-          ["Drop", true],
-        ]);
+        expect(open.acts).toEqual([["Record Answer", false]]);
         expect(open.effect).toBe("Blocks");
         expect(open.relations).toEqual([{ heading: "Blocking:", entries: ["A cache", "Reading offline"] }]);
-        expect(open.verbs).toEqual([]);
+        expect(open.verbs, "Drop first and the next step last, as on any entry").toEqual(["Drop", "Spike"]);
+        const MASTHEAD_NUMBER = `document.querySelector('[data-card-id="A"] .tug-callsign[data-form="capsule"] .tug-callsign-number')?.textContent ?? null`;
+        const session = app.body("A");
+        expect(await session.evalJS<string | null>(MASTHEAD_NUMBER), "on nothing yet").toBeNull();
         expect(open.fits).toBe(true);
 
         // ── 2. Finding out, and the answer ─────────────────────────────────
@@ -275,7 +279,8 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         const taken = await openedWhen(card, ON_CARD, "s.running !== null");
         await picture(card, "running");
         expect(taken.running).toContain("is finding out");
-        expect(taken.acts.map(([words]) => words), "a session is on it already").toEqual(["Record Answer", "Drop"]);
+        expect(taken.verbs, "a session is on it already").toEqual(["Drop"]);
+        await session.waitForCondition<boolean>(`(${MASTHEAD_NUMBER}) === "1"`, { timeoutMs: 10_000 });
         expect(await card.evalJS<string>(tileState(1))).toBe("running");
         run(["spike", "lean", spike, "2", "Nothing has to survive a restart."]);
         const leaning = await openedWhen(card, ON_CARD, "s.leaning !== null");
@@ -300,6 +305,7 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
           { text: "Drop 4 · Eviction?", buttons: ["Keep", "Drop"] },
         ]);
         expect(chosen.verbs).toEqual([]);
+        expect(await session.evalJS<string | null>(MASTHEAD_NUMBER), "the answer leaves the number").toBe("1");
         expect(await card.evalJS<string>(tileState(3)), "what waited on the answer is ready").toBe("ready");
 
         // ── 3. Keep one, drop the other ────────────────────────────────────
@@ -344,7 +350,7 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         expect(onRail.relations).toEqual(again.relations);
         expect(onRail.stays).toBe(again.stays);
         expect(onRail.acts).toEqual(again.acts);
-        expect(onRail.verbs.filter((verb) => verb === "Drop"), "Drop is said once").toEqual([]);
+        expect(onRail.verbs, "Drop is said once").toEqual(["Drop", "Spike"]);
         expect(onRail.fits).toBe(true);
 
         const COUNT = "0/3 landed · 1 open question";
@@ -381,8 +387,8 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         note("at1030 shade", JSON.stringify(onShade));
         expect(onShade.question).toBe(QUESTION);
         expect(onShade.choices).toEqual(again.choices);
-        expect(onShade.acts.map(([words]) => words)).toEqual(["Run in New Session", "Record Answer"]);
-        expect(onShade.verbs, "the shade's foot has it").toEqual(["Drop"]);
+        expect(onShade.acts.map(([words]) => words)).toEqual(["Record Answer"]);
+        expect(onShade.verbs, "the shade's foot has them").toEqual(["Drop", "Spike"]);
         expect(onShade.fits).toBe(true);
         expect(
           await shade.evalJS<string | null>(
@@ -400,8 +406,8 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
         expect(await shade.evalJS<boolean>(RAISED), "the press leaves the shade up").toBe(true);
         await picture(shade, "shade");
 
-        // ── 6. Run in New Session ──────────────────────────────────────────
-        await card.click(`${ON_CARD} [data-slot="spike-run"] button`);
+        // ── 6. Spike ───────────────────────────────────────────────────────
+        await card.click(`${ON_CARD} [data-slot="cycle-arc-spike"] button`);
         let fresh = "";
         for (const deadline = Date.now() + 20_000; fresh === "" && Date.now() < deadline; await Bun.sleep(100)) {
           fresh = (await app.bodies()).find((b) => b.componentId === "session" && b.cardId !== null && b.cardId !== "A")?.cardId ?? "";
@@ -415,6 +421,10 @@ describe.skipIf(!SHOULD_RUN)("AT1030: an opened spike", () => {
             `Array.from(${PROMPT}.querySelectorAll("img[data-atom-type]")).map((img) => img.getAttribute("data-atom-type") + ":" + img.getAttribute("data-atom-value"))`,
           ),
         ).toEqual(["command:spike"]);
+        expect(await theirs.evalJS<string>(`${PROMPT}.textContent`)).toContain(
+          `Run the spike “${QUESTION}”, entry 1 of the at1030 cycle (${cycle}/1).`,
+        );
+        await picture(theirs, "prompt");
         const facts = await theirs.evalJS<{ activeTurnKey: string | null; queuedTurnKeys: string[] }>(
           `window.__tug.turnFacts(${JSON.stringify(fresh)})`,
         );

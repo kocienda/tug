@@ -36,20 +36,30 @@
   --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
 }
 
-/* One line, whatever the words: the line changes with every call, and a row
- * never gets shorter by itself. The whole of it is in the tooltip. */
+/* What the work came to, whole, on as many lines as it takes. The room it
+ * reached is kept by `transcript-row-line.tsx`. */
 /* @tug-renders-on: --tugx-block-header-bg */
 :is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-  overflow: hidden;
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--tug-font-family-sans);
   font-size: var(--tug-font-size-md);
   color: var(--tugx-block-header-text-color);
+}
+
+/* A call at work is one line: its words change with every call, and a command
+ * can be any length. The whole of it is in the tooltip, and shown when Find's
+ * active match sits past the cut. */
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"]:not([data-tugx-find-unclamp]):has(> [data-at-work]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
 }
 
 /* The line names a new call: its words come up from faint. Two alike names,
@@ -88,14 +98,6 @@
   .transcript-row-words[data-beat] {
     animation: none;
   }
-}
-
-/* Find's active match sits past the cut, so the line is shown whole. */
-:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"][data-tugx-find-unclamp] {
-  display: block;
-  -webkit-line-clamp: none;
-  line-clamp: none;
-  overflow: visible;
 }
 
 /* ---- What a row of checks reported ---- */

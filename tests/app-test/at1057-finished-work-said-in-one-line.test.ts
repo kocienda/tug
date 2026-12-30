@@ -15,7 +15,9 @@
  *      runs, is counted when it ends, goes back to a call when the second read
  *      joins it, is counted again over both, and is the written line once the
  *      assistant has moved on.
- *   2. **One height.** No title changes the height of its row.
+ *   2. **Whole, and never shorter.** The files' names are long, so the counted
+ *      title takes more than one line. No title at rest is cut, and the
+ *      shorter ones that follow it leave the row as tall as it was.
  *   3. **The folded turn.** The next prompt folds it, and its "Worked" row says
  *      the line written for it.
  *   4. **Opened again.** The card's page is evicted and made anew, so nothing
@@ -29,6 +31,7 @@
  * @covers tugcode/src/stub-replay.ts
  * @covers tugdeck/src/components/tugways/cards/work-summary-requests.ts
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.tsx
+ * @covers tugdeck/src/components/tugways/cards/transcript-row-line.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-worked.ts
  * @covers tugdeck/src/lib/transcript-rows/head-text.ts
@@ -57,6 +60,9 @@ const PACE_MS = 300;
 const IPC_VERSION = 2;
 const ACTIVE_SPACE = "window.tugdeck.diag.getSpaces().activeSpaceId";
 const LINE = "Traced where the trailing comma is dropped and kept it";
+/** Long enough that a counted title naming both takes more than one line of the card. */
+const PARSER = "parser-that-reads-a-list-and-keeps-its-trailing-comma.ts";
+const LEXER = "lexer-that-marks-each-comma-with-the-place-it-was-found.ts";
 const ANSWER = "The parser keeps a trailing comma now.";
 
 function deck(): Record<string, unknown> {
@@ -91,8 +97,8 @@ function transcript(): TugcodeTranscript {
         description: "two reads, an edit and an answer",
         outputs: [
           ...said("m-first", "Let me find where the comma goes."),
-          ...called("read1", "Read", { file_path: "/proj/src/parser.ts" }, "1\tconst a = 1;\n"),
-          ...called("read2", "Read", { file_path: "/proj/src/lexer.ts" }, "1\tconst b = 1;\n"),
+          ...called("read1", "Read", { file_path: `/proj/src/${PARSER}` }, "1\tconst a = 1;\n"),
+          ...called("read2", "Read", { file_path: `/proj/src/${LEXER}` }, "1\tconst b = 1;\n"),
           ...said("m-between", "It is dropped in one place."),
           ...called(
             "edit",
@@ -119,6 +125,8 @@ function transcript(): TugcodeTranscript {
 interface Row {
   titles: string[];
   heights: number[];
+  /** Titles at rest that were not shown whole. */
+  cut: string[];
 }
 
 /** Keep each row's titles, and its heights while it is drawn, until `stop` is called. */
@@ -128,11 +136,14 @@ const WATCH = `(function () {
   const read = () => {
     for (const head of document.querySelectorAll('${HEAD}')) {
       let row = known.get(head);
-      if (row === undefined) { row = { titles: [], heights: [] }; known.set(head, row); rows.push(row); }
+      if (row === undefined) { row = { titles: [], heights: [], cut: [] }; known.set(head, row); rows.push(row); }
       const title = head.querySelector(".transcript-row-words")?.textContent ?? "";
       if (row.titles[row.titles.length - 1] !== title) row.titles.push(title);
+      const line = head.querySelector('[data-slot="transcript-row-line"]');
+      const atRest = line !== null && line.querySelector("[data-at-work]") === null;
+      if (atRest && (getComputedStyle(line).webkitLineClamp !== "none" || line.scrollHeight > line.clientHeight + 1)) row.cut.push(title);
       const h = Math.round(head.getBoundingClientRect().height * 100) / 100;
-      if (h > 0 && !row.heights.includes(h)) row.heights.push(h);
+      if (h > 0 && row.heights[row.heights.length - 1] !== h) row.heights.push(h);
     }
   };
   const changes = new MutationObserver(read);
@@ -210,12 +221,14 @@ describe.skipIf(!SHOULD_RUN)("AT1057: finished work is said in one line", () => 
         note("at1057 reopened", JSON.stringify(reopened));
 
         expect(rows.map((row) => row.titles)).toEqual([
-          ["parser.ts", "Read parser.ts", "lexer.ts", "Read 2 files · parser.ts and lexer.ts", LINE],
+          [PARSER, `Read ${PARSER}`, LEXER, `Read 2 files · ${PARSER} and ${LEXER}`, LINE],
           ["parser.ts", LINE],
         ]);
-        for (const { titles, heights } of rows) {
-          expect(heights, `one height through ${titles.join(" → ")}`).toHaveLength(1);
+        for (const { titles, heights, cut } of rows) {
+          expect(cut, "a title at rest was cut").toEqual([]);
+          expect(heights, `never shorter through ${titles.join(" → ")}`).toEqual([...heights].sort((a, b) => a - b));
         }
+        expect(rows[0]!.heights.length, "the long title took more than one line").toBeGreaterThan(1);
         expect(folded, "the finished turn's rows, and the turn").toEqual(FOLDED);
 
         expect(standing, "the card's page was taken down").toEqual([]);

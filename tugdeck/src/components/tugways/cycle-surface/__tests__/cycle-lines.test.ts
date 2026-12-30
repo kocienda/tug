@@ -12,6 +12,7 @@ import {
   cycleArcStubRows,
   cycleArcStandsWords,
   cycleBriefCommand,
+  cycleSpikeCommand,
   cycleStartCommand,
   cycleStartsIn,
   cycleArcsInHand,
@@ -477,6 +478,15 @@ describe("what a stub opens to", () => {
       "Write the brief for “Lists that change”, entry 18 of the Native drawing layer cycle (d26e2d9d/18).",
     );
     expect(command.prompt.endsWith(`(${command.args}).`)).toBe(true);
+  });
+
+  test("Spike's prompt is a sentence naming the question, and its place when it is on a cycle", () => {
+    const spike = { id: "5690624d", title: "A ticket for a row, in a copy" };
+    expect(cycleSpikeCommand(spike, { read: { id: "16cb427f", name: "Memory safety" }, entry: { n: 12 } })).toEqual({
+      name: "spike",
+      args: "Run the spike “A ticket for a row, in a copy”, entry 12 of the Memory safety cycle (16cb427f/12).",
+    });
+    expect(cycleSpikeCommand(spike).args).toBe("Run the spike “A ticket for a row, in a copy” (5690624d).");
   });
 });
 

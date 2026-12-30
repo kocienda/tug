@@ -5,9 +5,9 @@
  * It is a `BlockChrome` like any call's, so it reads as one more block in the
  * run. At work, its line is its current call's words. At rest, it is what all
  * its calls came to, and then the line written for them once that arrives.
- * Either way it is one line, however long the words are, so they change and
- * the height never does ([L44]). Open, it lists the files behind the row, and
- * the calls follow it.
+ * A call's words are held to one line and what the calls came to is shown
+ * whole, and the row never gets shorter between them (`TranscriptRowLine`).
+ * Open, it lists the files behind the row, and the calls follow it.
  *
  * A row at work times its current call, in the header's own clock, once the
  * call has run long enough to be worth timing ({@link CLOCK_FROM_MS}).
@@ -45,7 +45,6 @@ import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badg
 import { MadeGoodContext, MadeGoodMark } from "@/components/tugways/blocks/made-good-mark";
 import { ToolCallMetaContext, type ToolCallMeta } from "@/components/tugways/blocks/collapse-context";
 import { useReportStore } from "@/components/tugways/blocks/report-context";
-import { ToolHeaderDetail } from "@/components/tugways/blocks/tool-header-detail";
 import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row-context";
 import { PathListBlock } from "@/components/tugways/body-kinds/path-list-block";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
@@ -71,6 +70,7 @@ import {
 
 import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-tool-block";
 import { useRowTitle } from "./reds-made-good";
+import { TranscriptRowLine } from "./transcript-row-line";
 import type { GroupedRow } from "./transcript-turn-rows";
 
 export interface TranscriptRowHeadProps {
@@ -326,11 +326,11 @@ export function TranscriptRowHead({
       toolName={ROW_NAMES[row.kind]}
       command={
         line !== undefined ? (
-          <ToolHeaderDetail data-slot="transcript-row-line" tooltip={line}>
+          <TranscriptRowLine line={line} atWork={named >= 0}>
             <span ref={words} className="transcript-row-words" data-open={open ? "" : undefined}>
               {line}
             </span>
-          </ToolHeaderDetail>
+          </TranscriptRowLine>
         ) : undefined
       }
       flowTrailing

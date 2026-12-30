@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use tugbank_core::{TugbankClient, Value};
 
-use crate::describe_commands::clean_line_within;
+use crate::describe_commands::whole_line;
 use crate::feeds::session_digest::clip;
 use crate::shared_agent::SharedAgentPool;
 
@@ -33,8 +33,10 @@ pub const SUMMARIZE_WORK_KEY: &str = "summarize_work";
 /// The shared-agent job that writes the line.
 pub const SUMMARIZE_WORK_JOB: &str = "summarize_work";
 
-/// The longest line a title is given, in characters.
-pub const MAX_SUMMARY_CHARS: usize = 120;
+/// The longest answer taken as a title, in characters: twice what the job is
+/// told to keep to. A title is shown whole, so an answer is never cut to fit.
+/// One past this is no title, and the deck keeps its counted line.
+const MAX_SUMMARY_CHARS: usize = 240;
 
 /// How much of one call's words, and of the prose before the work, the side
 /// model is shown.
@@ -201,16 +203,23 @@ pub fn summary_input(request: &WorkRequest) -> String {
     input
 }
 
+/// The answer as a title shows it, whole, or `None` when it is no title.
+fn title_of(answer: &str) -> Option<String> {
+    whole_line(answer)
+        .filter(|line| line.chars().count() <= MAX_SUMMARY_CHARS)
+        .map(str::to_owned)
+}
+
 /// Ask for one stretch's line. `None` on any failure: the deck keeps its
 /// counted line and nothing asks again.
 pub async fn write_line(pool: &Arc<SharedAgentPool>, request: &WorkRequest) -> Option<String> {
     if crate::shared_agent::app_test_gated() {
         return std::env::var(SCRIPT_ENV)
             .ok()
-            .and_then(|scripted| clean_line_within(&scripted, MAX_SUMMARY_CHARS));
+            .and_then(|scripted| title_of(&scripted));
     }
     match pool.run(SUMMARIZE_WORK_JOB, summary_input(request)).await {
-        Ok(answer) => clean_line_within(&answer, MAX_SUMMARY_CHARS),
+        Ok(answer) => title_of(&answer),
         Err(error) => {
             tracing::debug!(%error, "summarize_work gave no line; the counted title stays");
             None
@@ -384,11 +393,15 @@ mod tests {
             write_line(&pool, &work).await.as_deref(),
             Some("Traced the inset")
         );
-        let pool = scripted_aux_pool(Ok("word ".repeat(60)));
+        let long = "word ".repeat(40);
+        let pool = scripted_aux_pool(Ok(long.clone()));
         assert_eq!(
-            write_line(&pool, &work).await.unwrap().chars().count(),
-            MAX_SUMMARY_CHARS
+            write_line(&pool, &work).await.as_deref(),
+            Some(long.trim()),
+            "an answer over what was asked for is kept whole"
         );
+        let pool = scripted_aux_pool(Ok("word ".repeat(60)));
+        assert_eq!(write_line(&pool, &work).await, None, "and never cut");
         let pool = scripted_aux_pool(Err("timed out".to_owned()));
         assert_eq!(write_line(&pool, &work).await, None);
     }

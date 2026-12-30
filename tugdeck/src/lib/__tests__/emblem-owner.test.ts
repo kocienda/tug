@@ -52,6 +52,23 @@ describe("the owner of a look is the resolver's", () => {
     expect(owner).toEqual({ kind: "cycle", cycle: "aaaa0001", projectDir: "/work/tug", label: "Pine", emblem: "pine", tint: 4 });
   });
 
+  test("a session that took up a spike changes the cycle it wears", () => {
+    const question = {
+      id: "50000001",
+      title: "Which font?",
+      question: "Which font?",
+      state: "open" as const,
+      effect: "blocks" as const,
+      options: [],
+      taken_by: "seg-1",
+      taken_line: "line-1",
+      created: "2026-12-01T00:00:00Z",
+      updated: "2026-12-01T00:00:00Z",
+    };
+    const spiked = { ...PINE, entries: [entry(2, { brief: "", kind: "spike", state: "ready", spike: question })] };
+    expect(sessionEmblemOwner([spiked], LOOSE)).toMatchObject({ kind: "cycle", cycle: "aaaa0001" });
+  });
+
   test("a loose session, or one bound to an arc on no cycle, changes its own line", () => {
     const loose: EmblemOwner = { kind: "line", lineId: "line-1", label: "brisk-otter", emblem: "crane", tint: null };
     expect(sessionEmblemOwner([PINE], LOOSE)).toEqual(loose);

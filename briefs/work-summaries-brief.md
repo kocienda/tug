@@ -68,7 +68,7 @@ What building the request settled:
 - **The request is a `CONTROL` frame, `write_work_summary`**, and the answer is a `work_summaries` frame. It names the stretch by its first and last call and carries the words of the work between them. The ids of the calls between are not sent, because nothing reads them.
 - **The key holds the kind of stretch as well**, a row or a turn. A turn whose work is one row has that row's first and last call, and [B09] writes a line for each.
 - **A line the ledger already has is given back when it is asked for again**, and the side model is not asked. A tugcast that restarted has forgotten what it asked about.
-- **A line is at most 120 characters**, where a described command has 80, because it speaks for many calls.
+- **The side model is asked for at most 120 characters**, where a described command has 80, because the line speaks for many calls. An answer that runs over is kept whole, and one past 240 is not taken as a title at all, so no written line is ever cut (changed with [B08]).
 
 What building the asking settled:
 
@@ -90,7 +90,9 @@ What building the setting settled:
 
 **[B07] Tense marks the difference, and nothing else does.** A running row is in the present ("Find the session row component"). A resting row is in the past ("Read 4 files…", "Traced…"). The job's instructions ask for the past tense, and the counted function writes it. The change of words at rest plays no mark: the mark of [B08] of the now-line brief is for a new call, and a row coming to rest is not one.
 
-**[B08] The title stays one line in every state ([F10]).** Counted or written, it is cut when long, with the whole of it in the tooltip. `at1053` keeps holding.
+**[B08] What finished work came to is shown whole, on as many lines as it takes.** Counted or written, a title at rest is never cut. A running call's words still take one line, with the whole of them in the tooltip, because they change with every call and a command can be any length. A row keeps the height it has reached when a shorter title replaces a longer one, so no row gets shorter while a turn plays and `at1053` keeps holding ([F10]). The folded turn's title is drawn the same way.
+
+*Reversed, 2026-12-30: the title stayed one line in every state and was cut when long. The user saw a resting row's summary cut short and said not to truncate it.*
 
 **[B09] A finished turn's folded work gets the same two layers.** The counted line of [F09] stays as the floor. The same job writes one line for the whole turn's work from its rows' titles, asked when the turn ends, stored by the turn's first and last folded call.
 
@@ -147,7 +149,6 @@ The row heads' call words are not changed by this: `callWords` names a subject, 
 - **Asking about replayed rows.** A row replayed with no stored line shows its counted title. The work ran in the past and the gates of [F04] hold.
 - **A written line while the row runs.** The present is the now line's and the running title's; a summary of unfinished work would be wrong by the next call.
 - **Changing what a row groups, or the nine switches.** Rows stay as they landed.
-- **A title of more than one line.** [B08].
 
 ---
 

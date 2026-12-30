@@ -23,7 +23,6 @@ import "./transcript-worked-head.css";
 import React from "react";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
-import { ToolHeaderDetail } from "@/components/tugways/blocks/tool-header-detail";
 import type { ToolResultSummary } from "@/components/tugways/blocks/tool-result-summary";
 import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row-context";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
@@ -34,6 +33,7 @@ import { WORKED_NAME } from "@/lib/transcript-rows/head-text";
 
 import { useWorkLeftChecks } from "./reds-made-good";
 import { useAnyJobRunning } from "./transcript-row-head";
+import { TranscriptRowLine } from "./transcript-row-line";
 import { type WorkedRow, workedTitle } from "./transcript-worked";
 
 export interface TranscriptWorkedHeadProps {
@@ -65,9 +65,7 @@ export function TranscriptWorkedHead({
       toolName={WORKED_NAME}
       command={
         line !== undefined ? (
-          <ToolHeaderDetail data-slot="transcript-row-line" tooltip={line}>
-            {line}
-          </ToolHeaderDetail>
+          <TranscriptRowLine line={line}>{line}</TranscriptRowLine>
         ) : undefined
       }
       flowTrailing
