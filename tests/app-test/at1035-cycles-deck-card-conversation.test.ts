@@ -351,6 +351,18 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         // The summary is carried by its header and set down above the steps.
         const SECTIONS = `Array.from(document.querySelectorAll('${DETAIL} .mark-sections > .tug-accordion-item')).map((el) => el.getAttribute("data-accordion-item-value")).join(" ")`;
         expect(await card.evalJS<string>(SECTIONS)).toBe("steps summary conversation");
+        // What a section holds stands under its title, clear of the chevron, and its press fills the header.
+        const set = await card.evalJS<{ indent: number[]; short: number[] }>(`(() => {
+          const items = Array.from(document.querySelectorAll('${DETAIL} .mark-sections > .tug-accordion-item'));
+          const box = (item, s) => item.querySelector(s).getBoundingClientRect();
+          return {
+            indent: items.filter((item) => item.dataset.state === "open").map((item) => box(item, ".mark-sections-body > *").left - box(item, ".mark-section-title").left),
+            short: items.map((item) => box(item, ".tug-accordion-header").height - box(item, ".tug-accordion-trigger").height),
+          };
+        })()`);
+        expect(set.indent.length).toBe(2);
+        for (const off of set.indent) expect(Math.abs(off), "the content is level with the title").toBeLessThanOrEqual(1);
+        for (const off of set.short) expect(off, "only the rule is outside the press").toBeLessThanOrEqual(1.5);
         const STEPS_HEAD = `${DETAIL} [data-slot="cycles-card-mark-steps"] > .tug-accordion-header`;
         await card.evalJS<boolean>(`(() => { document.querySelector('${STEPS_HEAD}').scrollIntoView({ block: "center" }); return true; })()`);
         await settle();

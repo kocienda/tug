@@ -65,18 +65,22 @@
 }
 
 /* Each header is ruled off from what stands above it (the accordion's
-   `section` variant), in the air a section has. */
+   `section` variant). Its air is the trigger's own, so the press and the
+   hover wash fill the row from rule to rule. */
 .mark-sections {
-  --tugx-accordion-header-padding-block: 12px;
+  --tugx-accordion-trigger-padding-block-start: 12px;
+  --tugx-accordion-trigger-padding-block-end: 12px;
   min-inline-size: 0;
 }
 
-/* What an open section holds, with room under it before the next rule. */
+/* What an open section holds: under its title, all of it clear of the
+   chevron, with room beneath before the next rule. */
 .mark-sections-body {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding-block-end: 20px;
+  padding-block: 4px 20px;
+  padding-inline-start: calc(var(--tugx-accordion-chevron-size) + var(--tugx-accordion-leading-chevron-gap));
 }
 
 /* A section being carried by its header: lifted over its siblings and faded,
