@@ -34,22 +34,15 @@ import { TugStateMark } from "@/components/tugways/tug-state-mark";
 import { CardIdContext } from "@/lib/card-id-context";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { phaseCanInterrupt } from "@/lib/code-session-store/lifecycle-state";
-import type {
-  ActiveTurnSnapshot,
-  CodeSessionPhase,
-  CodeSessionSnapshot,
-} from "@/lib/code-session-store/types";
+import type { CodeSessionPhase, CodeSessionSnapshot } from "@/lib/code-session-store/types";
 import { useIsCompactingCard } from "@/lib/compaction-progress-store";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { useLiveTick } from "@/lib/live-tick";
-import { type NowLine, nowLine, type NowLineInput } from "@/lib/now-line";
+import { type NowLine, type NowLineSnapshot, sessionNowLine } from "@/lib/now-line";
 import { formatElapsed } from "@/lib/run-liveness";
 
-type TurnParts = Pick<ActiveTurnSnapshot, "messages" | "inputProgress" | "inputLandedAt" | "lastHeardAt">;
-
 /** The session, as far as the line reads it. */
-export type SessionZ1CSnapshot = Omit<NowLineInput, keyof TurnParts | "submitAt"> &
-  Pick<CodeSessionSnapshot, "activeTurn">;
+export type SessionZ1CSnapshot = NowLineSnapshot;
 
 /** What the line draws. */
 export interface SessionZ1CReading extends Omit<NowLine, "callId"> {
@@ -58,8 +51,6 @@ export interface SessionZ1CReading extends Omit<NowLine, "callId"> {
   /** The turn can be stopped: one already being stopped cannot be again. */
   stoppable: boolean;
 }
-
-const NO_TURN: TurnParts = { messages: [], inputProgress: {}, inputLandedAt: {}, lastHeardAt: null };
 
 /**
  * Whether the wave moves. It rests the moment a stop is asked for, before the
@@ -71,15 +62,12 @@ export function sessionZ1CMoves(phase: CodeSessionPhase, interruptInFlight: bool
 
 /** What the line draws of a session, or `null` when no turn is running. */
 export function sessionZ1CReading(snapshot: SessionZ1CSnapshot): SessionZ1CReading | null {
-  const line = nowLine({
-    ...snapshot,
-    ...(snapshot.activeTurn ?? NO_TURN),
-    submitAt: snapshot.activeTurn?.submitAt ?? null,
-  });
+  const line = sessionNowLine(snapshot);
   if (line === null) return null;
   return {
     state: line.state,
     subject: line.subject,
+    join: line.join,
     size: line.size,
     since: line.since,
     // A question from outside the turn waits on the user without a phase of its own.
@@ -94,6 +82,7 @@ export function sameReading(a: SessionZ1CReading | null, b: SessionZ1CReading | 
   return (
     a.state === b.state &&
     a.subject === b.subject &&
+    a.join === b.join &&
     a.size === b.size &&
     a.since === b.since &&
     a.moving === b.moving &&
@@ -136,7 +125,7 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
   const covered = useIsCompactingCard(useContext(CardIdContext) ?? undefined);
   if (reading === null) return null;
 
-  const { state, subject, size, since, moving, stoppable } = reading;
+  const { state, subject, join, size, since, moving, stoppable } = reading;
   return (
     <div className="session-z1c" data-slot="session-z1c">
       <TugStateMark
@@ -145,12 +134,20 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
         icon={
           <TugProgressIndicator variant="wave" state={moving ? "running" : "stopped"} tone="inherit" size={14} />
         }
-        label={state}
+        // With no subject the state may be a call's own words, of any length.
+        labelGives={subject === undefined}
+        label={
+          subject !== undefined ? (
+            join === "awaited" ? `${state}:` : state
+          ) : (
+            <TugMiddleCut text={state} />
+          )
+        }
         description={
           <span className="session-z1c-about">
             {subject === undefined ? null : (
               <>
-                <span>{"· "}</span>
+                {join === undefined ? <span>{"· "}</span> : null}
                 <TugMiddleCut text={subject} className="session-z1c-subject" />
                 <span> </span>
               </>

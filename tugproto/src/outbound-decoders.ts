@@ -838,6 +838,25 @@ const commandDescriptions = obj({
 });
 
 /**
+ * `work_summaries` — from tugcast: the one line a side model wrote for each
+ * named stretch of finished work, a grouped row's or a whole turn's. A stretch
+ * is named by its first and last `tool_use`. Sent once when the answer to a
+ * `write_work_summary` request comes back, and again after a replayed line
+ * that carried a stretch's last call, from the session ledger.
+ */
+export interface WorkSummariesFrame {
+  type: "work_summaries";
+  summaries: { scope: "row" | "turn"; first_call: string; last_call: string; text: string }[];
+  tug_session_id?: string;
+}
+
+const workSummaries = obj({
+  type: lit("work_summaries"),
+  summaries: arr(obj({ scope: lit("row", "turn"), first_call: str, last_call: str, text: str })),
+  tug_session_id: opt(str),
+});
+
+/**
  * `job_progress` — from tugcast, while a background Bash job runs: the newest
  * progress line in the job's output, parsed. tugcast follows the file the
  * harness writes the job's output to and every literal file its command
@@ -1026,6 +1045,8 @@ export const OUTBOUND_DECODERS = {
   job_progress: jobProgress,
   // From tugcast, not tugcode — see {@link CommandDescriptionsFrame}.
   command_descriptions: commandDescriptions,
+  // From tugcast, not tugcode — see {@link WorkSummariesFrame}.
+  work_summaries: workSummaries,
 } as const satisfies {
   readonly [T in Exclude<OutboundTag, "replay_batch">]?: Decoder<Admitted<T>>;
 } & {
@@ -1035,6 +1056,7 @@ export const OUTBOUND_DECODERS = {
   readonly settled_runs: Decoder<SettledRunsFrame>;
   readonly job_progress: Decoder<JobProgressFrame>;
   readonly command_descriptions: Decoder<CommandDescriptionsFrame>;
+  readonly work_summaries: Decoder<WorkSummariesFrame>;
 };
 
 /** A wire tag with a decoder. */

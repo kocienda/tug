@@ -14,6 +14,7 @@
  * @covers tugdeck/src/components/tugways/cards/transcript-worked.ts
  * @covers tugdeck/src/components/tugways/blocks/transcript-row-context.ts
  * @covers tugdeck/src/lib/transcript-rows/head-text.ts
+ * @covers tugdeck/src/lib/transcript-rows/lookups.ts
  * @covers tugdeck/src/lib/markdown/serialize-selection.ts
  *
  * @alone — it reads the system pasteboard, which every app-test instance on
@@ -67,6 +68,18 @@ describe.skipIf(!SHOULD_RUN)("AT1055: Find and Copy over grouped rows", () => {
         await tell.live(workTurn("t1"));
         await tell.live(workTurn("t2"));
         await until(`document.querySelectorAll(${JSON.stringify(WORKED)}).length === 1`);
+
+        const titles = await card.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(
+            `${TURN}:has([data-tool-use-id^="t2-"]) ${HEAD} [data-slot="transcript-row-line"]`,
+          )}), (line) => line.textContent)`,
+        );
+        expect(titles, "each row at rest says what all its calls came to").toEqual([
+          "Read parser.ts, searched for trailingComma",
+          "Tests red",
+          "parser.ts and lexer.ts",
+          "Tests green",
+        ]);
 
         // ── 1. Find, as each fold opens ───────────────────────────────────
         await openFindBar(app);

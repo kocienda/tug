@@ -248,6 +248,34 @@ const roleOf = (words: readonly string[]): Role => commandRole({ words, writes: 
 /** Whether one command of a pipeline checks the project. */
 export const isCheckCommand = (command: ShellCommand): boolean => commandRole(command) === "check";
 
+/** `typescript@5` and the like name a version after the package. */
+const unversioned = (name: string): string => name.replace(/(.)@[^/]*$/, "$1");
+
+/** What a word of a check's command says it checks, the more telling first. */
+const CHECK_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/^(?:tsc|mypy)$|type-?check/, "type check"],
+  [/lint|^(?:clippy|vet|ruff|biome)$/, "lint"],
+  [/^(?:fmt|prettier|rustfmt|black|format)$/, "format check"],
+  [/build$|^build/, "build"],
+  [/(?:^|[-:_])test|^(?:vitest|pytest|nextest|jest)$/, "tests"],
+];
+
+/** What the check these words run is called: its tests, its build, or just its checks. */
+export function checkName(words: readonly string[]): string {
+  const [first = "", ...args] = words;
+  const head = baseName(first);
+  // `xcodebuild` tests as readily as it builds, so its action says which.
+  const said = [...(head === "xcodebuild" ? [] : [head]), ...fromOperand(head, args), head];
+  if (head === "cargo" && said.includes("check")) return "type check";
+  for (const word of said) {
+    // A path or an option says what was checked, or how, and not what the check is.
+    if (word.startsWith("-") || word.includes("/")) continue;
+    const name = CHECK_NAMES.find(([pattern]) => pattern.test(unversioned(word)))?.[1];
+    if (name !== undefined) return name;
+  }
+  return "checks";
+}
+
 function pastOptions(args: readonly string[], valued: ReadonlySet<string>): readonly string[] {
   let i = 0;
   while (i < args.length && args[i].startsWith("-")) i += valued.has(args[i]) ? 2 : 1;
@@ -256,9 +284,8 @@ function pastOptions(args: readonly string[], valued: ReadonlySet<string>): read
 
 /** A package run by name is what it would be on the path. */
 function packageRole(words: readonly string[]): Role {
-  // `typescript@5` and the like name a version after the package.
   const [name = "", ...rest] = words;
-  return roleOf([name.replace(/(.)@[^/]*$/, "$1"), ...rest]);
+  return roleOf([unversioned(name), ...rest]);
 }
 
 function cargoRole([verb, ...rest]: readonly string[]): Role {

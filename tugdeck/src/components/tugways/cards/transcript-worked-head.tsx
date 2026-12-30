@@ -9,7 +9,7 @@
  * Its dot is red when the work left a check red, since the check itself is
  * out of sight.
  *
- * Laws: [L02] the fold, the jobs and the checks through
+ * Laws: [L02] the fold, the jobs, the checks and the written line through
  * `useSyncExternalStore`; [L06] the parts are hidden by the stylesheet;
  * [L23] the fold is the card's, so one the reader opened stays open; [L26]
  * the head is keyed by its fold and mounts beside the parts; [L43] composed
@@ -29,11 +29,12 @@ import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import type { CodeSessionStore, Message } from "@/lib/code-session-store";
 import { formatDurationMs } from "@/lib/session-telemetry-format";
-import { WORKED_NAME, workedLine } from "@/lib/transcript-rows/head-text";
+import { useShownSummaries } from "@/lib/summarize-work-store";
+import { WORKED_NAME } from "@/lib/transcript-rows/head-text";
 
 import { useWorkLeftChecks } from "./reds-made-good";
 import { useAnyJobRunning } from "./transcript-row-head";
-import type { WorkedRow } from "./transcript-worked";
+import { type WorkedRow, workedTitle } from "./transcript-worked";
 
 export interface TranscriptWorkedHeadProps {
   work: WorkedRow;
@@ -55,7 +56,7 @@ export function TranscriptWorkedHead({
   const { open, setOpen } = useTranscriptRowFold(work.key);
   const checks = useWorkLeftChecks(turnMessages, work.calls, session, turnInterrupted);
   const jobRunning = useAnyJobRunning(session, work.calls);
-  const line = workedLine(work.calls, checks);
+  const line = workedTitle(work, checks, useShownSummaries(session));
   const summary: ToolResultSummary[] = [{ kind: "count", count: work.calls.length, noun: "call" }];
   if (wallMs !== undefined) summary.push({ kind: "text", text: formatDurationMs(wallMs) });
   return (

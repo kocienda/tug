@@ -531,6 +531,8 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     // the call by seconds; on a replay it rides after the line that carried
     // the call, which is the frame that says the replay is still arriving.
     "command_descriptions",
+    // The line written for a finished stretch of work, on the same terms.
+    "work_summaries",
     // A folder grant's or removal's answer — a live tugcode's, never a replay's.
     "directory_result",
     // A refused mode change — a live claude's answer, never a replay's.

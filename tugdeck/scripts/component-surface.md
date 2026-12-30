@@ -1532,7 +1532,7 @@ size?: TugMetaRunSize // 4 callers
 ### TugMiddleCutProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-text: string // 9 callers
+text: string // 10 callers
 ```
 
 ## tug-modal-panel
@@ -2585,6 +2585,7 @@ children?: React.ReactNode // 0 callers
 ```ts
 icon: React.ReactNode // 3 callers
 label: React.ReactNode // 3 callers
+labelGives?: boolean // 1 caller
 description?: React.ReactNode // 3 callers
 tone?: TugStateMarkTone // 2 callers
 layout?: TugStateMarkLayout // 2 callers

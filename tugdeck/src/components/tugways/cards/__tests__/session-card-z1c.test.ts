@@ -87,8 +87,9 @@ describe("the parts of the line", () => {
       inputProgress: { a: { bytes: 2100, path: "/p/src/app.ts" } },
     });
     expect(read({ activeTurn })).toEqual({
-      state: "Writing a Write call",
+      state: "Writing",
       subject: "app.ts",
+      join: "object",
       size: "2.1 kB",
       since: 5_000,
       moving: true,
@@ -122,7 +123,7 @@ describe("a turn that wants attention says so, and since when", () => {
         awaitingApprovalSegmentStartedAt: 9_000,
         pendingApproval: { request_id: "r", is_question: false, tool_name: "Bash", tool_use_id: "a" },
       }),
-    ).toMatchObject({ state: "Waiting for you to allow a Bash call", subject: "rm -r build", since: 9_000 });
+    ).toMatchObject({ state: "Waiting for permission", subject: "Running rm -r build", since: 9_000 });
   });
 
   test("hearing nothing, and being retried with the reason", () => {
@@ -200,6 +201,7 @@ describe("what makes it a new line", () => {
     const changes: Partial<SessionZ1CReading>[] = [
       { state: "Thinking" },
       { subject: "app.ts" },
+      { join: "object" },
       { size: "1 kB" },
       { since: 1 },
       { moving: false },

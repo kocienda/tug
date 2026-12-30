@@ -82,6 +82,7 @@ function baseSnap(
     jobs: [],
     goal: null,
     commandDescriptions: {},
+    workSummaries: {},
     pendingDraftRestore: null,
     heldPrompt: null,
     pendingCommandInsert: null,

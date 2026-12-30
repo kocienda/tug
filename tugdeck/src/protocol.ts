@@ -17,6 +17,7 @@ import type { InboundMessage, ReplayWindow } from "@tugproto/inbound";
 import type { ControlAction } from "@tugproto/control";
 import type { ReplayRequestReason } from "./lib/reload-reasons";
 import type { CycleWire } from "./lib/changeset-types";
+import type { WorkSummaryRequest } from "./lib/transcript-rows/work-summary";
 
 /** Feed identifiers for different data streams (open u8 namespace) */
 export const FeedId = {
@@ -1210,6 +1211,25 @@ export function encodeRecordTurnTelemetry(input: {
     msg_id: input.msgId,
     telemetry: input.telemetry,
     ended_at: input.endedAt,
+  });
+}
+
+/**
+ * Build a `write_work_summary` CONTROL frame.
+ *
+ * Tugdeck → tugcast: have one line written for a stretch of work that just
+ * finished. Only the deck knows which calls a row holds. The answer, when
+ * there is one, is a `work_summaries` frame on CODE_OUTPUT; tugcast never
+ * answers for a private session, and no answer leaves the counted title.
+ */
+export function encodeWriteWorkSummary(tugSessionId: string, request: WorkSummaryRequest): Frame {
+  return controlFrame("write_work_summary", {
+    tug_session_id: tugSessionId,
+    scope: request.scope,
+    first_call: request.firstCall,
+    last_call: request.lastCall,
+    work: request.work,
+    ...(request.said === undefined ? {} : { said: request.said }),
   });
 }
 

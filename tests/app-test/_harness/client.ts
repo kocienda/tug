@@ -2339,6 +2339,11 @@ export interface TugcodeTranscript {
    * answer is lost. Absent or true answers it.
    */
   answersCatchUp?: boolean;
+  /**
+   * True answers a card opened again from the turns finished so far. Absent
+   * or false it reads back empty.
+   */
+  keepsTranscript?: boolean;
   turns: TugcodeTranscriptTurn[];
 }
 

@@ -9,8 +9,8 @@
  *      root, per card). The macOS app's View › Zoom (a transform on the
  *      deck root) scales the whole window and composes with the per-card
  *      magnification. Under it, the app-wide switches: the one that heads a
- *      shell command with what it is for, then the ones that say how a turn's
- *      work is drawn.
+ *      shell command with what it is for, the one that has finished work
+ *      summarized, then the ones that say how a turn's work is drawn.
  *   2. **Prompt Editor** — typography, view toggles, tab policy, and
  *      submit-key policy for the prompt editor.
  *   3. **AI Model** — the deck-wide default model / reasoning effort /
@@ -87,6 +87,7 @@ import {
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
+import { summarizeWorkStore } from "@/lib/summarize-work-store";
 import { transcriptViewStore } from "@/lib/transcript-view-store";
 import {
   COMPACT_FLOOR_KEY,
@@ -115,6 +116,7 @@ import {
   putCompactFloor,
   putBatteryFloor,
   putDescribeCommands,
+  putSummarizeWork,
   putTranscriptSwitch,
   putKeepAwake,
   TRANSCRIPT_VIEW_SWITCHES,
@@ -290,6 +292,8 @@ export function SettingsSessionCardBody() {
     parseDescribeCommands,
     false,
   );
+  const summarizeWorkId = useId();
+  const summarizeWork = useSyncExternalStore(summarizeWorkStore.subscribe, summarizeWorkStore.getSnapshot);
   const transcriptSwitchId = useId();
   const transcriptView = useSyncExternalStore(
     transcriptViewStore.subscribe,
@@ -341,6 +345,7 @@ export function SettingsSessionCardBody() {
         editorStore.set({ highlightActiveLineGutter: v }),
       [softTabsId]: (v: boolean) => editorStore.set({ softTabs: v }),
       [describeCommandsId]: (v: boolean) => putDescribeCommands(v),
+      [summarizeWorkId]: (v: boolean) => putSummarizeWork(v),
       ...Object.fromEntries(
         TRANSCRIPT_VIEW_SWITCHES.map(({ key }) => [
           `${transcriptSwitchId}-${key}`,
@@ -400,6 +405,13 @@ export function SettingsSessionCardBody() {
               senderId={describeCommandsId}
               size="md"
               data-testid="settings-describe-commands"
+            />
+            <TugSwitch
+              label="Summarize finished work in plain words"
+              checked={summarizeWork}
+              senderId={summarizeWorkId}
+              size="md"
+              data-testid="settings-summarize-work"
             />
             {TRANSCRIPT_VIEW_SWITCHES.map(({ key, label }) => (
               <TugSwitch

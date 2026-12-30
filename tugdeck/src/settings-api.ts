@@ -664,10 +664,32 @@ export function putDescribeCommands(on: boolean): void {
   putAppDefault(DESCRIBE_COMMANDS_DOMAIN, DESCRIBE_COMMANDS_KEY, { kind: "bool", value: on });
 }
 
+// ── Written summaries of finished work ─────────────────────────────────────
+
+/** The tugbank domain of every setting under Transcript. */
+export const TRANSCRIPT_DOMAIN = DESCRIBE_COMMANDS_DOMAIN;
+
+/**
+ * tugbank key of **Summarize finished work in plain words**. It is app-wide:
+ * the deck reads it before it asks for a line and before it shows one, and
+ * tugcast reads the same key before it asks a side model.
+ */
+export const SUMMARIZE_WORK_KEY = "summarize_work";
+
+/** Written summaries are on unless set off: absent or mistyped reads as on. */
+export function parseSummarizeWork(entry: TaggedValue | undefined): boolean {
+  return !(entry?.kind === "bool" && entry.value === false);
+}
+
+/** Persist **Summarize finished work in plain words**. */
+export function putSummarizeWork(on: boolean): void {
+  putAppDefault(TRANSCRIPT_DOMAIN, SUMMARIZE_WORK_KEY, { kind: "bool", value: on });
+}
+
 // ── How the transcript draws a turn's work ─────────────────────────────────
 
 /**
- * The switches under **Describe shell commands in plain words**, in the order
+ * The switches under **Summarize finished work in plain words**, in the order
  * Settings shows them. They are app-wide and live in the same domain. Each
  * `key` is the tugbank key, and `label` is the switch's own.
  */

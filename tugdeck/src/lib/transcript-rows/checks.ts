@@ -34,7 +34,7 @@ import { groupedPanels, type ReportPanelModel, verdictSentence } from "@/lib/rep
 import type { Report } from "@/lib/report-store";
 import { shellPipelines } from "@/lib/shell-statements";
 
-import { callKind, isCheckCommand, withoutAssignments } from "./call-kind";
+import { callKind, checkName, isCheckCommand, withoutAssignments } from "./call-kind";
 
 /** A directory as the commands name it, or `null` when they do not say. */
 type Directory = string | null;
@@ -261,6 +261,61 @@ export function checksLeft(
   if (latest.size === 0) return null;
   return [...latest.values()].includes("red") ? "red" : "green";
 }
+
+/** Where one check stood after a call ran it. */
+export type CheckState = "green" | "red" | "stopped" | "refused" | "unknown";
+
+/** One check a row ran, by name, and where it stood after each of its calls. */
+export interface CheckHistory {
+  name: string;
+  states: readonly CheckState[];
+}
+
+const isOver = ({ phase, job }: CheckEnd): boolean =>
+  phase !== "in_flight" && phase !== "awaiting" && job?.status !== "running";
+
+/**
+ * How each check that `calls` ran went, in the order they were first run,
+ * leaving out a call that still runs. Two selections of one check share a
+ * name, so the name stands red until every red under it was made good, and
+ * only by these calls: what a later row did is no part of this one.
+ */
+export function checkHistories(
+  calls: readonly ToolUseMessage[],
+  checks: ReadonlyMap<string, TurnCheck>,
+  standingOf: (call: ToolUseMessage) => CheckStanding,
+): CheckHistory[] {
+  const own = new Map(
+    calls.flatMap(({ toolUseId }): [string, TurnCheck][] => {
+      const check = checks.get(toolUseId);
+      return check === undefined ? [] : [[toolUseId, check]];
+    }),
+  );
+  const went = howEachWent(own, standingOf)
+    .filter(({ end }) => isOver(end))
+    .map((one) => ({ ...one, name: nameOf(one.check.call) }));
+  const histories = new Map<string, CheckState[]>();
+  went.forEach((one, at) => {
+    const states = histories.get(one.name) ?? [];
+    histories.set(one.name, states);
+    const redStands = (): boolean =>
+      went.some(
+        (red, from) =>
+          from <= at &&
+          red.name === one.name &&
+          red.outcome === "red" &&
+          laterGood(red, went.slice(from + 1, at + 1)) === null,
+      );
+    if (one.outcome !== null) states.push(redStands() ? "red" : "green");
+    else if (one.end.phase === "steered") states.push("refused");
+    else states.push(one.end.phase === "interrupted" ? "stopped" : "unknown");
+  });
+  return [...histories].map(([name, states]) => ({ name, states }));
+}
+
+/** What a call's checks are called, one that runs several at once by all of them. */
+const nameOf = (call: ToolUseMessage): string =>
+  [...new Set(readingOf(call).checks.map(({ words }) => checkName(words)))].join(" and ");
 
 function howEachWent(
   checks: ReadonlyMap<string, TurnCheck>,

@@ -94,6 +94,7 @@ import { refsFindablePaths } from "@/components/tugways/cards/refs-result-view";
 import {
   extractTextOutput,
   renderedToolBlock,
+  isTugCorrectedCall,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { toolHeaderParts, toolWellParts } from "@/components/tugways/cards/blocks/tool-header-projection";
 import { readWheelRow, wheelTurnFindUnits } from "@/lib/wheel-turn";
@@ -122,12 +123,14 @@ import {
 } from "@/lib/code-session-store/stages";
 import { ROW_CLOSED_BY_DEFAULT } from "@/components/tugways/blocks/transcript-row-context";
 import type { MadeGoodMarks } from "@/components/tugways/blocks/made-good-mark";
-import { type CheckRecords, redsMadeGood, workLeftChecks } from "@/components/tugways/cards/reds-made-good";
-import { type HeadedRow, turnRows } from "@/components/tugways/cards/transcript-turn-rows";
-import { workedRow } from "@/components/tugways/cards/transcript-worked";
+import { type CheckRecords, redsMadeGood, rowTitle, workLeftChecks } from "@/components/tugways/cards/reds-made-good";
+import { type GroupedRow, type HeadedRow, turnRows } from "@/components/tugways/cards/transcript-turn-rows";
+import { workedRow, workedTitle } from "@/components/tugways/cards/transcript-worked";
 import { basename } from "@/lib/display-path";
-import { recordsLine, ROW_NAMES, rowFiles, rowLine, WORKED_NAME, workedLine } from "@/lib/transcript-rows/head-text";
+import { turnChecks } from "@/lib/transcript-rows/checks";
+import { recordsLine, ROW_NAMES, rowFiles, WORKED_NAME } from "@/lib/transcript-rows/head-text";
 import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
+import type { WorkSummaries } from "@/lib/transcript-rows/work-summary";
 import type { ToolBlockExpansionState } from "@/components/tugways/blocks/expansion-state";
 import type { ToolUseMessage } from "@/lib/code-session-store/types";
 import type { PropertyStore } from "@/lib/property-store";
@@ -626,9 +629,11 @@ function domSegments(parts: string[]): RowSegment[] {
 export interface DescribedCommands {
   on: boolean;
   written: Readonly<Record<string, string>>;
+  /** The lines written for whole stretches of work, which a row's head shows. */
+  summaries: WorkSummaries;
 }
 
-const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {} };
+const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {}, summaries: {} };
 
 /**
  * A grouped row's head, in DOM order: its name, its line, and, open, the
@@ -636,18 +641,25 @@ const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {} };
  * so is a reading row's list of paths. A stretch of work records has its line
  * alone.
  */
-function rowHeadParts(row: HeadedRow, open: boolean, written: DescribedCommands["written"]): string[] {
+function rowHeadParts(
+  row: HeadedRow,
+  open: boolean,
+  written: DescribedCommands["written"],
+  lineOf: (row: GroupedRow) => string | undefined,
+): string[] {
   if (row.kind === "records") {
     const words = recordsLine(row.calls, written);
     return words === "" ? [] : [words];
   }
-  const line = rowLine(row.calls, written);
+  const line = lineOf(row);
   return [
     ROW_NAMES[row.kind],
     ...(line === undefined ? [] : [line]),
     ...(open && row.kind === "edit" ? rowFiles(row.calls).map((file) => basename(file.path)) : []),
   ];
 }
+
+const NO_RECORDS: CheckRecords = { reports: { get: () => null, getSettled: () => null }, jobs: [] };
 
 /** The marks on `calls`, in order: a `MadeGoodMark` is one unit. */
 function markSegments(calls: readonly ToolUseMessage[], marks: MadeGoodMarks): RowSegment[] {
@@ -709,10 +721,14 @@ function rowSegments(
       : null;
   if (work !== null) {
     const checks = records === null ? null : workLeftChecks(messages, work.calls, records, interrupted);
-    const line = workedLine(work.calls, checks);
+    const line = workedTitle(work, checks, describeCommands.summaries);
     segments.push(...domSegments(line === undefined ? [WORKED_NAME] : [WORKED_NAME, line]));
   }
   const workHidden = work !== null && expansion.resolve(work.key, ROW_CLOSED_BY_DEFAULT);
+  const turnsChecks = view.group_checks ? turnChecks(messages, isTugCorrectedCall) : null;
+  const lineOf = (row: GroupedRow): string | undefined =>
+    rowTitle(row, turnsChecks, describeCommands.written, describeCommands.summaries, records ?? NO_RECORDS, interrupted)
+      .line;
   for (const message of slice) {
     // The parts of a closed fold are mounted and not shown, their heads too.
     if (workHidden && work.folds.has(message.messageKey)) continue;
@@ -722,7 +738,7 @@ function rowSegments(
       if (row !== undefined) {
         const open = !expansion.resolve(row.key, ROW_CLOSED_BY_DEFAULT);
         if (rows.headBefore.has(message.toolUseId)) {
-          segments.push(...domSegments(rowHeadParts(row, open, describeCommands.written)));
+          segments.push(...domSegments(rowHeadParts(row, open, describeCommands.written, lineOf)));
           // Closed, a row of checks draws its calls' marks with their figures.
           if (!open && row.kind === "check") segments.push(...markSegments(row.calls, marks));
         }
@@ -745,7 +761,8 @@ function rowSegments(
  * Bash header's two texts is on screen, and the index projects that one.
  * `view` is the transcript's switches: calls grouped under a closed row are
  * not on screen, and its head's text stands for them, and so with a finished
- * turn's folded work. `records` are what the marks on reds made good, and how
+ * turn's folded work. `records` are what the marks on reds made good, a row's
+ * line at rest, and how
  * a turn left its checks, are read from.
  */
 export function buildTranscriptSearchSegments(

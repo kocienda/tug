@@ -270,7 +270,11 @@ const ROUTE_COUNT: usize = 49;
 ///
 /// At 251: `check_glab` and `glab_result` are the setup wizard's question about
 /// `glab` and its answer, and stay out as `check_gh` and `gh_result` do.
-const NAMEABLE_ACTION_COUNT: usize = 251;
+///
+/// At 252: `write_work_summary` is a card asking for a line about its own
+/// finished work. It spends a side model's turn and writes to the session's
+/// ledger, so it stays out.
+const NAMEABLE_ACTION_COUNT: usize = 252;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

@@ -263,6 +263,7 @@ inputs = [
   "tugdeck/src/__tests__/fixtures/workspaces-changeset-snapshot.golden.json",
   "tugdeck/src/__tests__/fixtures/changeset-join-resolve-base-ok.golden.json",
   "tugdeck/src/lib/__tests__/fixtures/arc-statements.json",
+  "tugdeck/src/lib/__tests__/fixtures/session-present.json",
   "tugdeck/src/lib/__tests__/fixtures/find-parity.json",
   # The devise skeleton, the chart and diagram guidance, the arc statement
   # contract, and the hook script the gate tests drive.

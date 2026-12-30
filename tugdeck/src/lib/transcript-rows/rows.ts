@@ -61,7 +61,10 @@ export type TranscriptRow =
 export const rowKey = (toolUseId: string): string => `row:${toolUseId}`;
 
 /** The rows `items` make, in order. */
-export function transcriptRows(items: readonly RowItem[]): TranscriptRow[] {
+export const transcriptRows = (items: readonly RowItem[]): TranscriptRow[] => rowsSoFar(items).rows;
+
+/** The rows `items` make, and whether the last of them may still gain a call. */
+export function rowsSoFar(items: readonly RowItem[]): { rows: TranscriptRow[]; lastIsOpen: boolean } {
   const rows: (TranscriptRow & { callIds: string[] })[] = [];
   /** The kind the next call must be of to join the last row. */
   let open: CallKind | null = null;
@@ -82,7 +85,7 @@ export function transcriptRows(items: readonly RowItem[]): TranscriptRow[] {
     else if (item.kind === "record") rows.push({ type: "records", key, callIds });
     else rows.push({ type: "group", kind: item.kind, key, callIds });
   }
-  return rows;
+  return { rows, lastIsOpen: open !== null && open !== "other" };
 }
 
 /** What the transcript knows of a message that the message does not say. */

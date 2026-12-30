@@ -163,6 +163,11 @@ pub fn describe_input(command: &str, said: Option<&str>) -> String {
 /// wrapping quotes and a trailing period removed, held to
 /// [`MAX_DESCRIPTION_CHARS`]. `None` when nothing is left to show.
 pub fn clean_line(raw: &str) -> Option<String> {
+    clean_line_within(raw, MAX_DESCRIPTION_CHARS)
+}
+
+/// [`clean_line`], held to `max_chars`.
+pub fn clean_line_within(raw: &str, max_chars: usize) -> Option<String> {
     let line = raw.lines().map(str::trim).find(|line| !line.is_empty())?;
     let line = line
         .trim_matches(|c: char| matches!(c, '"' | '\'' | '`' | '“' | '”'))
@@ -173,8 +178,8 @@ pub fn clean_line(raw: &str) -> Option<String> {
         return None;
     }
     // `clip` adds an ellipsis past its budget, so the budget leaves it room.
-    Some(if line.chars().count() > MAX_DESCRIPTION_CHARS {
-        clip(line, MAX_DESCRIPTION_CHARS - 1)
+    Some(if line.chars().count() > max_chars {
+        clip(line, max_chars - 1)
     } else {
         line.to_owned()
     })

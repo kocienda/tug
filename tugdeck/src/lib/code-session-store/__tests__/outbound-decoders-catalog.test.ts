@@ -74,6 +74,7 @@ const UNCAPTURED = [
   "tug_notice",
   "turn_cancelled",
   "unknown_event",
+  "work_summaries",
 ];
 
 describe("outbound decoders × golden catalog", () => {

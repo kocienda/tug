@@ -90,6 +90,7 @@ import type {
   ToolUseStructuredEvent,
   TaskStartedEvent,
   CommandDescriptionsEvent,
+  WorkSummariesEvent,
   TaskUpdatedEvent,
   TaskProgressEvent,
   BackgroundTasksChangedEvent,
@@ -197,6 +198,7 @@ import {
 import { TUG_ATOM_CHAR } from "../tug-atom-char";
 import { mintLeadingCommandAtom } from "../command-atom";
 import { writtenPaths } from "../annotator/written-paths";
+import { type WorkSummaries, workStretchKey } from "../transcript-rows/work-summary";
 import { decodePermissionDenials, mergeDenials } from "./denials";
 import { devLog } from "../dev-log-port";
 import { turnWindowTokens } from "./end-state";
@@ -1523,6 +1525,12 @@ export interface CodeSessionState {
    * ([L02]).
    */
   commandDescriptions: Readonly<Record<string, string>>;
+  /**
+   * The one line a side model wrote for each stretch of finished work, by the
+   * stretch. Filled and kept as `commandDescriptions` is, and mirrored
+   * unchanged onto `CodeSessionSnapshot.workSummaries` ([L02]).
+   */
+  workSummaries: WorkSummaries;
 }
 
 /**
@@ -2233,6 +2241,7 @@ export function streamStallCancelEffect(
 
 /** The shared empty map, so a session with no written line keeps one identity. */
 const EMPTY_COMMAND_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({});
+const EMPTY_WORK_SUMMARIES: WorkSummaries = Object.freeze({});
 
 /** Build the initial state for a freshly constructed store. */
 export function createInitialState(
@@ -2324,6 +2333,7 @@ export function createInitialState(
     jobs: EMPTY_JOBS_LEDGER,
     goal: null,
     commandDescriptions: EMPTY_COMMAND_DESCRIPTIONS,
+    workSummaries: EMPTY_WORK_SUMMARIES,
   };
 }
 
@@ -9254,6 +9264,26 @@ function handleCommandDescriptions(
   return { state: { ...state, commandDescriptions: next }, effects: [] };
 }
 
+/**
+ * Hold the line written for each named stretch of work, in every phase, as
+ * {@link handleCommandDescriptions} does. The first line a stretch is given
+ * stays, so a title never changes its words under a reader.
+ */
+function handleWorkSummaries(
+  state: CodeSessionState,
+  event: WorkSummariesEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  const next: Record<string, string> = { ...state.workSummaries };
+  let gained = false;
+  for (const summary of event.summaries) {
+    const key = workStretchKey(summary);
+    if (summary.text === "" || key in next) continue;
+    next[key] = summary.text;
+    gained = true;
+  }
+  return { state: gained ? { ...state, workSummaries: next } : state, effects: [] };
+}
+
 // ---------------------------------------------------------------------------
 // Replay-clock handlers (preflight + soft-budget + timeout-dwell)
 // ---------------------------------------------------------------------------
@@ -10945,6 +10975,8 @@ function reduceEvent(
       return handleClearJobs(state);
     case "command_descriptions":
       return handleCommandDescriptions(state, event);
+    case "work_summaries":
+      return handleWorkSummaries(state, event);
     case "bind_resume_acknowledged":
       return handleBindResumeAcknowledged(state);
     case "begin_load_previous":

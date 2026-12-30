@@ -16,6 +16,7 @@ import type { PermissionMode, ReplayWindow } from "@tugproto/inbound";
 import type { InterruptReason, TextRef } from "./types";
 import type * as Wire from "@tugproto/outbound";
 import type { BaseMotionNoticeFacts } from "@tugproto/outbound-decoders";
+import type { WorkStretch } from "../transcript-rows/work-summary";
 
 /**
  * A tugcode frame as the store hands it to the reducer, typed from its
@@ -1783,6 +1784,16 @@ export interface CommandDescriptionsEvent {
   tug_session_id?: string;
 }
 
+/**
+ * The one line a side model wrote for each named stretch of finished work: the
+ * answer to one this card asked for, or the lines a replayed line's calls end.
+ */
+export interface WorkSummariesEvent {
+  type: "work_summaries";
+  summaries: ReadonlyArray<WorkStretch & { text: string }>;
+  tug_session_id?: string;
+}
+
 /** Discriminated union of events the reducer accepts. */
 export type CodeSessionEvent =
   | SendActionEvent
@@ -1861,6 +1872,7 @@ export type CodeSessionEvent =
   | BackgroundTasksChangedEvent
   | ClearJobsActionEvent
   | CommandDescriptionsEvent
+  | WorkSummariesEvent
   | BindResumeAcknowledgedEvent
   | BeginLoadPreviousEvent
   | BeginCatchUpEvent

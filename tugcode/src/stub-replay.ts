@@ -48,6 +48,10 @@
 // carrying `afterTurn` gets no bracket at all, as when the answer is lost
 // on its way to a dormant body. Absent or true, it is answered as below.
 //
+// `keepsTranscript: true` answers a read of the whole session, as a card
+// opened again makes, from the turns finished so far. Absent or false, that
+// read is an empty bracket: a stub session keeps no JSONL.
+//
 // Schema version mismatch produces a hard error at load time. The
 // `tugcodeVersion` field is informational at this Pass 7B scope —
 // runtime version-handshake / mismatch handling is deferred to a
@@ -105,7 +109,7 @@ import type {
 } from "./types.ts";
 import { IPC_VERSION } from "./types.ts";
 import { errorFrame } from "./ipc.ts";
-import { turnAfterHeld } from "./replay.ts";
+import { buildReplayTurnTelemetry, turnAfterHeld, ZERO_TURN_COST } from "./replay.ts";
 import type { ContentBlock, ReplayAfterTurn, ReplayWindow, SessionStageSpec, UserMessage } from "@tugproto/inbound";
 import type { SessionEngine, UserMessageOutcome } from "./engine.ts";
 
@@ -182,6 +186,11 @@ export interface TugcodeTranscript {
    * when a catch-up's answer is lost. Absent or true answers it.
    */
   answersCatchUp?: boolean;
+  /**
+   * True answers a read of the session's tail — a launch, a card opened again
+   * — from the finished turns. Absent or false it reads back empty.
+   */
+  keepsTranscript?: boolean;
   turns: TugcodeTurn[];
 }
 
@@ -298,13 +307,29 @@ export function loadTranscript(path: string): TugcodeTranscript {
       `stub-replay: transcript at ${path} has answersCatchUp=${String(answers)} (must be a boolean)`,
     );
   }
+  const keeps = obj.keepsTranscript;
+  if (keeps !== undefined && typeof keeps !== "boolean") {
+    throw new Error(
+      `stub-replay: transcript at ${path} has keepsTranscript=${String(keeps)} (must be a boolean)`,
+    );
+  }
   return {
     schemaVersion: sv,
     tugcodeVersion: obj.tugcodeVersion,
     paceMs: pace,
     ...(answers !== undefined ? { answersCatchUp: answers } : {}),
+    ...(keeps !== undefined ? { keepsTranscript: keeps } : {}),
     turns,
   };
+}
+
+/**
+ * A turn's end as production replays it: with its cost, here nothing. tugcast
+ * lays the turn's recorded timing over that, and the deck refuses an end with
+ * timing and no cost, so one sent bare would leave the turn open.
+ */
+function asReplayed(end: TurnComplete): TurnComplete {
+  return { telemetry: buildReplayTurnTelemetry({ ...ZERO_TURN_COST }, null, "complete"), ...end };
 }
 
 /** A replayed opener's content and submission id, or empty content for a turn dispatched with none. */
@@ -556,25 +581,35 @@ export class StubReplayEngine implements SessionEngine {
    *
    * The bracket names the ask it answers, as production's does. A
    * transcript with `answersCatchUp: false` answers no `afterTurn` read.
+   * One with `keepsTranscript: true` answers a read of the session from its
+   * finished turns, the last of them when the read names how many, each
+   * turn's end as a replay carries it ({@link asReplayed}).
    */
   answerReplay(window?: ReplayWindow, askId?: string): void {
     if (this.transcript.answersCatchUp === false && window !== undefined && "afterTurn" in window) return;
     const named = askId === undefined ? {} : { ask_id: askId };
     this.emit({ type: "replay_started", ...named, ipc_version: IPC_VERSION } as OutboundMessage);
-    if (window === undefined || "lastTurns" in window) {
+    const total = this.turnsDone.length;
+    const whole = window === undefined || "lastTurns" in window;
+    if (whole && this.transcript.keepsTranscript !== true) {
       this.emit({ type: "replay_complete", count: 0, ...named, ipc_version: IPC_VERSION } as OutboundMessage);
       return;
     }
-    const total = this.turnsDone.length;
     const [rawFirst, rawEnd] =
-      "turnRange" in window ? window.turnRange : [this.turnAfter(window.afterTurn), total];
+      window === undefined
+        ? [0, total]
+        : "lastTurns" in window
+          ? [total - window.lastTurns, total]
+          : "turnRange" in window
+            ? window.turnRange
+            : [this.turnAfter(window.afterTurn), total];
     const first = Math.max(0, Math.min(Math.floor(rawFirst), total));
     const end = Math.max(first, Math.min(Math.floor(rawEnd), total));
     for (let i = first; i < end; i++) {
       this.emit({ type: "add_user_message", ...openerFields(this.turnsDoneOpeners[i]), ipc_version: IPC_VERSION } as unknown as OutboundMessage);
       for (const output of this.turnsDone[i]) {
         if (output.type === "assistant_text" && output.is_partial) continue;
-        this.emit(output);
+        this.emit(whole && output.type === "turn_complete" ? asReplayed(output) : output);
       }
     }
     if (!this.turnEnded && this.turnSent.length > 0) this.emitSnapshot(this.turnSent, this.turnOpener);

@@ -7,8 +7,12 @@
  * is never blank while a turn runs, and it names a call only while that call
  * is being written or is running.
  *
- * A call is named by `callWords`, the words its own row uses, so the line and
- * the row above it cannot disagree.
+ * A call is said verb first, `Reading parser.ts`, or by the words it has of
+ * its own. Its subject is `callWords`, the words its own row uses, so the line
+ * and the row above it cannot disagree. The session digest says the same calls
+ * and waits in the same words (`narrate_tool` in tugcast's
+ * `session_digest.rs`), and `__tests__/fixtures/session-present.json` holds the
+ * two together: a change of wording is an edit there first.
  *
  * Pure, and it reads no clock: it says when the state began, so its answer
  * holds still for as long as the state does.
@@ -22,18 +26,22 @@ import { phaseCanInterrupt } from "@/lib/code-session-store/lifecycle-state";
 import {
   type ActiveTurnSnapshot,
   type CodeSessionSnapshot,
+  type ControlRequestForward,
   isQuestionCall,
   questionHoldsTurn,
 } from "@/lib/code-session-store/types";
 import { COMPACTING_BEAT_TEXT } from "@/lib/compaction-progress-store";
 import { basename } from "@/lib/display-path";
 import { formatBytes } from "@/lib/transfer-rate";
-import { callWords, inputCompleteAt } from "@/lib/transcript-rows/head-text";
+import { callWords, inputCompleteAt, ownWords } from "@/lib/transcript-rows/head-text";
 
+type TurnParts = Pick<ActiveTurnSnapshot, "messages" | "inputProgress" | "inputLandedAt" | "lastHeardAt">;
+
+const NO_TURN: TurnParts = { messages: [], inputProgress: {}, inputLandedAt: {}, lastHeardAt: null };
 
 /** The session's state, as far as the line reads it. */
 export interface NowLineInput
-  extends Pick<ActiveTurnSnapshot, "messages" | "inputProgress" | "inputLandedAt" | "lastHeardAt">,
+  extends TurnParts,
     Pick<
     CodeSessionSnapshot,
     | "phase"
@@ -58,12 +66,25 @@ export interface NowLineInput
   submitAt: number | null;
 }
 
-/** The parts of the line. How long it has stood is counted from `since`. */
-export interface NowLine {
-  /** The state in words: `Writing a Bash call`. */
+/** The same, as a session store's snapshot holds it. */
+export type NowLineSnapshot = Omit<NowLineInput, keyof TurnParts | "submitAt"> &
+  Pick<CodeSessionSnapshot, "activeTurn">;
+
+/** A state in words, and what it is about. */
+interface Phrase {
+  /** The state: `Reading`, `Waiting for the model`, or a call's own words. */
   state: string;
-  /** What the state is about: a call's words, a file, a reason. */
+  /** What the state is about: a file, a command, a reason. */
   subject?: string;
+  /**
+   * How the subject follows the state: as a verb's object, or as what is
+   * waited for. Absent, it stands apart.
+   */
+  join?: "object" | "awaited";
+}
+
+/** The parts of the line. How long it has stood is counted from `since`. */
+export interface NowLine extends Phrase {
   /** How much has been written, while a call is: `2.1 kB`. */
   size?: string;
   /** The call the line names, when it names one. */
@@ -72,10 +93,25 @@ export interface NowLine {
   since: number | null;
 }
 
+/** The state and its subject as one run of text. */
+export function nowLineWords({ state, subject, join }: Phrase): string {
+  if (subject === undefined) return state;
+  return `${state}${join === "object" ? " " : join === "awaited" ? ": " : " · "}${subject}`;
+}
+
 /** What the line says, or `null` when no turn is running. */
 export function nowLine(input: NowLineInput): NowLine | null {
   if (!phaseCanInterrupt(input.phase)) return null;
   return overlay(input) ?? work(input);
+}
+
+/** What the line says of a session, from its store's snapshot. */
+export function sessionNowLine(snapshot: NowLineSnapshot): NowLine | null {
+  return nowLine({
+    ...snapshot,
+    ...(snapshot.activeTurn ?? NO_TURN),
+    submitAt: snapshot.activeTurn?.submitAt ?? null,
+  });
 }
 
 /**
@@ -96,7 +132,7 @@ function overlay(input: NowLineInput): NowLine | null {
     return { state: "Stop not answered", since: asked?.[0] ?? input.lastHeardAt };
   }
   if (input.pendingAsk !== null) {
-    return { state: "Waiting for your answer", subject: input.pendingAsk.title, since: input.pendingAskSince };
+    return { ...awaited(YOUR_ANSWER, input.pendingAsk.title), since: input.pendingAskSince };
   }
   if (input.phase === "awaiting_approval") return waitingForUser(input);
   if (input.compacting) return { state: COMPACTING_BEAT_TEXT, since: input.compactingSince };
@@ -116,17 +152,41 @@ function waitingForUser(input: NowLineInput): NowLine {
   const since = input.awaitingApprovalSegmentStartedAt;
   const approval = input.pendingApproval;
   if (approval === null) {
-    const question = questionHoldsTurn(input.pendingQuestion) ? input.pendingQuestion?.question : undefined;
-    return { state: "Waiting for your answer", subject: question, since };
+    const question = questionHoldsTurn(input.pendingQuestion) ? input.pendingQuestion : null;
+    return { ...awaited(YOUR_ANSWER, question === null ? undefined : questionWords(question)), since };
   }
-  const call = pendingCalls(input.messages).find((one) => one.toolUseId === approval.tool_use_id);
-  const tool = call?.toolName ?? approval.tool_name;
+  // A subagent's call is asked about too, and it is among the turn's messages.
+  const call = input.messages.find(
+    (one): one is ToolUseMessage => one.kind === "tool_use" && one.toolUseId === approval.tool_use_id,
+  );
+  const phrase =
+    call !== undefined
+      ? runningPhrase(call, input)
+      : approval.tool_name === undefined
+        ? undefined
+        : verbPhrase(approval.tool_name, undefined);
   return {
-    state: tool === undefined ? "Waiting for you to allow a call" : `Waiting for you to allow ${aCall(tool)}`,
-    subject: call && callWords(call, input.commandDescriptions),
-    callId: call?.toolUseId,
+    ...awaited("Waiting for permission", phrase && nowLineWords(phrase)),
+    callId: call !== undefined && isTopLevel(call) ? call.toolUseId : undefined,
     since,
   };
+}
+
+const YOUR_ANSWER = "Waiting for your answer";
+
+const awaited = (state: string, subject: string | undefined): Phrase =>
+  subject === undefined ? { state } : { state, subject, join: "awaited" };
+
+/** A question in a few words: its first one's header, else its text. */
+function questionWords(asked: ControlRequestForward): string | undefined {
+  const questions = (asked.input as { questions?: unknown } | null | undefined)?.questions;
+  const first = (Array.isArray(questions) ? questions[0] : undefined) as
+    | { header?: unknown; question?: unknown }
+    | null
+    | undefined;
+  return [first?.header, first?.question, asked.question].find(
+    (words): words is string => typeof words === "string" && words !== "",
+  );
 }
 
 /** What the turn is doing when nothing holds it. */
@@ -151,8 +211,7 @@ function work(input: NowLineInput): NowLine {
 function writing(call: ToolUseMessage, input: NowLineInput): NowLine {
   const progress = input.inputProgress[call.toolUseId];
   return {
-    state: `Writing ${aCall(call.toolName)}`,
-    subject: progress?.path === undefined ? undefined : basename(progress.path),
+    ...writingPhrase(call.toolName, progress?.path === undefined ? undefined : basename(progress.path)),
     size: progress === undefined || progress.bytes === 0 ? undefined : formatBytes(progress.bytes),
     callId: call.toolUseId,
     since: call.createdAt,
@@ -163,12 +222,15 @@ function writing(call: ToolUseMessage, input: NowLineInput): NowLine {
 function runningCalls(calls: readonly ToolUseMessage[], input: NowLineInput): NowLine {
   const startOf = (call: ToolUseMessage): number => inputCompleteAt(call, input.inputLandedAt) ?? call.createdAt;
   const longest = calls.reduce((a, b) => (startOf(b) < startOf(a) ? b : a));
-  const subject = callWords(longest, input.commandDescriptions);
-  // A command's own words say what it is; any other call needs its tool's name.
-  const alone = longest.toolName === "Bash" && subject !== undefined ? "Running" : `Running ${aCall(longest.toolName)}`;
+  const phrase: Phrase =
+    calls.length === 1
+      ? runningPhrase(longest, input)
+      : {
+          state: `Running ${calls.length} calls`,
+          subject: callWords(longest, input.commandDescriptions) ?? toolWord(longest.toolName),
+        };
   return {
-    state: calls.length === 1 ? alone : `Running ${calls.length} calls`,
-    subject: subject ?? (calls.length === 1 ? undefined : toolWord(longest.toolName)),
+    ...phrase,
     callId: longest.toolUseId,
     since: startOf(longest),
   };
@@ -206,10 +268,58 @@ function waitingSince({ messages, submitAt }: NowLineInput): number | null {
   return times.length === 0 ? null : times.reduce((a, b) => Math.max(a, b));
 }
 
-/** A tool's name as a person says it: an MCP tool's without its server. */
-const toolWord = (toolName: string): string => toolName.replace(/^mcp__.+?__(?=.)/, "");
+/** A tool's verb, and what the line says while it has no subject. */
+const VERBS: ReadonlyMap<string, { verb: string; alone: string }> = new Map(
+  Object.entries({
+    Read: { verb: "Reading", alone: "Reading" },
+    Write: { verb: "Writing", alone: "Writing" },
+    Edit: { verb: "Editing", alone: "Editing" },
+    MultiEdit: { verb: "Editing", alone: "Editing" },
+    NotebookEdit: { verb: "Editing", alone: "Editing" },
+    Grep: { verb: "Searching", alone: "Searching" },
+    Glob: { verb: "Finding", alone: "Finding files" },
+    Bash: { verb: "Running", alone: "Running a command" },
+    Skill: { verb: "Running", alone: "Running a skill" },
+    AskUserQuestion: { verb: "Asking", alone: "Asking a question" },
+  }),
+);
 
-/** `a Bash call`, `an Edit call`. */
+/** A call at work: its own words, else its tool's verb and its subject. */
+function runningPhrase(call: ToolUseMessage, input: NowLineInput): Phrase {
+  const own = ownWords(call, input.commandDescriptions);
+  if (own !== undefined) return { state: own };
+  return verbPhrase(call.toolName, skillOf(call) ?? callWords(call, input.commandDescriptions));
+}
+
+/** A tool with no verb is run, by its name. */
+function verbPhrase(toolName: string, subject: string | undefined): Phrase {
+  const known = VERBS.get(toolName);
+  if (known === undefined) return { state: `Running ${toolWord(toolName)}`, subject };
+  return subject === undefined ? { state: known.alone } : { state: known.verb, subject, join: "object" };
+}
+
+/**
+ * A call still being written, by the same verb. Nothing runs yet, so a tool
+ * that would be run is said to be written.
+ */
+function writingPhrase(toolName: string, file: string | undefined): Phrase {
+  if (toolName === "Bash") return { state: "Writing a command", subject: file };
+  if (toolName !== "Skill" && VERBS.has(toolName)) return verbPhrase(toolName, file);
+  return { state: `Writing ${aCall(toolName)}`, subject: file };
+}
+
+/** The skill a call runs, without its plugin. */
+function skillOf(call: ToolUseMessage): string | undefined {
+  if (call.toolName !== "Skill") return undefined;
+  const { command, name, skill } = (call.input ?? {}) as Record<string, unknown>;
+  const id = [command, name, skill].find((one): one is string => typeof one === "string" && one !== "");
+  return id?.slice(id.lastIndexOf(":") + 1);
+}
+
+/** A tool named as a person says it: without its server, or without its plugin. */
+const toolWord = (toolName: string): string => toolName.replace(/^(mcp__.+?__|[\w.-]+:)(?=[^:]+$)/, "");
+
+/** `a search call`, `an Odd call`. */
 function aCall(toolName: string): string {
   const word = toolWord(toolName);
   return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word} call`;

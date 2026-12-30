@@ -1182,11 +1182,23 @@ pub static AUX_AGENT_JOBS: &[JobSpec] = &[
         slow: None,
         instructions: crate::describe_commands::DESCRIBE_COMMAND_INSTRUCTIONS,
     },
+    // One line for a finished stretch of work. Sentence class for the same
+    // reason: the deck shows its own counted line until this one arrives.
+    JobSpec {
+        name: crate::work_summaries::SUMMARIZE_WORK_JOB,
+        timeout: SUMMARIZE_WORK_TIMEOUT,
+        slow: None,
+        instructions: crate::work_summaries::SUMMARIZE_WORK_INSTRUCTIONS,
+    },
 ];
 
 /// The header shows the command until the line arrives and nothing waits on
 /// it, so the ceiling only has to outlast a cold spawn and its first turn.
 const DESCRIBE_COMMAND_TIMEOUT: Duration = Duration::from_secs(6);
+
+/// Longer than a description's: the input is a whole stretch of calls, and
+/// the line stands for good once it comes.
+const SUMMARIZE_WORK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Classify's ceiling is one of **three** constants that must agree:
 /// `CLASSIFY_REQUEST_TIMEOUT_MS` in `tugdeck/src/lib/shell-classify-store.ts`
@@ -1894,25 +1906,28 @@ mod tests {
     /// writes it beside the Observer's post, and the register rules it is held
     /// to are the Observer's instructions now. Query expansion left the same
     /// way, so every turn of the Operator runs on the Overview's model. What
-    /// it has beside classify is the one line for an undescribed Bash call,
-    /// which is sentence-class and waits on nobody.
+    /// it has beside classify is the one line for an undescribed Bash call and
+    /// the one for a finished stretch of work, both sentence-class and waited
+    /// on by nobody.
     #[test]
-    fn the_aux_agent_classifies_and_describes_commands() {
+    fn the_aux_agent_classifies_and_writes_single_lines() {
         let names: Vec<&str> = AUX_AGENT_JOBS.iter().map(|job| job.name).collect();
         assert_eq!(
             names,
-            ["classify", "classify_with_grammar", "describe_command"]
+            [
+                "classify",
+                "classify_with_grammar",
+                "describe_command",
+                "summarize_work"
+            ]
         );
-        assert_eq!(JobClass::of("describe_command"), JobClass::Sentence);
-        assert!(
-            waits_for_cold(
-                AUX_AGENT_JOBS
-                    .iter()
-                    .find(|j| j.name == "describe_command")
-                    .unwrap()
-            ),
-            "nobody waits on the line, so its turn may be a worker's first",
-        );
+        for name in ["describe_command", "summarize_work"] {
+            assert_eq!(JobClass::of(name), JobClass::Sentence);
+            assert!(
+                waits_for_cold(AUX_AGENT_JOBS.iter().find(|j| j.name == name).unwrap()),
+                "nobody waits on the line, so its turn may be a worker's first",
+            );
+        }
         assert!(
             !AUX_AGENT_JOBS.iter().any(|job| job.name == "synopsis"),
             "the synopsis job is the Observer's, not this agent's",

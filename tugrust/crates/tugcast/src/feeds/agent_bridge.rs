@@ -4297,6 +4297,32 @@ async fn relay_session_io_tracked(
                                     }
                                 }
                             }
+                            // A stretch of work ends at a call of any tool,
+                            // so its line follows whichever call that was.
+                            let ids = tool_use_ids(&line_to_emit);
+                            match ledger.run(move |l| l.work_summaries_ending_at(&ids)).await {
+                                Ok(summaries) if !summaries.is_empty() => {
+                                    let restore = Frame::new(
+                                        FeedId::CODE_OUTPUT,
+                                        splice_tug_session_id(
+                                            &crate::work_summaries::work_summaries_frame(&summaries),
+                                            tug_session_id.as_str(),
+                                        ),
+                                    );
+                                    if merger_tx.send(restore).await.is_err() {
+                                        warn!(session = %tug_session_id, "merger receiver closed; ending relay");
+                                        return RelayOutcome::Cancelled;
+                                    }
+                                }
+                                Ok(_) => {}
+                                Err(e) => {
+                                    warn!(
+                                        session = %tug_session_id,
+                                        error = %e,
+                                        "work_summaries_ending_at failed; replayed rows show their counted titles"
+                                    );
+                                }
+                            }
                         }
                     }
                     Ok(None) => {
@@ -4717,6 +4743,11 @@ const TOOL_USE_MARK: &[u8] = b"\"type\":\"tool_use\"";
 /// The `tool_use_id` of every `tool_result` a line carries.
 fn tool_result_ids(line: &[u8]) -> Vec<String> {
     tool_frame_ids(line, |frame| frame["type"] == "tool_result")
+}
+
+/// The `tool_use_id` of every `tool_use` a line carries, whatever the tool.
+fn tool_use_ids(line: &[u8]) -> Vec<String> {
+    tool_frame_ids(line, |frame| frame["type"] == "tool_use")
 }
 
 /// The `tool_use_id` of every Bash `tool_use` a line carries.
@@ -9274,6 +9305,70 @@ mod tests {
         assert_eq!(restore["tug_session_id"], "tug-settled");
         assert_eq!(restore["calls"][0]["tool_use_id"], "toolu_W");
         assert_eq!(restore["calls"][0]["text"], "Run the tests");
+    }
+
+    /// The lines of finished work come back after the replayed `tool_use`
+    /// that ends each stretch, whatever the tool, and never outside the
+    /// bracket.
+    #[tokio::test]
+    async fn a_replayed_stretch_is_followed_by_its_written_line() {
+        use crate::work_summaries::{WorkKey, WorkScope, WorkSummary};
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        ledger
+            .record_work_summary(
+                "claude-1",
+                &WorkSummary {
+                    key: WorkKey {
+                        scope: WorkScope::Row,
+                        first_call: "toolu_1".to_owned(),
+                        last_call: "toolu_2".to_owned(),
+                    },
+                    text: "Traced the inset".to_owned(),
+                },
+                1,
+            )
+            .expect("record");
+        let call = |id: &str| {
+            format!(
+                r#"{{"type":"tool_use","msg_id":"m","seq":1,"tool_name":"Read","tool_use_id":"{id}","input":{{"file_path":"a.ts"}},"ipc_version":2}}"#
+            )
+        };
+        let (first, last) = (call("toolu_1"), call("toolu_2"));
+        let forwarded = relayed(
+            ledger,
+            &[
+                r#"{"type":"protocol_ack"}"#,
+                r#"{"type":"replay_started"}"#,
+                &first,
+                &last,
+                r#"{"type":"replay_complete","count":0,"firstLoadedTurnIndex":0,"totalTurns":0,"hasOlder":false,"ipc_version":2}"#,
+                &last,
+            ],
+        )
+        .await;
+        let kinds: Vec<&str> = forwarded
+            .iter()
+            .filter_map(|frame| frame["type"].as_str())
+            .filter(|kind| matches!(*kind, "tool_use" | "work_summaries" | "replay_complete"))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "tool_use",
+                "tool_use",
+                "work_summaries",
+                "replay_complete",
+                "tool_use"
+            ]
+        );
+        let restore = forwarded
+            .iter()
+            .find(|frame| frame["type"] == "work_summaries")
+            .unwrap();
+        assert_eq!(restore["tug_session_id"], "tug-settled");
+        assert_eq!(restore["summaries"][0]["first_call"], "toolu_1");
+        assert_eq!(restore["summaries"][0]["text"], "Traced the inset");
     }
 
     // ---- parse_session_title ------------------------------------------

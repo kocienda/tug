@@ -24,7 +24,7 @@ describe("table", () => {
   test("every key is a tugcode wire tag, or one of tugcast's own frames", () => {
     const tags = new Set<string>(OUTBOUND_TAGS);
     const foreign = Object.keys(OUTBOUND_DECODERS).filter((key) => !tags.has(key));
-    expect(foreign.sort()).toEqual(["command_descriptions", "job_progress", "report", "settled_runs", "tug_notice"]);
+    expect(foreign.sort()).toEqual(["command_descriptions", "job_progress", "report", "settled_runs", "tug_notice", "work_summaries"]);
   });
 
   test("hasDecoder reads own keys only", () => {
@@ -544,6 +544,16 @@ describe("unwrapped before admission", () => {
     expect(decodeOutbound("command_descriptions", frame)).toEqual(frame);
     expect(failPath("command_descriptions", { ...frame, calls: [{ text: "x" }] })).toBe("$.calls[0].tool_use_id");
     expect(failPath("command_descriptions", { ...frame, calls: [{ tool_use_id: "tu", text: 1 }] })).toBe("$.calls[0].text");
+  });
+
+  test("work_summaries: each stretch's written line", () => {
+    const summary = { scope: "row", first_call: "a", last_call: "b", text: "Traced the inset" };
+    const frame = { type: "work_summaries", summaries: [summary], tug_session_id: "s" };
+    expect(decodeOutbound("work_summaries", frame)).toEqual(frame);
+    expect(failPath("work_summaries", { ...frame, summaries: [{ ...summary, scope: "day" }] })).toBe("$.summaries[0].scope");
+    expect(failPath("work_summaries", { ...frame, summaries: [{ ...summary, last_call: 1 }] })).toBe(
+      "$.summaries[0].last_call",
+    );
   });
 
   test("job_progress: a background job's parsed progress line", () => {

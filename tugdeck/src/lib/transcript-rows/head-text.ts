@@ -19,13 +19,14 @@ import {
 } from "@/lib/diff/edit-diff";
 import { stripAnsi } from "@/lib/ansi/strip-ansi";
 import { receiptPaths } from "@/lib/annotator/written-paths";
-import { stripCallIdPrefix } from "@/lib/call-id-prefix";
+import type { JobItem } from "@/lib/code-session-store/select-jobs";
 import type { ToolUseMessage } from "@/lib/code-session-store";
 import { hookRefusalReason, type ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { basename } from "@/lib/display-path";
 
 import { callKind } from "./call-kind";
-import type { CheckOutcome } from "./checks";
+import type { CheckHistory, CheckOutcome, CheckState } from "./checks";
+import { commandLine, type Lookup, lookupsOf } from "./lookups";
 import type { GroupKind } from "./rows";
 
 /** The name each kind of row wears. */
@@ -64,38 +65,165 @@ function firstText(input: Readonly<Record<string, unknown>>, fields: readonly st
   return undefined;
 }
 
+/** The words a call has of its own: its description, else the line written for it. */
+export function ownWords(call: ToolUseMessage, written: WrittenDescriptions): string | undefined {
+  return textOf(inputOf(call).description) ?? textOf(written[call.toolUseId]);
+}
+
 /**
- * One call in a few words: its own description, else the line written for it,
- * else what it is about, else the first line of its command. `undefined` while
- * nothing of its input has arrived.
+ * One call in a few words: its own, else what it is about, else the first line
+ * of its command. `undefined` while nothing of its input has arrived.
  */
 export function callWords(call: ToolUseMessage, written: WrittenDescriptions): string | undefined {
   const input = inputOf(call);
-  const described = textOf(input.description) ?? textOf(written[call.toolUseId]);
-  if (described !== undefined) return described;
+  const own = ownWords(call, written);
+  if (own !== undefined) return own;
   const subject = firstText(input, SUBJECT_FIELDS);
   if (subject !== undefined) return subject;
   const path = firstText(input, PATH_FIELDS);
-  if (path !== undefined) return basename(path);
-  if (typeof input.command !== "string") return undefined;
-  return textOf(textOf(stripCallIdPrefix(input.command, call.toolUseId))?.split("\n")[0]);
+  return path !== undefined ? basename(path) : commandLine(call);
+}
+
+/** Whether a call is at work still, did what it set out to, or ended without. */
+export type CallStanding = "working" | "done" | "undone";
+
+/** Where a call stands, one that became a background job by its job. */
+export function callStanding(phase: ToolCallPhase, job?: Pick<JobItem, "status">): CallStanding {
+  if (phase === "in_flight" || phase === "awaiting" || job?.status === "running") return "working";
+  return phase === "error" || phase === "interrupted" || phase === "steered" ? "undone" : "done";
+}
+
+/** What a grouped row's line is made from. */
+export interface RowCalls {
+  kind: GroupKind;
+  calls: readonly ToolUseMessage[];
+  /** Where each call stands, parallel to `calls`. */
+  standings: readonly CallStanding[];
+  /** How the row's checks went; none for a row of another kind. */
+  checks: readonly CheckHistory[];
 }
 
 /**
- * The call the row's line names: the latest that has words. A call can join
- * its row before its input has come, and leaves the line as it was until then.
+ * Where in the row the call its line names is, or -1 for a row at rest, whose
+ * line speaks for every call. It is the latest call at work that has words: one
+ * whose input is still to come leaves the line as it was.
  */
-export function lineCall(calls: readonly ToolUseMessage[], written: WrittenDescriptions): ToolUseMessage | undefined {
+export function namedCall({ calls, standings }: RowCalls, written: WrittenDescriptions): number {
   for (let i = calls.length - 1; i >= 0; i--) {
-    if (callWords(calls[i], written) !== undefined) return calls[i];
+    if (standings[i] === "working" && callWords(calls[i], written) !== undefined) return i;
   }
-  return undefined;
+  return -1;
 }
 
-/** The row's line: the words of the call it names. */
-export function rowLine(calls: readonly ToolUseMessage[], written: WrittenDescriptions): string | undefined {
-  const call = lineCall(calls, written);
-  return call && callWords(call, written);
+/**
+ * The row's line. At work it is the words of the call it names, in the
+ * present. At rest it is what all its calls came to, in the past, so one
+ * call's words never stand for the rest.
+ */
+export function rowLine(row: RowCalls, written: WrittenDescriptions): string | undefined {
+  const named = namedCall(row, written);
+  if (named >= 0) return callWords(row.calls[named], written);
+  const ended = row.calls.filter((_, at) => row.standings[at] !== "working");
+  const done = row.calls.filter((_, at) => row.standings[at] === "done");
+  return cameTo(row, ended, done) ?? ended.map((call) => callWords(call, written)).filter((words) => words !== undefined).pop();
+}
+
+/** What a row's `ended` calls came to, by those of them that were `done`, or what they tried when none was. */
+function cameTo(
+  { kind, checks }: RowCalls,
+  ended: readonly ToolUseMessage[],
+  done: readonly ToolUseMessage[],
+): string | undefined {
+  switch (kind) {
+    case "read":
+      return lookedLine(done, LOOKED) ?? tried(lookedLine(ended, LOOK));
+    case "edit":
+      return changedLine(done) ?? tried(triedChange(ended));
+    case "check":
+      return checks.length === 0 ? undefined : capitalized(checks.map(checkWords).join(", "));
+  }
+}
+
+const capitalized = (line: string): string => line[0].toUpperCase() + line.slice(1);
+
+const tried = (line: string | undefined): string | undefined =>
+  line === undefined ? undefined : `Tried to ${line[0].toLowerCase()}${line.slice(1)}`;
+
+/** How many files a line names before it counts the rest. */
+const NAMED_FILES = 3;
+
+/** Files by name, in order, and the count of those there is no room for. */
+function namedFiles(paths: readonly string[]): string {
+  const bases = paths.map(basename);
+  // Two files of one name are told apart by the directory each is in.
+  const names = paths.map((path, at) =>
+    bases.indexOf(bases[at]) === bases.lastIndexOf(bases[at]) ? bases[at] : path.split("/").slice(-2).join("/"),
+  );
+  const parts =
+    names.length <= NAMED_FILES ? names : [...names.slice(0, NAMED_FILES - 1), `${names.length - NAMED_FILES + 1} more`];
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+type LookVerbs = Readonly<Record<Lookup["act"], string>>;
+const LOOKED: LookVerbs = { read: "read", search: "searched", list: "listed", fetch: "fetched", run: "ran" };
+const LOOK: LookVerbs = { read: "read", search: "search", list: "list", fetch: "fetch", run: "run" };
+
+/** What `calls` looked at, by kind, and then the files by name when there are several. */
+function lookedLine(calls: readonly ToolUseMessage[], verbs: LookVerbs): string | undefined {
+  const lookups = calls.flatMap(lookupsOf);
+  const paths = lookups.flatMap(({ act, of }) => (act === "read" && of !== undefined ? [of] : []));
+  const files = paths.filter((path, at) => paths.findIndex((other) => sameFile(other, path)) === at);
+  const parts: string[] = [];
+  const say = (act: Lookup["act"], one: (of: string) => string, many: (count: number) => string): void => {
+    const found = lookups.filter((lookup) => lookup.act === act);
+    if (found.length === 0) return;
+    const of = found.length === 1 ? found[0].of?.replace(/\s+/g, " ") : undefined;
+    parts.push(`${verbs[act]} ${of === undefined ? many(found.length) : one(of)}`);
+  };
+  /** After a part that says "times", the next one's number is enough. */
+  const times = (count: number): string =>
+    count === 1 ? "once" : parts[parts.length - 1]?.endsWith("times") === true ? String(count) : `${count} times`;
+  if (files.length > 0) parts.push(`${verbs.read} ${files.length === 1 ? basename(files[0]) : `${files.length} files`}`);
+  say("search", (of) => `for ${of}`, times);
+  say("list", basename, times);
+  say("fetch", (of) => of, (count) => (count === 1 ? "a page" : `${count} pages`));
+  say("run", (of) => of, (count) => (count === 1 ? "a command" : `${count} commands`));
+  if (parts.length === 0) return undefined;
+  const line = capitalized(parts.join(", "));
+  return files.length > 1 ? `${line} · ${namedFiles(files)}` : line;
+}
+
+/** The files `calls` changed, by name, and the commands that did not say what they changed. */
+function changedLine(calls: readonly ToolUseMessage[]): string | undefined {
+  const files = rowFiles(calls).map(({ path }) => path);
+  const silent = calls.filter((call) => changesOf(call).length === 0);
+  const command = silent.length === 1 ? commandLine(silent[0]) : undefined;
+  const parts = files.length > 0 ? [namedFiles(files)] : [];
+  if (silent.length > 0) parts.push(`${files.length > 0 ? "ran" : "Ran"} ${command ?? `${silent.length} commands`}`);
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+/** What a row whose every change failed set out to do. */
+function triedChange(calls: readonly ToolUseMessage[]): string | undefined {
+  const paths = calls.map((call) => firstText(inputOf(call), PATH_FIELDS)).filter((path) => path !== undefined);
+  if (paths.length > 0) return `change ${namedFiles([...new Set(paths)])}`;
+  const command = calls.length === 1 ? commandLine(calls[0]) : undefined;
+  return calls.length === 0 ? undefined : `run ${command ?? `${calls.length} commands`}`;
+}
+
+const CHECK_STATES: Readonly<Record<CheckState, string>> = {
+  green: "green",
+  red: "red",
+  stopped: "stopped",
+  refused: "not run",
+  unknown: "run",
+};
+
+/** One check and how it went, each change of its state in turn. */
+function checkWords({ name, states }: CheckHistory): string {
+  const turns = states.filter((state, at) => state !== states[at - 1]);
+  const said = turns.map((state, at) => (state === "unknown" && at > 0 ? "run again" : CHECK_STATES[state]));
+  return `${name} ${said.join(" then ")}`;
 }
 
 /** How long a row's current call runs before the head times it: a shorter one ends before its time says anything. */
@@ -293,7 +421,7 @@ export function workedLine(calls: readonly ToolUseMessage[], checks: CheckOutcom
   if (files > 0) parts.push(`changed ${files} ${files === 1 ? "file" : "files"}`);
   if (checks !== null) parts.push(`left the checks ${checks}`);
   const line = listed(parts);
-  return line === "" ? undefined : line[0].toUpperCase() + line.slice(1);
+  return line === "" ? undefined : capitalized(line);
 }
 
 /** One call as its row's dot sees it. */

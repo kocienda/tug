@@ -127,8 +127,9 @@
  * a tool call, "Editing foo.ts, 37 lines", broadcast about once a second —
  * too low-level to tell one session from another and too fast to say whether
  * a session is on track — so the masthead stopped reading it. It keeps its
- * other readers: the beat-history popover this line opens, the copy menu's
- * newest-beat item, the Activity card, and the `DIGEST` feed itself.
+ * other readers: the beat-history popover this line opens, the Activity card,
+ * the `DIGEST` feed itself, and the copy menu's activity item, where the page
+ * does not hold the session's own store.
  *
  * The feed is still read, for the turn-in-flight test and the menu, and only
  * when {@link SessionIdentityRowProps.beats} says this row is live. That gate
@@ -1182,7 +1183,7 @@ export function SessionIdentityRow({
   // narrates, with a tool's result and a finished wait walked past
   // ({@link latestBeatForScope}). It is NOT a rung of the ladder — the
   // account run does not read the beat ([B04]) — but the copy menu below
-  // still offers it, and the newest one is the honest thing to hand a paste.
+  // still offers it for a session whose store this page does not hold.
   // The turn-in-flight test cannot be read off it either, because the newest
   // line is often a shell command or a background job's notice, neither of
   // which is part of a turn. {@link turnInFlightForScope} walks past those;
@@ -1272,9 +1273,9 @@ export function SessionIdentityRow({
   const entry = useDwellDisplay(target, pace);
 
   // ── The row's own menu ────────────────────────────────────────────────
-  // Fed the NEWEST beat, which no line on the row shows any more: the beat
-  // keeps this reader and the history popover, and the newest is the honest
-  // thing to hand a paste. The description item is offered for a written
+  // Fed the NEWEST beat, which no line on the row shows any more. The menu
+  // copies it only where this page does not hold the session's store; where it
+  // does, the now line says it. The description item is offered for a written
   // synopsis and for a prompt standing in for one, but not for the created-on
   // stamp, which is a fact the row composed rather than anything the session
   // said.

@@ -446,6 +446,9 @@ pub struct LedgerEntry {
     /// emptied when it passes [`super::OPEN_RUNS_CAP`] entries: a call that
     /// old has had every frame it will have.
     pub described_calls: std::collections::HashSet<String>,
+    /// The stretches of finished work a line has been asked for, held for the
+    /// same reason and emptied at the same size.
+    pub summarized_work: std::collections::HashSet<crate::work_summaries::WorkKey>,
     /// The last state each progress report label showed — its `done` count
     /// and its unit rows — kept on the session rather than on a run, because
     /// a card-level report with no call attached is still the session's
@@ -649,6 +652,7 @@ impl LedgerEntry {
             ended_launches: std::collections::BTreeSet::new(),
             open_runs: std::collections::BTreeMap::new(),
             described_calls: std::collections::HashSet::new(),
+            summarized_work: std::collections::HashSet::new(),
             report_marks: std::collections::HashMap::new(),
             quiesced: Arc::new(tokio::sync::Notify::new()),
             input_tx: None,

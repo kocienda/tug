@@ -140,6 +140,9 @@ export const CONTROL_ACTIONS = [
   "list_shell_exchanges",
   "list_refs",
 
+  // Supervisor: one written line for a finished stretch of work.
+  "write_work_summary",
+
   // Supervisor: sharing turns.
   "scrub_share_text",
 

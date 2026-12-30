@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { Report, Run } from "@/lib/report-store";
 
-import { type CheckEnd, checkOutcome, checksLeft, madeGood, turnChecks } from "../checks";
+import { type CheckEnd, checkHistories, checkOutcome, checksLeft, madeGood, turnChecks } from "../checks";
 
 const bash = (id: string, command: string, more: Partial<ToolUseMessage> = {}): ToolUseMessage => ({
   kind: "tool_use",
@@ -86,6 +86,53 @@ describe("a check's earlier runs", () => {
     ]);
     expect([...checks.keys()]).toEqual(["c", "d"]);
     expect(checks.get("d")?.earlierRuns.map((call) => call.toolUseId)).toEqual(["c"]);
+  });
+});
+
+describe("how a row's checks went", () => {
+  type Ran = [command: string, end: CheckEnd["phase"] | CheckEnd];
+  /** `name: states` for the calls from `from` on, which are a turn's last row. */
+  const went = (ran: Ran[], from = 0): string[] => {
+    const calls = ran.map(([command], at) => bash(String(at), command));
+    const histories = checkHistories(calls.slice(from), checksOf(calls), ({ toolUseId }) => {
+      const end = ran[Number(toolUseId)][1];
+      return { end: typeof end === "string" ? { phase: end } : end, report: null };
+    });
+    return histories.map(({ name, states }) => `${name}: ${states.join(" ")}`);
+  };
+
+  test("each by name, in the order they first ran", () => {
+    expect(went([["bunx tsc", "error"], ["bun test", "success"], ["bunx tsc", "success"]])).toEqual([
+      "type check: red green",
+      "tests: green",
+    ]);
+  });
+
+  test("a green selection does not make another selection's red good", () => {
+    expect(went([["bun test a", "error"], ["bun test b", "success"]])).toEqual(["tests: red red"]);
+    expect(went([["bun test a", "error"], ["bun test b", "success"], ["bun test a", "success"]])).toEqual([
+      "tests: red red green",
+    ]);
+  });
+
+  test("a call that ended with nothing known of it says how it ended", () => {
+    expect(went([["bun test", "interrupted"], ["bun test", "steered"], ["bun test | tail -3", "success"]])).toEqual([
+      "tests: stopped refused unknown",
+    ]);
+  });
+
+  test("a call still running is left out, its background job's run included", () => {
+    expect(went([["bun test", "in_flight"]])).toEqual([]);
+    expect(went([["bun test", { phase: "success", job: { status: "running" } }]])).toEqual([]);
+    expect(went([["bun test", { phase: "success", job: { status: "failed" } }]])).toEqual(["tests: red"]);
+  });
+
+  test("one call's several checks went one way together", () => {
+    expect(went([["bunx tsc && bun test", "error"]])).toEqual(["type check and tests: red"]);
+  });
+
+  test("an earlier row's red is no part of this one", () => {
+    expect(went([["bun test", "error"], ["bun test", "success"]], 1)).toEqual(["tests: green"]);
   });
 });
 

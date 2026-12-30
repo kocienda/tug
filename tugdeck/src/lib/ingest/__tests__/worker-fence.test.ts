@@ -84,6 +84,7 @@ const ALLOW: readonly string[] = [
   "@/lib/sketch-ref-block",
   "@/lib/subscribable",
   "@/lib/synthesize-user-message",
+  "@/lib/transcript-rows/work-summary",
   "@/lib/tug-atom-char",
   "@/protocol",
   "@tugproto/",

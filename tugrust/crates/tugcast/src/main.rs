@@ -76,6 +76,7 @@ mod tool_use;
 mod turn_engine;
 mod wheel;
 mod work_conversation;
+mod work_summaries;
 mod worker_gauge;
 mod workspace_api;
 

@@ -9,9 +9,13 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { NowLineSnapshot } from "@/lib/now-line";
+import { bash } from "@/lib/transcript-rows/__tests__/recorded-turns";
+
 import {
   formatRestingStamp,
   sessionActivityBeat,
+  sessionActivityCopy,
   sessionActivityFactsLine,
   sessionActivityRestCloser,
   sessionActivityRestLine,
@@ -24,6 +28,55 @@ const STAMP = "Aug 9, 9:41 AM";
 function line(over: Parameters<typeof sessionActivityRestLine>[0]) {
   return sessionActivityRestLine(over);
 }
+
+describe("what Copy Activity Line copies", () => {
+  const BEAT = "Editing foo.ts, 37 lines";
+  const session = (more: Partial<NowLineSnapshot> = {}): NowLineSnapshot => ({
+    phase: "tool_work",
+    transportState: "online",
+    transportDowntimeSegmentStartedAt: null,
+    interruptInFlight: false,
+    interruptInFlightSegmentStartedAt: null,
+    interruptInFlightIntervals: [],
+    stopStalled: false,
+    streamStalled: false,
+    apiRetry: null,
+    compacting: false,
+    compactingSince: null,
+    pendingApproval: null,
+    pendingQuestion: null,
+    pendingAsk: null,
+    pendingAskSince: null,
+    awaitingApprovalSegmentStartedAt: null,
+    commandDescriptions: {},
+    activeTurn: {
+      turnKey: "t",
+      submitAt: 1_000,
+      origin: "user",
+      suppressed: false,
+      messages: [bash("a", "bun test")],
+      inputProgress: {},
+      inputLandedAt: { a: 7_000 },
+      lastHeardAt: null,
+    },
+    ...more,
+  });
+
+  test("with the card open, the now line's words, whatever the digest last said", () => {
+    expect(sessionActivityCopy(session(), BEAT)).toBe("Running bun test");
+    expect(sessionActivityCopy(session(), null)).toBe("Running bun test");
+    expect(sessionActivityCopy(session({ phase: "submitting", activeTurn: null }), BEAT)).toBe("Waiting for the model");
+  });
+
+  test("with the card open and no turn running, nothing", () => {
+    expect(sessionActivityCopy(session({ phase: "idle", activeTurn: null }), BEAT)).toBeNull();
+  });
+
+  test("with no card open here, the digest's newest beat", () => {
+    expect(sessionActivityCopy(null, BEAT)).toBe(BEAT);
+    expect(sessionActivityCopy(null, null)).toBeNull();
+  });
+});
 
 describe("sessionActivityRestLine", () => {
   test("everything known — the full sentence", () => {

@@ -38,6 +38,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde_json::Value;
+use tugcore::call_id::past_call_mark;
 
 use super::observer_wake::ELISION_MARKER;
 use super::overview_agent::{BUFFER_MAX_BYTES, DEFAULT_BUFFER_MAX_FRAMES};
@@ -911,12 +912,61 @@ fn rfind_double_dollar(c: &[char]) -> Option<usize> {
 
 // ─────────────────────── voice.ts: the tool narration ────────────────────────
 
-/// Present-progressive verb for a tool, else the tool name itself.
-fn tool_verb(tool_name: &str) -> &str {
-    match tool_name {
-        "Write" => "Writing",
-        "Edit" | "NotebookEdit" => "Editing",
-        other => other,
+// The words here are the now line's (`tugdeck/src/lib/now-line.ts`), which says
+// the same calls and waits on an open card. One table of cases holds the two
+// together (`tugdeck/src/lib/__tests__/fixtures/session-present.json`), so a
+// change of wording is an edit there first. How a path is spelled is each
+// side's own: whole here, where a reader may follow it, and a file's name there.
+
+/// A tool's verb, and what is said while it has no subject.
+fn tool_verb(tool_name: &str) -> Option<(&'static str, &'static str)> {
+    Some(match tool_name {
+        "Read" => ("Reading", "Reading"),
+        "Write" => ("Writing", "Writing"),
+        "Edit" | "MultiEdit" | "NotebookEdit" => ("Editing", "Editing"),
+        "Grep" => ("Searching", "Searching"),
+        "Glob" => ("Finding", "Finding files"),
+        "Bash" => ("Running", "Running a command"),
+        "AskUserQuestion" => ("Asking", "Asking a question"),
+        _ => return None,
+    })
+}
+
+/// A tool's name as a person says it: an MCP tool's without its server.
+fn tool_word(tool_name: &str) -> &str {
+    tool_name
+        .strip_prefix("mcp__")
+        .and_then(|rest| rest.split_once("__"))
+        .filter(|(server, tool)| !server.is_empty() && !tool.is_empty())
+        .map_or(tool_name, |(_, tool)| tool)
+}
+
+/// A call by its tool's verb and its subject. A tool with no verb is run, by
+/// its name.
+fn verb_phrase(tool_name: &str, subject: Option<&str>) -> String {
+    match (tool_verb(tool_name), subject) {
+        (Some((verb, _)), Some(subject)) => format!("{verb} {subject}"),
+        (Some((_, alone)), None) => alone.to_string(),
+        (None, Some(subject)) => format!("Running {} · {subject}", tool_word(tool_name)),
+        (None, None) => format!("Running {}", tool_word(tool_name)),
+    }
+}
+
+/// A call still being written, by the same verb. Nothing runs yet, so a tool
+/// that would be run is said to be written.
+fn writing_phrase(tool_name: &str, file: Option<&str>) -> String {
+    let state = match tool_name {
+        "Bash" => "Writing a command".to_string(),
+        _ if tool_verb(tool_name).is_some() => return verb_phrase(tool_name, file),
+        _ => {
+            let word = tool_word(tool_name);
+            let vowel = word.starts_with(|c: char| "aeiou".contains(c.to_ascii_lowercase()));
+            format!("Writing {} {word} call", if vowel { "an" } else { "a" })
+        }
+    };
+    match file {
+        Some(file) => format!("{state} · {file}"),
+        None => state,
     }
 }
 
@@ -991,24 +1041,27 @@ pub fn agent_display_label(slug: &str) -> String {
     }
 }
 
-/// `<verb>: <first question's header>`, or `<verb> a question` when the call
-/// carries none.
+/// `<said>: <first question's header>`, its text when it has no header, or
+/// `alone` when the call carries neither.
 ///
 /// Shared by the `AskUserQuestion` tool beat and the permission wait's own
 /// question branch: a question forwarded for an answer and a question
 /// announced as a tool call are the same call read at two moments, so they read
 /// the header the same way rather than each parsing the input for itself.
-fn question_beat(input: Option<&Value>, verb: &str) -> String {
-    let header = input
+fn question_beat(input: Option<&Value>, said: &str, alone: &str) -> String {
+    let first = input
         .and_then(|input| input.get("questions"))
         .and_then(|q| q.as_array())
-        .and_then(|q| q.first())
-        .and_then(|first| first.get("header"))
-        .and_then(|h| h.as_str())
-        .filter(|h| !h.is_empty());
-    match header {
-        Some(header) => format!("{verb}: {}", narrated_phrase(header)),
-        None => format!("{verb} a question"),
+        .and_then(|q| q.first());
+    let words = ["header", "question"].iter().find_map(|key| {
+        first
+            .and_then(|first| first.get(*key))
+            .and_then(|h| h.as_str())
+            .filter(|h| !h.is_empty())
+    });
+    match words {
+        Some(words) => format!("{said}: {}", narrated_phrase(words)),
+        None => alone.to_string(),
     }
 }
 
@@ -1017,7 +1070,7 @@ fn question_beat(input: Option<&Value>, verb: &str) -> String {
 /// Auth method"), else a bare "Asking a question". Without this the strip would
 /// freeze on the assistant's last pre-question thought.
 fn ask_question_beat(input: Option<&Value>) -> String {
-    question_beat(input, "Asking")
+    question_beat(input, "Asking", "Asking a question")
 }
 
 /// The skill name for a skill invocation, or `None` when the call is not a
@@ -1073,39 +1126,42 @@ fn is_generic_non_file_tool(input: Option<&Value>) -> bool {
         .is_some_and(|v| v.is_string())
 }
 
-/// Narrate a generic tool call ("Reading foo.ts", "Running make test") for the
-/// beat — also used for SUBAGENT tool calls, which are the only activity a
-/// subagent streams to the parent (no text/thinking deltas cross over).
+/// A call in words, for the beat: its own description when it carries one, else
+/// its tool's verb and its subject ("Reading foo.ts", "Running make test").
+/// Also used for SUBAGENT tool calls, which are the only activity a subagent
+/// streams to the parent (no text/thinking deltas cross over).
 pub fn narrate_tool(tool_name: &str, input: Option<&Value>, root: Option<&str>) -> String {
     let field = |key: &str| {
         input
             .and_then(|i| i.get(key))
             .and_then(|v| v.as_str())
-            .filter(|v| !v.is_empty())
             .map(visible_text)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
     };
-    let path =
-        field("file_path").map(|p| clip_path_left(&display_path(&p, root), MAX_TARGET_CHARS));
-    match tool_name {
-        "Read" => path.map_or_else(|| "Reading".to_string(), |p| format!("Reading {p}")),
-        "Write" => path.map_or_else(|| "Writing".to_string(), |p| format!("Writing {p}")),
-        "Edit" | "NotebookEdit" => {
-            path.map_or_else(|| "Editing".to_string(), |p| format!("Editing {p}"))
-        }
-        "Bash" => field("command").map_or_else(
-            || "Running a command".to_string(),
-            |c| format!("Running {}", narrated_phrase(&c)),
-        ),
-        "Grep" => field("pattern").map_or_else(
-            || "Searching".to_string(),
-            |p| format!("Searching {}", narrated_phrase(&p)),
-        ),
-        "Glob" => field("pattern").map_or_else(
-            || "Finding files".to_string(),
-            |p| format!("Finding {}", narrated_phrase(&p)),
-        ),
-        other => other.to_string(),
+    if let Some(own) = field("description") {
+        return narrated_phrase(&own);
     }
+    if let Some(skill) = skill_label(tool_name, input) {
+        return format!("Running {skill}");
+    }
+    // The order `callWords` reads them in, so both name the same subject.
+    let subject = ["pattern", "query", "url"]
+        .iter()
+        .find_map(|key| field(key))
+        .map(|words| narrated_phrase(&words))
+        .or_else(|| {
+            ["file_path", "notebook_path", "path"]
+                .iter()
+                .find_map(|key| field(key))
+                .map(|path| clip_path_left(&display_path(&path, root), MAX_TARGET_CHARS))
+        })
+        .or_else(|| {
+            let command = field("command")?;
+            let line = past_call_mark(&command).trim().lines().next()?;
+            Some(narrated_phrase(line))
+        });
+    verb_phrase(tool_name, subject.as_deref())
 }
 
 /// Whether a `tool_input_progress` frame names a file or counts lines.
@@ -1119,14 +1175,12 @@ fn says_what_is_written(payload: &Value) -> bool {
 }
 
 /// Render a `tool_input_progress` frame into a one-line beat, e.g. "Writing
-/// voice.ts — 37 lines". Falls back to the bare file name (or verb) before any
-/// content has streamed.
+/// voice.ts — 37 lines", with no count before any content has streamed.
 fn synthesize_tool_line(payload: &Value, root: Option<&str>) -> String {
     let tool_name = payload
         .get("tool_name")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let verb = tool_verb(tool_name);
     let target = payload
         .get("file_path")
         .and_then(|v| v.as_str())
@@ -1136,13 +1190,11 @@ fn synthesize_tool_line(payload: &Value, root: Option<&str>) -> String {
         .get("content_lines")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    match target {
-        Some(target) if lines > 0 => {
-            let noun = if lines == 1 { "line" } else { "lines" };
-            format!("{verb} {target} — {lines} {noun}")
-        }
-        Some(target) => format!("{verb} {target}…"),
-        None => format!("{verb}…"),
+    let said = writing_phrase(tool_name, target.as_deref());
+    match lines {
+        0 => said,
+        1 => format!("{said} — 1 line"),
+        _ => format!("{said} — {lines} lines"),
     }
 }
 
@@ -1718,7 +1770,7 @@ pub fn digest_line_for_code_frame(
             state.wait_in_flight = true;
             state.waiting_tool_use_id = tool_use_id.map(str::to_string);
             let text = if is_question {
-                question_beat(input, "Waiting on")
+                question_beat(input, "Waiting for your answer", "Waiting for your answer")
             } else {
                 format!(
                     "Waiting for permission: {}",
@@ -1843,7 +1895,12 @@ pub fn digest_line_for_code_frame(
                 if let Some(id) = tool_use_id {
                     state.agent_labels.insert(id.to_string(), label.clone());
                 }
-                return tool(format!("Launching {label}…"), tool_use_id);
+                // Said by its own words, as any call that has them is.
+                let text = match field("description") {
+                    Some(_) => narrate_tool(tool_name, input, None),
+                    None => format!("Launching {label}…"),
+                };
+                return tool(text, tool_use_id);
             }
             // Task-list lifecycle is a materially interesting beat the prose
             // monologue glosses over. `task_beat` owns these tools; an
@@ -1959,7 +2016,7 @@ pub fn digest_line_for_code_frame(
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.is_empty())
             {
-                Some(last) => format!("{label} · {last}"),
+                Some(last) => format!("{label} · {}", narrate_tool(last, None, None)),
                 None => format!("{label} working…"),
             };
             tool(text, tool_use_id)
@@ -2224,8 +2281,43 @@ mod tests {
             narrate_tool("Bash", Some(&json!({})), None),
             "Running a command"
         );
-        // An unknown tool is its own name.
-        assert_eq!(narrate_tool("WebFetch", Some(&json!({})), None), "WebFetch");
+        // A tool with no verb is run, by its name.
+        assert_eq!(
+            narrate_tool("WebFetch", Some(&json!({})), None),
+            "Running WebFetch"
+        );
+    }
+
+    /// The cases the now line's own suite reads too
+    /// (`tugdeck/src/lib/__tests__/now-line.test.ts`), so neither side's words
+    /// can move without the other's.
+    #[test]
+    fn the_present_is_said_in_the_now_lines_words() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tugdeck/src/lib/__tests__/fixtures/session-present.json");
+        let table = std::fs::read_to_string(path).expect("the shared cases");
+        let cases: Vec<Value> = serde_json::from_str(&table).expect("the cases parse");
+        assert!(!cases.is_empty());
+        for case in &cases {
+            let tool = case["tool"].as_str().expect("a tool");
+            let input = case.get("input");
+            let waits = |is_question| {
+                let asked = forward(tool, input.cloned().unwrap_or_default(), None, is_question);
+                let wait = SessionDigester::new().on_code_frame("s1", &asked, 0);
+                wait.expect("a wait line").line.text
+            };
+            let said = match case["stage"].as_str() {
+                Some("running") => narrate_tool(tool, input, None),
+                Some("writing") => synthesize_tool_line(
+                    &json!({"tool_name": tool, "file_path": case.get("path")}),
+                    None,
+                ),
+                Some("permission") => waits(false),
+                Some("question") => waits(true),
+                other => panic!("no such stage: {other:?}"),
+            };
+            assert_eq!(said, case["line"].as_str().unwrap(), "{}", case["name"]);
+        }
     }
 
     #[test]
@@ -2986,7 +3078,7 @@ mod tests {
                 0,
             )
             .expect("a wait line");
-        assert_eq!(digested.line.text, "Waiting on: Auth method");
+        assert_eq!(digested.line.text, "Waiting for your answer: Auth method");
         // A question announced as a tool call reads its header the same way.
         let announced = digester
             .on_code_frame(
@@ -3002,8 +3094,10 @@ mod tests {
             .expect("an ask beat");
         assert_eq!(announced.line.text, "Asking: Auth method");
         // A call carrying no header.
-        let bare = question_beat(Some(&json!({"questions": []})), "Waiting on");
-        assert_eq!(bare, "Waiting on a question");
+        assert_eq!(
+            ask_question_beat(Some(&json!({"questions": []}))),
+            "Asking a question"
+        );
     }
 
     #[test]
@@ -3296,14 +3390,14 @@ mod tests {
                     "type": "tool_use",
                     "tool_use_id": "toolu_agent",
                     "tool_name": "Agent",
-                    "input": {"subagent_type": "general-purpose", "description": "sweep the tree"},
+                    "input": {"subagent_type": "general-purpose"},
                 }),
                 0,
             )
             .expect("a launch beat");
         assert_eq!(launch.line.text, "Launching General…");
-        // And a launch with no slug labels itself from the `description`
-        // input, which is scrubbed like every other one (`[B04]`).
+        // A launch that carries a description is said by it, as any call with
+        // words of its own is, and it is scrubbed like every other input.
         let described = SessionDigester::new()
             .on_code_frame(
                 "s1",
@@ -3316,7 +3410,7 @@ mod tests {
                 0,
             )
             .expect("a launch beat");
-        assert_eq!(described.line.text, "Launching sweep the tree…");
+        assert_eq!(described.line.text, "sweep the tree");
         // A subagent's tool call is the only activity it streams to the parent.
         let subagent = digester
             .on_code_frame(
@@ -3341,7 +3435,7 @@ mod tests {
                 2,
             )
             .expect("a progress beat");
-        assert_eq!(progress_beat.line.text, "General · Grep");
+        assert_eq!(progress_beat.line.text, "General · Searching");
         let unlabelled = digester
             .on_code_frame(
                 "s2",

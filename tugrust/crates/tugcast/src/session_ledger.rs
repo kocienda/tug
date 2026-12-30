@@ -148,6 +148,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tugcast_core::{OverviewAuthor, OverviewPost};
 use tugcore::changes_schema::CHANGES_SCHEMA_VERSION;
+
+use crate::work_summaries::{WorkKey, WorkScope, WorkSummary};
 use tugcore::claude_home::{ClaudeHome, encode_project_dir};
 use tugcore::emblems::EmblemHolder;
 use tugcore::engine::Engine;
@@ -2279,6 +2281,33 @@ impl SessionLedger {
             FOR EACH ROW
             BEGIN
                 DELETE FROM command_descriptions WHERE session_id = OLD.session_id;
+            END;
+
+            -- The one line a side model wrote for a finished stretch of
+            -- work: a grouped row of the transcript, or a turn's folded
+            -- work. Keyed by the kind of stretch and its first and last
+            -- call, so a row that gained a call is a new stretch, and a
+            -- turn over the same two calls as its one row is another. Given
+            -- back on replay after the line that carried the last call's
+            -- `tool_use`; it lives as long as its session and goes with it.
+            CREATE TABLE IF NOT EXISTS work_summaries (
+                scope       TEXT NOT NULL,
+                first_call  TEXT NOT NULL,
+                last_call   TEXT NOT NULL,
+                session_id  TEXT NOT NULL,
+                text        TEXT NOT NULL,
+                recorded_at INTEGER NOT NULL,
+                PRIMARY KEY (last_call, first_call, scope)
+            );
+
+            CREATE INDEX IF NOT EXISTS work_summaries_session
+                ON work_summaries(session_id);
+
+            CREATE TRIGGER IF NOT EXISTS work_summaries_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM work_summaries WHERE session_id = OLD.session_id;
             END;
 
             -- The stretches of time each segment held a line that moved
@@ -8272,6 +8301,67 @@ impl SessionLedger {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
+    }
+
+    /// Record the line written for one stretch of work. The first line a
+    /// stretch is given stays, as a call's description does.
+    pub fn record_work_summary(
+        &self,
+        session_id: &str,
+        summary: &WorkSummary,
+        recorded_at: i64,
+    ) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO work_summaries
+                 (scope, first_call, last_call, session_id, text, recorded_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                summary.key.scope.as_str(),
+                summary.key.first_call,
+                summary.key.last_call,
+                session_id,
+                summary.text,
+                recorded_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The written lines of every stretch that ends at one of these calls.
+    /// One query however many ids a replayed line carries. A row of a kind
+    /// this build does not know is left out.
+    pub fn work_summaries_ending_at(
+        &self,
+        tool_use_ids: &[String],
+    ) -> Result<Vec<WorkSummary>, LedgerError> {
+        if tool_use_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.db.lock();
+        let marks = vec!["?"; tool_use_ids.len()].join(", ");
+        let mut stmt = conn.prepare(&format!(
+            "SELECT scope, first_call, last_call, text FROM work_summaries
+             WHERE last_call IN ({marks})
+             ORDER BY recorded_at ASC, last_call ASC, first_call ASC, scope ASC"
+        ))?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(tool_use_ids.iter()), |row| {
+                let scope: String = row.get(0)?;
+                let first_call = row.get(1)?;
+                let last_call = row.get(2)?;
+                let text = row.get(3)?;
+                Ok(WorkScope::parse(&scope).map(|scope| WorkSummary {
+                    key: WorkKey {
+                        scope,
+                        first_call,
+                        last_call,
+                    },
+                    text,
+                }))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows.into_iter().flatten().collect())
     }
 
     /// Upsert one `file_events` row. Idempotent on the
@@ -23157,6 +23247,101 @@ mod tests {
         ledger
             .record_command_description("toolu_a", "s1", "Run the tests", 10)
             .unwrap();
+        assert_eq!(
+            ledger
+                .command_descriptions_for(&["toolu_a".to_string()])
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    // ── work summaries ───────────────────────────────────────────────────────
+
+    fn summary(scope: WorkScope, first: &str, last: &str, text: &str) -> WorkSummary {
+        WorkSummary {
+            key: WorkKey {
+                scope,
+                first_call: first.to_string(),
+                last_call: last.to_string(),
+            },
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_work_summary_reads_back_by_its_last_call_and_the_first_one_stays() {
+        let ledger = fresh();
+        let row = summary(WorkScope::Row, "a", "c", "Traced the inset");
+        let turn = summary(WorkScope::Turn, "a", "c", "Fixed the inset");
+        let shorter = summary(WorkScope::Row, "a", "b", "Read two files");
+        for (one, at) in [(&shorter, 10), (&row, 20), (&turn, 30)] {
+            ledger.record_work_summary("s1", one, at).unwrap();
+        }
+        ledger
+            .record_work_summary(
+                "s1",
+                &summary(WorkScope::Row, "a", "c", "A second answer"),
+                40,
+            )
+            .unwrap();
+        let ending_at = |ids: &[&str]| {
+            let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+            ledger.work_summaries_ending_at(&ids).unwrap()
+        };
+        assert_eq!(ending_at(&["c"]), vec![row.clone(), turn.clone()]);
+        assert_eq!(ending_at(&["c", "b", "z"]), vec![shorter, row, turn]);
+        assert!(ending_at(&["a"]).is_empty(), "a stretch only begins there");
+        assert!(ending_at(&[]).is_empty());
+    }
+
+    #[test]
+    fn trashing_a_session_removes_its_work_summaries() {
+        let ledger = fresh();
+        seed_live(&ledger, "s1", WS_A, "card-1", millis(0));
+        seed_live(&ledger, "s2", WS_A, "card-2", millis(0));
+        let kept = summary(WorkScope::Row, "c", "d", "Read two files");
+        ledger
+            .record_work_summary("s1", &summary(WorkScope::Row, "a", "b", "Gone"), 10)
+            .unwrap();
+        ledger.record_work_summary("s2", &kept, 10).unwrap();
+        {
+            let conn = ledger.db.lock();
+            conn.execute("DELETE FROM sessions WHERE session_id = 's1'", [])
+                .expect("delete session row");
+        }
+        let ids = vec!["b".to_string(), "d".to_string()];
+        assert_eq!(ledger.work_summaries_ending_at(&ids).unwrap(), vec![kept]);
+    }
+
+    /// A ledger written before the table existed gains it when the schema is
+    /// next brought up, as every open does, and keeps what it held.
+    #[test]
+    fn a_ledger_predating_work_summaries_gains_the_table_at_open() {
+        let ledger = fresh();
+        ledger
+            .record_command_description("toolu_a", "s1", "Run the tests", 10)
+            .unwrap();
+        {
+            let conn = ledger.db.lock();
+            conn.execute_batch(
+                "DROP TRIGGER work_summaries_cascade_delete_on_session;
+                 DROP TABLE work_summaries;",
+            )
+            .unwrap();
+            assert!(
+                SessionLedger::table_columns(&conn, "work_summaries")
+                    .unwrap()
+                    .is_empty()
+            );
+            SessionLedger::bootstrap_schema(&conn, false).expect("bring the schema up again");
+        }
+        let one = summary(WorkScope::Row, "a", "b", "Read two files");
+        ledger.record_work_summary("s1", &one, 10).unwrap();
+        assert_eq!(
+            ledger.work_summaries_ending_at(&["b".to_string()]).unwrap(),
+            vec![one]
+        );
         assert_eq!(
             ledger
                 .command_descriptions_for(&["toolu_a".to_string()])

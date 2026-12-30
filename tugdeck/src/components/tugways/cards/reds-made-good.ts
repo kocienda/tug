@@ -1,7 +1,7 @@
 /**
- * reds-made-good — how a turn's checks came out, read from the session: how
- * each one went, which reds a later run made good, and whether a turn's work
- * left its checks green.
+ * reds-made-good — what a turn's calls came to, read from the session: how
+ * each check went, which reds a later run made good, whether a turn's work
+ * left its checks green, and the line of a grouped row.
  * It reads the calls, the jobs they became and what each one reported.
  *
  * The transcript and Find's index both read a turn here, so the words that are
@@ -19,9 +19,21 @@ import type { CodeSessionStore, Message, ToolUseMessage } from "@/lib/code-sessi
 import type { JobItem } from "@/lib/code-session-store/select-jobs";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type { ReportStore } from "@/lib/report-store";
-import { type CheckOutcome, checkOutcome, checksLeft, type CheckStanding, madeGood, turnChecks } from "@/lib/transcript-rows/checks";
+import {
+  checkHistories,
+  type CheckOutcome,
+  checkOutcome,
+  checksLeft,
+  type CheckStanding,
+  madeGood,
+  type TurnCheck,
+  turnChecks,
+} from "@/lib/transcript-rows/checks";
+import { callStanding, namedCall, type RowCalls, rowLine, type WrittenDescriptions } from "@/lib/transcript-rows/head-text";
+import { type WorkStretch, type WorkSummaries, workStretchKey } from "@/lib/transcript-rows/work-summary";
 
 import { isTugCorrectedCall, toolCallPhase } from "./session-assistant-renderer-dispatch";
+import type { GroupedRow } from "./transcript-turn-rows";
 
 /** What the marks are read from, beside the turn itself. */
 export interface CheckRecords {
@@ -29,7 +41,8 @@ export interface CheckRecords {
   jobs: readonly JobItem[];
 }
 
-function standingFrom(
+/** How each call stands and what it reported, read from `records`. */
+export function standingFrom(
   { reports, jobs }: CheckRecords,
   turnInterrupted: boolean,
 ): (call: ToolUseMessage) => CheckStanding {
@@ -84,6 +97,48 @@ export function workLeftChecks(
   );
 }
 
+/** The stretch of work a row is, so far. */
+export const rowStretch = ({ calls }: GroupedRow): WorkStretch => ({
+  scope: "row",
+  firstCall: calls[0].toolUseId,
+  lastCall: calls[calls.length - 1].toolUseId,
+});
+
+/** What a grouped row's head says in its line. */
+export interface RowTitle {
+  line?: string;
+  /** Where in the row the call the line names is, or -1 when it speaks for them all. */
+  named: number;
+}
+
+/**
+ * The title of `row`. `checks` are the whole turn's; a row of another kind
+ * needs none. At rest it is the line written for exactly these calls, and what
+ * they came to until there is one.
+ */
+export function rowTitle(
+  row: GroupedRow,
+  checks: ReadonlyMap<string, TurnCheck> | null,
+  written: WrittenDescriptions,
+  summaries: WorkSummaries,
+  records: CheckRecords,
+  turnInterrupted: boolean,
+): RowTitle {
+  const standingOf = standingFrom(records, turnInterrupted);
+  const from: RowCalls = {
+    kind: row.kind,
+    calls: row.calls,
+    standings: row.calls.map((call) => {
+      const { phase, job } = standingOf(call).end;
+      return callStanding(phase, job);
+    }),
+    checks: row.kind === "check" && checks !== null ? checkHistories(row.calls, checks, standingOf) : [],
+  };
+  const named = namedCall(from, written);
+  const summary = named < 0 ? summaries[workStretchKey(rowStretch(row))] : undefined;
+  return { line: summary ?? rowLine(from, written), named };
+}
+
 const NO_MARKS = "[]";
 const subscribeToNothing = (): (() => void) => () => {};
 
@@ -135,6 +190,23 @@ export function useRedsMadeGood(
   );
   const marks = useCheckReading(session, read) ?? NO_MARKS;
   return React.useMemo(() => new Map(JSON.parse(marks) as [string, string][]), [marks]);
+}
+
+/** {@link rowTitle}, kept current. */
+export function useRowTitle(
+  row: GroupedRow,
+  checks: ReadonlyMap<string, TurnCheck> | null,
+  written: WrittenDescriptions,
+  summaries: WorkSummaries,
+  session: CodeSessionStore,
+  turnInterrupted: boolean,
+): RowTitle {
+  const read = React.useMemo(
+    () => (records: CheckRecords) => JSON.stringify(rowTitle(row, checks, written, summaries, records, turnInterrupted)),
+    [row, checks, written, summaries, turnInterrupted],
+  );
+  const title = useCheckReading(session, read) ?? '{"named":-1}';
+  return React.useMemo(() => JSON.parse(title) as RowTitle, [title]);
 }
 
 /** {@link workLeftChecks}, kept current. */

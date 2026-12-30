@@ -24,6 +24,7 @@ import { BashToolBlock } from "@/components/tugways/cards/blocks/bash-tool-block
 import { ReadToolBlock } from "@/components/tugways/cards/blocks/read-tool-block";
 import { EditToolBlock } from "@/components/tugways/cards/blocks/edit-tool-block";
 import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
+import { workStretchKey } from "@/lib/transcript-rows/work-summary";
 import { ToolBlockExpansionState } from "@/components/tugways/blocks/expansion-state";
 import type { SessionTranscriptDataSource, SessionRowDescriptor } from "@/lib/session-transcript-data-source";
 import type { PropertyStore } from "@/lib/property-store";
@@ -458,6 +459,7 @@ describe("grouped rows", () => {
     return expansion;
   };
   const EVERY_BLOCK = ["Read", "one.ts", "Read", "two.ts", "Edit", "three.ts", "Bash", "rm -r out"];
+  const READ_BOTH = "Read 2 files · one.ts and two.ts";
 
   test("with every switch off, each call projects its own header", () => {
     expect(project()).toEqual(EVERY_BLOCK);
@@ -465,7 +467,7 @@ describe("grouped rows", () => {
   });
 
   test("a closed row projects its head and none of its calls", () => {
-    expect(project(GROUPED)).toEqual(["Read", "two.ts", "Changed", "three.ts", "Bash", "rm -r out"]);
+    expect(project(GROUPED)).toEqual(["Read", READ_BOTH, "Changed", "three.ts", "Bash", "rm -r out"]);
   });
 
   test("one switch groups its own kind alone", () => {
@@ -478,23 +480,36 @@ describe("grouped rows", () => {
     ]);
   });
 
+  test("a row with a line written for its calls projects that line", () => {
+    const summaries = { [workStretchKey({ scope: "row", firstCall: "r1", lastCall: "r2" })]: "Traced the inset" };
+    const described = { on: false, written: {}, summaries };
+    const [segments] = buildTranscriptSearchSegments(
+      fixtureSource([turn]),
+      emptyStore,
+      new ToolBlockExpansionState(),
+      described,
+      GROUPED,
+    );
+    expect(segments.map((segment) => segment.text).slice(0, 2)).toEqual(["Read", "Traced the inset"]);
+  });
+
   test("an open row projects its head, its changed files, then its calls", () => {
     expect(project(GROUPED, opened("row:r1", "row:e1"))).toEqual([
-      ...["Read", "two.ts", "Read", "one.ts", "Read", "two.ts"],
+      ...["Read", READ_BOTH, "Read", "one.ts", "Read", "two.ts"],
       ...["Changed", "three.ts", "three.ts", "Edit", "three.ts"],
       ...["Bash", "rm -r out"],
     ]);
   });
 
-  test("a row of checks projects its latest call's words, and open its calls too", () => {
+  test("a row of checks projects how each went, and open its calls too", () => {
     const row = assistantRow([
       call("c1", "Bash", { command: "bunx tsc --noEmit" }),
       call("c2", "Bash", { command: "bun test src" }),
     ]);
     const view = { ...TRANSCRIPT_VIEW_OFF, group_checks: true };
-    expect(project(view, undefined, row)).toEqual(["Checks", "bun test src"]);
+    expect(project(view, undefined, row)).toEqual(["Checks", "Type check green, tests green"]);
     expect(project(view, opened("row:c1"), row)).toEqual([
-      ...["Checks", "bun test src"],
+      ...["Checks", "Type check green, tests green"],
       ...["Bash", "bunx tsc --noEmit", "Bash", "bun test src"],
     ]);
   });
@@ -528,9 +543,9 @@ describe("grouped rows", () => {
       )[0].map((s) => s.text);
     const blocks = ["Bash", "bunx tsc", "Made good later", "Bash", "bunx tsc"];
     expect(marked({ reds_made_good: true })).toEqual(blocks);
-    expect(marked({ reds_made_good: true, group_checks: true })).toEqual(["Checks", "bunx tsc", "Made good later"]);
+    expect(marked({ reds_made_good: true, group_checks: true })).toEqual(["Checks", "Type check red then green", "Made good later"]);
     expect(marked({ reds_made_good: true, group_checks: true }, opened("row:c1"))).toEqual([
-      ...["Checks", "bunx tsc"],
+      ...["Checks", "Type check red then green"],
       ...blocks,
     ]);
     expect(marked({})).toEqual(["Bash", "bunx tsc", "Bash", "bunx tsc"]);
@@ -545,6 +560,8 @@ describe("grouped rows", () => {
       messageEnd: messages.length,
       activeTurn: { turnKey: "t1", messages },
     } as unknown as SessionRowDescriptor;
+    expect(project(GROUPED, undefined, live)).toEqual(["Read", "Read one.ts"]);
+    messages[0] = call("r1", "Read", { file_path: "/w/one.ts" }, { status: "pending" });
     expect(project(GROUPED, undefined, live)).toEqual(["Read", "one.ts"]);
   });
 });
@@ -635,7 +652,7 @@ describe("a finished turn's folded work", () => {
     expect(project(reads, { view })).toEqual(["Worked", "Read 2 times", "¶"]);
     expect(project(reads, { view, open: `worked:${String(read.toolUseId)}` })).toEqual([
       ...["Worked", "Read 2 times"],
-      ...["Read", "two.ts", "¶"],
+      ...["Read", "Read 2 files · one.ts and two.ts", "¶"],
     ]);
   });
 });

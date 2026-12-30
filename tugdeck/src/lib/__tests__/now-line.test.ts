@@ -5,7 +5,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { type NowLine, nowLine, type NowLineInput } from "@/lib/now-line";
+import { type NowLine, nowLine, type NowLineInput, nowLineWords } from "@/lib/now-line";
+import CASES from "./fixtures/session-present.json";
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import {
   bash,
@@ -55,6 +56,37 @@ const line = (more: Partial<NowLineInput> = {}): (Omit<NowLine, "since"> & { ela
 };
 const at = (message: Message, createdAt: number): Message => ({ ...message, createdAt });
 
+/** The session one of the shared cases describes. */
+function caseState({ stage, tool: name, input, path }: (typeof CASES)[number]): Partial<NowLineInput> {
+  const asked = { request_id: "r", tool_name: name, tool_use_id: "a", input };
+  switch (stage) {
+    case "running":
+      return { messages: [tool("a", name, input)] };
+    case "writing":
+      return { messages: [tool("a", name, {})], inputProgress: { a: { bytes: 0, path } } };
+    case "permission":
+      return {
+        phase: "awaiting_approval",
+        messages: [tool("a", name, input)],
+        pendingApproval: { ...asked, is_question: false },
+      };
+    case "question":
+      return { phase: "awaiting_approval", pendingQuestion: { ...asked, is_question: true } };
+    default:
+      throw new Error(`no such stage: ${stage}`);
+  }
+}
+
+/** The digest's own suite reads the same cases, so neither side's words can move alone. */
+describe("the words the session digest uses too", () => {
+  for (const one of CASES) {
+    test(one.name, () => {
+      const said = nowLine(state(caseState(one)));
+      expect(said && nowLineWords(said)).toBe(one.line);
+    });
+  }
+});
+
 describe("at every beat of a real turn", () => {
   for (const [name, script] of [
     ["the green turn", GREEN],
@@ -83,12 +115,10 @@ describe("at every beat of a real turn", () => {
 describe("a call being written", () => {
   test("is named from the moment it is minted", () => {
     expect(line({ messages: [at(tool("a", "Bash", {}), NOW - 14_000)] })).toEqual({
-      state: "Writing a Bash call",
+      state: "Writing a command",
       callId: "a",
       elapsedMs: 14_000,
     });
-    expect(line({ messages: [tool("a", "Edit", {})] })?.state).toBe("Writing an Edit call");
-    expect(line({ messages: [tool("a", "mcp__my_mail__search", {})] })?.state).toBe("Writing a search call");
   });
 
   test("shows its file and how much is written", () => {
@@ -96,7 +126,7 @@ describe("a call being written", () => {
       messages: [tool("a", "Write", {})],
       inputProgress: { a: { bytes: 2100, path: "/p/src/app.ts" } },
     });
-    expect(said).toMatchObject({ state: "Writing a Write call", subject: "app.ts", size: "2.1 kB" });
+    expect(said).toMatchObject({ state: "Writing", subject: "app.ts", join: "object", size: "2.1 kB" });
   });
 
   test("shows no size before one is known", () => {
@@ -109,12 +139,13 @@ describe("a call being written", () => {
 });
 
 describe("a call running", () => {
-  test("says a command by its own words, and any other by its tool", () => {
-    const described = tool("a", "Bash", { command: "bun test", description: "Run the deck's tests" });
-    expect(line({ messages: [described] })).toMatchObject({ state: "Running", subject: "Run the deck's tests" });
-    expect(line({ messages: [bash("a", "bun test")], commandDescriptions: { a: "Test" } })?.subject).toBe("Test");
-    expect(line({ messages: [read("a", "/p/a.ts")] })).toMatchObject({ state: "Running a Read call", subject: "a.ts" });
-    expect(line({ messages: [tool("a", "Odd", { n: 1 })] })?.state).toBe("Running an Odd call");
+  test("is said by the words written for it, and a file by its name", () => {
+    const messages = [bash("a", "bun test")];
+    expect(line({ messages })).toMatchObject({ state: "Running", subject: "bun test", join: "object" });
+    const written = line({ messages, commandDescriptions: { a: "Test the deck" } });
+    expect(written?.state).toBe("Test the deck");
+    expect(written?.subject).toBeUndefined();
+    expect(line({ messages: [read("a", "/p/a.ts")] })?.subject).toBe("a.ts");
   });
 
   test("is timed from when its input was complete", () => {
@@ -124,9 +155,7 @@ describe("a call running", () => {
   });
 
   test("may take no input at all", () => {
-    expect(line({ messages: [tool("a", "TaskList", {})], inputLandedAt: { a: 0 } })?.state).toBe(
-      "Running a TaskList call",
-    );
+    expect(line({ messages: [tool("a", "TaskList", {})], inputLandedAt: { a: 0 } })?.state).toBe("Running TaskList");
   });
 
   test("among several is counted, and the one waited on longest is named", () => {
@@ -142,7 +171,7 @@ describe("a call running", () => {
   test("inside a subagent is the subagent's to show", () => {
     const agent = tool("a", "Agent", { description: "Look for callers" });
     const child = tool("b", "Bash", {}, { parentToolUseId: "a" });
-    expect(line({ messages: [agent, child] })).toMatchObject({ state: "Running an Agent call", callId: "a" });
+    expect(line({ messages: [agent, child] })).toMatchObject({ state: "Look for callers", callId: "a" });
   });
 });
 
@@ -168,14 +197,25 @@ describe("a turn held up", () => {
     expect(
       line({ ...held, pendingApproval: { request_id: "r", is_question: false, tool_name: "Bash", tool_use_id: "a" } }),
     ).toEqual({
-      state: "Waiting for you to allow a Bash call",
-      subject: "rm -r build",
+      state: "Waiting for permission",
+      subject: "Running rm -r build",
+      join: "awaited",
       callId: "a",
       elapsedMs: 9_000,
     });
     expect(
       line({ ...held, pendingQuestion: { request_id: "r", is_question: true, question: "Which one?" } }),
-    ).toEqual({ state: "Waiting for your answer", subject: "Which one?", elapsedMs: 9_000 });
+    ).toEqual({ state: "Waiting for your answer", subject: "Which one?", join: "awaited", elapsedMs: 9_000 });
+  });
+
+  test("says what a subagent's call wants allowed, though the call is its block's to show", () => {
+    const agent = tool("a", "Agent", { description: "Look for callers" });
+    const child = tool("b", "Bash", { command: "rm -r build" }, { parentToolUseId: "a" });
+    const asked = { request_id: "r", is_question: false, tool_name: "Bash", tool_use_id: "b", input: child.input };
+    const held = { phase: "awaiting_approval", messages: [agent, child] } as const;
+    expect(line({ ...held, pendingApproval: asked })?.subject).toBe("Running rm -r build");
+    const written = { b: "Clear the build" };
+    expect(line({ ...held, pendingApproval: asked, commandDescriptions: written })?.subject).toBe("Clear the build");
   });
 
   test("answers a question asked from outside the turn", () => {
@@ -190,6 +230,7 @@ describe("a turn held up", () => {
     expect(line({ messages, pendingAsk, pendingAskSince: NOW - 12_000 })).toEqual({
       state: "Waiting for your answer",
       subject: "Stop the build?",
+      join: "awaited",
       elapsedMs: 12_000,
     });
   });

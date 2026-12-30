@@ -2465,7 +2465,7 @@ mod tests {
             "the monologue is the line the strip shows: {activity}"
         );
         assert!(
-            activity.contains("Read tugrust/crates/tugcast/src/main.rs…"),
+            activity.contains("Reading tugrust/crates/tugcast/src/main.rs"),
             "a tool call is narrated, not spelled as JSON: {activity}"
         );
         assert!(

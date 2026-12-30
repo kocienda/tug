@@ -8,14 +8,17 @@ import type { ToolUseMessage } from "@/lib/code-session-store";
 import { formatRunningTime } from "@/lib/session-telemetry-format";
 
 import {
+  callStanding,
+  type CallStanding,
   callWords,
   CLOCK_FROM_MS,
   currentCall,
   inputCompleteAt,
-  lineCall,
   type MemberState,
+  namedCall,
   recordsLine,
   recordsTrouble,
+  type RowCalls,
   rowFiles,
   rowLine,
   rowPaths,
@@ -23,6 +26,8 @@ import {
   rowSummary,
   workedLine,
 } from "../head-text";
+import type { CheckHistory } from "../checks";
+import type { GroupKind } from "../rows";
 
 let made = 0;
 const call = (toolName: string, input: unknown, more: Partial<ToolUseMessage> = {}): ToolUseMessage => {
@@ -79,26 +84,122 @@ describe("a call's words", () => {
   });
 });
 
-describe("a row's line", () => {
-  test("is its latest call's", () => {
-    expect(rowLine([call("Read", { file_path: "a.ts" }), call("Read", { file_path: "b.ts" })], {})).toBe("b.ts");
+const rowOf = (
+  kind: GroupKind,
+  calls: readonly ToolUseMessage[],
+  { standings = [], checks = [] }: { standings?: CallStanding[]; checks?: CheckHistory[] } = {},
+): RowCalls => ({ kind, calls, standings: calls.map((_, at) => standings[at] ?? "done"), checks });
+const readOf = (path: string): ToolUseMessage => call("Read", { file_path: path });
+
+describe("a row at work", () => {
+  const [first, second] = [readOf("/w/a.ts"), readOf("/w/b.ts")];
+  const named = (row: RowCalls): [number, string | undefined] => [namedCall(row, {}), rowLine(row, {})];
+
+  test("names its current call, then says the whole, then names the next", () => {
+    expect(named(rowOf("read", [first], { standings: ["working"] }))).toEqual([0, "a.ts"]);
+    expect(named(rowOf("read", [first]))).toEqual([-1, "Read a.ts"]);
+    expect(named(rowOf("read", [first, second], { standings: ["done", "working"] }))).toEqual([1, "b.ts"]);
+    expect(named(rowOf("read", [first, second]))).toEqual([-1, "Read 2 files · a.ts and b.ts"]);
   });
 
-  test("holds until the next call has words", () => {
-    expect(rowLine([call("Read", { file_path: "a.ts" }), call("Read", {})], {})).toBe("a.ts");
-    expect(rowLine([call("Read", {})], {})).toBeUndefined();
+  test("names the one still running when a later one has ended", () => {
+    expect(named(rowOf("read", [first, second], { standings: ["working", "done"] }))).toEqual([0, "a.ts"]);
+  });
+
+  test("keeps its line while a call's input is still to come", () => {
+    expect(named(rowOf("read", [first, call("Read", {})], { standings: ["done", "working"] }))).toEqual([-1, "Read a.ts"]);
+    expect(named(rowOf("read", [call("Read", {})], { standings: ["working"] }))).toEqual([-1, undefined]);
+  });
+
+  test("a call is at work while it waits or its background job runs", () => {
+    expect(callStanding("in_flight")).toBe("working");
+    expect(callStanding("awaiting")).toBe("working");
+    expect(callStanding("success", { status: "running" })).toBe("working");
+    expect(callStanding("success", { status: "completed" })).toBe("done");
+    expect([callStanding("error"), callStanding("interrupted"), callStanding("steered")]).toEqual(["undone", "undone", "undone"]);
   });
 });
 
-describe("the call a row's line names", () => {
-  test("changes when a new call has words, and not when it joins or when words are rewritten", () => {
-    const first = call("Bash", { command: "bun test" });
-    const joining = call("Bash", {}, { status: "pending" });
-    expect(lineCall([first], {})).toBe(first);
-    expect(lineCall([first, joining], {})).toBe(first);
-    expect(lineCall([first], { [first.toolUseId]: "Run the tests" })).toBe(first);
-    const landed = { ...joining, input: { command: "bun test src" } };
-    expect(lineCall([first, landed], {})).toBe(landed);
+describe("a reading row at rest", () => {
+  const grep = (pattern: string) => call("Grep", { pattern });
+  const line = (...calls: ToolUseMessage[]) => rowLine(rowOf("read", calls), {});
+
+  test("counts its lookups by kind, then names the files", () => {
+    const files = ["a.ts", "b.css", "c.ts", "d.ts"].map((name) => readOf(`/w/${name}`));
+    const list = call("Bash", { command: "ls" });
+    expect(line(files[0], grep("x"), files[1], list, grep("y"), files[2], grep("z"), list, files[3])).toBe(
+      "Read 4 files, searched 3 times, listed 2 · a.ts, b.css and 2 more",
+    );
+    expect(line(...files.slice(0, 3))).toBe("Read 3 files · a.ts, b.css and c.ts");
+  });
+
+  test("says one of a kind by what it was", () => {
+    expect(line(grep("trailing\n  comma"))).toBe("Searched for trailing comma");
+    expect(line(readOf("/w/a.ts"), grep("foo"))).toBe("Read a.ts, searched for foo");
+    expect(line(call("Bash", { command: "ls src/lib" }))).toBe("Listed lib");
+    expect(line(call("Bash", { command: "git log -3", description: "Show the log" }))).toBe("Ran git log -3");
+    expect(line(call("Bash", { command: "git log -3" }), call("Bash", { command: "git status" }))).toBe("Ran 2 commands");
+  });
+
+  test("counts a file once however often it was read", () => {
+    expect(line(readOf("/w/src/a.ts"), call("Bash", { command: "cat src/a.ts" }), readOf("/w/src/a.ts"))).toBe("Read a.ts");
+  });
+
+  test("tells two files of one name apart", () => {
+    expect(line(readOf("/w/one/index.ts"), readOf("/w/two/index.ts"))).toBe("Read 2 files · one/index.ts and two/index.ts");
+  });
+
+  test("counts no call that failed or was stopped, and says what it tried when all were", () => {
+    const calls = [readOf("/w/a.ts"), readOf("/w/b.ts")];
+    expect(rowLine(rowOf("read", calls, { standings: ["done", "undone"] }), {})).toBe("Read a.ts");
+    expect(rowLine(rowOf("read", calls, { standings: ["undone", "undone"] }), {})).toBe(
+      "Tried to read 2 files · a.ts and b.ts",
+    );
+    expect(rowLine(rowOf("read", [grep("foo")], { standings: ["undone"] }), {})).toBe("Tried to search for foo");
+  });
+});
+
+describe("an edit row at rest", () => {
+  test("names the files, each once, and counts those past three", () => {
+    const edits = ["a.ts", "b.ts", "a.ts", "c.ts", "d.ts"].map((name) => edit(`/w/${name}`, 1, 0));
+    expect(rowLine(rowOf("edit", edits.slice(0, 1)), {})).toBe("a.ts");
+    expect(rowLine(rowOf("edit", edits), {})).toBe("a.ts, b.ts and 2 more");
+  });
+
+  test("says which command ran when it named no file", () => {
+    const format = call("Bash", { command: "cargo fmt" });
+    expect(rowLine(rowOf("edit", [format]), {})).toBe("Ran cargo fmt");
+    expect(rowLine(rowOf("edit", [edit("/w/a.ts", 1, 0), format]), {})).toBe("a.ts · ran cargo fmt");
+  });
+
+  test("claims no change that failed", () => {
+    const failed = call("Edit", { file_path: "/w/b.ts" }, { status: "error" });
+    expect(rowLine(rowOf("edit", [edit("/w/a.ts", 1, 0), failed], { standings: ["done", "undone"] }), {})).toBe("a.ts");
+    expect(rowLine(rowOf("edit", [failed], { standings: ["undone"] }), {})).toBe("Tried to change b.ts");
+  });
+});
+
+describe("a row of checks at rest", () => {
+  const calls = [call("Bash", { command: "bun test", description: "Run the tests" })];
+  const line = (...checks: CheckHistory[]) => rowLine(rowOf("check", calls, { checks }), {});
+
+  test("says each check and how it went", () => {
+    expect(line({ name: "tests", states: ["green"] })).toBe("Tests green");
+    expect(line({ name: "tests", states: ["green"] }, { name: "type check", states: ["red", "red", "green"] })).toBe(
+      "Tests green, type check red then green",
+    );
+  });
+
+  test("claims no outcome nobody knows", () => {
+    expect(line({ name: "tests", states: ["unknown"] })).toBe("Tests run");
+    expect(line({ name: "tests", states: ["red", "unknown"] })).toBe("Tests red then run again");
+    expect(line({ name: "build", states: ["stopped"] }, { name: "lint", states: ["refused"] })).toBe(
+      "Build stopped, lint not run",
+    );
+  });
+
+  test("keeps its call's words when no check can be read from it", () => {
+    expect(line()).toBe("Run the tests");
   });
 });
 

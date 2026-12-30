@@ -228,6 +228,7 @@ function snapshotWith(args: {
     jobs: [],
     goal: null,
     commandDescriptions: {},
+    workSummaries: {},
     interruptInFlightSegmentStartedAt: null,
   };
 }

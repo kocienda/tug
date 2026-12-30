@@ -34,6 +34,13 @@ export function GalleryTugStateMark() {
         {STATES.map(({ tone, icon, label, why }) => (
           <TugStateMark key={tone} tone={tone} icon={icon} label={label} description={why} />
         ))}
+        <TugStateMark
+          labelGives
+          tone="active"
+          icon={<Loader />}
+          label="A label in somebody's own words gives way where the line is short, and the description after it keeps the whole of its width however long the words before it run on"
+          description="1m24s"
+        />
       </div>
 
       <TugSeparator />

@@ -35,6 +35,7 @@
  * @module lib/session-activity-line
  */
 
+import { type NowLineSnapshot, nowLineWords, sessionNowLine } from "@/lib/now-line";
 import { formatByteSize } from "@/lib/session-picker-format";
 
 /**
@@ -134,6 +135,20 @@ export function sessionActivityFactsLine(facts: SessionActivityFacts): string {
 /** The rest line's closer: `Done.` while an unread turn end stands, else `Ready.` */
 export function sessionActivityRestCloser(facts: SessionActivityFacts): string {
   return facts.turnEndUnseen === true ? `${TURN_DONE_MARKER}.` : "Ready.";
+}
+
+/**
+ * What the copy menu's activity item copies, or `null` when it has nothing.
+ *
+ * A page that holds the session's store copies the now line's words, so the
+ * item and the line at the foot of the card cannot say different things, and
+ * at rest it copies nothing. A page that does not hold it, such as the Cards
+ * card listing a session, copies the digest's newest beat.
+ */
+export function sessionActivityCopy(session: NowLineSnapshot | null, beat: string | null): string | null {
+  if (session === null) return beat;
+  const line = sessionNowLine(session);
+  return line === null ? null : nowLineWords(line);
 }
 
 /**

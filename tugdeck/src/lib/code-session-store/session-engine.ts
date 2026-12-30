@@ -963,6 +963,18 @@ export class SessionEngine {
           type: "command_descriptions",
           calls: frame.calls.map((call) => ({ toolUseId: call.tool_use_id, text: call.text })),
         };
+      case "work_summaries":
+        // The line tugcast had written for a finished stretch of work: live
+        // when the answer comes back, replayed after the stretch's last call.
+        return {
+          type: "work_summaries",
+          summaries: frame.summaries.map(({ scope, first_call, last_call, text }) => ({
+            scope,
+            firstCall: first_call,
+            lastCall: last_call,
+            text,
+          })),
+        };
       case "task_started":
         // Background-job lifecycle frames (the JOBS cell's feed — unrelated
         // to the TaskCreate/TaskUpdate tool calls of the task list), folded into

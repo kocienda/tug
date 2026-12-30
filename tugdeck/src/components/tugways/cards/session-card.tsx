@@ -337,6 +337,7 @@ import {
   useSessionIdentity,
 } from "@/lib/session-identity";
 import { useSessionCardObserver } from "./use-session-card-observer";
+import { useWorkSummaryRequests } from "./work-summary-requests";
 import { useLandingReceipts } from "./use-landing-receipts";
 import { useMenuStatePublication } from "./use-menu-state-publication";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
@@ -2170,6 +2171,8 @@ export function SessionCardBody({
   const getComposerFindBar = useCallback(() => composerFindBarRef.current, []);
 
   useSessionCardObserver(cardId, codeSessionStore);
+  // Has a line written for each row of work as it finishes.
+  useWorkSummaryRequests(codeSessionStore);
   // Landing receipts as transcript ink ([P09], Spec S04): every successful
   // commit/join/release for this card's project leaves a non-context row.
   useLandingReceipts(codeSessionStore, changesController);

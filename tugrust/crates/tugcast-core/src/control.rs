@@ -171,6 +171,9 @@ control_actions! {
     ListShellExchanges => "list_shell_exchanges",
     ListRefs => "list_refs",
 
+    // Supervisor: one written line for a finished stretch of work.
+    WriteWorkSummary => "write_work_summary",
+
     // Supervisor: sharing turns.
     ScrubShareText => "scrub_share_text",
 

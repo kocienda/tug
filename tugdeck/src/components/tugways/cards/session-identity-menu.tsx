@@ -24,7 +24,7 @@
  *   Copy Session ID             the full UUID, which nothing on screen shows
  *   ─────
  *   Copy Description            the whole synopsis, past the row's elision
- *   Copy Activity Line          the newest beat, when the session is running one
+ *   Copy Activity Line          what the session is doing now, while a turn runs
  *   ─────
  *   Rename Session…             open the name for editing in place, where the
  *                               surface has an editor to open (the masthead)
@@ -83,7 +83,10 @@ import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { writeCopyClipboard } from "@/lib/copy-clipboard";
 import { useWholeEntityPress } from "@/lib/whole-entity-press";
 import { CardIdContext } from "@/lib/card-id-context";
+import { cardServicesStore } from "@/lib/card-services-store";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { sessionActivityCopy } from "@/lib/session-activity-line";
 import { writeSessionAtomToClipboard } from "@/lib/session-atom";
 import { useCitedSession } from "@/lib/session-citation-store";
 import { isSessionResumable } from "@/lib/session-resume";
@@ -102,11 +105,11 @@ export interface SessionIdentityMenuOptions {
    */
   description?: string | null;
   /**
-   * The newest live beat, or null. Only a beat: the rest sentence and the
-   * compaction pin are text the row composed rather than news the session
-   * sent, and neither is something a paste wants. Omitted on a surface with no
-   * activity feed behind it (a citation chip), where the item is absent rather
-   * than permanently dead.
+   * The newest live beat, or null: what the activity item copies when this
+   * page does not hold the session's store. Where it does, the item copies the
+   * now line's words instead ({@link sessionActivityCopy}). Omitted on a
+   * surface with no activity feed behind it (a citation chip), where the item
+   * is absent rather than permanently dead.
    */
   activity?: string | null;
   /**
@@ -163,6 +166,25 @@ function sessionIdentityIn(host: HTMLElement): HTMLElement | null {
   return host.querySelector<HTMLElement>(".tug-session-identity");
 }
 
+/** Hear the card's session store, and the card gaining or losing one. */
+function followSession(cardId: string, listener: () => void): () => void {
+  const sessionOf = () => cardServicesStore.getServices(cardId)?.codeSessionStore ?? null;
+  let session = sessionOf();
+  let releaseSession = session?.subscribe(listener);
+  const releaseServices = cardServicesStore.subscribe(() => {
+    const next = sessionOf();
+    if (next === session) return;
+    releaseSession?.();
+    session = next;
+    releaseSession = session?.subscribe(listener);
+    listener();
+  });
+  return () => {
+    releaseSession?.();
+    releaseServices();
+  };
+}
+
 export function useSessionIdentityMenu({
   identity,
   description,
@@ -176,7 +198,7 @@ export function useSessionIdentityMenu({
 
   const citation = sessionCitation(identity, { project: true });
   const descriptionText = description?.trim() ?? "";
-  const activityText = activity?.trim() ?? "";
+  const offersActivity = activity !== undefined;
 
   // Where the session is, and whether it is here. The host card is the one
   // this menu is mounted in; it and the session's card being the same is the
@@ -185,6 +207,21 @@ export function useSessionIdentityMenu({
   const hostCard = hostCardId ?? contextCardId;
   const openCardId = useCardIdForSession(identity.id);
   const isOwnCard = openCardId !== null && openCardId === hostCard;
+
+  // What the session is doing now, followed only while the menu is up: its
+  // words can change with every call, and a closed menu shows none of them.
+  const menuOpen = anchor !== null;
+  const readActivity = React.useCallback((): string | null => {
+    const session =
+      openCardId === null ? null : (cardServicesStore.getServices(openCardId)?.codeSessionStore ?? null);
+    return sessionActivityCopy(session?.getSnapshot() ?? null, activity ?? null);
+  }, [openCardId, activity]);
+  const followActivity = React.useCallback(
+    (listener: () => void): (() => void) =>
+      menuOpen && openCardId !== null ? followSession(openCardId, listener) : () => {},
+    [menuOpen, openCardId],
+  );
+  const activityText = useSyncExternalStore(followActivity, () => (menuOpen ? readActivity() : null));
   // The ledger's word about a session no card holds — its project dir, which a
   // resume needs and no identity record carries, and its state, which says
   // whether another process is holding it. Asked only when it is needed: a
@@ -282,7 +319,6 @@ export function useSessionIdentityMenu({
   // read the loss as a click-away. So a press on the row only notes the
   // request, and the layout effect below — which React runs after the closing
   // menu's own cleanup, in the same commit — opens the editor ([L03]).
-  const menuOpen = anchor !== null;
   const menuOpenRef = React.useRef(menuOpen);
   menuOpenRef.current = menuOpen;
   const renamePending = React.useRef(false);
@@ -315,7 +351,7 @@ export function useSessionIdentityMenu({
       [TUG_ACTIONS.COPY_SESSION_CITATION]: () => copy(citation),
       [TUG_ACTIONS.COPY_SESSION_ID]: () => copy(identity.id),
       [TUG_ACTIONS.COPY_SESSION_DESCRIPTION]: () => copy(descriptionText),
-      [TUG_ACTIONS.COPY_SESSION_ACTIVITY]: () => copy(activityText),
+      [TUG_ACTIONS.COPY_SESSION_ACTIVITY]: () => copy(readActivity() ?? ""),
     },
   });
 
@@ -371,7 +407,7 @@ export function useSessionIdentityMenu({
           projectDir,
           ...(renamable ? { renamable } : {}),
           ...(description !== undefined ? { description } : {}),
-          ...(activity !== undefined ? { activity } : {}),
+          ...(offersActivity ? { activity: activityText } : {}),
         },
       ) ?? [];
     // No prompt is in reach from a row's menu, and an unresolved citation has
@@ -389,7 +425,8 @@ export function useSessionIdentityMenu({
     projectDir,
     renamable,
     description,
-    activity,
+    offersActivity,
+    activityText,
   ]);
 
   // Inside this hook's own ResponderScope, so the menu's targeted dispatch

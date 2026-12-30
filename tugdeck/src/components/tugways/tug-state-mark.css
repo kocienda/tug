@@ -81,6 +81,18 @@
   white-space: nowrap;
 }
 
+/* The words give way instead, and what is said of them stays whole. */
+.tug-state-mark[data-label-gives] > .tug-state-mark-label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tug-state-mark[data-label-gives] > .tug-state-mark-description {
+  flex: 0 0 auto;
+}
+
 /* ---- The band -------------------------------------------------------------- */
 
 /* The ground carries the state, so the glyph stands a step smaller. */

@@ -171,6 +171,7 @@ import { TranscriptFindEngine } from "@/lib/transcript-find-engine";
 import type { RowSegment, SegmentedFindMatch } from "@/lib/transcript-search";
 import { buildTranscriptSearchSegments } from "./transcript-search-index";
 import { describeCommandsStore } from "@/lib/describe-commands-store";
+import { useShownSummaries } from "@/lib/summarize-work-store";
 import { transcriptViewStore } from "@/lib/transcript-view-store";
 import {
   TranscriptRowMember,
@@ -182,7 +183,7 @@ import { MadeGoodContext } from "@/components/tugways/blocks/made-good-mark";
 import { useRedsMadeGood } from "./reds-made-good";
 import { TranscriptRecordsLine } from "./transcript-records-line";
 import { TranscriptRowHead } from "./transcript-row-head";
-import { isCompactAcknowledgement, turnRows } from "./transcript-turn-rows";
+import { groupsCalls, isCompactAcknowledgement, turnRows } from "./transcript-turn-rows";
 import { workedRow } from "./transcript-worked";
 import { SessionHeadFigure } from "./session-head-figure";
 import { TranscriptTurnTime } from "./transcript-turn-time";
@@ -1963,7 +1964,13 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
           {headed.kind === "records" ? (
             <TranscriptRecordsLine row={headed} phases={phases} session={session} />
           ) : (
-            <TranscriptRowHead row={headed} phases={phases} checks={checks} session={session} />
+            <TranscriptRowHead
+              row={headed}
+              phases={phases}
+              checks={checks}
+              turnInterrupted={turnInterrupted}
+              session={session}
+            />
           )}
         </WorkedPart>,
       );
@@ -3362,9 +3369,14 @@ export const SessionTranscriptHost = forwardRef<
     () => codeSessionStore.getSnapshot().commandDescriptions,
   );
   const findWrittenDescriptions = findOpen ? writtenDescriptions : null;
-  // A red made good later wears a mark, and a folded turn says how it left its
-  // checks; a call or a job ending can change either.
-  const findMarks = findOpen && (transcriptView.reds_made_good || transcriptView.fold_finished);
+  // And the lines written for whole rows, which take the place of their titles.
+  const workSummaries = useShownSummaries(codeSessionStore, findOpen);
+  const findWorkSummaries = findOpen ? workSummaries : null;
+  // A red made good later wears a mark, a folded turn says how it left its
+  // checks, and a grouped row at rest what its calls came to; a call or a job
+  // ending can change any of them.
+  const findMarks =
+    findOpen && (transcriptView.reds_made_good || transcriptView.fold_finished || groupsCalls(transcriptView));
   const findJobs = useSyncExternalStore(
     findMarks ? codeSessionStore.subscribe : NOOP_SUBSCRIBE,
     () => (findMarks ? codeSessionStore.getSnapshot().jobs : null),
@@ -3380,7 +3392,7 @@ export const SessionTranscriptHost = forwardRef<
             dataSource,
             streamingStore,
             toolBlockExpansion,
-            { on: describeCommands, written: writtenDescriptions },
+            { on: describeCommands, written: writtenDescriptions, summaries: workSummaries },
             transcriptView,
             findJobs === null ? null : { reports: codeSessionStore.reports, jobs: findJobs },
           )
@@ -3390,7 +3402,7 @@ export const SessionTranscriptHost = forwardRef<
     // bumps on every expand/collapse toggle. All of them key the memo only
     // while find is open, so a closed bar rebuilds nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the row keys, `streamTextVersion` and `expansionVersion` are the invalidation keys named above; the builder reads the live stores
-    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion, describeCommands, findWrittenDescriptions, transcriptView, findJobs, findSettledVersion],
+    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion, describeCommands, findWrittenDescriptions, findWorkSummaries, transcriptView, findJobs, findSettledVersion],
   );
   // The transcript's find ENGINE — the session's delegate: the session owns
   // query/options/wrap semantics; this engine owns the index search, the

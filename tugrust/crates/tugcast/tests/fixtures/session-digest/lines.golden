@@ -10,7 +10,7 @@ s-alpha said throttled | Reading the allowlists first.
 s-alpha — | (no line)
 s-alpha — | (no line)
 s-alpha result throttled | → 751 lines read from tugrust/crates/tugcast/src/feeds/pulse.rs
-s-alpha tool throttled | Writing tugrust/crates/tugcast/src/feeds/session_digest.rs…
+s-alpha tool throttled | Writing tugrust/crates/tugcast/src/feeds/session_digest.rs
 s-alpha tool throttled | Writing tugrust/crates/tugcast/src/feeds/session_digest.rs — 1 line
 s-alpha tool throttled | Writing tugrust/crates/tugcast/src/feeds/session_digest.rs — 1704 lines
 s-alpha tool throttled | Writing …ers/kocienda/Mounts/u/src/tug/.tug/worktrees/session-narration/tugrust/crates/tugcast/tests/fixtures/session-digest/a-very-deeply-nested-directory/frames.jsonl — 9 lines
@@ -27,10 +27,10 @@ s-bravo — | (no line)
 s-alpha tool throttled | Finding tugrust/crates/tugcast/src/feeds/*.rs
 s-bravo — | (no line)
 s-bravo tool throttled | Searching FORWARD_ALLOWLIST
-s-bravo tool throttled | Launching General…
+s-bravo tool throttled | sweep the pulse footprint
 s-bravo — | (no line)
 s-bravo tool throttled | General · Running rg -i pulse Justfile
-s-bravo tool throttled | General · Grep
+s-bravo tool throttled | General · Searching
 s-bravo notice throttled | Background job finished
 s-bravo notice throttled | Resumed
 s-bravo tool throttled | Created: Retire the narration daemon
@@ -44,7 +44,7 @@ s-bravo turn now | Stopped
 s-charlie tool throttled | Writing tugdeck/src/deck-manager.ts — 12 lines
 s-charlie wait now | Waiting for permission: Running rm -rf build
 s-charlie tool now | Writing tugdeck/src/deck-manager.ts — 12 lines
-s-charlie wait now | Waiting on: Auth method
+s-charlie wait now | Waiting for your answer: Auth method
 s-charlie tool now | Writing tugdeck/src/deck-manager.ts — 12 lines
 s-charlie tool throttled | Asking: Auth method
 s-charlie wait now | Waiting for permission: Running just lint
@@ -78,9 +78,9 @@ Finding tugrust/crates/tugcast/src/feeds/*.rs
 
 ## s-bravo
 Searching FORWARD_ALLOWLIST
-Launching General…
+sweep the pulse footprint
 General · Running rg -i pulse Justfile
-General · Grep
+General · Searching
 Background job finished
 Resumed
 Created: Retire the narration daemon
@@ -94,7 +94,7 @@ Stopped
 ## s-charlie
 Writing tugdeck/src/deck-manager.ts — 12 lines
 Waiting for permission: Running rm -rf build
-Waiting on: Auth method
+Waiting for your answer: Auth method
 Asking: Auth method
 Waiting for permission: Running just lint
 → lint clean

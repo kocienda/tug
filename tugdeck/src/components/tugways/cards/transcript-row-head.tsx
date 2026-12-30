@@ -3,15 +3,18 @@
  * call, drawn as one tool block above the calls themselves.
  *
  * It is a `BlockChrome` like any call's, so it reads as one more block in the
- * run. Its line is always its latest call's words, on one line however long
- * they are, so a new call changes the words and never the height ([L44]).
- * Open, it lists the files behind the row, and the calls follow it.
+ * run. At work, its line is its current call's words. At rest, it is what all
+ * its calls came to, and then the line written for them once that arrives.
+ * Either way it is one line, however long the words are, so they change and
+ * the height never does ([L44]). Open, it lists the files behind the row, and
+ * the calls follow it.
  *
  * A row at work times its current call, in the header's own clock, once the
  * call has run long enough to be worth timing ({@link CLOCK_FROM_MS}).
  *
  * Closed, its line comes up from faint each time it names a new call, so a row
- * whose words change in place is seen to have moved ({@link useLineBeat}).
+ * whose words change in place is seen to have moved ({@link useLineBeat}). A
+ * row coming to rest is no new call, and its words change with no mark.
  *
  * A row of checks draws what each of its calls reported, running and ended
  * alike, with the figures the call's own block draws. A check that ran earlier
@@ -22,7 +25,7 @@
  * The words and the facts are `lib/transcript-rows/head-text`'s, which Find
  * projects from as well. The fold is the card's ({@link useTranscriptRowFold}).
  *
- * Laws: [L02] the fold, the jobs and the reports through
+ * Laws: [L02] the fold, the jobs, the reports and the written lines through
  * `useSyncExternalStore`; [L06] a closed row's calls and an open row's figures
  * are hidden by the stylesheet, and the mark of a new line is written on its
  * element for the stylesheet to play;
@@ -52,22 +55,22 @@ import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store"
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { reportFigures } from "@/lib/report-figure-model";
+import { useShownSummaries } from "@/lib/summarize-work-store";
 import { checkOutcome, type TurnCheck } from "@/lib/transcript-rows/checks";
 import {
   type ChangedFile,
   CLOCK_FROM_MS,
   currentCall,
   inputCompleteAt,
-  lineCall,
   ROW_NAMES,
   rowFiles,
-  rowLine,
   rowPaths,
   rowPhase,
   rowSummary,
 } from "@/lib/transcript-rows/head-text";
 
 import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-tool-block";
+import { useRowTitle } from "./reds-made-good";
 import type { GroupedRow } from "./transcript-turn-rows";
 
 export interface TranscriptRowHeadProps {
@@ -76,6 +79,8 @@ export interface TranscriptRowHeadProps {
   phases: readonly ToolCallPhase[];
   /** The whole turn's checks, by call; read by a row of them. */
   checks: ReadonlyMap<string, TurnCheck> | null;
+  /** The turn is over and did not finish, so a call still pending never will. */
+  turnInterrupted: boolean;
   session: CodeSessionStore;
 }
 
@@ -109,19 +114,21 @@ function useCurrentCallMeta(row: GroupedRow, session: CodeSessionStore): ToolCal
 }
 
 /**
- * Marks the line's words each time they come to name another call (`named`).
- * The mark is one of two alike, written on the element in turn, and each names
- * keyframes of its own, so it plays again with nothing remounted. A row drawn
- * anew, as by scrolling back to it, starts unmarked.
+ * Marks the line's words each time they come to name a new call, one further
+ * along the row than any before it (`named`, -1 for a row at rest). The mark is
+ * one of two alike, written on the element in turn, and each names keyframes of
+ * its own, so it plays again with nothing remounted. A row's first words are
+ * not a change of them, and a row drawn anew, as by scrolling back to it,
+ * starts unmarked.
  */
-function useLineBeat(named: string | undefined): React.RefObject<HTMLSpanElement | null> {
+function useLineBeat(named: number, calls: number): React.RefObject<HTMLSpanElement | null> {
   const words = React.useRef<HTMLSpanElement>(null);
-  const last = React.useRef(named);
+  // Drawn at rest, the row has spoken for every call it holds.
+  const last = React.useRef(named >= 0 ? named : calls - 1);
   React.useLayoutEffect(() => {
-    const before = last.current;
+    if (named <= last.current) return;
     last.current = named;
-    // The line's first words are not a change of them.
-    if (before === undefined || before === named || words.current === null) return;
+    if (named === 0 || words.current === null) return;
     words.current.dataset.beat = words.current.dataset.beat === "0" ? "1" : "0";
   }, [named]);
   return words;
@@ -290,14 +297,21 @@ function rowBody(row: GroupedRow): React.ReactNode {
   return paths.length > 0 ? <PathListBlock data={{ paths }} embedded /> : null;
 }
 
-export function TranscriptRowHead({ row, phases, checks, session }: TranscriptRowHeadProps): React.ReactElement {
+export function TranscriptRowHead({
+  row,
+  phases,
+  checks,
+  turnInterrupted,
+  session,
+}: TranscriptRowHeadProps): React.ReactElement {
   const { open, setOpen } = useTranscriptRowFold(row.key);
   const jobRunning = useAnyJobRunning(session, row.calls);
   const written = useSyncExternalStore(session.subscribe, () => session.getSnapshot().commandDescriptions);
-  const line = rowLine(row.calls, written);
+  const summaries = useShownSummaries(session);
+  const { line, named } = useRowTitle(row, checks, written, summaries, session, turnInterrupted);
   const members = useMemberPhases(row, phases, session);
   const clock = useCurrentCallMeta(row, session);
-  const words = useLineBeat(lineCall(row.calls, written)?.toolUseId);
+  const words = useLineBeat(named, row.calls.length);
   const failed = members.filter((phase) => phase === "error").length;
   const marks = React.useContext(MadeGoodContext);
   const states = members.map((phase, at) => ({

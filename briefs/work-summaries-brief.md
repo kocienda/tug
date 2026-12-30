@@ -51,13 +51,42 @@ The rule this brief holds every summary to: **a title says the present while the
 
 This layer is the floor. It is always true, never late, the same on replay, and it is what a private session and a failed ask show. The count that stands beside the title today stays where it is.
 
+What the wording of the cases settled:
+
+- **A row is at rest when no call is at work**, and a call is at work while it is pending, waits on a dialog, or its background job runs. That is what the row's dot already says. A call whose input is still to come leaves the line as it was.
+- **One of a kind is said by what it was**: "Read `parser.ts`, searched for trailingComma". A count of one says less than the call's own subject.
+- **A changed row's line is the files alone**, because the row's name beside it is "Changed". A command that did not say what it changed is named: "Ran cargo fmt".
+- **A call that failed is not counted as done.** When every one failed the line says what was tried: "Tried to read `parser.ts`". The number that failed stays in the facts beside it.
+- **A check stands red until every red under its name was made good by the row's own calls**, so one selection's green never covers another's red. An outcome nobody knows is not claimed: "Tests run".
+
 **[B03] A written line then says what the row was for.** One line from the side model for the whole row, in the past tense: "Traced where the session row's left inset comes from, across the cell, the row and both stylesheets". The user's answer to whether this is worth a side-model turn: "It is!" It replaces the counted title when it arrives; the counted facts are still one fold away, in the open row.
 
 **[B04] The deck asks, because only the deck knows the row ([F05]).** When a row rests and something else follows it in the turn, or the turn ends, the deck sends tugcast one request naming the row's key, its calls' ids, each call's words, and the prose that came before the row, clipped. tugcast runs a new job beside `describe_command`, under the same gates ([F04]): never private, never on replay, once per key. The answer comes back in a frame and is kept in the ledger. Asking on an event the deck already has keeps this inside "the product does not poll".
 
+What building the request settled:
+
+- **The request is a `CONTROL` frame, `write_work_summary`**, and the answer is a `work_summaries` frame. It names the stretch by its first and last call and carries the words of the work between them. The ids of the calls between are not sent, because nothing reads them.
+- **The key holds the kind of stretch as well**, a row or a turn. A turn whose work is one row has that row's first and last call, and [B09] writes a line for each.
+- **A line the ledger already has is given back when it is asked for again**, and the side model is not asked. A tugcast that restarted has forgotten what it asked about.
+- **A line is at most 120 characters**, where a described command has 80, because it speaks for many calls.
+
+What building the asking settled:
+
+- **A row is asked about when nothing at work is left in it and no call can join it**: something was painted after it, the user spoke, or the turn ended. A background job that outlives the turn holds its row back until the job ends.
+- **Every drawn row is asked about, one of a single call included**, because a lone call's own words say what it was for and the counted title drops them. A row whose switch is off is not drawn and not asked about.
+- **Only work the card saw finish is asked about.** A row already finished when its turn is first seen came from a replay. A row that finished while the session was private stays unasked when the privacy is lifted.
+- **Each call goes with how it ended when that is known**, passed, failed, stopped or not run, so the line can say so and never has to guess.
+- **What goes with it from before is the last thing the assistant said**, and the end of it when it is long, since that is where the next work is named.
+
 **[B05] A row's line is stored by the row's first call and its last.** The first call's id is the row's key ([F03]); the last call's id says which state of the row the line describes. A row that gains a call has a new last call, so its old line no longer matches: the title goes back to naming the running call, and the row is asked about again when it next rests. A summary is never shown over calls it did not see. The table is new, so it lands with a registered ledger migration, and replay gives the lines back by key as it does call descriptions.
 
 **[B06] The written line is on by default, under its own setting.** It sits beside "Describe shell commands" in the session card's settings. It is on by default because the counted title alone is the weaker summary and the user has said the written one is worth its cost. It does not ride the describe-commands setting, which is off by default and answers a different question.
+
+What building the setting settled:
+
+- **It is "Summarize finished work in plain words"**, and it is app-wide, as the settings beside it are.
+- **Off, a line already written is not shown either.** The counted title stands for every row, and the written lines come back when the setting is on again.
+- **A row that finished while it was off stays unasked**, as one that finished in a private session does.
 
 **[B07] Tense marks the difference, and nothing else does.** A running row is in the present ("Find the session row component"). A resting row is in the past ("Read 4 files…", "Traced…"). The job's instructions ask for the past tense, and the counted function writes it. The change of words at rest plays no mark: the mark of [B08] of the now-line brief is for a new call, and a row coming to rest is not one.
 
@@ -65,7 +94,20 @@ This layer is the floor. It is always true, never late, the same on replay, and 
 
 **[B09] A finished turn's folded work gets the same two layers.** The counted line of [F09] stays as the floor. The same job writes one line for the whole turn's work from its rows' titles, asked when the turn ends, stored by the turn's first and last folded call.
 
+What building the turn's line settled:
+
+- **It is told by the rows' titles as they stand when the turn ends**: the written line where one has come, the counted one where not. It does not wait for the last row's line, because only a clock could end such a wait.
+- **A call that stands in no row is told by itself**, and so is a work record.
+- **It is asked about only when it would be drawn**: the fold's switch is on and the turn left an answer standing.
+- **A check still running in the background holds it back**, as it holds its row back. A server left running does not.
+- **A turn that was private for any of its length is never asked about whole**, because its line would be written from the private part too.
+
 **[B10] On the card, the present has one source: the now line's function.** It wins on every count the user named ([F08]): it is quicker, it answers in every state, and it is tested at every beat. Anything on an open card that says what the turn is doing now reads `nowLine`. Today that is the now line itself and the copy menu's newest-beat item, which moves to it. The masthead's account line is not changed: it is the Observer's post ([F06]), which says what the turn is for and is a different question. This corrects what the sketch's first telling assumed, that the masthead showed the present.
+
+What building the copy menu's item settled:
+
+- **The page that holds the session's store reads the now line; any other page keeps the digest.** The masthead's menu is drawn where the card's store is, so it reads `nowLine`. A row of the Cards card is drawn on another page, which has no store for the session it lists. That is a session seen from afar ([B11]), and sending every call's words to every page would be a cost for a line seldom copied. The two speak one vocabulary ([B12]), so what is copied reads the same.
+- **It copies the words alone**, not how long or how many bytes, and nothing when no turn is running.
 
 **[B11] The digest stays, for sessions seen from afar, and speaks the same words.** It is the only account of a session with no card open ([F08]), so it keeps the history list, the Activity card and the feed. Its wording and the now line's become one vocabulary.
 
@@ -76,6 +118,13 @@ This layer is the floor. It is always true, never late, the same on replay, and 
 - A tool with no verb is "Running" and its name.
 - A call still being written keeps its growing size, in the same verb-first form.
 - The waits keep one phrasing on both sides, permission included.
+
+What the wording of the cases settled:
+
+- **A command being written is "Writing a command".** By the letter of the fourth rule it would be "Running a command", and nothing runs yet. The rule is there so the line says what is true now, so a tool that would be run is said to be written until its input is whole.
+- **The waits are "Waiting for permission: …" and "Waiting for your answer: …"**, each followed by what is waited for. A question is named by its header, and by its text when it has none.
+- **A launched agent is said by its description**, by the second rule, where the digest said "Launching General…".
+- **A path keeps each side's own spelling.** The digest carries it whole, because a reader follows it and the deck cuts it in the middle; the now line shows the file's name.
 
 The row heads' call words are not changed by this: `callWords` names a subject, and the verb is the state's.
 

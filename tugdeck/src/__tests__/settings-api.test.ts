@@ -17,6 +17,7 @@ import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
   parseCompactFloor,
   parseDescribeCommands,
+  parseSummarizeWork,
   parseTranscriptSwitch,
   TRANSCRIPT_VIEW_KEYS,
   fetchCardState,
@@ -806,6 +807,16 @@ describe("parseDescribeCommands", () => {
     expect(parseDescribeCommands({ kind: "bool", value: false })).toBe(false);
     expect(parseDescribeCommands({ kind: "string", value: "true" })).toBe(false);
     expect(parseDescribeCommands({ kind: "i64", value: 1 })).toBe(false);
+  });
+});
+
+describe("parseSummarizeWork", () => {
+  test("reads off only for a stored false", () => {
+    expect(parseSummarizeWork({ kind: "bool", value: false })).toBe(false);
+    expect(parseSummarizeWork(undefined)).toBe(true);
+    expect(parseSummarizeWork({ kind: "bool", value: true })).toBe(true);
+    expect(parseSummarizeWork({ kind: "string", value: "false" })).toBe(true);
+    expect(parseSummarizeWork({ kind: "i64", value: 0 })).toBe(true);
   });
 });
 

@@ -39,8 +39,15 @@ export type TugStateMarkLayout = "line" | "band" | "run";
 export interface TugStateMarkProps extends React.ComponentPropsWithoutRef<"span"> {
   /** The state's glyph. The mark sizes it, so it needs no size of its own. */
   icon: React.ReactNode;
-  /** The state, in a word or two. It never wraps or elides. */
+  /** The state, in a word or two. It never wraps, and elides only under `labelGives`. */
   label: React.ReactNode;
+  /**
+   * The label is somebody's own words, as long as they made them, so it gives
+   * way where the host runs out of room and the description keeps its width.
+   * @selector [data-label-gives]
+   * @default false
+   */
+  labelGives?: boolean;
   /**
    * What the label leaves out. It elides where its host runs out of room; one
    * given as a string says itself whole in a tooltip then.
@@ -65,7 +72,7 @@ export interface TugStateMarkProps extends React.ComponentPropsWithoutRef<"span"
 
 export const TugStateMark = React.forwardRef<HTMLSpanElement, TugStateMarkProps>(
   function TugStateMark(
-    { icon, label, description, tone = "default", layout = "line", trailing, className, ...rest },
+    { icon, label, labelGives = false, description, tone = "default", layout = "line", trailing, className, ...rest },
     ref,
   ) {
     const why = <span className="tug-state-mark-description">{description}</span>;
@@ -77,6 +84,7 @@ export const TugStateMark = React.forwardRef<HTMLSpanElement, TugStateMarkProps>
         {...rest}
         data-tone={tone}
         data-layout={layout}
+        data-label-gives={labelGives ? "" : undefined}
       >
         <span className="tug-state-mark-icon" aria-hidden="true">
           {icon}

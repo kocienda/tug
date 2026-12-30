@@ -20,6 +20,7 @@ import type { GoalState } from "./select-goal";
 import type { StageBoundaryFacts } from "./stages";
 import type { AssistantApiError } from "@tugproto/outbound";
 import type { BaseMotionNoticeFacts } from "@tugproto/outbound-decoders";
+import type { WorkSummaries } from "../transcript-rows/work-summary";
 
 export type { CardSessionMode } from "../card-session-binding-store";
 
@@ -1708,6 +1709,11 @@ export interface CodeSessionSnapshot {
    * from the reducer unchanged ([L02]). Read via `useCommandDescription`.
    */
   commandDescriptions: Readonly<Record<string, string>>;
+  /**
+   * The one line a side model wrote for each stretch of finished work, by the
+   * stretch. The reference passes through from the reducer unchanged ([L02]).
+   */
+  workSummaries: WorkSummaries;
   /**
    * Wall-clock ms when the user-initiated interrupt round-trip
    * started (`interrupt()` from a content-bearing phase — CASE B), or

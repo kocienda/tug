@@ -538,8 +538,9 @@ pub struct AgentSupervisor {
     /// one trims instead.
     pub handover_agent: Option<Arc<crate::shared_agent::SharedAgentPool>>,
     /// The pool that writes one line for a Bash call that arrived with no
-    /// description of its own. `None` until wired, and in tests that do not
-    /// exercise it; without one no call is asked about. Set via
+    /// description of its own, and one for a finished stretch of work. `None`
+    /// until wired, and in tests that do not exercise it; without one nothing
+    /// is asked about. Set via
     /// [`AgentSupervisor::set_describe_agent`].
     pub describe_agent: Option<Arc<crate::shared_agent::SharedAgentPool>>,
     /// The one digester, read by the `list_digest_lines` CONTROL op — the
@@ -2901,6 +2902,7 @@ impl AgentSupervisor {
             | A::ListOverviewPosts
             | A::ListShellExchanges
             | A::ListRefs => self.handle_telemetry_control(action, payload).await,
+            A::WriteWorkSummary => self.handle_work_summary_control(action, payload).await,
             A::ScrubShareText => self.handle_share_control(action, payload).await,
             // The router's own reads and the legacy pipeline's verbs.
             A::FeedStats
@@ -4037,8 +4039,8 @@ impl AgentSupervisor {
         self.handover_agent = Some(pool);
     }
 
-    /// Wire the pool that describes a Bash call with no description, called
-    /// once from `main.rs`.
+    /// Wire the pool that describes a Bash call with no description and
+    /// summarizes finished work, called once from `main.rs`.
     pub fn set_describe_agent(&mut self, pool: Arc<crate::shared_agent::SharedAgentPool>) {
         self.describe_agent = Some(pool);
     }
@@ -4778,6 +4780,122 @@ impl AgentSupervisor {
             code_output.publish_tagged(Frame::new(
                 FeedId::CODE_OUTPUT,
                 splice_tug_session_id(&frame, &card),
+            ));
+        });
+    }
+
+    /// Answer a `write_work_summary` request. A malformed one is refused; a
+    /// well-formed one is handled whether or not a line comes of it.
+    async fn handle_work_summary_control(
+        &self,
+        action: ControlAction,
+        payload: &[u8],
+    ) -> ControlOutcome {
+        let parsed = serde_json::from_slice::<serde_json::Value>(payload)
+            .map_err(|_| ControlError::Malformed)
+            .and_then(|value| {
+                let session = value
+                    .get("tug_session_id")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .ok_or(ControlError::MissingSessionId)?;
+                let request =
+                    crate::work_summaries::parse_request(&value).ok_or(ControlError::Malformed)?;
+                Ok((TugSessionId::new(session), request))
+            });
+        match parsed {
+            Ok((session_id, request)) => {
+                self.summarize_work(&session_id, request).await;
+                ControlOutcome::Handled
+            }
+            Err(e) => {
+                warn!(action = action.as_str(), error = %e, "handle_control: rejected write_work_summary");
+                ControlOutcome::Error(e)
+            }
+        }
+    }
+
+    /// Ask the side model for one line about a finished stretch of work, when
+    /// the setting is on and the session is not private. The deck's request is
+    /// the whole trigger: nothing waits on the answer, nothing retries, and a
+    /// stretch is asked about once.
+    ///
+    /// The answer is kept in the session ledger by the stretch and published
+    /// as a `work_summaries` frame. A line the ledger already has is
+    /// published again and asks nothing: a tugcast that restarted has
+    /// forgotten what it asked, and the ledger has not.
+    async fn summarize_work(
+        &self,
+        session_id: &TugSessionId,
+        request: crate::work_summaries::WorkRequest,
+    ) {
+        use crate::work_summaries as summaries;
+        let (Some(pool), Some(ledger)) = (self.describe_agent.clone(), self.session_ledger.clone())
+        else {
+            return;
+        };
+        let entry_arc = {
+            let ledger = self.ledger.lock().await;
+            ledger.get(session_id).cloned()
+        };
+        let Some(entry_arc) = entry_arc else {
+            return;
+        };
+        let engine_session_id = {
+            let mut entry = entry_arc.lock().await;
+            let Some(engine_session_id) = entry.engine_session_id.clone() else {
+                return;
+            };
+            let gates = summaries::Gates {
+                switch_on: summaries::summarize_work_enabled(self.bank.as_deref()),
+                // Unreadable is private: a private session's work never
+                // reaches a second model.
+                private: ledger
+                    .is_session_private(&engine_session_id)
+                    .unwrap_or(true),
+                replaying: entry.replay_brackets_open != 0,
+                already_asked: entry.summarized_work.contains(&request.key),
+            };
+            if !summaries::should_ask(gates) {
+                return;
+            }
+            if entry.summarized_work.len() >= OPEN_RUNS_CAP {
+                entry.summarized_work.clear();
+            }
+            entry.summarized_work.insert(request.key.clone());
+            engine_session_id
+        };
+        let kept = ledger
+            .work_summaries_ending_at(std::slice::from_ref(&request.key.last_call))
+            .unwrap_or_default()
+            .into_iter()
+            .find(|summary| summary.key == request.key);
+        let code_output = self.code_output.clone();
+        let card = session_id.to_string();
+        tokio::spawn(async move {
+            let summary = match kept {
+                Some(summary) => summary,
+                None => {
+                    let Some(text) = summaries::write_line(&pool, &request).await else {
+                        return;
+                    };
+                    let summary = summaries::WorkSummary {
+                        key: request.key,
+                        text,
+                    };
+                    let now_ms = crate::session_ledger::now_millis();
+                    if let Err(err) =
+                        ledger.record_work_summary(&engine_session_id, &summary, now_ms)
+                    {
+                        crate::ledger_integrity::health::note_error("sessions", &err);
+                        warn!(error = %err, last_call = %summary.key.last_call, "work summary not recorded");
+                    }
+                    summary
+                }
+            };
+            code_output.publish_tagged(Frame::new(
+                FeedId::CODE_OUTPUT,
+                splice_tug_session_id(&summaries::work_summaries_frame(&[summary]), &card),
             ));
         });
     }
@@ -11612,6 +11730,155 @@ mod tests {
         sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
             .await;
         assert!(asked(&sup, &id).await, "every gate open, it is asked about");
+    }
+
+    fn work_request(session: &str, scope: &str, last_call: &str) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "action": "write_work_summary",
+            "tug_session_id": session,
+            "scope": scope,
+            "first_call": "toolu_1",
+            "last_call": last_call,
+            "work": ["Read a.ts", "Read b.ts"],
+            "said": "Let me look.",
+        }))
+        .unwrap()
+    }
+
+    async fn ask_for_summary(sup: &AgentSupervisor, scope: &str, last_call: &str) {
+        let outcome = sup
+            .handle_control(
+                "write_work_summary",
+                &work_request("sess-describe", scope, last_call),
+                10,
+            )
+            .await;
+        assert!(matches!(outcome, ControlOutcome::Handled));
+    }
+
+    /// A row's request is answered with one line, kept by its first and last
+    /// call, and asked for once. The same row with another last call is a new
+    /// stretch, and so is a turn over the same two calls. None of it rides
+    /// the setting that describes commands.
+    #[tokio::test]
+    async fn finished_work_is_given_one_line_for_each_stretch() {
+        let (sup, ledger, _id, _dir) = describing_supervisor(false, "\"Traced the inset.\"").await;
+        let mut code_rx = sup.code_output.subscribe();
+        for (scope, last) in [("row", "toolu_2"), ("row", "toolu_3"), ("turn", "toolu_3")] {
+            ask_for_summary(&sup, scope, last).await;
+            let frame = next_code_frame(&mut code_rx).await;
+            assert_eq!(frame["type"], "work_summaries");
+            assert_eq!(frame["tug_session_id"], "sess-describe");
+            assert_eq!(
+                frame["summaries"],
+                serde_json::json!([{
+                    "scope": scope,
+                    "first_call": "toolu_1",
+                    "last_call": last,
+                    "text": "Traced the inset",
+                }])
+            );
+        }
+        let kept = ledger
+            .work_summaries_ending_at(&["toolu_2".to_owned(), "toolu_3".to_owned()])
+            .unwrap();
+        assert_eq!(kept.len(), 3);
+
+        ask_for_summary(&sup, "row", "toolu_3").await;
+        tokio::task::yield_now().await;
+        assert!(code_rx.try_recv().is_err(), "asked about once");
+    }
+
+    /// A supervisor that has forgotten what it asked gives the kept line back
+    /// rather than asking for another.
+    #[tokio::test]
+    async fn a_line_the_ledger_has_is_given_back_and_not_asked_for() {
+        use crate::work_summaries::{WorkKey, WorkScope, WorkSummary};
+        let (sup, ledger, _id, _dir) = describing_supervisor(false, "Another line").await;
+        let kept = WorkSummary {
+            key: WorkKey {
+                scope: WorkScope::Row,
+                first_call: "toolu_1".to_owned(),
+                last_call: "toolu_2".to_owned(),
+            },
+            text: "Traced the inset".to_owned(),
+        };
+        ledger
+            .record_work_summary("claude-describe", &kept, 1)
+            .unwrap();
+        let mut code_rx = sup.code_output.subscribe();
+        ask_for_summary(&sup, "row", "toolu_2").await;
+        let frame = next_code_frame(&mut code_rx).await;
+        assert_eq!(frame["summaries"][0]["text"], "Traced the inset");
+    }
+
+    /// A replaying session, a private one and the setting turned off each leave
+    /// the side model unasked, and a request that names no work is refused.
+    #[tokio::test]
+    async fn gated_work_asks_the_side_model_nothing() {
+        // A stretch is marked before its turn is spawned, so the mark says
+        // whether the gate opened without waiting on the answer.
+        async fn asked(sup: &AgentSupervisor, id: &TugSessionId) -> bool {
+            let entry = sup.ledger.lock().await.get(id).cloned().unwrap();
+            let entry = entry.lock().await;
+            !entry.summarized_work.is_empty()
+        }
+        async fn set_replaying(sup: &AgentSupervisor, id: &TugSessionId, open: u32) {
+            let entry = sup.ledger.lock().await.get(id).cloned().unwrap();
+            entry.lock().await.replay_brackets_open = open;
+        }
+        fn set_switch(sup: &AgentSupervisor, on: bool) {
+            use crate::work_summaries::{SUMMARIZE_WORK_DOMAIN, SUMMARIZE_WORK_KEY};
+            let bank = sup.bank.as_ref().expect("a bank");
+            bank.set(
+                SUMMARIZE_WORK_DOMAIN,
+                SUMMARIZE_WORK_KEY,
+                tugbank_core::Value::Bool(on),
+            )
+            .expect("set");
+            bank.refresh_domain(SUMMARIZE_WORK_DOMAIN);
+        }
+
+        let (sup, ledger, id, _dir) = describing_supervisor(false, "Traced the inset").await;
+        set_replaying(&sup, &id, 1).await;
+        ask_for_summary(&sup, "row", "toolu_2").await;
+        assert!(!asked(&sup, &id).await, "a replaying session");
+        set_replaying(&sup, &id, 0).await;
+
+        ledger
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "claude-describe",
+                "ws-1",
+                "/proj",
+                "card-A",
+                1_000,
+                "claude-describe",
+                None,
+            )
+            .unwrap();
+        ledger.set_session_private("claude-describe", true).unwrap();
+        ask_for_summary(&sup, "row", "toolu_2").await;
+        assert!(!asked(&sup, &id).await, "a private session");
+
+        ledger
+            .set_session_private("claude-describe", false)
+            .unwrap();
+        set_switch(&sup, false);
+        ask_for_summary(&sup, "row", "toolu_2").await;
+        assert!(!asked(&sup, &id).await, "the setting is off");
+        set_switch(&sup, true);
+        ask_for_summary(&sup, "row", "toolu_2").await;
+        assert!(asked(&sup, &id).await, "every gate open, it is asked about");
+
+        for bad in [
+            &b"not json"[..],
+            br#"{"scope":"row","first_call":"a","last_call":"b","work":["x"]}"#,
+            br#"{"tug_session_id":"s","scope":"row","first_call":"a","last_call":"b","work":[]}"#,
+        ] {
+            let outcome = sup.handle_control("write_work_summary", bad, 10).await;
+            assert!(matches!(outcome, ControlOutcome::Error(_)));
+        }
     }
 
     /// A foreground call that reported leaves its runs in the ledger when

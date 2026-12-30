@@ -16,6 +16,9 @@
 
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { PropertyStore } from "@/lib/property-store";
+import type { CheckOutcome } from "@/lib/transcript-rows/checks";
+import { workedLine } from "@/lib/transcript-rows/head-text";
+import { type WorkStretch, type WorkSummaries, workStretchKey } from "@/lib/transcript-rows/work-summary";
 
 import { BashToolBlock, composeTerminalData, narrowStructured } from "./blocks/bash-tool-block";
 import { extractTextOutput, isTugCorrectedCall, renderedToolBlock } from "./session-assistant-renderer-dispatch";
@@ -28,6 +31,22 @@ export interface WorkedRow {
   folds: ReadonlySet<string>;
   /** The calls among them, oldest first; never empty. */
   calls: readonly ToolUseMessage[];
+}
+
+/** The stretch of work a fold is. */
+export const workedStretch = ({ calls }: Pick<WorkedRow, "calls">): WorkStretch => ({
+  scope: "turn",
+  firstCall: calls[0].toolUseId,
+  lastCall: calls[calls.length - 1].toolUseId,
+});
+
+/** The fold's line: the one written for exactly its work, and what the work came to until there is one. */
+export function workedTitle(
+  work: Pick<WorkedRow, "calls">,
+  checks: CheckOutcome,
+  summaries: WorkSummaries,
+): string | undefined {
+  return summaries[workStretchKey(workedStretch(work))] ?? workedLine(work.calls, checks);
 }
 
 /** The fold's key. The row's first call is Claude's own and outlives a replay. */

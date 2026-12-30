@@ -119,6 +119,12 @@ describe("loadTranscript", () => {
     expect(() => loadTranscript(path)).toThrow(/missing turns/);
   });
 
+  test("reads keepsTranscript, and refuses one that is not a boolean", () => {
+    expect(loadTranscript(writeTranscriptFile({ ...makeMinimalTranscript(), keepsTranscript: true })).keepsTranscript).toBe(true);
+    const path = writeTranscriptFile({ ...makeMinimalTranscript(), keepsTranscript: 1 });
+    expect(() => loadTranscript(path)).toThrow(/keepsTranscript=1/);
+  });
+
   test("reads answersCatchUp, and refuses one that is not a boolean", () => {
     expect(loadTranscript(writeTranscriptFile(makeMinimalTranscript())).answersCatchUp).toBeUndefined();
     expect(loadTranscript(writeTranscriptFile({ ...makeMinimalTranscript(), answersCatchUp: false })).answersCatchUp).toBe(false);
@@ -548,6 +554,40 @@ describe("request_replay", () => {
     captured.length = 0;
     engine.answerReplay();
     expect(captured.map((m) => m.type)).toEqual(["replay_started", "replay_complete"]);
+  });
+
+  test("keepsTranscript answers a read of the session from its finished turns", () => {
+    const captured: OutboundMessage[] = [];
+    const engine = new StubReplayEngine({
+      transcript: {
+        schemaVersion: TRANSCRIPT_SCHEMA_VERSION,
+        tugcodeVersion: "stub",
+        keepsTranscript: true,
+        turns: [
+          { index: 0, outputs: turn("a") },
+          { index: 1, outputs: turn("b") },
+        ],
+      },
+      sessionId: "sess-1",
+      emit: (m) => captured.push(m),
+    });
+    engine.answerReplay({ lastTurns: 40 });
+    expect(captured.at(-1)).toMatchObject({ type: "replay_complete", count: 0, totalTurns: 0 });
+    engine.dispatchTurn();
+    engine.dispatchTurn();
+    const read = (window?: Parameters<typeof engine.answerReplay>[0]) => {
+      captured.length = 0;
+      engine.answerReplay(window);
+      return captured.filter((m) => m.type === "assistant_text").map((m) => (m as { msg_id: string }).msg_id);
+    };
+    expect(read()).toEqual(["a", "b"]);
+    expect(read({ lastTurns: 40 })).toEqual(["a", "b"]);
+    expect(read({ lastTurns: 1 })).toEqual(["b"]);
+    expect(captured.at(-1)).toMatchObject({ count: 1, firstLoadedTurnIndex: 1, hasOlder: true });
+    // The deck refuses a replayed end that has timing and no cost.
+    expect(captured.find((m) => m.type === "turn_complete")).toMatchObject({
+      telemetry: { cost: { inputTokens: 0, totalCostUsd: 0 }, sessionInitTokens: null },
+    });
   });
 
   test("a turn still streaming rides the bracket as its snapshot, after the finished turns", () => {

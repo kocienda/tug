@@ -28,6 +28,7 @@ import {
   FeedId,
   encodeCodeInputPayload,
   encodeRequestReplay,
+  encodeWriteWorkSummary,
   DEFAULT_REPLAY_WINDOW_TURNS,
   type FeedIdValue,
 } from "@/protocol";
@@ -92,6 +93,7 @@ import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 import { traceStop, type StopDoor } from "./stop-trace";
 import { installDevLogSink } from "./dev-log-port";
 import { pathResolutionStore } from "./annotator/path-resolution";
+import type { WorkSummaryRequest } from "./transcript-rows/work-summary";
 import type {
   CodeSessionEvent,
   RefsResultActionEvent,
@@ -1060,6 +1062,8 @@ export class CodeSessionStore extends Subscribable {
       // The lines written for Bash calls with no description of their own;
       // reference passed through unchanged ([L02]).
       commandDescriptions: this.state.commandDescriptions,
+      // The lines written for finished work, on the same terms.
+      workSummaries: this.state.workSummaries,
     };
     this._cachedSnapshot = snap;
     return snap;
@@ -1640,6 +1644,16 @@ export class CodeSessionStore extends Subscribable {
       FeedId.CODE_INPUT,
       encodeCodeInputPayload({ type: "remove_directory", directory }, this.tugSessionId),
     );
+  }
+
+  /**
+   * Have a line written for a stretch of work that just finished. Whether to
+   * ask is the caller's to know; an answer arrives in `workSummaries`.
+   */
+  askWorkSummary(request: WorkSummaryRequest): void {
+    if (this._disposed) return;
+    const frame = encodeWriteWorkSummary(this.tugSessionId, request);
+    this.write(frame.feedId, frame.payload);
   }
 
   /**

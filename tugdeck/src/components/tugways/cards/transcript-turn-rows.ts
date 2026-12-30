@@ -10,7 +10,7 @@
 
 import type { AssistantText, AssistantThinking, Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { PropertyStore } from "@/lib/property-store";
-import { type GroupKind, rowItems, type RowKind, type TranscriptRow, transcriptRows } from "@/lib/transcript-rows/rows";
+import { type GroupKind, rowItems, type RowKind, rowsSoFar, type TranscriptRow } from "@/lib/transcript-rows/rows";
 import type { TranscriptView } from "@/lib/transcript-view-store";
 
 import { isTugCorrectedCall, NullToolBlock, resolveToolBlock } from "./session-assistant-renderer-dispatch";
@@ -53,6 +53,8 @@ export interface TurnRows {
    * yet: drawn now, it might have to move when its input arrives.
    */
   placed: ReadonlySet<string>;
+  /** The key of the row the next call may still join, or `null` when something stands after them all. */
+  openKey: string | null;
 }
 
 /** Whether any switch that gathers calls into rows is on. */
@@ -103,9 +105,9 @@ function rowsIn(
   turnKey: string,
   streamingStore: PropertyStore,
   turnOver: boolean,
-): TranscriptRow[] {
+): ReturnType<typeof rowsSoFar> {
   const textOf = shownText(messages, turnKey, streamingStore);
-  return transcriptRows(rowItems(messages, { textOf, neverPaints, corrected: isTugCorrectedCall }, turnOver));
+  return rowsSoFar(rowItems(messages, { textOf, neverPaints, corrected: isTugCorrectedCall }, turnOver));
 }
 
 /** The rows of a whole finished turn, whichever switches are on. */
@@ -114,7 +116,7 @@ export function finishedRows(
   turnKey: string,
   streamingStore: PropertyStore,
 ): TranscriptRow[] {
-  return rowsIn(messages, turnKey, streamingStore, true);
+  return rowsIn(messages, turnKey, streamingStore, true).rows;
 }
 
 /**
@@ -141,7 +143,8 @@ export function turnRows(
   const headBefore = new Map<string, HeadedRow>();
   const rowOf = new Map<string, HeadedRow>();
   const placed = new Set<string>();
-  for (const row of rowsIn(messages, turnKey, streamingStore, turnOver)) {
+  const { rows, lastIsOpen } = rowsIn(messages, turnKey, streamingStore, turnOver);
+  for (const row of rows) {
     for (const id of row.callIds) placed.add(id);
     const kind = headKind(row, view);
     if (kind === null || row.callIds.length === 0) continue;
@@ -153,5 +156,5 @@ export function turnRows(
     headBefore.set(row.callIds[0], headed);
     for (const id of row.callIds) rowOf.set(id, headed);
   }
-  return { headBefore, rowOf, placed };
+  return { headBefore, rowOf, placed, openKey: lastIsOpen ? rows[rows.length - 1].key : null };
 }

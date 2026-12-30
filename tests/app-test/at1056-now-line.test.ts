@@ -61,17 +61,15 @@ const TURN: Turn = {
 /** The words the line is to go through, each state once, in order. */
 const STATES = [
   "Waiting for the model",
-  "Writing a Read call",
-  "Writing a Read call | parser.ts",
-  "Running a Read call | parser.ts",
+  "Reading",
+  "Reading | parser.ts",
   "Waiting for the model",
-  "Writing a Read call",
-  "Writing a Read call | lexer.ts",
-  "Running a Read call | lexer.ts",
+  "Reading",
+  "Reading | lexer.ts",
   "Waiting for the model",
   "Answering",
-  "Writing a Bash call",
-  `Running | ${LONG}`,
+  "Writing a command",
+  LONG,
   "Waiting for the model",
   "Answering",
 ];
@@ -90,12 +88,14 @@ interface Watched {
 const WATCH = `(function () {
   const seen = { reads: 0, empty: 0, states: [], heights: [], played: [] };
   let stood = false;
+  // Words cut to the line's room are in the page whole beside what is shown.
+  const whole = (el) => (el.querySelector(".tug-middle-cut-full") ?? el).textContent.trim();
   const read = () => {
     const line = document.querySelector('${LINE}');
     if (line === null && !stood) return;
     stood = true;
     seen.reads += 1;
-    const label = line === null ? "" : line.querySelector(".tug-state-mark-label").textContent.trim();
+    const label = line === null ? "" : whole(line.querySelector(".tug-state-mark-label"));
     if (label === "") { seen.empty += 1; return; }
     const about = line.querySelector(".session-z1c-subject .tug-middle-cut-full");
     const said = about === null ? label : label + " | " + about.textContent;
@@ -129,6 +129,9 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         const until = (probe: string): Promise<unknown> => card.waitForCondition<boolean>(probe, { timeoutMs: 12_000 });
         const says = (words: string): Promise<unknown> =>
           until(`(document.querySelector('${LINE}')?.textContent ?? "").includes(${JSON.stringify(words)})`);
+        /** The call is written and runs: the line has dropped how much was written. */
+        const runs = (): Promise<unknown> =>
+          until(`!(document.querySelector('${LINE}')?.textContent ?? "kB").includes("kB")`);
         const tall = (): Promise<number> => card.evalJS<number>(TURN_HEIGHT);
         const keep = async (name: string): Promise<void> => {
           const kept = join(tmpdir(), `at1056-${name}.png`);
@@ -165,11 +168,11 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
 
         // ── Two reads, the second joining the first's closed row ──────────
         for (const at of [0, 1]) {
-          await writeCall(at, "Writing a Read call");
+          await writeCall(at, "Reading");
           if (at === 1) await keep("writing");
           beats.push(await beatsNow());
           await tell.run(TURN, at);
-          await says("Running a Read call");
+          await runs();
           beats.push(await beatsNow());
           await tell.finish(TURN, at);
           await says("Waiting for the model");
@@ -178,9 +181,9 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await says("Answering");
 
         // ── A check that runs long enough to be timed ─────────────────────
-        await writeCall(3, "Writing a Bash call");
+        await writeCall(3, "Writing a command");
         await tell.run(TURN, 3);
-        await says("Running");
+        await says(LONG);
         await until(`document.querySelectorAll('${HEAD}').length === 2`);
         const clockAtStart = await card.evalJS<number>(`document.querySelectorAll('${HEAD_CLOCK}').length`);
         const running = await tall();
