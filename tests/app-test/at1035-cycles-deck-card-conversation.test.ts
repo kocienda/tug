@@ -2,15 +2,17 @@
  * AT1035: how an arc came about, under the opened arc on the full-size Cycles
  * & Arcs card.
  *
- *   1. What the arc is blocking stands over the recap, which quotes what the
- *      user asked for, the brief's Purpose, the last thing said on the arc
- *      and its picture.
+ *   1. What the arc is blocking stands over its sections: the steps, then the
+ *      summary, which quotes what the user asked for, the brief's Purpose, the
+ *      last thing said on the arc and its picture.
  *   2. Under it stands an excerpt of the conversation that launched the arc
  *      and the one that worked it. A shown turn is the user's words and the
  *      answer, whole, in the type a Session card shows them in; a stage's
  *      prompt is its act alone, and an offered command can be copied and not
  *      run. What was left out inside a turn is a count, and a press shows it.
- *   3. The conversation folds away, and stays so for that mark when it is
+ *   3. A section is carried by its header and set down above another, and
+ *      stands there when the mark is closed and opened again.
+ *      The conversation folds away, and stays so for that mark when it is
  *      closed and opened again, and for no other. A quotation's source shows
  *      it for now and scrolls the card to the words in their place, and the
  *      card is the only scroller. The text selects.
@@ -179,7 +181,7 @@ const READ = `(() => {
     play: all('.tugx-md-run-play').map((el) => getComputedStyle(el).display),
     pictures: all('[data-slot="work-conversation-picture"]').length,
     blocking: all('[data-slot="cycle-relations"] [data-slot="cycle-entry-group"]').map((el) => [el.querySelector(".cycle-entry-group-heading"), ...el.querySelectorAll(".cycle-entry-list-title")].map(text)),
-    order: ["cycle-relations", "arc-recap", "cycles-card-mark-steps", "work-conversation-half"].map((s) => d.querySelector('[data-slot="' + s + '"]').getBoundingClientRect().top),
+    order: ["cycle-relations", "cycles-card-mark-steps", "arc-recap", "work-conversation-half"].map((s) => d.querySelector('[data-slot="' + s + '"]').getBoundingClientRect().top),
     scrollers: all("*").filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).map((el) => el.className),
     wide: d.scrollWidth - d.clientWidth,
   };
@@ -281,7 +283,7 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         expect(read.blocking).toEqual([["Blocking:", "The next thing"]]);
         expect(read.blocks.next, "which is what comes next, and is said once").toBeUndefined();
         expect(read.blocks.waiting).toBeUndefined();
-        expect(read.order, "what it blocks, the recap, the steps, then the conversation").toEqual([...read.order].sort((a, b) => a - b));
+        expect(read.order, "what it blocks, the steps, the summary, then the conversation").toEqual([...read.order].sort((a, b) => a - b));
 
         const [came, work] = read.halves;
         expect(came!.title).toBe("How it came about");
@@ -346,6 +348,23 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         await card.evalJS<boolean>(`(() => { document.querySelector('[data-slot="cycles-card-scroll"]').scrollTop = 0; return true; })()`);
         await settle();
 
+        // The summary is carried by its header and set down above the steps.
+        const SECTIONS = `Array.from(document.querySelectorAll('${DETAIL} .mark-sections > .tug-accordion-item')).map((el) => el.getAttribute("data-accordion-item-value")).join(" ")`;
+        expect(await card.evalJS<string>(SECTIONS)).toBe("steps summary conversation");
+        const STEPS_HEAD = `${DETAIL} [data-slot="cycles-card-mark-steps"] > .tug-accordion-header`;
+        await card.evalJS<boolean>(`(() => { document.querySelector('${STEPS_HEAD}').scrollIntoView({ block: "center" }); return true; })()`);
+        await settle();
+        const stepsHead = await card.getElementBounds(STEPS_HEAD);
+        await card.nativeDragElement(`${DETAIL} [data-slot="cycles-card-mark-summary"] > .tug-accordion-header`, {
+          x: Math.round(stepsHead.x + stepsHead.width / 2),
+          y: Math.round(stepsHead.y + 4),
+        });
+        await card.waitForCondition<boolean>(`${SECTIONS} === "summary steps conversation"`, { timeoutMs: 5000 });
+        expect(await card.evalJS<number>(`document.querySelectorAll('${DETAIL} [data-slot="arc-recap-block"]').length`), "the drop did not fold it").toBeGreaterThan(0);
+        await card.evalJS<boolean>(`(() => { document.querySelector('[data-slot="cycles-card-scroll"]').scrollTop = 0; return true; })()`);
+        await settle();
+        await keep("at1035-carried");
+
         // Discard asks where it can be seen.
         const CONFIRM = '[data-slot="tug-confirm-popover"]';
         await card.nativeClickAtElement(`${DETAIL} [data-slot="arc-verb"][data-verb="discard"]`);
@@ -365,7 +384,7 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         await card.waitForCondition<boolean>(`document.querySelector('${thumb} img').naturalWidth === 1`, { timeoutMs: 5000 });
 
         // Folded away, the conversation stays so for this mark alone.
-        const FOLD = `${DETAIL} [data-slot="work-conversation"] .mark-fold-press`;
+        const FOLD = `${DETAIL} [data-slot="work-conversation"] .tug-accordion-trigger`;
         const halves = (count: number): Promise<boolean> =>
           card.waitForCondition<boolean>(
             `document.querySelector('${FOLD}') !== null && document.querySelectorAll('${DETAIL} [data-slot="work-conversation-half"]').length === ${count}`,
@@ -385,6 +404,7 @@ describe.skipIf(!SHOULD_RUN)("AT1035: an opened arc's recap and conversation", (
         await press(first);
         await halves(0);
         await settle();
+        expect(await card.evalJS<string>(SECTIONS), "the sections stand where they were set down").toBe("summary steps conversation");
 
         // The last words' source goes to them, and shows them for now.
         await card.nativeClickAtElement(`${DETAIL} [data-block="last"] [data-slot="arc-recap-in-place"]`);

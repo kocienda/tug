@@ -19,13 +19,13 @@
    Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
    row, the markdown and the atoms keep their own tokens. */
 
-/* Its halves stand apart, and under the fold's own heading in rank. */
+/* Its halves stand apart, and under the section's own heading in rank. */
 .work-conversation-halves {
   display: flex;
   flex-direction: column;
   gap: 28px;
   min-inline-size: 0;
-  padding-block-start: 8px;
+  padding-block-start: 4px;
 }
 
 /* Its rows, their type and the space between them are `.session-transcript-type`'s,

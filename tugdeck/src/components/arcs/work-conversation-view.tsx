@@ -13,9 +13,10 @@
  * A message taller than most of the card is folded to its opening. Nothing
  * here scrolls by itself: the card is the one scroller.
  *
- * The whole of it is under one fold, shown until someone folds it away and
- * kept as they left it for that mark alone (`cycle-conversation-store`). A
- * link into it (`useConversationFold`) shows it for now and keeps nothing.
+ * The whole of it is one section of the opened mark (`mark-section`), shown
+ * until someone folds it away and kept as they left it for that mark alone
+ * (`cycle-conversation-store`). A link into it (`useConversationFold`) shows
+ * it for now and keeps nothing.
  *
  * A part that could not be read says why in a line, and any words the sketch
  * kept of it stand there.
@@ -43,7 +44,7 @@ import "./work-conversation-view.css";
 
 import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { MarkFold } from "@/components/arcs/mark-section";
+import { MarkSections, type MarkFoldSection } from "@/components/arcs/mark-section";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { AtomMarkdownBody } from "@/components/tugways/cards/atom-markdown-body";
@@ -116,9 +117,11 @@ interface ConversationFold {
   keep: (open: boolean) => void;
   /** Do `then` with the conversation drawn, showing it for now when it is folded away. */
   show: (then: () => void) => void;
+  /** Where the conversation is drawn while it is shown. */
+  seat: React.RefObject<HTMLDivElement | null>;
 }
 
-const FoldContext = createContext<ConversationFold>({ open: true, keep: () => {}, show: (then) => then() });
+const FoldContext = createContext<ConversationFold>({ open: true, keep: () => {}, show: (then) => then(), seat: { current: null } });
 
 /** The fold the conversation of the opened mark stands under. */
 export const useConversationFold = (): ConversationFold => useContext(FoldContext);
@@ -128,13 +131,32 @@ function useFold(cycle: string, mark: string): ConversationFold {
   const folded = useConversationFolded(cycle, mark);
   const [sought, setSought] = useState<{ reveal: () => void } | null>(null);
   const open = !folded || sought !== null;
+  const seat = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (sought === null) return;
+    let live = true;
     // The map takes the new height at the end of one frame, so there is room to scroll in the next.
+    const reveal = (): void => {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(sought.reveal);
+      });
+    };
+    // Its section is drawn by the next frame, and is still opening then: it
+    // has its whole height only once it has opened.
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(sought.reveal);
+      const opening = seat.current?.closest(".tug-accordion-content")?.getAnimations() ?? [];
+      if (opening.length === 0) {
+        frame = requestAnimationFrame(sought.reveal);
+        return;
+      }
+      void Promise.allSettled(opening.map((one) => one.finished)).then(() => {
+        if (live) reveal();
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+    };
   }, [sought]);
   const keep = useCallback(
     (shown: boolean): void => {
@@ -144,7 +166,7 @@ function useFold(cycle: string, mark: string): ConversationFold {
     [cycle, mark],
   );
   const show = useCallback((then: () => void): void => (open ? then() : setSought({ reveal: then })), [open]);
-  return useMemo(() => ({ open, keep, show }), [open, keep, show]);
+  return useMemo(() => ({ open, keep, show, seat }), [open, keep, show]);
 }
 
 /**
@@ -325,8 +347,21 @@ export const turnName = (who: ConversationEntry["who"], turn: number): string =>
 /** What finds a turn's rows in the conversation: the segment that holds it, and its number there. */
 export const turnKey = (session: string, turn: number): string => `${session}:${turn}`;
 
-/** Both halves under their fold, or the one line that says why there are none yet. */
+/** A sketch's conversation: both halves as the one section under it, or the one line that says why there are none yet. */
 export function WorkConversationView({
+  read,
+  retry,
+}: {
+  read: HeldRead<WorkConversation>;
+  retry: () => void;
+}): React.ReactElement | null {
+  const section = useConversationSection(read);
+  if (read.status !== "read") return <WorkConversationUnread read={read} retry={retry} />;
+  return section !== null ? <MarkSections sections={[section]} /> : null;
+}
+
+/** The one line that says why a conversation is not drawn: it is being read, or could not be. */
+export function WorkConversationUnread({
   read,
   retry,
 }: {
@@ -335,7 +370,7 @@ export function WorkConversationView({
 }): React.ReactElement | null {
   if (read.status === "reading") return <WorkConversationReading />;
   if (read.status === "failed") return <Failed what="The conversation" retry={retry} />;
-  return <Folded conversation={read.value} />;
+  return null;
 }
 
 export function WorkConversationReading({ what = "conversation" }: { what?: "conversation" | "brief" }): React.ReactElement {
@@ -359,16 +394,24 @@ function Failed({ what, retry }: { what: string; retry: () => void }): React.Rea
   );
 }
 
-function Folded({ conversation }: { conversation: WorkConversation }): React.ReactElement | null {
-  const { open, keep } = useConversationFold();
+/** The conversation as a section of the opened mark, once it is read and there is any of it. */
+export function useConversationSection(read: HeldRead<WorkConversation> | undefined): MarkFoldSection | null {
+  const { open, keep, seat } = useConversationFold();
+  if (read?.status !== "read") return null;
+  const conversation = read.value;
   if (conversation.came_about.length + conversation.work.length === 0) return null;
-  return (
-    <MarkFold title={conversationWords(conversation)} slot="work-conversation" open={open} onOpenChange={keep}>
-      <div className="work-conversation-halves">
+  return {
+    name: "conversation",
+    title: conversationWords(conversation),
+    slot: "work-conversation",
+    open,
+    onOpenChange: keep,
+    children: (
+      <div ref={seat} className="work-conversation-halves">
         <Halves conversation={conversation} />
       </div>
-    </MarkFold>
-  );
+    ),
+  };
 }
 
 /** Kept from drawing again while the conversation is the same one: the card draws on every frame of the cycle. */

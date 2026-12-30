@@ -2,12 +2,16 @@
  * cycles-card-detail — what an opened mark holds on the full-size Cycles &
  * Arcs card, across the card under the mark's row.
  *
- * An entry says everything the product knows about it, in one column: its
- * whole title, how it stands, its verbs, its named rows
- * (`cycles-card-rows`), what blocks it and what it blocks
- * (`cycle-relations`), its steps folded to a count, and the keeper's account
- * of it. The verbs and the steps are the ones every cycle surface draws, so
- * they do and look what they do and look elsewhere.
+ * An entry says everything the product knows about it, in one column. Its
+ * header never folds: its whole title, how it stands, its verbs, its named
+ * rows (`cycles-card-rows`), what blocks it and what it blocks
+ * (`cycle-relations`), and the keeper's account of it. Under the header are
+ * its sections, one accordion (`mark-section`): its steps, a summary of how it
+ * came about and where it stands, and its conversation. Each folds, and each
+ * is carried by its header above or below the others; the order they are set
+ * down in is kept for every mark, and what is folded for each mark alone
+ * (`cycle-conversation-store`). The verbs and the steps are the ones every
+ * cycle surface draws, so they do and look what they do and look elsewhere.
  *
  * A spike or a checklist holds the body every surface opens it to
  * (`SpikeBody`, `ChecklistBody`), and its rows after it. A spike's body heads
@@ -33,8 +37,8 @@
  * inside is a read-only document: its text is selected by a drag and copied,
  * and the atoms in it answer a press and a right-click.
  *
- * An arc also says how it came about: a recap under its rows, and at its foot
- * the conversation that launched it and the one that worked it. Both are read
+ * An arc also says how it came about: its summary, and the conversation that
+ * launched it and the one that worked it. Both are read
  * when it opens, and are drawn together once they are. While it runs, each turn
  * is added as it ends (`keep-reading` holds the reading still). Promised work, which
  * nobody has talked about yet, says what the brief that promised it is for.
@@ -49,9 +53,9 @@
 
 import "./cycles-card-detail.css";
 
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { arcRecap, recapBrief } from "@/components/arcs/arc-recap";
+import { arcRecap, recapBrief, type RecapBlock } from "@/components/arcs/arc-recap";
 import { ArcRecapView, BriefAtom } from "@/components/arcs/arc-recap-view";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import {
@@ -64,8 +68,14 @@ import {
   type CycleSketchRow,
 } from "@/components/arcs/cycles-card-rows";
 import { KeepReading } from "@/components/arcs/keep-reading";
-import { MarkFold, MarkSection } from "@/components/arcs/mark-section";
-import { WorkConversationReading, WorkConversationScope, WorkConversationView } from "@/components/arcs/work-conversation-view";
+import { MarkSection, MarkSections, type MarkFoldSection } from "@/components/arcs/mark-section";
+import {
+  useConversationSection,
+  WorkConversationReading,
+  WorkConversationScope,
+  WorkConversationUnread,
+  WorkConversationView,
+} from "@/components/arcs/work-conversation-view";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
@@ -92,10 +102,20 @@ import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import { atomRegisterVars } from "@/lib/atom-register";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
 import type { ArcStep } from "@/lib/changeset-types";
+import {
+  keepMarkSectionOrder,
+  keepStepsShown,
+  keepSummaryFolded,
+  useMarkSectionOrder,
+  useStepsShown,
+  useSummaryFolded,
+  type MarkSectionName,
+} from "@/lib/cycle-conversation-store";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
 import { entrySubject, type ConversationSubject } from "@/lib/work-conversation";
-import { briefTexts, useHeldRead, useWorkConversation } from "@/lib/work-conversation-store";
+import type { WorkConversation } from "@/lib/work-conversation";
+import { briefTexts, useHeldRead, useWorkConversation, type HeldRead } from "@/lib/work-conversation-store";
 
 /** What an opened mark may hold that answers a right-click with a menu of its own: some atoms, and an arc's verbs. */
 const PARTS_WITH_MENUS =
@@ -309,18 +329,11 @@ function EntryBody({
         read={read}
         relations={[...cycleRelationsBefore(read, entry), ...(spike === undefined ? cycleRelationsAfter(read, entry) : [])]}
       />
-      {reading ? (
-        <WorkConversationReading what={subject !== undefined ? "conversation" : "brief"} />
-      ) : (
-        <ArcRecapView blocks={recap} projectDir={entry.arcProject ?? read.projectDir} read={read} />
-      )}
-      {steps.length > 0 ? (
-        <FoldedSteps steps={steps} live={entry.state === "running"} />
-      ) : none !== null ? (
-        <div className="cycles-card-mark-standing">{none}</div>
-      ) : null}
+      {steps.length === 0 && none !== null ? <div className="cycles-card-mark-standing">{none}</div> : null}
       <CycleKeeperBlocks read={read} on={entry.key} />
-      {talk !== undefined && !reading ? <WorkConversationView read={talk} retry={retry} /> : null}
+      {reading ? <WorkConversationReading what={subject !== undefined ? "conversation" : "brief"} /> : null}
+      <EntrySections read={read} entry={entry} steps={steps} recap={recap} talk={reading ? undefined : talk} />
+      {talk !== undefined && !reading ? <WorkConversationUnread read={talk} retry={retry} /> : null}
     </div>
   );
   return subject !== undefined ? (
@@ -334,18 +347,62 @@ function EntryBody({
   );
 }
 
-/** An arc's steps, folded to how many are done until they are asked for. */
-function FoldedSteps({ steps, live }: { steps: readonly ArcStep[]; live: boolean }): React.ReactElement {
-  const [open, setOpen] = useState(false);
-  return (
-    <MarkFold title={cycleStepsWords(steps)} slot="cycles-card-mark-steps" open={open} onOpenChange={setOpen}>
-      <TugPopupListFrame variant="item" layout="flush">
-        <TugPopupListScroller>
-          <ArcStepItems steps={steps} live={live} />
-        </TugPopupListScroller>
-      </TugPopupListFrame>
-    </MarkFold>
-  );
+/**
+ * The sections under an entry's header, each drawn only when it has something
+ * to hold: its steps, folded to how many are done until they are asked for,
+ * its summary, and its conversation. They stand in the order someone set them
+ * down in, which is one order for every mark.
+ */
+function EntrySections({
+  read,
+  entry,
+  steps,
+  recap,
+  talk,
+}: {
+  read: CycleRead;
+  entry: CycleReadEntry;
+  steps: readonly ArcStep[];
+  recap: readonly RecapBlock[];
+  talk: HeldRead<WorkConversation> | undefined;
+}): React.ReactElement | null {
+  const order = useMarkSectionOrder();
+  const stepsShown = useStepsShown(read.id, entry.key);
+  const summaryFolded = useSummaryFolded(read.id, entry.key);
+  const conversation = useConversationSection(talk);
+  const sections: Record<MarkSectionName, MarkFoldSection | null> = {
+    steps:
+      steps.length > 0
+        ? {
+            name: "steps",
+            title: cycleStepsWords(steps),
+            slot: "cycles-card-mark-steps",
+            open: stepsShown,
+            onOpenChange: (open) => keepStepsShown(read.id, entry.key, open),
+            children: (
+              <TugPopupListFrame variant="item" layout="flush">
+                <TugPopupListScroller>
+                  <ArcStepItems steps={steps} live={entry.state === "running"} />
+                </TugPopupListScroller>
+              </TugPopupListFrame>
+            ),
+          }
+        : null,
+    summary:
+      recap.length > 0
+        ? {
+            name: "summary",
+            title: "Summary",
+            slot: "cycles-card-mark-summary",
+            open: !summaryFolded,
+            onOpenChange: (open) => keepSummaryFolded(read.id, entry.key, !open),
+            children: <ArcRecapView blocks={recap} projectDir={entry.arcProject ?? read.projectDir} read={read} />,
+          }
+        : null,
+    conversation,
+  };
+  const drawn = order.flatMap((name) => sections[name] ?? []);
+  return <MarkSections sections={drawn} onReorder={keepMarkSectionOrder} />;
 }
 
 function RowContent({

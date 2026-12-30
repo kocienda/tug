@@ -10,14 +10,14 @@
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .mark-section-title (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .mark-section-from (color) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mark-fold (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .mark-sections header (rule), the accordion's `section` variant |
  */
 
-/* mark-section.css — an opened mark's sections and folds, on the mark's own
-   ground.
+/* mark-section.css — an opened mark's sections, on the mark's own ground.
 
-   Laws: [L16] pairings declared; [L19] component authoring guide; [L20] the
-   fold header keeps its own tokens. */
+   Laws: [L06] a carried section's look follows `data-dragging`; [L16] pairings
+   declared; [L19] component authoring guide; [L20] the accordion keeps its
+   own tokens. */
 
 .mark-section {
   display: flex;
@@ -36,7 +36,8 @@
   max-inline-size: 66ch;
 }
 
-/* A fold's title is text as well as a press: a drag over it selects its words. */
+/* A folding section's title is text as well as a press: a selection that
+   runs through it takes its words. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .mark-section-title {
   margin: 0;
@@ -55,13 +56,33 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.mark-fold {
-  padding-block-start: 14px;
-  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+/* ── The folding sections ───────────────────────────────────────────────────
+   One accordion under the mark's header. The wrap is the carry's container,
+   which the drop caret is placed within. */
+.mark-sections-wrap {
+  position: relative;
+  min-inline-size: 0;
 }
 
-/* As wide as its words, so the rest of its line is ground. */
-.mark-fold-press {
-  align-self: flex-start;
+/* Each header is ruled off from what stands above it (the accordion's
+   `section` variant), in the air a section has. */
+.mark-sections {
+  --tugx-accordion-header-padding-block: 12px;
+  min-inline-size: 0;
+}
+
+/* What an open section holds, with room under it before the next rule. */
+.mark-sections-body {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding-block-end: 20px;
+}
+
+/* A section being carried by its header: lifted over its siblings and faded,
+   so the caret's gap reads through it. */
+.mark-sections > [data-dragging="true"] {
+  position: relative;
+  z-index: 3;
+  opacity: 0.6;
 }

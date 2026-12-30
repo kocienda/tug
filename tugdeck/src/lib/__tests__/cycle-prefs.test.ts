@@ -1,6 +1,7 @@
 /**
  * What a cycle surface keeps across a reload: the keeper changes someone has
- * opened on each cycle, and the conversations someone has folded away.
+ * opened on each cycle, what someone has folded away or shown under each
+ * opened mark, and the order an opened mark's sections stand in.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -8,7 +9,22 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead, CycleReadAct } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
-import { CYCLE_CONVERSATION_DOMAIN, keepConversationFolded, readConversationsFolded } from "@/lib/cycle-conversation-store";
+import {
+  arrangeMarkSections,
+  CYCLE_CONVERSATION_DOMAIN,
+  CYCLE_SECTIONS_DOMAIN,
+  CYCLE_STEPS_DOMAIN,
+  CYCLE_SUMMARY_DOMAIN,
+  keepConversationFolded,
+  keepMarkSectionOrder,
+  keepStepsShown,
+  keepSummaryFolded,
+  MARK_SECTIONS,
+  readConversationsFolded,
+  readMarkSectionOrder,
+  readStepsShown,
+  readSummariesFolded,
+} from "@/lib/cycle-conversation-store";
 import { CYCLE_SEEN_DOMAIN, cycleSeenAfter, markCycleSeen, readCycleSeen } from "@/lib/cycle-seen-store";
 import type { TaggedValue, TugbankClient } from "@/lib/tugbank-client";
 import { getTugbankClient, setTugbankClient } from "@/lib/tugbank-singleton";
@@ -73,6 +89,51 @@ describe("the conversations folded away on a cycle", () => {
   test("keeping what is kept already writes nothing", () => {
     keepConversationFolded("cycle-1", "e1", false);
     expect(bank.puts).toEqual([]);
+  });
+
+  test("a summary is shown until it is folded and steps are folded until they are shown, each kept apart", () => {
+    expect(readSummariesFolded("cycle-1").size).toBe(0);
+    expect(readStepsShown("cycle-1").size).toBe(0);
+    keepSummaryFolded("cycle-1", "e1", true);
+    keepStepsShown("cycle-1", "e2", true);
+    expect([...readSummariesFolded("cycle-1")]).toEqual(["e1"]);
+    expect([...readStepsShown("cycle-1")]).toEqual(["e2"]);
+    expect(readConversationsFolded("cycle-1").size).toBe(0);
+    expect(bank.puts.map(([domain]) => domain)).toEqual([CYCLE_SUMMARY_DOMAIN, CYCLE_STEPS_DOMAIN]);
+    keepStepsShown("cycle-1", "e2", false);
+    expect(readStepsShown("cycle-1").size).toBe(0);
+  });
+});
+
+describe("the order an opened mark's sections stand in", () => {
+  test("the steps head the list, then the summary, then the conversation, until one is moved", () => {
+    expect(MARK_SECTIONS).toEqual(["steps", "summary", "conversation"]);
+    expect(readMarkSectionOrder()).toEqual(["steps", "summary", "conversation"]);
+  });
+
+  test("a drop is kept, and read back by every mark", () => {
+    keepMarkSectionOrder(["conversation", "steps", "summary"]);
+    expect(readMarkSectionOrder()).toEqual(["conversation", "steps", "summary"]);
+    expect(bank.puts).toEqual([[CYCLE_SECTIONS_DOMAIN, "order", { kind: "json", value: ["conversation", "steps", "summary"] }]]);
+    expect(readMarkSectionOrder()).toBe(readMarkSectionOrder());
+  });
+
+  test("a mark that draws only some sections moves only those", () => {
+    // No steps drawn: the conversation is set down above the summary.
+    keepMarkSectionOrder(["conversation", "summary"]);
+    expect(readMarkSectionOrder()).toEqual(["steps", "conversation", "summary"]);
+  });
+
+  test("setting them down where they stood writes nothing", () => {
+    keepMarkSectionOrder(["steps", "summary", "conversation"]);
+    keepMarkSectionOrder(["summary", "conversation"]);
+    expect(bank.puts).toEqual([]);
+  });
+
+  test("what was kept is read for what it names, and the rest stand where they do by default", () => {
+    expect(arrangeMarkSections("conversation")).toEqual(["steps", "summary", "conversation"]);
+    expect(arrangeMarkSections(["conversation"])).toEqual(["conversation", "steps", "summary"]);
+    expect(arrangeMarkSections(["summary", "gone", "summary", 3, "steps"])).toEqual(["summary", "steps", "conversation"]);
   });
 });
 
