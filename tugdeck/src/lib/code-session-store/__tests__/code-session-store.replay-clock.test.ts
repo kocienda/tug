@@ -612,6 +612,7 @@ describe("CodeSessionStore — replay silence deadline", () => {
       phase: snap.phase,
       sessionMode: snap.sessionMode,
       replayPreflightActive: snap.replayPreflightActive,
+      replayEverCompleted: snap.replayEverCompleted,
       lastError: snap.lastError,
     };
   };

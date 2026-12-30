@@ -69,15 +69,15 @@ export interface ColdRestoreSignals {
   phase: CodeSessionSnapshot["phase"];
   sessionMode: CodeSessionSnapshot["sessionMode"];
   replayPreflightActive: boolean;
+  replayEverCompleted: boolean;
   lastError: CodeSessionSnapshot["lastError"];
 }
 
 /**
  * What `deriveColdRevealPending` reads: the replay-window signals plus
- * the two monotonic latches around the reveal.
+ * the monotonic latch the reveal's first settle sets.
  */
 export interface ColdRevealSignals extends ColdRestoreSignals {
-  replayEverCompleted: boolean;
   coldRevealSettled: boolean;
 }
 
@@ -139,6 +139,12 @@ export function deriveRestoreGateHold(s: ColdRevealSignals): boolean {
  * deadline below), gated to `sessionMode === "resume"` so a fresh
  * new-mode binding's brief JSONL-missing round-trip is not gated.
  *
+ * Only a store's first replay is a cold restore. Once one has closed
+ * (`replayEverCompleted`, which never resets) the transcript is on screen,
+ * and every later bracket — a catch-up, a reconnect's re-read, a
+ * load-previous — adds to a card the user is already reading. None of them
+ * may raise the app-modal over it.
+ *
  * A non-null `lastError` forces the predicate false: any error must
  * mount the body so its error banner shows and `useSessionCardObserver`
  * can route a `resume_failed` back to the picker — the placeholder
@@ -151,6 +157,7 @@ export function deriveRestoreGateHold(s: ColdRevealSignals): boolean {
  */
 export function deriveColdRestoreActive(s: ColdRestoreSignals): boolean {
   if (s.lastError !== null) return false;
+  if (s.replayEverCompleted) return false;
   if (s.replayPreflightActive) return true;
   return s.phase === "replaying" && s.sessionMode === "resume";
 }

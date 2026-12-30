@@ -316,6 +316,7 @@ const STATUS_ROW_FIELDS = [
   "goal",
   "replayWindow",
   "replayPreflightActive",
+  "replayEverCompleted",
   "lastError",
   ...INFLIGHT_CLOCK_FIELDS,
 ] as const;

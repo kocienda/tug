@@ -209,10 +209,16 @@ pub trait SessionsRecorder: Send + Sync {
     fn record_turn_latch(&self, _session_id: &str, _latch: crate::session_ledger::TurnLatch) {}
 
     /// Close a segment's turn latch and keep the turn it names, for a site
-    /// with no supervisor entry to read an id from — the segment a rotation
-    /// released, the one `/clear` dropped. The ledger recorder pushes the row
-    /// when it moved. The default holds nothing.
+    /// with no supervisor entry to read an id from — the one `/clear` dropped.
+    /// The ledger recorder pushes the row when it moved. The default holds
+    /// nothing.
     fn record_turn_closed(&self, _session_id: &str) {}
+
+    /// Take the open turn latch off a segment whose turn moved to the one
+    /// that replaced it. The turn goes on, so the row stops naming it rather
+    /// than saying it ended. The ledger recorder pushes the row when it
+    /// moved. The default holds nothing.
+    fn record_turn_moved_off(&self, _session_id: &str) {}
 }
 
 /// Call the recorder on the blocking pool and await the answer — the one way
@@ -720,6 +726,12 @@ impl SessionsRecorder for LedgerSessionsRecorder {
             self.broadcast_row(session_id);
         }
     }
+
+    fn record_turn_moved_off(&self, session_id: &str) {
+        if self.ledger.release_turn_latch(session_id) {
+            self.broadcast_row(session_id);
+        }
+    }
 }
 
 /// The ordered lineage a `request_replay` carries, or `None` when there is
@@ -1155,9 +1167,8 @@ mod tests {
         assert_eq!(ledger.turn_latch("claude-abc"), closed("t2"));
     }
 
-    /// The close for a site with no supervisor entry — the segment a rotation
-    /// released, the one `/clear` dropped — keeps the turn the latch names and
-    /// pushes the row once.
+    /// The close for a site with no supervisor entry — the segment `/clear`
+    /// dropped — keeps the turn the latch names and pushes the row once.
     #[test]
     fn a_turn_closed_without_an_entry_keeps_its_id_and_pushes_once() {
         use crate::session_ledger::TurnLatch;

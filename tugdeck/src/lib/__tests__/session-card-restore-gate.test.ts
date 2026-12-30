@@ -59,6 +59,18 @@ describe("deriveColdRestoreActive", () => {
     ).toBe(true);
   });
 
+  it("false for a replay over a card already restored — a catch-up is not a restore", () => {
+    // An arc's stage change once asked a catch-up of the card it was running
+    // on, and the app-modal rose over a transcript the user was reading.
+    const catchUp = signals({
+      phase: "replaying",
+      replayEverCompleted: true,
+      coldRevealSettled: true,
+    });
+    expect(deriveColdRestoreActive(catchUp)).toBe(false);
+    expect(deriveRestoreGateHold(catchUp)).toBe(false);
+  });
+
   it("false while phase is replaying on a new binding", () => {
     // A fresh new-mode binding's JSONL-missing round-trip is a brief
     // no-op — not a cold restore to hold the placeholder across.

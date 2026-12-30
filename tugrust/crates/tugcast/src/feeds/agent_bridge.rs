@@ -2846,21 +2846,6 @@ async fn relay_session_io_tracked(
                                     );
                                 }
                             }
-                            // The latch belongs to the entry's current
-                            // segment only. A prompt queued while this
-                            // segment spawned (a rotation's stage prompt)
-                            // filed its open under the segment it replaces,
-                            // whose row stays `live`; nothing would ever close
-                            // it there, so the latch leaves that row here.
-                            if let (Some(previous), Some(current)) =
-                                (previous_claude_id.clone(), claude_id.as_deref())
-                                && previous != current
-                            {
-                                offload_recorder(sessions_recorder, move |r| {
-                                    r.record_turn_closed(&previous)
-                                })
-                                .await;
-                            }
                             // A prompt that beat this init opened its turn
                             // with no claude id to file the latch under, and
                             // the row it belongs on exists only now: file it
@@ -2902,6 +2887,29 @@ async fn relay_session_io_tracked(
                                         line,
                                     ),
                                 );
+                            }
+                            // The latch belongs to the entry's current
+                            // segment only. A prompt queued while this
+                            // segment spawned (a rotation's stage prompt)
+                            // filed its open under the segment it replaces,
+                            // whose row stays `live`; nothing would ever close
+                            // it there, so the latch leaves that row here.
+                            //
+                            // Last, after the new row holds the turn and the
+                            // card is seated on it: the deck reads a card's
+                            // turn off the row the card is seated on, so a
+                            // push of the old row any earlier tells a card
+                            // whose turn is just starting that it has none.
+                            // And the turn moved rather than ended, so the old
+                            // row stops naming it.
+                            if let (Some(previous), Some(current)) =
+                                (previous_claude_id.clone(), claude_id.as_deref())
+                                && previous != current
+                            {
+                                offload_recorder(sessions_recorder, move |r| {
+                                    r.record_turn_moved_off(&previous)
+                                })
+                                .await;
                             }
                             // The folders the session holds follow it onto
                             // the new row, so a fork, a rewind or a continue
@@ -5493,7 +5501,10 @@ mod tests {
         let control_for_relay = control_tx.clone();
         let relay = tokio::spawn(async move {
             let recorder: Arc<dyn SessionsRecorder> =
-                Arc::new(LedgerSessionsRecorder::new(Arc::clone(&ledger_for_relay)));
+                Arc::new(LedgerSessionsRecorder::with_broadcast(
+                    Arc::clone(&ledger_for_relay),
+                    control_for_relay.clone(),
+                ));
             relay_session_io(
                 &tug_session_id,
                 &entry_for_relay,
@@ -5693,7 +5704,7 @@ mod tests {
         );
 
         let stage = segment_line("rotation", "root", "stage-1", r#","stage":"implement""#);
-        drive_segments_with(
+        let (_entry, pushed) = drive_segments_with(
             sessions.clone(),
             "root",
             Some("line-1"),
@@ -5712,6 +5723,30 @@ mod tests {
         assert!(
             sessions.turn_active("stage-1"),
             "the turn is the new segment's"
+        );
+
+        // The card reads its turn off the row it is seated on, so what reaches
+        // the deck, in order, must never say the turn it is running is over.
+        let row_at = |id: &str, active: bool| {
+            pushed.iter().position(|f| {
+                f["action"] == "session_updated"
+                    && f["session_id"] == id
+                    && f["fields"]["turn_active"] == active
+            })
+        };
+        let opened = row_at("stage-1", true).expect("the new row says the turn is open");
+        let seated = pushed
+            .iter()
+            .position(|f| f["action"] == "session_line_seated")
+            .expect("the card is seated on the new segment");
+        let released = row_at("root", false).expect("the old row lets the turn go");
+        assert!(
+            opened < seated && seated < released,
+            "opened {opened}, seated {seated}, released {released}"
+        );
+        assert!(
+            pushed[released]["fields"]["turn_id"].is_null(),
+            "a turn that moved is not one the old row says ended"
         );
     }
 

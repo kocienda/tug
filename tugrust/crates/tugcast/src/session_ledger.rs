@@ -7585,13 +7585,28 @@ impl SessionLedger {
 
     /// Close a segment's latch and keep the turn it names — the close for a
     /// site that has no supervisor entry to read an id from (a segment marked
-    /// closed or failed, the segment a rotation released, the one `/clear`
-    /// dropped). True when it moved.
+    /// closed or failed, the one `/clear` dropped). True when it moved.
     pub fn close_turn_latch(&self, session_id: &str) -> bool {
         let mut latches = self.turn_latches.lock();
         match latches.get_mut(session_id) {
             Some(held) if held.active => {
                 held.active = false;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Take an open latch off a segment whose turn moved to another one: the
+    /// segment a rotation released. The turn has not ended, so unlike
+    /// [`close_turn_latch`](Self::close_turn_latch) the row stops naming it:
+    /// an idle reading that names a turn says that turn is over, and a card
+    /// running it would believe that. True when it moved.
+    pub fn release_turn_latch(&self, session_id: &str) -> bool {
+        let mut latches = self.turn_latches.lock();
+        match latches.get_mut(session_id) {
+            Some(held) if held.active => {
+                *held = TurnLatch::default();
                 true
             }
             _ => false,

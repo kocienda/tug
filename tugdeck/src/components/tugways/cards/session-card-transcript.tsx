@@ -2665,11 +2665,20 @@ export const SessionTranscriptHost = forwardRef<
     codeSessionStore.subscribe,
     () => codeSessionStore.getSnapshot().loadingPrevious,
   );
+  // So is a catch-up over a transcript already restored: the paint gate
+  // hides a transcript while it is built, and blanking one the user is
+  // reading makes the card wink out for the length of the bracket. [L02]
+  const everReplayed = useSyncExternalStore(
+    codeSessionStore.subscribe,
+    () => codeSessionStore.getSnapshot().replayEverCompleted,
+  );
 
   // Batch-load freeze for the inner list's per-commit scroll battery
-  // ([L04] settle handshake). `loadActive` mirrors the Z0 load-control
-  // bar's own flag — true across the restore replay window and every
-  // "load previous" bracket. It drops at `replay_complete`, but the list
+  // ([L04] settle handshake). `loadActive` is true across every replay
+  // window of a resumed card: the cold restore, a catch-up over a card
+  // already restored, and every "load previous" bracket. It is wider than
+  // the Z0 load-control bar's own flag, which a catch-up does not raise.
+  // It drops at `replay_complete`, but the list
   // then mounts the whole batch and settles every cell's measured height
   // over the next few commits; running the pin / anchor-writer on each of
   // those forces a full-transcript layout repeatedly. `settlingAfterLoad`
@@ -2681,7 +2690,11 @@ export const SessionTranscriptHost = forwardRef<
     codeSessionStore.subscribe,
     useCallback(() => {
       const s = codeSessionStore.getSnapshot();
-      return s.loadingPrevious || deriveColdRestoreActive(s);
+      return (
+        s.loadingPrevious ||
+        deriveColdRestoreActive(s) ||
+        (s.phase === "replaying" && s.sessionMode === "resume" && s.lastError === null)
+      );
     }, [codeSessionStore]),
   );
   // The Z0 strip is a RESUME surface. Its whole content is the load window —
@@ -3795,7 +3808,7 @@ export const SessionTranscriptHost = forwardRef<
               scrollbar="drawn"
               // [DT10] paint gate: the list keeps its layout and measures its
               // cells while a replay window is open, then reveals settled.
-              concealed={isReplaying && !loadingPrevious}
+              concealed={isReplaying && !everReplayed && !loadingPrevious}
               modalCell={modalCell}
               onRenderedRangeChange={handleFindRenderedRangeChange}
               // Z0 ([D97]) is the list's permanent leading row — it scrolls
