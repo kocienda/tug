@@ -288,6 +288,7 @@ export const MonitorToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="monitor-tool-block"
       toolName={toolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

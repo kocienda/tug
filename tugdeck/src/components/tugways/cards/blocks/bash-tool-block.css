@@ -163,8 +163,11 @@
   --tugx-toolheader-clamp-lines: 1;
 }
 /* Not the permission preview, which marks nothing as switched. A receipt is
- * named, so it keeps the height its header had while the commit ran. */
+ * named, so it keeps the height its header had while the commit ran. A call
+ * whose input has not arrived holds no command and marks nothing either; it
+ * takes the height it will have when the words land. */
 :root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header:has([data-tugx-find-switched]),
+:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header:not(:has([data-slot="bash-tool-block-command"])),
 :root[data-describe-commands] [data-slot="bash-tool-block"][data-variant="receipt"] > .tool-call-header {
   --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
 }

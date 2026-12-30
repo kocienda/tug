@@ -244,6 +244,7 @@ export const WorktreeToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="worktree-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

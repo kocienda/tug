@@ -267,8 +267,10 @@ export interface BlockChromeProps {
    * first line stopped. Set by the receipt blocks, whose identity is a
    * sentence rather than a command. A wrapping-target header — one whose
    * detail is a `command` row, or an `argsSummary` standing in for one —
-   * takes flow mode on its own, so this prop is only for a chip-identity
-   * header that wants it anyway.
+   * takes flow mode on its own once it has that text. A tool block whose text
+   * arrives after the block does sets this too, so its header is laid out for
+   * the text from the start: as a row of cells it stands 3px taller, and hops
+   * when the text lands.
    */
   flowTrailing?: boolean;
   /**

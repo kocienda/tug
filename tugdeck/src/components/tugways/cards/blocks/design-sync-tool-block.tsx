@@ -159,6 +159,7 @@ export const DesignSyncToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="design-sync-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

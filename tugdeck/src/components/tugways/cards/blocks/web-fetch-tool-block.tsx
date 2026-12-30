@@ -235,6 +235,7 @@ export const WebFetchToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="web-fetch-tool-block"
       toolName={toolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

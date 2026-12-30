@@ -238,6 +238,7 @@ export const CronToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="cron-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

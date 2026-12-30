@@ -714,6 +714,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
       toolName={toolName}
       // The name gives way to the text beside it, so not before there is one.
       nameSwitched={well !== undefined}
+      flowTrailing
       command={command}
       resultSummary={resultSummary}
       status={status}

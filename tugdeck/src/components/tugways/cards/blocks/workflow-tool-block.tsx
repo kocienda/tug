@@ -213,6 +213,7 @@ export const WorkflowToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="workflow-tool-block"
       toolName="Workflow"
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

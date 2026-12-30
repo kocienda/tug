@@ -171,6 +171,7 @@ export const SavePluginToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="save-plugin-tool-block"
       toolName="SavePlugin"
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

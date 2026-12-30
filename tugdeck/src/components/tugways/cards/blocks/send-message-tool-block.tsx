@@ -295,6 +295,7 @@ export const SendMessageToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="send-message-tool-block"
       toolName="SendMessage"
       argsSummary={argsSummary}
+      flowTrailing
       resultSummary={resultSummary}
       status={status}
       phase={phase}

@@ -203,6 +203,7 @@ export const ReportFindingsToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="report-findings-tool-block"
       toolName="ReportFindings"
       argsSummary={argsSummary}
+      flowTrailing
       resultSummary={resultSummary}
       status={status}
       phase={phase}

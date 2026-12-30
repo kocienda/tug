@@ -206,6 +206,7 @@ export const ShareOnboardingGuideToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="share-onboarding-guide-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

@@ -19,6 +19,10 @@
  * description is then found once, in whichever of the two shows, across a
  * flip back.
  *
+ * A call is on screen under its tool's name before its input arrives. Its
+ * header is already the height it has once the description lands, so nothing
+ * below it moves.
+ *
  * The third call's command is one line of several statements. Its well sets
  * them out a line each, coloured and numbered, and a match in it stays
  * painted when the colour arrives.
@@ -229,6 +233,35 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         const onLong = await read(card, long);
         expect(onLong.header, "a long description wraps").toBeGreaterThan(onDescribed.header + 10);
         expect(onLong.descriptionCut, "and none of it is cut").toBe(false);
+
+        // ── A call named before its input arrives does not change height ──
+        const pending = `${SID}-pending`;
+        const pendingUse = (input: Record<string, unknown>): Promise<unknown> =>
+          frame(app, {
+            type: "tool_use",
+            msg_id: `${SID}-mp`,
+            tool_use_id: pending,
+            tool_name: "Bash",
+            input,
+            seq: 90,
+          });
+        const inPending = (selector: string): string =>
+          `document.querySelector(${JSON.stringify(`${blockOf(pending)} ${selector}`)})`;
+        const headerHeight = `${inPending(".tool-call-header")}.getBoundingClientRect().height`;
+        await pendingUse({});
+        await card.waitForCondition<boolean>(`${inPending(".tool-call-header")} !== null`, { timeoutMs: 10_000 });
+        expect(
+          await card.evalJS<boolean>(`${inPending('[data-slot="bash-tool-block-command"]')} === null`),
+          "the call has only its name",
+        ).toBe(true);
+        const named = await card.evalJS<number>(headerHeight);
+        await pendingUse({ command: "ls", description: "List the files" });
+        await card.waitForCondition<boolean>(
+          `${inPending('[data-slot="bash-tool-block-description"]')} !== null`,
+          { timeoutMs: 10_000 },
+        );
+        expect(await card.evalJS<number>(headerHeight), "the description arrives without a hop").toBe(named);
+        await frame(app, { type: "tool_result", tool_use_id: pending, is_error: false, output: "ok\n" });
 
         // ── Find counts the text that shows, and never both ──────────────
         await openFindBar(app);

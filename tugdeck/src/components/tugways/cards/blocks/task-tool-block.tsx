@@ -535,6 +535,7 @@ export const TaskToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="task-tool-block"
       toolName={toolName}
       argsSummary={argsSummary}
+      flowTrailing
       resultSummary={resultSummary}
       status={status}
       phase={phase}

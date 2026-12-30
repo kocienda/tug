@@ -217,6 +217,7 @@ export const RemoteTriggerToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="remote-trigger-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

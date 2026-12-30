@@ -357,6 +357,7 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="web-search-tool-block"
       toolName={toolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

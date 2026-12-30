@@ -222,6 +222,7 @@ export const GlobToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="glob-tool-block"
       toolName={toolName}
       command={command}
+      flowTrailing
       resultSummary={resultSummary}
       status={status}
       phase={phase}

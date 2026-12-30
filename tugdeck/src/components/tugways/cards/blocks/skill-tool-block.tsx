@@ -266,6 +266,7 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="skill-tool-block"
       toolName={toolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

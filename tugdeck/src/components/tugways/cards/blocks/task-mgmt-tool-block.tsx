@@ -331,6 +331,7 @@ export const TaskMgmtToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="task-mgmt-tool-block"
       toolName={composedToolName}
       argsSummary={argsSummary}
+      flowTrailing
       status={status}
       phase={phase}
       caution={caution}

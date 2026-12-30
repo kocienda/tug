@@ -441,6 +441,7 @@ export const GrepToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="grep-tool-block"
       toolName={toolName}
       command={command}
+      flowTrailing
       resultSummary={resultSummary}
       status={status}
       phase={phase}
