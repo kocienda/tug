@@ -377,6 +377,22 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await card.click(`${RUN} ${RESULTS}`);
         await appears(card, `${RUN} ${ROW}`);
         expect(await count(card, `${RUN} ${ROW}`)).toBe(4);
+        // The list scrolls, so it clips at its left edge. That edge stands out
+        // past a running dot's pulse, which reaches 1.75 times the dot's box,
+        // and the dots still line up with the fold's title.
+        const room = await card.evalJS<{ clip: number; dot: number; width: number; line: number }>(`(function () {
+          const run = document.querySelector(${JSON.stringify(RUN)});
+          const rows = run.querySelector('[data-slot="report-figure-rows"]');
+          const dot = rows.querySelector('.tug-progress-pulsing-dot').getBoundingClientRect();
+          return {
+            clip: rows.getBoundingClientRect().left,
+            dot: dot.left,
+            width: dot.width,
+            line: run.querySelector(${JSON.stringify(RESULTS)}).getBoundingClientRect().left,
+          };
+        })()`);
+        expect(room.dot - room.clip, "the pulse is not clipped").toBeGreaterThanOrEqual(room.width * 0.375);
+        expect(Math.abs(room.dot - room.line), "the dots keep their column").toBeLessThan(1);
         expect(await text(card, `${RUN} [data-slot="report-figure-phases"]`)).toContain("Xcode build");
         const RECOVERED = `${RUN} ${ROW}[data-recovered]`;
         expect(await text(card, RECOVERED)).toContain("at0360-session-identity-menu");

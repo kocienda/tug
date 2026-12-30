@@ -100,11 +100,16 @@ body {
   padding-top: var(--tug-space-2xs);
 }
 
-/* Twenty rows, and past that the list scrolls. */
+/* Twenty rows, and past that the list scrolls. A list that scrolls clips on
+   both axes, and a running dot's pulse paints 3.75px past its 10px box, so the
+   list takes that room as padding and gives it back as margin: the clip edge
+   moves out past the pulse and no row moves. */
 .report-figure-rows {
   display: flex;
   flex-direction: column;
   max-height: calc(20 * 20px);
+  margin-inline-start: -4px;
+  padding-inline-start: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
