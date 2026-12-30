@@ -1,7 +1,7 @@
 /**
  * at1047-described-command-header.test.ts — with Describe Commands on, a
- * Bash header is one line saying what the call is for, and the switch
- * restyles the blocks already on screen.
+ * Bash header says what the call is for, whole and in the prose face, and the
+ * switch restyles the blocks already on screen.
  *
  * A Bash call's header holds its command and, when the call has one, its
  * description. `<html>` carries `data-describe-commands` while the switch is
@@ -13,13 +13,22 @@
  * Off, both show the command, clamped to a few lines. The bank value flips
  * on: the described call shows its description and the other keeps its
  * command, both one line tall, and the header's two elements are the ones
- * that were there before. A word that is in the command and in the
+ * that were there before. The tool's name and its count of lines are gone,
+ * the description is in the sans face, and a third call's long description
+ * wraps with none of it cut. A word that is in the command and in the
  * description is then found once, in whichever of the two shows, across a
  * flip back.
+ *
+ * The third call's command is one line of several statements. Its well sets
+ * them out a line each, coloured and numbered, and a match in it stays
+ * painted when the colour arrives.
  *
  * @covers tugdeck/src/lib/describe-commands-store.ts
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.css
+ * @covers tugdeck/src/components/tugways/cards/blocks/bash-command-well.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/bash-command-well.css
+ * @covers tugdeck/src/lib/shell-statements.ts
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-description.ts
  * @covers tugdeck/src/components/tugways/cards/blocks/tool-header-projection.ts
  * @covers tugdeck/src/components/tugways/blocks/tool-header-detail.tsx
@@ -50,6 +59,18 @@ const COMMAND = [
   "echo done",
 ].join("\n");
 const DESCRIPTION = "Fetch the marmot pages and pack them";
+/** Too long for one line of the card. */
+const LONG_DESCRIPTION =
+  "Fetch every page of the published manual, check that each one arrived with something in it, " +
+  "and pack the lot into an archive that the release script can attach to the announcement";
+const ONE_LINER = 'cd out; for page in quokka install; do test -s "$page.html" || echo "$page"; done; ls -la';
+const SET_OUT = [
+  "cd out",
+  "for page in quokka install; do",
+  '  test -s "$page.html" || echo "$page"',
+  "done",
+  "ls -la",
+].join("\n");
 
 interface Reading {
   on: boolean;
@@ -59,6 +80,11 @@ interface Reading {
   /** Both header elements are the ones that were marked. */
   sameNodes: boolean;
   header: number;
+  nameShown: boolean;
+  countShown: boolean;
+  /** The description's face is the body's, and no line of it is cut. */
+  descriptionSans: boolean;
+  descriptionCut: boolean;
 }
 
 function frame(app: App, decoded: Record<string, unknown>): Promise<unknown> {
@@ -83,6 +109,10 @@ function read(card: BodyApp, id: string): Promise<Reading> {
       descriptionShown: description === null ? null : shown(description),
       sameNodes: command.__at1047 === true && (description === null || description.__at1047 === true),
       header: block.querySelector(".tool-call-header").getBoundingClientRect().height,
+      nameShown: shown(block.querySelector(".tool-call-header-name")),
+      countShown: Array.from(block.querySelectorAll('.tool-call-header-summary[data-counts="line"]')).some(shown),
+      descriptionSans: description !== null && !/mono/i.test(getComputedStyle(description).fontFamily),
+      descriptionCut: description !== null && description.scrollHeight > description.clientHeight + 1,
     };
   })()`);
 }
@@ -131,7 +161,7 @@ async function flip(card: BodyApp, on: boolean): Promise<void> {
 
 describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in plain words", () => {
   test(
-    "the switch shows the description in the command's place, on one line, and Find reads what shows",
+    "the switch shows the description whole in the command's place, and Find reads what shows",
     async () => {
       const app = await launchTugApp({ testName: "at1047-described-command-header" });
       try {
@@ -165,6 +195,7 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         };
         const described = await run({ command: COMMAND, description: DESCRIPTION });
         const bare = await run({ command: COMMAND.replace("marmot", "intro") });
+        const long = await run({ command: ONE_LINER, description: LONG_DESCRIPTION });
 
         // ── Off: both headers show the command, a few lines of it ────────
         const offDescribed = await read(card, described);
@@ -173,6 +204,8 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         expect(offDescribed.commandShown).toBe(true);
         expect(offDescribed.descriptionShown, "off, the description is not shown").toBe(false);
         expect(offBare.descriptionShown).toBeNull();
+        expect(offDescribed.nameShown, "off, the header names its tool").toBe(true);
+        expect(offDescribed.countShown, "off, the header counts what was printed").toBe(true);
         expect(offDescribed.header).toBe(offBare.header);
         await mark(card, described);
         await mark(card, bare);
@@ -188,6 +221,14 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         expect(onBare.header, "described or not, the header is the same one line").toBe(onDescribed.header);
         expect(onDescribed.sameNodes, "the switch remounted nothing").toBe(true);
         expect(onBare.sameNodes).toBe(true);
+        for (const reading of [onDescribed, onBare]) {
+          expect(reading.nameShown, "on, no name stands before the line").toBe(false);
+          expect(reading.countShown, "on, no count of lines stands after it").toBe(false);
+        }
+        expect(onDescribed.descriptionSans, "a description is prose, in the prose face").toBe(true);
+        const onLong = await read(card, long);
+        expect(onLong.header, "a long description wraps").toBeGreaterThan(onDescribed.header + 10);
+        expect(onLong.descriptionCut, "and none of it is cut").toBe(false);
 
         // ── Find counts the text that shows, and never both ──────────────
         await openFindBar(app);
@@ -206,6 +247,22 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         expect(back.commandShown).toBe(true);
         expect(back.descriptionShown).toBe(false);
         expect(back.sameNodes).toBe(true);
+
+        // ── The well sets a one-line script out, and Find keeps its place ─
+        await app.nativeKey("a", ["cmd"]);
+        await app.nativeType("quokka");
+        await flip(card, true);
+        await card.click(`${blockOf(long)} [data-slot="tool-block-well-toggle"]`);
+        const well = `document.querySelector(${JSON.stringify(`${blockOf(long)} [data-slot="bash-tool-block-command-well"]`)})`;
+        await card.waitForCondition<boolean>(`${well} !== null && ${well}.querySelector('[class*="tug-syn-"]') !== null`, {
+          timeoutMs: 10_000,
+        });
+        expect(await card.evalJS<string>(`${well}.textContent`), "a statement a line").toBe(SET_OUT);
+        expect(await card.evalJS<number>(`${well}.querySelectorAll(".bash-command-well-number").length`)).toBe(5);
+        await card.waitForCondition<boolean>(`${PAINTED} === "bash-tool-block-command-well"`, {
+          timeoutMs: 15_000,
+        });
+        expect(await readChip(app)).toBe("1 of 1");
       } finally {
         await app.close();
       }

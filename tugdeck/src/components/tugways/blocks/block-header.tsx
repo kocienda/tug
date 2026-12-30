@@ -218,7 +218,11 @@ function LiveLineCount({ toolUseId }: { toolUseId: string }): React.ReactElement
   }, [store, words, toolUseId]);
   if (!shown) return null;
   return (
-    <span className="tool-call-header-summary tug-line-box" data-slot="tool-call-header-summary">
+    <span
+      className="tool-call-header-summary tug-line-box"
+      data-slot="tool-call-header-summary"
+      data-counts="line"
+    >
       <TugBadge emphasis="ghost" role="inherit" size="sm">
         <span ref={setWords} />
       </TugBadge>
@@ -240,6 +244,8 @@ export interface BlockHeaderProps {
    * that interpolate the name fall back to a neutral "block".
    */
   toolName?: string;
+  /** Forwarded to {@link BlockStrip}: a stylesheet may hide the name. */
+  nameSwitched?: boolean;
   /**
    * Accessible name for the row when the visible name slot is deliberately
    * empty. `ariaSubject` — what the copy button and the fold cue interpolate
@@ -378,6 +384,7 @@ export const BlockHeader = React.forwardRef<
   {
     phase = "idle",
     toolName,
+    nameSwitched = false,
     ariaName,
     leading,
     accessory,
@@ -457,6 +464,8 @@ export const BlockHeader = React.forwardRef<
           key={i}
           className="tool-call-header-summary tug-line-box"
           data-slot="tool-call-header-summary"
+          // What a count counts, for a stylesheet that shows some and not others.
+          data-counts={entry.kind === "count" ? entry.noun : undefined}
         >
           {entry.kind === "diff" ? (
             // Diff stat — two ghost badges that take the header's own text
@@ -564,6 +573,7 @@ export const BlockHeader = React.forwardRef<
       // ever match. The units then fall out of correspondence and every
       // match in the row addresses the wrong container ([P02]).
       nameFindable={toolName !== undefined && toolName !== ""}
+      nameSwitched={nameSwitched}
       // The detail column — the target (chip or wrapping command); the strip's
       // flexible spacer when empty.
       detail={target}

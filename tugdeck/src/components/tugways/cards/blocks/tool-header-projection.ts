@@ -62,6 +62,7 @@ import {
   narrowBashInput,
   narrowStructured as narrowBashStructured,
 } from "./bash-tool-block";
+import { shellStatements } from "@/lib/shell-statements";
 import { bashDescription } from "./bash-description";
 import { parseGitCommit } from "@/components/tugways/body-kinds/commit-block";
 import {
@@ -171,7 +172,9 @@ interface HeaderProjection {
  * The header holds two texts, the command and the call's description, and a
  * stylesheet shows one: the description while the Describe Commands switch is
  * on and the call has one, the command otherwise. `describeCommands` is that
- * switch, so the target projected is the one on screen. A call with no
+ * switch, so the target projected is the one on screen. The same rules hide
+ * the tool's name while the switch is on and there is a command, so it is not
+ * projected then; a commit's composed name stays. A call with no
  * description of its own may have been given a line by a side model;
  * `written` is the session's lines by call, and the call's stands where its
  * own would.
@@ -183,6 +186,7 @@ function bashHeader(
 ): HeaderProjection {
   const input = narrowBashInput(message.input);
   const command = input.command;
+  const hasCommand = command !== undefined && command !== "";
   // The block draws neither text until the command has begun to arrive.
   const described =
     describeCommands && command !== undefined
@@ -202,20 +206,21 @@ function bashHeader(
     return { name: "Git Commit", target: described ?? command };
   }
   return {
-    name: message.toolName,
-    target: described ?? (command !== undefined && command !== "" ? command : undefined),
+    name: describeCommands && hasCommand ? undefined : message.toolName,
+    target: described ?? (hasCommand ? command : undefined),
   };
 }
 
 /**
- * The text of a block's open well, in DOM order: a Bash call's whole command.
+ * The text of a block's open well, in DOM order: a Bash call's whole command,
+ * set out a statement a line as the well draws it.
  * Empty for every other block, and for a Bash call with no command yet. The
  * caller gates it on the well being open.
  */
 export function toolWellParts(message: ToolUseMessage): string[] {
   if (renderedToolBlock(message) !== BashToolBlock) return [];
   const command = narrowBashInput(message.input).command;
-  return command !== undefined && command !== "" ? [command] : [];
+  return command !== undefined && command !== "" ? [shellStatements(command)] : [];
 }
 
 /** The Agent header's args span — the agent type and description, adjacent. */

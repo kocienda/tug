@@ -224,6 +224,12 @@ export interface BlockChromeProps {
    */
   toolName?: string;
   /**
+   * Whether a stylesheet may hide the name whole. Forwarded to
+   * {@link BlockHeader}, which marks the name so Find counts it only while it
+   * shows.
+   */
+  nameSwitched?: boolean;
+  /**
    * Accessible name for the row when `toolName` is deliberately omitted.
    * Forwarded verbatim to {@link BlockHeader}, where `ariaSubject` resolves
    * `toolName ?? ariaName ?? "block"` for the copy and fold affordances. A
@@ -419,6 +425,7 @@ export interface BlockChromeProps {
 
 export const BlockChrome: React.FC<BlockChromeProps> = ({
   toolName,
+  nameSwitched,
   ariaName,
   leading,
   argsSummary,
@@ -638,6 +645,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         flowTrailing={flowTrailing || wrappingTarget}
         phase={phase ?? statusToPhase(status)}
         toolName={toolName}
+        nameSwitched={nameSwitched}
         ariaName={ariaName}
         leading={leading}
         accessory={headerAccessory}

@@ -52,6 +52,13 @@ describe("toolWellParts — the text of an open well", () => {
     expect(toolWellParts(call({ toolName: "Bash", input: { command } }))).toEqual([command]);
   });
 
+  test("a well holds its command a statement a line, as the block draws it", () => {
+    const command = "cd web; for f in a b; do cat $f; done";
+    expect(toolWellParts(call({ toolName: "Bash", input: { command } }))).toEqual([
+      "cd web\nfor f in a b; do\n  cat $f\ndone",
+    ]);
+  });
+
   test("a Bash call with no command yet, and every other tool, has no well", () => {
     expect(toolWellParts(call({ toolName: "Bash", input: {} }))).toEqual([]);
     expect(toolWellParts(call({ toolName: "Bash", input: { command: "" } }))).toEqual([]);
@@ -75,14 +82,14 @@ describe("toolHeaderParts — per-wrapper header text", () => {
     });
     expect(toolHeaderParts(described)).toEqual(["Bash", "just app-test"]);
     expect(toolHeaderParts(described, false)).toEqual(["Bash", "just app-test"]);
-    expect(toolHeaderParts(described, true)).toEqual(["Bash", "Run the app tests"]);
+    expect(toolHeaderParts(described, true)).toEqual(["Run the app tests"]);
   });
 
   test("with the switch on, a Bash call with no description keeps its command", () => {
     const bare = call({ toolName: "Bash", input: { command: "just app-test" } });
     const blank = call({ toolName: "Bash", input: { command: "just app-test", description: "  " } });
-    expect(toolHeaderParts(bare, true)).toEqual(["Bash", "just app-test"]);
-    expect(toolHeaderParts(blank, true)).toEqual(["Bash", "just app-test"]);
+    expect(toolHeaderParts(bare, true)).toEqual(["just app-test"]);
+    expect(toolHeaderParts(blank, true)).toEqual(["just app-test"]);
   });
 
   test("a description with no command yet projects nothing, as the block draws nothing", () => {
@@ -108,9 +115,9 @@ describe("toolHeaderParts — per-wrapper header text", () => {
   test("a call with no description projects the line written for it while the switch is on", () => {
     const bare = call({ toolName: "Bash", toolUseId: "tu-w", input: { command: "just app-test" } });
     const written = { "tu-w": " Run the app tests ", "tu-other": "Something else" };
-    expect(toolHeaderParts(bare, true, written)).toEqual(["Bash", "Run the app tests"]);
+    expect(toolHeaderParts(bare, true, written)).toEqual(["Run the app tests"]);
     expect(toolHeaderParts(bare, false, written)).toEqual(["Bash", "just app-test"]);
-    expect(toolHeaderParts(bare, true, { "tu-other": "Something else" })).toEqual(["Bash", "just app-test"]);
+    expect(toolHeaderParts(bare, true, { "tu-other": "Something else" })).toEqual(["just app-test"]);
   });
 
   test("a call's own description stands ahead of a written line", () => {
@@ -119,7 +126,7 @@ describe("toolHeaderParts — per-wrapper header text", () => {
       toolUseId: "tu-w",
       input: { command: "just app-test", description: "Run them" },
     });
-    expect(toolHeaderParts(own, true, { "tu-w": "A written line" })).toEqual(["Bash", "Run them"]);
+    expect(toolHeaderParts(own, true, { "tu-w": "A written line" })).toEqual(["Run them"]);
   });
 
   test("a git-commit receipt projects its composed name and the command it keeps", () => {

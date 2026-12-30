@@ -55,7 +55,9 @@
  *
  *   - The header shows the command clamped while the block is collapsed. The
  *     chrome's `well` opens the whole of it under the header, with its own
- *     Copy, by a control of its own: while the input streams, while the call
+ *     Copy, by a control of its own, set out a statement a line and coloured
+ *     as shell ({@link BashCommandWell}); its Copy writes the command as it
+ *     ran. It opens while the input streams, while the call
  *     runs, after it returns and while its background job runs, and without
  *     opening the output. Not in preview, whose header is the command whole.
  *
@@ -123,6 +125,7 @@ import {
 
 import { BlockChrome, type BlockWell } from "../../blocks/block-chrome";
 import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
+import { BashCommandWell } from "./bash-command-well";
 import { bashDescription } from "./bash-description";
 import type { BlockNotice } from "../../blocks/block-notice";
 import { TugIconButton } from "../../tug-icon-button";
@@ -392,21 +395,6 @@ function tellBlockItsWidestFigure(figure: HTMLElement): void {
 }
 
 /**
- * The whole command, in the block's well. Mounted only while the well is open,
- * so its text is on screen whenever it is in the DOM: it is marked findable,
- * and `tool-header-projection`'s `toolWellParts` projects it for an open well.
- * The paths in it are annotated in place, as the header's are.
- */
-const BashCommandWell: React.FC<{ command: string }> = ({ command }) => {
-  const ref = useAnnotatedElement<HTMLElement>([command]);
-  return (
-    <code ref={ref} data-slot="bash-tool-block-command-well" data-tugx-findable="">
-      {command}
-    </code>
-  );
-};
-
-/**
  * What the well says when the header's line was not the call's own: a second
  * model wrote it, with the command and little else to go on.
  */
@@ -487,9 +475,11 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   //
   // A call's description stands beside it in the DOM, and `bash-tool-block.css`
   // shows one of the two by the Describe Commands attribute on `<html>`, so the
-  // switch re-renders nothing ([L06]). Both are marked `switched`, which is how
-  // Find knows to count only the one on screen. Not in preview: what is
-  // approved there is the command, whatever the switch says.
+  // switch re-renders nothing ([L06]). The same rules hide the tool's name and
+  // its count of lines while the switch is on. The name and both texts are
+  // marked `switched`, which is how Find knows to count only what is on
+  // screen. Not in preview: what is approved there is the command, whatever
+  // the switch says.
   //
   // A call that arrived with no description may be given one line by a side
   // model (`useCommandDescription`); it stands where the call's own would,
@@ -722,6 +712,8 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
     <BlockChrome
       rootSlot="bash-tool-block"
       toolName={toolName}
+      // The name gives way to the text beside it, so not before there is one.
+      nameSwitched={well !== undefined}
       command={command}
       resultSummary={resultSummary}
       status={status}

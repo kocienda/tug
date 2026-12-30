@@ -77,6 +77,13 @@ export interface BlockStripProps {
    */
   nameFindable?: boolean;
   /**
+   * Marks the name as one a stylesheet may hide whole, by a page-wide
+   * attribute, so Find asks its style before counting it. A Bash block's name
+   * is: its description says more, and `bash-tool-block.css` hides the name
+   * while the header holds descriptions.
+   */
+  nameSwitched?: boolean;
+  /**
    * The detail column — the target (a chip, a command, a section's live
    * summary) and, when empty, the flexible spacer that pushes the trailing
    * cluster to the right edge. Always wrapped in the `tool-call-header-detail`
@@ -166,6 +173,7 @@ export const BlockStrip = React.forwardRef<HTMLDivElement, BlockStripProps>(
       leading,
       name,
       nameFindable = false,
+      nameSwitched = false,
       detail,
       trailing,
       actions,
@@ -203,6 +211,7 @@ export const BlockStrip = React.forwardRef<HTMLDivElement, BlockStripProps>(
           <span
             className="tool-call-header-name tug-line-box"
             data-tugx-findable={nameFindable ? "" : undefined}
+            data-tugx-find-switched={nameSwitched ? "" : undefined}
           >
             {name}
           </span>

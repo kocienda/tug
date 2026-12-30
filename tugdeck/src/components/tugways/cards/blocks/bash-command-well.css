@@ -1,0 +1,67 @@
+/* @tug-pairings:
+   - --tugx-codeview-gutter-bg / --tugx-codeview-gutter-text  (line numbers, as the code view's)
+   - --tugx-block-well-bg / --tugx-block-text-color           (the command, on the well)
+*/
+
+/**
+ * bash-command-well.css — the whole command in a Bash block's well.
+ *
+ * One block of preformatted text beside a gutter. The gutter is the element's
+ * own leading padding, painted by `::before` over its whole height; each
+ * number is positioned from an empty span at its line's start, so it stands on
+ * the first row of a line that wraps and adds nothing to the text.
+ *
+ * Tuglaws: [L06] appearance is CSS alone; [L19] file pair, docstring; [L20]
+ * declares no tokens, and reads the code view's gutter family so the two
+ * gutters are one.
+ */
+
+.tool-block-chrome-well-content .bash-command-well {
+  --bash-gutter: calc(var(--tugx-codeview-gutter-min-width) + var(--tugx-codeview-gutter-padding-x));
+  display: block;
+  position: relative;
+  counter-reset: bash-line;
+  padding-inline-start: calc(var(--bash-gutter) + var(--tug-space-sm));
+}
+
+/* The gutter's ground, through the well's own block padding to its edges. */
+.bash-command-well::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(-1 * var(--tug-space-xs));
+  inset-inline-start: 0;
+  inline-size: var(--bash-gutter);
+  box-sizing: border-box;
+  background: var(--tugx-codeview-gutter-bg);
+  border-inline-end: 1px solid var(--tugx-codeview-gutter-border);
+}
+
+.bash-command-well-number {
+  counter-increment: bash-line;
+}
+
+/* No block offset: an absolute box with none keeps the row it would have had. */
+/* @tug-renders-on: --tugx-codeview-gutter-bg */
+.bash-command-well-number::before {
+  content: counter(bash-line);
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: var(--bash-gutter);
+  box-sizing: border-box;
+  padding-inline-end: var(--tugx-codeview-gutter-padding-x);
+  text-align: end;
+  color: var(--tugx-codeview-gutter-text);
+  user-select: none;
+}
+
+/* The gutter stands at the well's own edges, its corner cut to the well's. */
+.tool-block-chrome-well:has(.bash-command-well) {
+  padding-block: var(--tug-space-xs);
+  padding-inline-start: 0;
+  overflow: clip;
+}
+
+/* A note under the command lines up with the command, not with its numbers. */
+.bash-command-well + .tool-block-chrome-well-note {
+  padding-inline-start: var(--tugx-codeview-gutter-padding-x);
+}
