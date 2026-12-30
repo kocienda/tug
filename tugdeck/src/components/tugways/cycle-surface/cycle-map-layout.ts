@@ -38,15 +38,21 @@
  * entries it heads. Inside the layout a seal is a negative number, so it
  * never meets an entry's; no caller sees that number.
  *
- * A stub stands outside the graph, on a shelf under
- * it (`cycleMapShelves`): the graph's first column means "can start now",
- * which is false of such an entry. Each group of them is one shelf, the fan
- * block's frame with a heading, holding its marks in number order with no
- * wire in or out. The fan rule above applies to briefed entries only.
+ * A cycle's map is two planes, each a graph this engine lays out
+ * (`cycleMapPlanes`): the briefed entries, and under them the stubs. The
+ * briefed graph's first column means "can start now", which is false of a
+ * stub, so the stubs have a first column of their own, which means "can be
+ * briefed now", and the waits among them are wired as any waits are. A wait
+ * that crosses between the planes is a port for the entry waited on. Waits
+ * are reduced over the whole cycle before the planes are cut, and a sketch's
+ * seal stands once, in the briefed graph. Until 2026-12-30 each group of
+ * stubs was a shelf with no wire in or out, which drew no order among them.
  *
  * A spike or a checklist is in the graph when an entry waits on it, wired as
- * any entry is, and stands on a shelf of its own when none does
- * (`placeCycleWork`). So where the mark stands says whether it holds work up.
+ * any entry is, in the briefed plane when a briefed entry waits on it and in
+ * the stubs' plane when only stubs do, and stands on a shelf beside the work
+ * when none does (`placeCycleWork`, `cycleMapShelfGeometry`). So where the
+ * mark stands says whether it holds work up.
  * Only the recorded waits decide it, never how the entry stands, so answering
  * a question or settling a list moves no mark.
  *
@@ -1038,6 +1044,11 @@ export interface CycleMapBand {
  * The entry it stands for is an exit of its own band. Only drawn waits
  * (`reducedWaits`) cross a fold, so a wait another implies makes no port.
  *
+ * A source that is itself a port stands for an entry of the map's other
+ * plane ({@link cycleMapPlanes}). It is a member of no band: each band with
+ * an entry that waits on it draws a port for it, under the same number, and
+ * it is no band's exit.
+ *
  * A seal stands on the band of the earliest entry it heads, so its wires
  * are drawn; a head on a later band still wears its want's colour, and the
  * seal is drawn once. A sketch no entry heads stands in the first column.
@@ -1065,7 +1076,10 @@ export function cycleMapBands(
   room: CycleMapRoom | null,
   size: CycleMapScale = "compact",
 ): CycleMapBand[] {
-  if (room === null) return [{ sources, sketches, carried: [], ports: [], exits: new Map(), sketchExits: [] }];
+  if (room === null) {
+    const ports = sources.filter((s) => isCycleMapPort(s.n)).map((s) => cycleMapPortEntry(s.n));
+    return [{ sources, sketches, carried: [], ports, exits: new Map(), sketchExits: [] }];
+  }
   return cycleMapCutter(sources, sketches, follows, size)(room.width).bands;
 }
 
@@ -1101,12 +1115,18 @@ function cycleMapCutter(
   const build = (start: number, end: number) => {
     const inBand = (col: number): boolean => col >= start && col <= end;
     const own = new Set(letters.filter((letter) => inBand(sealCol.get(letter)!)));
-    const members = sources.filter((s) => inBand(colOf.get(s.n) ?? 0));
+    const members = sources.filter((s) => !isCycleMapPort(s.n) && inBand(colOf.get(s.n) ?? 0));
     const ports: number[] = [];
     const feeds = new Map<number, number[]>();
     const entries = members.map((s) => ({
       n: s.n,
       waits: (reduced.get(s.n) ?? []).map((w) => {
+        // The other plane's entry: this band's port for it, and nobody's exit.
+        if (isCycleMapPort(w)) {
+          const on = cycleMapPortEntry(w);
+          if (!ports.includes(on)) ports.push(on);
+          return w;
+        }
         if (inBand(colOf.get(w) ?? 0)) return w;
         if (!ports.includes(w)) ports.push(w);
         feeds.set(w, [...(feeds.get(w) ?? []), s.n]);
@@ -1889,49 +1909,91 @@ export function placeCycleWork(sources: readonly CycleWorkSource[]): CycleWorkPl
   return { waits, beside: beside.sort((a, b) => a - b) };
 }
 
-/** What the shelves read of an entry with no brief: its number, its waits and its group. */
-export interface CycleMapShelfSource {
-  n: number;
-  /** The waits still open, by number. */
-  openWaits: readonly number[];
-  /** The group a person gave it, absent for none. */
-  group?: string;
+/** What the planes read of an entry: what the placement reads, whether it is a stub, and its sketches. */
+export interface CyclePlaneSource extends CycleWorkSource {
+  /** An entry with no brief yet. */
+  stub: boolean;
+  /** The letters of every sketch this entry came from. */
+  from: readonly string[];
 }
 
-/** One shelf: the entries with no brief in one group, or in none. */
-export interface CycleMapShelfGroup {
-  /** The group's label, or null for the entries with none. */
-  group: string | null;
-  /** In number order. */
-  members: readonly number[];
-  /** No member waits on another member: they can be briefed in any order. */
-  anyOrder: boolean;
+/** A cycle's map as two planes, and the shelf beside them. */
+export interface CycleMapPlanes {
+  /**
+   * The graph of briefed entries: a port first for each stub, or mark of the
+   * stubs' plane, one of its members waits on, numbered by `CYCLE_MAP_PORT`,
+   * then its members in the order given. Its first column is what can start
+   * now.
+   */
+  briefed: readonly CycleMapSource[];
+  /**
+   * The graph of stubs, shaped as `briefed` is, with a port for each mark of
+   * the briefed graph one of its members waits on. Its first column is what
+   * can be briefed now. Its members name no sketch: a seal stands in the
+   * briefed graph, once.
+   */
+  stubs: readonly CycleMapSource[];
+  /** The spikes and checklists nothing waits on, in number order ({@link placeCycleWork}). */
+  beside: readonly number[];
 }
 
 /**
- * The shelves for a cycle's entries with no brief: one per group, holding
- * its members in number order, and one for the entries with no group. A
- * shelf stands in the order of its first member, so the order is fixed by
- * the record and never by a group's name; an empty shelf is not made.
+ * A cycle's entries as the two planes its map draws, one under the other.
+ * Each is a graph of its own, laid, folded and blocked by the one engine
+ * ({@link fitCycleMap}), so each first column means one thing.
+ *
+ * A stub stands in the stubs' plane and a briefed entry in the briefed one.
+ * A spike or a checklist stands where what waits on it does: in the briefed
+ * plane when a member of that plane waits on it, or when only marks beside
+ * the work do, and in the stubs' plane when only that plane's members wait on
+ * it. One nothing waits on is beside the work and in neither.
+ *
+ * A wait that crosses the planes is a port in the plane of the one that
+ * waits, standing for the entry waited on. Waits are reduced over the whole
+ * cycle before they are split (`reducedWaits`), so a wait another implies
+ * makes no wire and no port in either plane.
  */
-export function cycleMapShelves(sources: readonly CycleMapShelfSource[]): CycleMapShelfGroup[] {
-  const groups = new Map<string | null, CycleMapShelfSource[]>();
-  for (const s of [...sources].sort((a, b) => a.n - b.n)) {
-    const key = s.group !== undefined && s.group !== "" ? s.group : null;
-    const list = groups.get(key);
-    if (list === undefined) groups.set(key, [s]);
-    else list.push(s);
+export function cycleMapPlanes(sources: readonly CyclePlaneSource[]): CycleMapPlanes {
+  const work = placeCycleWork(sources);
+  const aside = new Set(work.beside);
+  const drawn = sources.filter((s) => !aside.has(s.n));
+  const known = new Set(drawn.map((s) => s.n));
+  const waiters = new Map<number, number[]>();
+  for (const s of drawn) {
+    for (const w of work.waits.get(s.n) ?? []) {
+      if (known.has(w)) waiters.set(w, [...(waiters.get(w) ?? []), s.n]);
+    }
   }
-  return [...groups.entries()]
-    .map(([group, list]) => {
-      const held = new Set(list.map((s) => s.n));
-      return {
-        group,
-        members: list.map((s) => s.n),
-        anyOrder: list.every((s) => s.openWaits.every((n) => !held.has(n))),
-      };
-    })
-    .sort((a, b) => a.members[0]! - b.members[0]!);
+  // Briefed: every arc, and every spike or checklist no drawn mark waits on.
+  const briefed = new Set(
+    drawn.filter((s) => !s.stub && (!s.gate || waiters.get(s.n) === undefined)).map((s) => s.n),
+  );
+  // Then each spike or checklist a briefed mark waits on, until none is added.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of drawn) {
+      if (s.stub || briefed.has(s.n) || waiters.get(s.n)?.some((n) => briefed.has(n)) !== true) continue;
+      briefed.add(s.n);
+      grew = true;
+    }
+  }
+  const waits = reducedWaits(drawn.map((s) => ({ n: s.n, waits: work.waits.get(s.n) ?? [] })));
+  const planeOf = (own: boolean): CycleMapSource[] => {
+    const ports: number[] = [];
+    const members = drawn
+      .filter((s) => briefed.has(s.n) === own)
+      .map((s) => ({
+        n: s.n,
+        waits: (waits.get(s.n) ?? []).map((w) => {
+          if (briefed.has(w) === own) return w;
+          if (!ports.includes(w)) ports.push(w);
+          return CYCLE_MAP_PORT + w;
+        }),
+        from: own ? s.from : [],
+      }));
+    return [...ports.map((w) => ({ n: CYCLE_MAP_PORT + w, waits: [], from: [] })), ...members];
+  };
+  return { briefed: planeOf(true), stubs: planeOf(false), beside: work.beside };
 }
 
 /** Where one shelf is drawn: its heading, its frame, and each mark on it. */

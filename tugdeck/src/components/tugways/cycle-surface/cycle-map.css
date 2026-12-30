@@ -53,20 +53,20 @@
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-work[data-standing] number (color); .cycle-map-work-shape (border-color, wash) |
  * | --tug7-element-tone-fill-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-work-fill (background)                           |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | [data-chosen] seal (outline)                                |
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words (color); a titled mark's hover and press (background) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words (color); a titled mark's hover and press (background); .cycle-map-badge[data-state="briefable"] (color), on the callsign's badge disc |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-mark-words[data-quiet] (color); a chosen titled mark (border-color, box-shadow) |
  * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-tile-titled, .cycle-map-seal-titled (border-color) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="ready"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="joined"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="asks"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-badge[data-state="asks"] (color), on the shade's lane disc |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head and .cycle-map-stubs-head (color) |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-met] (stroke, fill)                    |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-wire[data-hot] (stroke, fill)                    |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill); .cycle-map-wire[data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] and [data-hue] (border-color), .cycle-map-exit[data-tint] and [data-hue] (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head and .cycle-map-stubs-head (color), on the shade's ground |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
@@ -148,6 +148,19 @@
   line-height: 1.4;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* The heading over the stubs' graph, on the map's one left edge: one line,
+   cut short with an ellipsis where the map is narrower than its words. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-stubs-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: content-box;
+  min-width: 0;
+  font-size: var(--tugx-cycle-map-shelf-head-size, var(--tug-font-size-xs));
+  color: var(--tugx-block-text-color-muted);
 }
 
 /* Folded: one plane per band of the layout, one under another. An exit mark
@@ -331,6 +344,7 @@
 .cycle-map-plane[data-filtering] > .cycle-map-wires,
 .cycle-map-plane[data-filtering] > .cycle-map-block,
 .cycle-map-plane[data-filtering] > .cycle-map-shelf-head,
+.cycle-map-stubs-head[data-filtering],
 .cycle-map-plane[data-filtering] > .cycle-map-tile:not([data-chosen]),
 .cycle-map-plane[data-filtering] > .cycle-map-seal:not([data-chosen]) {
   opacity: var(--tugx-cycle-map-fade, 0.35);
@@ -556,6 +570,13 @@ button:active .cycle-map-work[data-pressable][data-selected] {
   color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
+/* A stub that can be briefed: a pencil in the text's own ink, so the accent
+   still means an entry ready to start and nothing else. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-badge[data-state="briefable"] {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .cycle-map-badge[data-state="joined"] {
   color: var(--tug7-element-tone-icon-normal-success-rest);
@@ -717,6 +738,20 @@ button:active .cycle-map-work[data-pressable][data-selected] {
 .cycle-map-mark-words[data-quiet] {
   font-weight: var(--tug-font-weight-regular);
   color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A stub's group, before its words on a titled tile and before its name on a
+   disc's hover copy: in the words' own ink, set heavier, then a point. It
+   runs in the words' lines, so the tile keeps its one height. */
+.cycle-map-mark-group,
+.cycle-map-copy-group {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.cycle-map-mark-group::after,
+.cycle-map-copy-group::after {
+  content: " · ";
+  font-weight: var(--tug-font-weight-regular);
 }
 
 /* ---- A mark open under its row ------------------------------------------- */

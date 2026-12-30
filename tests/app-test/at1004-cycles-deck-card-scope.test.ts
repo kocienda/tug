@@ -4,7 +4,7 @@
  *
  *   1. A new card is on All Open and Titled: it draws both of the project's
  *      cycles, each with its whole map under a head naming it, every mark
- *      saying its words. A stub says them too, on a shelf within the card.
+ *      saying its words. A stub says them too, in the stubs' plane within the card.
  *   2. Choosing one cycle leaves the card on it alone, with no head, since the
  *      card is then that cycle. Its map is no wider than the card.
  *      Choosing Discs draws the same marks with no words.
@@ -163,7 +163,7 @@ const READ = `(() => {
         cut: map !== null && map.scrollHeight > map.clientHeight + 1,
         words: Array.from(el.querySelectorAll('[data-slot="cycle-map-mark-words"]')).map(text),
         past: map === null ? 0 : map.scrollWidth - map.clientWidth,
-        shelved: map !== null && Array.from(map.querySelectorAll('[data-slot="cycle-map-shelf"] .cycle-map-tile'))
+        shelved: map !== null && Array.from(map.querySelectorAll('.cycle-map-plane[data-stubs] .cycle-map-tile'))
           .every((mark) => mark.getBoundingClientRect().right <= map.getBoundingClientRect().right),
       };
     }),

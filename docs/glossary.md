@@ -210,7 +210,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Stop.** An arc that has halted with a reason the receipt can explain, always with a Resume: `needs a decision`, `stalled`, `implement idle`, `stopped by user`, `card closed`, `card taken` and others. `tugtool arc run <name>` or the Resume button on the stop's receipt picks the work back up.
 
-**Stub.** One piece of work named and set aside, with a line or two in it, waiting to be written up as a *brief*. It is an entry on a *cycle* with no brief yet, drawn as a dotted tile on a shelf under the cycle's map and counted beside the rest, as in `3/3 landed, 14 stubs`. A stub comes from a brief that promises more work than it carries. Press its Brief button, or type `/brief <cycle>/<n>`, to brief it; it keeps its number and becomes an ordinary entry. Most work skips this rung.
+**Stub.** One piece of work named and set aside, with a line or two in it, waiting to be written up as a *brief*. It is an entry on a *cycle* with no brief yet, drawn as a dotted tile under the briefed work on the cycle's map, wired to what it waits on, and counted beside the rest, as in `3/3 landed, 14 stubs`. A stub comes from a brief that promises more work than it carries. Press its Brief button, or type `/brief <cycle>/<n>`, to brief it; it keeps its number and becomes an ordinary entry. Most work skips this rung.
 
 **Task list.** The step list a *plain arc* carries instead of a *plan*, written by the *door* beside the brief. Shorter, with no decisions and no checkpoints, and walked the same way.
 

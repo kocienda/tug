@@ -44,12 +44,12 @@
 import { cycleCountText, cycleWireCounts, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
 import type { CycleMapSketch, CycleMapTile, CycleMapTileState } from "@/components/tugways/cycle-surface/cycle-map";
 import {
-  cycleMapShelves,
+  cycleMapPlanes,
   entryKey,
   headsOf,
   placeCycleWork,
   sketchKey,
-  type CycleMapShelfGroup,
+  type CycleMapPlanes,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
 import { emblemTint } from "@/lib/emblems";
@@ -308,12 +308,12 @@ export interface CycleReadKeeper {
   run?: CycleReadRun;
 }
 
-/** One shelf under the map's graph, as the map draws it and its heading reads it. */
-export interface CycleReadShelf extends CycleMapShelfGroup {
-  /** The key the shelf is drawn under: its group, the shelf of none, or the one beside the work. */
+/** The shelf under the map's graph, as the map draws it and its heading reads it. */
+export interface CycleReadShelf {
+  /** The key the shelf is drawn under. */
   key: string;
-  /** The shelf of the spikes and checklists nothing waits on; absent on one of stubs. */
-  beside?: true;
+  /** The spikes and checklists nothing waits on, in number order. */
+  members: readonly number[];
 }
 
 /** The one reading every cycle surface draws: the rows, the tiles and the seals. */
@@ -363,12 +363,21 @@ export interface CycleRead {
   /** The map's tiles: one per entry. */
   tiles: readonly CycleMapTile[];
   /**
-   * The shelves under the map's graph: first the spikes and checklists
-   * nothing waits on, on one shelf, then the stubs, one shelf per group and
-   * one for those with none, in the order of each shelf's first member. Empty
-   * when every entry is in the graph.
+   * The shelves under the map's graph: the spikes and checklists nothing
+   * waits on, on one shelf. Empty when something waits on every one.
    */
   shelves: readonly CycleReadShelf[];
+  /**
+   * The map's two planes, each the input its graph is laid from: the briefed
+   * entries, and under them the stubs, with a port for each wait that crosses
+   * between the two ({@link cycleMapPlanes}).
+   */
+  planes: CycleMapPlanes;
+  /**
+   * The stubs that can be briefed now, in number order: each has no open
+   * wait, and no live session is writing its brief.
+   */
+  briefable: readonly number[];
   /** The map's seals: one per sketch. */
   seals: readonly CycleMapSketch[];
   /**
@@ -936,14 +945,16 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   }
   for (const letter of letters) place(letter);
 
-  const work = placeCycleWork(
-    wires.map((e) => ({
-      n: e.n,
-      waits: e.waits,
-      gate: e.kind === "spike" || e.kind === "checklist",
-      informs: e.spike?.effect === "informs",
-    })),
-  );
+  const fromOf = new Map(entries.map((e) => [e.n, e.from]));
+  const placing = wires.map((e) => ({
+    n: e.n,
+    waits: e.waits,
+    gate: e.kind === "spike" || e.kind === "checklist",
+    informs: e.spike?.effect === "informs",
+    stub: e.state === "stub",
+    from: fromOf.get(e.n) ?? [],
+  }));
+  const work = placeCycleWork(placing);
   const wireOf = new Map(wires.map((e) => [e.n, e]));
   const sources = entries.map((e) => ({ n: e.n, waits: work.waits.get(e.n)!, from: e.from }));
   const counts = { ...cycleWireCounts(cycle), landed: joined.size };
@@ -975,21 +986,18 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       state: cycleTileState(e),
       label: `${cycleKindLead(e.kind)}${calledOf(e)}${elsewhereWords(e)} · ${e.sentence}`,
       title: calledOf(e),
+      ...(e.state === "stub" && e.group !== undefined ? { group: e.group } : {}),
+      ...(e.state === "stub" && e.openWaits.length === 0 && !cycleEntryBriefing(e) ? { briefable: true } : {}),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),
       ...(e.callsign !== undefined ? { session: e.callsign } : {}),
       ...(e.session !== undefined ? { sessionId: e.session } : {}),
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
-    shelves: [
-      ...(work.beside.length > 0
-        ? [{ key: "beside", beside: true as const, group: null, members: work.beside, anyOrder: false }]
-        : []),
-      ...cycleMapShelves(
-        entries
-          .filter((e) => e.state === "stub")
-          .map((e) => ({ n: e.n, openWaits: e.openWaits, ...(e.group !== undefined ? { group: e.group } : {}) })),
-      ).map((shelf) => ({ ...shelf, key: shelf.group === null ? "shelf:" : `shelf:${shelf.group}` })),
-    ],
+    shelves: work.beside.length > 0 ? [{ key: "beside", members: work.beside }] : [],
+    planes: cycleMapPlanes(placing),
+    briefable: entries
+      .filter((e) => e.state === "stub" && e.openWaits.length === 0 && !cycleEntryBriefing(e))
+      .map((e) => e.n),
     keys,
     heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
     hues,

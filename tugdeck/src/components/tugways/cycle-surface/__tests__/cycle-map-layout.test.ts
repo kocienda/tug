@@ -33,13 +33,13 @@ import {
   cycleMapFans,
   cycleMapExitPast,
   cycleMapGeometry,
+  cycleMapPlanes,
   cycleMapCols,
   cycleMapGapLanes,
   cycleMapPortEntry,
   cycleMapRoom,
   cycleMapShelfGeometry,
   cycleMapShelfPitch,
-  cycleMapShelves,
   cycleMapTints,
   cycleMapUnder,
   cycleMapWidthOf,
@@ -65,6 +65,7 @@ import {
   type CycleMapSeat,
   type CycleMapSize,
   type CycleMapSource,
+  type CyclePlaneSource,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 
 /** The room `cols` columns of a size's marks take. */
@@ -1686,39 +1687,150 @@ describe("where a spike or a checklist stands", () => {
   });
 });
 
-describe("the shelves of entries with no brief", () => {
-  it("makes one shelf per group and one for none, each in number order, in the order of its first member", () => {
-    const shelves = cycleMapShelves([
-      { n: 9, openWaits: [], group: "CSS" },
-      { n: 4, openWaits: [] },
-      { n: 6, openWaits: [], group: "CSS" },
-      { n: 5, openWaits: [], group: "Rename stages" },
-      { n: 7, openWaits: [] },
-    ]);
-    expect(shelves.map((s) => [s.group, s.members])).toEqual([
-      [null, [4, 7]],
-      ["Rename stages", [5]],
-      ["CSS", [6, 9]],
-    ]);
+describe("the two planes of a cycle's map", () => {
+  const arc = (n: number, waits: number[] = [], from: string[] = []): CyclePlaneSource => ({
+    n,
+    waits,
+    from,
+    stub: false,
+    gate: false,
+    informs: false,
+  });
+  const stub = (n: number, waits: number[] = [], from: string[] = []): CyclePlaneSource => ({ ...arc(n, waits, from), stub: true });
+  const gate = (n: number, waits: number[] = []): CyclePlaneSource => ({ ...arc(n, waits), gate: true });
+  const port = (n: number): CycleMapSource => ({ n: CYCLE_MAP_PORT + n, waits: [], from: [] });
+  const numbers = (plane: readonly CycleMapSource[]): number[] => plane.map((s) => s.n);
+  /** A plane laid whole, as a map that does not fold draws it. */
+  const laid = (plane: readonly CycleMapSource[]): CycleMapLayout => layoutCycleMap(sealCycleMap(plane).entries);
+
+  // The cycle the order was asked for on: five landed arcs and seventeen stubs, as its record holds them.
+  const FACE: readonly CyclePlaneSource[] = [
+    arc(1, [], ["A"]),
+    arc(2, [1, 13], ["A"]),
+    stub(3, [2, 20], ["A"]),
+    stub(4, [3], ["A"]),
+    stub(5, [3, 19], ["A"]),
+    stub(6, [5, 14], ["A"]),
+    stub(7, [6], ["A"]),
+    stub(8, [7], ["A"]),
+    stub(9, [8], ["A"]),
+    stub(10, [9, 22], ["A"]),
+    stub(11, [10], ["A"]),
+    arc(12, [], ["B"]),
+    arc(13, [12], ["B"]),
+    stub(14, [5], ["B"]),
+    stub(15, [], ["B"]),
+    stub(16, [], ["B"]),
+    arc(17, [], ["C"]),
+    stub(18, [], ["A"]),
+    stub(19, [18], ["A"]),
+    stub(20, [19], ["A"]),
+    stub(21, [20], ["A"]),
+    stub(22, [19], ["A"]),
+  ];
+
+  it("stands every stub in the stubs' plane and every briefed entry in the other, each once", () => {
+    const planes = cycleMapPlanes(FACE);
+    expect(numbers(planes.briefed)).toEqual([1, 2, 12, 13, 17]);
+    expect(numbers(planes.stubs)).toEqual([CYCLE_MAP_PORT + 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 18, 19, 20, 21, 22]);
+    expect(planes.beside).toEqual([]);
+    // A briefed entry keeps its sketches, and a stub names none: a seal stands once, in the briefed graph.
+    expect(planes.briefed.find((s) => s.n === 2)!.from).toEqual(["A"]);
+    expect(planes.stubs.every((s) => s.from.length === 0)).toBe(true);
   });
 
-  it("is in any order only while no member waits on another member", () => {
-    const [free] = cycleMapShelves([
-      { n: 4, openWaits: [2] },
-      { n: 5, openWaits: [] },
-    ]);
-    expect(free!.anyOrder).toBe(true);
-    const [ordered] = cycleMapShelves([
-      { n: 4, openWaits: [] },
-      { n: 5, openWaits: [4] },
-    ]);
-    expect(ordered!.anyOrder).toBe(false);
+  it("puts the stubs that wait on nothing in the first column, and the rest as deep as their waits run", () => {
+    const layout = laid(cycleMapPlanes(FACE).stubs);
+    expect(column(layout, 0)).toEqual([15, 16, 18]);
+    // The longest chain is twelve stubs deep, so the plane is twelve columns.
+    const chain = [18, 19, 20, 3, 5, 14, 6, 7, 8, 9, 10, 11];
+    expect(chain.map((n) => seatOf(layout, n).col)).toEqual(chain.map((_, i) => i));
+    expect(layout.spans).toHaveLength(12);
+    // A wait across groups is a wire like any other.
+    expect(waitsOf(layout, 22)).toEqual([19]);
+    expect(waitsOf(layout, 10)).toEqual([9, 22]);
+    // A wait another implies is left out: 5 waits on 19 through 3, and 6 on 5 through 14.
+    expect(waitsOf(layout, 5)).toEqual([3]);
+    expect(waitsOf(layout, 6)).toEqual([14]);
   });
 
-  it("makes no shelf for nothing", () => {
-    expect(cycleMapShelves([])).toEqual([]);
+  it("draws a landed entry a stub waits on as a port, seated just before the stub", () => {
+    const { stubs } = cycleMapPlanes(FACE);
+    expect(stubs[0]).toEqual(port(2));
+    expect(stubs.find((s) => s.n === 3)!.waits).toEqual([CYCLE_MAP_PORT + 2, 20]);
+    const layout = laid(stubs);
+    const at = layout.nodes.find((x) => x.n === CYCLE_MAP_PORT + 2)!;
+    expect(at.ref).toBe(true);
+    expect(at.col).toBe(seatOf(layout, 3).col - 1);
+    expect(waitsOf(layout, 3)).toEqual([20, CYCLE_MAP_PORT + 2]);
   });
 
+  it("gives the briefed graph a port for a stub a briefed entry waits on", () => {
+    const planes = cycleMapPlanes([arc(1), stub(2, [1]), arc(3, [2])]);
+    expect(planes.briefed).toEqual([port(2), { n: 1, waits: [], from: [] }, { n: 3, waits: [CYCLE_MAP_PORT + 2], from: [] }]);
+    expect(planes.stubs).toEqual([port(1), { n: 2, waits: [CYCLE_MAP_PORT + 1], from: [] }]);
+  });
+
+  it("makes no port for a wait across the planes that another wait implies", () => {
+    // 3 waits on 1 through the stub 2, so the briefed graph draws the port alone.
+    const planes = cycleMapPlanes([arc(1), stub(2, [1]), arc(3, [1, 2])]);
+    expect(planes.briefed.find((s) => s.n === 3)!.waits).toEqual([CYCLE_MAP_PORT + 2]);
+  });
+
+  it("stands a spike or a checklist in the plane of what waits on it", () => {
+    // 1 is waited on by stubs alone, and 2 through 1: both stand with the stubs.
+    const below = cycleMapPlanes([gate(2), gate(1, [2]), stub(3, [1]), arc(4)]);
+    expect(numbers(below.stubs)).toEqual([2, 1, 3]);
+    expect(numbers(below.briefed)).toEqual([4]);
+    // A briefed entry waits on it too: it stays in the briefed graph, and the stubs' plane has its port.
+    const both = cycleMapPlanes([gate(1), stub(3, [1]), arc(4, [1])]);
+    expect(numbers(both.briefed)).toEqual([1, 4]);
+    expect(both.stubs).toEqual([port(1), { n: 3, waits: [CYCLE_MAP_PORT + 1], from: [] }]);
+    // One nothing waits on is beside the work, and one only it waits on stays in the briefed graph.
+    const aside = cycleMapPlanes([gate(1), gate(2, [1]), stub(3)]);
+    expect(aside.beside).toEqual([2]);
+    expect(numbers(aside.briefed)).toEqual([1]);
+    expect(numbers(aside.stubs)).toEqual([3]);
+  });
+
+  it("folds stubs that wait on nothing into one block, as the briefed graph folds a fan", () => {
+    const { stubs } = cycleMapPlanes(span(1, 12).map((n) => stub(n)));
+    const layout = layoutCycleMap(sealCycleMap(stubs).entries, { room: held(4), size: "compact" });
+    expect(layout.blocks).toHaveLength(1);
+    expect(layout.blocks[0]!.members).toEqual(span(1, 12));
+    expect(layout.wires).toEqual([]);
+  });
+
+  it("folds a deep plane into bands that each draw the other plane's entry as a port of their own", () => {
+    // Two chains of nine stubs: the first starts from the landed entry 30, and the second meets it at its seventh.
+    const chained = [
+      arc(30),
+      ...span(1, 9).map((n) => stub(n, n === 1 ? [30] : [n - 1])),
+      ...span(11, 19).map((n) => stub(n, n === 11 ? [] : n === 17 ? [16, 30] : [n - 1])),
+    ];
+    const { stubs } = cycleMapPlanes(chained);
+    const whole = cycleMapBands(stubs, [], new Map(), null);
+    expect(whole).toHaveLength(1);
+    expect(whole[0]!.ports).toEqual([30]);
+    const bands = cycleMapBands(stubs, [], new Map(), held(4));
+    expect(bands.length).toBeGreaterThan(1);
+    // Each stub stands on one band, and the port on every band with a stub that waits on it.
+    expect(bands.flatMap((b) => b.sources.filter((s) => !isCycleMapPort(s.n)).map((s) => s.n)).sort((a, b) => a - b)).toEqual([...span(1, 9), ...span(11, 19)]);
+    const waiting = (b: CycleMapBand): boolean => b.sources.some((s) => s.waits.includes(CYCLE_MAP_PORT + 30));
+    expect(bands.filter(waiting)).toHaveLength(2);
+    for (const band of bands) {
+      expect(band.ports.includes(30)).toBe(waiting(band));
+      expect(band.sources.filter((s) => s.n === CYCLE_MAP_PORT + 30)).toHaveLength(waiting(band) ? 1 : 0);
+      // No port stands for a port, and the other plane's entry is no band's exit.
+      expect(band.sources.every((s) => s.n < 2 * CYCLE_MAP_PORT && s.waits.every((w) => w < 2 * CYCLE_MAP_PORT))).toBe(true);
+      expect(band.exits.has(30)).toBe(false);
+      expect(band.exits.has(CYCLE_MAP_PORT + 30)).toBe(false);
+    }
+  });
+});
+
+// Stubs stood on shelves, one per group, until 2026-12-30: they are a graph of their own now, pinned above.
+describe("the shelf of marks beside the work", () => {
   // One left edge: the heading and the marks stand where the map's first marks start, the frame hung into the pad.
   it("lays a shelf's marks at its own pitch on the map's left edge, in a frame hung into the pad, under its heading", () => {
     const d = CYCLE_MAP_MEASURES.compact;

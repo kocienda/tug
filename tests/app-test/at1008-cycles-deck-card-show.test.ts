@@ -112,8 +112,9 @@ function deck() {
       {
         id: "p2",
         position: { x: 40, y: 40 },
-        // Tall enough for the opened arc to be seen whole.
-        size: { width: 600, height: 760 },
+        // Tall enough for the opened arc to be seen whole under its mark, and
+        // short enough that the card has to scroll to it.
+        size: { width: 600, height: 800 },
         cardIds: ["B"],
         activeCardId: "B",
         title: "",
@@ -230,7 +231,7 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
         await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(show(firstId, "e2"))}) !== null`, { timeoutMs: 5000 });
         const railBefore = await railOpen(rail);
         await rail.click(show(firstId, "e2"));
-        const shown = await full(card, "it takes the cycle in and shows the arc", `r.open === "${firstId}/e2" && r.whole`);
+        const shown = await full(card, "it takes the cycle in and shows the arc", `r.open === "${firstId}/e2" && r.whole && r.scrolled > 0`);
         note("at1008 shown", JSON.stringify(shown));
         expect(shown.cycles, "beside the one it had").toEqual([otherId, firstId]);
         expect(shown.scrolled, "scrolled down to it").toBeGreaterThan(0);

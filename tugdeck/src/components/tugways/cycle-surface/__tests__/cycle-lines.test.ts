@@ -30,6 +30,7 @@ import {
   cycleMapLead,
   cycleNoArcWords,
   cycleShelfHeading,
+  cycleStubsHeading,
   CYCLE_SHADE_REST,
   CYCLE_SHADE_REST_OPEN,
   cycleShadeRest,
@@ -185,27 +186,31 @@ describe("cycleNoArcWords", () => {
   });
 });
 
-describe("cycleShelfHeading", () => {
-  test("a group's shelf says its label, how many stubs it holds, and any order when that holds", () => {
-    expect(cycleShelfHeading({ group: "Rename stages", members: [4, 5, 6, 7, 8], anyOrder: true })).toBe(
-      "Rename stages · 5 stubs · any order",
-    );
-    expect(cycleShelfHeading({ group: "Rename stages", members: [4, 5], anyOrder: false })).toBe(
-      "Rename stages · 2 stubs",
-    );
+// A stub shelf's heading, with its group and `any order`, went with the shelves on 2026-12-30.
+describe("cycleStubsHeading", () => {
+  test("counts the stubs and those that can be briefed now", () => {
+    expect(cycleStubsHeading({ stubs: 17, briefable: [15, 16, 18], entries: [] })).toBe("17 stubs · 3 can be briefed");
+    expect(cycleStubsHeading({ stubs: 2, briefable: [4], entries: [] })).toBe("2 stubs · 1 can be briefed");
   });
 
-  test("a shelf of one says nothing of order, and a shelf with no group is its count alone", () => {
-    expect(cycleShelfHeading({ group: "CSS", members: [9], anyOrder: true })).toBe("CSS · 1 stub");
-    expect(cycleShelfHeading({ group: null, members: [4, 7], anyOrder: true })).toBe("2 stubs · any order");
+  test("a lone stub says whether it can be briefed, and none ready says so", () => {
+    expect(cycleStubsHeading({ stubs: 1, briefable: [4], entries: [] })).toBe("1 stub · can be briefed");
+    expect(cycleStubsHeading({ stubs: 1, briefable: [], entries: [] })).toBe("1 stub · cannot be briefed yet");
+    expect(cycleStubsHeading({ stubs: 4, briefable: [], entries: [] })).toBe("4 stubs · none can be briefed yet");
+  });
+
+  test("with none ready, a stub a session is briefing is said to be, never that it cannot be", () => {
+    const taken = { state: "stub" as const, stub: { text: "the motion pass", brief: "briefs/direction.md", takenBy: "sess-b" } };
+    expect(cycleStubsHeading({ stubs: 1, briefable: [], entries: [taken] })).toBe("1 stub · being briefed");
+    expect(cycleStubsHeading({ stubs: 4, briefable: [], entries: [taken] })).toBe("4 stubs · 1 being briefed");
+    expect(cycleStubsHeading({ stubs: 4, briefable: [3], entries: [taken] })).toBe("4 stubs · 1 can be briefed");
   });
 });
 
 describe("the shelf beside the work", () => {
   test("says how many stand there, and that nothing waits on them", () => {
-    const shelf = { group: null, anyOrder: false, beside: true as const };
-    expect(cycleShelfHeading({ ...shelf, members: [3] })).toBe("1 beside the work · nothing waits on it");
-    expect(cycleShelfHeading({ ...shelf, members: [3, 5] })).toBe("2 beside the work · nothing waits on them");
+    expect(cycleShelfHeading({ members: [3] })).toBe("1 beside the work · nothing waits on it");
+    expect(cycleShelfHeading({ members: [3, 5] })).toBe("2 beside the work · nothing waits on them");
   });
 });
 

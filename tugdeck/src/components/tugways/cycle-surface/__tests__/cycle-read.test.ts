@@ -18,7 +18,7 @@ import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
 import { standInCycle } from "@/components/tugways/cards/session-cycle-shade-model";
-import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import { CYCLE_MAP_PORT, entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type {
   ArcChangesetEntry,
   CycleEntryWire,
@@ -501,7 +501,7 @@ describe("entries and tiles", () => {
       });
     const read = (entries: CycleEntryWire[]) => readCycle(cycle(entries), away());
 
-    test("one waited on is in the graph, and one nothing waits on is on a shelf before the stubs'", () => {
+    test("one waited on is in the graph, and one nothing waits on is on the shelf, apart from the stubs", () => {
       const stub = { text: "the motion pass", brief: "briefs/direction.md" };
       const r = read([
         spike(1, "ready"),
@@ -510,10 +510,9 @@ describe("entries and tiles", () => {
         entry(4, "stub", { brief: "", stub }),
         spike(5, "ready"),
       ]);
-      expect(r.shelves.map((s) => [s.key, s.members])).toEqual([
-        ["beside", [3, 5]],
-        ["shelf:", [4]],
-      ]);
+      expect(r.shelves.map((s) => [s.key, s.members])).toEqual([["beside", [3, 5]]]);
+      expect(r.planes.stubs.map((s) => s.n)).toEqual([4]);
+      expect(r.planes.briefed.map((s) => s.n)).toEqual([1, 2]);
       expect(r.tiles.map((t) => t.kind)).toEqual(["spike", undefined, "checklist", undefined, "spike"]);
       expect(r.tiles[0]!.label).toStartWith("Spike · ");
       expect(r.tiles[0]!.label).toEndWith(" · Waiting for an answer");
@@ -599,12 +598,50 @@ describe("entries and tiles", () => {
     expect(read.entries[0]!.stub).toBeUndefined();
     expect(read.tiles.map((t) => t.state)).toEqual(["joined", "stub", "stub"]);
     expect(read.tiles[1]!.label).toBe("the motion pass · Stub");
-    expect(read.shelves).toEqual([
-      { key: "shelf:", group: null, members: [2], anyOrder: true },
-      { key: "shelf:CSS", group: "CSS", members: [3], anyOrder: true },
-    ]);
-    expect(readCycle(cycle([entry(1, "joined")]), away()).shelves).toEqual([]);
+    // No stub stands on a shelf: both are in the stubs' graph, whatever their group.
+    expect(read.shelves).toEqual([]);
+    expect(read.planes.stubs.filter((s) => s.n < CYCLE_MAP_PORT).map((s) => s.n)).toEqual([2, 3]);
+    expect(readCycle(cycle([entry(1, "joined")]), away()).planes.stubs).toEqual([]);
     expect(read.atRest).toBe(false);
+  });
+
+  test("the stubs are a plane of their own, with a port for each wait across, and the ready ones are named", () => {
+    const stub = { text: "the motion pass", brief: "briefs/direction.md" };
+    const read = readCycle(
+      cycle([
+        entry(1, "joined"),
+        entry(2, "ready"),
+        entry(3, "stub", { brief: "", stub, waits: [1] }),
+        entry(4, "stub", { brief: "", stub, waits: [3], group: "CSS" }),
+        entry(5, "stub", { brief: "", stub, waits: [2] }),
+        entry(6, "stub", { brief: "", stub: { ...stub, taken_by: "sess-b" } }),
+        entry(7, "waiting", { waits: [2, 4] }),
+      ]),
+      away(),
+    );
+    const numbered = (plane: typeof read.planes.stubs) => plane.map((s) => [s.n, s.waits]);
+    expect(numbered(read.planes.stubs)).toEqual([
+      [CYCLE_MAP_PORT + 1, []],
+      [CYCLE_MAP_PORT + 2, []],
+      [3, [CYCLE_MAP_PORT + 1]],
+      [4, [3]],
+      [5, [CYCLE_MAP_PORT + 2]],
+      [6, []],
+    ]);
+    expect(numbered(read.planes.briefed)).toEqual([
+      [CYCLE_MAP_PORT + 4, []],
+      [1, []],
+      [2, []],
+      [7, [2, CYCLE_MAP_PORT + 4]],
+    ]);
+    // A wait on a landed entry is met, so 3 is ready; 4 and 5 wait, and 6 is being briefed already.
+    expect(read.briefable).toEqual([3]);
+    // Each tile says the same, and a stub's tile carries its group.
+    expect(read.tiles.filter((t) => t.briefable === true).map((t) => t.n)).toEqual([3]);
+    expect(read.tiles.filter((t) => t.group !== undefined).map((t) => [t.n, t.group])).toEqual([[4, "CSS"]]);
+    expect(read.shelves).toEqual([]);
+    const none = readCycle(cycle([entry(1, "joined")]), away());
+    expect([none.planes.stubs, none.briefable]).toEqual([[], []]);
   });
 
   test("a stub a live session took up says it is being briefed, and offers no Brief", () => {

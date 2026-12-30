@@ -67,14 +67,23 @@
  *     wait on and one wire out to each thing that waits on them. The block
  *     takes the columns its band has left before it adds rows. Its tiles are
  *     the same tiles, with the same press, tooltip and dot.
- *   - **Shelves.** A stub is no part of the graph: it
- *     cannot start, and the graph's first column means it can. A host that
- *     gives `shelves` has those entries drawn under the graph, each shelf the
- *     block's quiet frame under its heading, its marks in number order on a
- *     grid as wide as the host's room, with no wire in or out. Each mark
- *     is the tile's shape on a dotted edge with its number in the muted ink,
- *     and presses, takes the chosen ring and joins the walk like any tile.
- *     Spikes and checklists nothing waits on stand on a shelf of their own.
+ *   - **The stubs' plane.** A stub cannot start, and the graph's first column
+ *     means an entry can, so a host that gives `planes` has its stubs drawn
+ *     as a graph of their own under the briefed one, under one heading: laid,
+ *     folded and blocked by the same engine, wired by what each stub waits
+ *     on, so its first column is what can be briefed now. A wait that crosses
+ *     between the two graphs is a port for the entry waited on, as a wait
+ *     across a fold is. Each stub's mark is the tile's shape on a dotted edge
+ *     with its number in the muted ink, and presses, takes the chosen ring
+ *     and joins the walk like any tile. One that can be briefed wears a
+ *     pencil for a badge, and a stub's group leads its words on a titled
+ *     tile and its name on a disc's hover copy.
+ *   - **Shelves.** A host that gives `shelves` has those entries drawn under
+ *     the graph, before the stubs' plane, and out of both: each shelf the
+ *     block's quiet frame under its heading, its marks in the order given on
+ *     a grid as wide as the host's room, with no wire in or out. A cycle has
+ *     one, for the spikes and checklists nothing waits on. No stub stands on
+ *     a shelf.
  *   - **Shapes.** A tile given a `kind` is no arc and wears its own shape in
  *     the disc's place, at every size, on its hover's copy and on a tile
  *     drawn alone: a spike is a diamond, whose points stand where the disc's
@@ -140,7 +149,7 @@ import { createPortal } from "react-dom";
 import { openerOf, useFollowMark } from "@/components/tugways/cycle-surface/cycle-follow";
 import type { SectionOpener } from "@/components/tugways/tug-accordion-press";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { Check, CornerDownRight, CornerRightDown, Play } from "lucide-react";
+import { Check, CornerDownRight, CornerRightDown, Pencil, Play } from "lucide-react";
 
 import { flushSync, useSyncExternalStore } from "@/lib/gesture-scope";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
@@ -174,6 +183,7 @@ import {
   sealCycleMap,
   sketchKey,
   type CycleMapBox,
+  type CycleMapBand,
   type CycleMapSource,
   type CycleMapMeasures,
   type CycleMapRoom,
@@ -234,6 +244,19 @@ export interface CycleMapTile {
   label: string;
   /** The entry's own name, its brief's title: what its hover's copy says when it has no arc. */
   title?: string;
+  /**
+   * The group a stub is in: a titled tile says it before its words, and a
+   * disc's hover copy before its name.
+   * @selector .cycle-map-mark-group | .cycle-map-copy-group
+   */
+  group?: string;
+  /**
+   * A stub that waits on nothing still open and that no session is briefing:
+   * the next to brief. Its tile wears a pencil for a badge, in the text's ink,
+   * where an entry ready to start wears a play mark in the accent.
+   * @selector .cycle-map-tile[data-briefable] | .cycle-map-badge[data-state="briefable"]
+   */
+  briefable?: boolean;
   /** The arc that carries the entry, once one does: the copy's `^arc`. */
   arc?: string;
   /** The callsign of the session bound to that arc, when one is: the copy's `session`. */
@@ -272,12 +295,22 @@ export interface CycleMapSketch {
 
 /** One shelf of entries the graph does not hold, drawn under it. */
 export interface CycleMapShelf {
-  /** The shelf's own key, stable while its group stands. */
+  /** The shelf's own key, stable while the shelf stands. */
   key: string;
-  /** What the shelf is headed: its group, how many, and whether in any order. */
+  /** What the shelf is headed: how many it holds, and that nothing waits on them. */
   heading: string;
   /** The numbers of the tiles it holds, in the order they are drawn. */
   members: readonly number[];
+}
+
+/** A cycle's two graphs, as the map draws them one under the other. */
+export interface CycleMapPlanesProp {
+  /** The briefed entries' graph as the layout reads it: its ports, then its entries. */
+  briefed: readonly CycleMapSource[];
+  /** The stubs' graph, in the same shape. Empty, no stubs' plane is drawn. */
+  stubs: readonly CycleMapSource[];
+  /** What the stubs' plane is headed: how many stubs, and how many can be briefed. */
+  heading: string;
 }
 
 export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "onClick"> {
@@ -293,6 +326,13 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    * @selector .cycle-map-shelf
    */
   shelves?: readonly CycleMapShelf[];
+  /**
+   * The cycle's two graphs (`cycleMapPlanes`): the briefed entries' is drawn
+   * from `briefed` in place of the tiles' own waits, and the stubs' under it,
+   * under its heading. Absent, every tile not on a shelf is in the one graph.
+   * @selector .cycle-map-plane[data-stubs] | .cycle-map-stubs-head
+   */
+  planes?: CycleMapPlanesProp;
   /**
    * The measures the map is drawn at.
    * @selector .cycle-map[data-size="full" | "compact" | "titled"]
@@ -365,6 +405,12 @@ export interface CycleMapFocus {
 /** No mark open, one list for every render. */
 const NONE_OPEN: readonly CycleMapOpen[] = [];
 
+/** What the stubs' graph has none of: bands before it is cut, sketches, letters and links. */
+const NO_BANDS: readonly CycleMapBand[] = [];
+const NO_SKETCHES: readonly CycleMapSketch[] = [];
+const NO_LETTERS: readonly string[] = [];
+const NO_FOLLOWS: ReadonlyMap<string, string> = new Map();
+
 /** How far apart two planes' orders stand, so a band's marks stay together in the walk. */
 const PLANE_ORDER_SPAN = 10_000_000_000;
 
@@ -433,6 +479,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     tiles,
     sketches,
     shelves,
+    planes,
     emblem = null,
     tint = null,
     size = "full",
@@ -506,24 +553,30 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // without them, so no wire runs to or from one.
   const shelved = useMemo(() => new Set((shelves ?? []).flatMap((s) => s.members)), [shelves]);
   const graphed = useMemo(
-    () => (shelved.size === 0 ? tiles : tiles.filter((t) => !shelved.has(t.n))),
-    [tiles, shelved],
+    (): readonly CycleMapSource[] =>
+      planes !== undefined ? planes.briefed : shelved.size === 0 ? tiles : tiles.filter((t) => !shelved.has(t.n)),
+    [planes, tiles, shelved],
   );
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
 
   // The bands the room holds, and the measures every plane and shelf is drawn
   // at: a titled map's tiles take the width that fills it.
-  const { bands: folded, scale } = useMemo(
-    () =>
-      fitCycleMap(
-        graphed,
-        sketches.map((s) => s.letter),
-        follows,
-        room,
-        asked,
-      ),
-    [graphed, sketches, follows, room, asked],
-  );
+  // The stubs' graph is fitted by the same rule, and names no sketch.
+  const { folded, stubbed, scale } = useMemo(() => {
+    const above = fitCycleMap(
+      graphed,
+      sketches.map((s) => s.letter),
+      follows,
+      room,
+      asked,
+    );
+    const stubs = planes?.stubs ?? [];
+    if (stubs.length === 0) return { folded: above.bands, stubbed: NO_BANDS, scale: above.scale };
+    const below = fitCycleMap(stubs, [], NO_FOLLOWS, room, asked);
+    // One width for every tile of the map: the narrower of the two graphs'.
+    const narrower = measuresOf(below.scale).tileW < measuresOf(above.scale).tileW ? below.scale : above.scale;
+    return { folded: above.bands, stubbed: below.bands, scale: narrower };
+  }, [graphed, planes, sketches, follows, room, asked]);
   const bands = useMemo(() => {
     const byLetter = new Map(sketches.map((s) => [s.letter, s]));
     return folded.map((band) => ({
@@ -539,11 +592,11 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const tints = useMemo(
     () =>
       cycleMapTints(
-        folded,
+        [...folded, ...stubbed],
         (n) => cycleTileMet(byN.get(n)),
         sketches.map((s) => seriesOf(s.hue)),
       ),
-    [folded, byN, sketches],
+    [folded, stubbed, byN, sketches],
   );
 
   // The bar along a tile's foot: each want the entry came from, once. It is
@@ -719,6 +772,46 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           motion={motion}
         />
       ))}
+      {stubbed.length > 0 && planes !== undefined ? (
+        <div
+          className="cycle-map-stubs-head"
+          data-slot="cycle-map-stubs-head"
+          data-filtering={(open === undefined && chosen.size > 1) || undefined}
+          style={{ paddingLeft: measuresOf(scale).pad, height: measuresOf(scale).shelfHead }}
+        >
+          <TugTooltip content={planes.heading} truncated>
+            <span className="cycle-map-shelf-words">{planes.heading}</span>
+          </TugTooltip>
+        </div>
+      ) : null}
+      {stubbed.map((band, i) => (
+        <CycleMapPlane
+          key={`stubs ${i}`}
+          stubs
+          plane={bands.length + (shelves ?? []).length + i}
+          stops={focus !== undefined ? { ...focus, id: stopId } : undefined}
+          sources={band.sources}
+          byN={byN}
+          sketches={NO_SKETCHES}
+          follows={NO_FOLLOWS}
+          carried={NO_LETTERS}
+          exits={band.exits}
+          sketchExits={NO_LETTERS}
+          tints={tints}
+          room={room}
+          scale={scale}
+          chosen={chosen}
+          barsOf={barsOf}
+          face={face}
+          onPress={onPress}
+          onPressReference={pressReference}
+          onPoint={point}
+          open={open}
+          opensBelow={opensBelow}
+          sealsOpen={sealsOpen}
+          motion={motion}
+        />
+      ))}
       {createPortal(
         <div ref={copiesRef} className="cycle-map-copies" data-slot="cycle-map-copies" data-size={size} aria-hidden="true">
           {(titled ? [] : tiles).map((tile) => (
@@ -762,9 +855,12 @@ function CycleMapPlane({
   motion,
   plane,
   stops,
+  stubs = false,
 }: {
   /** Which plane of the map this is, from 0. */
   plane: number;
+  /** A band of the stubs' graph, under the briefed one. */
+  stubs?: boolean;
   /** The host's focus seat and the map's id for its stops, or undefined. */
   stops: (CycleMapFocus & { id: string }) | undefined;
   /** The plane's marks as the layout reads them: its ports, then its entries. */
@@ -880,6 +976,7 @@ function CycleMapPlane({
     <div
       ref={planeRef}
       className="cycle-map-plane"
+      data-stubs={stubs || undefined}
       data-filtering={(open === undefined && chosen.size > 1) || undefined}
       style={{ width: geometry.width, height: geometry.height }}
     >
@@ -1249,6 +1346,7 @@ function MapTile({
       data-key={key}
       data-kind={tile.kind}
       data-state={tile.state}
+      data-briefable={tile.briefable || undefined}
       data-chosen={isChosen || undefined}
       data-mark={tile.n}
       aria-expanded={expanded}
@@ -1307,6 +1405,11 @@ function MapExit({ past, tint, hue }: { past: number; tint?: number | undefined;
 function TileWords({ tile }: { tile: CycleMapTile }): React.ReactElement {
   return (
     <MarkWords quiet={tile.state === "joined" || tile.state === "stub"}>
+      {tile.group !== undefined ? (
+        <span className="cycle-map-mark-group" data-slot="cycle-map-mark-group">
+          {tile.group}
+        </span>
+      ) : null}
       {tile.title ?? tile.label}
     </MarkWords>
   );
@@ -1478,10 +1581,19 @@ function CopyBadgeWatch({ tile, onChange }: { tile: CycleMapTile; onChange: () =
 /**
  * The badge on a tile's stadium: while running, its session's own
  * (`SessionBadge`), or a working session's pulsing dot when no session is
- * known; a check once joined; a play mark when ready.
- * Waiting, dropped and stubs wear none: the stadium says them.
+ * known; a check once joined; a play mark when ready; a pencil on a stub that
+ * can be briefed. Waiting, dropped and other stubs wear none: the stadium
+ * says them.
  */
-function TileBadge({ state, sessionId }: { state: CycleMapTileState; sessionId?: string | undefined }): React.ReactElement | null {
+function TileBadge({
+  state,
+  sessionId,
+  briefable = false,
+}: {
+  state: CycleMapTileState;
+  sessionId?: string | undefined;
+  briefable?: boolean | undefined;
+}): React.ReactElement | null {
   const mark = BADGE_MARK;
   if (state === "running") {
     if (sessionId !== undefined) return <SessionBadge sessionId={sessionId} />;
@@ -1493,6 +1605,13 @@ function TileBadge({ state, sessionId }: { state: CycleMapTileState; sessionId?:
         phaseVisual={sessionSessionPhaseVisual}
         aria-hidden
       />
+    );
+  }
+  if (briefable) {
+    return (
+      <span className="cycle-map-badge" data-slot="cycle-map-badge" data-state="briefable" aria-hidden="true">
+        <Pencil size={mark} strokeWidth={2.5} />
+      </span>
     );
   }
   if (state !== "joined" && state !== "ready") return null;
@@ -1689,7 +1808,7 @@ function TileCallsign({
   /** The callsign is the face of a button: it answers the pointer's hover and press. */
   pressable?: boolean;
 }): React.ReactElement {
-  const badge = TileBadge({ state: tile.state, sessionId: tile.sessionId });
+  const badge = TileBadge({ state: tile.state, sessionId: tile.sessionId, briefable: tile.briefable });
   const standing = STANDING[tile.state];
   if (tile.kind !== undefined) {
     return (
@@ -1742,7 +1861,16 @@ function TileCallsign({
  */
 function CopyLabel({ tile }: { tile: CycleMapTile }): React.ReactElement {
   if (tile.arc === undefined) {
-    return <span className="cycle-map-copy-title">{tile.title ?? tile.label}</span>;
+    return (
+      <span className="cycle-map-copy-title">
+        {tile.group !== undefined ? (
+          <span className="cycle-map-copy-group" data-slot="cycle-map-copy-group">
+            {tile.group}
+          </span>
+        ) : null}
+        {tile.title ?? tile.label}
+      </span>
+    );
   }
   return (
     <span className="cycle-map-copy-run">

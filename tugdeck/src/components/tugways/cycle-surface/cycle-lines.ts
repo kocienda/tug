@@ -16,7 +16,7 @@
  */
 
 import type { CycleMapDot, CycleMapShelf } from "@/components/tugways/cycle-surface/cycle-map";
-import { CYCLE_BRIEFING, cycleEntryElsewhere, cycleProjectName, cycleReadyWords } from "@/components/tugways/cycle-surface/cycle-read";
+import { CYCLE_BRIEFING, cycleEntryBriefing, cycleEntryElsewhere, cycleProjectName, cycleReadyWords } from "@/components/tugways/cycle-surface/cycle-read";
 import type {
   CycleRead,
   CycleReadEntry,
@@ -120,20 +120,31 @@ export function cycleNoArcWords(read: Pick<CycleRead, "total" | "entries">): str
 // ---------------------------------------------------------------------------
 
 /**
- * A shelf's heading: its group's label where it has one, how many stubs it
- * holds, and, when none on it waits on another and there is more than one,
- * that they can be briefed in any order: `Rename stages · 5 stubs · any
- * order`. The shelf of spikes and checklists says what puts them there:
- * `2 beside the work · nothing waits on them`.
+ * The heading of the shelf of spikes and checklists, which says what puts
+ * them there: `2 beside the work · nothing waits on them`.
  */
-export function cycleShelfHeading(shelf: Pick<CycleReadShelf, "group" | "members" | "anyOrder" | "beside">): string {
-  if (shelf.beside === true) {
-    return `${shelf.members.length} beside the work · nothing waits on ${shelf.members.length === 1 ? "it" : "them"}`;
+export function cycleShelfHeading(shelf: Pick<CycleReadShelf, "members">): string {
+  return `${shelf.members.length} beside the work · nothing waits on ${shelf.members.length === 1 ? "it" : "them"}`;
+}
+
+/**
+ * The heading over the stubs' plane: how many stubs the cycle holds, and how
+ * many of them can be briefed now: `17 stubs · 3 can be briefed`. A lone
+ * stub says `1 stub · can be briefed`, and with none ready the heading says
+ * so: `4 stubs · none can be briefed yet`, or, while a session is writing one
+ * of their briefs, that instead: `4 stubs · 1 being briefed`.
+ */
+export function cycleStubsHeading(
+  read: Pick<CycleRead, "stubs" | "briefable"> & { entries: readonly Pick<CycleReadEntry, "state" | "stub">[] },
+): string {
+  const count = stubCountWords(read.stubs);
+  const ready = read.briefable.length;
+  if (ready === 0) {
+    const briefing = read.entries.filter(cycleEntryBriefing).length;
+    if (briefing > 0) return `${count} · ${read.stubs === 1 ? "" : `${briefing} `}being briefed`;
+    return `${count} · ${read.stubs === 1 ? "cannot" : "none can"} be briefed yet`;
   }
-  const count = stubCountWords(shelf.members.length);
-  const parts = shelf.group === null ? [count] : [shelf.group, count];
-  if (shelf.anyOrder && shelf.members.length > 1) parts.push("any order");
-  return parts.join(" · ");
+  return read.stubs === 1 ? `${count} · can be briefed` : `${count} · ${ready} can be briefed`;
 }
 
 /** The shelves as the map draws them: each one's key, heading and marks. */

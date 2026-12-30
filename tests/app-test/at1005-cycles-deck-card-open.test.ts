@@ -15,7 +15,7 @@
  *   3. A press on the open mark closes it, and so does Escape, and the map is then
  *      exactly as it was.
  *
- * A stub on its shelf opens the same way, Enter on a mark opens it, and with
+ * A stub in the stubs' plane opens the same way, Enter on a mark opens it, and with
  * motion off a mark is open at once, with no height between.
  *
  * @covers tugdeck/src/components/arcs/cycles-card.tsx
@@ -305,11 +305,11 @@ describe.skipIf(!SHOULD_RUN)("AT1005: a mark on the full-size Cycles & Arcs card
           await card.nativeClickAtElement(mark("sA"));
           sameMap(await shut(card), rest, `${tile}: closed by a press`);
 
-          // A stub opens on its shelf, and Escape closes it.
+          // A stub opens in its plane, and Escape closes it.
           await card.nativeClickAtElement(mark("e4"));
           const stub = await openAt(card, "e4");
           fits(stub, `${tile}, a stub`);
-          expect(near(stub.marks.e5!.left, rest.marks.e5!.left), `${tile}: its neighbour on the shelf stays`).toBe(true);
+          expect(near(stub.marks.e5!.left, rest.marks.e5!.left), `${tile}: its neighbour in the plane stays`).toBe(true);
           await app.nativeKey("Escape");
           sameMap(await shut(card), rest, `${tile}: closed by Escape`);
         }

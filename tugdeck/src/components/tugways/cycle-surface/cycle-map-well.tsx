@@ -49,7 +49,7 @@ import { CycleMap, type CycleMapFocus, type CycleMapProps } from "@/components/t
 import type { CycleMapOpen } from "@/components/tugways/cycle-surface/cycle-map-opening";
 import { CYCLE_MAP_MEASURES, type CycleMapSize } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
-import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
+import { cycleMapLead, cycleMapShelvesOf, cycleStubsHeading } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { CYCLE_MAP_CAP_PX, CYCLE_MAP_COMPACT_FLOOR_PX, CYCLE_MAP_FLOOR_PX } from "@/components/tugways/cycle-surface/cycle-adjust-model";
@@ -157,8 +157,13 @@ export function CycleMapWell({
   // The map's marks, all from the read: each want's colour and the sketch
   // each follows. No mark wears a corner dot.
   const { tiles, sketches } = useMemo(() => cycleMapMarks(read), [read]);
-  // The entries with no brief, on their shelves under the graph.
+  // The spikes and checklists nothing waits on, on their shelf under the graph.
   const shelves = useMemo(() => cycleMapShelvesOf(read), [read]);
+  // The briefed entries' graph and, under it, the stubs', under its heading.
+  const planes = useMemo(
+    () => ({ briefed: read.planes.briefed, stubs: read.planes.stubs, heading: cycleStubsHeading(read) }),
+    [read],
+  );
   // A tile wears the cycle's emblem, so a right-click on one, or on the copy
   // its hover shows, offers Change Emblem… for the cycle ([B05], [B06]).
   // A right-click on the map's ground reaches whatever it reached before.
@@ -284,6 +289,7 @@ export function CycleMapWell({
         emblem={read.emblem ?? null}
         tint={read.tint ?? null}
         shelves={shelves}
+        planes={planes}
         wrap
         size={size}
         chosen={chosen}

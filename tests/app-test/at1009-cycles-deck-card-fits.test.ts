@@ -3,11 +3,13 @@
  * narrowest it can be, and closing it asks first.
  *
  *   1. At its least width, 508 px, on both tiles, a cycle whose sketches each
- *      follow the one before folds into bands, with a shelf of stubs under
+ *      follow the one before folds into bands, with the stubs' plane under
  *      them. The card's scroller holds nothing wider than itself, and every
- *      mark, frame and shelf stands within it.
+ *      mark, frame and plane stands within it. On the titled tile each stub
+ *      says its group before its words, inside the one height every titled
+ *      tile has.
  *   2. The same holds with a mark open: the one furthest to the right, and the
- *      last one across the shelf. Each opens to the map's whole width, and the card
+ *      stub furthest to the right. Each opens to the map's whole width, and the card
  *      has one scroller, no map being one.
  *   3. The X and File › Close Card both ask "Close Cycles & Arcs?". Cancel
  *      keeps the card, and Close closes it.
@@ -18,6 +20,8 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-layout.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -76,7 +80,7 @@ beforeAll(() => {
     const wait = i === 0 ? [] : ["--wait", String(i)];
     run(["cycle", "add-entry", id, "--brief", `briefs/${letter}.md`, ...wait, "--from", letter]);
   });
-  run(["brief", "stub", "briefs/A.md", "the motion pass", "the docs pass", "the last pass", "the pass after it"]);
+  run(["brief", "stub", "briefs/A.md", "the motion pass", "the docs pass", "the last pass", "the pass after it", "--group", "Later passes"]);
 });
 
 afterAll(() => {
@@ -120,9 +124,12 @@ interface Reading {
   open: string | null;
   width: number;
   grown: number;
-  /** The mark furthest right in the bands, and the one furthest right on a shelf. */
+  /** The mark furthest right in the briefed bands, and the stub furthest right in the stubs' plane. */
   rightmost: string;
   shelfmost: string;
+  /** What each stub's tile says its group is, and the heights the map's tiles have. */
+  groups: string[];
+  heights: number[];
 }
 
 const READ = `(() => {
@@ -133,13 +140,13 @@ const READ = `(() => {
   const frame = map.querySelector('[data-slot="cycle-map-under"]');
   const last = (els) => els.reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right + 1 ? b : a)).dataset.key;
   const marks = Array.from(map.querySelectorAll("button[data-key][data-mark]"));
-  const shelved = (el) => el.closest('[data-slot="cycle-map-shelf"]') !== null;
+  const shelved = (el) => el.closest('.cycle-map-plane[data-stubs]') !== null;
   return {
     card: document.querySelector('[data-slot="cycles-card"]').getBoundingClientRect().width,
     room: port.clientWidth,
     content: port.scrollWidth,
     map: edge.width,
-    bands: map.querySelectorAll(".cycle-map-plane").length - map.querySelectorAll('[data-slot="cycle-map-shelf"]').length,
+    bands: map.querySelectorAll('.cycle-map-plane:not([data-stubs]):not([data-slot="cycle-map-shelf"])').length,
     outside: held.filter((el) => {
       const r = el.getBoundingClientRect();
       return r.left < edge.left - 1 || r.right > edge.right + 1;
@@ -154,6 +161,8 @@ const READ = `(() => {
     grown: frame !== null && frame.offsetHeight === frame.firstElementChild.offsetHeight + 9 ? 1 : 0,
     rightmost: last(marks.filter((el) => !shelved(el))),
     shelfmost: last(marks.filter(shelved)),
+    groups: marks.filter(shelved).map((el) => el.querySelector('[data-slot="cycle-map-mark-group"]')?.textContent ?? ""),
+    heights: [...new Set(Array.from(map.querySelectorAll(".cycle-map-tile")).map((el) => Math.round(el.getBoundingClientRect().height)))],
   };
 })()`;
 
@@ -205,6 +214,10 @@ describe.skipIf(!SHOULD_RUN)("AT1009: the full-size Cycles & Arcs card fits its 
           expect(shut.card, "the card is at its least width").toBeLessThanOrEqual(LEAST);
           fits(shut, `${tile}, closed`);
           if (tile === "titled") expect(shut.bands, "the titled map folds").toBeGreaterThan(1);
+          if (tile === "titled") {
+            expect(shut.groups, "each stub's tile says its group").toEqual(["Later passes", "Later passes", "Later passes", "Later passes"]);
+            expect(shut.heights.length, "and every tile keeps the one height").toBe(1);
+          }
 
           for (const key of [shut.rightmost, shut.shelfmost]) {
             const at = `[data-slot="cycles-card"] button[data-key="${key}"]`;

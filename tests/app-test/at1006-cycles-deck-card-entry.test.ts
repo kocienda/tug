@@ -11,7 +11,7 @@
  *   4. A stub says who promised it and what that brief is for, and offers Brief.
  *   5. A press on the brief's atom opens the brief in a card.
  *   6. A step, the cycle's name and the arc's, cut short, each say themselves
- *      whole on hover, as a shelf's heading does.
+ *      whole on hover, as the heading over the stubs does.
  *   7. An arc stopped by the user says so in a band under the title and over the verbs, and the
  *      band holds the entry's one Resume.
  *
@@ -270,7 +270,7 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
           [`${DETAIL} [data-slot="arc-step"] .tug-popup-list-item-primary`, "", "The only step"],
           [`${DETAIL} [data-slot="cycle-atom"] .cycle-atom-name`, "", "at1006"],
           [`${DETAIL} [data-row="Arc"] .tug-arc-atom`, ".tug-session-identity-arc-name", ARC],
-          [`.cycle-map-shelf-words`, "", "1 stub"],
+          [`[data-slot="cycle-map-stubs-head"] .cycle-map-shelf-words`, "", "1 stub"],
         ];
         for (const [trigger, squeezed, whole] of cut) {
           await card.evalJS<boolean>(`(() => {

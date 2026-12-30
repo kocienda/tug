@@ -6,7 +6,7 @@
  *      opens that one too, while the first stays open on every frame. Neither
  *      stands over the other nor over any mark, and each is as wide as the map
  *      and as tall as what it holds.
- *   2. A Shift-press on a stub, on its shelf, opens a third.
+ *   2. A Shift-press on a stub, in the stubs' plane, opens a third.
  *   3. A press on one open mark's number shuts that one and leaves the rest,
  *      and a plain press on a shut mark shuts them all and opens it alone.
  *   4. Escape shuts every open mark, and the map is as it was.
@@ -256,7 +256,7 @@ describe.skipIf(!SHOULD_RUN)("AT1010: several marks open on the full-size Cycles
         await card.waitForCondition<boolean>(`(() => { const { lit } = ${READ}; return lit.includes("1") && lit.includes("2"); })()`, { timeoutMs: 3000 });
         expect(both.faded, "and nothing draws back").toBe(0);
 
-        // 2. A third, on the shelf.
+        // 2. A third, in the stubs' plane.
         await shiftPress("e4");
         clear(await standing(card, ["e1", "e2", "e4"], "a stub opens beside them"), "three open");
 
