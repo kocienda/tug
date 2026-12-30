@@ -1144,13 +1144,15 @@ function sameBlockers(
 }
 
 /**
- * Why join mode will not open on this arc, or `null` when it may.
+ * Why this arc cannot be joined yet for its audit's sake, or `null` when its
+ * audit does not stand in the way.
  *
- * A stale audit is the one such state. The server refuses the join, so the
- * mode would open on a press that can only come back refused; what the user
- * is owed instead is the register's own line — the same sentence the Arcs
+ * A stale audit is the one such state. The server refuses the join, so what
+ * the user is owed is the register's own line — the same sentence the Arcs
  * row and the lane show — saying the audit is stale and what its re-audit is
- * doing. The door that would have opened the mode speaks it.
+ * doing. `/arc-join` speaks it instead of opening the mode, because it asks
+ * for the join; ⬆ carries it as its reason. The Changes door never reads
+ * it: looking at the room is not joining, so that door always opens.
  */
 export function joinModeOpenRefusal(entry: ArcChangesetEntry): string | null {
   if (entry.stage !== ARC_STAGE_AUDIT_STALE) return null;

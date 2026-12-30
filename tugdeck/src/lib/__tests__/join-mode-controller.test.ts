@@ -374,7 +374,10 @@ const WORKSPACE_KEY = "/u/src/tugtool";
 
 function fakeChangesController(
   join: ArcJoinStateWire | undefined = CLEAN_JOIN,
-): ChangesRouteController & { _setJoin: (next: ArcJoinStateWire | undefined) => void } {
+): ChangesRouteController & {
+  _setJoin: (next: ArcJoinStateWire | undefined) => void;
+  _setStage: (stage: string) => void;
+} {
   let notify: (() => void) | null = null;
   let entry: ArcChangesetEntry = { ...ARC_ENTRY, join };
   const controller = {
@@ -405,9 +408,15 @@ function fakeChangesController(
       entry = { ...ARC_ENTRY, join: next };
       notify?.();
     },
+    /** Test hook: republish the arc at another stage. */
+    _setStage: (stage: string): void => {
+      entry = { ...ARC_ENTRY, stage };
+      notify?.();
+    },
   };
   return controller as unknown as ChangesRouteController & {
     _setJoin: (next: ArcJoinStateWire | undefined) => void;
+    _setStage: (stage: string) => void;
   };
 }
 
@@ -590,6 +599,24 @@ describe("JoinModeController", () => {
 
     changesController._setJoin({ phase: "previewed" });
     expect(controller.getSnapshot().outcome).toBe("clean");
+    expect(controller.getSnapshot().canLandIgnoringMessage).toBe(true);
+    controller.dispose();
+  });
+
+  it("opens on a stale arc with only the join shut, and arms in place when the audit stands", () => {
+    // The Changes door always opens: a stale audit refuses the join, never
+    // the room. So the open mode has to hold the press by itself.
+    const { controller, changesController } = build();
+    changesController._setStage("audit-stale");
+    controller.enter(TARGET);
+    expect(controller.getSnapshot().active).toBe(true);
+    expect(controller.getSnapshot().canLandIgnoringMessage).toBe(false);
+    expect(controller.getSnapshot().landBlockedReason).toContain("join-lane's audit is stale");
+    expect(controller.land("a message").kind).toBe("refused");
+    expect(sent.filter((s) => s.action === "changeset_join")).toHaveLength(0);
+
+    changesController._setStage("audited");
+    expect(controller.getSnapshot().active).toBe(true);
     expect(controller.getSnapshot().canLandIgnoringMessage).toBe(true);
     controller.dispose();
   });

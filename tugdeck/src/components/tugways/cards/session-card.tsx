@@ -2044,13 +2044,10 @@ export function SessionCardBody({
             .getSnapshot()
             .arcs.find((row) => row.owner_id === arcId);
     if (entry !== undefined) {
-      // A stale arc is not on offer, and the mode would open on a press the
-      // server refuses. The door speaks the register's line instead.
-      const refusal = joinModeOpenRefusal(entry);
-      if (refusal !== null) {
-        paneBulletinRef.current?.(refusal, { tone: "caution" });
-        return;
-      }
+      // No state of the arc closes this door: the room is for looking, and
+      // only the join can be refused. A stale audit is held by join mode's own
+      // gate, which keeps ⬆ shut with the register's line as its reason and
+      // arms it in place when the re-audit marks.
       joinModeController.enter(joinTargetFromEntry(entry));
       return;
     }
