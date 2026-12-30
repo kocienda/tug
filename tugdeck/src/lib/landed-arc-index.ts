@@ -1,17 +1,19 @@
 /**
- * landed-arc-index — the newest arc a session has landed, for its title.
+ * landed-arc-index — the newest arc a session has landed, for its row on the
+ * Workspaces card.
  *
  * When an arc joins, its session is released and `arc-session-index` stops
  * answering for it, which is right: nothing is running there. The session's
- * title still names the arc, marked as landed, so the user can find who did
- * the work. That is this module's one answer.
+ * title drops the arc with it. The row's standing line still names the arc,
+ * marked as landed, and the card's filter finds it, so the user can find who
+ * did the work. That is this module's one answer.
  *
  * It is kept apart from `arc-session-index` on purpose. Everything that asks
  * what a session is bound to reads that one: the CYCLE:ARC cell, the join
  * controls, the callsign, the rule of one card to an arc. None of them may
  * ever meet a landed arc, so no landed arc is ever put there.
  *
- * A live arc takes the title. {@link landedArcForSession} answers null while
+ * A live arc takes the line. {@link landedArcForSession} answers null while
  * the session is on one, so no caller has to remember to ask first.
  *
  * The server names only public lines (`landed_arcs`), so a private session is
@@ -66,7 +68,7 @@ function landedArcIndex(snapshot: WorkspacesChangesetSnapshot): ReadonlyMap<stri
 }
 
 /**
- * The arc `sessionId`'s title names as landed: the newest its line landed, or
+ * The arc `sessionId`'s row names as landed: the newest its line landed, or
  * null when it landed none, or is on a live arc now.
  */
 export function landedArcForSession(

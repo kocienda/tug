@@ -1,6 +1,6 @@
 /**
- * landed-arc-index — the arc a session's title keeps after it has joined, and
- * that it never reads as a binding.
+ * landed-arc-index — the arc a session's row on the Workspaces card names
+ * after it has joined, and that it never reads as a binding.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

@@ -60,7 +60,7 @@ describe("the arrangement stores", () => {
       waivesClose: false,
     };
     deckCards.on(shell.bus).set({ a });
-    arrangementDeck.on(shell.bus).set({ spaceId: "s1", deck: DECK, bandWidth: 1600, slotRunHeight: null, railRunHeight: null });
+    arrangementDeck.on(shell.bus).set({ revision: 0, spaceId: "s1", deck: DECK, bandWidth: 1600, slotRunHeight: null, railRunHeight: null });
     const session = bus.body("s1", "session");
     const lister = bus.body("l1", LISTER);
     await bus.flush();
@@ -74,6 +74,7 @@ describe("the arrangement stores", () => {
     // A move reaches the arrangement card and nobody else.
     const before = bus.frames().length;
     arrangementSpaces.on(shell.bus).set({
+      revision: 0,
       activeSpaceId: "w1",
       spaces: [{ id: "w1", name: "Main" }],
       mountedSpaceIds: ["w1"],

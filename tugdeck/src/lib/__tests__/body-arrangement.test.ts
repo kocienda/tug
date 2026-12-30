@@ -48,6 +48,7 @@ const PARKED = deckOf([pane("p-b", ["b"])]);
 
 const deck: ArrangementDeck = {
   getSnapshot: () => LIVE,
+  getSpacesRevision: () => 7,
   getSpacesSnapshot: () => ({
     spaces: [{ id: "s1", name: "Main", theme: "ironclad" }, { id: "s2", name: "Side" }],
     activeSpaceId: "s1",
@@ -73,6 +74,8 @@ describe("the arrangement projections", () => {
     const { deck: live, bandWidth, slotRunHeight, railRunHeight } = projectArrangementDeck(deck);
     const spaces = projectArrangementSpaces(deck);
     expect(live).toBe(LIVE);
+    // One revision on both, which is how a page tells the two frames are a pair.
+    expect([projectArrangementDeck(deck).revision, spaces.revision]).toEqual([7, 7]);
     expect(Object.keys(spaces.decks)).toEqual(["s2"]);
     expect(spaces.spaces).toEqual([{ id: "s1", name: "Main", theme: "ironclad" }, { id: "s2", name: "Side" }]);
     expect(spaces.liveSessions).toEqual({ s1: 1, s2: 0 });

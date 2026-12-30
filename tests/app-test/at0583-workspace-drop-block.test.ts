@@ -237,6 +237,26 @@ describe.skipIf(!SHOULD_RUN)(
               `window.tugdeck.diag.getSpaces().activeSpaceId`,
             ),
           ).toBe(SPACE_ONE);
+          // The list draws the card once, under workspace two. The move
+          // reaches this page as two frames, and a page that drew between them
+          // listed the card under both workspaces and kept the extra row.
+          await kindBody(app, "cards").waitForCondition<boolean>(
+            `document.querySelectorAll(${JSON.stringify(TARGET_ROW)}).length === 2`,
+            { timeoutMs: 8_000 },
+          );
+          const listedRows = await kindBody(app, "cards").evalJS<string[]>(
+            `Array.prototype.map.call(
+               document.querySelectorAll('.cards-list .cards-row[data-cards-row-id]'),
+               function (el) { return el.getAttribute("data-cards-row-id"); }
+             )`,
+          );
+          note("at0583 rows after the move", JSON.stringify(listedRows));
+          expect(new Set(listedRows).size).toBe(listedRows.length);
+          expect(
+            await kindBody(app, "cards").evalJS<number>(
+              `document.querySelectorAll(${JSON.stringify(SOURCE_ROW)}).length`,
+            ),
+          ).toBe(1);
           // The mark did not outlive the gesture.
           expect(
             await kindBody(app, "cards").evalJS<number>(

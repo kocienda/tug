@@ -29,6 +29,7 @@ export type ArrangementDeck = Pick<
   IDeckManagerStore,
   | "getSnapshot"
   | "getSpacesSnapshot"
+  | "getSpacesRevision"
   | "getSpaceDeck"
   | "spaceHoldsLiveSessions"
   | "spaceCardCount"
@@ -112,6 +113,7 @@ export function projectDeckCards(deck: ArrangementDeck, readers: DeckCardReaders
 /** `arrangement.deck`: the live deck and its band. */
 export function projectArrangementDeck(deck: ArrangementDeck): ArrangementDeckValue {
   return {
+    revision: deck.getSpacesRevision(),
     spaceId: deck.getSpacesSnapshot().activeSpaceId,
     deck: deck.getSnapshot(),
     bandWidth: deck.getBandWidth(),
@@ -141,6 +143,7 @@ export function projectArrangementSpaces(deck: ArrangementDeck): ArrangementSpac
     if (deckOfPending !== null) decks[pending] = deckOfPending;
   }
   return {
+    revision: deck.getSpacesRevision(),
     activeSpaceId: spacesSnapshot.activeSpaceId,
     spaces: spacesSnapshot.spaces.map((s) => ({
       id: s.id,

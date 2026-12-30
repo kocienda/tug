@@ -612,12 +612,13 @@ export function createDeckView(cardDeck: BodyCardDeck, replicas: ArrangementRepl
     const live = replicas.deck.getSnapshot();
     const liveSpaces = replicas.spaces.getSnapshot();
     if (live === null) return;
-    // A workspace switch arrives as two frames, one per replica. Until both
-    // name the same workspace, the pair is torn: the new live deck beside the
-    // old list, whose parked decks still hold the arriving workspace's cards.
-    // The Cards card drew those cards under both workspaces, and React, handed
-    // the same row key twice, left two cells in the DOM it no longer tracked.
-    if (live.spaceId !== liveSpaces.activeSpaceId) return;
+    // A workspace switch, or a card moved between workspaces, arrives as two
+    // frames, one per replica. Until both carry the same revision and name the
+    // same workspace, the pair is torn: a card stands in the live deck and in
+    // a parked one at once. The Cards card drew it under both workspaces, and
+    // React, handed the same row key twice, left a cell in the DOM it no
+    // longer tracked.
+    if (live.revision !== liveSpaces.revision || live.spaceId !== liveSpaces.activeSpaceId) return;
     // Seen from the card's own workspace, held by identity while neither
     // the replicas nor the workspace moved, so the checks below still see
     // an unmoved arrangement as unmoved.

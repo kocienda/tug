@@ -254,11 +254,9 @@ export interface SessionIdentityViewProps
    * than through an adapter: `review` is the fact's own `string | null`, and
    * {@link arcMarkerTitle} builds the hover sentence for both branches.
    *
-   * `landed` says the arc has joined and the session is on none now: the run
-   * keeps its name with a check. Only a caller hands it in; the store lookup
-   * above answers for live arcs alone.
+   * A live arc only: once an arc joins, the identity drops it ([D141]).
    */
-  arc?: { name: string; review?: string | null; ownerId?: string; landed?: boolean } | false;
+  arc?: { name: string; review?: string | null; ownerId?: string } | false;
   /**
    * Rendered IN PLACE OF the name run — the masthead's inline name field,
    * while its card is in rename mode. The title box stays, so the field takes
@@ -340,9 +338,7 @@ function arcMarkerTitle(arc: {
   name: string;
   review?: string | null;
   taskList?: boolean;
-  landed?: boolean;
 }): string {
-  if (arc.landed === true) return `Arc ${arc.name} has landed`;
   const lead = `Working on arc ${arc.name}`;
   return arcReviewPaints(arc.review, arc.taskList)
     ? `${lead} — ${arcReviewTooltip(arc.review!, null)}`
@@ -574,8 +570,7 @@ export const SessionIdentityView = React.forwardRef<
             name={arc.name}
             data-slot="session-identity-arc"
             title={arcMarkerTitle(arc)}
-            landed={arc.landed === true}
-            aria-label={arc.landed === true ? `Arc ${arc.name}, landed` : `On arc ${arc.name}`}
+            aria-label={`On arc ${arc.name}`}
           />
         ) : (
           <SessionArcMarker sessionId={identity.id} />

@@ -163,8 +163,9 @@ function arrangement(bandWidth: number, spaceName = "Main"): { value: Arrangemen
     hasFocus: true,
   };
   return {
-    value: { spaceId: "s1", deck, bandWidth, slotRunHeight: 900, railRunHeight: 880 },
+    value: { revision: 0, spaceId: "s1", deck, bandWidth, slotRunHeight: 900, railRunHeight: 880 },
     spaces: {
+      revision: 0,
       activeSpaceId: "s1",
       spaces: [{ id: "s1", name: spaceName }],
       mountedSpaceIds: ["s1"],
@@ -861,16 +862,57 @@ describe("an arrangement card", () => {
     // The shell sets `arrangement.deck` first: s2's deck, live, while the
     // workspaces still name s1 active and hold s2 parked. Taken, s2's card
     // would list under s1 as its live deck and under s2 as its parked one.
-    r.deck.set({ spaceId: "s2", deck: away, bandWidth: 1600, slotRunHeight: 900, railRunHeight: 880 });
+    r.deck.set({ revision: 1, spaceId: "s2", deck: away, bandWidth: 1600, slotRunHeight: 900, railRunHeight: 880 });
     expect(b.getSnapshot()).toBe(settled);
     expect(v.getSpacesSnapshot().activeSpaceId).toBe("s1");
     expect(v.getSpaceDeck("s1")).toBe(settled);
     // The workspaces' frame completes the switch, and both halves land.
-    r.spaces.set({ ...listed, activeSpaceId: "s2", decks: { s1: leaving } });
+    r.spaces.set({ ...listed, revision: 1, activeSpaceId: "s2", decks: { s1: leaving } });
     expect(v.getSpacesSnapshot().activeSpaceId).toBe("s2");
     expect(b.getSnapshot().cards.map((c) => c.id)).toEqual(["away"]);
     expect(v.getSpaceDeck("s1")).toBe(leaving);
     expect(v.getSpaceDeck("s2")).toBe(b.getSnapshot());
+  });
+
+  test("a card moved between workspaces is taken whole: it is never listed under both, nor under neither", async () => {
+    const { deck: b } = await bodyPage("cards");
+    const r = arrangementReplicas();
+    const v = createDeckView(b, r);
+    const before = r.deck.getSnapshot()!;
+    const withA = before.deck;
+    const withoutA: DeckState = {
+      ...withA,
+      cards: withA.cards.filter((c) => c.id !== "a"),
+      panes: withA.panes.filter((p) => p.id !== "p-a"),
+    };
+    const awayOf = (ids: string[]): DeckState => ({
+      cards: ids.map((id) => ({ id, componentId: "session", title: "", closable: true })),
+      panes: ids.map((id) => paneState(`p-${id}`, [id])),
+      imposition: { sidebars: {} },
+      hasFocus: false,
+    });
+    const listed = arrangement(1600).spaces;
+    listed.spaces.push({ id: "s2", name: "Away" });
+    listed.mountedSpaceIds.push("s2");
+    r.spaces.set({ ...listed, decks: { s2: awayOf([]) } });
+    const placesOfA = (): string[] =>
+      ["s1", "s2"].filter((id) => v.getSpaceDeck(id)!.cards.some((c) => c.id === "a"));
+    const seen: string[][] = [];
+    b.subscribe(() => seen.push(placesOfA()));
+    v.subscribeSpaces(() => seen.push(placesOfA()));
+    // Out of the shown workspace, which stays shown: the workspaces' frame
+    // comes first, holding the card parked while the live deck still has it.
+    r.spaces.set({ ...listed, revision: 1, decks: { s2: awayOf(["a"]) } });
+    expect(placesOfA()).toEqual(["s1"]);
+    r.deck.set({ ...before, revision: 1, deck: withoutA });
+    expect(placesOfA()).toEqual(["s2"]);
+    // And back, the live deck's frame first.
+    r.deck.set({ ...before, revision: 2 });
+    expect(placesOfA()).toEqual(["s2"]);
+    r.spaces.set({ ...listed, revision: 2, decks: { s2: awayOf([]) } });
+    expect(placesOfA()).toEqual(["s1"]);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((places) => places.length === 1)).toBe(true);
   });
 
   test("raising another card names it to the shell; activating itself is its own card's", async () => {
@@ -921,8 +963,9 @@ describe("seenFrom", () => {
   const deckOf = (id: string): DeckState => ({ cards: [{ id, componentId: "layout", title: id, closable: true }], panes: [] }) as unknown as DeckState;
   const home = deckOf("home-card");
   const away = deckOf("away-card");
-  const live = { spaceId: "home", deck: home, bandWidth: 900, slotRunHeight: 700, railRunHeight: 680 };
+  const live = { revision: 0, spaceId: "home", deck: home, bandWidth: 900, slotRunHeight: 700, railRunHeight: 680 };
   const spaces = {
+    revision: 0,
     activeSpaceId: "home",
     spaces: [{ id: "home", name: "Home" }, { id: "away", name: "Away" }],
     mountedSpaceIds: ["home", "away"],

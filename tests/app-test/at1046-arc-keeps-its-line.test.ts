@@ -86,6 +86,7 @@ const TURNS = 6;
 const EDITOR = `[data-card-id="A"] [data-slot="tug-text-editor"] .cm-content`;
 const JOIN_BUTTON = `[data-card-id="A"] .prompt-entry-commit-button[aria-label="Join"]`;
 const READY = `[data-card-id="A"] [data-slot="arc-join-register"][data-word="ready"]`;
+const MASTHEAD = '[data-slot="session-masthead"]';
 const JOIN_RECEIPT = `[data-card-id="A"] [data-slot="join-receipt-block"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */

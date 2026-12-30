@@ -1036,10 +1036,11 @@ export function SessionIdentityRow({
   // differently.
   const storeArc = useArcForSession(arcOverride === undefined ? sessionId : null);
   const arcFact = arcOverride ?? storeArc;
-  // The arc this session landed, named in the live one's place while it is on
-  // none. It is the title's alone: the callsign, the lifecycle mark and the
-  // ladders below read `arcFact`, so a landed arc never looks bound.
-  const landedArc = useLandedArcForSession(arcFact === null ? sessionId : null);
+  // The arc this session landed, for the standing line alone, while it is on
+  // no other. The title drops an arc when it joins, and the callsign, the
+  // lifecycle mark and the ladders below read `arcFact`, so a landed arc never
+  // looks bound.
+  const landedArc = useLandedArcForSession(standingLine && arcFact === null ? sessionId : null);
   // The callsign the capsule draws: the cycle's emblem and the arc's lane while
   // the session runs one, its line's own emblem otherwise.
   const callsign = useCallsign({
@@ -1384,11 +1385,7 @@ export function SessionIdentityRow({
       // and it is the case a second subscription most often disagreed about.
       // On a row with a standing line, the arc is said THERE, once — the
       // title is the name alone.
-      arc={
-        standingLine
-          ? false
-          : (arcFact ?? (landedArc !== null ? { name: landedArc.name, landed: true } : false))
-      }
+      arc={standingLine ? false : (arcFact ?? false)}
       // Where the row answers a right-click, the hover says nothing. Both were
       // showing the session's name and description over a row already showing
       // both, and only one of them can be acted on.

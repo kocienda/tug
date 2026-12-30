@@ -1346,6 +1346,9 @@ export class DeckManager implements IDeckManagerStore {
   /** See `SpacesStore.getSnapshot`. Stable until the list changes ([L02]). */
   public getSpacesSnapshot = (): SpacesSnapshot => this.spacesStore.getSnapshot();
 
+  /** See `SpacesStore.getRevision`. */
+  public getSpacesRevision = (): number => this.spacesStore.getRevision();
+
   /**
    * Which space holds `cardId` — the active one or a parked one — or `null`
    * when no space does.

@@ -52,6 +52,8 @@ export interface MovePaneOptions {
  * holds it; a body page provides a `CardDeck` and never this.
  */
 export interface IDeckManagerStore extends DeckView {
+  /** Moves with every change to the space list or to a parked deck. See `SpacesStore.getRevision`. */
+  getSpacesRevision: () => number;
 
   /**
    * Run `fn` as one gesture: every store notification it provokes is

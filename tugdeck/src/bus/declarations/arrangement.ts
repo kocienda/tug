@@ -58,13 +58,15 @@ const deckState = opaque(
 /** The live deck and its band, as an arrangement card reads them. */
 export interface ArrangementDeckValue {
   /**
-   * The workspace `deck` is the live deck of. The shell publishes this store
-   * and `arrangement.spaces` with two sets, so a page hears a workspace switch
-   * as two frames; a page holds either half until the other names the same
-   * workspace active (`createDeckView`), since a new live deck read beside the
-   * old workspaces lists the arriving workspace twice: once as the live deck
-   * of the one it is leaving, and once as its own parked record.
+   * The revision of the workspaces `deck` was read beside. The shell publishes
+   * this store and `arrangement.spaces` with two sets, so a page hears a
+   * workspace switch, or a card moved between workspaces, as two frames; a
+   * page holds either half until the other carries the same revision
+   * (`createDeckView`), since one half read beside the other's past lists the
+   * same cards under two workspaces.
    */
+  revision: number;
+  /** The workspace `deck` is the live deck of. */
   spaceId: string;
   deck: DeckState;
   bandWidth: number | null;
@@ -78,6 +80,7 @@ export const arrangementDeck = defineSharedStore<ArrangementDeckValue | null>({
   scope: { kinds: isArrangementKind },
   codec: nullable(
     obj({
+      revision: num,
       spaceId: str,
       deck: deckState,
       bandWidth: nullable(num),
@@ -90,6 +93,8 @@ export const arrangementDeck = defineSharedStore<ArrangementDeckValue | null>({
 
 /** Every workspace, as an arrangement card lists them. */
 export interface ArrangementSpaces {
+  /** The workspaces' own revision, which `arrangement.deck` names too. */
+  revision: number;
   activeSpaceId: string;
   spaces: Array<{ id: string; name: string; theme?: string }>;
   mountedSpaceIds: string[];
@@ -102,6 +107,7 @@ export interface ArrangementSpaces {
 }
 
 export const NO_ARRANGEMENT_SPACES: ArrangementSpaces = {
+  revision: 0,
   activeSpaceId: "",
   spaces: [],
   mountedSpaceIds: [],
@@ -115,6 +121,7 @@ export const arrangementSpaces = defineSharedStore<ArrangementSpaces>({
   owner: "shell",
   scope: { kinds: isArrangementKind },
   codec: obj({
+    revision: num,
     activeSpaceId: str,
     spaces: arr(obj({ id: str, name: str, theme: optional(str) })),
     mountedSpaceIds: arr(str),

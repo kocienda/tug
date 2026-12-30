@@ -55,6 +55,9 @@ export class SpacesStore extends Subscribable {
    */
   private snapshotCache: SpacesSnapshot | null = null;
 
+  /** See {@link getRevision}. */
+  private revisionCount = 0;
+
   // ---- The useSyncExternalStore contract ----
   //
   // `subscribe` (the base's) hears changes in the SPACE LIST — a space added,
@@ -103,12 +106,22 @@ export class SpacesStore extends Subscribable {
   };
 
   /**
+   * Moves with every notify: a change to the list or to a parked deck. The
+   * arrangement is published to card pages as two stores, and this is how a
+   * page tells that the two it holds were read together (`createDeckView`).
+   * Not a field of the snapshot, which describes the list alone: a pending
+   * workspace discarded leaves the snapshot it found.
+   */
+  getRevision = (): number => this.revisionCount;
+
+  /**
    * Drop the cached snapshot and tell the subscribers. Called by every
    * mutation of the list — and by nothing else, because a rebuild with no
    * change would hand React a new identity for the same list.
    */
   override notify(): void {
     this.snapshotCache = null;
+    this.revisionCount += 1;
     super.notify();
   }
 

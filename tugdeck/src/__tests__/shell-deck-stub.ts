@@ -27,6 +27,7 @@ export function registerStubShellDeck(stub: IDeckManagerStore): void {
   const deck = stub as unknown as Record<string, unknown>;
   deck.spaceOf ??= () => null;
   deck.getSpacesSnapshot ??= () => ({ activeSpaceId: null });
+  deck.getSpacesRevision ??= () => 0;
   deck.subscribeSpaces ??= () => () => {};
   registerShellDeck(stub);
 }

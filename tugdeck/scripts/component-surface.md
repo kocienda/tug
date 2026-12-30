@@ -397,7 +397,7 @@ layout?: TugArcGaugeLayout // 1 caller
 ```ts
 name: string // 9 callers
 nameContent?: React.ReactNode // 3 callers
-landed?: boolean // 2 callers
+landed?: boolean // 1 caller
 "data-slot"?: string // 8 callers
 atom?: boolean // 1 caller
 ```
