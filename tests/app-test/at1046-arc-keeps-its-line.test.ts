@@ -17,7 +17,8 @@
  *   1. A new session opens and is sent nothing. Its line and callsign are read.
  *   2. The app restarts. The card restores itself, and the line and callsign
  *      are the same. A plain arc is run from the card's own shell, walks its
- *      implement and audit stages, and is joined from the card.
+ *      implement and audit stages, and is joined from the card. The card's
+ *      title names the arc until the join, and drops it then ([D141]).
  *   3. The app restarts again. The card comes back on the audit's segment, on
  *      the same line under the same callsign, with the join receipt in its
  *      transcript.
@@ -37,6 +38,7 @@
  * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/spawn.rs
  * @covers tugrust/crates/tugcast/src/feeds/agent_bridge.rs
  * @covers tugrust/crates/tugcast/src/session_ledger.rs
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
  * @covers tugdeck/src/lib/session-restore.ts
  * @covers tugdeck/src/body/body-intent.ts
  * @covers tugcode/src/stub-replay.ts
@@ -335,6 +337,15 @@ async function joinFromTheCard(app: App): Promise<void> {
   expect(baseTip(), "the join landed on the base").toContain("Land the at1046 arc");
 }
 
+/** Wait until the arc run in the card's title reads `text`, or is gone for `null`. */
+async function titleArcReads(app: App, text: string | null): Promise<void> {
+  await app.body("A").waitForCondition<boolean>(
+    `document.querySelector(${JSON.stringify(MASTHEAD)}) !== null &&
+     (document.querySelector(${JSON.stringify(`${MASTHEAD} [data-slot="session-identity-arc"]`)})?.textContent?.trim() ?? null) === ${JSON.stringify(text)}`,
+    { timeoutMs: 15_000 },
+  );
+}
+
 /** The join receipt's arc line, once the transcript shows one. */
 async function joinReceipt(app: App): Promise<string> {
   expect(await appears(app, JOIN_RECEIPT, 30_000), "the transcript shows the join receipt").toBe(true);
@@ -381,7 +392,9 @@ describe.skipIf(!SHOULD_RUN)("AT1046: an arc stays in the conversation that open
         audit = segmentOf(await arcReaches("the audit stage", (arc) => segmentOf(arc, "audit") !== ""), "audit");
         arcVerb("mark", ARC, "audited");
         await arcReaches("the end of the audit", (arc) => arc.done);
+        await titleArcReads(app, `^${ARC}`);
         await joinFromTheCard(app);
+        await titleArcReads(app, null);
         const receipt = await joinReceipt(app);
         note(`at1046 joined: ${JSON.stringify({ implement, audit, receipt })}`);
         expect(receipt).toContain(ARC);
