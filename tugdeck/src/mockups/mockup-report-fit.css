@@ -1,0 +1,264 @@
+/* ============================================================================
+   Report Fit Mockup
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                           | Role          | Context |
+ * |-------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrf-name (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-foot, .mrf-said (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-failed, .mrf-said[data-red] (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mrf-note, .mrf-plate-caption (color) |
+ */
+
+/* ---- The page ----------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mrf-note {
+  margin: -10px 0 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+.mrf-plate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mrf-plate-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+}
+
+.mrf-plate-height {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* A plate's calls stand as blocks do in a transcript, one under another. */
+.mrf-plate-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mrf-report {
+  padding: 6px 12px;
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+/* ---- The parts ---------------------------------------------------------- */
+
+.mrf-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: calc(var(--mrf-depth, 0) * 16px);
+}
+
+.mrf-lead > [data-slot="tug-progress-indicator"] {
+  flex: none;
+  inline-size: 10px;
+}
+
+/* Never cut. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-name {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-said {
+  color: var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
+  /* The proportional face, with figures that stand at the capitals' height. */
+  font-family: var(--tug-font-family-sans);
+  font-variant-numeric: lining-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-said[data-red],
+.mrf-failed {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-foot {
+  block-size: 20px;
+  margin-block-start: 2px;
+  padding-inline-start: 18px;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mrf-bar {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  block-size: 6px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.mrf-bar:is([data-kind="amount"], [data-kind="wait"], [data-kind="open"]),
+.mrf-cell {
+  background-color: var(--tug7-surface-slider-primary-normal-track-rest);
+}
+
+.mrf-bar:is([data-kind="items"], [data-kind="stages"]):not([data-band]) {
+  gap: 1px;
+}
+
+.mrf-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mrf-fill {
+  display: block;
+  flex: none;
+  block-size: 100%;
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+.mrf-cell[data-status="running"] {
+  background-color: var(--tug7-surface-control-primary-filled-action-rest);
+}
+
+.mrf-cell[data-status="pass"],
+.mrf-fill[data-status="pass"],
+.mrf-bar[data-state="passed"] > .mrf-fill {
+  background-color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.mrf-cell[data-status="fail"],
+.mrf-fill[data-status="fail"] {
+  min-width: 3px;
+  background-color: var(--tug7-surface-control-primary-filled-danger-rest);
+}
+
+/* ---- A. One line -------------------------------------------------------- */
+
+/* The name as wide as the widest name, and whole. The count as wide as the
+   widest total written twice, and the time as wide as `00m 00s`: neither
+   depends on what it says now. The bar has nine tenths of the rest. */
+.mrf-a {
+  display: grid;
+  grid-template-columns: max-content minmax(48px, 1fr) max-content max-content;
+  column-gap: 10px;
+}
+
+.mrf-a-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  block-size: 24px;
+}
+
+.mrf-a > .mrf-foot {
+  grid-column: 1 / -1;
+}
+
+.mrf-a-middle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 6px 10%;
+}
+
+.mrf-a-count,
+.mrf-a-time {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mrf-a-count > * {
+  grid-area: 1 / 1;
+}
+
+.mrf-a-sizer {
+  visibility: hidden;
+}
+
+/* Seven characters of the badge's 6px. */
+.mrf-a-time {
+  inline-size: 42px;
+}
+
+/* ---- B. Two lines ------------------------------------------------------- */
+
+/* A run is its words and the bar close under them, and the space between two
+   runs is four times the space inside one, so a bar reads with the name over
+   it. The foot is the call's and not the last run's: a rule sets it off. */
+.mrf-b {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 8px 4px;
+}
+
+.mrf-b-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mrf-b-top {
+  display: flex;
+  align-items: center;
+  block-size: 20px;
+}
+
+.mrf-b-top > .mrf-lead {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mrf-b-count,
+.mrf-b-time {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mrf-b-time {
+  inline-size: 42px;
+}
+
+/* Under the name, from its left edge to the block's right. */
+.mrf-b-under {
+  display: flex;
+  align-items: center;
+  block-size: 6px;
+  padding-inline-start: calc(18px + var(--mrf-depth, 0) * 16px);
+}
+
+.mrf-b > .mrf-foot {
+  box-sizing: content-box;
+  margin-block-start: 2px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
