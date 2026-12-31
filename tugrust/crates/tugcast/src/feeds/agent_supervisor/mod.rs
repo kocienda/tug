@@ -1593,6 +1593,11 @@ pub struct Report {
     pub limit_ms: Option<u64>,
     /// One counter of a loop inside loops, and where it is now.
     pub level: Option<super::report_levels::LevelReport>,
+    /// What kind of progress the run makes, as its verb said; `None` from a
+    /// `tugtool` older than the word.
+    pub shape: Option<tugcore::run_shape::RunShape>,
+    /// Where a wait stands.
+    pub wait: Option<tugcore::run_shape::WaitReading>,
 }
 
 /// A live Bash `tool_use`'s `(tool_use_id, OpenRun)`, or `None` for any other

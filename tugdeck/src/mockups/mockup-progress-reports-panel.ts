@@ -1,7 +1,8 @@
 /**
- * What a report panel shows, derived from one run — pure, so every reading
- * the panel makes is a function of the run and the clock, and testable
- * without a DOM.
+ * What the report panel said of a run, before the progress figure: the model
+ * beneath `mockup-progress-reports-today.tsx`, kept with it as it was. The
+ * product reads `lib/report-model.ts`, and nothing outside the mockups imports
+ * this.
  *
  * A call may carry several runs, and {@link reportPanels} groups them into
  * panels: a phase run beside a unit run under the same parent (or none) is
@@ -38,19 +39,20 @@
  * it passed when its last reading was the whole of it. One that never said how
  * much there was passed when its job completed.
  *
- * @module lib/report-panel-model
+ * @module mockups/mockup-progress-reports-panel
  */
 
-import type { Report, Run, RunUnit, RunUnitStatus } from "./report-store";
-import { formatBytes } from "./transfer-rate";
+import { formatSecs, unitWord } from "@/lib/report-model";
+import type { Report, Run, RunUnit, RunUnitStatus } from "@/lib/report-store";
+import { formatBytes } from "@/lib/transfer-rate";
 
 /** Past this many units the track is a density band rather than cells. */
-export const CELLS_UP_TO = 64;
+const CELLS_UP_TO = 64;
 
 export type ReportPanelState = "running" | "finished";
 
 /** A unit whose status is a red. */
-export function isRed(status: RunUnitStatus): boolean {
+function isRed(status: RunUnitStatus): boolean {
   return status === "fail" || status === "error" || status === "stalled";
 }
 
@@ -75,16 +77,16 @@ const REDS_ONLY_UNITS: ReadonlySet<string> = new Set(["error"]);
 const WAIT_UNITS: ReadonlySet<string> = new Set(["probe", "byte"]);
 
 /** The colour a band segment wears: a fail and an error are both `red`. */
-export type BandTone = "pass" | "red" | "stalled" | "skipped";
+type BandTone = "pass" | "red" | "stalled" | "skipped";
 
 /** A run of neighbouring landed units of one tone, as fractions of the total. */
-export interface BandSegment {
+interface BandSegment {
   start: number;
   width: number;
   tone: BandTone;
 }
 
-export type ReportBand =
+type ReportBand =
   | { kind: "order"; segments: BandSegment[] }
   | { kind: "outcome"; pass: number; red: number };
 
@@ -117,7 +119,7 @@ function orderSegments(units: readonly RunUnit[], total: number): BandSegment[] 
   return segments;
 }
 
-export interface RunLane {
+interface RunLane {
   unit: RunUnit;
   /** Seconds since it started, by the clock the panel was handed. */
   elapsedSecs: number;
@@ -226,98 +228,10 @@ export interface ChildPanel {
  * them for `tugtool test last --failures`. A run counting anything else — a
  * build's phases, a verify's surfaces — shows its reds inline and has none.
  */
-export function nextActFor(label: string, unit: string): string | null {
+function nextActFor(label: string, unit: string): string | null {
   if (label === "app-test") return "see the Failures section";
   if (unit === "test" || unit === "file") return "tugtool test last --failures";
   return null;
-}
-
-/** The plural a fraction reads: `25 files`, `1 test`, `6 passes`, `2 tries`. */
-export function unitWord(unit: string, n: number): string {
-  if (n === 1) return unit;
-  if (/[^aeiou]y$/.test(unit)) return `${unit.slice(0, -1)}ies`;
-  return /(ss|x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`;
-}
-
-/** `5s`, `2m 05s`. */
-export function formatSecs(s: number): string {
-  const whole = Math.max(0, Math.round(s));
-  if (whole < 60) return `${whole}s`;
-  return `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, "0")}s`;
-}
-
-/** The lines of a failure a red card shows before its fold. */
-export const FAILURE_PREVIEW_LINES = 8;
-/** The characters of a failure a red card shows before its fold. */
-export const FAILURE_PREVIEW_CHARS = 640;
-
-/** A failure's text as a red card first shows it. */
-export interface FailurePreview {
-  /** The title's share of the preview; absent when the unit has none. */
-  title?: string;
-  /** The message's share; absent when it has none or the title used the budget. */
-  message?: string;
-  /** Whether anything was held back, which is what earns the card its fold. */
-  cut: boolean;
-  /** The lines of the whole text, title and message together. */
-  lines: number;
-}
-
-function countLines(text: string): number {
-  return text.length === 0 ? 0 : text.split("\n").length;
-}
-
-/** `text` within a budget of lines and characters, ending in `…` when cut. */
-function clipText(text: string, maxLines: number, maxChars: number): { text: string; cut: boolean } {
-  const all = text.split("\n");
-  let out = all.slice(0, maxLines).join("\n");
-  let cut = all.length > maxLines;
-  if (out.length > maxChars) {
-    out = out.slice(0, maxChars);
-    // Never leave half of a surrogate pair at the cut.
-    const last = out.charCodeAt(out.length - 1);
-    if (last >= 0xd800 && last <= 0xdbff) out = out.slice(0, -1);
-    cut = true;
-  }
-  return { text: cut ? `${out.trimEnd()}…` : out, cut };
-}
-
-/**
- * The capped reading of a failure: title then message, under one budget of
- * lines and characters, so a command line of two hundred paths and a dump of
- * diagnostics are each a few lines until the reader asks for the rest. A
- * failure inside the budget comes back whole and `cut` is false. Pure, so
- * the cap is decided from the text and never from a measured box.
- */
-export function failurePreview(
-  title: string | undefined,
-  message: string | undefined,
-  maxLines: number = FAILURE_PREVIEW_LINES,
-  maxChars: number = FAILURE_PREVIEW_CHARS,
-): FailurePreview {
-  const preview: FailurePreview = {
-    cut: false,
-    lines: countLines(title ?? "") + countLines(message ?? ""),
-  };
-  let lines = maxLines;
-  let chars = maxChars;
-  if (title !== undefined) {
-    const t = clipText(title, lines, chars);
-    preview.title = t.text;
-    preview.cut = t.cut;
-    lines -= countLines(t.text);
-    chars -= t.text.length;
-  }
-  if (message !== undefined) {
-    if (preview.cut || lines <= 0 || chars <= 0) {
-      preview.cut = preview.cut || message.length > 0;
-    } else {
-      const m = clipText(message, lines, chars);
-      preview.message = m.text;
-      preview.cut = m.cut;
-    }
-  }
-  return preview;
 }
 
 /** A phase still running at the call's close ended with it, as the call did. */
@@ -336,7 +250,7 @@ function landed(u: RunUnit): boolean {
   return u.status !== "pending" && u.status !== "running" && u.status !== "unreported";
 }
 
-export function reportPanelModel(
+function reportPanelModel(
   p: Run,
   state: ReportPanelState,
   nowMs: number,
@@ -600,7 +514,7 @@ export function reportPanels(
 }
 
 /** {@link reportPanels} over the runs given, a run with no unit among them. */
-export function groupedPanels(
+function groupedPanels(
   runs: readonly Run[],
   state: ReportPanelState,
   nowMs: number,

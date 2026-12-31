@@ -31,10 +31,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::report::{RunReport, mint_run_id, now_ms, post_report, safe_label};
+use crate::report::{RunReport, counted_shape, mint_run_id, now_ms, post_report, safe_label};
 
 /// Past this many items the panel draws a band rather than one cell per item
-/// (`CELLS_UP_TO` in the deck's report-panel model), so a report past it carries
+/// (`PROGRESS_CELLS_UP_TO` in the deck's `progress-track.ts`), so a report past it carries
 /// only the rows the band shows: the running ones and the reds.
 pub const CELLS_UP_TO: usize = 64;
 
@@ -546,11 +546,12 @@ impl UnitRun {
         let done = all.iter().filter(|r| r.status.landed()).count() as u64;
         let failures = all.iter().filter(|r| r.status.red()).count() as u64;
         let nests = all.iter().any(|r| r.status == UnitStatus::Running);
+        let total = all.len() as u64;
         RunReport {
             label: Some(self.plan.label.clone()),
             text: text.to_string(),
             done: Some(done),
-            total: Some(all.len() as u64),
+            total: Some(total),
             failures: Some(failures),
             unit: Some(self.plan.unit.clone()),
             jobs: self.plan.jobs,
@@ -561,6 +562,13 @@ impl UnitRun {
             run_id: Some(self.plan.run_id.clone()).filter(|id| !id.is_empty()),
             limit_ms: None,
             level: None,
+            shape: Some(counted_shape(
+                Some(&self.plan.unit),
+                Some(total),
+                total > 0,
+                true,
+            )),
+            wait: None,
         }
     }
 

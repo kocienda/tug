@@ -49,7 +49,7 @@ const TASK_ID = "bbr5s08js";
 const DESCRIPTION = "Run the checks across the move";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const RUN = `${BLOCK} [data-slot="report-figure"]`;
-const LANDED = `${RUN} .tug-progress-figure-cell[data-status="pass"]`;
+const LANDED = `${RUN} .tug-progress-row-cell[data-status="pass"]`;
 const SUMMARY = `${BLOCK} [data-slot="tool-call-header-summary"]`;
 const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 const JOB_ROW = '[data-slot="session-jobs-popover-row"]';

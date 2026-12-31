@@ -13,10 +13,10 @@
  * Every turn is replayed twice: with its blocks as they mount, and with every
  * block opened, where a call's output stands in the block. After each frame
  * the blocks are read for the parts around their bodies, by `data-slot`; for
- * each figure, which must be the same element in the same shape; and for the
- * lines in an open body. A part may change its words and its colour where it
- * stands, and may be added. Heights are not read here, since jsdom lays
- * nothing out: `at1028` reads those in the app.
+ * each row of a report, which must be the same element with the same cells; and
+ * for the lines in an open body. A part may change its words and its colour
+ * where it stands, and may be added. Heights are not read here, since jsdom
+ * lays nothing out: `at1028` reads those in the app.
  */
 
 import { readFileSync } from "node:fs";
@@ -173,6 +173,8 @@ function reports(toolUseId: string): Frame[] {
     files(["pass", "fail", "running"]),
     crawl(8),
     files(["pass", "fail", "pass"], { finished: true }),
+    // The call goes on past a run that has finished.
+    crawl(9),
   ];
 }
 
@@ -180,7 +182,18 @@ function reports(toolUseId: string): Frame[] {
 // What a block shows
 // ---------------------------------------------------------------------------
 
-const FIGURE = "tug-progress-figure";
+/** The rows of a report: a run, one under it, a counter, a result and a red. */
+const ROWS = new Set([
+  "report-figure",
+  "report-figure-child",
+  "report-figure-level",
+  "report-figure-row",
+  "report-figure-red",
+]);
+/** What a row is made of. It may gain a part, such as the press that opens it. */
+const CELLS = ["lead", "middle", "count", "time", "track", "wall", "description"];
+/** The rows {@link reports} comes to: six runs, two counters and a red. */
+const ROWS_REPORTED = 9;
 /**
  * What may leave, since the header is one row and stands as tall without it:
  * the running clock, which stops as the time the call took, and the Stop
@@ -193,24 +206,24 @@ const PLACEHOLDER = "No output yet";
 interface Reading {
   /** How many the block has of each part outside its body, by `data-slot`. */
   parts: Map<string, number>;
-  /** The shape of each figure: its form, its kind and its rows. */
-  figures: Map<Element, string>;
+  /** The parts of each row of a report, and what kind of bar it has. */
+  rows: Map<Element, string[]>;
   /** The lines in the block's open body. */
   lines: string[];
 }
 
 function read(block: Element): Reading {
   const parts = new Map<string, number>();
-  const figures = new Map<Element, string>();
+  const rows = new Map<Element, string[]>();
   const lines: string[] = [];
   const walk = (el: Element, inBody: boolean): void => {
     const slot = el.getAttribute("data-slot");
     if (slot !== null && HEADER_READINGS.has(slot)) return;
     if (slot !== null && !inBody) parts.set(slot, (parts.get(slot) ?? 0) + 1);
-    if (slot === FIGURE) {
-      const rows = [...el.children].map((row) => row.className);
-      const tracks = el.getElementsByClassName("tug-progress-figure-track").length;
-      figures.set(el, `${el.getAttribute("data-kind")}: ${rows.join(", ")}, ${tracks} tracks`);
+    if (slot !== null && ROWS.has(slot)) {
+      const cells = CELLS.filter((cell) => el.getElementsByClassName(`tug-progress-row-${cell}`).length > 0);
+      const kind = el.querySelector(".tug-progress-row-track")?.getAttribute("data-kind");
+      rows.set(el, [slot, ...(kind ? [`${kind} bar`] : []), ...cells]);
       return;
     }
     const body = inBody || slot === "tool-block-body";
@@ -220,7 +233,7 @@ function read(block: Element): Reading {
     }
   };
   walk(block, false);
-  return { parts, figures, lines: lines.filter((l) => l.trim() !== "" && l !== PLACEHOLDER) };
+  return { parts, rows, lines: lines.filter((l) => l.trim() !== "" && l !== PLACEHOLDER) };
 }
 
 /** What `before` showed that `now` does not. */
@@ -228,10 +241,10 @@ function missing(before: Reading, now: Reading): string[] {
   const text = now.lines.join("\n");
   return [
     ...[...before.parts].filter(([slot, n]) => (now.parts.get(slot) ?? 0) < n).map(([slot]) => slot),
-    ...[...before.figures].flatMap(([figure, shape]) => {
-      const after = now.figures.get(figure);
-      if (after === undefined) return [`a figure was unmounted (${shape})`];
-      return after === shape ? [] : [`a figure changed shape (${shape} → ${after})`];
+    ...[...before.rows].flatMap(([row, had]) => {
+      const has = now.rows.get(row);
+      if (has === undefined) return [`a row was unmounted (${had.join(", ")})`];
+      return had.filter((part) => !has.includes(part)).map((part) => `${had[0]}'s ${part}`);
     }),
     ...before.lines.filter((line) => !text.includes(line)).map((line) => `the line ${JSON.stringify(line)}`),
   ];
@@ -245,8 +258,10 @@ interface Replay {
   /** Everything any block stopped showing. */
   lost: string[];
   blocks: number;
-  /** The figures drawn in all, and the lines a call streamed into an open box. */
-  figures: number;
+  /** The report rows drawn in all, and the lines a call streamed into an open box. */
+  rows: number;
+  /** Whether a finished run was seen with its verdict while its call went on. */
+  settled: boolean;
   streamed: string[];
 }
 
@@ -329,7 +344,8 @@ async function replay(recording: Recording, open: boolean): Promise<Replay> {
 
   const last = new Map<string, Reading>();
   const lost = new Set<string>();
-  const figures = new Set<Element>();
+  const rows = new Set<Element>();
+  let settled = false;
   const streamed = new Set<string>();
   const take = async (frames: Frame[]): Promise<void> => {
     await act(async () => {
@@ -343,7 +359,9 @@ async function replay(recording: Recording, open: boolean): Promise<Replay> {
     for (const el of host.querySelectorAll("[data-call]")) {
       const key = el.getAttribute("data-call")!;
       const now = read(el);
-      for (const figure of now.figures.keys()) figures.add(figure);
+      for (const row of now.rows.keys()) rows.add(row);
+      settled ||=
+        el.querySelector('[data-slot="report-figures"][data-state="running"] > [data-state="failed"]') !== null;
       const live = el.querySelector('[data-slot="tool-live-output"]')?.textContent ?? "";
       for (const line of live.split("\n")) if (line !== "") streamed.add(line);
       const before = last.get(key);
@@ -376,7 +394,7 @@ async function replay(recording: Recording, open: boolean): Promise<Replay> {
   if (held.length > 0) await take(held);
   await act(async () => root.unmount());
   host.remove();
-  return { lost: [...lost], blocks: last.size, figures: figures.size, streamed: [...streamed] };
+  return { lost: [...lost], blocks: last.size, rows: rows.size, settled, streamed: [...streamed] };
 }
 
 const recordings = [...claudeRecordings(), ...(await codexRecordings())];
@@ -389,11 +407,14 @@ describe("what a block shows while its call runs is there when it has ended", ()
   for (const recording of recordings) {
     for (const open of [false, true]) {
       test(`${recording.name}, ${open ? "opened" : "as it mounts"}`, async () => {
-        const { lost, blocks, figures, streamed } = await replay(recording, open);
+        const { lost, blocks, rows, settled, streamed } = await replay(recording, open);
         expect(blocks).toBeGreaterThan(0);
         expect(lost).toEqual([]);
-        // What the replay is about was drawn: a figure a run, and the streamed lines.
-        expect(figures).toBe(REPORTING.includes(recording.name) ? 6 : 0);
+        // What the replay is about was drawn: the report's rows, a run that
+        // settled in a live call, and the streamed lines.
+        const reported = REPORTING.includes(recording.name);
+        expect(rows).toBe(reported ? ROWS_REPORTED : 0);
+        expect(settled).toBe(reported);
         const streams = open && recording.frames.some((f) => f.type === "tool_output_delta");
         expect(streamed.length > 0).toBe(streams);
       });

@@ -2,11 +2,11 @@
  * mockup-report-audit.tsx — can every list in a report be one 24 px row, and a
  * call's runs a table of them?
  *
- * The product draws each run of a call as a whole figure: a head, a track and
+ * The product drew each run of a call as a whole figure: a head, a track and
  * a line held for what is in hand, with a ruled "All results" row under any
  * run that lists its units. Ten lanes of `just ci` are ten of those. This
- * mockup stands the product's own `ReportFigures` beside a proposal drawn
- * from the same model (`reportFigures`), and measures both.
+ * mockup stands a frozen copy of that drawing (`TodayFigures`) beside a
+ * proposal drawn from the same model (`reportTable`), and measures both.
  *
  * The proposal:
  *
@@ -27,7 +27,6 @@ import "./mockup-report-audit.css";
 import { ChevronDown } from "lucide-react";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { ReportFigures } from "@/components/tugways/cards/blocks/report-figures";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugMiddleCut } from "@/components/tugways/tug-middle-cut";
@@ -43,32 +42,28 @@ import {
   type TugProgressSingleTrack,
   type TugProgressTrack,
 } from "@/lib/progress-track";
-import { reportFigures, type ReportFigure, type ReportFigureState } from "@/lib/report-figure-model";
-import { failurePreview, formatSecs, unitWord, verdictSentence } from "@/lib/report-panel-model";
+import {
+  failurePreview,
+  formatSecs,
+  reportTable,
+  unitWord,
+  type ReportRow,
+  type ReportRowState,
+  type ReportTable,
+} from "@/lib/report-model";
 import type { RunUnit, RunUnitStatus } from "@/lib/report-store";
 
 import { KINDS, NOW_MS, SCREENSHOT, type Specimen } from "./mockup-report-audit-fixtures";
 import type { MockupDef } from "./mockup-registry";
+import { TodayFigures } from "./mockup-report-audit-today";
 
 // ---------------------------------------------------------------------------
 // Reading the model
 // ---------------------------------------------------------------------------
 
-/**
- * A call's figures, with a run that said it finished read as finished though
- * its call still runs. The product reads every run of a live call as running.
- */
-function figuresOf(s: Specimen): ReportFigure[] {
-  const drawn = reportFigures(s.entry, s.live ? "running" : "finished", NOW_MS, { callFailed: s.callFailed === true });
-  if (!s.live) return drawn;
-  const ended = reportFigures(s.entry, "finished", NOW_MS);
-  return drawn.map((f, i) => (f.model.run.finished === true && ended[i]?.runId === f.runId ? ended[i] : f));
-}
-
-/** `1m 30s · ~31s left` as the time taken and the time left. */
-function timesOf(time: string | undefined): { spent: string; left: string | null } {
-  const [spent = "", left = null] = (time ?? "").split(" · ");
-  return { spent, left };
+/** The specimen as the product's model reads it. */
+function tableOf(s: Specimen): ReportTable {
+  return reportTable(s.entry, s.live ? "running" : "finished", NOW_MS, { callFailed: s.callFailed === true });
 }
 
 /** How much of a run is done, 0…1, for the one segment it gets in a rollup. */
@@ -88,50 +83,13 @@ function fractionOf(track: TugProgressTrack): number {
   }
 }
 
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** The call's one line: what is in hand, or how it went. */
-function footOf(figures: readonly ReportFigure[], live: boolean): string {
-  const many = figures.length > 1;
-  const flying = figures.filter((f) => f.state === "running");
-  if (live && flying.length > 0) {
-    const now = flying.find((f) => f.description.length > 0) ?? flying[0];
-    const parts: string[] = [];
-    if (many) parts.push(`${figures.length - flying.length} of ${figures.length} runs done`);
-    if (now.description.length > 0) parts.push(many ? `${now.label}: ${now.description}` : now.description);
-    const { left } = timesOf(now.time);
-    if (left !== null) parts.push(left);
-    return parts.join(" · ");
-  }
-  if (many) {
-    const failed = figures.filter((f) => f.state === "failed").length;
-    const passed = figures.filter((f) => f.state === "passed").length;
-    return [`${figures.length} runs`, `${passed} passed`, failed > 0 ? `${failed} failed` : null]
-      .filter((p) => p !== null)
-      .join(" · ");
-  }
-  const [only] = figures;
-  if (only === undefined) return "";
-  const m = only.model;
-  const counted = m.run.unit !== undefined && m.unit !== "error" && m.run.levels === undefined;
-  // A red's own row says what it was; the foot does not say it again.
-  const said = only.state === "failed" && m.reds.length > 0 ? "The command failed" : only.description;
-  const parts = [counted ? capital(verdictSentence(m)) : said];
-  const medians = m.units.map((u) => u.median);
-  if (only.state === "passed" && medians.length > 0 && medians.every((s) => s !== undefined)) {
-    parts.push(`usually ${formatSecs(medians.reduce<number>((a, b) => a + (b ?? 0), 0))}`);
-  }
-  if (m.nextAct !== null) parts.push(`→ ${m.nextAct}`);
-  return parts.join(" · ");
-}
-
 // ---------------------------------------------------------------------------
 // The one row
 // ---------------------------------------------------------------------------
 
 type Dot = { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState };
 
-const RUN_DOT: Record<ReportFigureState, Dot> = {
+const RUN_DOT: Record<ReportRowState, Dot> = {
   running: { tone: "action", state: "running" },
   passed: { tone: "success", state: "completed" },
   failed: { tone: "danger", state: "aborted" },
@@ -163,7 +121,7 @@ const WORD: Record<RunUnitStatus, string> = {
 const percent = (fraction: number): string => `${Math.min(1, Math.max(0, fraction)) * 100}%`;
 
 /** One line of marks, 6 px tall, from the library's own reading of a track. */
-function Track({ track, state }: { track: TugProgressSingleTrack; state: ReportFigureState }): React.ReactElement {
+function Track({ track, state }: { track: TugProgressSingleTrack; state: ReportRowState }): React.ReactElement {
   return (
     <span
       className="mra-track"
@@ -272,7 +230,7 @@ function Row({ dot, name, mono, middle, words, time, depth = 0, state, unit, fol
 // A run, and what a press opens
 // ---------------------------------------------------------------------------
 
-function runWords(figure: ReportFigure): React.ReactNode {
+function runWords(figure: ReportRow): React.ReactNode {
   return (
     <>
       {figure.count}
@@ -319,9 +277,8 @@ function UnitRow({ unit, longest, depth }: { unit: RunUnit; longest: number; dep
   );
 }
 
-function RunRows({ figure, depth = 0, under }: { figure: ReportFigure; depth?: number; under?: string | null }): React.ReactElement {
-  const m = figure.model;
-  const units = [...m.phases, ...(m.listed && m.unit !== "test" ? m.units : [])];
+function RunRows({ figure, depth = 0, under }: { figure: ReportRow; depth?: number; under?: string | null }): React.ReactElement {
+  const units = figure.results;
   const [open, setOpen] = useState(false);
   const id = useId();
   const longest = Math.max(1, ...units.map((u) => Math.max(u.secs ?? 0, u.median ?? 0)));
@@ -335,7 +292,7 @@ function RunRows({ figure, depth = 0, under }: { figure: ReportFigure; depth?: n
         state={figure.state}
         middle={<Track track={overallProgressTrack(figure.track)} state={figure.state} />}
         words={runWords(figure)}
-        time={timesOf(figure.time).spent}
+        time={figure.spent}
         {...(units.length > 0 ? { fold: { open, onOpenChange: setOpen, controls: id } } : {})}
       />
       {figure.track.kind === "levels"
@@ -355,15 +312,15 @@ function RunRows({ figure, depth = 0, under }: { figure: ReportFigure; depth?: n
         </div>
       ) : null}
       {figure.children.map((child) => (
-        <RunRows key={child.figure.runId} figure={child.figure} depth={depth + 1} under={child.underName} />
+        <RunRows key={child.row.runId} figure={child.row} depth={depth + 1} under={child.underName} />
       ))}
     </>
   );
 }
 
 /** The first red open at a few lines; each one after it is a row. */
-function Reds({ figures }: { figures: readonly ReportFigure[] }): React.ReactElement | null {
-  const reds = figures.flatMap((f) => f.model.reds.map((unit) => ({ unit, run: f.label })));
+function Reds({ figures }: { figures: readonly ReportRow[] }): React.ReactElement | null {
+  const reds = figures.flatMap((f) => f.reds.map((unit) => ({ unit, run: f.label })));
   const [first] = reds;
   if (first === undefined) return null;
   const preview = failurePreview(first.unit.title, first.unit.message);
@@ -400,14 +357,14 @@ function Reds({ figures }: { figures: readonly ReportFigure[] }): React.ReactEle
 
 /** Every run of the call a row, the reds, and one line for the call. */
 function ProposedRows({ specimen }: { specimen: Specimen }): React.ReactElement {
-  const figures = figuresOf(specimen);
+  const { rows: figures, foot } = tableOf(specimen);
   return (
     <div className="mra-report">
       {figures.map((figure) => (
         <RunRows key={figure.runId} figure={figure} />
       ))}
       <Reds figures={figures} />
-      <TugMiddleCut text={footOf(figures, specimen.live)} className="mra-foot" />
+      <TugMiddleCut text={foot} className="mra-foot" />
     </div>
   );
 }
@@ -416,14 +373,14 @@ const ROLLUP_STATUS = { running: "running", passed: "pass", failed: "fail", stop
 
 /** The call as one row, a segment for each of its runs, which a press opens to the rows. */
 function ProposedRollup({ specimen }: { specimen: Specimen }): React.ReactElement {
-  const figures = figuresOf(specimen);
+  const { rows: figures, foot } = tableOf(specimen);
   const [open, setOpen] = useState(false);
   const id = useId();
   const done = figures.filter((f) => f.state !== "running").length;
   const failed = figures.filter((f) => f.state === "failed" || f.failed > 0).length;
-  const state: ReportFigureState =
+  const state: ReportRowState =
     done < figures.length ? "running" : failed > 0 ? "failed" : figures.every((f) => f.state === "passed") ? "passed" : "stopped";
-  const longest = figures.reduce((a, f) => Math.max(a, NOW_MS - (f.model.run.firstAtMs ?? NOW_MS)), 0);
+  const longest = figures.reduce((a, f) => Math.max(a, NOW_MS - (f.run.firstAtMs ?? NOW_MS)), 0);
   return (
     <div className="mra-report">
       <Row
@@ -457,14 +414,14 @@ function ProposedRollup({ specimen }: { specimen: Specimen }): React.ReactElemen
         {open ? figures.map((figure) => <RunRows key={figure.runId} figure={figure} depth={1} />) : null}
       </div>
       <Reds figures={figures} />
-      <TugMiddleCut text={footOf(figures, specimen.live)} className="mra-foot" />
+      <TugMiddleCut text={foot} className="mra-foot" />
     </div>
   );
 }
 
 function Today({ specimen }: { specimen: Specimen }): React.ReactElement {
   return (
-    <ReportFigures
+    <TodayFigures
       entry={specimen.entry}
       state={specimen.live ? "running" : "finished"}
       nowMs={NOW_MS}

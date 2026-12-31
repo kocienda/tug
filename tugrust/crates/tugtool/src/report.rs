@@ -9,6 +9,7 @@
 //! recipe that reports can never be slowed or failed by reporting.
 
 use crate::session_identity::{have_calling_session, tell_calling_session};
+use tugcore::run_shape::{RunShape, WaitReading};
 
 /// One progress report, as a recipe or the `test run` wrapper composes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -47,6 +48,33 @@ pub struct RunReport {
     pub limit_ms: Option<u64>,
     /// One counter of a loop inside loops, and where it is now.
     pub level: Option<LevelMove>,
+    /// What kind of progress this is, set by the verb that posts it and never
+    /// by its caller, so the block draws the run without guessing from `unit`.
+    pub shape: Option<RunShape>,
+    /// Where a wait stands, beside the sentence in `text`.
+    pub wait: Option<WaitReading>,
+}
+
+/// The shape of a run that counts units. `rows` says its unit rows are the
+/// whole run in order, and `results` that it says how its units went. Phases
+/// are stages under any verb; errors have no total to be measured against,
+/// and bytes no results. This is the one place a unit's word decides a shape,
+/// and it decides it once, before the report is sent.
+pub(crate) fn counted_shape(
+    unit: Option<&str>,
+    total: Option<u64>,
+    rows: bool,
+    results: bool,
+) -> RunShape {
+    if unit == Some("phase") && rows {
+        RunShape::Stages
+    } else if total.unwrap_or(0) == 0 || unit == Some("error") {
+        RunShape::Open
+    } else if !results || unit == Some("byte") {
+        RunShape::Amount
+    } else {
+        RunShape::Items
+    }
 }
 
 /// One counter's report, as `tugtool report level` posts it. tugcast's fold
@@ -162,6 +190,14 @@ fn report_fields(
     }
     if let Some(run_id) = &report.run_id {
         fields.insert("run_id".into(), run_id.clone().into());
+    }
+    if let Some(shape) = report.shape {
+        let shape = serde_json::to_value(shape).expect("plain json");
+        fields.insert("shape".into(), shape);
+    }
+    if let Some(wait) = &report.wait {
+        let wait = serde_json::to_value(wait).expect("plain json");
+        fields.insert("wait".into(), wait);
     }
     // A check a verify started names the surface it runs for, so the block
     // nests this run under that surface's row even while others run.
@@ -487,6 +523,30 @@ pub fn parse_size(text: &str) -> Result<u64, String> {
     Ok((number * scale).round() as u64)
 }
 
+/// How long a watched size has to go before it is all there, at `rate`.
+fn watch_left_ms(size: Option<u64>, expect: Option<u64>, rate: Option<f64>) -> Option<u64> {
+    let left = expect?.checked_sub(size?).filter(|left| *left > 0)?;
+    let rate = rate.filter(|r| *r > 0.0)?;
+    Some((left as f64 / rate * 1000.0) as u64)
+}
+
+/// The last thing a wait heard: a watched size's rate, or that nothing is
+/// there yet, then the probe's last output. The size and the times ride as
+/// numbers.
+fn wait_said(watched: bool, size: Option<u64>, rate: Option<f64>, probe: &str) -> Option<String> {
+    let mut said = Vec::new();
+    if watched && size.is_none() {
+        said.push("nothing there yet".to_string());
+    }
+    if let Some(rate) = rate.filter(|r| *r > 0.0) {
+        said.push(format!("{}/s", format_bytes(rate as u64)));
+    }
+    if !probe.is_empty() {
+        said.push(probe.to_string());
+    }
+    (!said.is_empty()).then(|| said.join(" · "))
+}
+
 /// What a watched size says: `2.4 GB of 8.0 GB · 42.7 MB/s · ~2m 10s left`,
 /// `2.4 GB · 42.7 MB/s` with nothing expected, or `nothing there yet`.
 fn watch_text(size: Option<u64>, expect: Option<u64>, rate: Option<f64>) -> String {
@@ -499,9 +559,8 @@ fn watch_text(size: Option<u64>, expect: Option<u64>, rate: Option<f64>) -> Stri
     }];
     if let Some(rate) = rate.filter(|r| *r > 0.0) {
         parts.push(format!("{}/s", format_bytes(rate as u64)));
-        if let Some(expect) = expect.filter(|e| *e > size) {
-            let left_ms = ((expect - size) as f64 / rate * 1000.0) as i64;
-            parts.push(format!("~{} left", format_duration_ms(left_ms)));
+        if let Some(left_ms) = watch_left_ms(Some(size), expect, Some(rate)) {
+            parts.push(format!("~{} left", format_duration_ms(left_ms as i64)));
         }
     }
     parts.join(" · ")
@@ -576,6 +635,7 @@ pub fn run_wait(wait: WaitArgs) -> u8 {
         if watch.is_some() {
             said.push(watch_text(size, expect, rate));
         }
+        let heard = wait_said(watch.is_some(), size, rate, &probe_said);
         if !probe_said.is_empty() {
             said.push(probe_said);
         }
@@ -585,6 +645,11 @@ pub fn run_wait(wait: WaitArgs) -> u8 {
             let (done, total, unit) = match watch {
                 Some(_) => (size.unwrap_or(0), expect, "byte"),
                 None => (probes, None, "probe"),
+            };
+            // A size with an end is how much of how much, as any amount is.
+            let shape = match total {
+                Some(_) => RunShape::Amount,
+                None => RunShape::Wait,
             };
             let _ = post_report(&RunReport {
                 label: Some(label.clone()),
@@ -596,6 +661,12 @@ pub fn run_wait(wait: WaitArgs) -> u8 {
                 // The probe that held is the wait's last.
                 finished: held,
                 limit_ms: Some(limit.as_millis() as u64),
+                shape: Some(shape),
+                wait: Some(WaitReading {
+                    elapsed_ms: elapsed.as_millis() as u64,
+                    left_ms: watch_left_ms(size, expect, rate),
+                    said: heard,
+                }),
                 ..RunReport::default()
             });
         }
@@ -613,8 +684,23 @@ pub fn run_wait(wait: WaitArgs) -> u8 {
     }
 }
 
-/// `tugtool report count`. Silent, and always `Ok`.
-pub fn run(report: RunReport) {
+/// `tugtool report count`. Silent, and always `Ok`. A count that names its
+/// failures or its rows reports results, and says so from its first report.
+pub fn run_count(report: RunReport) {
+    let rows = report
+        .units
+        .as_ref()
+        .and_then(|units| units.as_array())
+        .is_some_and(|rows| !rows.is_empty());
+    let results = report.units.is_some() || report.failures.is_some();
+    let shape = counted_shape(report.unit.as_deref(), report.total, rows, results);
+    run(RunReport {
+        shape: Some(shape),
+        ..report
+    });
+}
+
+fn run(report: RunReport) {
     if !have_calling_session() {
         return;
     }
@@ -647,6 +733,7 @@ pub fn run_level(label: String, level: Option<LevelMove>, finished: bool, needle
         needles,
         finished,
         level,
+        shape: Some(RunShape::Levels),
         ..RunReport::default()
     });
 }
@@ -765,6 +852,8 @@ impl PhaseRun {
             run_id: Some(self.run_id.clone()),
             limit_ms: None,
             level: None,
+            shape: Some(RunShape::Stages),
+            wait: None,
         }
     }
 
@@ -920,6 +1009,70 @@ mod tests {
             Some("rust".into()),
         );
         assert_eq!(under["under_unit"], "rust", "a verify's surface rides");
+    }
+
+    #[test]
+    fn a_counting_runs_shape_is_what_its_numbers_can_show() {
+        use RunShape::*;
+        let shape = |unit, total, rows, results| counted_shape(Some(unit), total, rows, results);
+        assert_eq!(counted_shape(None, Some(9), false, false), Amount);
+        assert_eq!(counted_shape(None, None, false, false), Open);
+        assert_eq!(shape("page", Some(0), false, false), Open);
+        assert_eq!(shape("page", None, false, true), Open, "no total yet");
+        assert_eq!(shape("page", Some(9), false, true), Items);
+        assert_eq!(shape("file", Some(9), true, true), Items);
+        assert_eq!(shape("phase", Some(3), true, true), Stages);
+        assert_eq!(shape("phase", Some(3), false, false), Amount);
+        assert_eq!(shape("error", Some(2), false, true), Open);
+        assert_eq!(shape("byte", Some(9), false, true), Amount);
+        let run = PhaseRun::advance(None, 0, Some("a"), &[], 0);
+        assert_eq!(run.report("x", "a", vec![]).shape, Some(Stages));
+    }
+
+    #[test]
+    fn a_shape_and_a_waits_reading_are_posted_as_fields() {
+        let fields = report_fields(
+            &RunReport {
+                text: "waiting 2s · not yet".into(),
+                shape: Some(RunShape::Wait),
+                wait: Some(WaitReading {
+                    elapsed_ms: 2000,
+                    left_ms: None,
+                    said: Some("not yet".into()),
+                }),
+                ..RunReport::default()
+            },
+            None,
+            None,
+        );
+        assert_eq!(fields["shape"], "wait");
+        assert_eq!(
+            fields["wait"],
+            serde_json::json!({"elapsed_ms": 2000, "said": "not yet"})
+        );
+    }
+
+    #[test]
+    fn a_watched_size_says_its_rate_and_its_time_left_apart() {
+        assert_eq!(
+            watch_left_ms(Some(2_000), Some(6_000), Some(1_000.0)),
+            Some(4_000)
+        );
+        assert_eq!(watch_left_ms(Some(6_000), Some(6_000), Some(1.0)), None);
+        assert_eq!(watch_left_ms(Some(1), None, Some(1.0)), None);
+        assert_eq!(watch_left_ms(Some(1), Some(2), None), None);
+
+        let said = |size, rate, probe| wait_said(true, size, rate, probe);
+        assert_eq!(
+            said(Some(9), Some(42_700_000.0), "loading").as_deref(),
+            Some("42.7 MB/s · loading")
+        );
+        assert_eq!(said(None, None, "").as_deref(), Some("nothing there yet"));
+        assert_eq!(said(Some(9), Some(0.0), ""), None);
+        assert_eq!(
+            wait_said(false, None, None, "not yet · exit 7").as_deref(),
+            Some("not yet · exit 7")
+        );
     }
 
     fn names(list: &[&str]) -> Vec<String> {

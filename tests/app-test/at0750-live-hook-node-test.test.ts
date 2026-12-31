@@ -1,6 +1,6 @@
 /**
  * at0750-live-hook-node-test.test.ts — a bare `node --test` in a Session card
- * gets a progress figure, through the app's own hook and the app's own
+ * gets a row, through the app's own hook and the app's own
  * `tugtool`.
  *
  * The rewrite that wraps a known runner in `tugtool test run` lives in the
@@ -236,7 +236,7 @@ describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its
         );
         expect(
           await card.evalJS<string | null>(
-            `(document.querySelector(${JSON.stringify(`${FIGURE} .tug-progress-figure-count`)}) || {}).textContent ?? null`,
+            `(document.querySelector(${JSON.stringify(`${FIGURE} .tug-progress-row-count`)}) || {}).textContent ?? null`,
           ),
           "two tests, counted",
         ).toBe("2 tests");

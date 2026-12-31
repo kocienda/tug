@@ -1,47 +1,12 @@
-/**
- * TugProgressFigure — how far a piece of work has got, whatever kind it is.
- *
- * One anatomy for every kind of progress: a dot, a name, a count in words, the
- * time, one track of one height, and one line for what is in hand or how it
- * ended. Only the track's fill changes, and `track.kind` names which of the
- * six shapes it is:
- *
- *   - `items`  — named things, each with a result: a cell each, or a band of
- *                them past `PROGRESS_CELLS_UP_TO`
- *   - `stages` — a fixed order of unlike steps, each as wide as its weight
- *   - `amount` — how much of how much, a count or bytes
- *   - `levels` — loops inside loops, a track per counter, outermost first
- *   - `wait`   — the time spent of the time allowed, a tick per try
- *   - `open`   — work of unknown size
- *
- * A figure is mounted once and stays: it is as tall when its work has passed,
- * failed or stopped as it was while the work ran, so ending changes colour and
- * words and nothing beneath it moves. That is why the last line is drawn even
- * when it is empty. The action colour is work in hand, and it pulses for as
- * long as the run does; green and red are verdicts and nothing else.
- *
- * The marks a track is drawn from are `lib/progress-track.ts`'s, a pure reading
- * a model can make without this component.
- *
- * The caller words the count (`12 of 28 files`), the time and the line, since
- * only it knows the nouns. The figure never writes a bare `N/M`.
- *
- * Its sibling is {@link TugLinearGauge}, a level read against its limits with
- * the value handed in by the caller. This is the same kind of passive surface,
- * for work that starts and ends. The dot and the open track's moving bar are
- * {@link TugProgressIndicator}'s own.
- *
- * Laws: [L06] state, kind and status are `data-*` the CSS paints, and a fill's
- *       length is an inline width, [L13] the pulse is a CSS loop,
- *       [L16] pairings declared, [L17] aliases resolve in one hop,
- *       [L19] component authoring guide, [L20] owns
- *       `--tugx-progress-figure-*`, [L26] one component through every state
- * Decisions: [D220] red and green at two lightnesses
- *
- * @module components/tugways/tug-progress-figure
- */
 
-import "./tug-progress-figure.css";
+/**
+ * TodayFigure — the three-line progress figure the product drew a run with
+ * before its rows, and its one-line form: a frozen copy, for the audit's
+ * "Today" plates alone.
+ *
+ * @module mockups/mockup-report-audit-figure
+ */
+import "./mockup-report-audit-figure.css";
 
 import React from "react";
 
@@ -58,19 +23,19 @@ import {
 import { createNumberFormatter } from "@/lib/tug-format";
 import { cn } from "@/lib/utils";
 
-import { TugMiddleCut } from "./tug-middle-cut";
+import { TugMiddleCut } from "@/components/tugways/tug-middle-cut";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorState,
   type TugProgressIndicatorTone,
-} from "./tug-progress-indicator";
-import { TugTooltip } from "./tug-tooltip";
+} from "@/components/tugways/tug-progress-indicator";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
-export type TugProgressFigureState = "running" | "passed" | "failed" | "stopped";
+export type TodayFigureState = "running" | "passed" | "failed" | "stopped";
 
-export type TugProgressFigureLayout = "track" | "line";
+export type TodayFigureLayout = "track" | "line";
 
-export interface TugProgressFigureProps
+export interface TodayFigureProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
   /** What the work is called. */
   label: string;
@@ -78,7 +43,7 @@ export interface TugProgressFigureProps
    * Whether the work is still going, or how it ended.
    * @selector [data-state="running"] | [data-state="passed"] | [data-state="failed"] | [data-state="stopped"]
    */
-  state: TugProgressFigureState;
+  state: TodayFigureState;
   /** How far along it is, in words: `12 of 28 files`. */
   count: string;
   /**
@@ -98,11 +63,11 @@ export interface TugProgressFigureProps
    * @selector [data-layout="track"] | [data-layout="line"]
    * @default "track"
    */
-  layout?: TugProgressFigureLayout;
+  layout?: TodayFigureLayout;
 }
 
 const DOT: Record<
-  TugProgressFigureState,
+  TodayFigureState,
   { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState }
 > = {
   running: { tone: "action", state: "running" },
@@ -115,8 +80,8 @@ const NUMBER = createNumberFormatter({ decimals: 0, grouping: true });
 
 const percent = (fraction: number): string => `${fraction * 100}%`;
 
-export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFigureProps>(
-  function TugProgressFigure(
+export const TodayFigure = React.forwardRef<HTMLDivElement, TodayFigureProps>(
+  function TodayFigure(
     { label, state, count, track, description, failed = 0, time, layout = "track", className, ...rest },
     ref,
   ) {
@@ -124,23 +89,23 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
     return (
       <div
         ref={ref}
-        data-slot="tug-progress-figure"
-        className={cn("tug-progress-figure", className)}
+        data-slot="mra-figure"
+        className={cn("mra-figure", className)}
         {...rest}
         data-state={state}
         data-layout={layout}
         data-kind={track.kind}
       >
-        <div className="tug-progress-figure-head">
+        <div className="mra-figure-head">
           <TugProgressIndicator variant="pulsing-dot" size={10} {...DOT[state]} aria-label={state} />
-          <TugMiddleCut text={label} className="tug-progress-figure-label" />
+          <TugMiddleCut text={label} className="mra-figure-label" />
           {line ? <FigureTrack track={overallProgressTrack(track)} state={state} /> : null}
-          <span className="tug-progress-figure-count">{count}</span>
+          <span className="mra-figure-count">{count}</span>
           {!line && failed > 0 ? (
-            <span className="tug-progress-figure-failed">{NUMBER.format(failed)} failed</span>
+            <span className="mra-figure-failed">{NUMBER.format(failed)} failed</span>
           ) : null}
           {!line && time !== undefined ? (
-            <span className="tug-progress-figure-time">{time}</span>
+            <span className="mra-figure-time">{time}</span>
           ) : null}
         </div>
         {line ? null : (
@@ -150,7 +115,7 @@ export const TugProgressFigure = React.forwardRef<HTMLDivElement, TugProgressFig
             ) : (
               <FigureTrack track={track} state={state} />
             )}
-            <TugMiddleCut text={description ?? ""} className="tug-progress-figure-description" />
+            <TugMiddleCut text={description ?? ""} className="mra-figure-description" />
           </>
         )}
       </div>
@@ -171,20 +136,20 @@ function FigureTrack({
   state,
 }: {
   track: TugProgressSingleTrack;
-  state: TugProgressFigureState;
+  state: TodayFigureState;
 }): React.ReactElement {
   const marks = progressTrackMarks(track);
-  // The marks in hand pulse (`tug-progress-figure.css`): the motion registry
+  // The marks in hand pulse (`mra-figure.css`): the motion registry
   // hears it, and a track out of view is stilled.
   const trackRef = React.useRef<HTMLDivElement | null>(null);
   useOffscreenMotionHold(trackRef, state === "running" && marks.some(isInHand));
   return (
     <div
       ref={trackRef}
-      className="tug-progress-figure-track"
+      className="mra-figure-track"
       data-kind={track.kind}
       data-band={isProgressBand(track) ? "" : undefined}
-      style={{ "--tugx-progress-figure-marks": Math.max(1, marks.length) } as React.CSSProperties}
+      style={{ "--mra-figure-marks": Math.max(1, marks.length) } as React.CSSProperties}
       aria-hidden="true"
     >
       {marks.map((mark, i) => (
@@ -208,20 +173,20 @@ function Mark({ mark }: { mark: ProgressMark }): React.ReactElement {
   switch (mark.part) {
     case "cell":
       return (
-        <span className="tug-progress-figure-cell" data-status={mark.status} style={{ flexGrow: mark.grow }} />
+        <span className="mra-figure-cell" data-status={mark.status} style={{ flexGrow: mark.grow }} />
       );
     case "stage":
       return (
         <TugTooltip content={mark.name}>
-          <span className="tug-progress-figure-stage" data-status={mark.status} style={{ flexGrow: mark.grow }}>
-            <span className="tug-progress-figure-fill" style={{ width: percent(mark.fill) }} />
+          <span className="mra-figure-stage" data-status={mark.status} style={{ flexGrow: mark.grow }}>
+            <span className="mra-figure-fill" style={{ width: percent(mark.fill) }} />
           </span>
         </TugTooltip>
       );
     case "fill":
-      return <span className="tug-progress-figure-fill" style={{ width: percent(mark.fill) }} />;
+      return <span className="mra-figure-fill" style={{ width: percent(mark.fill) }} />;
     case "try":
-      return <span className="tug-progress-figure-try" style={{ left: percent(mark.at) }} />;
+      return <span className="mra-figure-try" style={{ left: percent(mark.at) }} />;
   }
 }
 
@@ -234,15 +199,15 @@ function FigureLevels({
   state,
 }: {
   levels: readonly TugProgressLevel[];
-  state: TugProgressFigureState;
+  state: TodayFigureState;
 }): React.ReactElement {
   return (
-    <div className="tug-progress-figure-levels">
+    <div className="mra-figure-levels">
       {levels.map((level, i) => (
         <React.Fragment key={i}>
-          <TugMiddleCut text={level.name} className="tug-progress-figure-level-name" />
+          <TugMiddleCut text={level.name} className="mra-figure-level-name" />
           <FigureTrack track={level.track} state={state} />
-          <TugMiddleCut text={level.description} className="tug-progress-figure-level-description" />
+          <TugMiddleCut text={level.description} className="mra-figure-level-description" />
         </React.Fragment>
       ))}
     </div>

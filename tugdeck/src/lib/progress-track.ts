@@ -1,7 +1,7 @@
 /**
  * What a progress track shows, whatever kind of work it stands for — pure, so
  * a reading of a run can be made and tested without the component that draws
- * it (`tug-progress-figure.tsx`).
+ * it (`tug-progress-table.tsx`).
  *
  * A {@link TugProgressTrack} is the shape of the work and how much of it is
  * done. {@link progressTrackMarks} turns one into the marks drawn on one line

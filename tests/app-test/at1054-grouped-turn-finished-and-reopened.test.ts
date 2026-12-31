@@ -27,6 +27,9 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { copyFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { type App, type BodyApp, launchTugApp, note } from "./_harness";
 import { SCROLLER, sessionDeckShape, standUpSession } from "./find-probes";
@@ -57,7 +60,7 @@ const checksOf = (id: string): string => `(function () {
   const turn = document.querySelector('[data-tool-use-id^="${id}-"]').closest(".session-card-transcript-assistant-turn");
   return Array.from(turn.querySelectorAll(${JSON.stringify(`${HEAD} ${RUNS}`)})).map((runs) => ({
     words: runs.textContent.replace(/\\d+(ms|s)(?=\\D|$)/g, ""),
-    cells: Array.from(runs.querySelectorAll(".tug-progress-figure-cell")).map((cell) => cell.getAttribute("data-status")),
+    cells: Array.from(runs.querySelectorAll(".tug-progress-row-cell")).map((cell) => cell.getAttribute("data-status")),
   }));
 })()`;
 
@@ -108,6 +111,9 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         live = await card.evalJS<Checks[]>(checksOf("t1"));
         note("at1054 live checks", JSON.stringify(live));
+        const kept = join(tmpdir(), "at1054-checks.png");
+        copyFileSync((await card.screenshot()).path, kept);
+        note(`at1054 screenshot: ${kept}`);
         const foldedWaiting = await card.evalJS<number>(count(WORKED));
         await tell.frames([
           { type: "follow_on_started", submissionId: queued, content: [{ type: "text", text: two.prompt }] },

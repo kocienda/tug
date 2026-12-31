@@ -18,7 +18,8 @@
  * @covers tugdeck/src/components/tugways/blocks/block-chrome.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
- * @covers tugdeck/src/components/tugways/tug-progress-figure.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/report-run-row.tsx
+ * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
  */
 
 import { describe, expect, test } from "bun:test";
@@ -32,7 +33,8 @@ const FEED_CODE_OUTPUT = 0x40;
 const SID = "at1028-A";
 
 const blockOf = (id: string): string => `[data-tool-use-id="${id}"].tool-block-chrome`;
-const RESULTS = '[data-slot="report-figure-results-header"]';
+/** A run's row, which is the press that opens its results. */
+const RESULTS = '[data-slot="report-figure"] .tug-progress-row-line';
 
 const lines = (from: number, to: number): string =>
   Array.from({ length: to - from }, (_, i) => `GET /docs/page/${from + i} 200\n`).join("");

@@ -3,9 +3,9 @@
  * when its call ended, as the product drew them before the progress figure.
  *
  * `mockup-progress-reports.tsx` stands each of its shapes beside this drawing,
- * so it is kept here as it was. Nothing in the product imports it, and it
- * goes when the mockup does, with what only it still reads of
- * `report-panel-model.ts`: `track`, `band` and `projectionText`.
+ * so it is kept here as it was, over the model it was drawn from
+ * (`mockup-progress-reports-panel.ts`). Nothing in the product imports either,
+ * and both go when the mockup does.
  */
 
 import "./mockup-progress-reports-today.css";
@@ -13,17 +13,7 @@ import "./mockup-progress-reports-today.css";
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { TugLabel } from "@/components/tugways/tug-label";
 
-import {
-  failurePreview,
-  formatSecs,
-  projectionText,
-  reportPanels,
-  unitWord,
-  verdictSentence,
-  type ReportPanelModel,
-  type ReportPanelState,
-  type ChildPanel,
-} from "@/lib/report-panel-model";
+import { failurePreview, formatSecs, unitWord } from "@/lib/report-model";
 import type { Report, Run, RunUnit, RunUnitStatus } from "@/lib/report-store";
 
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
@@ -45,6 +35,14 @@ import {
   settledLanes,
   subscribeChildrenOpen,
 } from "./mockup-progress-reports-lanes";
+import {
+  projectionText,
+  reportPanels,
+  verdictSentence,
+  type ReportPanelModel,
+  type ReportPanelState,
+  type ChildPanel,
+} from "./mockup-progress-reports-panel";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import {
   useComponentStatePreservation,
@@ -316,7 +314,7 @@ function PhaseSteps({ units, nowMs }: { units: readonly RunUnit[]; nowMs: number
  */
 function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined }) {
   const timing = secsOfMedian(unit);
-  const preview = failurePreview(unit.title, unit.message);
+  const preview = failurePreview(unit.title, unit.message, 8, 640);
   return (
     <div className="report-panel-red" data-slot="report-panel-red" data-status={unit.status}>
       <div className="report-panel-red-head">

@@ -26,11 +26,11 @@
  * entry keeps them as a list, each keyed by the `run_id` tugcast sent (or
  * `label:<label>` when the frame carries none). A frame replaces its own run
  * whole and touches no other: a run's rows are its own. Which runs pair into
- * one panel and which is a child under another's row is the panel model's to
- * say, from the runs' `unit` and `under`; the store merges nothing.
+ * one row and which is a child under another's row is `report-model`'s to
+ * say, from the runs' `shape` and `under`; the store merges nothing.
  *
  * A run that names its **unit** (`file`, `test`, `phase`) carries its unit
- * rows. Every run is drawn as a progress figure, with a unit or without one.
+ * rows. Every run is drawn as a row of its call's table, with a unit or not.
  *
  * A background job's download, which tugcast reads from the job's output, is
  * a run of its call too, unless the command had already reported one of its
@@ -54,10 +54,11 @@ import { appendLiveOutput } from "@tugproto/outbound";
 import { decodeOutbound, type ReportFrame as WireReportFrame } from "@tugproto/outbound-decoders";
 
 import { jobRun, narrowJobProgressReading, type JobProgressReading } from "./job-progress-model";
+import { narrowRunShape, type RunShape } from "./run-shape";
 
 /**
  * Where a unit of a run stands. `unreported` is never read from the wire: it
- * is what the panel's model makes of a listed unit still `pending` or
+ * is what `report-model` makes of a listed unit still `pending` or
  * `running` when its run has finished — a cell nobody reported, said so
  * rather than guessed into a pass or a fail.
  */
@@ -123,6 +124,16 @@ export interface RunLevel {
   failed: readonly number[];
 }
 
+/** Where a wait stood at its latest report. */
+export interface RunWait {
+  /** How long it had waited. */
+  elapsedMs: number;
+  /** How long a watched size had to go at its rate then. */
+  leftMs?: number;
+  /** The last thing it heard: a watched size's rate, then its probe's last output. */
+  said?: string;
+}
+
 /** One run's latest snapshot. */
 export interface Run {
   /** The run's id; `label:<label>` for a reporter that minted none. */
@@ -146,8 +157,13 @@ export interface Run {
    * never green.
    */
   finished?: boolean;
+  /** What kind of progress it makes; absent when its reporter is older than the word. */
+  shape?: RunShape;
   /** How long a wait may take in all, in ms. */
   limitMs?: number;
+  wait?: RunWait;
+  /** How long a job's download has to go, as its bar says or its rate implies. */
+  leftMs?: number;
   /** The most of the run that was ever done, 0…1, while its count stands behind it. */
   furthest?: number;
   /** The counters of a loop inside loops, outermost first; never empty. */
@@ -537,6 +553,19 @@ export function runKeyOf(frame: Pick<ReportFrame, "run_id" | "label">): string {
   return str(frame.run_id) ?? `label:${frame.label ?? ""}`;
 }
 
+/** A wait's reading; a recorded run's is unread, so each field is narrowed here. */
+function narrowRunWait(raw: ReportFrame["wait"]): RunWait | undefined {
+  const elapsedMs = num(raw?.elapsed_ms);
+  if (elapsedMs === undefined) return undefined;
+  const leftMs = num(raw?.left_ms);
+  const said = str(raw?.said);
+  return {
+    elapsedMs,
+    ...(leftMs !== undefined ? { leftMs } : {}),
+    ...(said !== undefined ? { said } : {}),
+  };
+}
+
 /**
  * The run a frame describes, whole: a field absent now was not carried
  * forward by the reporter, so it is not stale-kept. `firstAtMs` is tugcast's
@@ -546,6 +575,8 @@ function runOfFrame(frame: ReportFrame, nowMs: number): Run {
   const unit = str(frame.unit);
   const units = unit === undefined ? undefined : narrowRunUnits(frame.units);
   const levels = narrowRunLevels(frame.levels);
+  const shape = narrowRunShape(frame.shape);
+  const wait = narrowRunWait(frame.wait);
   const under = frame.under;
   const ord = num(frame.run_ord);
   const seq = num(frame.seq);
@@ -563,6 +594,8 @@ function runOfFrame(frame: ReportFrame, nowMs: number): Run {
     ...(unit !== undefined && frame.nests === true ? { nests: true } : {}),
     ...(frame.finished === true ? { finished: true } : {}),
     ...(num(frame.limit_ms) !== undefined ? { limitMs: num(frame.limit_ms) } : {}),
+    ...(shape !== undefined ? { shape } : {}),
+    ...(wait !== undefined ? { wait } : {}),
     ...(num(frame.furthest) !== undefined ? { furthest: num(frame.furthest) } : {}),
     ...(levels !== undefined ? { levels } : {}),
     ...(under !== undefined && str(under.run_id) !== undefined && num(under.slot) !== undefined

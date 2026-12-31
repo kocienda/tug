@@ -53,7 +53,7 @@ import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control"
 import { TugSlider } from "@/components/tugways/tug-slider";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { formatSecs } from "@/lib/report-panel-model";
+import { formatSecs } from "@/lib/report-model";
 import type { Report, Run, RunUnit } from "@/lib/report-store";
 import { formatBytes } from "@/lib/transfer-rate";
 import { createNumberFormatter } from "@/lib/tug-format";

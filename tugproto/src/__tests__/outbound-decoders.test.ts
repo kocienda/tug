@@ -603,6 +603,9 @@ describe("unwrapped before admission", () => {
     expect(failPath("report", { ...frame, nests: "yes" })).toBe("$.nests");
     expect(decodeOutbound("report", { ...frame, finished: true })).toEqual({ ...frame, finished: true });
     expect(failPath("report", { ...frame, finished: "yes" })).toBe("$.finished");
+    const waiting = { ...frame, shape: "wait", wait: { elapsed_ms: 2000, left_ms: 500, said: "not yet" } };
+    expect(decodeOutbound("report", waiting)).toEqual(waiting);
+    expect(failPath("report", { ...waiting, wait: { said: "not yet" } })).toBe("$.wait.elapsed_ms");
     const placed = { ...frame, run_id: "r2", run_ord: 1, first_at_ms: 5, under: { run_id: "r1", slot: 3 } };
     expect(decodeOutbound("report", placed)).toEqual(placed);
     expect(failPath("report", { ...frame, run_ord: "1" })).toBe("$.run_ord");

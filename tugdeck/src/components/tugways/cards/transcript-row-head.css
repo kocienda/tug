@@ -107,25 +107,6 @@
   display: none;
 }
 
-/* A check's earlier runs, on the surface `report-figures.css` gives the
- * figure beneath them, and close above it. */
-.transcript-row-earlier-runs {
-  --tugx-progress-figure-label-width: 24ch;
-  --tugx-progress-figure-count-width: 18ch;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px;
-  background-color: var(--tugx-report-surface);
-}
-
-.transcript-row-earlier-runs:empty {
-  display: none;
-}
-
-.transcript-row-earlier-runs:not(:empty) + .report-figures {
-  padding-block-start: 0;
-}
-
 /* ---- The files behind an open row ---- */
 
 .transcript-row-files {

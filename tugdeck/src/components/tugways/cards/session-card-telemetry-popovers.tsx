@@ -181,9 +181,9 @@ import {
   type Report,
   type ReportStore,
 } from "@/lib/report-store";
-import { reportFigures } from "@/lib/report-figure-model";
-import type { ReportPanelState } from "@/lib/report-panel-model";
-import { TugProgressFigure } from "@/components/tugways/tug-progress-figure";
+import { reportTable, type ReportCallState } from "@/lib/report-model";
+import { TugProgressTable } from "@/components/tugways/tug-progress-table";
+import { ReportRunRow } from "./blocks/report-run-row";
 import { useReportFrom } from "@/components/tugways/blocks/report-context";
 import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -2145,25 +2145,21 @@ function JobMetaSep(): React.ReactElement {
   );
 }
 
-/** One run as a line: the last of the runs that ran under no other. */
+/** One run as a row: the last of the runs that ran under no other. */
 function ReportLine({
   entry,
   state,
 }: {
   entry: Report;
-  state: ReportPanelState;
+  state: ReportCallState;
 }): React.ReactElement | null {
-  const figures = reportFigures(entry, state, useLiveTick());
-  const figure = figures[figures.length - 1];
-  if (figure === undefined) return null;
+  const { rows } = reportTable(entry, state, useLiveTick());
+  const row = rows[rows.length - 1];
+  if (row === undefined) return null;
   return (
-    <TugProgressFigure
-      layout="line"
-      label={figure.label}
-      state={figure.state}
-      count={figure.count}
-      track={figure.track}
-    />
+    <TugProgressTable>
+      <ReportRunRow row={row} showTime={false} />
+    </TugProgressTable>
   );
 }
 

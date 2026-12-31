@@ -37,6 +37,7 @@ pub mod qos;
 pub mod quiesce;
 pub mod registry;
 pub mod report_gaps;
+pub mod run_shape;
 pub mod session_finder;
 #[cfg(test)]
 mod session_identity_scan;

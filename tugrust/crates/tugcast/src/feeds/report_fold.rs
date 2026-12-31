@@ -41,6 +41,7 @@
 use super::agent_supervisor::Report;
 use super::job_progress::HeldReading;
 use super::report_levels::Levels;
+use tugcore::run_shape::{RunShape, WaitReading};
 
 /// One run's latest state, as the call's fold holds it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -66,6 +67,10 @@ pub struct RunState {
     pub units: Option<serde_json::Value>,
     /// How long a wait may take in all, in ms.
     pub limit_ms: Option<u64>,
+    /// What kind of progress the run makes; `None` when no report said.
+    pub shape: Option<RunShape>,
+    /// Where a wait stood at its latest report.
+    pub wait: Option<WaitReading>,
     /// The count, `(done, total)`, at which the most of the run was done. A
     /// build finds more to do as it goes, so its total can grow faster than
     /// its count; the words keep the count and the track keeps this.
@@ -166,6 +171,14 @@ impl RunState {
         if self.finished {
             body.insert("finished".into(), true.into());
         }
+        if let Some(shape) = self.shape {
+            let shape = serde_json::to_value(shape).expect("plain json");
+            body.insert("shape".into(), shape);
+        }
+        if let Some(wait) = &self.wait {
+            let wait = serde_json::to_value(wait).expect("plain json");
+            body.insert("wait".into(), wait);
+        }
         body.insert("at_ms".into(), self.at_ms.into());
         body
     }
@@ -200,6 +213,8 @@ impl RunState {
         self.jobs = report.jobs;
         self.units = report.units.clone();
         self.limit_ms = report.limit_ms;
+        self.shape = report.shape;
+        self.wait = report.wait.clone();
         self.nests |= report.nests;
         self.finished |= report.finished;
         self.at_ms = at_ms;
@@ -248,6 +263,15 @@ impl RunState {
         }
         if report.limit_ms.is_some() {
             self.limit_ms = report.limit_ms;
+        }
+        // A run of counters stays one, whatever else reports under its label.
+        if let Some(shape) = report.shape
+            && (report.level.is_some() || self.levels.counters.is_empty())
+        {
+            self.shape = Some(shape.after(self.shape));
+        }
+        if report.wait.is_some() {
+            self.wait = report.wait.clone();
         }
         self.nests |= report.nests;
         self.finished |= report.finished;
@@ -978,6 +1002,80 @@ mod tests {
         call.fold(&wait(Some(20_000)), 1);
         let run = call.fold(&wait(None), 2);
         assert_eq!(run.body(true)["limit_ms"], 20_000);
+    }
+
+    #[test]
+    fn a_shape_rides_the_body_and_outlives_a_report_without_it() {
+        let mut call = CallRuns::default();
+        let count = |shape: Option<RunShape>| Report {
+            label: Some("import".into()),
+            unit: Some("row".into()),
+            done: Some(1),
+            shape,
+            ..Report::default()
+        };
+        let unsaid = call.fold(&count(None), 1).body(true);
+        assert!(
+            unsaid.get("shape").is_none(),
+            "an older reporter's run folds and says nothing of its shape"
+        );
+        let mut shape_after = |shape| call.fold(&count(shape), 2).body(true)["shape"].clone();
+        assert_eq!(shape_after(Some(RunShape::Amount)), "amount");
+        assert_eq!(shape_after(None), "amount");
+        // A count that leaves its total out has not lost it.
+        assert_eq!(shape_after(Some(RunShape::Open)), "amount");
+        assert_eq!(shape_after(Some(RunShape::Items)), "items");
+
+        let alone = RunState::unfolded(&count(Some(RunShape::Open)), 1).body(false);
+        assert_eq!(alone["shape"], "open", "an unattached run says it too");
+    }
+
+    #[test]
+    fn a_waits_reading_is_its_latest_whole() {
+        let mut call = CallRuns::default();
+        let wait = |reading: Option<WaitReading>| Report {
+            label: Some("weights".into()),
+            shape: Some(RunShape::Wait),
+            wait: reading,
+            ..Report::default()
+        };
+        let first = WaitReading {
+            elapsed_ms: 1000,
+            left_ms: Some(9000),
+            said: Some("1.0 MB/s".into()),
+        };
+        call.fold(&wait(Some(first)), 1);
+        let kept = call.fold(&wait(None), 2).body(true);
+        assert_eq!(
+            kept["wait"],
+            serde_json::json!({"elapsed_ms": 1000, "left_ms": 9000, "said": "1.0 MB/s"})
+        );
+        // A stalled download has no time left to give, and keeps no old one.
+        let stalled = WaitReading {
+            elapsed_ms: 2000,
+            ..WaitReading::default()
+        };
+        let run = call.fold(&wait(Some(stalled)), 3);
+        assert_eq!(
+            run.body(true)["wait"],
+            serde_json::json!({"elapsed_ms": 2000})
+        );
+        let settled: serde_json::Value =
+            serde_json::from_slice(&call.settled_json(None).unwrap()).unwrap();
+        assert_eq!(settled[0]["shape"], "wait", "the record keeps both");
+        assert_eq!(settled[0]["wait"]["elapsed_ms"], 2000);
+    }
+
+    #[test]
+    fn a_run_of_counters_stays_one_under_a_bare_count_of_its_label() {
+        let mut call = CallRuns::default();
+        let mut movie = level("movie", 1, 3, "h1");
+        movie.shape = Some(RunShape::Levels);
+        call.fold(&movie, 1);
+        let mut count = levels_finished();
+        count.finished = false;
+        count.shape = Some(RunShape::Open);
+        assert_eq!(call.fold(&count, 2).body(true)["shape"], "levels");
     }
 
     /// The counts of a real Swift build, whose total grew faster than its

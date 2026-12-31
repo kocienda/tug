@@ -152,16 +152,16 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
         await tell.begin(grouped, AT.green);
 
         // ── 4. The running check's figure is in its row ───────────────────
-        const running = `(function () {
+        const reported = (read: string): string => `(function () {
           const heads = document.querySelectorAll(${JSON.stringify(HEAD)});
           const figure = heads.length === 0 ? null : heads[heads.length - 1].querySelector(${JSON.stringify(`${RUNS} ${FIGURE}`)});
-          return figure === null || figure.getBoundingClientRect().height === 0 ? "" : figure.textContent;
+          return figure === null || figure.getBoundingClientRect().height === 0 ? "" : figure.${read};
         })()`;
-        await until(`${running}.includes("1 of 2 files")`);
+        await until(`${reported("textContent")}.includes("1 of 2 files")`);
 
         await tell.steps(grouped, AT.green);
         await tell.end(grouped);
-        await until(`${count('[data-slot="session-z1b-end-state"]')} >= 1 && ${running}.includes("Finished")`);
+        await until(`${count('[data-slot="session-z1b-end-state"]')} >= 1 && ${reported("dataset.state")} === "passed"`);
         await card.evalJS("(window.__at1053.settled = performance.now(), true)");
         await until("performance.now() > window.__at1053.settled + 400");
         const { tracks, moved } = await card.evalJS<{ tracks: Record<string, Track>; moved: string[] }>(

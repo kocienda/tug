@@ -2849,8 +2849,10 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-global-text-normal-subtle-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
   { element: "--tug7-element-global-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "content" },
 
-  // ---- tug-progress-figure.css — how many failed, on the ground the figure stands on ----
+  // ---- tug-progress-table.css — how a result came out, on the ground its row stands on ----
   { element: "--tug7-element-global-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-sunken-rest", role: "informational" },
+  { element: "--tug7-element-global-text-normal-success-rest", surface: "--tug7-surface-global-primary-normal-sunken-rest", role: "informational" },
+  { element: "--tug7-element-global-text-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-sunken-rest", role: "informational" },
 
   // ---- tug-radio-group.css ----
   { element: "--tug7-element-radio-dot-normal-plain-rest", surface: "--tugx-radio-on-color", role: "control" },

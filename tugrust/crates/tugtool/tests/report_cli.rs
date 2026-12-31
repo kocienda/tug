@@ -178,6 +178,7 @@ fn a_report_reaches_the_instance_with_every_field() {
             "done": 7,
             "total": 20,
             "needles": ["just app-test"],
+            "shape": "amount",
         })
     );
 }
@@ -271,6 +272,7 @@ fn build_app_phase_calls_post_the_run_as_phase_rows() {
     assert_eq!(body["op"], "report");
     assert_eq!(body["label"], "build-app");
     assert_eq!(body["unit"], "phase");
+    assert_eq!(body["shape"], "stages");
     assert_eq!(body["text"], "Rust debug binaries");
     assert_eq!(
         (body["done"].as_u64(), body["total"].as_u64()),
@@ -550,6 +552,7 @@ fn a_plan_after_an_early_start_in_one_call_is_one_run() {
         "the plan took the run over"
     );
     assert_eq!(planned["unit"], "picture");
+    assert_eq!(planned["shape"], "items");
     let units = planned["units"].as_array().unwrap();
     assert_eq!(units.len(), 3);
     assert_eq!(
@@ -692,6 +695,7 @@ fn a_level_posts_its_one_counter_and_a_finish_posts_none() {
             "text": "h1",
             "unit": "level",
             "level": {"name": "movie", "n": 13, "total": 28, "item": "h1"},
+            "shape": "levels",
             "needles": [],
         })
     );
@@ -785,7 +789,11 @@ fn a_wait_reports_each_probe_and_exits_when_its_condition_holds() {
         assert_eq!(body["done"], (i + 1) as u64);
         assert!(body.get("total").is_none(), "a wait has no total: {body}");
         assert_eq!(body["limit_ms"], 20_000, "it says how long it may take");
+        assert_eq!(body["shape"], "wait");
+        assert!(body["wait"]["elapsed_ms"].is_u64(), "{body}");
     }
+    assert_eq!(bodies[0]["wait"]["said"], "not yet");
+    assert_eq!(bodies.last().unwrap()["wait"]["said"], "ready");
     let first = bodies[0]["text"].as_str().unwrap();
     assert!(
         first.starts_with("waiting ") && first.ends_with(" · not yet"),
@@ -860,6 +868,7 @@ fn a_watched_directory_reports_bytes_and_ends_when_it_reaches_its_size() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
 
     assert_eq!(first["unit"], "byte");
+    assert_eq!(first["shape"], "amount", "a size with an end");
     assert_eq!(first["done"], 1000);
     assert_eq!(first["total"], 3000);
     let text = first["text"].as_str().unwrap();

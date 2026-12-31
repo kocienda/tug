@@ -14,7 +14,7 @@
  * The mockup's own, with `mockup-progress-reports-today.tsx`.
  */
 
-import type { ReportPanelModel } from "@/lib/report-panel-model";
+import type { ReportPanelModel } from "./mockup-progress-reports-panel";
 
 /** How many runs' rows are kept; the oldest go first. */
 const KEPT = 256;

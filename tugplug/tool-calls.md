@@ -26,7 +26,7 @@ The reason is not tidiness. A red block that turns out to mean nothing teaches t
 
 ## A test run is a call of its own
 
-A {{tool:run-commands}} block that runs a test suite draws the run as it goes — a count, a track with a cell per unit, the reds as they land — and the block can only do that for a call it can read. Before the call runs, the line is read to find the test runner in it (a known or declared runner, which `tugtool report runners` lists — see *Every long call reports* below) and arrange for the run to report to its block. A line holding a here-document or a backtick cannot be read with certainty, and neither can a run typed inside a `$(…)`, so nothing there is touched and the run would sit silent for its whole length, however long that is — so a known or declared runner in such a place is refused outright, with the split that fixes it, and a line of that shape with no runner in it is left as typed. A `$(…)` anywhere else on the line is read past: `swift build $(cat build-flags)` reports like any other build.
+A {{tool:run-commands}} block that runs a test suite draws the run as it goes — a count, a bar with a cell per unit, the reds as they land — and the block can only do that for a call it can read. Before the call runs, the line is read to find the test runner in it (a known or declared runner, which `tugtool report runners` lists — see *Every long call reports* below) and arrange for the run to report to its block. A line holding a here-document or a backtick cannot be read with certainty, and neither can a run typed inside a `$(…)`, so nothing there is touched and the run would sit silent for its whole length, however long that is — so a known or declared runner in such a place is refused outright, with the split that fixes it, and a line of that shape with no runner in it is left as typed. A `$(…)` anywhere else on the line is read past: `swift build $(cat build-flags)` reports like any other build.
 
 So **give a test run its own {{tool:run-commands}} call**:
 
@@ -65,7 +65,7 @@ What may share the run's call is what cannot hide it: a `cd` in front, environme
 
 Before a {{tool:run-commands}} call, apply one test: **could this run twenty seconds?** If it could, decide how it reports before writing it. Twenty seconds is the line past which a silent call is recorded as a gap, so the rule and the record agree.
 
-A {{tool:run-commands}} block draws what its command reports as a **progress figure**: a dot, a name, a count in words, the time, one track, and one line for what is in hand. The figure stays when the call ends, at the same height, and says how it went. It is the same figure for every kind of work, in one of six shapes, and the verb you report with decides the shape.
+A {{tool:run-commands}} block draws what its command reports as **rows**, one to each run: a dot, a name, a bar, a count in words and the time. One line under the rows says what is in hand, and when the call ends it says how it went. A press on a run that listed its items opens them beneath it, a row each, and every failure is a row of its own. The rows stay when the call ends, at the same height. The row is the same for every kind of work, in one of six shapes, and the verb you report with decides the shape.
 
 **A known or declared runner needs nothing.** The hook reads the command before it runs and wraps a known or declared runner, so its block reports by itself; `tugtool report runners` lists what is known from where you stand. That covers the common test runners and the common builds: `cargo`, `swift build`, `xcodebuild`, `make`, `ninja`, `cmake --build`, `tsc` and `vite build`. A build draws the tool's own count of its steps where it prints one, and otherwise how much it has compiled so far. Its reds say what broke: a compiler error by its file and line, or the crate `cargo` could not build. `time`, `env`, `nice`, `caffeinate` and `tugtool file probe … --` in front of a runner are looked through to it. For anything else, ask what the reader will want to know, and take the first row that fits:
 
@@ -83,7 +83,7 @@ Two rules hold for all six:
 - **Name what is counted.** Pass `--unit` with a singular noun, `file` or `page`, to every verb that takes one, and the block says `12 of 28 files`. A count with no unit can say only "items", and is still recorded as a gap.
 - **A counter is data, never text.** Never write `12/28`, `run 3/3` or a percentage into a report's text. Give each number to the option that takes it, so the block can draw it. The text says what is in hand: a name, a path.
 
-A run that says it is over can be drawn green, and one that never says so cannot, whatever its track shows. So end with the closing call each shape below gives. A wait is the exception: it ends itself.
+A run that says it is over can be drawn green, and one that never says so cannot, whatever its bar shows. One that says so takes its verdict at once, though the call goes on to other work. So end each run with the closing call its shape below gives, as soon as it is over. A wait is the exception: it ends itself.
 
 ### Items: named things, each with a result
 
@@ -124,7 +124,7 @@ The number of names, with no name after it, is the finish. The unit here is alwa
 
 ### Levels: a loop inside a loop
 
-Each loop posts its own counter at the top of its body, the outer one first, and the block draws a track for each:
+Each loop posts its own counter at the top of its body, the outer one first, and the block draws a row for each:
 
 ```bash
 m=0
@@ -150,11 +150,11 @@ tugtool report count --label import --unit row --done 1200 --total 8000 "custome
 tugtool report count --label import --unit row --done 8000 --total 8000 --finished "customers.csv"
 ```
 
-If some of them can fail, pass `--failures <n>` from the first report, at 0, so the track shows results from the start. A file that grows in silence is a wait on its size, below.
+If some of them can fail, pass `--failures <n>` from the first report, at 0, so the bar shows results from the start. A file that grows in silence is a wait on its size, below.
 
 ### Wait: a condition nothing announces
 
-`tugtool report wait --label <label> --until '<probe>' [--every <secs>] [--for <secs>]` runs the probe until it exits 0, and exits 1 at the deadline. The track is the time spent of the time allowed, so give `--for` the longest you would really wait, and the line is the probe's last output (or `not yet · exit <n>` when it printed nothing):
+`tugtool report wait --label <label> --until '<probe>' [--every <secs>] [--for <secs>]` runs the probe until it exits 0, and exits 1 at the deadline. The bar is the time spent of the time allowed, so give `--for` the longest you would really wait, and the line is the probe's last output (or `not yet · exit <n>` when it printed nothing):
 
 ```bash
 tugtool report wait --label server --until 'curl -sf localhost:8080/health' --for 120

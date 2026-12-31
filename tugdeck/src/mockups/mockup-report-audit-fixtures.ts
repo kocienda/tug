@@ -2,7 +2,7 @@
  * mockup-report-audit-fixtures.ts — one recorded pose of every kind of run the
  * report tool draws, as the wire's own `Report`.
  *
- * Each is fed unchanged to the product's `ReportFigures` and to the mockup's
+ * Each is fed unchanged to the frozen `TodayFigures` and to the mockup's
  * proposed rows, so the two drawings are of the same data. The first two are
  * the calls in the screenshot the audit started from.
  */

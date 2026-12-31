@@ -752,6 +752,10 @@ export interface ReportFrame {
   finished?: boolean;
   /** How long a wait may take in all, in ms. */
   limit_ms?: number;
+  /** What kind of progress the run makes; a word the deck does not know is read as none. */
+  shape?: string;
+  /** Where a wait stood at this report. */
+  wait?: { elapsed_ms: number; left_ms?: number; said?: string };
   /** The most of the run that was ever done, 0…1; sent only while its count stands behind it. */
   furthest?: number;
   /** The counters of a loop inside loops, outermost first; narrowed by the deck. */
@@ -784,6 +788,8 @@ const report = obj({
   nests: opt(bool),
   finished: opt(bool),
   limit_ms: opt(num),
+  shape: opt(str),
+  wait: opt(obj({ elapsed_ms: num, left_ms: opt(num), said: opt(str) })),
   furthest: opt(num),
   levels: opt(arr(raw)),
   run_id: opt(str),
@@ -878,6 +884,8 @@ export interface JobProgressFrame {
 export interface JobProgressReading {
   /** The tool whose line it is: `tqdm` or `curl`. */
   format: string;
+  /** `amount` when the line says how full its bar is, else `open`. */
+  shape?: string;
   /** What is coming down, when the line names it: a file's name. */
   name?: string;
   /** 0 to 100. */
@@ -897,6 +905,7 @@ const jobProgress = obj({
   task_id: str,
   reading: obj({
     format: str,
+    shape: opt(str),
     name: opt(str),
     percent: opt(num),
     done: opt(num),

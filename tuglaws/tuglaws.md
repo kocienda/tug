@@ -206,7 +206,7 @@ A need a primitive answers is met by composing that primitive, never by a hand-m
 
 ### L44. Only the user's press makes a transcript block shorter. {#l44}
 
-A call, a job, a report or a turn that ends never takes away what a block was showing, and neither does output that resumes or a question that times out. So a running block draws only what it will keep. What stands for the work, a progress figure above all, is mounted once and stays through the end in one shape and at one height; ending changes its colour and its words where they stand ([L26]), and what the end adds, such as a failure, goes at the foot. What the block will not keep standing, raw output first of all, is behind a fold from the start, on every engine, and a fold the user opened stays open.
+A call, a job, a report or a turn that ends never takes away what a block was showing, and neither does output that resumes or a question that times out. So a running block draws only what it will keep. What stands for the work, a report's rows above all, is mounted once and stays through the end in one shape and at one height; ending changes its colour and its words where they stand ([L26]), and what the end adds, such as a failure, goes at the foot. What the block will not keep standing, raw output first of all, is behind a fold from the start, on every engine, and a fold the user opened stays open.
 
 A block's height animates only to answer a press. A gentler collapse is not a way to keep this law, because the motion is the fault, and neither is blank space held where the content used to be: the answer is to have nothing to collapse. A word in a header row that is as tall without it may come and go, since it moves nothing.
 

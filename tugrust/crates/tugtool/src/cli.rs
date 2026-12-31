@@ -320,7 +320,7 @@ pub enum Commands {
     Folio(FolioCommands),
 
     /// Tell the block this command runs under how far it has got — the
-    /// report that draws the Bash block's progress figure.
+    /// report that draws the Bash block's rows.
     ///
     /// Silent and always exits 0: a report that cannot be delivered changes
     /// nothing about the command reporting it, and with no calling session
@@ -547,8 +547,8 @@ pub enum ReportCommands {
         #[arg(long = "needle")]
         needles: Vec<String>,
     },
-    /// One item of a run moves: a loop over files, tests or targets draws
-    /// the block's progress figure one line per item, and builds no JSON.
+    /// One item of a run moves: a loop over files, tests or targets reports
+    /// each with one line, which the block draws, and builds no JSON.
     ///
     /// `plan` declares the items, so they draw as pending; `start` and
     /// `done` move one; `amend` adds to one that ran; `finish` closes the

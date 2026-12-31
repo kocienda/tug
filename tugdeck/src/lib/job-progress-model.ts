@@ -14,8 +14,9 @@
 
 import type { JobProgressReading } from "@tugproto/outbound-decoders";
 
-import { formatSecs, unitWord } from "./report-panel-model";
+import { unitWord } from "./report-model";
 import type { Run } from "./report-store";
+import { narrowRunShape } from "./run-shape";
 import { createNumberFormatter } from "./tug-format";
 import { formatRate } from "./transfer-rate";
 
@@ -68,28 +69,25 @@ function secondsLeft(reading: JobProgressReading): number | undefined {
   return undefined;
 }
 
-/** `200 MB/s · ~3s left`: the line a watched size is reported with. */
+/** `200 MB/s`: how fast it goes, which is all a bar has to say of what is in hand. */
 function lineOf(reading: JobProgressReading): string {
-  const parts: string[] = [];
-  if (finite(reading.rate) && reading.rate > 0) {
-    const unit = unitOf(reading);
-    parts.push(
-      unit === "byte" ? formatRate(reading.rate) : `${NUMBER.format(reading.rate)} ${unitWord(unit, reading.rate)}/s`,
-    );
-  }
-  const left = secondsLeft(reading);
-  if (left !== undefined) parts.push(`~${formatSecs(left)} left`);
-  return parts.join(" · ");
+  if (!finite(reading.rate) || reading.rate <= 0) return "";
+  const unit = unitOf(reading);
+  return unit === "byte" ? formatRate(reading.rate) : `${NUMBER.format(reading.rate)} ${unitWord(unit, reading.rate)}/s`;
 }
 
 /** The run a job's newest reading makes, first and last read at these times. */
 export function jobRun(reading: JobProgressReading, firstAtMs: number, atMs: number): Run {
+  const shape = narrowRunShape(reading.shape);
+  const left = secondsLeft(reading);
   return {
     runId: "job",
     job: true,
+    ...(shape !== undefined ? { shape } : {}),
     label: reading.name !== undefined && reading.name.length > 0 ? reading.name : "download",
     text: lineOf(reading),
     ...countedBy(reading),
+    ...(left !== undefined ? { leftMs: left * 1000 } : {}),
     // It was there before anything the command reported.
     ord: -1,
     firstAtMs,

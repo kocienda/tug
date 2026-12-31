@@ -12,7 +12,7 @@
  * | TugKeyValueRow         | gallery-tug-key-value-row     | its key and value parts, per layout           |
  * | TugInlineMarkdown      | gallery-tug-inline-markdown   | code, strong and emphasis marks; unclosed stays literal |
  * | TugBlockDropCaret      | gallery-tug-rail-card-shell   | the caret placed in the gap is drawn there    |
- * | TugProgressFigure      | gallery-tug-progress-figure   | each shape is one height in all four states, wide and narrow |
+ * | TugProgressTable       | gallery-tug-progress-table    | every row 24 px in every shape and state, one set of columns, only running marks move and all in phase |
  *
  * Each card is seeded alone in one launch, and each check is read in one
  * evaluation of the card's own page.
@@ -24,12 +24,13 @@
  * @covers tugdeck/src/components/tugways/tug-key-value-row.tsx
  * @covers tugdeck/src/components/tugways/tug-inline-markdown.tsx
  * @covers tugdeck/src/components/tugways/tug-block-drop-caret.tsx
- * @covers tugdeck/src/components/tugways/tug-progress-figure.tsx
- * @covers tugdeck/src/components/tugways/tug-progress-figure.css
+ * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
+ * @covers tugdeck/src/components/tugways/tug-progress-table.css
+ * @covers tugdeck/src/lib/page-clock.ts
  * @covers tugdeck/src/components/tugways/tug-middle-cut.tsx
  * @covers tugdeck/src/components/tugways/tug-middle-cut.css
  * @covers tugdeck/src/components/tugways/internal/middle-truncation.ts
- * @covers tugdeck/src/components/tugways/cards/gallery-tug-progress-figure.tsx
+ * @covers tugdeck/src/components/tugways/cards/gallery-tug-progress-table.tsx
  */
 
 import { describe, expect, test } from "bun:test";
@@ -264,70 +265,90 @@ const DRAWN: Drawn[] = [
     expected: { count: 1, visible: "true", hidden: "true", drawn: true, top: 56 },
   },
   {
-    name: "TugProgressFigure",
-    cardId: "progress",
-    componentId: "gallery-tug-progress-figure",
-    settled: `document.querySelector('[data-testid="progress-figure-long-name"] .tug-progress-figure-description .tug-middle-cut-run[data-truncated]') !== null`,
+    name: "TugProgressTable",
+    cardId: "table",
+    componentId: "gallery-tug-progress-table",
+    settled: `document.getAnimations().some(function (a) { return a.animationName === "tug-progress-table-breath" && a.startTime === 0; }) && document.querySelector('[data-specimen="narrow"] .tug-progress-table-foot .tug-middle-cut-run[data-truncated]') !== null`,
     read: `(function () {
-      var root = ${ROOT("gallery-tug-progress-figure")};
-      function heights() {
-        var byShape = {};
-        root.querySelectorAll('[data-specimen] [data-slot="tug-progress-figure"]').forEach(function (figure) {
-          var shape = figure.getAttribute("data-layout") + " " + figure.closest("[data-specimen]").getAttribute("data-specimen");
-          (byShape[shape] = byShape[shape] || []).push(figure.getBoundingClientRect().height);
-        });
-        return Object.keys(byShape).sort().map(function (shape) {
-          var all = byShape[shape];
-          var same = all[0] > 0 && all.every(function (h) { return Math.abs(h - all[0]) < 0.01; });
-          return shape + ": " + all.length + (same ? " alike" : " differ " + all.join(" "));
-        });
+      var root = ${ROOT("gallery-tug-progress-table")};
+      function distinct(values) { return Array.from(new Set(values)); }
+      function all(within, selector) { return Array.from(within.querySelectorAll(selector)); }
+      function lefts(within, selector) {
+        return distinct(all(within, selector).map(function (el) { return Math.round(el.getBoundingClientRect().left * 2) / 2; })).length;
       }
-      var tracks = Array.from(root.querySelectorAll(".tug-progress-figure-track"));
-      var wide = heights();
-      root.style.width = "240px";
-      var narrow = heights();
-      var marks = Array.from(root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-stage"));
-      var lost = marks.filter(function (m) { return m.getBoundingClientRect().width < 0.5; }).length;
-      root.style.width = "";
-      var long = root.querySelector('[data-testid="progress-figure-long-name"]');
-      var run = long.querySelector(".tug-progress-figure-description .tug-middle-cut-run");
-      var cut = long.querySelector(".tug-progress-figure-description .tug-middle-cut-cut").textContent.split("…");
-      var full = long.querySelector(".tug-progress-figure-description .tug-middle-cut-full").textContent;
-      var breathing = {};
-      root.querySelectorAll(".tug-progress-figure-cell, .tug-progress-figure-fill").forEach(function (m) {
-        if (getComputedStyle(m).animationName !== "tug-progress-figure-breath") return;
-        var figure = m.closest('[data-slot="tug-progress-figure"]');
-        breathing[figure.getAttribute("data-state") + " " + figure.getAttribute("data-kind")] = true;
+      var call = root.querySelector('[data-specimen="call"]');
+      var runs = all(call, '.tug-progress-row[data-layout="run"]');
+      var narrow = root.querySelector('[data-specimen="narrow"] [data-slot="tug-progress-table"]');
+      var loops = document.getAnimations().filter(function (a) {
+        var target = a.effect && a.effect.target;
+        return a instanceof CSSAnimation && target && root.contains(target) &&
+          (a.animationName === "tug-progress-table-breath" || target.closest('[data-variant="pulsing-dot"]') !== null);
       });
+      function rowOf(el) { return el.closest('[data-slot="tug-progress-row"]').getAttribute("data-state"); }
+      function whole(kind) { return narrow.querySelector(".tug-progress-table-foot .tug-middle-cut-" + kind); }
+      var ends = whole("cut").textContent.split("…");
+      var full = whole("full").textContent;
+      var breathing = distinct(all(root, ".tug-progress-row-cell, .tug-progress-row-fill").filter(function (m) {
+        return getComputedStyle(m).animationName === "tug-progress-table-breath";
+      }).map(function (m) { return rowOf(m) + " " + m.closest(".tug-progress-row-track").getAttribute("data-kind"); })).sort();
+      var heights = function () {
+        return distinct(all(root, '[data-slot="tug-progress-row"]').map(function (r) { return r.getBoundingClientRect().height; }));
+      };
+      root.style.width = "240px";
+      var whenNarrow = {
+        rowHeights: heights(),
+        lostMarks: all(root, ".tug-progress-row-cell, .tug-progress-row-stage").filter(function (m) {
+          return m.getBoundingClientRect().width < 0.5;
+        }).length,
+      };
+      root.style.width = "";
       return {
-        // A long name keeps both its ends, evenly, and fits its line.
-        longName: {
-          ends: cut.length === 2 && full.startsWith(cut[0]) && full.endsWith(cut[1]),
-          even: Math.abs(cut[0].length - cut[1].length) <= 1 && cut[1].length > 5,
-          fits: run.scrollWidth <= run.clientWidth,
+        rowHeights: heights(),
+        whenNarrow: whenNarrow,
+        // A long line keeps both its ends, evenly, and fits.
+        longLine: {
+          ends: ends.length === 2 && full.startsWith(ends[0]) && full.endsWith(ends[1]),
+          even: Math.abs(ends[0].length - ends[1].length) <= 1 && ends[1].length > 5,
+          fits: whole("run").scrollWidth <= whole("run").clientWidth,
         },
-        // Work in hand pulses, and nothing that has ended does.
-        breathing: Object.keys(breathing).sort(),
-        wide: wide,
-        lostWhenNarrow: lost,
-        narrowIsTheSame: JSON.stringify(narrow) === JSON.stringify(wide),
-        trackHeights: Array.from(new Set(tracks.map(function (t) { return t.getBoundingClientRect().height; }))),
-        // Nothing moves once its work has ended.
-        moving: Array.from(new Set(Array.from(root.querySelectorAll(".tug-progress-bar-indeterminate")).map(function (bar) {
-          return bar.closest('[data-slot="tug-progress-figure"]').getAttribute("data-state");
-        }))),
+        // Work in hand moves, and nothing that has ended does.
+        breathing: breathing,
+        sliding: distinct(all(root, ".tug-progress-bar-indeterminate").map(rowOf)),
+        // The empty foot is as tall as one with words.
+        footHeights: distinct(all(root, ".tug-progress-table-foot").map(function (f) { return f.getBoundingClientRect().height; })),
+        trackHeights: distinct(all(root, ".tug-progress-row-track").map(function (t) { return t.getBoundingClientRect().height; })),
+        // The rules stand in one line from a run down through its results, the
+        // scrolled ones too, and the runs' bars all start together.
+        columns: { counts: lefts(call, ".tug-progress-row-count"), times: lefts(call, ".tug-progress-row-time") },
+        runBars: distinct(runs.map(function (r) { return Math.round(r.querySelector(".tug-progress-row-track").getBoundingClientRect().left); })).length,
+        shown: Math.round(call.querySelector("[data-max-rows]").getBoundingClientRect().height / 24),
+        narrowFits: narrow.scrollWidth <= narrow.clientWidth,
+        // The open run's mark points up, and no count of failures is cut.
+        chevron: getComputedStyle(call.querySelector('[aria-expanded="true"] .tug-progress-row-chevron')).transform,
+        cutCounts: all(root, ".tug-progress-row-failed").filter(function (f) {
+          var text = f.closest(".tug-badge-text");
+          return text.scrollWidth > text.clientWidth;
+        }).length,
+        narrowBar: narrow.querySelector(".tug-progress-row-track").getBoundingClientRect().width >= 48,
+        phases: distinct(loops.map(function (a) { return a.startTime; })),
       };
     })()`,
     expected: {
-      longName: { ends: true, even: true, fits: true },
-      breathing: ["amount", "items", "levels", "stages", "wait"].map((kind) => `running ${kind}`),
-      wide: ["line", "track"].flatMap((layout) =>
-        ["amount", "band", "items", "levels", "open", "stages", "wait"].map((shape) => `${layout} ${shape}: 4 alike`),
-      ),
-      lostWhenNarrow: 0,
-      narrowIsTheSame: true,
-      trackHeights: [8],
-      moving: ["running"],
+      rowHeights: [24],
+      whenNarrow: { rowHeights: [24], lostMarks: 0 },
+      longLine: { ends: true, even: true, fits: true },
+      breathing: ["amount", "items", "stages", "wait"].map((kind) => `running ${kind}`),
+      sliding: ["running"],
+      footHeights: [20],
+      trackHeights: [6],
+      columns: { counts: 1, times: 1 },
+      runBars: 1,
+      shown: 12,
+      narrowFits: true,
+      chevron: "matrix(-1, 0, 0, -1, 0, 0)",
+      cutCounts: 0,
+      narrowBar: true,
+      phases: [0],
     },
   },
 ];

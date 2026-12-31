@@ -30,6 +30,8 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
+use crate::run_shape::RunShape;
+
 /// Which format a reading was read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -44,6 +46,8 @@ pub enum ProgressFormat {
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressReading {
+    /// An amount when the line says how full its bar is, else open.
+    pub shape: RunShape,
     pub format: ProgressFormat,
     /// What is coming down: tqdm's description, such as the file's name.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -111,6 +115,7 @@ fn parse_tqdm(line: &str) -> Option<ProgressReading> {
     let caps = re.captures(line.trim_start())?;
     let (rate, unit) = tqdm_rate(&caps["rate"]);
     Some(ProgressReading {
+        shape: RunShape::Amount,
         format: ProgressFormat::Tqdm,
         name: desc(caps.name("desc").map(|m| m.as_str())),
         percent: caps["pct"].parse().ok(),
@@ -138,6 +143,7 @@ fn parse_tqdm_open(line: &str) -> Option<ProgressReading> {
         .filter(|u| !u.is_empty())
         .or(rate_unit);
     Some(ProgressReading {
+        shape: RunShape::Open,
         format: ProgressFormat::Tqdm,
         name: desc(caps.name("desc").map(|m| m.as_str())),
         percent: None,
@@ -165,6 +171,7 @@ fn parse_curl(line: &str) -> Option<ProgressReading> {
     // curl writes 0 for a total it does not know.
     let total = binary_number(&caps["total"]).filter(|t| *t > 0.0);
     Some(ProgressReading {
+        shape: total.map_or(RunShape::Open, |_| RunShape::Amount),
         format: ProgressFormat::Curl,
         name: None,
         percent: total.and_then(|_| caps["pct"].parse().ok()),
@@ -339,6 +346,7 @@ mod tests {
         let shards = read_progress(up_to(TQDM, "2/4 [00:00<00:00, 18.79it/s]"), true).unwrap();
         assert_eq!(shards.name.as_deref(), Some("Loading checkpoint shards"));
         assert_eq!((shards.done, shards.total), (Some(2.0), Some(4.0)));
+        assert_eq!(shards.shape, RunShape::Amount);
         assert_eq!(shards.unit.as_deref(), Some("it"));
         assert!(close(shards.rate, 18.79));
 
@@ -346,6 +354,7 @@ mod tests {
         let r = read_progress(TQDM.as_bytes(), true).unwrap();
         assert_eq!(r.name.as_deref(), Some("Fetching files"));
         assert_eq!((r.done, r.total, r.percent), (Some(12.0), None, None));
+        assert_eq!(r.shape, RunShape::Open);
         assert_eq!(r.unit.as_deref(), Some("it"));
         assert!(close(r.rate, 82.42));
     }
@@ -387,6 +396,7 @@ mod tests {
         // The first row, before a byte has come, knows no total.
         let start = read_progress(up_to(CURL, "  0     0    0     0"), true).unwrap();
         assert_eq!((start.total, start.percent), (None, None));
+        assert_eq!((start.shape, r.shape), (RunShape::Open, RunShape::Amount));
         assert_eq!(start.done, Some(0.0));
     }
 

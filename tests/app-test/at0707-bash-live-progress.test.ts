@@ -6,31 +6,32 @@
  * Two frames speak for a long command: the engine's `tool_progress`
  * heartbeat, which the header clock reads (so it is right from the first
  * heartbeat, and marked `live`), and `report` frames, which the command
- * posted about itself. Each run a call reports is one progress figure between
- * the header and the body, readable while the block is collapsed, which is
- * how a shell block mounts. A second report that no call claimed lands on the
- * JOBS placard's card-level line.
+ * posted about itself. Each run a call reports is one row between the header
+ * and the body, over one line for them all, readable while the block is
+ * collapsed, which is how a shell block mounts. A second report that no call
+ * claimed lands on the JOBS placard's card-level line.
  *
- * The figure is mounted once. When the call returns, its colour and words
+ * The row is mounted once. When the call returns, its colour and words
  * change where they stand, and nothing it showed is taken away: every block
  * here is read once a frame from its first report until after its result, and
  * at no frame is it shorter than the frame before. Only a press on a fold
  * makes one shorter.
  *
- * Four runs are driven. A count with no unit is a figure like any other, and
+ * Four runs are driven. A count with no unit is a row like any other, and
  * stays when its call ends. A red batch of files, with a build's phases beside
- * it: a cell per file, one line for the files in flight, the first red open
- * with the next one in a fold beneath, then the verdict and what names the
- * reds, and every result behind its fold. The body of that block, opened, is
+ * it: a cell per file, one line for the files in flight, a row for each red,
+ * the first with its failure under it and the next opened by a press, then the
+ * verdict and what names the reds, and a press on the run opens every result.
+ * The body of that block, opened, is
  * the command's own output. A plan that repeats an item draws a cell per copy,
  * each filled by the end, and a frame that arrives late with a lower `seq`
  * cannot take a landed cell back to running. And a run whose unit is a run of
- * its own keeps it beneath as one line, which a press opens.
+ * its own keeps it beneath as one row, which a press opens.
  *
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
- * @covers tugdeck/src/lib/report-figure-model.ts
- * @covers tugdeck/src/lib/report-panel-model.ts
+ * @covers tugdeck/src/components/tugways/cards/blocks/report-run-row.tsx
+ * @covers tugdeck/src/lib/report-model.ts
  * @covers tugdeck/src/lib/report-store.ts
  * @covers tugdeck/src/components/tugways/blocks/block-header.tsx
  * @covers tugdeck/src/components/tugways/blocks/block-chrome.tsx
@@ -39,8 +40,11 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { copyFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { launchTugApp, type App, type BodyApp } from "./_harness";
+import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -53,9 +57,12 @@ const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const RUN_ID = `${SID}-tc2`;
 const RUN_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${RUN_ID}"]`;
 const FIGURE = '[data-slot="report-figure"]';
-const CELL = ".tug-progress-figure-cell";
+/** The call's one line, under its rows. */
+const FOOT = ".tug-progress-table-foot";
+/** What a row that opens is pressed on. */
+const PRESS = ".tug-progress-row-line";
+const CELL = ".tug-progress-row-cell";
 const RED = '[data-slot="report-figure-red"]';
-const RESULTS = '[data-slot="report-figure-results-header"]';
 const ROW = '[data-slot="report-figure-row"]';
 const ELAPSED = `${BLOCK} [data-slot="tool-call-header-elapsed"]`;
 const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
@@ -101,6 +108,13 @@ function says(card: BodyApp, selector: string, words: string): Promise<unknown> 
     `(document.querySelector(${JSON.stringify(selector)}) || { textContent: "" }).textContent.includes(${JSON.stringify(words)})`,
     { timeoutMs: 10_000 },
   );
+}
+
+/** Keep a picture, for a person to look at. */
+function keep(path: string, what: string): void {
+  const kept = join(tmpdir(), `at0707-${what}.png`);
+  copyFileSync(path, kept);
+  note(`at0707 screenshot: ${kept}`);
 }
 
 /** Mark a block's figure, and read the block's height every frame from here on. */
@@ -188,7 +202,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           "a shell block mounts collapsed, and the figure reads anyway",
         ).toBe("true");
         expect(await text(card, COUNT_FIGURE)).toContain("rust3 of 10 items");
-        expect(await text(card, COUNT_FIGURE)).toContain("compiling tugcast");
+        expect(await text(card, `${BLOCK} ${FOOT}`)).toBe("compiling tugcast");
 
         // The engine's reading, not the local clock since the replayed
         // start: 125 s at the heartbeat, carried forward.
@@ -212,12 +226,12 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           `(document.querySelector(${JSON.stringify(COUNT_FIGURE)}) || { getAttribute: () => null }).getAttribute("data-state") === "stopped"`,
           { timeoutMs: 10_000 },
         );
-        expect(await text(card, COUNT_FIGURE), "it holds its last reading, and says how it ended").toContain(
+        expect(await text(card, `${BLOCK} ${FOOT}`), "it holds its last reading, and says how it ended").toBe(
           "Stopped at compiling tugcast",
         );
         await kept(card, BLOCK);
 
-        // ── A run that names its unit: the figure, then the verdict ──────
+        // ── A run that names its unit: a row, then the verdict ──────────
         await frame(app, {
           type: "tool_use",
           msg_id: `${SID}-m2`,
@@ -249,10 +263,15 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await watch(card, RUN_BLOCK);
         expect(await count(card, `${RUN} ${CELL}`), "a cell per file").toBe(4);
         expect(await count(card, `${RUN} ${CELL}[data-status="fail"]`)).toBe(1);
-        const NOW = `${RUN} .tug-progress-figure-description`;
-        expect(await text(card, NOW), "one line for the file in flight").toBe("at0352-pane-split-restore");
-        const CARD = `${RUN} ${RED}`;
-        expect(await text(card, CARD)).toContain("composer clears after send");
+        const NOW = `${RUN_BLOCK} ${FOOT}`;
+        const now = await text(card, NOW);
+        expect(now, "one line for the file in flight, and the time the recorded medians leave").toMatch(
+          /^at0352-pane-split-restore · ~\d+s left$/,
+        );
+        const REDS = `${RUN_BLOCK} ${RED}`;
+        const PREVIEW = `${RUN_BLOCK} [data-slot="report-figure-red-preview"]`;
+        expect(await text(card, REDS)).toContain("at0339-composer-order-census");
+        expect(await text(card, PREVIEW)).toContain("composer clears after send");
         // The build reported its phases under its own label on the same call:
         // they are the files' own run, first among its results, and the phase
         // still marked running has landed now the files run.
@@ -269,16 +288,13 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "sign", status: "running", index: 1, started_at_ms: Date.now() - 30_000 },
           ],
         });
-        await says(card, `${RUN} ${RESULTS}`, "2 phases · 4 files · 2 at once");
-        expect(await count(card, `${RUN_BLOCK} ${FIGURE}`), "the build and its files are one figure").toBe(1);
-        expect(await count(card, `${RUN} ${CELL}`), "still a cell per file").toBe(4);
         // The time is an elapsed reading: with no new report it still moves,
-        // because a running figure reads the shared 1 Hz tick.
-        const TIME = `${RUN} .tug-progress-figure-time`;
+        // because a running row reads the shared 1 Hz tick, and so does what
+        // is left.
+        const TIME = `${RUN} .tug-progress-row-time`;
         const time = await text(card, TIME);
-        expect(time, "a projection from the recorded medians").toContain("left");
         await card.waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(TIME)}) || { textContent: "" }).textContent !== ${JSON.stringify(time)}`,
+          `document.querySelector(${JSON.stringify(TIME)}).textContent !== ${JSON.stringify(time)} && document.querySelector(${JSON.stringify(NOW)}).textContent !== ${JSON.stringify(now)}`,
           { timeoutMs: 5_000 },
         );
         await frame(app, {
@@ -299,11 +315,14 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "at0360-session-identity-menu", status: "pending", index: 3, median: 7 },
           ],
         });
-        await says(card, `${RUN} .tug-progress-figure-count`, "3 of 4 files");
+        await says(card, `${RUN} .tug-progress-row-count`, "3 of 4 files · 1 failed");
+        expect(await count(card, `${RUN_BLOCK} ${FIGURE}`), "the build and its files are one row").toBe(1);
+        expect(await count(card, `${RUN} ${CELL}`), "still a cell per file").toBe(4);
 
         // A file the recipe stopped at its cap lands `stalled`, a red of its
-        // own kind. The red that was open stays open, and this one is counted
-        // beneath it: swapping one card for another could shorten the block.
+        // own kind. The red that was first stays first with its failure under
+        // it, and this one is a row beneath: swapping one for the other could
+        // shorten the block.
         await frame(app, {
           type: "report",
           tool_use_id: RUN_ID,
@@ -322,11 +341,11 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "at0360-session-identity-menu", status: "pending", index: 3, median: 7 },
           ],
         });
-        const MORE = `${RUN} [data-slot="report-figure-more-reds"]`;
-        await appears(card, MORE);
-        expect(await text(card, MORE)).toContain("More failures1");
-        expect(await count(card, CARD), "one red open").toBe(1);
-        expect(await text(card, CARD)).toContain("at0339-composer-order-census");
+        const STALLED = `${REDS}[data-state="stalled"]`;
+        await appears(card, STALLED);
+        expect(await count(card, REDS), "a row for each red").toBe(2);
+        expect(await count(card, PREVIEW), "one failure shown").toBe(1);
+        expect(await text(card, REDS), "the first red is still the first").toContain("at0339-composer-order-census");
         expect(await count(card, `${RUN} ${CELL}[data-status="stalled"]`)).toBe(1);
 
         await frame(app, {
@@ -362,62 +381,77 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         );
         await kept(card, RUN_BLOCK);
         expect(await count(card, `${RUN} ${CELL}`), "the track the run ended on").toBe(4);
-        expect(await text(card, NOW)).toBe("at0339-composer-order-census: composer clears after send");
-        expect(await count(card, `${RUN_BLOCK} [data-slot="tool-block-notice"]`), "the figure, not the error band").toBe(0);
-        const VERDICT = `${RUN} [data-slot="report-figure-verdict"]`;
-        expect(await text(card, VERDICT)).toContain("1 of 4 files failed, 1 stalled · 1 recovered");
+        expect(await count(card, `${RUN_BLOCK} [data-slot="tool-block-notice"]`), "the report, not the error band").toBe(0);
         // A red verdict names where the reds are, so nobody re-runs to see them.
-        expect(await text(card, `${VERDICT} [data-slot="report-figure-next"]`)).toBe("see the Failures section");
-        expect(await text(card, CARD)).toContain("red in the last 7 recorded runs");
+        expect(await text(card, NOW)).toBe(
+          "1 of 4 files failed, 1 stalled · 1 recovered · → see the Failures section",
+        );
+        expect(await text(card, PREVIEW)).toContain("composer clears after send");
+        expect(await text(card, REDS)).toContain("red in the last 7 recorded runs");
 
-        // Every result is behind its fold, the build's phases first. A green
+        // A press on the run opens every result, the build's phases first. A green
         // file the record had red says it recovered, with its history.
         const height = `document.querySelector(${JSON.stringify(RUN_BLOCK)}).getBoundingClientRect().height`;
         const closed = await card.evalJS<number>(height);
-        await card.click(`${RUN} ${RESULTS}`);
-        await appears(card, `${RUN} ${ROW}`);
-        expect(await count(card, `${RUN} ${ROW}`)).toBe(4);
+        await card.click(`${RUN} ${PRESS}`);
+        await appears(card, `${RUN_BLOCK} ${ROW}`);
+        const names = await card.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN_BLOCK} ${ROW} .tug-middle-cut-full`)})).map((el) => el.textContent)`,
+        );
+        expect(names).toEqual([
+          "Xcode build",
+          "sign",
+          "at0310-file-view-open",
+          "at0339-composer-order-census",
+          "at0352-pane-split-restore",
+          "at0360-session-identity-menu",
+        ]);
+        expect(
+          await count(card, `${RUN_BLOCK} ${ROW}[data-state="pass"]`),
+          "the phase left running landed when the files began",
+        ).toBe(4);
         // The list scrolls, so it clips at its left edge. That edge stands out
         // past a running dot's pulse, which reaches 1.75 times the dot's box,
-        // and the dots still line up with the fold's title.
+        // and the dots stand one indent in from the run's own.
         const room = await card.evalJS<{ clip: number; dot: number; width: number; line: number }>(`(function () {
           const run = document.querySelector(${JSON.stringify(RUN)});
-          const rows = run.querySelector('[data-slot="report-figure-rows"]');
+          const rows = document.querySelector(${JSON.stringify(`${RUN_BLOCK} [data-slot="report-figure-rows"]`)});
           const dot = rows.querySelector('.tug-progress-pulsing-dot').getBoundingClientRect();
           return {
             clip: rows.getBoundingClientRect().left,
             dot: dot.left,
             width: dot.width,
-            line: run.querySelector(${JSON.stringify(RESULTS)}).getBoundingClientRect().left,
+            line: run.querySelector('.tug-progress-pulsing-dot').getBoundingClientRect().left,
           };
         })()`);
-        // Every word the report draws, folds open, is 13px or more.
+        // Every word the report draws, folds open, is 13px or more, but the
+        // counts and times, which are a block header's sections at 12px.
         const small = await card.evalJS<string[]>(`(function () {
-          const run = document.querySelector(${JSON.stringify(RUN)});
+          const run = document.querySelector(${JSON.stringify(`${RUN_BLOCK} [data-slot="report-figures"]`)});
           return Array.from(run.querySelectorAll("*"))
             .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== ""))
-            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13)
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-section') ? 12 : 13))
             .map((el) => el.className + ": " + el.textContent);
         })()`);
         expect(small, "no small text in a report").toEqual([]);
         expect(room.dot - room.clip, "the pulse is not clipped").toBeGreaterThanOrEqual(room.width * 0.375);
-        expect(Math.abs(room.dot - room.line), "the dots keep their column").toBeLessThan(1);
-        expect(await text(card, `${RUN} [data-slot="report-figure-phases"]`)).toContain("Xcode build");
-        const RECOVERED = `${RUN} ${ROW}[data-recovered]`;
+        expect(room.dot - room.line, "the dots keep their column").toBeCloseTo(16, 0);
+        const RECOVERED = `${RUN_BLOCK} ${ROW}[data-recovered]`;
         expect(await text(card, RECOVERED)).toContain("at0360-session-identity-menu");
         expect(await text(card, RECOVERED)).toContain("recovered");
         expect(await text(card, RECOVERED)).toContain("red in the last 2 recorded runs");
         await card.waitForCondition<boolean>(`${height} > ${closed} + 80`, { timeoutMs: 5_000 });
         // A press closes it again, which is what makes a block shorter.
-        await card.click(`${RUN} ${RESULTS}`);
+        await card.click(`${RUN} ${PRESS}`);
         await card.waitForCondition<boolean>(`Math.abs(${height} - ${closed}) < 1`, { timeoutMs: 5_000 });
 
-        await card.click(`${MORE} .tug-accordion-trigger`);
-        await appears(card, `${MORE} ${RED}`);
-        expect(await text(card, `${MORE} ${RED}`)).toContain("stopped at its 120s cap");
-        expect(await text(card, `${MORE} ${RED}`), "a stalled file is a red with its own word").toContain("STALLED");
+        expect(await text(card, STALLED), "a stalled file is a red with its own word").toContain("STALLED");
+        const WHOLE = `${RUN_BLOCK} [data-slot="report-figure-red-full"]`;
+        await card.click(`${STALLED} ${PRESS}`);
+        await appears(card, WHOLE);
+        expect(await text(card, WHOLE)).toContain("stopped at its 120s cap");
 
-        // The block's own fold is the output, and the figure stands over it.
+        // The block's own fold is the output, and the report stands over it.
         await card.click(`${RUN_BLOCK} [data-slot="tool-call-header-disclosure"]`);
         await says(card, `${RUN_BLOCK} [data-slot="tool-block-body"]`, "VERDICT: FAIL  (2/4 files green)");
         expect(await count(card, RUN)).toBe(1);
@@ -461,7 +495,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         // certainly applied (or dropped) the stale one before the read.
         await repeat(2, ["running", "pending", "pending"]);
         await repeat(4, ["pass", "running", "pending"]);
-        await says(card, `${REPEAT} .tug-progress-figure-description`, "a #2");
+        await says(card, `${REPEAT_BLOCK} ${FOOT}`, "a #2");
         expect(
           await card.evalJS<string | null>(
             `document.querySelector(${JSON.stringify(FIRST_CELL)}).getAttribute("data-status")`,
@@ -479,9 +513,9 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await kept(card, REPEAT_BLOCK);
         expect(await count(card, FIRST_CELL), "a cell per copy, the repeat included").toBe(3);
         expect(await count(card, `${FIRST_CELL}[data-status="pass"]`), "every cell filled").toBe(3);
-        expect(await text(card, `${REPEAT} .tug-progress-figure-count`)).toBe("3 files");
+        expect(await text(card, `${REPEAT} .tug-progress-row-count`)).toBe("3 files");
 
-        // ── A run under another's unit: one line, which opens ────────────
+        // ── A run under another's unit: one row, which opens ─────────────
         await frame(app, {
           type: "tool_use",
           msg_id: `${SID}-m5`,
@@ -533,12 +567,14 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           { timeoutMs: 10_000 },
         );
         await kept(card, NEST_BLOCK);
-        expect(await text(card, CHILD), "its line stays under its parent once it has landed").toBe("deck · types2 checks");
-        await card.click(`${CHILD} [data-slot="report-figure-child-header"]`);
-        await says(card, CHILD, "Finished");
-        await card.click(`${CHILD} ${RESULTS}`);
-        await appears(card, `${CHILD} ${ROW}`);
-        expect(await count(card, `${CHILD} ${ROW}`)).toBe(2);
+        expect(await text(card, CHILD), "its row stays under its parent once it has landed").toMatch(
+          /^deck · types2 checks\d+s$/,
+        );
+        await card.click(`${CHILD} ${PRESS}`);
+        await appears(card, `${NEST_BLOCK} ${ROW}`);
+        expect(await count(card, `${NEST_BLOCK} ${ROW}`)).toBe(2);
+
+        keep((await card.screenshot()).path, "reports");
 
         // A report no call claimed: the card's line figure, on the JOBS placard.
         await frame(app, {
@@ -565,6 +601,9 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           await card.evalJS<string | null>(`document.querySelector(${JSON.stringify(UNATTACHED)}).getAttribute("title")`),
           "on a test build the tag says why",
         ).toBe("no open run");
+        // The placard draws over the card, so only the window's own picture has it.
+        await Bun.sleep(400);
+        keep((await app.captureWindow()).path, "placard");
       } finally {
         await app.close();
       }

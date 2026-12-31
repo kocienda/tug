@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { jobRun, narrowJobProgressReading, type JobProgressReading } from "../job-progress-model";
-import { reportFigures, type ReportFigure } from "../report-figure-model";
+import { reportTable, type ReportRow } from "../report-model";
 import { ReportStore, type Report } from "../report-store";
 
 const NOW = 1_000_000;
@@ -18,28 +18,29 @@ const VAE: JobProgressReading = {
   leftSecs: 3,
 };
 
-/** The figure a reading draws, 2 s after the first one. */
+/** The row a reading makes, 2 s after the first one. */
 function figure(
   reading: JobProgressReading,
   state: "running" | "finished" = "running",
   opts: { callFailed?: boolean; jobCompleted?: boolean } = {},
-): ReportFigure {
+): ReportRow {
   const entry: Report = { toolUseId: "t", runs: [jobRun(reading, NOW - 2000, NOW)] };
-  return reportFigures(entry, state, NOW, opts)[0]!;
+  return reportTable(entry, state, NOW, opts).rows[0]!;
 }
 
-function said({ state, label, count, description, time, track }: ReportFigure) {
-  return { state, label, count, description, time, track };
+function said({ state, label, count, description, spent, left, track }: ReportRow) {
+  return { state, label, count, description, spent, left, track };
 }
 
-describe("a job's download, as a figure", () => {
+describe("a job's download, as a row", () => {
   test("bytes are an amount, with the rate as its line and the time left beside the time", () => {
     expect(said(figure(VAE))).toEqual({
       state: "running",
       label: "flito_vae.safetensors",
       count: "408 MB of 1.0 GB",
       description: "200 MB/s",
-      time: "2s · ~3s left",
+      spent: "2s",
+      left: "~3s left",
       track: { kind: "amount", fill: 0.4 },
     });
   });
@@ -47,12 +48,12 @@ describe("a job's download, as a figure", () => {
   test("with no estimate of its own, the time left comes from the rate", () => {
     const f = figure({ format: "curl", done: 100e6, total: 400e6, unit: "B", rate: 10e6 });
     expect(f.label).toBe("download");
-    expect(f.time).toBe("2s · ~30s left");
+    expect(f.left).toBe("~30s left");
   });
 
   test("a count with no total is open, in the tool's own unit", () => {
     const f = figure({ format: "tqdm", name: "steps", done: 37, unit: "it", rate: 4.5 });
-    expect(said(f)).toMatchObject({ count: "37 items so far", description: "4.5 items/s", track: { kind: "open" } });
+    expect(said(f)).toMatchObject({ count: "37 items", description: "4.5 items/s", track: { kind: "open" } });
     expect(figure({ format: "tqdm", done: 3, total: 9, unit: " files" }).count).toBe("3 of 9 files");
   });
 
@@ -67,7 +68,7 @@ describe("a job's download, as a figure", () => {
 
   test("it ends as its last reading left it", () => {
     const whole = { ...VAE, percent: 100, done: 1.02e9, leftSecs: 0 };
-    expect(said(figure(whole, "finished"))).toMatchObject({ state: "passed", count: "1.0 GB", description: "Finished", time: "2s" });
+    expect(said(figure(whole, "finished"))).toMatchObject({ state: "passed", count: "1.0 GB", description: "Finished", spent: "2s", left: undefined });
     expect(said(figure(VAE, "finished"))).toMatchObject({
       state: "stopped",
       count: "408 MB of 1.0 GB",
@@ -146,11 +147,11 @@ describe("ReportStore — a job's download", () => {
 });
 
 describe("a run with no unit, before, at and after its call's end", () => {
-  test("is one figure throughout, live and from the record", () => {
+  test("is one row throughout, live and from the record", () => {
     const store = new ReportStore();
     const frame = { label: "ingest", text: "batch 12", done: 12, total: 240, run_id: "r", run_ord: 0, seq: 1, first_at_ms: 1000 };
     const drawn = (entry: Report | null, state: "running" | "finished") => {
-      const { count, track, description } = reportFigures(entry!, state, 5000)[0]!;
+      const { count, track, description } = reportTable(entry!, state, 5000).rows[0]!;
       return { count, track, description };
     };
     store.applyReport({ tool_use_id: "t", ...frame }, 1000);

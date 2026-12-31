@@ -133,7 +133,7 @@ import { GalleryTugPath } from "./gallery-tug-path";
 import { GalleryTugPopupList } from "./gallery-tug-popup-list";
 import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
 import { GalleryTugStateMark } from "./gallery-tug-state-mark";
-import { GalleryTugProgressFigure } from "./gallery-tug-progress-figure";
+import { GalleryTugProgressTable } from "./gallery-tug-progress-table";
 import { GalleryTugSectionLabel } from "./gallery-tug-section-label";
 import { GalleryTugSectionFrame } from "./gallery-tug-section-frame";
 import { GalleryTugSectionGroup } from "./gallery-tug-section-group";
@@ -870,7 +870,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-wizard", title: "TugWizard", icon: "ListChecks", category: CATEGORIES.overlays, render: () => <GalleryTugWizard /> },
     { componentId: "gallery-tug-path", title: "TugPath", icon: "FolderTree", category: CATEGORIES.dataViews, render: () => <GalleryTugPath /> },
     { componentId: "gallery-tug-popup-list", title: "TugPopupList", icon: "ListCollapse", category: CATEGORIES.overlays, render: () => <GalleryTugPopupList /> },
-    { componentId: "gallery-tug-progress-figure", title: "TugProgressFigure", icon: "ChartNoAxesGantt", category: CATEGORIES.feedback, render: () => <GalleryTugProgressFigure /> },
+    { componentId: "gallery-tug-progress-table", title: "TugProgressTable", icon: "ListChecks", category: CATEGORIES.feedback, render: () => <GalleryTugProgressTable /> },
     { componentId: "gallery-tug-quiet-line", title: "TugQuietLine", icon: "Minus", category: CATEGORIES.feedback, render: () => <GalleryTugQuietLine /> },
     { componentId: "gallery-tug-section-frame", title: "TugSectionFrame", icon: "PanelTop", category: CATEGORIES.layout, render: () => <GalleryTugSectionFrame /> },
     { componentId: "gallery-tug-section-group", title: "TugSectionGroup", icon: "Rows3", category: CATEGORIES.layout, complex: true, render: () => <GalleryTugSectionGroup /> },

@@ -119,6 +119,9 @@ import { TugProgressWave } from "./internal/tug-progress-wave";
 // Public types
 // ---------------------------------------------------------------------------
 
+/** What a loop is timed from: its own start, or the page's one clock. */
+export type TugProgressIndicatorClock = "own" | "page";
+
 export type TugProgressIndicatorVariant =
   | "ring"
   | "bar"
@@ -274,6 +277,14 @@ export interface TugProgressIndicatorProps
   shape?: TugProgressIndicatorShape;
 
   /**
+   * What the `pulsing-dot` variant's breath is timed from. `page` puts it on
+   * the page's one clock, for marks that stand in a list and should breathe as
+   * one whenever each arrived; every other variant ignores it.
+   * @default "own"
+   */
+  clock?: TugProgressIndicatorClock;
+
+  /**
    * Disables the indicator (dims + freezes motion). Also driven by the
    * TugBox disabled cascade.
    * @selector [data-disabled]
@@ -421,6 +432,7 @@ interface GlyphProps {
   variant: TugProgressIndicatorVariant;
   state: TugProgressIndicatorState;
   shape: TugProgressIndicatorShape;
+  clock: TugProgressIndicatorClock;
   disabled: boolean;
   value?: number;
   max: number;
@@ -430,7 +442,7 @@ interface GlyphProps {
 // Shape reaches the pulsing dot only. The other variants have no turned form
 // — a diamond-shaped pie is not a thing — and they ignore the axis rather
 // than approximate it.
-function renderGlyph({ variant, state, shape, disabled, value, max, size }: GlyphProps): React.ReactElement {
+function renderGlyph({ variant, state, shape, clock, disabled, value, max, size }: GlyphProps): React.ReactElement {
   switch (variant) {
     case "ring":
       return <TugProgressRing value={value} max={max} size={size} state={state} disabled={disabled} />;
@@ -446,6 +458,7 @@ function renderGlyph({ variant, state, shape, disabled, value, max, size }: Glyp
           size={size}
           state={state}
           shape={shape}
+          clock={clock}
           disabled={disabled}
         />
       );
@@ -465,6 +478,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       tone,
       state,
       shape,
+      clock = "own",
       disabled = false,
       value,
       max = 1,
@@ -573,6 +587,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       variant,
       state: effectiveState,
       shape: effectiveShape,
+      clock,
       disabled: effectiveDisabled,
       value: effectiveValue,
       max,

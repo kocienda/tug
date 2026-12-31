@@ -173,7 +173,9 @@ import { cn } from "@/lib/utils";
 import { acquireMotionHold } from "@/lib/motion-guard/registry";
 import { holdCellRendered } from "@/lib/motion-guard/cell-hold";
 import { holdWhileVisible, observeOffscreen } from "@/lib/motion-guard/offscreen";
+import { PAGE_CLOCK_START_MS } from "@/lib/page-clock";
 import type {
+  TugProgressIndicatorClock,
   TugProgressIndicatorShape,
   TugProgressIndicatorState,
 } from "../tug-progress-indicator";
@@ -762,13 +764,16 @@ function breathClock(el: HTMLElement): { phase: number; period: number } | null 
  * animations are not relevant and `getAnimations()` does not return them at
  * all — the early return is the contract exactly as it stands.
  *
+ * `"page"` in place of a phase counts from the document timeline's start, so
+ * every glyph welded that way stands at one phase whenever each was mounted.
+ *
  * Two callers: `startLoops`, which sets the gates and then welds; and the
  * off-screen return, which welds a figure whose loops the stylesheet just
  * re-declared, so a dot scrolled back into view resumes through the same
  * weld it started with rather than at whatever phase each loop happened to be
  * created on.
  */
-function weldLoops(root: HTMLElement, phase: number): void {
+function weldLoops(root: HTMLElement, phase: number | "page"): void {
   const loops = root
     .getAnimations({ subtree: true })
     .filter((a): a is CSSAnimation => a instanceof CSSAnimation);
@@ -782,7 +787,10 @@ function weldLoops(root: HTMLElement, phase: number): void {
   }
   if (period <= 0) return;
   const now = document.timeline.currentTime;
-  const shared = (typeof now === "number" ? now : 0) - phase * period;
+  const shared =
+    phase === "page"
+      ? PAGE_CLOCK_START_MS
+      : (typeof now === "number" ? now : 0) - phase * period;
   for (const loop of loops) loop.startTime = shared;
 }
 
@@ -1025,6 +1033,12 @@ export interface TugProgressPulsingDotProps extends Omit<React.ComponentPropsWit
    * @default "dot"
    */
   shape?: TugProgressIndicatorShape;
+  /**
+   * What the breath is timed from: the moment this glyph began to run, or the
+   * page's one clock, which keeps every glyph on it in phase.
+   * @default "own"
+   */
+  clock?: TugProgressIndicatorClock;
   /** When true, opacity dims. */
   disabled?: boolean;
 }
@@ -1037,9 +1051,11 @@ export const TugProgressPulsingDot = React.forwardRef<
     size = DEFAULT_SIZE,
     state = "running",
     shape = "dot",
+    clock = "own",
     disabled = false,
     className,
     style,
+    onAnimationStart,
     ...rest
   },
   forwardedRef,
@@ -1248,7 +1264,7 @@ export const TugProgressPulsingDot = React.forwardRef<
           // Only a breathing figure has loops to weld; a crossing in flight
           // has its own choreography and is left to it.
           if (visible && root.dataset.breathing !== undefined) {
-            weldLoops(root, 0);
+            weldLoops(root, clock === "page" ? "page" : 0);
           }
         },
       );
@@ -1271,7 +1287,7 @@ export const TugProgressPulsingDot = React.forwardRef<
      * gates, force a reflow, re-open them in the same flush — existed only to
      * make the two starts coincide, and goes with the reason for it.
      */
-    const startLoops = (phase: number): void => {
+    const startLoops = (phase: number | "page"): void => {
       if (emitTimerRef.current !== null) {
         window.clearTimeout(emitTimerRef.current);
         emitTimerRef.current = null;
@@ -1369,7 +1385,7 @@ export const TugProgressPulsingDot = React.forwardRef<
       well.style.transform = dotPose(1);
       flushStyle(well);
       well.style.transition = "";
-      startLoops(0);
+      startLoops(clock === "page" ? "page" : 0);
       return;
     }
 
@@ -1443,6 +1459,24 @@ export const TugProgressPulsingDot = React.forwardRef<
         return;
       }
 
+      // On the page's clock the breath's phase is not this glyph's to pick
+      // either, so the well absorbs the difference here too.
+      if (clock === "page") {
+        well.style.transition = "none";
+        startLoops("page");
+        const joined = Math.max(
+          breathScaleAt(breathClock(dot)?.phase ?? 0, scaleMin, scaleMax),
+          scaleMin,
+        );
+        well.style.transform = dotPose(
+          live === null || joined <= 0 ? 1 : live / joined,
+        );
+        flushStyle(well);
+        well.style.transition = "";
+        well.style.transform = dotPose(1);
+        return;
+      }
+
       // The ring is free, so the breath takes its own phase: the one whose
       // pose the dot is already standing at. Hand the pose back to the dot
       // first — the well carried the settled scale while the glyph was still,
@@ -1456,7 +1490,7 @@ export const TugProgressPulsingDot = React.forwardRef<
 
     well.style.transform = dotPose(isRunning ? 1 : staticScale);
     if (!isRunning) armDemotion();
-  }, [state, staticScale, scaleMin, scaleMax, mode, size]);
+  }, [state, staticScale, scaleMin, scaleMax, mode, size, clock]);
 
   React.useEffect(
     () => () => {
@@ -1476,6 +1510,17 @@ export const TugProgressPulsingDot = React.forwardRef<
       ref={setRootRef}
       data-slot="tug-progress-pulsing-dot"
       {...rest}
+      // The engine makes the loops afresh whenever the stylesheet takes them
+      // away and gives them back, a pane shown again being one, and a fresh
+      // loop counts from its own start. On the page's clock it is put back.
+      onAnimationStart={
+        clock === "page"
+          ? (event) => {
+              onAnimationStart?.(event);
+              weldLoops(event.currentTarget, "page");
+            }
+          : onAnimationStart
+      }
       data-state={state}
       // Geometry only, and CSS's alone: the shape restates the dot's box and
       // touches nothing the controller below reads, so a change of shape is a

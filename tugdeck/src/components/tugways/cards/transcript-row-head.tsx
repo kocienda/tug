@@ -17,19 +17,20 @@
  * row coming to rest is no new call, and its words change with no mark.
  *
  * A row of checks draws what each of its calls reported, running and ended
- * alike, with the figures the call's own block draws. A check that ran earlier
- * in the turn has those runs above it, a line each, so the latest row tells
- * the check's whole story. A new call comes last, so the stack only grows at
- * its foot. Open, the calls show their own figures and these are hidden.
+ * alike, with the table the call's own block draws. A check that ran earlier
+ * in the turn has those runs above it in the same table, a row each, so the
+ * latest row tells the check's whole story. A new call comes last, so the stack
+ * only grows at its foot. Open, the calls show their own tables and these are
+ * hidden.
  *
  * The words and the facts are `lib/transcript-rows/head-text`'s, which Find
  * projects from as well. The fold is the card's ({@link useTranscriptRowFold}).
  *
  * Laws: [L02] the fold, the jobs, the reports and the written lines through
- * `useSyncExternalStore`; [L06] a closed row's calls and an open row's figures
+ * `useSyncExternalStore`; [L06] a closed row's calls and an open row's tables
  * are hidden by the stylesheet, and the mark of a new line is written on its
  * element for the stylesheet to play;
- * [L23] the folds in these figures have keys of their own; [L26] the head is
+ * [L23] the folds in these tables have keys of their own; [L26] the head is
  * keyed by its row and mounts beside its calls; [L43] composed from library
  * parts.
  *
@@ -49,11 +50,11 @@ import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row
 import { PathListBlock } from "@/components/tugways/body-kinds/path-list-block";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
-import { TugProgressFigure } from "@/components/tugways/tug-progress-figure";
+import { TugProgressRowGroup } from "@/components/tugways/tug-progress-table";
 import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { reportFigures } from "@/lib/report-figure-model";
+import { reportTable } from "@/lib/report-model";
 import { useShownSummaries } from "@/lib/summarize-work-store";
 import { checkOutcome, type TurnCheck } from "@/lib/transcript-rows/checks";
 import {
@@ -69,6 +70,7 @@ import {
 } from "@/lib/transcript-rows/head-text";
 
 import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-tool-block";
+import { ReportRunRow } from "./blocks/report-run-row";
 import { useRowTitle } from "./reds-made-good";
 import { TranscriptRowLine } from "./transcript-row-line";
 import type { GroupedRow } from "./transcript-turn-rows";
@@ -187,8 +189,16 @@ const standingOf = (call: ToolUseMessage): { pending: boolean; failed: boolean }
   failed: call.status === "error",
 });
 
-/** What one of the row's calls reported, and its mark, as its own block draws them. */
-function CallRuns({ call, session }: { call: ToolUseMessage; session: CodeSessionStore }): React.ReactElement {
+/** What one of the row's calls reported, under its check's earlier runs, and its mark. */
+function CallRuns({
+  call,
+  earlier,
+  session,
+}: {
+  call: ToolUseMessage;
+  earlier: readonly ToolUseMessage[];
+  session: CodeSessionStore;
+}): React.ReactElement {
   const { live, callFailed, jobCompleted } = useCommandStanding(session, call.toolUseId, standingOf(call));
   return (
     <>
@@ -198,31 +208,33 @@ function CallRuns({ call, session }: { call: ToolUseMessage; session: CodeSessio
         callFailed={callFailed}
         jobCompleted={jobCompleted}
         foldKey={`checks:${call.toolUseId}`}
+        before={
+          earlier.length > 0 ? (
+            <TugProgressRowGroup data-slot="transcript-row-earlier-runs">
+              {earlier.map((one) => (
+                <EarlierRuns key={one.toolUseId} call={one} session={session} />
+              ))}
+            </TugProgressRowGroup>
+          ) : undefined
+        }
       />
       <MadeGoodMark toolUseId={call.toolUseId} />
     </>
   );
 }
 
-/** What an earlier call of the same check reported, a line for each run. */
+/** What an earlier call of the same check reported, a row for each run. */
 function EarlierRuns({ call, session }: { call: ToolUseMessage; session: CodeSessionStore }): React.ReactElement | null {
   const { live, callFailed, jobCompleted } = useCommandStanding(session, call.toolUseId, standingOf(call));
   const { entry, nowMs } = useCallRuns(call.toolUseId, live);
   if (entry === null) return null;
   return (
     <>
-      {reportFigures(entry, live ? "running" : "finished", nowMs, {
+      {reportTable(entry, live ? "running" : "finished", nowMs, {
         callFailed: !live && callFailed,
         jobCompleted,
-      }).map((figure) => (
-        <TugProgressFigure
-          key={figure.runId}
-          layout="line"
-          label={figure.label}
-          state={figure.state}
-          count={figure.count}
-          track={figure.track}
-        />
+      }).rows.map((row) => (
+        <ReportRunRow key={row.key} row={row} />
       ))}
     </>
   );
@@ -253,18 +265,7 @@ function CheckRuns({
         // A second run in the same row stands under the first.
         const earlier = check === undefined || told.has(check.key) ? [] : check.earlierRuns;
         if (check !== undefined) told.add(check.key);
-        return (
-          <React.Fragment key={call.toolUseId}>
-            {earlier.length > 0 ? (
-              <div className="transcript-row-earlier-runs" data-slot="transcript-row-earlier-runs">
-                {earlier.map((one) => (
-                  <EarlierRuns key={one.toolUseId} call={one} session={session} />
-                ))}
-              </div>
-            ) : null}
-            <CallRuns call={call} session={session} />
-          </React.Fragment>
-        );
+        return <CallRuns key={call.toolUseId} call={call} earlier={earlier} session={session} />;
       })}
     </div>
   );

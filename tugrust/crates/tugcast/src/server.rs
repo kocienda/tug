@@ -1409,6 +1409,13 @@ struct SessionApiRequest {
     /// `report`: one counter of a loop inside loops, and where it is now.
     #[serde(default)]
     level: Option<crate::feeds::report_levels::LevelReport>,
+    /// `report`: what kind of progress the run makes. A word this build does
+    /// not know is dropped rather than refusing the report.
+    #[serde(default)]
+    shape: Option<String>,
+    /// `report`: where a wait stands, beside its sentence.
+    #[serde(default)]
+    wait: Option<tugcore::run_shape::WaitReading>,
     /// `spawn_headless` / `trash_headless`: the background owner — the card
     /// id becomes `background:<owner>`, which is also how `trash_headless`
     /// finds every session the owner spawned. A lab puts its run id in it.
@@ -1768,6 +1775,11 @@ async fn session_handler(
             run_id: req.run_id.clone().filter(|id| !id.is_empty()),
             limit_ms: req.limit_ms,
             level: req.level.clone().filter(|level| !level.name.is_empty()),
+            shape: req
+                .shape
+                .as_deref()
+                .and_then(tugcore::run_shape::RunShape::from_word),
+            wait: req.wait.clone(),
         };
         let Some((on_block, attached)) = supervisor.publish_report(&live, report).await else {
             return err(StatusCode::NOT_FOUND, "unknown_session");

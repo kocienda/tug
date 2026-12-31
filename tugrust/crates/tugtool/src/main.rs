@@ -426,7 +426,7 @@ fn main() -> ExitCode {
             // Read before anything else, so a pipe feeding the units is
             // drained even when there is no session to report to.
             let units = units_json.as_deref().and_then(report::read_units);
-            report::run(report::RunReport {
+            report::run_count(report::RunReport {
                 label,
                 text,
                 done,
@@ -443,6 +443,8 @@ fn main() -> ExitCode {
                 run_id: None,
                 limit_ms: None,
                 level: None,
+                shape: None,
+                wait: None,
             });
             ExitCode::SUCCESS
         }

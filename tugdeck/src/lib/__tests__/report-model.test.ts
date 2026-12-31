@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { landingOrder, reportFigures, type ReportFigure } from "../report-figure-model";
-import type { ReportPanelState } from "../report-panel-model";
-import { ReportStore, type ReportFrame, type Run, type RunLevel, type RunUnit } from "../report-store";
+import { landingOrder, reportTable, type ReportCallEnd, type ReportCallState, type ReportRow } from "../report-model";
+import { ReportStore, type Report, type ReportFrame, type Run, type RunLevel, type RunUnit } from "../report-store";
 
 const NOW = 1_000_000;
 
@@ -10,16 +9,19 @@ function row(name: string, index: number, rest: Partial<RunUnit> = {}): RunUnit 
   return { name, index, status: "pending", ...rest };
 }
 
-/** The one figure of a call that carried `run` alone. */
-function figure(run: Partial<Run>, state: ReportPanelState, callFailed = false): ReportFigure {
+const rowsOf = (entry: Report, state: ReportCallState, nowMs: number, end?: ReportCallEnd): ReportRow[] =>
+  reportTable(entry, state, nowMs, end).rows;
+
+/** The one row of a call that carried `run` alone. */
+function figure(run: Partial<Run>, state: ReportCallState, callFailed = false): ReportRow {
   const entry = { toolUseId: "t", runs: [{ runId: "r", ...run }] };
-  const figures = reportFigures(entry, state, NOW, { callFailed });
-  expect(figures.length).toBe(1);
-  return figures[0]!;
+  const rows = rowsOf(entry, state, NOW, { callFailed });
+  expect(rows.length).toBe(1);
+  return rows[0]!;
 }
 
-/** What the figure says, without the panel model behind it. */
-function said(f: ReportFigure) {
+/** What the row says in words. */
+function said(f: ReportRow) {
   return { state: f.state, count: f.count, description: f.description, failed: f.failed };
 }
 
@@ -116,12 +118,12 @@ describe("items", () => {
   });
 });
 
-describe("what a figure may claim", () => {
+describe("what a row may claim", () => {
   const whole: Run = { runId: "r", unit: "file", done: 2, total: 2, units: landed(2) };
 
   test("only a finished, fully landed run has passed", () => {
     expect(figure({ ...whole, finished: true }, "finished").state).toBe("passed");
-    expect(figure({ ...whole, finished: true }, "running").state).toBe("running");
+    expect(figure(whole, "running").state).toBe("running");
     expect(said(figure(whole, "finished"))).toMatchObject({
       state: "stopped",
       description: "The run did not say it finished",
@@ -136,6 +138,17 @@ describe("what a figure may claim", () => {
       count: "2 of 3 files",
       description: "1 never reported",
     });
+  });
+
+  test("a run that said it finished settles while its call goes on", () => {
+    const run = { ...whole, finished: true, firstAtMs: NOW - 65_000, reportAtMs: NOW - 5_000 };
+    const live = figure(run, "running");
+    expect(live).toEqual(figure(run, "finished"));
+    expect(live).toMatchObject({ state: "passed", spent: "1m 00s", count: "2 files" });
+    const red = { ...run, failures: 1, units: [landed(1)[0]!, row("b", 1, { status: "fail" })] };
+    expect(figure(red, "running").state).toBe("failed");
+    const short = { ...run, total: 3, units: [...landed(2), row("c", 2)] };
+    expect(figure(short, "running"), "one it planned never reported").toMatchObject({ state: "stopped" });
   });
 
   test("the same holds of a run that names no unit", () => {
@@ -163,7 +176,7 @@ describe("what a figure may claim", () => {
         } as ReportFrame,
         NOW,
       );
-    const read = () => reportFigures(store.get("t")!, "running", NOW)[0]!;
+    const read = () => rowsOf(store.get("t")!, "running", NOW)[0]!;
     post(1, ["running", "pending"]);
     post(3, ["pass", "running"]);
     const before = read();
@@ -180,10 +193,10 @@ describe("what a figure may claim", () => {
     });
   });
 
-  test("an unnumbered finish reaches the figure through the store", () => {
+  test("an unnumbered finish reaches the row through the store", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", label: "traces", done: 5, total: 5, finished: true } as ReportFrame, NOW);
-    expect(reportFigures(store.get("t")!, "finished", NOW)[0]!.state).toBe("passed");
+    expect(rowsOf(store.get("t")!, "finished", NOW)[0]!.state).toBe("passed");
   });
 });
 
@@ -241,8 +254,8 @@ describe("stages", () => {
       { ...BUILD, runId: "b" },
       { ...FILES, done: 0, failures: 0, units: FILES.units!.map((u) => row(u.name, u.index!)) },
     ];
-    const figures = reportFigures({ toolUseId: "t", runs }, "running", NOW);
-    expect(figures.map((f) => [f.label, f.description])).toEqual([["app-test", "bundle"]]);
+    const rows = rowsOf({ toolUseId: "t", runs }, "running", NOW);
+    expect(rows.map((f) => [f.label, f.description])).toEqual([["app-test", "bundle"]]);
   });
 });
 
@@ -270,16 +283,16 @@ describe("amounts and open work", () => {
     expect(figure({ ...tally, done: 200 }, "running").track).toEqual({ kind: "items", total: 296, passed: 200, failed: 0 });
   });
 
-  test("a count with no total is open, and says how many so far", () => {
+  test("a count with no total is open, and says how many", () => {
     const run: Partial<Run> = { label: "crawl", done: 1412, text: "docs/layout" };
     expect(figure(run, "running").track).toEqual({ kind: "open" });
-    expect(figure(run, "running").count).toBe("1,412 items so far");
+    expect(figure(run, "running").count).toBe("1,412 items");
     expect(figure({ ...run, unit: "page" }, "finished").count).toBe("1,412 pages");
     expect(figure({ ...run, done: 1, unit: "page" }, "finished").count).toBe("1 page");
     expect(figure({ ...run, done: 0, unit: "page" }, "finished").count).toBe("no pages");
   });
 
-  test("a line with no count is still a figure, and counts nothing", () => {
+  test("a line with no count is still a row, and counts nothing", () => {
     const f = figure({ text: "compiling" }, "running");
     expect(f.label).toBe("progress");
     expect(said(f)).toEqual({ state: "running", count: "", description: "compiling", failed: 0 });
@@ -299,7 +312,7 @@ describe("amounts and open work", () => {
     const f = figure(watch, "running");
     expect(f.track).toEqual({ kind: "amount", fill: 0.295 });
     expect(said(f)).toEqual({ state: "running", count: "2.4 GB of 8.0 GB", description: "42.7 MB/s", failed: 0 });
-    expect(f.time).toBe("1m 20s · ~2m 10s left");
+    expect([f.spent, f.left]).toEqual(["1m 20s", "~2m 10s left"]);
     expect(said(figure({ ...watch, done: 8_000_000_000, finished: true }, "finished"))).toMatchObject({
       state: "passed",
       count: "8.0 GB",
@@ -307,7 +320,7 @@ describe("amounts and open work", () => {
     });
     const unknown = figure({ ...watch, total: undefined, text: "waiting 1m 20s · 2.4 GB · 42.7 MB/s" }, "running");
     expect(unknown.track).toEqual({ kind: "open" });
-    expect(said(unknown)).toMatchObject({ count: "2.4 GB so far", description: "42.7 MB/s" });
+    expect(said(unknown)).toMatchObject({ count: "2.4 GB", description: "42.7 MB/s" });
   });
 });
 
@@ -332,8 +345,8 @@ describe("loops inside loops", () => {
     text: "run 2",
     levels: [level("movie", 3, 4, { item: "h3" }), level("run", 2, 2, { pass: 2 })],
   };
-  const levelsOf = (f: ReportFigure) => (f.track.kind === "levels" ? f.track : { fill: -1, levels: [] });
-  const items = (f: ReportFigure) =>
+  const levelsOf = (f: ReportRow) => (f.track.kind === "levels" ? f.track : { fill: -1, levels: [] });
+  const items = (f: ReportRow) =>
     levelsOf(f).levels.map((l) => ("items" in l.track ? l.track.items : l.track));
 
   test("a track for each counter, counted by the outermost, and the line says where every one is", () => {
@@ -388,7 +401,7 @@ describe("loops inside loops", () => {
   test("as many reds as the outermost counter has places are not its places", () => {
     const units = [0, 1, 2, 3].map((i) => row(`h1, run ${i}`, i, { status: "fail" }));
     const f = figure({ ...BENCH, failures: 4, units }, "running");
-    expect(f.model.listed).toBe(false);
+    expect(f.listed).toBe(false);
     expect(f.count).toBe("2 of 4 movies");
   });
 
@@ -416,6 +429,29 @@ describe("waits", () => {
     expect(figure({ ...timed, limitMs: 60_000 }, "running").track).toEqual({ kind: "wait", fill: 1 });
   });
 
+  test("one that sends its fields is read from them, and not from its sentence", () => {
+    const fields: Partial<Run> = {
+      ...wait,
+      shape: "wait",
+      text: "a sentence nobody parses · ~9s left",
+      limitMs: 600_000,
+      wait: { elapsedMs: 240_000, leftMs: 65_000, said: "exit 7" },
+      firstAtMs: NOW - 200_000,
+      reportAtMs: NOW - 60_000,
+    };
+    const f = figure(fields, "running");
+    expect(f).toMatchObject({ description: "exit 7", spent: "5m 00s", left: "~1m 05s left", count: "22 tries" });
+    expect(f.track).toEqual({ kind: "wait", fill: 0.5 });
+    const held = figure({ ...fields, finished: true }, "running");
+    expect(held).toMatchObject({ state: "passed", description: "exit 7", spent: "4m 00s", left: undefined });
+  });
+
+  test("a run of things called probes is no wait once its reporter says so", () => {
+    const f = figure({ unit: "probe", shape: "items", done: 2, total: 3, failures: 0, units: [] }, "running");
+    expect(f.count).toBe("2 of 3 probes");
+    expect(f.track).toEqual({ kind: "items", total: 3, passed: 2, failed: 0 });
+  });
+
   test("it says whether the condition held", () => {
     const held = { ...wait, finished: true, text: "held after 5m 20s · the machine is quiet" };
     expect(said(figure(held, "finished"))).toMatchObject({
@@ -436,15 +472,15 @@ describe("waits", () => {
 describe("the time", () => {
   test("runs to now, then holds at the last report", () => {
     const run = { ...FILES, firstAtMs: NOW - 65_000, reportAtMs: NOW - 5_000 };
-    expect(figure(run, "running").time).toBe("1m 05s");
-    expect(figure(run, "finished").time).toBe("1m 00s");
-    expect(figure(FILES, "running").time).toBeUndefined();
+    expect(figure(run, "running").spent).toBe("1m 05s");
+    expect(figure(run, "finished").spent).toBe("1m 00s");
+    expect(figure(FILES, "running").spent).toBeUndefined();
   });
 
   test("the recorded medians say what is left", () => {
     const units = [row("a", 0, { status: "pass", median: 5 }), row("b", 1, { median: 9 })];
     const f = figure({ unit: "file", done: 1, total: 2, units, firstAtMs: NOW - 5_000 }, "running");
-    expect(f.time).toBe("5s · ~9s left");
+    expect([f.spent, f.left]).toEqual(["5s", "~9s left"]);
   });
 });
 
@@ -458,13 +494,13 @@ describe("the order reds are drawn in", () => {
 });
 
 describe("a call with several runs", () => {
-  test("each is a figure in order, a run with no unit among them", () => {
+  test("each is a row in order, a run with no unit among them", () => {
     const runs: Run[] = [{ runId: "one", label: "fetch", done: 3 }, { ...FILES, runId: "two" }];
-    const figures = reportFigures({ toolUseId: "t", runs }, "running", NOW);
-    expect(figures.map((f) => [f.runId, f.track.kind])).toEqual([["one", "open"], ["two", "items"]]);
+    const rows = rowsOf({ toolUseId: "t", runs }, "running", NOW);
+    expect(rows.map((f) => [f.runId, f.track.kind])).toEqual([["one", "open"], ["two", "items"]]);
   });
 
-  test("a run under another's unit is that figure's child, with a verdict of its own", () => {
+  test("a run under another's unit is that row's child, with a verdict of its own", () => {
     const parent: Run = {
       runId: "v",
       label: "verify",
@@ -476,10 +512,10 @@ describe("a call with several runs", () => {
     };
     const deck: Run = { runId: "d", label: "bun", unit: "file", done: 2, total: 2, finished: true, units: landed(2), under: { runId: "v", slot: 0 } };
     const rust: Run = { runId: "u", label: "cargo", done: 4, text: "tugcore", under: { runId: "v", slot: 1 } };
-    const read = (state: ReportPanelState, callFailed: boolean) => {
-      const figures = reportFigures({ toolUseId: "t", runs: [parent, rust, deck] }, state, NOW, { callFailed });
-      expect(figures.map((f) => f.runId)).toEqual(["v"]);
-      return figures[0]!.children.map((c) => [c.underName, c.figure.label, c.figure.state]);
+    const read = (state: ReportCallState, callFailed: boolean) => {
+      const rows = rowsOf({ toolUseId: "t", runs: [parent, rust, deck] }, state, NOW, { callFailed });
+      expect(rows.map((f) => f.runId)).toEqual(["v"]);
+      return rows[0]!.children.map((c) => [c.underName, c.row.label, c.row.state]);
     };
     expect(read("running", false)).toEqual([["deck", "bun", "passed"], ["rust", "cargo", "running"]]);
     expect(read("finished", true)).toEqual([["deck", "bun", "passed"], ["rust", "cargo", "stopped"]]);

@@ -66,7 +66,7 @@ import "../components/tugways/tug-middle-cut.css";
 import "../components/tugways/internal/tug-progress-pie.css";
 import "../components/tugways/internal/tug-progress-spinner.css";
 import "../components/tugways/internal/tug-progress-wave.css";
-import "../components/tugways/tug-progress-figure.css";
+import "../components/tugways/tug-progress-table.css";
 import "../components/tugways/cards/session-identity-row.css";
 import "../components/tugways/tug-markdown-block.css";
 import "../lib/markdown/enhance-arc-statement.css";

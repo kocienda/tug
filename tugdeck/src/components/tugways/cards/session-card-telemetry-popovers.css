@@ -673,7 +673,8 @@
    its block, so a mis-attached run is not read as a missing one.
    @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .session-jobs-popover-unattached {
-  margin-right: var(--tug-space-xs);
+  /* Clear of the dot's pulse, which reaches past its box. */
+  margin-right: var(--tug-space-md);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

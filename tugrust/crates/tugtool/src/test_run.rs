@@ -58,7 +58,7 @@ use tugtool_core::test_ledger::{self, JunitFailure, JunitRun, TestRun};
 
 use crate::burse;
 use crate::changes::AppError;
-use crate::report::{RunReport, post_report};
+use crate::report::{RunReport, counted_shape, post_report};
 use crate::run_parsers::{
     BuildError, GaveUp, GoForward, GoReader, ItemStatus, LineRead, LineRule, Stream, TapReader,
     default_unit, rule_for,
@@ -382,6 +382,9 @@ fn report_of(
         run_id: None,
         limit_ms: None,
         level: None,
+        // Its rows are its reds alone, so they are never its stages.
+        shape: Some(counted_shape(Some(unit), progress.total, false, true)),
+        wait: None,
     }
 }
 
@@ -1824,6 +1827,7 @@ fn exit_code_of(status: std::process::ExitStatus) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tugcore::run_shape::RunShape;
 
     /// bun 1.3.9's stderr under `--dots`, captured from a two-file run with
     /// one pass and one failure in each.
@@ -2722,9 +2726,13 @@ mod tests {
             (Some(120), Some(10998), Some(2))
         );
         assert_eq!(bun.needles, needles);
+        assert_eq!(bun.shape, Some(RunShape::Items));
 
         // No count from the runner: no total, whatever the history says.
         let filtered = report_of(&state(5, 0), "bun test · tugdeck", "test", &needles, false);
+        assert_eq!(filtered.shape, Some(RunShape::Open));
+        let errors = report_of(&counted, "tsc", "error", &needles, true);
+        assert_eq!(errors.shape, Some(RunShape::Open), "errors are of no total");
         assert_eq!((filtered.done, filtered.total), (Some(5), None));
     }
 

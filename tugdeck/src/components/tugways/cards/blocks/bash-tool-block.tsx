@@ -355,9 +355,9 @@ export function useCallRuns(toolUseId: string, live: boolean): { entry: Report |
 
 /**
  * What the call's command has reported about itself, from its first report
- * through the end and after it: one component, mounted once, whose figures
+ * through the end and after it: one component, mounted once, whose rows
  * change colour and words when the call returns. It subscribes to its own
- * call's entry, so a report a second re-renders these figures and nothing
+ * call's entry, so a report a second re-renders these rows and nothing
  * else, and it reads the shared 1 Hz tick only while the command runs, for
  * the times that move between reports. A background job's download is a run
  * like the others, read from the job's output (`lib/job-progress-model`).
@@ -371,9 +371,11 @@ export const BashProgress: React.FC<{
   jobCompleted: boolean;
   /** Keys the folds; a second drawing of one call takes a key of its own. */
   foldKey?: string;
-}> = ({ toolUseId, live, callFailed, jobCompleted, foldKey = toolUseId }) => {
+  /** Rows that stand above the call's own, drawn whether or not it has reported. */
+  before?: React.ReactNode;
+}> = ({ toolUseId, live, callFailed, jobCompleted, foldKey = toolUseId, before }) => {
   const { entry, nowMs } = useCallRuns(toolUseId, live);
-  if (entry === null) return null;
+  if (entry === null && before === undefined) return null;
   return (
     <ReportFigures
       entry={entry}
@@ -382,6 +384,7 @@ export const BashProgress: React.FC<{
       callFailed={!live && callFailed}
       jobCompleted={jobCompleted}
       foldKey={foldKey}
+      before={before}
     />
   );
 };

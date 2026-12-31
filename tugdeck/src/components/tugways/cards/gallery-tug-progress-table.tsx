@@ -1,0 +1,256 @@
+/**
+ * gallery-tug-progress-table.tsx — `TugProgressTable` demo tab for the
+ * Component Gallery.
+ *
+ * Each shape of work as one table of its four states, then what stands under a
+ * run: its results, more of them than show at once, its counters, a run under
+ * it and its failures. Every row on the page is one height.
+ *
+ * @shows tug-progress-table
+ * @shows tug-middle-cut
+ *
+ * @module components/tugways/cards/gallery-tug-progress-table
+ */
+
+import React, { useId, useState } from "react";
+
+import { TugLabel } from "@/components/tugways/tug-label";
+import {
+  TugProgressRow,
+  TugProgressRowGroup,
+  TugProgressTable,
+  type TugProgressRowProps,
+} from "@/components/tugways/tug-progress-table";
+import type { TugProgressItemStatus, TugProgressTrack } from "@/lib/progress-track";
+
+const STATES = ["running", "passed", "failed", "stopped"] as const;
+
+type State = (typeof STATES)[number];
+type Words = Pick<TugProgressRowProps, "count" | "failed" | "time">;
+
+interface Shape {
+  id: string;
+  title: string;
+  label: string;
+  foot: string;
+  track: (state: State) => TugProgressTrack;
+  words: Record<State, Words>;
+}
+
+/** `done` of `total` landed; a failed run's last one in is red. */
+function cells(total: number, done: number, state: State): TugProgressItemStatus[] {
+  const landed = state === "passed" ? total : done;
+  return Array.from({ length: total }, (_, i) => {
+    if (i < landed) return state === "failed" && i === landed - 1 ? "fail" : "pass";
+    if (state === "running") return i === landed ? "running" : "pending";
+    return state === "stopped" && i === landed ? "unreported" : "pending";
+  });
+}
+
+const fill = (state: State): number => (state === "passed" ? 1 : 0.46);
+
+const SHAPES: readonly Shape[] = [
+  {
+    id: "items",
+    title: "Items — named things, each with a result",
+    label: "app-test",
+    foot: "at0323-card.test.ts and 2 more · ~1m 46s left",
+    track: (state) => ({ kind: "items", items: cells(28, 13, state) }),
+    words: {
+      running: { count: "13 of 28 files", time: "1m 30s" },
+      passed: { count: "28 files", time: "3m 16s" },
+      failed: { count: "13 of 28 files", failed: 1, time: "1m 30s" },
+      stopped: { count: "13 of 28 files", time: "1m 30s" },
+    },
+  },
+  {
+    id: "band",
+    title: "Items — too many to draw one by one",
+    label: "rust",
+    foot: "session_ledger · ~40s left",
+    track: (state) => ({
+      kind: "items",
+      total: 1204,
+      passed: state === "passed" ? 1204 : 550,
+      failed: state === "failed" ? 3 : 0,
+    }),
+    words: {
+      running: { count: "550 of 1,204 tests", time: "34s" },
+      passed: { count: "1,204 tests", time: "1m 14s" },
+      failed: { count: "553 of 1,204 tests", failed: 3, time: "34s" },
+      stopped: { count: "550 of 1,204 tests", time: "34s" },
+    },
+  },
+  {
+    id: "stages",
+    title: "Stages — a fixed order of unlike steps",
+    label: "build",
+    foot: "compile · ~50s left",
+    track: (state) => {
+      const done = state === "passed";
+      return {
+        kind: "stages",
+        stages: [
+          { name: "generate", weight: 6, status: "pass" },
+          done || state === "failed"
+            ? { name: "compile", weight: 58, status: done ? "pass" : "fail" }
+            : { name: "compile", weight: 58, status: state === "running" ? "running" : "pending", fill: 0.7 },
+          { name: "bundle", weight: 24, status: done ? "pass" : "pending" },
+          { name: "sign", weight: 9, status: done ? "pass" : "pending" },
+        ],
+      };
+    },
+    words: {
+      running: { count: "1 of 4 stages", time: "47s" },
+      passed: { count: "4 stages", time: "1m 37s" },
+      failed: { count: "1 of 4 stages", failed: 1, time: "47s" },
+      stopped: { count: "1 of 4 stages", time: "47s" },
+    },
+  },
+  {
+    id: "amount",
+    title: "Amount — how much of how much",
+    label: "model",
+    foot: "38 MB/s · ~1m 57s left",
+    track: (state) => ({ kind: "amount", fill: fill(state) }),
+    words: {
+      running: { count: "3.8 GB of 8.2 GB", time: "1m 39s" },
+      passed: { count: "8.2 GB", time: "3m 36s" },
+      failed: { count: "3.8 GB of 8.2 GB", time: "1m 39s" },
+      stopped: { count: "3.8 GB of 8.2 GB", time: "1m 39s" },
+    },
+  },
+  {
+    id: "wait",
+    title: "Wait — the time spent of the time allowed",
+    label: "quiet",
+    foot: "swift-frontend at 212% of a core",
+    track: (state) => {
+      const spent = state === "failed" ? 1 : state === "passed" ? 0.6 : 0.46;
+      return {
+        kind: "wait",
+        fill: spent,
+        tries: Array.from({ length: Math.floor(spent * 20) + 1 }, (_, i) => i / 20),
+      };
+    },
+    words: {
+      running: { count: "10 tries", time: "2m 18s" },
+      passed: { count: "held after 13 tries", time: "3m 00s" },
+      failed: { count: "21 tries", time: "5m 00s" },
+      stopped: { count: "10 tries", time: "2m 18s" },
+    },
+  },
+  {
+    id: "open",
+    title: "Open — work of unknown size",
+    label: "crawl",
+    foot: "",
+    track: () => ({ kind: "open" }),
+    words: {
+      running: { count: "414 pages", time: "1m 23s" },
+      passed: { count: "900 pages", time: "3m 00s" },
+      failed: { count: "414 pages", failed: 1, time: "1m 23s" },
+      stopped: { count: "414 pages", time: "1m 23s" },
+    },
+  },
+];
+
+const RESULTS: readonly TugProgressRowProps[] = [
+  { label: "at0322-card.test.ts", state: "pass", verdict: "PASS", count: "4 of 4 tests", time: "8s", wall: { spent: 0.4, usual: 0.35 } },
+  { label: "at0966-library-drawn-primitives.test.ts", state: "fail", verdict: "FAIL", count: "1 of 2 tests", time: "20s", wall: { spent: 1, usual: 0.45 } },
+  { label: "at0323-card.test.ts", state: "error", verdict: "ERROR", time: "3s", wall: { spent: 0.15 } },
+  { label: "at0324-card.test.ts", state: "stalled", verdict: "STALLED", time: "18s", wall: { spent: 0.9, usual: 0.3 } },
+  { label: "at0325-card.test.ts", state: "running", verdict: "running" },
+  { label: "at0326-card.test.ts", state: "skipped", verdict: "skipped" },
+  { label: "at0327-card.test.ts", state: "unreported", verdict: "no report" },
+  ...Array.from({ length: 7 }, (_, i): TugProgressRowProps => ({
+    label: `at033${i}-card.test.ts`,
+    state: "pending",
+    verdict: "pending",
+  })),
+];
+
+const REDS: readonly TugProgressRowProps[] = [
+  { label: "at0322-card.test.ts", state: "fail", verdict: "FAIL", time: "8s", description: "expected 3 rows, found 2" },
+  { label: "at0323-card.test.ts", state: "error", verdict: "ERROR", time: "3s", description: "the app never launched" },
+];
+
+/** The ground a table is drawn on. */
+const PLATE = {
+  padding: "6px 12px",
+  borderRadius: "var(--tug-radius-md)",
+  background: "var(--tug7-surface-global-primary-normal-sunken-rest)",
+} as const;
+
+/** A run that opens to its results. */
+function OpenedRun(): React.ReactElement {
+  const [open, setOpen] = useState(true);
+  const id = useId();
+  return (
+    <>
+      <TugProgressRow
+        label="app-test"
+        state="running"
+        track={{ kind: "items", items: cells(14, 4, "running") }}
+        count="4 of 14 files"
+        failed={2}
+        time="49s"
+        open={open}
+        onOpenChange={setOpen}
+        controls={id}
+      />
+      <TugProgressRowGroup id={id} hidden={!open} maxRows={12} names={RESULTS.map((r) => r.label)}>
+        {RESULTS.map((result) => (
+          <TugProgressRow key={result.label} layout="unit" depth={1} {...result} />
+        ))}
+      </TugProgressRowGroup>
+    </>
+  );
+}
+
+export function GalleryTugProgressTable() {
+  return (
+    <div className="cg-content" data-testid="gallery-tug-progress-table">
+      {SHAPES.map((shape) => (
+        <div key={shape.id} className="cg-section" data-specimen={shape.id}>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{shape.title}</TugLabel>
+          <TugProgressTable style={PLATE} foot={shape.foot}>
+            {STATES.map((state) => (
+              <TugProgressRow key={state} label={shape.label} state={state} track={shape.track(state)} {...shape.words[state]} />
+            ))}
+          </TugProgressTable>
+        </div>
+      ))}
+
+      <div className="cg-section" data-specimen="call">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A call — results, counters, a run under a run, failures</TugLabel>
+        <TugProgressTable style={PLATE} foot="at0325-card.test.ts · ~1m 46s left">
+          <TugProgressRow label="build" state="passed" track={{ kind: "amount", fill: 1 }} count="412 crates" time="1m 37s" />
+          <OpenedRun />
+          <TugProgressRow label="bench" state="running" track={{ kind: "amount", fill: 0.46 }} count="242 of 504 readings" time="41m 24s" />
+          <TugProgressRow label="Movie" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(28, 13, "running") }} count="h1" />
+          <TugProgressRow label="Pass" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(6, 2, "running") }} count="serial" />
+          <TugProgressRow label="unit · tugdeck" state="passed" depth={1} track={{ kind: "items", items: cells(9, 9, "passed") }} count="9 files" time="12s" />
+          <TugProgressRowGroup names={REDS.map((r) => r.label)}>
+            {REDS.map((red) => (
+              <TugProgressRow key={red.label} layout="unit" {...red} />
+            ))}
+          </TugProgressRowGroup>
+        </TugProgressTable>
+      </div>
+
+      <div className="cg-section" data-specimen="narrow">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In a narrow place the words give way and the bar keeps its floor</TugLabel>
+        <TugProgressTable style={{ ...PLATE, inlineSize: 320 }} foot="tugtool::folio_cli folio_render_writes_an_svg_and_a_png_of_both_specimens">
+          <TugProgressRow
+            label="a run with a name longer than its column"
+            state="running"
+            track={{ kind: "items", total: 5583, passed: 3410, failed: 0 }}
+            count="3,410 of 5,583 tests"
+            time="1m 04s"
+          />
+        </TugProgressTable>
+      </div>
+    </div>
+  );
+}

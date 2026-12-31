@@ -30,7 +30,7 @@ import { stripCallIdPrefix } from "@/lib/call-id-prefix";
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { JobItem } from "@/lib/code-session-store/select-jobs";
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
-import { groupedPanels, type ReportPanelModel, verdictSentence } from "@/lib/report-panel-model";
+import { reportTable, type ReportRow } from "@/lib/report-model";
 import type { Report } from "@/lib/report-store";
 import { shellPipelines } from "@/lib/shell-statements";
 
@@ -158,20 +158,20 @@ const hasRun = ({ phase, job }: CheckEnd): boolean =>
 const hasFailed = ({ phase, job }: CheckEnd): boolean => phase === "error" || job?.status === "failed";
 
 /** What an ended call's runs came to. */
-const endedRuns = (end: CheckEnd, report: Report | null): ReportPanelModel[] =>
-  groupedPanels(report?.runs ?? [], "finished", 0, {
+const endedRuns = (end: CheckEnd, report: Report | null): ReportRow[] =>
+  reportTable({ runs: report?.runs ?? [] }, "finished", 0, {
     callFailed: hasFailed(end),
     jobCompleted: end.job?.status === "completed",
-  });
+  }).rows;
 
 export function checkOutcome(call: ToolUseMessage, end: CheckEnd, report: Report | null): CheckOutcome {
   if (!hasRun(end)) return null;
   const { phase, job } = end;
   const callFailed = hasFailed(end);
   if (report !== null && report.runs.length > 0) {
-    const verdicts = endedRuns(end, report).map((run) => run.verdict);
-    if (verdicts.includes("red")) return "red";
-    return verdicts.every((verdict) => verdict === "green") ? "green" : null;
+    const states = endedRuns(end, report).map((row) => row.state);
+    if (states.includes("failed")) return "red";
+    return states.every((state) => state === "passed") ? "green" : null;
   }
   const { piped, statusIsCheck } = readingOf(call);
   if (piped || phase === "interrupted") return null;
@@ -195,18 +195,22 @@ interface CheckThatWent extends CheckStanding {
 
 /** Every red unit a red call's runs named, or `null` when some red has no name. */
 function namedReds({ end, report }: CheckThatWent): { label: string; name: string }[] | null {
-  const reds = endedRuns(end, report).filter((run) => run.verdict === "red");
-  const named = reds.every((run) => run.label !== "" && run.reds.length > 0 && run.reds.length === run.counts.red);
-  if (reds.length === 0 || !named) return null;
-  return reds.flatMap((run) => run.reds.map(({ name }) => ({ label: run.label, name })));
+  const failed = endedRuns(end, report).filter((row) => row.state === "failed");
+  if (failed.length === 0) return null;
+  const named = failed.map(({ run, reds, redCount }) =>
+    run.label && reds.length > 0 && reds.length === redCount
+      ? reds.map(({ name }) => ({ label: run.label ?? "", name }))
+      : null,
+  );
+  return named.some((reds) => reds === null) ? null : named.flatMap((reds) => reds ?? []);
 }
 
 /** The mark's words: what the green run says of itself, when one does. */
 function madeGoodWords({ end, report }: CheckThatWent, label?: string): string {
-  const run = endedRuns(end, report)
-    .filter((one) => one.verdict === "green" && (label === undefined || one.label === label))
+  const row = endedRuns(end, report)
+    .filter((one) => one.state === "passed" && (label === undefined || one.label === label))
     .pop();
-  return run === undefined ? "Made good later" : `Made good later: ${run.countWords ?? verdictSentence(run)}`;
+  return row === undefined ? "Made good later" : `Made good later: ${row.verdict}`;
 }
 
 /** The words for a red that a call in `later` made good, or `null` while none has. */

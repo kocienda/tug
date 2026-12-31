@@ -400,6 +400,39 @@ describe("ReportStore — a run that names its unit", () => {
   });
 });
 
+describe("ReportStore — the shape a reporter said", () => {
+  const run = (frame: Record<string, unknown>) => {
+    const store = new ReportStore();
+    store.applyReport({ tool_use_id: "t", label: "x", text: "a", ...frame }, 1000);
+    return store.get("t")?.runs[0];
+  };
+
+  test("each of the six is kept, and any other word is none", () => {
+    for (const shape of ["items", "stages", "levels", "amount", "wait", "open"]) {
+      expect(run({ shape })?.shape as string).toBe(shape);
+    }
+    expect(run({ shape: "pie" })).toBeDefined();
+    expect(run({ shape: "pie" })?.shape).toBeUndefined();
+    expect(run({})?.shape).toBeUndefined();
+  });
+
+  test("a wait's reading is its fields, live and recorded alike", () => {
+    const frame = { shape: "wait", limit_ms: 60_000, wait: { elapsed_ms: 2000, left_ms: 500, said: "not yet" } };
+    const read = { elapsedMs: 2000, leftMs: 500, said: "not yet" };
+    expect(run(frame)?.wait).toEqual(read);
+    const store = new ReportStore();
+    store.restoreSettled("t", [{ run_id: "label:x", label: "x", text: "a", at_ms: 9, ...frame }], 1000);
+    expect(store.getSettled("t")?.runs[0]).toMatchObject({ shape: "wait", wait: read });
+    expect(run({ wait: { said: "not yet" } })?.wait, "no time waited is no reading").toBeUndefined();
+  });
+
+  test("a job's download carries the shape tugcast read off its bar", () => {
+    const store = new ReportStore();
+    store.applyJobProgress("t", { format: "tqdm", shape: "amount", percent: 40 }, 1000, true);
+    expect(store.get("t")?.runs[0]?.shape).toBe("amount");
+  });
+});
+
 describe("ReportStore — nested counters", () => {
   const body = {
     run_id: "label:bench",

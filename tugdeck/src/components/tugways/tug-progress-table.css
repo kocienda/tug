@@ -1,0 +1,417 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational
+  --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational
+  --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational
+  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational
+} */
+
+/**
+ * tug-progress-table.css — one 24 px row for every part of a report.
+ *
+ * One set of columns for the whole table, which every row takes as a subgrid:
+ * the name's and the count's are as wide as the widest in it, and the bar has
+ * the rest. Colour is `data-state` on the row and `data-status` on a mark.
+ *
+ * @tug-pairings
+ * | Element                                        | Surface                                          | Role          | Context |
+ * |------------------------------------------------|--------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label, .tug-progress-row-count (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-time, .tug-progress-row-description, .tug-progress-row-chevron, .tug-progress-table-foot, a row with no dot (color) |
+ * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (color) |
+ * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
+ */
+
+body {
+  /* A pass is the pale success tone and a fail the filled danger one, so the
+     two hues stand at two lightnesses where they touch [D220]. */
+  --tugx-progress-table-pass-fill:    var(--tug7-element-global-text-normal-success-rest);
+  --tugx-progress-table-fail-fill:    var(--tug7-surface-control-primary-filled-danger-rest);
+  --tugx-progress-table-caution-fill: var(--tug7-surface-control-primary-filled-caution-rest);
+  --tugx-progress-table-running-fill: var(--tug7-surface-control-primary-filled-action-rest);
+  --tugx-progress-table-empty-fill:   var(--tug7-surface-slider-primary-normal-track-rest);
+  --tugx-progress-table-rule:         var(--tug7-element-global-border-normal-muted-rest);
+  --tugx-progress-table-tick:         var(--tug7-element-global-text-normal-muted-rest);
+  --tugx-progress-table-ground:       var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* ---- The columns --------------------------------------------------------- */
+
+.tug-progress-table {
+  --tugx-progress-table-row-height: 24px;
+  display: grid;
+  grid-template-columns: fit-content(30ch) minmax(48px, 1fr) fit-content(38ch) max-content 12px;
+  column-gap: 10px;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-progress-row,
+.tug-progress-row-line,
+.tug-progress-row-group,
+.tug-progress-row-room {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.tug-progress-row-line {
+  align-items: center;
+  block-size: var(--tugx-progress-table-row-height);
+  text-align: start;
+}
+
+.tug-progress-row-group[hidden] {
+  display: none;
+}
+
+/* The room of rows not drawn yet: their widths, and nothing to see. */
+.tug-progress-row-room {
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.tug-progress-row-room > .tug-progress-row-count {
+  grid-column: 3;
+}
+
+.tug-progress-row-room [data-words]::before {
+  content: attr(data-words);
+}
+
+/* A scroll bar stands in the chevron's column, which these rows leave empty. */
+.tug-progress-row-group[data-max-rows] {
+  max-block-size: calc(var(--tugx-progress-table-max-rows) * var(--tugx-progress-table-row-height));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---- The dot and the name ------------------------------------------------ */
+
+.tug-progress-row-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* A little more room between the name and the bar than between the rest. */
+  padding-inline: calc(var(--tugx-progress-table-depth, 0) * 16px) 6px;
+}
+
+.tug-progress-row-lead > [data-slot="tug-progress-indicator"],
+.tug-progress-row-no-dot {
+  flex: none;
+  inline-size: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-progress-row[data-layout="unit"] .tug-progress-row-label {
+  font-family: var(--tug-font-family-mono);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row[data-show-dot="false"] :is(.tug-progress-row-label, .tug-progress-row-count) {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* An item that spans a flexible column adds nothing to the one beside it, so
+   the runs' name column stays as wide as the runs' names. Inside it: the dot,
+   its gap and the lead's end padding, the indent, and the name, a character of
+   the code face being about 0.62em wide. */
+.tug-progress-row-unit {
+  display: grid;
+  grid-column: 1 / 3;
+  grid-template-columns:
+    minmax(0, calc(28px + var(--tugx-progress-table-depth, 0) * 16px + var(--tugx-progress-table-name-length, 20) * 0.62em))
+    minmax(48px, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-width: 0;
+}
+
+/* ---- The count and the time ---------------------------------------------- */
+
+/* A block header's own trailing sections: a small badge in the code face, ruled
+   off at its left. An empty one keeps its place and has no rule. */
+.tug-progress-row-count,
+.tug-progress-row-time {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--tugx-progress-table-rule);
+}
+
+.tug-progress-row-count:empty,
+.tug-progress-row-time:empty {
+  border-inline-start-color: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-count {
+  margin-inline-start: 6px;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-time {
+  justify-content: flex-end;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-progress-row-section {
+  --tugx-badge-height: 1.25rem;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-failed {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-progress-row-verdict {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row:is([data-state="pass"], [data-state="passed"]) .tug-progress-row-verdict {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row:is([data-state="fail"], [data-state="failed"], [data-state="error"]) .tug-progress-row-verdict {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row:is([data-state="stalled"], [data-state="stopped"], [data-state="unreported"]) .tug-progress-row-verdict {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* Down to open, up once it is. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-chevron {
+  inline-size: 12px;
+  block-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  transition: transform var(--tug-motion-duration-moderate) ease;
+}
+
+.tug-progress-row-line[aria-expanded="true"] .tug-progress-row-chevron {
+  transform: rotate(180deg);
+}
+
+/* ---- The bar: one height for every shape --------------------------------- */
+
+.tug-progress-row-middle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-row-description {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tug-progress-row-track {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  block-size: 6px;
+  border-radius: var(--tug-radius-2xs);
+  overflow: hidden;
+}
+
+.tug-progress-row-track:is([data-kind="amount"], [data-kind="wait"]),
+.tug-progress-row-stage,
+.tug-progress-row-cell {
+  background-color: var(--tugx-progress-table-empty-fill);
+}
+
+/* The gaps take at most a quarter of the bar, so however many marks a short
+   one holds there is always a mark to see. */
+.tug-progress-row-track:is([data-kind="items"], [data-kind="stages"]):not([data-band]) {
+  gap: min(1px, calc(25% / var(--tugx-progress-table-marks, 1)));
+}
+
+.tug-progress-row-cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tug-progress-row-stage {
+  flex: 1 1 0;
+  min-width: 6px;
+  overflow: hidden;
+}
+
+.tug-progress-row-fill {
+  display: block;
+  flex: none;
+  block-size: 100%;
+  background-color: var(--tugx-progress-table-running-fill);
+}
+
+/* The stage in hand shows, however little of it is done. */
+.tug-progress-row-stage[data-status="running"] > .tug-progress-row-fill {
+  min-width: 3px;
+}
+
+/* A wait's tries, cut into the bar in the ground's own colour. */
+.tug-progress-row-try {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background-color: var(--tugx-progress-table-ground);
+}
+
+/* ---- What a mark came to -------------------------------------------------- */
+
+.tug-progress-row-cell[data-status="running"] {
+  background-color: var(--tugx-progress-table-running-fill);
+}
+
+.tug-progress-row-cell[data-status="pass"],
+.tug-progress-row-stage[data-status="pass"] > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-pass-fill);
+}
+
+.tug-progress-row-cell[data-status="fail"],
+.tug-progress-row-stage[data-status="fail"] > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-fail-fill);
+}
+
+.tug-progress-row-cell[data-status="stalled"],
+.tug-progress-row-stage[data-status="stalled"] > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-caution-fill);
+}
+
+/* One red in a thousand is still a mark. */
+.tug-progress-row-track[data-band] > .tug-progress-row-cell:is([data-status="fail"], [data-status="stalled"]) {
+  min-width: 3px;
+}
+
+.tug-progress-row-cell[data-status="skipped"],
+.tug-progress-row-stage[data-status="skipped"] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--tugx-progress-table-rule) 2px 3px);
+}
+
+/* Never heard from: an outline, so it reads apart from one still waiting. */
+.tug-progress-row-cell[data-status="unreported"],
+.tug-progress-row-stage[data-status="unreported"] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tugx-progress-table-caution-fill);
+}
+
+/* ---- How the whole of it ended -------------------------------------------- */
+
+.tug-progress-row[data-state="passed"] .tug-progress-row-track > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-pass-fill);
+}
+
+.tug-progress-row[data-state="failed"] .tug-progress-row-track > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-fail-fill);
+}
+
+/* Work that was stopped keeps how far it came, and nothing is in hand. */
+.tug-progress-row[data-state="stopped"] .tug-progress-row-track > .tug-progress-row-fill,
+.tug-progress-row[data-state="stopped"] .tug-progress-row-cell[data-status="running"],
+.tug-progress-row[data-state="stopped"] .tug-progress-row-stage:is([data-status="pending"], [data-status="running"], [data-status="unreported"]) > .tug-progress-row-fill {
+  background-color: var(--tugx-progress-table-caution-fill);
+}
+
+/* ---- Work in hand breathes ------------------------------------------------ */
+
+/* The rise and fall is the pulsing dot's, and on the same clock. An `open` bar
+   moves by its own stripes. */
+/* @tug-motion-hold ./tug-progress-table.tsx */
+@media (prefers-reduced-motion: no-preference) {
+  .tug-progress-row[data-state="running"] .tug-progress-row-cell[data-status="running"],
+  .tug-progress-row[data-state="running"] .tug-progress-row-stage[data-status="running"] > .tug-progress-row-fill,
+  .tug-progress-row[data-state="running"] .tug-progress-row-track > .tug-progress-row-fill {
+    animation: tug-progress-table-breath calc(2000ms * var(--tug-timing, 1))
+      ease-in-out var(--tug-loop-iterations, infinite);
+  }
+}
+
+@keyframes tug-progress-table-breath {
+  0% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
+/* ---- A result's wall time ------------------------------------------------- */
+
+.tug-progress-row-wall {
+  position: relative;
+  flex: 1 1 auto;
+  block-size: 4px;
+}
+
+.tug-progress-row-wall-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--tug-radius-2xs);
+  background-color: var(--tugx-progress-table-pass-fill);
+}
+
+.tug-progress-row:is([data-state="fail"], [data-state="error"]) .tug-progress-row-wall-bar {
+  background-color: var(--tugx-progress-table-fail-fill);
+}
+
+.tug-progress-row:is([data-state="stalled"], [data-state="unreported"]) .tug-progress-row-wall-bar {
+  background-color: var(--tugx-progress-table-caution-fill);
+}
+
+.tug-progress-row:is([data-state="pending"], [data-state="skipped"]) .tug-progress-row-wall-bar {
+  background-color: var(--tugx-progress-table-empty-fill);
+}
+
+.tug-progress-row[data-state="running"] .tug-progress-row-wall-bar {
+  background-color: var(--tugx-progress-table-running-fill);
+}
+
+.tug-progress-row-wall-tick {
+  position: absolute;
+  inset-block: -2px;
+  inline-size: 1px;
+  background-color: var(--tugx-progress-table-tick);
+}
+
+/* ---- The foot ------------------------------------------------------------- */
+
+/* One line at one height, whatever it says and when it says nothing. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.tug-progress-table-foot {
+  grid-column: 1 / -1;
+  block-size: 20px;
+  margin-block-start: 2px;
+  padding-inline-start: 18px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  line-height: 20px;
+}

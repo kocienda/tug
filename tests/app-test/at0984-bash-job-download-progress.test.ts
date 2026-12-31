@@ -4,10 +4,10 @@
  *
  * tugcast follows a background job's output, reads the newest progress line
  * there — tqdm's, curl's — and sends it as a `job_progress` frame for the call
- * that started the job. The block draws it as a progress figure: the file's
- * name, how much of how much, the track filled to the fraction, the rate, and
- * the time left. When the job ends the figure stays, as tall as it was, at its
- * last reading and saying how it ended. The header carries a Stop button for
+ * that started the job. The block draws it as a row, the file's name, a bar
+ * filled to the fraction, how much of how much and the time, over a line with
+ * the rate and the time left. When the job ends the row stays, as tall as it
+ * was, at its last reading, and the line says how it ended. The header carries a Stop button for
  * exactly as long as the job runs, reading or no reading; the harness has no
  * seam onto outbound CODE_INPUT, so the press itself is
  * `bash-stop-job.test.tsx`'s.
@@ -15,14 +15,14 @@
  * The drive: a `run_in_background` Bash launch, its `task_started`, the
  * launch's `tool_result` naming the output file, `turn_complete`, two
  * readings, the terminal `task_updated`, and the reading that follows the
- * job's end on the wire. Asserted: the figure's words and fill at each, that
+ * job's end on the wire. Asserted: the row's words and fill at each, that
  * the element drawn first is the one left at the end, and that the block is no
  * shorter for the job having ended.
  *
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
  * @covers tugdeck/src/components/tugways/blocks/report-context.tsx
- * @covers tugdeck/src/lib/report-figure-model.ts
+ * @covers tugdeck/src/lib/report-model.ts
  * @covers tugdeck/src/lib/job-progress-model.ts
  * @covers tugdeck/src/lib/report-store.ts
  * @covers tugdeck/src/lib/code-session-store/session-engine.ts
@@ -41,8 +41,10 @@ const SID = "at0984-A";
 const USE_ID = `${SID}-tc1`;
 const TASK_ID = "bjp4w2k9x";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
-const FIGURE = `${BLOCK} [data-slot="tug-progress-figure"]`;
-const PART = (name: string): string => `${FIGURE} .tug-progress-figure-${name}`;
+const FIGURE = `${BLOCK} [data-slot="report-figure"]`;
+const PART = (name: string): string => `${FIGURE} .tug-progress-row-${name}`;
+/** The call's one line, under its row. */
+const FOOT = `${BLOCK} .tug-progress-table-foot`;
 const STOP = `${BLOCK} [data-slot="bash-stop-job"]`;
 const FILL = PART("fill");
 
@@ -162,8 +164,8 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
         await reading(app, 40);
         await says(card, PART("count"), "408 MB of 1.0 GB");
         expect(await text(card, PART("label"))).toBe("flito_vae.safetensors");
-        expect(await text(card, PART("description"))).toBe("200 MB/s");
-        expect(await text(card, PART("time"))).toMatch(/^\d+s · ~3s left$/);
+        expect(await text(card, FOOT)).toBe("200 MB/s · ~3s left");
+        expect(await text(card, PART("time"))).toMatch(/^\d+s$/);
         expect(await fill(card)).toBe("40%");
         await card.evalJS<boolean>(
           `(function () { document.querySelector(${JSON.stringify(FIGURE)}).__first = true; return true; })()`,
@@ -182,13 +184,13 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
           status: "completed",
           end_time: Date.now(),
         });
-        await says(card, PART("description"), "The job ended at this reading");
+        await says(card, FOOT, "The job ended at this reading");
         expect(await text(card, PART("count")), "at its last reading").toBe("816 MB of 1.0 GB");
         expect(await count(card, STOP), "nothing left to stop").toBe(0);
 
         // tugcast reads the output once more when the job has gone.
         await reading(app, 100);
-        await says(card, PART("description"), "Finished");
+        await says(card, FOOT, "Passed");
         expect(await text(card, PART("count"))).toBe("1.0 GB");
         expect(await attr(card, FIGURE, "data-state")).toBe("passed");
         expect(
