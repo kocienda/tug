@@ -14,8 +14,11 @@ import type { ToolResultSummary } from "@/components/tugways/blocks/tool-result-
 import {
   composeEditChangeCounts,
   composeEditDiffData,
+  firstChangedLineRange,
+  type LineRange,
   narrowEditInput,
   narrowEditStructured,
+  printedChanges,
 } from "@/lib/diff/edit-diff";
 import { stripAnsi } from "@/lib/ansi/strip-ansi";
 import { receiptPaths } from "@/lib/annotator/written-paths";
@@ -304,10 +307,12 @@ export function recordsTrouble(records: readonly { phase: ToolCallPhase; output:
   };
 }
 
-/** One file a row's calls changed, with its size when a call reported one. */
+/** One file a row's calls changed, with its size and the place when a call reported them. */
 export interface ChangedFile {
   path: string;
   size?: { added: number; removed: number };
+  /** Where the latest call to say so changed it first. */
+  range?: LineRange;
 }
 
 /** A new file's lines are all added; no other write says what it replaced. */
@@ -332,9 +337,16 @@ function changesOf(call: ToolUseMessage): readonly ChangedFile[] {
     const path = firstText(inputOf(call), ["file_path", "notebook_path"]);
     if (path !== undefined) {
       const diff = composeEditDiffData(narrowEditInput(call.input), narrowEditStructured(call.structuredResult));
-      changes = [{ path, size: composeEditChangeCounts(diff) ?? createdSize(call) }];
+      changes = [
+        { path, size: composeEditChangeCounts(diff) ?? createdSize(call), range: firstChangedLineRange(diff) },
+      ];
     } else if (typeof call.result === "string") {
-      changes = receiptPaths(call.result).map((changed) => ({ path: changed }));
+      const paths = receiptPaths(call.result);
+      const printed = paths.length > 0 ? printedChanges(call.result) : [];
+      changes = paths.map((changed) => ({
+        path: changed,
+        range: printed.filter((one) => sameFile(one.path, changed)).pop()?.range,
+      }));
     }
   }
   changesByCall.set(call, changes);
@@ -347,10 +359,10 @@ const sameFile = (a: string, b: string): boolean => a === b || a.endsWith(`/${b}
 /** The distinct files a row's calls changed, in the order they were first touched. */
 export function rowFiles(calls: readonly ToolUseMessage[]): ChangedFile[] {
   const files: ChangedFile[] = [];
-  for (const { path, size } of calls.flatMap(changesOf)) {
+  for (const { path, size, range } of calls.flatMap(changesOf)) {
     const at = files.findIndex((file) => sameFile(file.path, path));
     if (at < 0) {
-      files.push({ path, size });
+      files.push({ path, size, range });
       continue;
     }
     const before = files[at];
@@ -360,6 +372,8 @@ export function rowFiles(calls: readonly ToolUseMessage[]): ChangedFile[] {
         before.size === undefined || size === undefined
           ? (before.size ?? size)
           : { added: before.size.added + size.added, removed: before.size.removed + size.removed },
+      // The latest call's lines are the ones nearest to the file as it stands.
+      range: range ?? before.range,
     };
   }
   return files;

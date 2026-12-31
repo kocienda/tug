@@ -276,9 +276,60 @@ describe("a stretch of work records", () => {
 
 describe("the files a row changed", () => {
   test("are distinct, in order, their sizes summed", () => {
-    expect(rowFiles([edit("/w/a.ts", 2, 1), edit("/w/b.ts", 1, 0), edit("/w/a.ts", 3, 3)])).toEqual([
+    expect(rowFiles([edit("/w/a.ts", 2, 1), edit("/w/b.ts", 1, 0), edit("/w/a.ts", 3, 3)])).toMatchObject([
       { path: "/w/a.ts", size: { added: 5, removed: 4 } },
       { path: "/w/b.ts", size: { added: 1, removed: 0 } },
+    ]);
+  });
+
+  test("say where the latest change to each was", () => {
+    const editAt = (path: string, line: number): ToolUseMessage => {
+      const hunk = { oldStart: line - 1, oldLines: 2, newStart: line - 1, newLines: 2, lines: [" x", "-y", "+z"] };
+      return call("Edit", { file_path: path }, { structuredResult: { filePath: path, structuredPatch: [hunk] } });
+    };
+    const ranges = (...calls: ToolUseMessage[]) => rowFiles(calls).map(({ range }) => range);
+    expect(ranges(editAt("/w/a.ts", 40), editAt("/w/b.ts", 7), editAt("/w/a.ts", 90))).toEqual([
+      { startLine: 90, endLine: 90 },
+      { startLine: 7, endLine: 7 },
+    ]);
+    // A later call that does not say leaves what an earlier one said.
+    expect(ranges(editAt("/w/a.ts", 40), receipt({ op: "modified", path: "/w/a.ts" }))).toEqual([
+      { startLine: 40, endLine: 40 },
+    ]);
+  });
+
+  test("of a file edit are placed by the diff it printed", () => {
+    const ops = ["src/a.ts", "src/b.ts", "src/new.ts"].map((path) => ({ op: "modified", path: `/w/${path}` }));
+    const result = [
+      "a line of its own",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -10,3 +10,4 @@",
+      " x",
+      "-y",
+      "+z",
+      "+z",
+      " x",
+      "@@ -50,1 +51,1 @@",
+      "-y",
+      "+z",
+      "--- a/src/b.ts",
+      "+++ b/src/b.ts",
+      "@@ -3,1 +3,1 @@",
+      "-y",
+      "+z",
+      "+ printed by the next command",
+      "--- a/src/new.ts",
+      "+++ b/src/new.ts",
+      "@@ -0,0 +1,2 @@",
+      "+one",
+      "+two",
+      `TUG-FILE-RECEIPT: ${JSON.stringify({ ops })}`,
+    ].join("\n");
+    expect(rowFiles([call("Bash", { command: "tugtool file edit" }, { result })])).toEqual([
+      { path: "/w/src/a.ts", range: { startLine: 11, endLine: 12 } },
+      { path: "/w/src/b.ts", range: { startLine: 3, endLine: 3 } },
+      { path: "/w/src/new.ts" },
     ]);
   });
 
@@ -289,7 +340,7 @@ describe("the files a row changed", () => {
   });
 
   test("a path from the root and the same path in full are one file", () => {
-    expect(rowFiles([receipt({ op: "modified", path: "src/a.ts" }), edit("/w/src/a.ts", 1, 1)])).toEqual([
+    expect(rowFiles([receipt({ op: "modified", path: "src/a.ts" }), edit("/w/src/a.ts", 1, 1)])).toMatchObject([
       { path: "/w/src/a.ts", size: { added: 1, removed: 1 } },
     ]);
     expect(rowFiles([edit("/w/src/ab.ts", 1, 1), edit("/w/src/b.ts", 1, 1)])).toHaveLength(2);

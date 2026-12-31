@@ -16,6 +16,12 @@ import {
 } from "@/lib/diff/types";
 import { parseUnifiedDiffText } from "@/lib/diff/parse-unified-diff";
 
+/** 1-based inclusive lines of a file as a change left it. */
+export interface LineRange {
+  startLine: number;
+  endLine: number;
+}
+
 /**
  * Edit tool input — the wire fields under `tool_use.input`. `Edit` and
  * `MultiEdit` share this shape closely enough that one narrowing
@@ -253,9 +259,7 @@ export function composeEditChangeCounts(
  * lines. A pure deletion (no add lines) flashes the line where content
  * was removed. Only the `hunks` source carries line numbers.
  */
-export function firstChangedLineRange(
-  data: DiffData | undefined,
-): { startLine: number; endLine: number } | undefined {
+export function firstChangedLineRange(data: DiffData | undefined): LineRange | undefined {
   if (data === undefined || data.source !== "hunks") return undefined;
   const first = data.hunks[0];
   if (first === undefined) return undefined;
@@ -273,4 +277,31 @@ export function firstChangedLineRange(
     return { startLine: first.after_start, endLine: first.after_start };
   }
   return { startLine: min, endLine: max };
+}
+
+/** A file's header in a unified diff, up to its first hunk. */
+const FILE_HEADER = /^--- .*\r?\n\+\+\+ (?:b\/)?([^\t\r\n]+).*\r?\n(?=@@ )/gm;
+
+/**
+ * Where each file of the unified diffs a command printed was first changed, in
+ * the order printed. `tugtool file edit` prints one above its receipt. A file
+ * the diff creates is left out: every line of it is new, so no place is.
+ */
+export function printedChanges(output: string): { path: string; range: LineRange }[] {
+  const headers = [...output.matchAll(FILE_HEADER)];
+  return headers.flatMap((header, at) => {
+    const [first] = parseUnifiedDiffText(output.slice(header.index + header[0].length, headers[at + 1]?.index));
+    if (first === undefined || first.before_count === 0) return [];
+    // A lone hunk may run on into whatever was printed after the diff.
+    let before = 0;
+    let after = 0;
+    const lines = first.lines.filter((line) => {
+      if (before >= first.before_count && after >= first.after_count) return false;
+      if (line.kind !== "add") before += 1;
+      if (line.kind !== "remove") after += 1;
+      return true;
+    });
+    const range = firstChangedLineRange({ source: "hunks", hunks: [{ ...first, lines }] });
+    return range === undefined ? [] : [{ path: header[1], range }];
+  });
 }

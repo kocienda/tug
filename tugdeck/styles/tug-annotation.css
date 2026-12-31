@@ -103,6 +103,10 @@
    prose and nothing mounts into it, so it is characters and takes the rule
    a confirmed path takes.
 
+   `.tugx-file-mention` is a file named in the line of a grouped row's head
+   (`transcript-row-words.tsx`). A component drew it, so it is not a run the
+   annotator split out, but it is characters in a sentence all the same.
+
    `.tugx-chart-ref` is a chart's ref drawn as an atom in its Table view. It
    is a whole element, not a run, so it is not `[data-tugx-wrapped]`; the run
    kinds take the same rule a prose run does. A commit and a session hold a
@@ -127,6 +131,7 @@
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="file-path"],
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="directory"],
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="arc"],
+.tugx-file-mention.tugx-annotation[data-tug-annotation="file-path"],
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="file-path"],
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="directory"],
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="url"],
@@ -160,6 +165,7 @@ code.tugx-annotation[data-tug-annotation="shell-command"],
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="file-path"]:hover,
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="directory"]:hover,
 [data-tugx-wrapped].tugx-annotation[data-tug-annotation="arc"]:hover,
+.tugx-file-mention.tugx-annotation[data-tug-annotation="file-path"]:hover,
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="file-path"]:hover,
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="directory"]:hover,
 .tugx-chart-ref.tugx-annotation[data-tug-annotation="url"]:hover,

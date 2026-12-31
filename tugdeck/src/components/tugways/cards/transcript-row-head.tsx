@@ -7,7 +7,9 @@
  * its calls came to, and then the line written for them once that arrives.
  * A call's words are held to one line and what the calls came to is shown
  * whole, and the row never gets shorter between them (`TranscriptRowLine`).
- * Open, it lists the files behind the row, and the calls follow it.
+ * Open, it lists the files behind the row, and the calls follow it. A file a
+ * row changed is a reference wherever the head names it, in the line and in
+ * the list, and opens at the lines that were changed.
  *
  * A row at work times its current call, in the header's own clock, once the
  * call has run long enough to be worth timing ({@link CLOCK_FROM_MS}).
@@ -73,6 +75,7 @@ import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-too
 import { ReportRunRow } from "./blocks/report-run-row";
 import { useRowTitle } from "./reds-made-good";
 import { TranscriptRowLine } from "./transcript-row-line";
+import { TranscriptRowWords } from "./transcript-row-words";
 import type { GroupedRow } from "./transcript-turn-rows";
 
 export interface TranscriptRowHeadProps {
@@ -277,7 +280,7 @@ function ChangedFiles({ files }: { files: readonly ChangedFile[] }): React.React
     <ul className="transcript-row-files" data-slot="transcript-row-files">
       {files.map((file) => (
         <li key={file.path} className="transcript-row-file">
-          <TugAtomRef entity={{ kind: "file", path: file.path }} ellipsis="end" />
+          <TugAtomRef entity={{ kind: "file", path: file.path, range: file.range }} ellipsis="end" />
           {file.size !== undefined ? (
             <span className="transcript-row-file-size">
               <DiffSummaryBadges added={file.size.added} removed={file.size.removed} />
@@ -289,11 +292,10 @@ function ChangedFiles({ files }: { files: readonly ChangedFile[] }): React.React
   );
 }
 
-function rowBody(row: GroupedRow): React.ReactNode {
-  if (row.kind === "edit") {
-    const files = rowFiles(row.calls);
-    return files.length > 0 ? <ChangedFiles files={files} /> : null;
-  }
+const NO_FILES: readonly ChangedFile[] = [];
+
+function rowBody(row: GroupedRow, changed: readonly ChangedFile[]): React.ReactNode {
+  if (row.kind === "edit") return changed.length > 0 ? <ChangedFiles files={changed} /> : null;
   const paths = row.kind === "read" ? rowPaths(row.calls) : [];
   return paths.length > 0 ? <PathListBlock data={{ paths }} embedded /> : null;
 }
@@ -313,6 +315,7 @@ export function TranscriptRowHead({
   const members = useMemberPhases(row, phases, session);
   const clock = useCurrentCallMeta(row, session);
   const words = useLineBeat(named, row.calls.length);
+  const changed = React.useMemo(() => (row.kind === "edit" ? rowFiles(row.calls) : NO_FILES), [row]);
   const failed = members.filter((phase) => phase === "error").length;
   const marks = React.useContext(MadeGoodContext);
   const states = members.map((phase, at) => ({
@@ -329,7 +332,7 @@ export function TranscriptRowHead({
         line !== undefined ? (
           <TranscriptRowLine line={line} atWork={named >= 0}>
             <span ref={words} className="transcript-row-words" data-open={open ? "" : undefined}>
-              {line}
+              <TranscriptRowWords line={line} files={changed} />
             </span>
           </TranscriptRowLine>
         ) : undefined
@@ -354,7 +357,7 @@ export function TranscriptRowHead({
         />
       }
     >
-      {open ? rowBody(row) : null}
+      {open ? rowBody(row, changed) : null}
     </BlockChrome>
   );
   // Always here, whatever it holds, so a call's end remounts nothing.

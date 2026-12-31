@@ -161,12 +161,13 @@ export interface TugAtomRefProps extends Omit<React.ComponentPropsWithoutRef<"sp
 }
 
 /**
- * The annotation attributes a self-stamping file skin carries — the full
+ * The annotation attributes a rendered file reference carries — the full
  * contract, so the delegated layer services it exactly as it services a
- * path the annotator split out of prose.
+ * path the annotator split out of prose. The skin below stamps them on
+ * itself, and a head's line on each file it names (`TranscriptRowWords`).
  */
-function fileAnnotationAttributes(
-  entity: Extract<TugAtomRefEntity, { kind: "file" }>,
+export function fileReferenceMarks(
+  entity: Pick<Extract<TugAtomRefEntity, { kind: "file" }>, "path" | "line" | "range">,
 ): Record<string, string | undefined> {
   // A cited range wins over a bare line, so a click flashes exactly the
   // lines the tool changed.
@@ -183,12 +184,6 @@ function fileAnnotationAttributes(
         : { kind: "file-path", path: entity.path },
   );
   return {
-    // Opts the label into transcript Find — header text, searchable in both
-    // collapse states. The icon span holds an SVG with no text nodes, so the
-    // unit's text is exactly the label, which is what
-    // `tool-header-projection` projects. The full path is the tooltip only,
-    // and Find matches what is displayed.
-    "data-tugx-findable": "",
     "data-tug-annotation": "file-path",
     "data-path": dataset.path,
     "data-line": dataset.line,
@@ -218,7 +213,15 @@ export const TugAtomRef = React.forwardRef<HTMLSpanElement, TugAtomRefProps>(fun
 ) {
   const stamps = entity.kind === "file" && entity.annotate !== false;
   const marks = stamps
-    ? fileAnnotationAttributes(entity as Extract<TugAtomRefEntity, { kind: "file" }>)
+    ? {
+        // Opts the label into transcript Find — header text, searchable in
+        // both collapse states. The icon span holds an SVG with no text
+        // nodes, so the unit's text is exactly the label, which is what
+        // `tool-header-projection` projects. The full path is the tooltip
+        // only, and Find matches what is displayed.
+        "data-tugx-findable": "",
+        ...fileReferenceMarks(entity as Extract<TugAtomRefEntity, { kind: "file" }>),
+      }
     : {};
   const defaultLabel =
     entity.kind === "file"
