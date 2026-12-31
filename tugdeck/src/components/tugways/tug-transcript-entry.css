@@ -105,10 +105,10 @@ body {
   --tugx-transcript-controls-gap:       var(--tug-space-sm);
   /* Gap above the in-flight indicator. Bodies end flush (block spacing is
    * top-margins-only, see block-chrome.css), so this token IS the whole
-   * visible gap between the last painted content and the indicator —
-   * matched to the block stack gap so the bars read as the next item in
-   * the run, not as chrome glued to the previous card. */
-  --tugx-transcript-inflight-margin-top: var(--tug-space-md);
+   * visible gap between the last painted content and the indicator — a step
+   * wider than the block stack gap, so the line reads as standing under the
+   * run and not as one more item in it. */
+  --tugx-transcript-inflight-margin-top: var(--tug-space-lg);
 
   --tugx-transcript-identifier-color:     var(--tug7-element-global-text-normal-default-rest);
   --tugx-transcript-identifier-weight:    var(--tug-font-weight-semibold);
