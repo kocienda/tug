@@ -4,10 +4,11 @@
  *
  * tugcast follows a background job's output, reads the newest progress line
  * there — tqdm's, curl's — and sends it as a `job_progress` frame for the call
- * that started the job. The block draws it as a row, the file's name, a bar
- * filled to the fraction, how much of how much and the time, over a line with
- * the rate and the time left. When the job ends the row stays, as tall as it
- * was, at its last reading, and the line says how it ended. The header carries a Stop button for
+ * that started the job. The block draws it as a row, the file's name, the rate
+ * and the time left after it, how much of how much and the time, with a bar
+ * filled to the fraction behind them. When the job ends the row stays, as tall
+ * as it was, at its last reading, and says after its name how it ended. The
+ * header carries a Stop button for
  * exactly as long as the job runs, reading or no reading; the harness has no
  * seam onto outbound CODE_INPUT, so the press itself is
  * `bash-stop-job.test.tsx`'s.
@@ -43,8 +44,8 @@ const TASK_ID = "bjp4w2k9x";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const FIGURE = `${BLOCK} [data-slot="report-figure"]`;
 const PART = (name: string): string => `${FIGURE} .tug-progress-row-${name}`;
-/** The call's one line, under its row. */
-const SAYS = `${BLOCK} .tug-progress-row-description`;
+/** What the row says after its name. */
+const SAYS = `${BLOCK} .tug-progress-row-description .tug-middle-cut-full`;
 const STOP = `${BLOCK} [data-slot="bash-stop-job"]`;
 const FILL = PART("fill");
 

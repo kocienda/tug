@@ -161,6 +161,14 @@ export function resolveToken(
 
   if (value.includes("--tug-color(")) return resolveRecipe(value);
 
+  // A wash: a token's colour at a share of itself, composited over the
+  // pairing's `parentSurface` as any other translucent surface is.
+  const wash = value.match(/^color-mix\(in srgb,\s*var\(\s*(--tug7-[\w-]+)\s*\)\s+([\d.]+)%,\s*transparent\)$/);
+  if (wash) {
+    const whole = resolveToken(wash[1], defs, seen);
+    return whole && { ...whole, alpha: ((whole.alpha ?? 1) * Number(wash[2])) / 100, encoded: true };
+  }
+
   const varMatch = value.match(/var\(\s*(--(?:tug7|tugc|tugx|tug)-[\w-]+)/);
   if (varMatch) return resolveToken(varMatch[1], defs, seen);
 

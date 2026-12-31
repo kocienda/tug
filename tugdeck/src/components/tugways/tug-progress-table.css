@@ -7,19 +7,25 @@
 } */
 
 /**
- * tug-progress-table.css — one two-line row for every part of a report.
+ * tug-progress-table.css — one 24 px line for every part of a report, with its
+ * bar behind its words.
  *
- * The words are on a 20 px line and the bar on a 6 px one, 4 px under it, with
- * nothing beside it, so no change of words moves a bar. Rows stand 10 px apart,
- * more than twice the space inside one, so a bar reads with the name over it. The
- * space is a margin under each row, so a fold that is shut takes none. Colour
- * is `data-state` on the row and `data-status` on a mark.
+ * The bar's box starts at the name, leaving the dot and its pulse outside it,
+ * and runs to the row's right edge under the count and the time. A mark is a
+ * wash of its colour with the colour itself along its lower edge. The bar is
+ * there while the work goes and fades when it ends. A result's wall time is
+ * drawn in the same box, in the text's own colour, and stays. Rows stand 3 px
+ * apart: the space is a margin under each, so a fold that is shut takes none.
+ * Colour is `data-state` on the row and `data-status` on a mark.
+ *
+ * What a word stands on when a bar is behind it is a wash over the sunken
+ * ground. Those pairings are measured from `theme-pairings.ts`.
  *
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context |
  * |------------------------------------------------|--------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-description, .tug-progress-row-detail, .tug-progress-row-chevron, a row with no dot (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-lead, .tug-progress-row-description, .tug-progress-row-chevron, a row with no dot (color) |
  * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
@@ -32,7 +38,17 @@ body {
   --tugx-progress-table-fail-fill:    var(--tug7-surface-control-primary-filled-danger-rest);
   --tugx-progress-table-caution-fill: var(--tug7-surface-control-primary-filled-caution-rest);
   --tugx-progress-table-running-fill: var(--tug7-surface-control-primary-filled-action-rest);
-  --tugx-progress-table-empty-fill:   var(--tug7-surface-slider-primary-normal-track-rest);
+  /* The same colours behind words. A fail is twice a pass, so a red is found,
+     and no stronger than the muted words over it allow in every theme. */
+  --tugx-progress-table-pass-wash:    color-mix(in srgb, var(--tug7-element-global-text-normal-success-rest) 18%, transparent);
+  --tugx-progress-table-fail-wash:    color-mix(in srgb, var(--tug7-surface-control-primary-filled-danger-rest) 38%, transparent);
+  --tugx-progress-table-caution-wash: color-mix(in srgb, var(--tug7-surface-control-primary-filled-caution-rest) 34%, transparent);
+  --tugx-progress-table-running-wash: color-mix(in srgb, var(--tug7-surface-control-primary-filled-action-rest) 30%, transparent);
+  /* A wall time is a measure and not a verdict: the text's own colour. */
+  --tugx-progress-table-wall-wash:    color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 12%, transparent);
+  --tugx-progress-table-wall-edge:    color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 45%, transparent);
+  /* Every other row's, to read across by. */
+  --tugx-progress-table-row-ground:   color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 5%, transparent);
   --tugx-progress-table-rule:         var(--tug7-element-global-border-normal-muted-rest);
   --tugx-progress-table-tick:         var(--tug7-element-global-text-normal-muted-rest);
   --tugx-progress-table-ground:       var(--tug7-surface-global-primary-normal-sunken-rest);
@@ -46,32 +62,36 @@ body {
    rows, so a turn mounting above the reader grew by them, and scroll anchoring
    moved the page as far. */
 .tug-progress-table {
-  --tugx-progress-table-row-height: 30px;
-  --tugx-progress-table-row-gap: 10px;
+  --tugx-progress-table-row-height: 24px;
+  --tugx-progress-table-row-gap: 3px;
   min-width: 0;
-  padding-block-start: 8px;
+  /* With the space under the last row, as much under the rows as over them. */
+  padding-block: 6px 3px;
+  font-family: var(--tug-font-family-sans);
   font-size: var(--tug-font-size-sm);
 }
 
-/* Columns of boxes, so that the space under a row stays inside its group. */
-.tug-progress-table,
-.tug-progress-row-group {
-  display: flex;
-  flex-direction: column;
+/* One set of columns for the table: the words, then a count, a time and a
+   chevron, each as wide as the widest in it and no wider. A group, a row and its
+   line are the same columns again, and so must be any box a caller stands
+   between them. The space under a row is its own margin, so it stays inside its
+   group. */
+.tug-progress-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
 }
 
-.tug-progress-row {
-  flex: none;
-  margin-block-end: var(--tugx-progress-table-row-gap);
+.tug-progress-row-group,
+.tug-progress-row,
+.tug-progress-row-line {
+  display: grid;
+  grid-template-columns: subgrid;
 }
 
-/* A failure is one line, with its own words close under it. */
-.tug-progress-row[data-layout="inline"] {
-  margin-block-end: 4px;
-}
-
-.tug-progress-row-group:has(> .tug-progress-row[data-layout="inline"]) {
-  padding-block-end: 6px;
+.tug-progress-row-group,
+:is(.tug-progress-table, .tug-progress-row-group) > *,
+.tug-progress-row-line {
+  grid-column: 1 / -1;
 }
 
 .tug-progress-row-group[hidden] {
@@ -84,55 +104,102 @@ body {
   );
   overflow-x: hidden;
   overscroll-behavior: contain;
-  /* The scroll bar's 12px lane stands in the margin of the ground the table is
-     on, and is always reserved [D182], so the rows are as wide as the table
-     and their bars keep the length of the others. */
+  /* The scroll bar's 12px lane is always reserved [D182]. Half of it stands in
+     the margin of the ground the table is on and half in the rows' own inset,
+     so their counts and times stay in line with the others. */
   overflow-y: scroll;
-  margin-inline-end: -12px;
+  margin-inline-end: -6px;
 }
 
-/* ---- The row's two lines ------------------------------------------------- */
+/* ---- The row ------------------------------------------------------------- */
+
+/* The dot's pulse reaches 24px in from the row's edge: 1.75 times its 13px, on
+   a 6px inset. The bar's box starts 3px past that, and the name 6px inside it.
+   A row under another starts all of it 20px further in. */
+.tug-progress-row {
+  --tugx-progress-table-indent: calc(var(--tugx-progress-table-depth, 0) * 20px);
+  --tugx-progress-table-bar-start: calc(27px + var(--tugx-progress-table-indent));
+  position: relative;
+  grid-template-rows: 100%;
+  block-size: var(--tugx-progress-table-row-height);
+  margin-block-end: var(--tugx-progress-table-row-gap);
+}
+
+/* Counted among the rows of one list. What a row opens is no row of the list it
+   stands in, so opening one moves no ground outside it. */
+.tug-progress-row:nth-child(even of .tug-progress-row)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  inset-inline-start: var(--tugx-progress-table-bar-start);
+  border-radius: var(--tug-radius-sm);
+  background-color: var(--tugx-progress-table-row-ground);
+}
 
 .tug-progress-row-line {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
+  position: relative;
+  grid-template-rows: 100%;
+  align-items: center;
+  box-sizing: border-box;
   inline-size: 100%;
+  block-size: 100%;
+  padding-inline: 6px;
+  border-radius: var(--tug-radius-sm);
   text-align: start;
 }
 
-.tug-progress-row-top {
-  display: flex;
-  align-items: center;
-  block-size: 20px;
+/* The other half of the lane, given up by each row: WebKit runs a subgrid's last
+   column on beneath a scroll bar. */
+.tug-progress-row-group[data-max-rows] > .tug-progress-row {
+  margin-inline-end: 6px;
 }
 
-/* From the name's left edge to the table's right. The 18px is the dot and its
-   gap. */
-.tug-progress-row-under {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  block-size: 6px;
-  padding-inline-start: calc(18px + var(--tugx-progress-table-depth, 0) * 16px);
+.tug-progress-row-group[data-max-rows] .tug-progress-row-line {
+  padding-inline-end: 0;
+}
+
+/* The words stand over the bar, each part in its own column whichever a table
+   leaves out. */
+.tug-progress-row-lead,
+.tug-progress-row-count,
+.tug-progress-row-time,
+.tug-progress-row-chevron {
+  position: relative;
+}
+
+/* A running stage says its name where it is pointed at, and the words over it
+   let the pointer through, but for cut ones, whose own tooltip says the rest. */
+.tug-progress-row[data-state="running"]
+  .tug-progress-row-track[data-kind="stages"]
+  ~ :is(.tug-progress-row-lead, .tug-progress-row-count, .tug-progress-row-time, .tug-progress-row-chevron) {
+  pointer-events: none;
+}
+
+:is(.tug-progress-row-label, .tug-progress-row-description):has([data-truncated]) {
+  pointer-events: auto;
 }
 
 /* ---- The dot and the name ------------------------------------------------ */
 
+/* The words end 20px short of the count, and that space is all that parts them.
+   The colour is the dot's of a result still waiting, which has no tone of its
+   own and is quieter than the one in hand. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-lead {
   display: flex;
-  flex: 1 1 auto;
+  grid-column: 1;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
-  padding-inline-start: calc(var(--tugx-progress-table-depth, 0) * 16px);
+  padding-inline: var(--tugx-progress-table-indent) 20px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 .tug-progress-row-lead > [data-slot="tug-progress-indicator"],
 .tug-progress-row-no-dot {
   flex: none;
-  inline-size: 10px;
+  inline-size: 13px;
+  margin-inline-end: 7px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
@@ -148,81 +215,72 @@ body {
   font-weight: var(--tug-font-weight-regular);
 }
 
+/* They take what the name leaves, so they give way before it loses a letter,
+   and by their middle: the start says where, and the end says which. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row-description,
-.tug-progress-row-detail {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* They take what the name leaves, so they give way before it does. */
 .tug-progress-row-description {
   flex: 1 1 0;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* With nothing to say, the name has the space before them too. */
-.tug-progress-row-description:empty {
+.tug-progress-row-description[data-empty] {
   display: none;
-}
-
-/* Taller than the bar's line, and centred on it. */
-.tug-progress-row-detail {
-  font-size: var(--tug-font-size-2xs);
 }
 
 /* ---- The count and the time ---------------------------------------------- */
 
-/* Packed right and ruled off at the left, as a block header's sections are, in
-   their weight and colour. The face is the proportional one, with figures that
-   stand at the capitals' height, and a point larger than the header's 10px,
-   which reads too small beside a 13px name. */
+/* In the weight and colour of a block header's trailing sections. The face is
+   the proportional one, a point larger than the header's 10px, which reads too
+   small beside a 13px name. The figures stand at the capitals' height and are
+   one width, or a column as wide as its words would move as they count. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-count,
 .tug-progress-row-time {
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: flex-end;
-  box-sizing: border-box;
-  margin-inline-start: 10px;
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--tugx-progress-table-rule);
   color: var(--tugx-progress-table-section);
   font-family: var(--tug-font-family-sans);
   font-size: 11px;
-  font-variant-numeric: lining-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   font-weight: var(--tug-font-weight-medium);
   white-space: nowrap;
 }
 
-.tug-progress-row-count:empty,
+.tug-progress-row-count {
+  grid-column: 2;
+}
+
+/* The one rule on the right side. */
+.tug-progress-row-time {
+  grid-column: 3;
+  margin-inline-start: 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--tugx-progress-table-rule);
+}
+
 .tug-progress-row-time:empty {
   border-inline-start-color: transparent;
 }
 
-/* Whole, but for words longer than any count, such as what a loop is on, which
-   leave the dot, a few letters of the name and the time their room. */
-.tug-progress-row-count {
-  max-inline-size: calc(100% - 120px);
-}
-
-/* Room for `00m 00s`, whatever it says. */
-.tug-progress-row-time {
-  min-inline-size: 57px;
-}
-
 .tug-progress-row-words {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-block;
+  text-align: end;
 }
 
-/* How many failed is never cut. */
+/* The widest the count will be, holding its column open from the first report.
+   Drawn by the stylesheet, so nothing reads it, finds it or copies it. */
+.tug-progress-row-words[data-room]::before {
+  content: attr(data-room);
+  display: block;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .tug-progress-row-reds {
-  flex: none;
   white-space: pre;
 }
 
@@ -253,13 +311,11 @@ body {
   color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
-/* Down to open, up once it is. */
+/* Down to open, up once it is. Where no row of a table opens, the column is
+   empty and the times end at the edge. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-chevron {
-  box-sizing: border-box;
-  flex: none;
-  inline-size: 22px;
-  padding-inline-start: 10px;
+  grid-column: 4;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
@@ -267,6 +323,7 @@ body {
   display: block;
   inline-size: 12px;
   block-size: 12px;
+  margin-inline-start: 4px;
   transition: transform var(--tug-motion-duration-moderate) ease;
 }
 
@@ -274,38 +331,34 @@ body {
   transform: rotate(180deg);
 }
 
-/* Where some row opens, every row keeps the chevron's place, so the times line
-   up. Where none does, there is no place to keep. */
-.tug-progress-table:not(:has(.tug-progress-row-line[aria-expanded])) .tug-progress-row-chevron {
-  display: none;
-}
-
 .tug-progress-table[data-show-time="false"] .tug-progress-row-time {
   display: none;
 }
 
-/* ---- The bar: one height for every shape --------------------------------- */
+/* ---- The bar: one box for every shape ------------------------------------ */
 
-.tug-progress-row-track {
-  position: relative;
+.tug-progress-row-track,
+.tug-progress-row-wall {
+  position: absolute;
+  inset: 0;
+  inset-inline-start: var(--tugx-progress-table-bar-start);
   display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  block-size: 6px;
-  border-radius: var(--tug-radius-2xs);
+  border-radius: var(--tug-radius-sm);
   overflow: hidden;
 }
 
-.tug-progress-row-track:is([data-kind="amount"], [data-kind="wait"]),
-.tug-progress-row-stage,
-.tug-progress-row-cell {
-  background-color: var(--tugx-progress-table-empty-fill);
+/* Work that has ended keeps no colour but its dot's and its count's. The marks
+   stay, unseen, so that only the bar fades. */
+.tug-progress-row:not([data-state="running"]) .tug-progress-row-track {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(400ms * var(--tug-timing, 1)) ease-out;
 }
 
 /* The gaps take at most a quarter of the bar, so however many marks a short
    one holds there is always a mark to see. */
 .tug-progress-row-track:is([data-kind="items"], [data-kind="stages"]):not([data-band]) {
-  gap: min(1px, calc(25% / var(--tugx-progress-table-marks, 1)));
+  gap: min(2px, calc(25% / var(--tugx-progress-table-marks, 1)));
 }
 
 .tug-progress-row-cell {
@@ -319,16 +372,67 @@ body {
   overflow: hidden;
 }
 
+/* A mark is a wash of its colour, and the colour itself along the lower edge.
+   What has not been done is the row's own ground. */
+.tug-progress-row-cell,
+.tug-progress-row-stage,
+.tug-progress-row-fill,
+.tug-progress-row-wall-bar {
+  box-sizing: border-box;
+  border-block-end: 0 solid transparent;
+}
+
 .tug-progress-row-fill {
   display: block;
   flex: none;
   block-size: 100%;
-  background-color: var(--tugx-progress-table-running-fill);
 }
 
-/* The stage in hand shows, however little of it is done. */
+.tug-progress-row-cell[data-status="running"],
+.tug-progress-row-fill {
+  border-block-end: 1px solid var(--tugx-progress-table-running-fill);
+  background-color: var(--tugx-progress-table-running-wash);
+}
+
+.tug-progress-row-cell[data-status="pass"],
+.tug-progress-row-stage[data-status="pass"] > .tug-progress-row-fill {
+  border-block-end: 1px solid var(--tugx-progress-table-pass-fill);
+  background-color: var(--tugx-progress-table-pass-wash);
+}
+
+.tug-progress-row-cell[data-status="fail"],
+.tug-progress-row-stage[data-status="fail"] > .tug-progress-row-fill {
+  border-block-end: 1px solid var(--tugx-progress-table-fail-fill);
+  background-color: var(--tugx-progress-table-fail-wash);
+}
+
+.tug-progress-row-cell[data-status="stalled"],
+.tug-progress-row-stage[data-status="stalled"] > .tug-progress-row-fill {
+  border-block-end: 1px solid var(--tugx-progress-table-caution-fill);
+  background-color: var(--tugx-progress-table-caution-wash);
+}
+
+/* The stage in hand shows, however little of it is done, and one not begun
+   shows nothing. */
 .tug-progress-row-stage[data-status="running"] > .tug-progress-row-fill {
   min-width: 3px;
+}
+
+/* One red in a thousand is still a mark. */
+.tug-progress-row-track[data-band] > .tug-progress-row-cell:is([data-status="fail"], [data-status="stalled"]) {
+  min-width: 3px;
+}
+
+/* Passed over, or never heard from: the lower edge alone, so it reads neither as
+   work done nor as work still waiting. */
+.tug-progress-row-cell[data-status="skipped"],
+.tug-progress-row-stage[data-status="skipped"] {
+  border-block-end: 1px solid var(--tugx-progress-table-rule);
+}
+
+.tug-progress-row-cell[data-status="unreported"],
+.tug-progress-row-stage[data-status="unreported"] {
+  border-block-end: 1px solid var(--tugx-progress-table-caution-fill);
 }
 
 /* A wait's tries, cut into the bar in the ground's own colour. */
@@ -339,121 +443,27 @@ body {
   background-color: var(--tugx-progress-table-ground);
 }
 
-/* ---- What a mark came to -------------------------------------------------- */
-
-.tug-progress-row-cell[data-status="running"] {
-  background-color: var(--tugx-progress-table-running-fill);
-}
-
-.tug-progress-row-cell[data-status="pass"],
-.tug-progress-row-stage[data-status="pass"] > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-pass-fill);
-}
-
-.tug-progress-row-cell[data-status="fail"],
-.tug-progress-row-stage[data-status="fail"] > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-fail-fill);
-}
-
-.tug-progress-row-cell[data-status="stalled"],
-.tug-progress-row-stage[data-status="stalled"] > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-caution-fill);
-}
-
-/* One red in a thousand is still a mark. */
-.tug-progress-row-track[data-band] > .tug-progress-row-cell:is([data-status="fail"], [data-status="stalled"]) {
-  min-width: 3px;
-}
-
-.tug-progress-row-cell[data-status="skipped"],
-.tug-progress-row-stage[data-status="skipped"] {
-  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--tugx-progress-table-rule) 2px 3px);
-}
-
-/* Never heard from: an outline, so it reads apart from one still waiting. */
-.tug-progress-row-cell[data-status="unreported"],
-.tug-progress-row-stage[data-status="unreported"] {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--tugx-progress-table-caution-fill);
-}
-
-/* ---- How the whole of it ended -------------------------------------------- */
-
-.tug-progress-row[data-state="passed"] .tug-progress-row-track > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-pass-fill);
-}
-
-.tug-progress-row[data-state="failed"] .tug-progress-row-track > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-fail-fill);
-}
-
-/* Work that was stopped keeps how far it came, and nothing is in hand. */
-.tug-progress-row[data-state="stopped"] .tug-progress-row-track > .tug-progress-row-fill,
-.tug-progress-row[data-state="stopped"] .tug-progress-row-cell[data-status="running"],
-.tug-progress-row[data-state="stopped"] .tug-progress-row-stage:is([data-status="pending"], [data-status="running"], [data-status="unreported"]) > .tug-progress-row-fill {
-  background-color: var(--tugx-progress-table-caution-fill);
-}
-
-/* ---- Work in hand breathes ------------------------------------------------ */
-
-/* The rise and fall is the pulsing dot's, and on the same clock. An `open` bar
-   moves by its own stripes. */
-/* @tug-motion-hold ./tug-progress-table.tsx */
-@media (prefers-reduced-motion: no-preference) {
-  .tug-progress-row[data-state="running"] .tug-progress-row-cell[data-status="running"],
-  .tug-progress-row[data-state="running"] .tug-progress-row-stage[data-status="running"] > .tug-progress-row-fill,
-  .tug-progress-row[data-state="running"] .tug-progress-row-track > .tug-progress-row-fill {
-    animation: tug-progress-table-breath calc(2000ms * var(--tug-timing, 1))
-      ease-in-out var(--tug-loop-iterations, infinite);
-  }
-}
-
-@keyframes tug-progress-table-breath {
-  0% {
-    opacity: 0.4;
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.4;
-  }
+/* Work of unknown size moves along the lower edge alone: stripes the row's
+   height are louder than any bar and run under the words, and a wash its length
+   would say that all of it is done. */
+.tug-progress-row-track[data-kind="open"] {
+  align-items: flex-end;
 }
 
 /* ---- A result's wall time ------------------------------------------------- */
 
-.tug-progress-row-wall {
-  position: relative;
-  flex: 1 1 auto;
-  block-size: 4px;
-}
-
 .tug-progress-row-wall-bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--tug-radius-2xs);
-  background-color: var(--tugx-progress-table-pass-fill);
+  flex: none;
+  border-block-end: 1px solid var(--tugx-progress-table-wall-edge);
+  background-color: var(--tugx-progress-table-wall-wash);
 }
 
-.tug-progress-row:is([data-state="fail"], [data-state="error"]) .tug-progress-row-wall-bar {
-  background-color: var(--tugx-progress-table-fail-fill);
-}
-
-.tug-progress-row:is([data-state="stalled"], [data-state="unreported"]) .tug-progress-row-wall-bar {
-  background-color: var(--tugx-progress-table-caution-fill);
-}
-
-.tug-progress-row:is([data-state="pending"], [data-state="skipped"]) .tug-progress-row-wall-bar {
-  background-color: var(--tugx-progress-table-empty-fill);
-}
-
-.tug-progress-row[data-state="running"] .tug-progress-row-wall-bar {
-  background-color: var(--tugx-progress-table-running-fill);
-}
-
+/* On the lower edge, where a line the row's height would read as a cursor in
+   the name. */
 .tug-progress-row-wall-tick {
   position: absolute;
-  inset-block: -2px;
-  inline-size: 1px;
+  inset-block-end: 0;
+  inline-size: 2px;
+  block-size: 6px;
   background-color: var(--tugx-progress-table-tick);
 }

@@ -23,6 +23,11 @@ export interface ResolvedColor {
   C: number;
   h: number;
   alpha?: number;
+  /**
+   * Set on a wash (`color-mix(… N%, transparent)`): it is composited in
+   * gamma-encoded sRGB, as a browser draws it, and not in linear light.
+   */
+  encoded?: boolean;
 }
 
 export interface ContrastResult {
@@ -509,10 +514,16 @@ function linearToSrgbGamma(c: number): number {
  * linear sRGB via `oklchToLinearSRGB`, applies the standard alpha-over formula
  * in linear sRGB, gamma-encodes the result, and returns a #rrggbb hex string.
  *
+ * A browser composites in the encoded space. A token marked `encoded` is
+ * composited there, since in linear light a pale wash on a dark ground comes out
+ * far lighter than it is drawn. The theme tokens' own translucent surfaces are
+ * still read in linear light, which flatters some of them: read as drawn, the
+ * light themes' `tinted-accent` text falls under its threshold.
+ *
  * The parent surface MUST be fully opaque (alpha === 1.0 or undefined). Nested
  * compositing (semi-transparent parent) is not supported and throws.
  *
- * Formula (per channel, linear sRGB):
+ * Formula (per channel):
  *   C_out = token.C * alpha + parent.C * (1 - alpha)
  *
  * @param token  - Semi-transparent token to composite
@@ -533,16 +544,14 @@ export function compositeOverSurface(token: ResolvedColor, parent: ResolvedColor
   const parentLinear = oklchToLinearSRGB(parent.L, parent.C, parent.h);
   const alpha = token.alpha ?? 1.0;
 
-  const r = tokenLinear.r * alpha + parentLinear.r * (1 - alpha);
-  const g = tokenLinear.g * alpha + parentLinear.g * (1 - alpha);
-  const b = tokenLinear.b * alpha + parentLinear.b * (1 - alpha);
-
-  const rOut = Math.round(Math.max(0, Math.min(1, linearToSrgbGamma(r))) * 255);
-  const gOut = Math.round(Math.max(0, Math.min(1, linearToSrgbGamma(g))) * 255);
-  const bOut = Math.round(Math.max(0, Math.min(1, linearToSrgbGamma(b))) * 255);
-
-  const toHex = (n: number) => n.toString(16).padStart(2, "0");
-  return `#${toHex(rOut)}${toHex(gOut)}${toHex(bOut)}`;
+  const encode = (c: number) => Math.max(0, Math.min(1, linearToSrgbGamma(c)));
+  const over = (t: number, p: number) => {
+    const out = token.encoded
+      ? encode(t) * alpha + encode(p) * (1 - alpha)
+      : encode(t * alpha + p * (1 - alpha));
+    return Math.round(out * 255).toString(16).padStart(2, "0");
+  };
+  return `#${over(tokenLinear.r, parentLinear.r)}${over(tokenLinear.g, parentLinear.g)}${over(tokenLinear.b, parentLinear.b)}`;
 }
 
 /**

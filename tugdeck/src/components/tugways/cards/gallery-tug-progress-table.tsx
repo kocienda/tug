@@ -4,8 +4,9 @@
  *
  * Each shape of work as one table of its four states, then what stands under a
  * run: its results, more of them than show at once, its counters, a run under
- * it and its failures. Every row on the page is one height, but a failure's,
- * which has no bar.
+ * it, a phase that failed and its failures. Then the row where it says no time.
+ * Every row on the page is one height, and only work in hand has a bar behind
+ * its words.
  *
  * @shows tug-progress-table
  * @shows tug-middle-cut
@@ -35,6 +36,8 @@ interface Shape {
   label: string;
   /** What it says after its name while it runs. */
   inHand: string;
+  /** The widest its count will be, where its total is known. */
+  room?: string;
   track: (state: State) => TugProgressTrack;
   words: Record<State, Words>;
 }
@@ -57,6 +60,7 @@ const SHAPES: readonly Shape[] = [
     title: "Items — named things, each with a result",
     label: "app-test",
     inHand: "at0323-card.test.ts and 2 more · ~1m 46s left",
+    room: "28/28 files",
     track: (state) => ({ kind: "items", items: cells(28, 13, state) }),
     words: {
       running: { count: "13/28 files", time: "1m 30s" },
@@ -70,6 +74,7 @@ const SHAPES: readonly Shape[] = [
     title: "Items — too many to draw one by one",
     label: "rust",
     inHand: "session_ledger · ~40s left",
+    room: "1,204/1,204 tests",
     track: (state) => ({
       kind: "items",
       total: 1204,
@@ -88,6 +93,7 @@ const SHAPES: readonly Shape[] = [
     title: "Stages — a fixed order of unlike steps",
     label: "build",
     inHand: "compile · ~50s left",
+    room: "4/4 stages",
     track: (state) => {
       const done = state === "passed";
       return {
@@ -114,6 +120,7 @@ const SHAPES: readonly Shape[] = [
     title: "Amount — how much of how much",
     label: "model",
     inHand: "38 MB/s · ~1m 57s left",
+    room: "99.9 MB/8.2 GB",
     track: (state) => ({ kind: "amount", fill: fill(state) }),
     words: {
       running: { count: "3.8 GB/8.2 GB", time: "1m 39s" },
@@ -157,14 +164,15 @@ const SHAPES: readonly Shape[] = [
   },
 ];
 
-/** A result that recovered says so on its bar's line. */
+/** A result that recovered says so after its name. */
 const RECOVERED: TugProgressRowProps = {
   label: "at0321-card.test.ts",
   state: "pass",
   verdict: "PASS",
   count: "2/2 tests",
   time: "4s",
-  detail: "recovered · red in the last 2 recorded runs",
+  description: "recovered · red in the last 2 recorded runs",
+  wall: { spent: 0.2, usual: 0.25 },
 };
 
 const RESULTS: readonly TugProgressRowProps[] = [
@@ -190,7 +198,7 @@ const REDS: readonly TugProgressRowProps[] = [
 
 /** The ground a table is drawn on. */
 const PLATE = {
-  paddingInline: 12,
+  paddingInline: 6,
   borderRadius: "var(--tug-radius-md)",
   background: "var(--tug7-surface-global-primary-normal-sunken-rest)",
 } as const;
@@ -236,6 +244,7 @@ export function GalleryTugProgressTable() {
                 state={state}
                 track={shape.track(state)}
                 description={state === "running" ? shape.inHand : ""}
+                countRoom={shape.room}
                 {...shape.words[state]}
               />
             ))}
@@ -249,19 +258,50 @@ export function GalleryTugProgressTable() {
           <TugProgressRow label="build" state="passed" track={{ kind: "amount", fill: 1 }} count="412 crates" time="1m 37s" />
           <OpenedRun />
           <TugProgressRow label="bench" state="running" track={{ kind: "amount", fill: 0.46 }} count="242/504 readings" time="41m 24s" />
-          <TugProgressRow label="Movie" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(28, 13, "running") }} count="h1" />
-          <TugProgressRow label="Pass" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(6, 2, "running") }} count="serial" />
+          <TugProgressRow label="Movie" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(28, 13, "running") }} description="h1" />
+          <TugProgressRow label="Pass" state="running" showDot={false} depth={1} track={{ kind: "items", items: cells(6, 2, "running") }} description="serial" />
           <TugProgressRow label="unit · tugdeck" state="passed" depth={1} track={{ kind: "items", items: cells(9, 9, "passed") }} count="9 files" time="12s" />
+          <TugProgressRow
+            label="deck"
+            state="running"
+            track={{
+              kind: "stages",
+              stages: [
+                { name: "types", weight: 1, status: "pass" },
+                { name: "lint", weight: 1, status: "fail" },
+                { name: "bundle", weight: 1, status: "running", fill: 0.4 },
+              ],
+            }}
+            description="bundle"
+            count="2/3 phases"
+            countRoom="3/3 phases"
+            failed={1}
+            time="21s"
+          />
+          <TugProgressRow label="lint" state="failed" mono depth={1} verdict="FAIL" time="6s" />
           <TugProgressRowGroup>
             {REDS.map((red) => (
-              <TugProgressRow key={red.label} layout="inline" mono {...red} />
+              <TugProgressRow key={red.label} mono {...red} />
             ))}
           </TugProgressRowGroup>
         </TugProgressTable>
       </div>
 
+      <div className="cg-section" data-specimen="no-time">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With no time to say, as on the Jobs placard, the count ends at the edge</TugLabel>
+        <TugProgressTable showTime={false} style={{ ...PLATE, inlineSize: 340 }}>
+          <TugProgressRow
+            label="app-test"
+            state="running"
+            track={{ kind: "items", items: cells(20, 7, "running") }}
+            count="7/20 files"
+            countRoom="20/20 files"
+          />
+        </TugProgressTable>
+      </div>
+
       <div className="cg-section" data-specimen="narrow">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In a narrow place the bar keeps the width, and a name too long for its line gives up its middle</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In a narrow place the bar takes no width from the words; what follows a name gives way first, then the name, each by its middle</TugLabel>
         <TugProgressTable style={{ ...PLATE, inlineSize: 360 }}>
           <TugProgressRow
             label="tugtool::folio_cli folio_render_writes_an_svg_and_a_png_of_both_specimens"
@@ -269,6 +309,15 @@ export function GalleryTugProgressTable() {
             track={{ kind: "items", total: 5583, passed: 3410, failed: 0 }}
             count="3,410/5,583 tests"
             time="1m 04s"
+          />
+          <TugProgressRow
+            label="deck"
+            state="running"
+            track={{ kind: "items", total: 5583, passed: 987, failed: 0 }}
+            description="components/tugways/cards/blocks/report-figures.test.tsx keeps a fold the user opened"
+            count="987/5,583 tests"
+            countRoom="5,583/5,583 tests"
+            time="31s"
           />
         </TugProgressTable>
       </div>

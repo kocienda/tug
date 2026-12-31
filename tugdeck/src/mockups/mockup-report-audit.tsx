@@ -2,8 +2,8 @@
  * mockup-report-audit.tsx — can a report's run be one 24 px row whose bar is
  * the row itself?
  *
- * The product's row is two lines: words, then a bar under them. This mockup
- * plays one design in its place, the filled row
+ * It was asked when the product's row was two lines, words and then a bar under
+ * them. The mockup plays the design that took its place, the filled row
  * (`mockup-report-audit-live.tsx`): the bar fills behind the words while the
  * run goes and is gone when it ends.
  */

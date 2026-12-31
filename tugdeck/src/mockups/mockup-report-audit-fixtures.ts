@@ -363,6 +363,7 @@ export const KINDS: readonly Specimen[] = [
         limitMs: 300_000,
         text: "waiting 138s · not yet · exit 7",
         firstAtMs: ago(138),
+        reportAtMs: ago(0),
       },
     ]),
     live: true,

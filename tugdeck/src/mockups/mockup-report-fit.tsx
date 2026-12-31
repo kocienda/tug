@@ -15,7 +15,8 @@
  *     and the bar under them at the full width. Nothing is beside the bar, so
  *     nothing can move it, and it is the same length in every block. What is in
  *     hand, or the next act, follows the name, and no line stands under the rows.
- *   - **Today**, the product's own row, for comparison.
+ *   - **Today**, the product's own row, for comparison: one line again, with its
+ *     bar behind its words, which is the design that replaced B.
  *
  * Under those, B alone draws the rest of what a report holds: a run opened on
  * its results, the counters of a loop, failures with their words, and one run
@@ -687,7 +688,7 @@ const REST: readonly (readonly [string, string, () => React.ReactElement])[] = [
 /** The product's own table. */
 function Today({ call }: { call: Call }): React.ReactElement {
   return (
-    <div className="mrf-report">
+    <div className="mrf-report mrf-today">
       <TugProgressTable>
         {call.runs.map((run) => (
           <TugProgressRow

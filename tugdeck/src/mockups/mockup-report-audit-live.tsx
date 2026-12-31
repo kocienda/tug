@@ -3,14 +3,18 @@
  *
  * A run is one 24 px row, and its bar is the row: it fills behind the words
  * while the run goes, and is gone when the run ends, since the dot and the
- * count already say how it went. Two calls are played on a clock of their own,
+ * count already say how it went. Each call is played on a clock of its own,
  * faster than life: three runs one after another, ten lanes at once with a
- * phase of one of them failing, and a call whose words are long.
+ * phase of one of them failing, a call whose words are long, an opened run with
+ * its results and its failures, a loop's counters, a wait beside work of
+ * unknown size, and the Jobs placard.
  *
  * The filled part of a row is a wash of its colour, with the colour itself
  * along its lower edge. The bar starts at the name and leaves the
  * dot outside it. Once the fill has gone, every other row keeps a faint
- * ground in the bar's box, to lead the eye from a name to its count.
+ * ground in the bar's box, to lead the eye from a name to its count. A
+ * result's wall time is a measure and not progress, so it stays, in the text's
+ * colour.
  *
  * The count's column is as wide as the widest a count will get, known from
  * its total, so nothing beside it moves while the numbers change. The time's
@@ -39,6 +43,8 @@ import {
 } from "@/lib/progress-track";
 
 type State = "running" | "passed" | "failed";
+/** How a row stands. Only a result waits its turn. */
+type Standing = State | "pending";
 
 interface Run {
   name: string;
@@ -47,7 +53,7 @@ interface Run {
   /** The count in words. */
   count: string;
   failed?: number;
-  time: string;
+  time?: string;
   /** Words after the name: what is in hand, or what it usually takes. */
   says?: string;
   /** Whether a press opens it. */
@@ -229,7 +235,6 @@ const CALLS: readonly Call[] = [
 ];
 
 // ---------------------------------------------------------------------------
-
 // A lane at a moment
 // ---------------------------------------------------------------------------
 
@@ -304,7 +309,8 @@ function drawn(lane: Lane, at: number): Drawn | null {
 // The drawing
 // ---------------------------------------------------------------------------
 
-const DOT: Record<State, { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState }> = {
+const DOT: Record<Standing, { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState }> = {
+  pending: { tone: "inherit", state: "stopped" },
   running: { tone: "action", state: "running" },
   passed: { tone: "success", state: "completed" },
   failed: { tone: "danger", state: "aborted" },
@@ -316,28 +322,46 @@ const DOT_PX = 13;
 const percent = (fraction: number): string => `${Math.min(1, Math.max(0, fraction)) * 100}%`;
 
 /** A run's track, behind its row's words. */
-function Fill({ run }: { run: Run }): React.ReactElement {
+function Fill({ track, state }: { track: TugProgressSingleTrack; state: Standing }): React.ReactElement {
   return (
     <span
       className="mrl-fill"
-      data-band={isProgressBand(run.track) ? "" : undefined}
-      data-state={run.state}
+      data-band={isProgressBand(track) ? "" : undefined}
+      data-kind={track.kind}
+      data-state={state}
       aria-hidden="true"
     >
-      {progressTrackMarks(run.track).map((mark, i) => {
-        if (mark.part === "cell") {
-          return <span key={i} className="mrl-cell" data-status={mark.status} style={{ flexGrow: mark.grow }} />;
+      {progressTrackMarks(track).map((mark, i) => {
+        switch (mark.part) {
+          case "cell":
+            return <span key={i} className="mrl-cell" data-status={mark.status} style={{ flexGrow: mark.grow }} />;
+          case "stage":
+            return (
+              <span key={i} className="mrl-cell" data-status="pending" style={{ flexGrow: mark.grow }}>
+                <span className="mrl-part" data-status={mark.status} style={{ width: percent(mark.fill) }} />
+              </span>
+            );
+          case "fill":
+            return <span key={i} className="mrl-part" style={{ width: percent(mark.fill) }} />;
+          case "try":
+            return <span key={i} className="mrl-try" style={{ left: percent(mark.at) }} />;
         }
-        if (mark.part === "stage") {
-          return (
-            <span key={i} className="mrl-cell" data-status="pending" style={{ flexGrow: mark.grow }}>
-              <span className="mrl-part" data-status={mark.status} style={{ width: percent(mark.fill) }} />
-            </span>
-          );
-        }
-        if (mark.part === "fill") return <span key={i} className="mrl-part" style={{ width: percent(mark.fill) }} />;
-        return null;
       })}
+      {track.kind === "open" && state === "running" ? (
+        <span className="mrl-moving">
+          <TugProgressIndicator variant="bar" state="running" tone="action" size={3} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A result's wall time against the longest in its list, with a tick at what it usually takes. */
+function Wall({ spent, usual }: { spent: number; usual: number }): React.ReactElement {
+  return (
+    <span className="mrl-fill" data-kind="wall" aria-hidden="true">
+      <span className="mrl-wall" style={{ width: percent(spent) }} />
+      <span className="mrl-tick" style={{ left: percent(usual) }} />
     </span>
   );
 }
@@ -350,89 +374,488 @@ function Said({ children }: { children: React.ReactNode }): React.ReactElement {
   );
 }
 
-function StateDot({ state }: { state: State }): React.ReactElement {
+interface LineProps {
+  name: string;
+  state: Standing;
+  /** Set in the code face: a file, a test or a phase. */
+  mono?: boolean;
+  /** How many rows it stands under. */
+  depth?: number;
+  /** A counter of a loop has no dot, and keeps its place. */
+  dot?: boolean;
+  /** What is drawn behind the words. */
+  fill?: React.ReactNode;
+  says?: string;
+  /** How a result came out, in the state's colour. */
+  verdict?: string;
+  count?: string;
+  /** The widest the count will get. */
+  widest?: string;
+  failed?: number;
+  time?: string;
+  /** Whether what it opens is open; absent, it opens nothing. */
+  open?: boolean;
+}
+
+/** One 24 px row, whatever it stands for. */
+function Line({
+  name,
+  state,
+  mono = false,
+  depth = 0,
+  dot = true,
+  fill,
+  says,
+  verdict,
+  count,
+  widest,
+  failed = 0,
+  time,
+  open,
+}: LineProps): React.ReactElement {
   return (
-    <span className="mrl-dot">
-      <TugProgressIndicator variant="pulsing-dot" size={DOT_PX} {...DOT[state]} aria-label={state} />
-    </span>
+    <div
+      className="mrl-row"
+      data-state={state}
+      data-mono={mono ? "" : undefined}
+      data-dot={dot ? undefined : "none"}
+      style={{ "--mrl-depth": depth } as React.CSSProperties}
+    >
+      {fill}
+      <span className="mrl-lead">
+        <span className="mrl-dot">
+          {dot ? (
+            <TugProgressIndicator variant="pulsing-dot" size={DOT_PX} {...DOT[state]} aria-label={state} />
+          ) : null}
+        </span>
+        <TugMiddleCut text={name} className="mrl-name" />
+        {says === undefined || says === "" ? null : <TugMiddleCut text={says} className="mrl-says" />}
+      </span>
+      <span className="mrl-count">
+        {widest === undefined ? null : (
+          <span className="mrl-sizer" aria-hidden="true">
+            <Said>{widest}</Said>
+          </span>
+        )}
+        {verdict === undefined && count === undefined ? null : (
+          <Said>
+            {verdict === undefined ? null : <span className="mrl-verdict">{verdict}</span>}
+            {verdict !== undefined && count !== undefined ? " · " : null}
+            {count}
+            {failed > 0 ? <span className="mrl-red"> · {failed} failed</span> : null}
+          </Said>
+        )}
+      </span>
+      <span className="mrl-time">{time === undefined ? null : <Said>{time}</Said>}</span>
+      <span className="mrl-chevron" data-open={open === true ? "" : undefined}>
+        {open === undefined ? null : <ChevronDown aria-hidden="true" />}
+      </span>
+    </div>
   );
+}
+
+/** Rows that belong to another. They alternate among themselves, so those outside keep their grounds. */
+function Group({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="mrl-group">{children}</div>;
 }
 
 function LaneRow({ run }: { run: Drawn }): React.ReactElement {
   return (
     <>
-      <div className="mrl-row" data-state={run.state}>
-        <Fill run={run} />
-        <span className="mrl-lead">
-          <StateDot state={run.state} />
-          <TugMiddleCut text={run.name} className="mrl-name" />
-          {run.says === undefined ? null : <TugMiddleCut text={run.says} className="mrl-says" />}
-
-        </span>
-        <span className="mrl-count">
-          <span className="mrl-sizer" aria-hidden="true">
-            <Said>{run.widest}</Said>
-          </span>
-          <Said>
-            {run.count}
-            {(run.failed ?? 0) > 0 ? <span className="mrl-red"> · {run.failed} failed</span> : null}
-          </Said>
-        </span>
-        <span className="mrl-time">
-          <Said>{run.time}</Said>
-        </span>
-        <span className="mrl-chevron">{run.opens === true ? <ChevronDown aria-hidden="true" /> : null}</span>
-      </div>
-      {run.reds.map((red) => (
-        <div key={red} className="mrl-row" data-red="">
-          <span className="mrl-lead" data-under="">
-            <StateDot state="failed" />
-            <span className="mrl-name">{red}</span>
-  
-          </span>
-          <span className="mrl-count">
-            <Said>
-              <span className="mrl-red">FAIL</span>
-            </Said>
-          </span>
-          <span className="mrl-time" />
-          <span className="mrl-chevron" />
-        </div>
-      ))}
+      <Line
+        name={run.name}
+        state={run.state}
+        fill={<Fill track={run.track} state={run.state} />}
+        says={run.says}
+        count={run.count}
+        widest={run.widest}
+        failed={run.failed}
+        time={run.time}
+        open={run.opens === true ? false : undefined}
+      />
+      {run.reds.length === 0 ? null : (
+        <Group>
+          {run.reds.map((red) => (
+            <Line key={red} name={red} state="failed" mono depth={1} verdict="FAIL" />
+          ))}
+        </Group>
+      )}
     </>
   );
 }
 
+/** The rows of a call whose every run is a lane. */
+const laneRows =
+  (lanes: readonly Lane[]): Scene["rows"] =>
+  (at) =>
+    lanes.map((lane) => {
+      const run = drawn(lane, at);
+      return run === null ? null : <LaneRow key={run.name} run={run} />;
+    });
 
-function Played({ call }: { call: Call }): React.ReactElement {
-  const playback = useMemo(
-    () => new Playback(Math.max(...call.lanes.map((lane) => lane.start + lane.takes)), call.speed),
-    [call],
+// ---------------------------------------------------------------------------
+// An opened run, and its failures
+// ---------------------------------------------------------------------------
+
+interface Result {
+  name: string;
+  tests: number;
+  secs: number;
+  usual: number;
+  /** What the record said of a green that had been red. */
+  recovered?: string;
+  /** The first lines of its failure. */
+  failure?: { title: string; message: string };
+}
+
+const RESULTS: readonly Result[] = [
+  { name: "at0707-bash-live-progress.test.ts", tests: 9, secs: 6.1, usual: 6 },
+  { name: "at0966-library-drawn-primitives.test.ts", tests: 14, secs: 6.8, usual: 6.4 },
+  { name: "at1028-a-turn-never-shrinks.test.ts", tests: 5, secs: 4.6, usual: 5, recovered: "red in 2 of the last 9 runs" },
+  {
+    name: "at1054-grouped-turn-finished-and-reopened.test.ts",
+    tests: 4,
+    secs: 11.9,
+    usual: 5.2,
+    failure: {
+      title: "a finished turn reopens where the reader left it",
+      message:
+        "expected the row's top to stay at 412, and it moved to 436\n    at settled (tests/app-test/at1054-grouped-turn-finished-and-reopened.test.ts:118:24)",
+    },
+  },
+  { name: "at1058-report-rows-measured.test.ts", tests: 7, secs: 4.9, usual: 5 },
+  {
+    name: "at1062-transcript-relaunched.test.ts",
+    tests: 3,
+    secs: 8.2,
+    usual: 7.5,
+    failure: { title: "timed out after 5000 ms waiting for the transcript's last row", message: "" },
+  },
+];
+
+const RESULTS_SECS = RESULTS.reduce((sum, result) => sum + result.secs, 0);
+const LONGEST = Math.max(...RESULTS.map((result) => Math.max(result.secs, result.usual)));
+
+function openedRows(at: number): React.ReactNode {
+  let start = 0;
+  const results = RESULTS.map((result) => {
+    const from = start;
+    start += result.secs;
+    const spent = Math.min(result.secs, at - from);
+    // The last result's end is the call's, whatever the sum of tenths came to.
+    const landed = spent >= result.secs || at >= RESULTS_SECS;
+    const state: Standing =
+      at < from ? "pending" : !landed ? "running" : result.failure === undefined ? "passed" : "failed";
+    return { result, state, spent };
+  });
+  const landed = results.filter(({ state }) => state === "passed" || state === "failed");
+  const reds = landed.filter(({ state }) => state === "failed");
+  const over = landed.length === RESULTS.length;
+  const hand = results.find(({ state }) => state === "running")?.result.name;
+  const status = (state: Standing): TugProgressItemStatus =>
+    state === "passed" ? "pass" : state === "failed" ? "fail" : state;
+  return (
+    <>
+      <LaneRow run={drawn({ name: "build-app", unit: "phase", of: 5, start: -36, takes: 36, opens: true }, at)!} />
+      <Line
+        name="app-test"
+        state={!over ? "running" : reds.length > 0 ? "failed" : "passed"}
+        fill={
+          <Fill
+            track={{ kind: "items", items: results.map(({ state }) => status(state)) }}
+            state={over ? "failed" : "running"}
+          />
+        }
+        says={over ? "1 recovered · → tugtool test last --failures" : hand}
+        count={over ? `${RESULTS.length} files` : `${landed.length}/${RESULTS.length} files`}
+        widest={`${RESULTS.length}/${RESULTS.length} files`}
+        failed={reds.length}
+        time={clock(at)}
+        open
+      />
+      <Group>
+        {results.map(({ result, state, spent }) => {
+          const ended = state === "passed" || state === "failed";
+          const passed = result.failure === undefined ? result.tests : result.tests - 1;
+          return (
+            <Line
+              key={result.name}
+              name={result.name}
+              state={state}
+              mono
+              depth={1}
+              fill={ended ? <Wall spent={result.secs / LONGEST} usual={result.usual / LONGEST} /> : null}
+              says={state === "passed" && result.recovered !== undefined ? `recovered · ${result.recovered}` : undefined}
+              verdict={ended ? (state === "passed" ? "PASS" : "FAIL") : state}
+              count={ended ? `${passed}/${result.tests} tests` : undefined}
+              widest={`PASS · ${result.tests}/${result.tests} tests`}
+              time={state === "pending" ? undefined : ended ? `${result.secs.toFixed(1)}s` : clock(spent)}
+            />
+          );
+        })}
+      </Group>
+      <LaneRow run={drawn({ name: "lint-ts", unit: "check", of: 6, start: 0, takes: 30 }, at)!} />
+      <LaneRow run={drawn({ name: "lint-audit", unit: "check", of: 23, start: 0, takes: 38 }, at)!} />
+      {reds.length === 0 ? null : (
+        <Group>
+          {reds.map(({ result }, i) => (
+            <React.Fragment key={result.name}>
+              <Line
+                name={result.name}
+                state="failed"
+                mono
+                says={i === 0 ? undefined : result.failure?.title}
+                verdict="FAIL"
+                time={`${result.secs.toFixed(1)}s`}
+                open={false}
+              />
+              {i > 0 ? null : (
+                <div className="mrl-failure">
+                  <div>{result.failure?.title}</div>
+                  <div className="mrl-failure-message">{result.failure?.message}</div>
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </Group>
+      )}
+    </>
   );
+}
+
+// ---------------------------------------------------------------------------
+// A loop's counters
+// ---------------------------------------------------------------------------
+
+const MOVIES = ["interview-two-shot.mov", "harbour-at-dawn-graded.mov", "titles.mov"];
+const PASSES = 5;
+const LOOP_SECS = 45;
+
+function counterRows(at: number): React.ReactNode {
+  const all = MOVIES.length * PASSES;
+  const done = Math.min(all, Math.floor((at / LOOP_SECS) * all));
+  const over = done === all;
+  const state: Standing = over ? "passed" : "running";
+  const movie = over ? MOVIES.length : Math.floor(done / PASSES);
+  const pass = over ? PASSES : done % PASSES;
+  const items = (total: number, landed: number): TugProgressSingleTrack => ({
+    kind: "items",
+    items: Array.from({ length: total }, (_, i) => (i < landed ? "pass" : i === landed ? "running" : "pending")),
+  });
+  return (
+    <>
+      <Line
+        name="bench"
+        state={state}
+        fill={<Fill track={{ kind: "amount", fill: done / all }} state={state} />}
+        says={over ? undefined : `${MOVIES[movie]}, run ${pass + 1}`}
+        count={over ? `${MOVIES.length} movies` : `${movie}/${MOVIES.length} movies`}
+        widest={`${MOVIES.length}/${MOVIES.length} movies`}
+        time={clock(at)}
+      />
+      <Group>
+        <Line
+          name="Movie"
+          state={state}
+          dot={false}
+          depth={1}
+          fill={<Fill track={items(MOVIES.length, movie)} state={state} />}
+          says={MOVIES[Math.min(movie, MOVIES.length - 1)]}
+        />
+        <Line
+          name="Run"
+          state={state}
+          dot={false}
+          depth={1}
+          fill={<Fill track={items(PASSES, pass)} state={state} />}
+          says={`run ${Math.min(pass + 1, PASSES)}`}
+        />
+      </Group>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// A wait, and work of unknown size
+// ---------------------------------------------------------------------------
+
+const WAIT_LIMIT = 120;
+const TRY_EVERY = 5;
+const HELD_AT = 80;
+const CRAWL_SECS = 95;
+
+function waitRow(at: number, short = false): React.ReactElement {
+  const spent = Math.min(at, HELD_AT);
+  const over = at >= HELD_AT;
+  const tries = Math.floor(spent / TRY_EVERY) + 1;
+  const state: Standing = over ? "passed" : "running";
+  return (
+    <Line
+      name="server"
+      state={state}
+      fill={
+        <Fill
+          track={{
+            kind: "wait",
+            fill: spent / WAIT_LIMIT,
+            tries: Array.from({ length: tries }, (_, i) => (i * TRY_EVERY) / WAIT_LIMIT),
+          }}
+          state={state}
+        />
+      }
+      says={short ? undefined : over ? "200 OK" : "not yet · exit 7"}
+      count={over ? `held after ${tries} tries` : `${tries} ${tries === 1 ? "try" : "tries"}`}
+      time={short ? undefined : clock(spent)}
+    />
+  );
+}
+
+function openRow(at: number, short = false): React.ReactElement {
+  const over = at >= CRAWL_SECS;
+  const state: Standing = over ? "passed" : "running";
+  return (
+    <Line
+      name="crawl"
+      state={state}
+      fill={<Fill track={{ kind: "open" }} state={state} />}
+      says={short ? undefined : over ? "queue empty" : `docs.example.com/reference/${Math.floor(at / 4) + 1}/index.html`}
+      count={`${n(Math.floor(Math.min(at, CRAWL_SECS) * 4.34))} pages`}
+      time={short ? undefined : clock(Math.min(at, CRAWL_SECS))}
+    />
+  );
+}
+
+function waitRows(at: number): React.ReactNode {
+  return (
+    <>
+      {waitRow(at)}
+      {openRow(at)}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The Jobs placard
+// ---------------------------------------------------------------------------
+
+/** A run in a placard's row says no time and no words after its name. */
+function placardRun(lane: Lane, at: number): React.ReactElement {
+  const run = drawn(lane, at)!;
+  return <LaneRow run={{ ...run, says: undefined, time: undefined, opens: false, reds: [] }} />;
+}
+
+const PLACARD: readonly { job: string; row: (at: number) => React.ReactElement }[] = [
+  {
+    job: "Run the deck's tests",
+    row: (at) => placardRun({ name: "bun test · tugdeck", unit: "test", of: 15_855, start: 0, takes: 74, fails: [9000] }, at),
+  },
+  {
+    job: "Build the app",
+    row: (at) => placardRun({ name: "build-app", unit: "phase", of: ["render", "deck", "rust", "swift", "sign"], start: 0, takes: 60 }, at),
+  },
+  { job: "Wait for the server", row: (at) => waitRow(at, true) },
+  { job: "Crawl the reference", row: (at) => openRow(at, true) },
+];
+
+function Placard({ at }: { at: number }): React.ReactElement {
+  return (
+    <div className="mrl-placard">
+      {PLACARD.map(({ job, row }) => (
+        <div key={job}>
+          <div className="mrl-job">{job}</div>
+          <div className="mrl-rows">{row(at)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------
+
+interface Scene {
+  title: string;
+  note: string;
+  command?: string;
+  length: number;
+  speed: number;
+  /** The call's rows, `at` seconds into it. */
+  rows: (at: number) => React.ReactNode;
+  /** Drawn a second time in a narrow place. */
+  narrow?: boolean;
+  /** Drawn as the Jobs placard, and not as a report. */
+  placard?: boolean;
+}
+
+const SCENES: readonly Scene[] = [
+  ...CALLS.map(({ lanes, ...call }) => ({
+    ...call,
+    length: Math.max(...lanes.map((lane) => lane.start + lane.takes)),
+    rows: laneRows(lanes),
+  })),
+  {
+    title: "An opened run, and its failures",
+    note: "A result's wall time is behind its name, against the slowest in the list, with a tick at what it usually takes. It is a measure, so it stays, and it is the text's colour, never green or red. The first failure shows its first lines; a later one says its first in the row. The rows a run opens alternate among themselves.",
+    command: "just app-test-changed",
+    length: RESULTS_SECS,
+    speed: 5,
+    rows: openedRows,
+    narrow: true,
+  },
+  {
+    title: "A loop inside a loop",
+    note: "A counter has no dot and keeps its place. What it is on follows its name.",
+    command: "scripts/bench-movies",
+    length: LOOP_SECS,
+    speed: 4,
+    rows: counterRows,
+  },
+  {
+    title: "A wait, and work of unknown size",
+    note: "A wait fills with the time spent of the time allowed, cut where each try was made. Work of unknown size moves along its lower edge.",
+    command: "tugtool report wait …; scripts/crawl",
+    length: CRAWL_SECS,
+    speed: 6,
+    rows: waitRows,
+  },
+  {
+    title: "The Jobs placard",
+    note: "The same row at the placard's width, with no time and no words after the name.",
+    length: CRAWL_SECS,
+    speed: 6,
+    rows: () => null,
+    placard: true,
+  },
+];
+
+function Played({ scene }: { scene: Scene }): React.ReactElement {
+  const playback = useMemo(() => new Playback(scene.length, scene.speed), [scene]);
   const at = useSyncExternalStore(playback.subscribe, playback.getSnapshot);
   useEffect(() => {
     playback.play();
     return playback.stop;
   }, [playback]);
-  const runs = call.lanes.map((lane) => drawn(lane, at)).filter((run): run is Drawn => run !== null);
   return (
     <section className="mk-section">
-      <h2 className="mk-section-title">{call.title}</h2>
-      <p className="mrl-note">{call.note}</p>
+      <h2 className="mk-section-title">{scene.title}</h2>
+      <p className="mrl-note">{scene.note}</p>
       <div className="mrl-controls">
-        <code className="mrl-command">{call.command}</code>
+        <code className="mrl-command">{scene.command}</code>
         <span className="mrl-clock">{clock(at)}</span>
         <TugPushButton size="xs" emphasis="outlined" onClick={playback.play}>
           Replay
         </TugPushButton>
       </div>
-      {(call.narrow === true ? [false, true] : [false]).map((narrow) => (
-        <div key={String(narrow)} className="mrl-report" data-narrow={narrow ? "" : undefined}>
-          {runs.map((run) => (
-            <LaneRow key={run.name} run={run} />
-          ))}
-        </div>
-      ))}
+      {scene.placard === true ? (
+        <Placard at={at} />
+      ) : (
+        (scene.narrow === true ? [false, true] : [false]).map((narrow) => (
+          <div key={String(narrow)} className="mrl-report mrl-rows" data-narrow={narrow ? "" : undefined}>
+            {scene.rows(at)}
+          </div>
+        ))
+      )}
     </section>
   );
 }
@@ -441,8 +864,8 @@ function Played({ call }: { call: Call }): React.ReactElement {
 export function LiveRows(): React.ReactElement {
   return (
     <>
-      {CALLS.map((call) => (
-        <Played key={call.title} call={call} />
+      {SCENES.map((scene) => (
+        <Played key={scene.title} scene={scene} />
       ))}
     </>
   );

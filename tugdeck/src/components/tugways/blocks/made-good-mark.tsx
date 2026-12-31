@@ -34,7 +34,7 @@ export function MadeGoodMark({ toolUseId }: { toolUseId: string }): React.ReactE
   return (
     <TugQuietLine
       className="made-good-mark"
-      icon={<CircleCheck size={16} aria-hidden="true" />}
+      icon={<CircleCheck size={16} className="made-good-mark-icon" aria-hidden="true" />}
       description={
         <span data-slot="made-good-mark-words" data-tugx-findable="">
           {words}

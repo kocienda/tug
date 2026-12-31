@@ -1,24 +1,29 @@
 /**
- * at1058-report-rows-measured.test.ts — a call's report is a table of two-line
- * rows, words over a bar the width of the table, measured in the real app.
+ * at1058-report-rows-measured.test.ts — a call's report is a table of one-line
+ * rows, each with its bar behind its words, measured in the real app.
  *
- * One call runs ten lanes. While it runs: every closed row is 30 px; a lane
- * that has said it finished is settled, its time stopped and its marks still,
- * though the call goes on; a lane in hand says what it is on after its name;
+ * One call runs ten lanes. While it runs: every closed row is 24 px; a lane
+ * that has said it finished is settled, its time stopped, its marks still and
+ * its bar gone, though the call goes on; a lane in hand has its bar, and says
+ * what it is on after its name;
  * and the whole report is ten rows, the space under each and the padding over
- * the first, with nothing under the last. A lane is then opened whose results say more
- * than any run's own count does: its counts end and its times are ruled in line
- * with the runs', and no run's bar moves, nor when it is closed. At the call's
- * end every row is still 30 px, and the red among them has cost its own line
- * and its one line of failure, and has moved no bar. Throughout, every bar at
+ * the first, with nothing under the last. A lane that counts to 1,229 does not
+ * widen the counts' column as it goes. In a narrow table what a lane is on is
+ * cut in its middle and ends short of the counts, and its name is whole. A lane
+ * is then opened whose results say more than any run's own count does: its
+ * counts end and its times are ruled in line with the runs', and no run's bar
+ * moves, nor when it is closed. At the call's
+ * end every row is still 24 px and no run has a bar to see, and the red among
+ * them has cost its own line and its one line of failure, and has moved no bar.
+ * A result's wall time stays. Throughout, every bar at
  * one depth is one length, and in a narrow table too, where no run's name and
  * no count is cut.
  *
- * The counts and times pack to the right as the block header's sections do, a
- * count no wider than its words and its rule and every time one width, in the
- * header's weight and colour. Their face and size are not the header's: the
+ * The counts and the times are each a column of the whole call, as wide as the
+ * widest in it and no wider, in the header's weight and colour. Their face and
+ * size are not the header's: the
  * header's code face at 10px read too small beside a row's name, so a row sets
- * them in the proportional face, with lining figures, at 11px.
+ * them in the proportional face, with lining figures of one width, at 11px.
  *
  * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-table.css
@@ -45,20 +50,25 @@ const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${CALL}"]`;
 const RUN = `${BLOCK} [data-slot="report-figure"]`;
 const RESULT = `${BLOCK} [data-slot="report-figure-row"]`;
 
-/** A line of words, 4px, and the bar. */
-const ROW_PX = 30;
+/** A line of words, with its bar behind them. */
+const ROW_PX = 24;
 /** The space under a row. */
-const GAP_PX = 10;
-/** A red is its line of words alone. */
-const RED_PX = 20;
-/** The table's own padding, over its first row. */
-const PADDING_PX = 8;
+const GAP_PX = 3;
+/** The table's own padding, over its first row and under the last one's space. */
+const PADDING_PX = 9;
+/** What the results' list keeps of its right for its scroll bar. */
+const LANE_PX = 6;
 
 const LANES = ["rust", "deck", "code", "proto", "lint", "bunx tsc --noEmit", "types", "plug", "swift", "bun test tugcode"];
 /** Finished while the call goes on, and the one opened. */
 const SETTLED = 0;
 /** Goes red at the end. */
 const RED = 9;
+/** Counts tests to {@link MANY}, and names none of them. */
+const COUNTER = 4;
+const MANY = 1_229;
+/** The rule before a time, and the room after it. */
+const RULE_PX = 9;
 /** A narrow card's table. */
 const NARROW_PX = 400;
 
@@ -67,11 +77,14 @@ interface Box {
   height: number;
   barLeft: number | null;
   barRight: number | null;
-  /** Where the count ends, and where the rule before the time stands. */
-  edges: [number, number];
-  /** The room in the count that neither its words nor what leads them take. */
-  slack: number;
-  timeWidth: number;
+  /** How much of its bar is seen, 0…1. */
+  seen: number | null;
+  /** Where the count ends, and where the time's column starts and ends. */
+  edges: [number, number, number];
+  /** How wide the count's column and the time's are, as this row has them. */
+  columns: [number, number];
+  /** How wide this row's count and time are in them. */
+  takes: [number, number];
 }
 
 interface Reading {
@@ -80,6 +93,8 @@ interface Reading {
   right: number;
   runs: Box[];
   results: Box[];
+  /** Every row of the table, whatever it is of. */
+  rows: Box[];
 }
 
 const READ = `(function () {
@@ -89,18 +104,22 @@ const READ = `(function () {
     const b = bar === null ? null : bar.getBoundingClientRect();
     const count = el.querySelector(".tug-progress-row-count");
     const time = el.querySelector(".tug-progress-row-time");
-    // Less the 10px after the rule, and the rule.
-    const slack = (cell) =>
-      cell.getBoundingClientRect().width - 11 -
-      Array.from(cell.children).reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+    const c = count.getBoundingClientRect();
+    const t = time.getBoundingClientRect();
+    const said = document.createRange();
+    said.selectNodeContents(time);
     return {
       top: r.top,
       height: r.height,
       barLeft: b === null ? null : b.left,
       barRight: b === null ? null : b.right,
-      edges: [count.getBoundingClientRect().right, time.getBoundingClientRect().left],
-      slack: slack(count),
-      timeWidth: time.getBoundingClientRect().width,
+      seen: bar === null ? null : parseFloat(getComputedStyle(bar).opacity),
+      edges: [c.right, t.left, t.right],
+      columns: [c.width, t.width],
+      takes: [
+        Array.from(count.children).reduce((sum, part) => sum + part.getBoundingClientRect().width, 0),
+        said.getBoundingClientRect().width,
+      ],
     };
   };
   const all = (selector) => Array.from(document.querySelectorAll(selector)).map(box);
@@ -110,6 +129,7 @@ const READ = `(function () {
     right: table.getBoundingClientRect().right - parseFloat(getComputedStyle(table).paddingRight),
     runs: all(${JSON.stringify(RUN)}),
     results: all(${JSON.stringify(RESULT)}),
+    rows: all(${JSON.stringify(`${BLOCK} [data-slot="report-figures"] .tug-progress-row`)}),
   };
 })()`;
 
@@ -169,7 +189,11 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
               ...(failed && index === 2 ? { title: "it settles", passed: 1_203 } : {}),
             })),
             ...(landed === 3 ? { finished: true } : {}),
+            ...(i === COUNTER ? { done: landed === 3 ? MANY : landed, total: MANY, unit: "test", units: undefined } : {}),
           });
+        const TABLE = `${BLOCK} [data-slot="report-figures"]`;
+        const widen = (width: string): Promise<unknown> =>
+          card.evalJS(`(document.querySelector(${JSON.stringify(TABLE)}).style.width = ${JSON.stringify(width)}, true)`);
 
         await app.driveSession("A", { op: "send", text: "run ci" });
         await frame({ type: "prompt_anchor", promptUuid: `${SID}-u1` });
@@ -201,10 +225,50 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         const moving = (i: number): string =>
           `document.querySelectorAll(${JSON.stringify(RUN)})[${i}].getAnimations({ subtree: true }).filter((a) => a.playState === "running").length`;
         await until(`${moving(SETTLED)} === 0`);
+        const besideSettled = (await read()).runs.map((run) => run.seen);
         const live = await card.evalJS<number>(moving(1));
         const said = await card.evalJS<string[]>(
           `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN} .tug-progress-row-description`)})).map((el) => el.textContent)`,
         );
+
+        // ── A count goes from one figure to three, and its column stays ────
+        const counterSays = `document.querySelectorAll(${JSON.stringify(`${RUN} .tug-progress-row-count`)})[${COUNTER}].textContent`;
+        const counts = [{ said: await card.evalJS<string>(counterSays), width: (await read()).runs[COUNTER]!.columns[0] }];
+        await frame({
+          type: "report",
+          tool_use_id: CALL,
+          run_id: `${SID}-lane-${COUNTER}`,
+          seq: (seq += 1),
+          shape: "items",
+          label: LANES[COUNTER],
+          text: "987 landed",
+          done: 987,
+          total: MANY,
+          failures: 0,
+          unit: "test",
+        });
+        await until(`${counterSays} !== ${JSON.stringify(counts[0]!.said)}`);
+        counts.push({ said: await card.evalJS<string>(counterSays), width: (await read()).runs[COUNTER]!.columns[0] });
+
+        // ── While it runs, in a narrow table ───────────────────────────────
+        await widen(`${NARROW_PX}px`);
+        const says = `${RUN} .tug-progress-row-description .tug-middle-cut-run[data-truncated]`;
+        await until(`document.querySelectorAll(${JSON.stringify(says)}).length === ${LANES.length - 2}`);
+        const runningNarrow = await read();
+        const words = await card.evalJS<{ full: string; cut: string; short: number; nameCut: boolean }[]>(`Array.from(
+          document.querySelectorAll(${JSON.stringify(says)}),
+        ).map((run) => {
+          const row = run.closest(".tug-progress-row");
+          return {
+            full: run.querySelector(".tug-middle-cut-full").textContent,
+            cut: run.querySelector(".tug-middle-cut-cut").textContent,
+            short: row.querySelector(".tug-progress-row-count").getBoundingClientRect().left - run.getBoundingClientRect().right,
+            nameCut: row.querySelector(".tug-progress-row-label [data-truncated]") !== null,
+          };
+        })`);
+        await shoot("running-narrow");
+        await widen("");
+        note("at1058 words", JSON.stringify({ counts, words }));
 
         // ── A press opens the settled lane ─────────────────────────────────
         const before = await read();
@@ -226,6 +290,9 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         await frame({ type: "tool_result", tool_use_id: CALL, is_error: true, output: "Exit code 1" });
         await until(`document.querySelectorAll(${JSON.stringify(`${RUN}[data-state="running"]`)}).length === 0`);
         await until(`document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figure-red-preview"]`)}) !== null`);
+        await until(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN} .tug-progress-row-track`)})).every((el) => getComputedStyle(el).opacity === "0")`,
+        );
         const ended = await read();
         const red = await card.evalJS<number>(
           `document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figure-reds"]`)}).getBoundingClientRect().height`,
@@ -248,15 +315,12 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         const headerType = await typeOf(`${BLOCK} [data-slot="tool-call-header-duration"] .tug-badge`);
         const rowType = await typeOf(`${RUN} :is(.tug-progress-row-count, .tug-progress-row-time)`);
         note("at1058 type", JSON.stringify({ headerType, rowType }));
-        note("at1058 readings", JSON.stringify({ running, opened, ended, live, times, settledTime, said, red }));
+        note("at1058 readings", JSON.stringify({ opened: opened.results, live, times, settledTime, said, red }));
 
         // ── The same report in a narrow card ───────────────────────────────
         // The red's file name is too long for the line there, and says when the
         // names have been fitted to it.
-        await card.evalJS(`(function () {
-          document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figures"]`)}).style.width = "${NARROW_PX}px";
-          return true;
-        })()`);
+        await widen(`${NARROW_PX}px`);
         await until(
           `document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figure-red"] .tug-progress-row-label [data-truncated]`)}) !== null`,
         );
@@ -264,11 +328,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         const lost = await card.evalJS<string[]>(`(function () {
           const runs = Array.from(document.querySelectorAll(${JSON.stringify(RUN)}));
           const names = runs.map((run) => run.querySelector(".tug-progress-row-label .tug-middle-cut-run"));
-          const counts = runs.flatMap((run) => Array.from(run.querySelectorAll(".tug-progress-row-words")));
-          return [
-            ...names.filter((el) => el.hasAttribute("data-truncated") || el.scrollWidth > el.clientWidth),
-            ...counts.filter((el) => el.scrollWidth > el.clientWidth),
-          ].map((el) => el.textContent);
+          return names.filter((el) => el.hasAttribute("data-truncated") || el.scrollWidth > el.clientWidth).map((el) => el.textContent);
         })()`);
         await shoot("narrow");
         note("at1058 narrow", JSON.stringify({ narrow, lost }));
@@ -282,7 +342,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect([rowFace, rowSize, rowFigures], "in the name's face, at a size of their own").toEqual([
           nameFace,
           "11px",
-          "lining-nums",
+          "lining-nums tabular-nums",
         ]);
         const [, nameSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red"] .tug-progress-row-label`))[0]!.split(" | ");
         const [, failureSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red-preview"]`))[0]!.split(" | ");
@@ -290,18 +350,29 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect(parseFloat(failureSize!), "a failure's text is smaller than the row it explains").toBeLessThan(parseFloat(nameSize!));
 
         const tenRows = LANES.length * (ROW_PX + GAP_PX) + PADDING_PX;
-        for (const [when, reading] of Object.entries({ running, opened, closed, ended, narrow })) {
+        for (const [when, reading] of Object.entries({ running, runningNarrow, opened, closed, ended, narrow })) {
           expect(reading.runs.map((run) => run.height), `every run is one row, ${when}`).toEqual(LANES.map(() => ROW_PX));
           expect(edges(reading.runs), `the counts end in line, ${when}`).toHaveLength(1);
-          for (const run of reading.runs) expect(run.slack, `a count hugs its rule, ${when}`).toBeCloseTo(0, 0);
-          expect(new Set(reading.runs.map((run) => run.timeWidth)).size, `every time is one width, ${when}`).toBe(1);
+          for (const [i, rule] of [0, RULE_PX].entries()) {
+            const widest = Math.max(...reading.rows.map((row) => row.takes[i]!));
+            for (const row of reading.rows) {
+              expect(row.columns[i]! - rule, `a column is as wide as its widest, so no count is cut, ${when}`).toBeCloseTo(widest, 0);
+            }
+          }
+          expect(edges(reading.rows), `every row has the same columns, ${when}`).toHaveLength(1);
           expect(lengths(reading.runs), `every run's bar is one length, ${when}`).toHaveLength(1);
-          for (const row of [...reading.runs, ...reading.results]) {
-            if (row.barRight !== null) expect(row.barRight, `a bar runs to the table's edge, ${when}`).toBeCloseTo(reading.right, 0);
+          for (const row of reading.runs) expect(row.barRight, `a bar runs to the table's edge, ${when}`).toBeCloseTo(reading.right, 0);
+          for (const row of reading.results) {
+            if (row.barRight !== null) expect(row.barRight, `a wall's box ends at its scroll bar's lane, ${when}`).toBeCloseTo(reading.right - LANE_PX, 0);
           }
         }
         expect(running.table, "ten rows, the space under each and the padding").toBeCloseTo(tenRows, 0);
         expect(live, "a lane in hand still pulses when a finished one is still").toBeGreaterThan(0);
+        expect(besideSettled, "a lane in hand has its bar and a finished one none").toEqual(
+          LANES.map((_, i) => (i === SETTLED ? 0 : 1)),
+        );
+        expect(ended.runs.map((run) => run.seen), "no run that has ended has a bar").toEqual(LANES.map(() => 0));
+        expect(opened.results.map((row) => row.seen), "a result keeps its wall time").toEqual([1, 1, 1]);
         expect(settledTime, "a finished lane's clock has stopped").toBe(times[SETTLED]!);
         expect(said[SETTLED], "a lane that passed has nothing to add").toBe("");
         expect(said[1], "one in hand says what it is on").toStartWith("deck/a-file-with-quite-a-long-name-1.test.ts");
@@ -315,11 +386,19 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect(bars(ended), "nor does a count that ends, or gains a failure").toEqual(bars(running));
 
         expect(cut, "the failures are whole").toBe(false);
-        expect(lost, "no run's name and no count is cut in a narrow card").toEqual([]);
+        expect(lost, "no run's name is cut in a narrow card").toEqual([]);
+        expect(counts.map((c) => c.said), "a lane counted on").toEqual(["1/1,229 tests", "987/1,229 tests"]);
+        expect(counts[1]!.width, "and its column did not move").toBe(counts[0]!.width);
+        for (const { full, cut: shown, short, nameCut } of words) {
+          const [head, tail] = shown.split("…");
+          expect(head!.length > 0 && tail!.length > 0 && full.startsWith(head!) && full.endsWith(tail!), `"${shown}" keeps both ends`).toBe(true);
+          expect(short, "the words end short of the count").toBeGreaterThanOrEqual(12);
+          expect(nameCut, "and gave way before the name").toBe(false);
+        }
 
         // Its line, its one line of failure, and the space under both.
-        expect(red, "a red is a line and its first lines").toBeGreaterThan(RED_PX + GAP_PX);
-        expect(red).toBeLessThan(2 * ROW_PX);
+        expect(red, "a red is a line and its first lines").toBeGreaterThan(ROW_PX + GAP_PX);
+        expect(red).toBeLessThan(2 * (ROW_PX + GAP_PX));
         expect(ended.table, "ten rows, the red and the padding").toBeCloseTo(tenRows + red, 0);
       } finally {
         await app.close();

@@ -104,6 +104,20 @@ describe("items", () => {
     expect(said(f)).toEqual({ state: "passed", count: "2 files", description: "Finished · 1 recovered · 1 skipped", failed: 0 });
   });
 
+  test("the room a count needs is its total written twice, the same from the first report to the end", () => {
+    const room = (run: Partial<Run>, state: ReportCallState = "running") => figure({ label: "r", ...run }, state).countRoom;
+    const tests = { unit: "test", total: 1229, failures: 0 };
+    expect([
+      room({ ...tests, done: 0 }),
+      room({ ...tests, done: 987, failures: 2 }),
+      room({ ...tests, done: 1229, finished: true }, "finished"),
+    ]).toEqual(Array(3).fill("1,229/1,229 tests"));
+    expect(room({ shape: "stages", unit: "phase", total: 3, units: [row("bundle", 0, { status: "running" })] })).toBe("3/3 phases");
+    expect(room({ unit: "byte", done: 408e6, total: 1e9 }), "a size is widest with its decimal, in megabytes").toBe("99.9 MB/1.0 GB");
+    expect(room({ unit: "percent", done: 4, total: 100 })).toBe("100%");
+    expect([room({ unit: "page", done: 412 }), room({ shape: "wait", unit: "probe", done: 3 })], "with no total there is none").toEqual(["", ""]);
+  });
+
   test("errors are counted by their reds alone", () => {
     const tsc: Run = { runId: "r", label: "tsc", unit: "error", done: 0, total: 0, failures: 0, units: [] };
     expect(figure(tsc, "running").count).toBe("no errors yet");
@@ -424,9 +438,9 @@ describe("waits", () => {
 
   test("one that says how long it may take is drawn against that, and holds where it ended", () => {
     const timed = { ...wait, limitMs: 600_000, firstAtMs: NOW - 300_000, reportAtMs: NOW - 150_000 };
-    expect(figure(timed, "running").track).toEqual({ kind: "wait", fill: 0.5 });
-    expect(figure({ ...timed, finished: true }, "finished").track).toEqual({ kind: "wait", fill: 0.25 });
-    expect(figure({ ...timed, limitMs: 60_000 }, "running").track).toEqual({ kind: "wait", fill: 1 });
+    expect(figure(timed, "running").track).toMatchObject({ kind: "wait", fill: 0.5 });
+    expect(figure({ ...timed, finished: true }, "finished").track).toMatchObject({ kind: "wait", fill: 0.25 });
+    expect(figure({ ...timed, limitMs: 60_000 }, "running").track).toMatchObject({ kind: "wait", fill: 1 });
   });
 
   test("one that sends its fields is read from them, and not from its sentence", () => {
@@ -441,9 +455,27 @@ describe("waits", () => {
     };
     const f = figure(fields, "running");
     expect(f).toMatchObject({ description: "exit 7", spent: "5m 00s", left: "~1m 05s left", count: "22 tries" });
-    expect(f.track).toEqual({ kind: "wait", fill: 0.5 });
+    // Asked 22 times, evenly from its start to its latest report.
+    expect(f.track).toMatchObject({ kind: "wait", fill: 0.5 });
+    const tries = f.track.kind === "wait" ? (f.track.tries ?? []) : [];
+    expect([tries.length, tries[0], tries[21]!.toFixed(3), (tries[1]! * 21).toFixed(3)]).toEqual([22, 0, "0.400", "0.400"]);
+    const once = figure({ ...fields, done: 1 }, "running").track;
+    expect(once).toMatchObject({ tries: [0] });
     const held = figure({ ...fields, finished: true }, "running");
     expect(held).toMatchObject({ state: "passed", description: "exit 7", spent: "4m 00s", left: undefined });
+  });
+
+  test("a wait on a size counts bytes, which are no tries, and one of many tries draws none", () => {
+    const timed: Partial<Run> = {
+      shape: "wait",
+      limitMs: 600_000,
+      wait: { elapsedMs: 300_000 },
+      firstAtMs: NOW - 300_000,
+      reportAtMs: NOW,
+    };
+    const watched = figure({ ...timed, unit: "byte", done: 5_000_000_000 }, "running");
+    expect([watched.count, watched.track]).toEqual(["5.0 GB", { kind: "wait", fill: 0.5 }]);
+    expect(figure({ ...timed, unit: "probe", done: 5_000 }, "running").track).toEqual({ kind: "wait", fill: 0.5 });
   });
 
   test("a run of things called probes is no wait once its reporter says so", () => {

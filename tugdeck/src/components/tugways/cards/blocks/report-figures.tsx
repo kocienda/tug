@@ -2,19 +2,22 @@
  * ReportFigures — what a call's command reported, as one table of rows,
  * from its first report on.
  *
- * A row is its words over its bar: two lines, and nothing stands under the last
- * of them. Top to bottom:
+ * A row is one line with its bar behind its words, and nothing stands under the
+ * last of them. Top to bottom:
  *
  *   1. **A row per run**, in the order they first reported, with a nested
  *      run's counters and the runs under its units indented beneath it. After
  *      its name it says what is in hand, then how it went and the next act. A run
  *      that lists its units is a press, which opens them under it: a result to
- *      a row, its bar the wall time against the longest in the list and a tick
- *      at what it usually takes. Past twelve the list scrolls.
- *   2. **A row per red**, whichever run it is of, in the order they failed.
- *      The first shows the first lines of its failure under it; a later one
- *      says its first line in the row, which is one line, having no bar. A
- *      press opens the whole text.
+ *      a row, the wall time behind its name against the longest in the list and
+ *      a tick at what it usually takes. Past twelve the list scrolls.
+ *      A phase that failed is a row under its run.
+ *   2. **A row per red** among the things the runs counted, whichever run it is
+ *      of, in the order they failed.
+ *
+ * The first red of the call, a phase or not, shows the first lines of its
+ * failure under it; a later one says its first line in the row. A press opens
+ * the whole text.
  *
  * The same rows stand while the call runs and after it returns. A run that
  * says it finished takes its verdict at once, and what comes late adds rows.
@@ -91,13 +94,19 @@ export function ReportFigures({
   foldKey,
 }: ReportFiguresProps): React.ReactElement {
   const { rows } = reportTable(entry ?? { runs: [] }, state, nowMs, { callFailed, jobCompleted });
+  // Not appearance state: the order the reds were first seen in, which the
+  // rows, being in run order, do not carry.
+  const seen = useRef<readonly string[]>([]);
+  const reds = redsOf(rows);
+  seen.current = landingOrder(seen.current, reds.map((red) => red.key));
+  const [firstRed] = seen.current;
   return (
     <TugProgressTable className="report-figures" data-slot="report-figures" data-state={state}>
       {before}
       {rows.map((row) => (
-        <RunRows key={row.key} row={row} nowMs={nowMs} foldKey={foldKey} />
+        <RunRows key={row.key} row={row} nowMs={nowMs} foldKey={foldKey} firstRed={firstRed} />
       ))}
-      <Reds rows={rows} foldKey={foldKey} />
+      <Reds reds={reds} order={seen.current} foldKey={foldKey} />
     </TugProgressTable>
   );
 }
@@ -134,17 +143,20 @@ function Opened({ open, children }: { open: boolean; children: React.ReactNode }
 // A run
 // ---------------------------------------------------------------------------
 
-/** A run, then what a press on it opens, its counters, and the runs under it. */
+/** A run, then what a press on it opens, its phases that failed, its counters, and the runs under it. */
 function RunRows({
   row,
   nowMs,
   foldKey,
+  firstRed,
   depth = 0,
   underName = null,
 }: {
   row: ReportRow;
   nowMs: number;
   foldKey: string;
+  /** The key of the call's first red, which alone shows its failure's first lines. */
+  firstRed: string | undefined;
   depth?: number;
   underName?: ReportChildRow["underName"];
 }): React.ReactElement {
@@ -171,6 +183,20 @@ function RunRows({
           <Results id={id} open={open} units={results} nowMs={nowMs} depth={depth + 1} />
         </Opened>
       ) : null}
+      {row.redsArePhases
+        ? row.reds.map((unit) => {
+            const key = redKeyOf(row, unit);
+            return (
+              <RedRows
+                key={key}
+                unit={unit}
+                first={key === firstRed}
+                foldKey={`${foldKey}-red-full-${key}`}
+                depth={depth + 1}
+              />
+            );
+          })
+        : null}
       {row.track.kind === "levels"
         ? row.track.levels.map((level) => (
             <TugProgressRow
@@ -181,7 +207,7 @@ function RunRows({
               showDot={false}
               depth={depth + 1}
               track={level.track}
-              count={level.description}
+              description={level.description}
             />
           ))
         : null}
@@ -192,6 +218,7 @@ function RunRows({
           underName={child.underName}
           nowMs={nowMs}
           foldKey={foldKey}
+          firstRed={firstRed}
           depth={depth + 1}
         />
       ))}
@@ -254,9 +281,9 @@ function Results({
 }
 
 /**
- * One unit: its name, `PASS · 2/2 tests` and its time, over its wall time as a
- * bar. A green the record had red says so where its bar would be, with what the
- * record said of it.
+ * One unit: its name, `PASS · 2/2 tests` and its time, with its wall time behind
+ * them. A green the record had red says so after its name, with what the record
+ * said of it.
  */
 function ResultRow({
   unit,
@@ -288,7 +315,8 @@ function ResultRow({
       verdict={WORD[unit.status]}
       count={testsOf(unit)}
       time={timeOf(unit, nowMs)}
-      {...(recovered ? { detail: `recovered · ${unit.history}` } : { wall })}
+      description={recovered ? `recovered · ${unit.history}` : undefined}
+      wall={wall}
     />
   );
 }
@@ -300,28 +328,40 @@ function ResultRow({
 interface Red {
   key: string;
   unit: RunUnit;
+  /** Whether it is a phase, which stands under its run. */
+  phase: boolean;
 }
+
+const redKeyOf = (row: ReportRow, unit: RunUnit): string => `${row.key}-${keyOf(unit)}`;
 
 /** Every red of a call, a nested run's among them. */
 const redsOf = (rows: readonly ReportRow[]): Red[] =>
   rows.flatMap((row) => [
-    ...row.reds.map((unit) => ({ key: `${row.key}-${keyOf(unit)}`, unit })),
+    ...row.reds.map((unit) => ({ key: redKeyOf(row, unit), unit, phase: row.redsArePhases })),
     ...redsOf(row.children.map((child) => child.row)),
   ]);
 
-/** The reds, in the order they failed. */
-function Reds({ rows, foldKey }: { rows: readonly ReportRow[]; foldKey: string }): React.ReactElement | null {
-  // Not appearance state: the order the reds were first seen in, which the
-  // rows, being in run order, do not carry.
-  const seen = useRef<readonly string[]>([]);
-  const reds = new Map(redsOf(rows).map((red) => [red.key, red.unit]));
-  seen.current = landingOrder(seen.current, [...reds.keys()]);
-  if (reds.size === 0) return null;
+/** The reds that are no phase, in the order they failed. */
+function Reds({
+  reds,
+  order,
+  foldKey,
+}: {
+  reds: readonly Red[];
+  /** The key of every red of the call, in the order they failed. */
+  order: readonly string[];
+  foldKey: string;
+}): React.ReactElement | null {
+  const units = new Map(reds.filter((red) => !red.phase).map((red) => [red.key, red.unit]));
+  if (units.size === 0) return null;
   return (
     <TugProgressRowGroup data-slot="report-figure-reds">
-      {seen.current.map((key, i) => (
-        <RedRows key={key} unit={reds.get(key)!} first={i === 0} foldKey={`${foldKey}-red-full-${key}`} />
-      ))}
+      {order.map((key, i) => {
+        const unit = units.get(key);
+        return unit === undefined ? null : (
+          <RedRows key={key} unit={unit} first={i === 0} foldKey={`${foldKey}-red-full-${key}`} />
+        );
+      })}
     </TugProgressRowGroup>
   );
 }
@@ -331,7 +371,17 @@ function Reds({ rows, foldKey }: { rows: readonly ReportRow[]; foldKey: string }
  * press opens the whole, and nothing of a later one, whose row says its first
  * line. A failure already whole under its row has nothing to open.
  */
-function RedRows({ unit, first, foldKey }: { unit: RunUnit; first: boolean; foldKey: string }): React.ReactElement {
+function RedRows({
+  unit,
+  first,
+  foldKey,
+  depth = 0,
+}: {
+  unit: RunUnit;
+  first: boolean;
+  foldKey: string;
+  depth?: number;
+}): React.ReactElement {
   const [chosen, setOpen] = useReportFold(foldKey);
   const id = useId();
   const preview = failurePreview(unit.title, unit.message);
@@ -343,8 +393,8 @@ function RedRows({ unit, first, foldKey }: { unit: RunUnit; first: boolean; fold
     <>
       <TugProgressRow
         data-slot="report-figure-red"
-        layout="inline"
         mono
+        depth={depth}
         label={unit.name}
         state={unit.status}
         verdict={WORD[unit.status]}
@@ -354,7 +404,7 @@ function RedRows({ unit, first, foldKey }: { unit: RunUnit; first: boolean; fold
       />
       {says ? (
         <Opened open={open}>
-          <div id={id}>
+          <div id={id} style={{ "--tugx-report-figures-depth": depth } as React.CSSProperties}>
             {open ? (
               <Failure title={unit.title} message={unit.message} history={first ? undefined : unit.history} whole />
             ) : first ? (

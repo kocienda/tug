@@ -58,6 +58,12 @@
   font-size: var(--tug-font-size-sm);
 }
 
+/* The product's table brings its own space over and under, and its rows theirs
+   at the sides. */
+.mrf-report.mrf-today {
+  padding: 0 6px;
+}
+
 /* ---- The parts ---------------------------------------------------------- */
 
 .mrf-lead {

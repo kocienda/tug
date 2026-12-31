@@ -154,7 +154,18 @@ function reports(toolUseId: string): Frame[] {
       units: [0, 1].map((index) => ({ name: `step-${index}`, index, status: index < done ? "pass" : "running" })),
     });
   const crawl = (done: number): Frame => post("crawl", { label: "crawl", text: `page ${done}`, done, total: 9 });
+  const lane = (statuses: string[]): Frame =>
+    post("lane", {
+      label: "lane",
+      shape: "stages",
+      text: "",
+      done: statuses.filter((s) => s !== "running" && s !== "pending").length,
+      total: 2,
+      unit: "phase",
+      units: statuses.map((status, index) => ({ name: `phase-${index}`, index, status })),
+    });
   return [
+    lane(["running", "pending"]),
     crawl(3),
     post("scan", { label: "scan", text: "reading", done: 4 }),
     post("server", { label: "server", text: "waiting 5s · not yet", unit: "probe", done: 2, limit_ms: 60_000 }),
@@ -171,6 +182,7 @@ function reports(toolUseId: string): Frame[] {
     inner(0),
     inner(2),
     files(["pass", "fail", "running"]),
+    lane(["fail", "running"]),
     crawl(8),
     files(["pass", "fail", "pass"], { finished: true }),
     // The call goes on past a run that has finished.
@@ -191,9 +203,9 @@ const ROWS = new Set([
   "report-figure-red",
 ]);
 /** What a row is made of. It may gain a part, such as the press that opens it. */
-const CELLS = ["lead", "count", "time", "under", "track", "wall", "description", "detail"];
-/** The rows {@link reports} comes to: six runs, two counters and a red. */
-const ROWS_REPORTED = 9;
+const CELLS = ["lead", "count", "time", "track", "wall", "description"];
+/** The rows {@link reports} comes to: seven runs, two counters and two reds. */
+const ROWS_REPORTED = 11;
 /**
  * What may leave, since the header is one row and stands as tall without it:
  * the running clock, which stops as the time the call took, and the Stop

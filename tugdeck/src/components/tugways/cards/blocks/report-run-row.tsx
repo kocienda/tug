@@ -18,7 +18,7 @@ import { TugProgressRow, type TugProgressRowProps } from "@/components/tugways/t
 import type { ReportChildRow, ReportRow } from "@/lib/report-model";
 
 export interface ReportRunRowProps
-  extends Omit<TugProgressRowProps, "label" | "state" | "track" | "description" | "count" | "failed" | "time"> {
+  extends Omit<TugProgressRowProps, "label" | "state" | "track" | "description" | "count" | "countRoom" | "failed" | "time"> {
   row: ReportRow;
   /** The parent's unit it ran under, by name. */
   underName?: ReportChildRow["underName"];
@@ -44,6 +44,7 @@ export function ReportRunRow({
       track={row.track}
       description={showTime ? row.aside : undefined}
       count={row.count}
+      countRoom={row.countRoom || undefined}
       failed={row.failed}
       time={showTime ? row.spent : undefined}
     />

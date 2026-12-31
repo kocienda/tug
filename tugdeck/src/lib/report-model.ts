@@ -31,12 +31,13 @@
  * @module lib/report-model
  */
 
-import type {
-  TugProgressItemStatus,
-  TugProgressItemsTrack,
-  TugProgressLevel,
-  TugProgressStage,
-  TugProgressTrack,
+import {
+  PROGRESS_CELLS_UP_TO,
+  type TugProgressItemStatus,
+  type TugProgressItemsTrack,
+  type TugProgressLevel,
+  type TugProgressStage,
+  type TugProgressTrack,
 } from "./progress-track";
 import type { Report, Run, RunLevel, RunUnit, RunUnitStatus } from "./report-store";
 import type { RunShape } from "./run-shape";
@@ -67,6 +68,8 @@ export interface ReportRow {
   state: ReportRowState;
   /** How far along it is, in words; empty when the run counts nothing. */
   count: string;
+  /** The widest `count` will be, `28/28 files`; empty when nobody knows the total. */
+  countRoom: string;
   /** How many failed; 0 when the count already says it. */
   failed: number;
   track: TugProgressTrack;
@@ -96,6 +99,8 @@ export interface ReportRow {
    */
   results: RunUnit[];
   reds: RunUnit[];
+  /** Whether those are phases, each a row under this one, and not things it counted. */
+  redsArePhases: boolean;
   /** How many units are red, which a run that sends only some may put past `reds`. */
   redCount: number;
   /**
@@ -417,6 +422,7 @@ function rowOf(
     label: run.label !== undefined && run.label.length > 0 ? run.label : "progress",
     state,
     count: countsPhases ? phasesCount(phases, "/") : countOf(facts, "/"),
+    countRoom: countsPhases ? roomFor(phases.length, "phase") : countRoomOf(facts),
     // Errors are counted by nothing but their reds.
     failed: reading.measure === "errors" ? 0 : redCount,
     track: countsPhases ? { kind: "stages", stages: stagesOf(phases, phases.length, nowMs) } : trackOf(facts, spentMs),
@@ -429,6 +435,7 @@ function rowOf(
     listed,
     results: [...phases, ...(listed && units.some((u) => !isRed(u.status)) ? units : [])],
     reds: redRows,
+    redsArePhases: staged || reds.length === 0,
     redCount,
     recovered,
     verdict: verdictOf(facts),
@@ -524,7 +531,7 @@ function trackOf(facts: Facts, spentMs: number | undefined): TugProgressTrack {
       return units.length === 0 ? open : { kind: "stages", stages: stagesOf(units, total ?? 0, nowMs) };
     case "wait":
       return run.limitMs !== undefined && run.limitMs > 0 && spentMs !== undefined
-        ? { kind: "wait", fill: share(spentMs / run.limitMs) }
+        ? { kind: "wait", fill: share(spentMs / run.limitMs), ...(reading.measure === "tries" ? triesOf(run, run.limitMs, done) : {}) }
         : open;
     case "amount":
       return total === undefined || total <= 0
@@ -541,6 +548,20 @@ function trackOf(facts: Facts, spentMs: number | undefined): TugProgressTrack {
     case "open":
       return open;
   }
+}
+
+/**
+ * When a wait asked. It asks at once and then at one interval until its latest
+ * report, so its count and the time it had waited say when each was. Nothing is
+ * said of more tries than a bar draws. A wait on a size counts bytes, which are
+ * no tries, and is not asked about here.
+ */
+function triesOf({ wait, firstAtMs, reportAtMs }: Run, limitMs: number, asked: number): { tries?: number[] } {
+  const waited =
+    wait?.elapsedMs ?? (firstAtMs === undefined || reportAtMs === undefined ? undefined : reportAtMs - firstAtMs);
+  if (waited === undefined || asked < 1 || asked > PROGRESS_CELLS_UP_TO) return {};
+  const every = waited / Math.max(1, asked - 1);
+  return { tries: Array.from({ length: asked }, (_, i) => share((i * every) / limitMs)) };
 }
 
 /**
@@ -673,6 +694,27 @@ function countOf(facts: Facts, between: Between = " of "): string {
   // A stage the call's end landed is done, though no report said so.
   const landed = reading.shape === "stages" ? Math.max(done, units.filter(hasLanded).length) : done;
   return fraction(landed, total, noun, between);
+}
+
+/** A total written twice, which no count on the way to it is longer than. */
+const roomFor = (total: number, unit: string): string => `${NUMBER.format(total)}/${counted(total, unit)}`;
+
+/** The widest a run's count will be, from its first report; empty when it has no end to reckon by. */
+function countRoomOf({ run, reading, total }: Facts): string {
+  if (reading.measure === "percent") return "100%";
+  if (total === undefined || total <= 0) return "";
+  switch (reading.measure) {
+    case "bytes": {
+      // A size on the way is widest with a decimal, `99.9 MB` and not `999 MB`,
+      // and in megabytes, which a larger total is counted through.
+      const size = formatBytes(total);
+      return `99.9 ${total >= 1e6 ? "MB" : size.split(" ")[1]}/${size}`;
+    }
+    case "units":
+      return roomFor(total, nounOf(run));
+    default:
+      return "";
+  }
 }
 
 /** `h1, base, run 2`: where every counter is. */

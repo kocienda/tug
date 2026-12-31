@@ -12,4 +12,10 @@
 
 .report-figures + .made-good-mark {
   padding-block-start: 0;
+  /* The mark under the rows' dots, and its words under their names. */
+  padding-inline-start: 10.5px;
+}
+
+.report-figures + .made-good-mark .made-good-mark-icon {
+  margin-inline-end: 6.5px;
 }

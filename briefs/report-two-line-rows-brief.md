@@ -43,9 +43,13 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 
 **[B01] A run's row is two lines.** The top line is the dot, the name, and at the right the count and the time. The bar is under it, alone. This reverses [B01] of `briefs/report-rows-brief.md`, "everything in a report is one 24 px row", for the reason in [F01]; its other decisions stand unless one below says otherwise. The mockup's `TwoLines` and the `.mrf-b` rules in `mockup-report-fit.css` are the drawing to build from.
 
+*Changed after it landed:* a row is one line of 24 px again, and its bar fills behind the words instead of standing under them. Three finished runs took about 120 px of a transcript. The user: "The content still comes out too tall. Three reports like this should be more compact." [F01] does not reach that row, because a bar behind the words takes no width from them. The decision is [B01] of `briefs/report-filled-rows-brief.md`.
+
 **[B02] The bar runs the full width, from the name's left edge to the right edge of the time.** It starts 18 px in, under the name and not under the dot, and 16 px further for each row it stands under. It is 6 px tall and draws the same marks as today. Every bar of a block, and of every block of the same width, is the same length whatever any row says ([F04]).
 
 *Changed after it landed:* the bar runs to the block's right edge, under the chevron. It ended at the time's right edge, short of a 22 px column every row kept for a chevron, and a report with nothing to open showed only a gap there. The user: "Let's close up the gap on the right side here. I don't know why we have it." The chevron's place on the top line is now kept only in a report where some row opens, so that its times line up.
+
+*Changed again:* the bar is the row's own height, behind the words. It starts 27 px in, clear of the dot's pulse, and 20 px further for each row it stands under, runs under the count, the time and the chevron, and fades when the run ends ([B02] to [B04] of `briefs/report-filled-rows-brief.md`). Bars at one depth are still one length whatever any row says.
 
 **[B03] Nothing is cut.** The name has the whole top line less what the count and the time take, and is not middle-cut at any width the mockup was drawn at. The count is whole.
 
@@ -53,11 +57,15 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 
 **[B05] The count and the time pack to the right, each behind a rule, as a block header's sections do.** The time has one width, room for `00m 00s`, so its rule and the count's right edge never move. The rule before the count moves with the count's words. That was raised with the user after the first spacing pass and left as drawn.
 
+*Changed after it landed:* the rule before the count is gone, and one stands between the count and the time. The time no longer keeps room for `00m 00s`: the count, the time and the chevron are columns, each as wide as the widest in the call. The user, of the time's room: "you seem to want to give too much margin for the time for no reason I understand." The figures are of one width, which [B06] here did not take, since the time's column would otherwise move with its digits ([B08] and [B09] of `briefs/report-filled-rows-brief.md`).
+
 **[B06] The count and the time are in the proportional face with lining figures.** The user: "Let's go back to proportional text for the right-side content. Use lining figures, but proportional again." The figures are not tabular. The size is 11 px, a point over the block header's 10 px, which the user found too small here a second time: “you made the right-side text too small again. Bump it up a point.” The weight and colour stay the header's own. This changes the first "*Changed after it landed*" paragraph under [B03] of `briefs/report-rows-brief.md` and the words of [D247] that say the rows wear the header's badge in the code face: the weight and colour still match the header, and the face and the size no longer do. `at1058` compares all four today and has to stop comparing the family and the size, saying so in its own text; it keeps comparing weight and colour, and checks the size is 11 px. The block header itself is not changed.
 
 **[B07] A run holds together and stands apart from the next.** The top line is 20 px, the bar is 2 px under it, and runs are 10 px apart, so the space between two runs is several times the space inside one ([F05]). The table has 8 px above its first run.
 
 *Changed after it landed:* the bar is 4 px under the top line, so a run is 30 px. The user: "The bar is still a little too tight to the report text that it corresponds to. We need a little bit more vertical margin here." Runs are still 10 px apart.
+
+*Changed again:* a run is 24 px and stands 3 px from the next, with 6 px over the first. No bar stands between two names, so nothing has to say which it belongs to; every other row keeps a faint ground to read across by ([B05] and [B06] of `briefs/report-filled-rows-brief.md`).
 
 **[B08] The foot is the call's, and a rule says so.** A hairline in the rule colour runs the table's width above the foot line, with 4 px between it and the foot's text. The foot's text stays indented to the names.
 

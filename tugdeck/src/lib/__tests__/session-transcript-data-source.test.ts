@@ -139,7 +139,7 @@ function activeTurn(args: {
 }): ActiveTurnSnapshot {
   const messages: import("@/lib/code-session-store").Message[] = [];
   if (!args.isWake) {
-    messages.push(userMessage({ turnKey: args.turnKey, text: args.withText ?? "" }));
+    messages.push(userMessage({ turnKey: args.turnKey, text: args.withText ?? "", submitAt: args.submitAt }));
   }
   if (args.withText !== undefined && args.isWake) {
     messages.push(assistantText({ msgId: "live", blockIndex: 0, text: args.withText }));
@@ -1484,13 +1484,15 @@ describe("versions: a publish reconciles the rows it changed", () => {
 
   test("a structural in-flight publish moves the in-flight rows and holds every committed row", () => {
     const transcript = [normalTurn("A", "one", "uno"), normalTurn("B", "two", "dos")];
+    // One press for both publishes: a later one would condense the turns before it.
+    const submitAt = Date.now() + 1;
     const { holder, ds } = liveSource(
-      snapshotWith({ transcript, activeTurn: activeTurn({ turnKey: "L", isWake: false }) }),
+      snapshotWith({ transcript, activeTurn: activeTurn({ turnKey: "L", isWake: false, submitAt }) }),
     );
     const before = versions(ds);
     holder.snap = snapshotWith({
       transcript,
-      activeTurn: activeTurn({ turnKey: "L", isWake: false, withText: "grew" }),
+      activeTurn: activeTurn({ turnKey: "L", isWake: false, withText: "grew", submitAt }),
     });
     const after = versions(ds);
     expect(after.slice(0, 4)).toEqual(before.slice(0, 4));

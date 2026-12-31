@@ -7,8 +7,8 @@
  * heartbeat, which the header clock reads (so it is right from the first
  * heartbeat, and marked `live`), and `report` frames, which the command
  * posted about itself. Each run a call reports is one row between the header
- * and the body, over one line for them all, readable while the block is
- * collapsed, which is how a shell block mounts. A second report that no call
+ * and the body, readable while the block is collapsed, which is how a shell
+ * block mounts. A second report that no call
  * claimed lands on the JOBS placard's card-level line.
  *
  * The row is mounted once. When the call returns, its colour and words
@@ -17,16 +17,19 @@
  * at no frame is it shorter than the frame before. Only a press on a fold
  * makes one shorter.
  *
- * Four runs are driven. A count with no unit is a row like any other, and
+ * Five calls are driven. A count with no unit is a row like any other, and
  * stays when its call ends. A red batch of files, with a build's phases beside
- * it: a cell per file, one line for the files in flight, a row for each red,
+ * it: a cell per file, the files in flight after its name, a row for each red,
  * the first with its failure under it and the next opened by a press, then the
  * verdict and what names the reds, and a press on the run opens every result.
  * The body of that block, opened, is
  * the command's own output. A plan that repeats an item draws a cell per copy,
  * each filled by the end, and a frame that arrives late with a lower `seq`
  * cannot take a landed cell back to running. And a run whose unit is a run of
- * its own keeps it beneath as one row, which a press opens.
+ * its own keeps it beneath as one row, which a press opens. And lanes run in
+ * phases beside a wait: the phase that fails is a row of its own under its lane
+ * and above the next, saying `FAIL` with its failure under it, and the wait's
+ * fill is cut where it asked.
  *
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
@@ -54,11 +57,13 @@ const FEED_CODE_OUTPUT = 0x40;
 const SID = "at0707-A";
 const USE_ID = `${SID}-tc1`;
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
+const LANES_ID = `${SID}-tc-lanes`;
+const LANES_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${LANES_ID}"]`;
 const RUN_ID = `${SID}-tc2`;
 const RUN_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${RUN_ID}"]`;
 const FIGURE = '[data-slot="report-figure"]';
 /** What a run says after its name. */
-const SAYS = '[data-slot="report-figure"] .tug-progress-row-description';
+const SAYS = '[data-slot="report-figure"] .tug-progress-row-description .tug-middle-cut-full';
 /** What a row that opens is pressed on. */
 const PRESS = ".tug-progress-row-line";
 const CELL = ".tug-progress-row-cell";
@@ -394,7 +399,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await card.click(`${RUN} ${PRESS}`);
         await appears(card, `${RUN_BLOCK} ${ROW}`);
         const names = await card.evalJS<string[]>(
-          `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN_BLOCK} ${ROW} .tug-middle-cut-full`)})).map((el) => el.textContent)`,
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN_BLOCK} ${ROW} .tug-progress-row-label .tug-middle-cut-full`)})).map((el) => el.textContent)`,
         );
         expect(names).toEqual([
           "Xcode build",
@@ -423,19 +428,18 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           };
         })()`);
         // Every word the report draws, folds open, is 13px or more, but the
-        // counts and times, and what the record said of a result, which stands
-        // where its bar would, all at 11px, and a failure's own text, 12px
-        // under the 13px name of its row.
+        // counts and times, at 11px, and a failure's own text, 12px under the
+        // 13px name of its row.
         const small = await card.evalJS<string[]>(`(function () {
           const run = document.querySelector(${JSON.stringify(`${RUN_BLOCK} [data-slot="report-figures"]`)});
           return Array.from(run.querySelectorAll("*"))
             .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== ""))
-            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-count, .tug-progress-row-time, .tug-progress-row-under') ? 11 : el.closest('.report-figure-red-text') ? 12 : 13))
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-count, .tug-progress-row-time') ? 11 : el.closest('.report-figure-red-text') ? 12 : 13))
             .map((el) => el.className + ": " + el.textContent);
         })()`);
         expect(small, "no small text in a report").toEqual([]);
         expect(room.dot - room.clip, "the pulse is not clipped").toBeGreaterThanOrEqual(room.width * 0.375);
-        expect(room.dot - room.line, "the dots keep their column").toBeCloseTo(16, 0);
+        expect(room.dot - room.line, "the dots keep their column").toBeCloseTo(20, 0);
         const RECOVERED = `${RUN_BLOCK} ${ROW}[data-recovered]`;
         expect(await text(card, RECOVERED)).toContain("at0360-session-identity-menu");
         expect(await text(card, RECOVERED)).toContain("recovered");
@@ -576,6 +580,92 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
 
         keep((await card.screenshot()).path, "reports");
 
+        // ── Lanes in phases, one of which fails, beside a wait ───────────
+        await frame(app, {
+          type: "tool_use",
+          msg_id: `${SID}-m6`,
+          tool_use_id: LANES_ID,
+          tool_name: "Bash",
+          input: { command: "just lanes" },
+          seq: 6,
+        });
+        const lane = (label: string, seq: number, statuses: string[]) =>
+          frame(app, {
+            type: "report",
+            tool_use_id: LANES_ID,
+            run_id: `${SID}-lane-${label}`,
+            seq,
+            shape: "stages",
+            label,
+            text: "",
+            done: statuses.filter((s) => s === "pass" || s === "fail").length,
+            total: 3,
+            unit: "phase",
+            units: ["fetch", "clippy", "build"].map((name, index) => ({
+              name,
+              index,
+              status: statuses[index],
+              ...(statuses[index] === "fail" ? { title: "unused variable: `held`" } : {}),
+            })),
+          });
+        const LANE = `${LANES_BLOCK} ${FIGURE}`;
+        const LANE_RED = `${LANES_BLOCK} ${RED}`;
+        await lane("rust", 1, ["pass", "running", "pending"]);
+        await lane("swift", 1, ["running", "pending", "pending"]);
+        await frame(app, {
+          type: "report",
+          tool_use_id: LANES_ID,
+          run_id: `${SID}-lane-wait`,
+          seq: 1,
+          shape: "wait",
+          label: "server",
+          text: "not yet",
+          done: 4,
+          unit: "probe",
+          limit_ms: 60_000,
+          wait: { elapsed_ms: 30_000, said: "not yet · exit 7" },
+        });
+        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(LANE)}).length === 3`, { timeoutMs: 10_000 });
+        await watch(card, LANES_BLOCK);
+        expect(await text(card, `${LANES_BLOCK} ${SAYS}`), "a lane says its phase in hand after its name").toBe("clippy");
+        await lane("rust", 2, ["pass", "fail", "running"]);
+        await appears(card, LANE_RED);
+        const drawn = await card.evalJS<Record<string, unknown>>(`(function () {
+          const block = document.querySelector(${JSON.stringify(LANES_BLOCK)});
+          const red = block.querySelector(${JSON.stringify(RED)});
+          const left = (el) => el.getBoundingClientRect().left;
+          const names = Array.from(block.querySelectorAll(".tug-progress-row-label .tug-middle-cut-full"));
+          const wait = block.querySelector('[data-kind="wait"]');
+          const lines = block.querySelector('[data-slot="report-figure-red-preview"]');
+          return {
+            order: names.map((el) => el.textContent),
+            indent: Math.round(left(names[1]) - left(names[0])),
+            under: Math.round(left(lines.firstElementChild) - left(names[1])),
+            says: red.querySelector(".tug-progress-row-count").textContent,
+            bar: red.querySelector(".tug-progress-row-track, .tug-progress-row-wall") !== null,
+            mono: getComputedStyle(names[1]).fontFamily.includes("Mono"),
+            tries: Array.from(wait.querySelectorAll(".tug-progress-row-try")).map((el) => Math.round((left(el) - left(wait)) / wait.getBoundingClientRect().width * 100)),
+          };
+        })()`);
+        keep((await card.screenshot()).path, "lanes");
+        expect(drawn).toEqual({
+          order: ["rust", "clippy", "swift", "server"],
+          indent: 20,
+          under: 0,
+          says: "FAIL",
+          bar: false,
+          mono: true,
+          tries: [0, 17, 33, 50],
+        });
+        await lane("rust", 3, ["pass", "fail", "pass"]);
+        await lane("swift", 2, ["pass", "pass", "pass"]);
+        await frame(app, { type: "tool_result", tool_use_id: LANES_ID, is_error: true, output: "Exit code 1" });
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(LANE)}).getAttribute("data-state") === "failed"`,
+          { timeoutMs: 10_000 },
+        );
+        await kept(card, LANES_BLOCK);
+
         // A report no call claimed: the card's line figure, on the JOBS placard.
         await frame(app, {
           type: "report",
@@ -597,6 +687,12 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           "app-test7/20 items",
         );
         expect(await text(card, UNATTACHED), "a card-level report says it missed its block").toBe("unattached");
+        expect(
+          await card.evalJS<boolean>(
+            `getComputedStyle(document.querySelector(${JSON.stringify(`${LIVE_RUN} .tug-progress-row-label`)})).fontFamily === getComputedStyle(document.querySelector(${JSON.stringify(`${LANE} .tug-progress-row-label`)})).fontFamily`,
+          ),
+          "in the transcript's face",
+        ).toBe(true);
         expect(
           await card.evalJS<string | null>(`document.querySelector(${JSON.stringify(UNATTACHED)}).getAttribute("title")`),
           "on a test build the tag says why",

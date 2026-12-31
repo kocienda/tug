@@ -179,6 +179,15 @@ describe("runs that share a row", () => {
     expect(rowsOf([BUILD, { ...files, label: "build-app" }], "running")).toHaveLength(2);
   });
 
+  test("a red that is a phase stands under its run, and one the run counted does not", () => {
+    const failed = { ...BUILD, units: [BUILD.units![0]!, file("sign", 1, { status: "fail" })] };
+    const tests: Run = { runId: "t", label: "golden", unit: "test", done: 40, total: 90, failures: 0 };
+    const reds = (...runs: Run[]) => rowsOf(runs, "running").map((row) => [row.reds.map((u) => u.name), row.redsArePhases]);
+    expect(reds(failed)).toEqual([[["sign"], true]]);
+    expect(reds(failed, tests)).toEqual([[["sign"], true]]);
+    expect(reds(failed, MID_RUN), "its own files name what failed").toEqual([[["at0339"], false]]);
+  });
+
   test("the phase in hand lands once the first listed unit begins", () => {
     const pending = { ...MID_RUN, units: MID_RUN.units!.map((u) => ({ ...u, status: "pending" as const })) };
     expect(rowsOf([BUILD, pending], "running")[0]?.phases.map((u) => u.status)).toEqual(["pass", "running"]);

@@ -7,8 +7,12 @@
  * | Element                                         | Surface                                           | Role          | Context |
  * |-------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrl-name (color) |
- * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-says, .mrl-said, .mrl-chevron (color) |
- * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-red (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-says, .mrl-said, .mrl-dot, .mrl-chevron (color) |
+ * | --tug7-element-global-text-normal-success-rest  | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-verdict (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrl-failure (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-failure-message (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-overlay-rest | content       | .mrl-job (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-red, .mrl-verdict (color) |
  * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mrl-note, .mrl-command, .mrl-clock (color) |
  */
 
@@ -52,7 +56,7 @@
 
 /* One set of columns for the call: the words, then a count, a time and a
    chevron each as wide as the widest in the call and no wider. */
-.mrl-report {
+.mrl-rows {
   --mrl-pass: var(--tug7-element-global-text-normal-success-rest);
   --mrl-fail: var(--tug7-surface-control-primary-filled-danger-rest);
   --mrl-running: var(--tug7-surface-control-primary-filled-action-rest);
@@ -60,17 +64,30 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
   row-gap: 3px;
+  font-size: var(--tug-font-size-sm);
+}
+
+.mrl-report {
   padding: 6px;
   border-radius: var(--tug-radius-md);
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
-  font-size: var(--tug-font-size-sm);
+}
+
+/* Rows that belong to another, in the call's own columns. */
+.mrl-group {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 3px;
 }
 
 /* The bar's box starts at the name and leaves the dot outside it, clear of
    its pulse, which reaches 24px from the row's edge: the row's inset, the dot
-   and the room after it, less the 6px the name keeps inside the bar. */
+   and the room after it, less the 6px the name keeps inside the bar. A row
+   under another starts it as much further in as its dot. */
 .mrl-row {
-  --mrl-bar-start: 27px;
+  --mrl-indent: calc(var(--mrl-depth, 0) * 20px);
+  --mrl-bar-start: calc(27px + var(--mrl-indent));
 
   position: relative;
   display: grid;
@@ -82,8 +99,10 @@
   border-radius: var(--tug-radius-sm);
 }
 
-/* Every other row keeps a faint ground in the bar's box, to read across by. */
-.mrl-row:nth-child(even)::before {
+/* Every other row of a list keeps a faint ground in the bar's box, to read
+   across by. A group is no row of the list it stands in, so opening one moves no
+   ground outside it. */
+.mrl-row:nth-child(even of .mrl-row)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -99,19 +118,19 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  padding-inline-end: 12px;
+  padding-inline: var(--mrl-indent) 12px;
 }
 
-.mrl-lead[data-under] {
-  padding-inline-start: 20px;
-}
-
+/* A dot with no tone of its own, a result still waiting, is quieter than the
+   one in hand. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .mrl-dot {
   display: flex;
   flex: none;
   align-items: center;
   inline-size: 13px;
   margin-inline-end: 7px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
@@ -123,16 +142,24 @@
   white-space: nowrap;
 }
 
-.mrl-row[data-red] .mrl-name {
+.mrl-row[data-mono] .mrl-name {
   font-family: var(--tug-font-family-mono);
   font-weight: var(--tug-font-weight-regular);
 }
 
-/* The words after a name give way long before the name does, and are cut in
-   their middle: the start says where, and the end says which. */
+/* A counter reads quieter than the run it is of. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-row[data-dot="none"] .mrl-name {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* The words after a name have what the name leaves, so they give way before it
+   loses a letter, and are cut in their middle: the start says where, and the
+   end says which. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .mrl-says {
-  flex: 0 1000 auto;
+  flex: 1 1 0;
   min-width: 0;
   color: var(--tug7-element-global-text-normal-muted-rest);
   white-space: nowrap;
@@ -146,7 +173,7 @@
 
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.mrl-report .mrl-said {
+.mrl-rows .mrl-said {
   position: relative;
   color: var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
   font-family: var(--tug-font-family-sans);
@@ -155,8 +182,14 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.mrl-red {
+.mrl-red,
+.mrl-row[data-state="failed"] .mrl-verdict {
   color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-row[data-state="passed"] .mrl-verdict {
+  color: var(--tug7-element-global-text-normal-success-rest);
 }
 
 .mrl-count,
@@ -201,6 +234,10 @@
   margin-inline-start: 4px;
 }
 
+.mrl-chevron[data-open] > svg {
+  transform: rotate(180deg);
+}
+
 /* ---- The fill ----------------------------------------------------------- */
 
 /* A track's marks behind the row's words: a wash of each mark's colour, with
@@ -220,7 +257,7 @@
 }
 
 /* A run that has ended keeps no colour but its dot's and its count's. */
-.mrl-fill:not([data-state="running"]) {
+.mrl-fill:not([data-state="running"], [data-kind="wall"]) {
   opacity: 0;
   transition: opacity 400ms ease-out;
 }
@@ -259,5 +296,90 @@
 .mrl-part[data-status="fail"] {
   min-width: 3px;
   border-block-end: 1px solid var(--mrl-fail);
-  background-color: color-mix(in srgb, var(--mrl-fail) 55%, transparent);
+  background-color: color-mix(in srgb, var(--mrl-fail) 38%, transparent);
+}
+
+/* A wait's tries, cut into the fill in the ground's own colour. */
+.mrl-try {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* Movement, where nobody knows how much there is: along the lower edge alone,
+   since a whole row of stripes is louder than any fill and runs under the
+   words, and a wash the row's length would say that it is all done. */
+.mrl-moving {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+}
+
+/* ---- A result's wall time ------------------------------------------------ */
+
+/* A measure and not progress, so it is the text's own colour and it stays. */
+.mrl-wall {
+  flex: none;
+  box-sizing: border-box;
+  border-block-end: 1px solid color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 45%, transparent);
+  background-color: color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 12%, transparent);
+}
+
+/* It stands on the lower edge and short of the words, where a line the row's
+   height would read as a cursor in the name. */
+.mrl-tick {
+  position: absolute;
+  inset-block-end: 0;
+  block-size: 6px;
+  inline-size: 2px;
+  background-color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- A failure's first lines --------------------------------------------- */
+
+/* Ruled under the red's own dot, with its words under the name. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-failure {
+  grid-column: 1 / -1;
+  margin-block-end: 3px;
+  margin-inline-start: 11px;
+  padding-inline-start: 20px;
+  border-inline-start: 2px solid var(--mrl-fail);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-failure-message {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The Jobs placard ---------------------------------------------------- */
+
+.mrl-placard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  inline-size: 340px;
+  max-inline-size: 100%;
+  padding: 10px;
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-overlay-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.mrl-job {
+  padding-inline-start: 6px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+.mrl-placard :is(.mrl-time, .mrl-chevron) {
+  display: none;
 }
