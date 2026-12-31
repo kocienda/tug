@@ -408,6 +408,17 @@ export class PathResolutionStore {
   }
 
   /**
+   * Ask about an absolute `path` again now, whatever is held for it: something
+   * just happened that the held answer may predate, such as a new look at the
+   * file or a press on it. The old answer is served until the new one lands.
+   * This is what reaches a file outside every watched workspace, where no
+   * frame says it was deleted.
+   */
+  recheck(path: string): void {
+    if (path.startsWith("/")) this.want(joinPath("/", path));
+  }
+
+  /**
    * Whether `verdict` is a "no" old enough to be worth asking again. A
    * confirmed path never expires; a pending one is already in flight.
    */

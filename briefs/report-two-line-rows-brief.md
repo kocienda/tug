@@ -57,6 +57,8 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 
 **[B07] A run holds together and stands apart from the next.** The top line is 20 px, the bar is 2 px under it, and runs are 10 px apart, so the space between two runs is several times the space inside one ([F05]). The table has 8 px above its first run.
 
+*Changed after it landed:* the bar is 4 px under the top line, so a run is 30 px. The user: "The bar is still a little too tight to the report text that it corresponds to. We need a little bit more vertical margin here." Runs are still 10 px apart.
+
 **[B08] The foot is the call's, and a rule says so.** A hairline in the rule colour runs the table's width above the foot line, with 4 px between it and the foot's text. The foot's text stays indented to the names.
 
 *Changed after it landed:* there is no foot and no rule. A call of one run was its two lines and the foot's third, set off by the rule. The user: "We've gone back to three lines here. I don't want that. Not only that, we added a rule in between." Each run now says its own words after its name, muted: what is in hand and the time left while it runs, then what its count and colour leave unsaid, such as what recovered, why it stopped or the next act. A pass with nothing to add says nothing. The words give way before the name and the count do. A call of several runs has no summary of them ("3 of 10 runs done"), since each says how it stands.

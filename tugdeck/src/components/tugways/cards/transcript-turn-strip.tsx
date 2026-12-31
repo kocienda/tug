@@ -7,7 +7,8 @@
  * it holds, and in what order, is `turnStrip`'s to say. Pressing one opens the
  * app preview on the transcript's walk at that file, so the arrows reach every
  * other picture in the conversation. Past the limit the rest are a count, which
- * opens the walk at the first of them.
+ * opens the walk at the first of them still on disk. A file that is gone keeps
+ * its place as a broken picture, and opens nothing.
  *
  * The transcript mounts it from the row's first call, with nothing to show
  * until a file joins, and it stays mounted through the turn's end ([L26]).
@@ -59,7 +60,7 @@ export function TranscriptTurnStrip({
     const place = walk === null ? null : transcriptPreviewStart(walk, asset.item.key);
     openAppPreview({ cardId, ...(place ?? { items: [asset.item] }), from });
   };
-  const [ninth] = rest;
+  const next = rest.find((asset) => !asset.gone);
   return (
     <div className="transcript-turn-strip" data-slot="transcript-turn-strip" role="group" aria-label="Pictures from this turn">
       {shown.map((asset) => (
@@ -72,14 +73,19 @@ export function TranscriptTurnStrip({
           onActivate={(thumbnail) => open(asset, thumbnail)}
         />
       ))}
-      {ninth !== undefined ? (
+      {rest.length > 0 ? (
         <TugPressable
           tabIndex={-1}
           className="transcript-turn-strip-more"
           data-slot="transcript-turn-strip-more"
-          data-preview-key={ninth.item.key}
-          aria-label={`Preview ${rest.length} more`}
-          onClick={(event: React.MouseEvent<HTMLElement>) => open(ninth, event.currentTarget)}
+          data-preview-key={next?.item.key}
+          aria-label={next === undefined ? `${rest.length} more, no longer on disk` : `Preview ${rest.length} more`}
+          refused={next === undefined}
+          onClick={
+            next === undefined
+              ? undefined
+              : (event: React.MouseEvent<HTMLElement>) => open(next, event.currentTarget)
+          }
         >
           +{rest.length}
         </TugPressable>

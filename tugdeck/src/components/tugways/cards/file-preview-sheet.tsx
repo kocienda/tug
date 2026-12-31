@@ -21,7 +21,10 @@
  * host bridge (a browser tab) an image paints from `/api/fs/blob`, lazily;
  * a PDF or a video paints its kind's glyph, since an `<img>` cannot draw one.
  * A transcript replayed long after the Read still shows the file, as long as
- * it is still on disk; a file that is gone paints the glyph instead.
+ * it is still on disk. One that is gone says so: a struck-out glyph in a dashed
+ * well (`data-status="gone"`), named in its tooltip, that opens nothing. The
+ * path resolver is what knows ({@link useFileStanding}), since QuickLook draws
+ * a blank document for a file that is not there.
  *
  * Laws:
  *  - [L02] the QuickLook thumbnail store enters React through
@@ -38,7 +41,7 @@ import "./file-preview-sheet.css";
 
 import React from "react";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { FileText, Film, Image as ImageIcon } from "lucide-react";
+import { FileText, FileX, Film, Image as ImageIcon, ImageOff, VideoOff } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 
@@ -48,6 +51,7 @@ import {
   retryImageLoadOnce,
   type FileKind,
 } from "@/lib/file-kinds";
+import { pathResolutionStore } from "@/lib/annotator/path-resolution";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   hasOSThumbnailBridge,
@@ -100,6 +104,11 @@ function thumbnailGlyphFor(kind: PreviewKind): typeof FileText {
   return kind === "video" ? Film : FileText;
 }
 
+/** The glyph of a file that is no longer there. */
+function goneGlyphFor(kind: PreviewKind): typeof FileText {
+  return kind === "video" ? VideoOff : kind === "image" ? ImageOff : FileX;
+}
+
 // ---------------------------------------------------------------------------
 // The picture
 // ---------------------------------------------------------------------------
@@ -134,6 +143,21 @@ export function useFileThumbnailSrc(
     () => osThumbnailFor(path, version),
   );
   return !ready ? null : viaQuickLook ? quickLook : blobUrl(path, version);
+}
+
+/**
+ * What the path resolver says of the file at `path`: `missing` is a file that
+ * is gone, `pending` one still being asked about ([L02]). Each look at the file
+ * asks afresh, since the held answer may be older than the look: a "no" from
+ * before the file was drawn, or a "yes" from before it was deleted somewhere
+ * nothing watches.
+ */
+function useFileStanding(path: string, ready: boolean, version?: string): string {
+  React.useLayoutEffect(() => {
+    if (ready) pathResolutionStore.recheck(path);
+  }, [path, ready, version]);
+  const standing = (): string => (ready ? pathResolutionStore.lookup(path, null).state : "pending");
+  return useSyncExternalStore(pathResolutionStore.subscribe, standing, standing);
 }
 
 /** An image that fails to load marks its well (`data-status="error"`) [L06]. */
@@ -189,18 +213,23 @@ export function FilePreviewThumbnail({
   onActivate,
 }: FilePreviewThumbnailProps): React.ReactElement {
   const elementRef = React.useRef<HTMLButtonElement>(null);
-  const latest = useFileThumbnailSrc(path, kind, elementRef, ready, version);
+  const standing = useFileStanding(path, ready, version);
+  const gone = standing === "missing";
+  // No picture is asked for until the file is known to be there, or cannot be
+  // asked about at all.
+  const there = ready && !gone && standing !== "pending";
+  const latest = useFileThumbnailSrc(path, kind, elementRef, there, version);
   // A new look at the same file keeps the last picture until its own arrives,
   // so a file drawn again never blinks to the glyph.
   const [held, setHeld] = React.useState<{ path: string; src: string } | null>(null);
   if (latest !== null && (held?.src !== latest || held.path !== path)) setHeld({ path, src: latest });
-  const src = latest ?? (ready && held?.path === path ? held.src : null);
+  const src = latest ?? (ready && !gone && held?.path === path ? held.src : null);
   // A failed load marked the element; the next picture has not failed.
   React.useLayoutEffect(() => {
     const element = elementRef.current;
     if (element?.getAttribute("data-status") === "error") element.removeAttribute("data-status");
   }, [src]);
-  const Glyph = thumbnailGlyphFor(kind);
+  const Glyph = gone ? goneGlyphFor(kind) : thumbnailGlyphFor(kind);
   return (
     <TugPressable
       ref={elementRef}
@@ -209,11 +238,21 @@ export function FilePreviewThumbnail({
       data-slot="file-preview-thumbnail"
       data-kind={kind}
       data-preview-key={previewKey}
-      data-status={!ready ? "pending" : src === null ? "empty" : undefined}
-      aria-label={`Preview ${basename(path)}`}
+      data-status={!ready ? "pending" : gone ? "gone" : src === null ? "empty" : undefined}
+      aria-label={gone ? `${basename(path)} is no longer on disk` : `Preview ${basename(path)}`}
+      refused={gone}
+      title={gone ? `${basename(path)} is no longer on disk` : undefined}
       // Until the Read has run there is no file to show, or only an older
       // one: a lightbox opened then would fetch it and paint a broken image.
-      onClick={ready ? (event: React.MouseEvent<HTMLElement>) => onActivate(event.currentTarget) : undefined}
+      // A file that is gone has nothing to open either.
+      onClick={
+        ready && !gone
+          ? (event: React.MouseEvent<HTMLElement>) => {
+              onActivate(event.currentTarget);
+              pathResolutionStore.recheck(path);
+            }
+          : undefined
+      }
     >
       {src !== null ? <img key={src} src={src} alt="" loading="lazy" onError={handleThumbnailError} /> : null}
       {ready ? (

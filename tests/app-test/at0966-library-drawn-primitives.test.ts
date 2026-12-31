@@ -346,7 +346,7 @@ const DRAWN: Drawn[] = [
         lost: lost(),
         inNarrowCard: inNarrowCard,
         // A row and the space under it.
-        shown: call.querySelector("[data-max-rows]").getBoundingClientRect().height / 38,
+        shown: call.querySelector("[data-max-rows]").getBoundingClientRect().height / 40,
         narrowFits: narrow.scrollWidth <= narrow.clientWidth,
         // The open run's mark points up, and no count of failures is cut.
         chevron: getComputedStyle(call.querySelector('[aria-expanded="true"] .tug-progress-row-chevron > svg')).transform,
@@ -367,8 +367,8 @@ const DRAWN: Drawn[] = [
     })()`,
     expected: {
       // A failure has no bar, and is its line of words alone.
-      rowHeights: { stacked: [28], inline: [20] },
-      whenNarrow: { rowHeights: { stacked: [28], inline: [20] }, lostMarks: 0 },
+      rowHeights: { stacked: [30], inline: [20] },
+      whenNarrow: { rowHeights: { stacked: [30], inline: [20] }, lostMarks: 0 },
       longLine: { ends: true, even: true, fits: true },
       breathing: ["amount", "items", "stages", "wait"].map((kind) => `running ${kind}`),
       sliding: ["running"],

@@ -210,7 +210,7 @@
 /* ---- B. Two lines ------------------------------------------------------- */
 
 /* A run is its words and the bar close under them, and the space between two
-   runs is four times the space inside one, so a bar reads with the name over
+   runs is more than twice the space inside one, so a bar reads with the name over
    it. Nothing stands under the last of them. */
 .mrf-b {
   display: flex;
@@ -222,7 +222,7 @@
 .mrf-b-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .mrf-b-top {

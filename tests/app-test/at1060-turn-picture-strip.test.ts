@@ -13,6 +13,10 @@
  * The second turn's command lists ten pictures: eight are shown, and the "+2"
  * opens the preview at the ninth.
  *
+ * The third turn read a file that is no longer there: it is drawn as a broken
+ * picture and a press on it opens nothing. A picture deleted after it was drawn,
+ * where nothing watches, becomes one when it is pressed.
+ *
  * @covers tugdeck/src/components/tugways/cards/transcript-turn-strip.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-turn-strip.css
  * @covers tugdeck/src/components/tugways/cards/transcript-previews.ts
@@ -79,6 +83,17 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
           { say: "Ten sheets are drawn." },
         ],
       };
+
+      const lost: Turn = {
+        id: "t3",
+        prompt: "Look at the old one",
+        steps: [
+          { id: "t3-lost", tool: "Read", input: { file_path: path.join(dir, "lost.png") }, output: "read\n" },
+          { id: "t3-late", tool: "Read", input: { file_path: path.join(dir, "late.png") }, output: "read\n" },
+          { say: "That is the old one." },
+        ],
+      };
+      fs.copyFileSync(PNG_FIXTURE, path.join(dir, "late.png"));
 
       const app = await launchTugApp({ testName: "at1060-turn-picture-strip" });
       try {
@@ -169,6 +184,29 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         })()`);
         note("at1060 ten shot", (await card.screenshot()).path);
         const fromMore = await opens(MORE);
+
+        // ── A file that is gone, and one that goes ────────────────────────
+        await teller.open(lost);
+        await teller.steps(lost);
+        await teller.end(lost);
+        const tileOf = (id: string): string => `${STRIP} [data-preview-key="${id}"]`;
+        const broken = (id: string): string => `${tileOf(id)}[data-status="gone"]`;
+        await until(
+          `document.querySelector(${JSON.stringify(broken("t3-lost"))}) !== null && document.querySelector(${JSON.stringify(`${tileOf("t3-late")} img`)}) !== null`,
+        );
+        const lostTile = await card.evalJS<{ img: boolean; title: string; disabled: string }>(`(function () {
+          const tile = document.querySelector(${JSON.stringify(broken("t3-lost"))});
+          tile.scrollIntoView({ block: "center" });
+          return { img: tile.querySelector("img") !== null, title: tile.title, disabled: tile.getAttribute("aria-disabled") };
+        })()`);
+        await Bun.sleep(300);
+        note("at1060 gone shot", (await card.screenshot()).path);
+        await card.nativeClickAtElement(broken("t3-lost"));
+        await Bun.sleep(700);
+        const lostOpened = await overlay.evalJS<boolean>(`document.querySelector('${LIGHTBOX}') !== null`);
+        fs.rmSync(path.join(dir, "late.png"));
+        await opens(tileOf("t3-late"));
+        await until(`document.querySelector(${JSON.stringify(broken("t3-late"))}) !== null`);
         note("at1060 readings", JSON.stringify({ running, ended, folded, open, fromFolded, fromOpen, more, fromMore }));
 
         expect(running.kinds, "both files join while the turn runs").toEqual(["image", "video"]);
@@ -181,6 +219,12 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         expect(fromOpen, "the picture's press opens the picture").toEqual({ title: "frame.png", kind: "image" });
         expect(more, "past eight the rest are a count").toEqual({ text: "+2", shown: 8 });
         expect(fromMore, "which opens at the ninth").toEqual({ title: "sheet-9.png", kind: "image" });
+        expect(lostTile, "a file that is gone is a broken picture").toEqual({
+          img: false,
+          title: "lost.png is no longer on disk",
+          disabled: "true",
+        });
+        expect(lostOpened, "and a press on it opens nothing").toBe(false);
       } finally {
         await app.close();
         fs.rmSync(dir, { recursive: true, force: true });

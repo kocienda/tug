@@ -3425,6 +3425,12 @@ extension MainWindow {
             guard !asked.path.isEmpty else { return }
             let points = asked.size
             let url = URL(fileURLWithPath: (asked.path as NSString).expandingTildeInPath)
+            // Asked for a file that is gone, QuickLook does not fail: `.all`
+            // answers with a blank document icon, which reads as a picture.
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                reply(.thumbnail(Thumbnail(requestId: asked.requestId, dataUrl: nil)), in: replyView)
+                return
+            }
             let scale = replyView.window?.backingScaleFactor ?? 2
             let request = QLThumbnailGenerator.Request(
                 fileAt: url,

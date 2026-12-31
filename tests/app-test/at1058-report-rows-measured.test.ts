@@ -2,14 +2,14 @@
  * at1058-report-rows-measured.test.ts — a call's report is a table of two-line
  * rows, words over a bar the width of the table, measured in the real app.
  *
- * One call runs ten lanes. While it runs: every closed row is 28 px; a lane
+ * One call runs ten lanes. While it runs: every closed row is 30 px; a lane
  * that has said it finished is settled, its time stopped and its marks still,
  * though the call goes on; a lane in hand says what it is on after its name;
  * and the whole report is ten rows, the space under each and the padding over
  * the first, with nothing under the last. A lane is then opened whose results say more
  * than any run's own count does: its counts end and its times are ruled in line
  * with the runs', and no run's bar moves, nor when it is closed. At the call's
- * end every row is still 28 px, and the red among them has cost its own line
+ * end every row is still 30 px, and the red among them has cost its own line
  * and its one line of failure, and has moved no bar. Throughout, every bar at
  * one depth is one length, and in a narrow table too, where no run's name and
  * no count is cut.
@@ -45,8 +45,8 @@ const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${CALL}"]`;
 const RUN = `${BLOCK} [data-slot="report-figure"]`;
 const RESULT = `${BLOCK} [data-slot="report-figure-row"]`;
 
-/** A line of words, 2px, and the bar. */
-const ROW_PX = 28;
+/** A line of words, 4px, and the bar. */
+const ROW_PX = 30;
 /** The space under a row. */
 const GAP_PX = 10;
 /** A red is its line of words alone. */

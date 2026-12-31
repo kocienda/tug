@@ -281,6 +281,21 @@ describe("a 'no' expires and is asked again; a 'yes' never is", () => {
     });
   });
 
+  test("a recheck asks at once, of a 'yes' too, and serves the old answer meanwhile", async () => {
+    const h = harness();
+    h.answerWith(there);
+    h.store.lookup("/repo/plan.md", null);
+    await h.settle();
+    expect(h.store.lookup("/repo/plan.md", null).state).toBe("confirmed");
+
+    h.answerWith(gone);
+    h.store.recheck("/repo/plan.md");
+    expect(h.store.lookup("/repo/plan.md", null).state).toBe("confirmed");
+    await h.settle();
+    expect(h.asked.length).toBe(2);
+    expect(h.store.lookup("/repo/plan.md", null)).toEqual({ state: "missing" });
+  });
+
   test("a re-ask that is still 'no' re-marks nothing", async () => {
     const h = harness();
     h.answerWith(gone);

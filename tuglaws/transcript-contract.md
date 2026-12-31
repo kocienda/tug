@@ -117,7 +117,7 @@ Four rules hold:
 - **A call supplies nothing until its `tool_result` is on file, and nothing at all when `is_error` is true.**
 - **A relative path in a Bash call is tried in the directory the command opened by moving to** (a leading `cd` to an absolute path), and then in the session's. A file in neither is not shown, even when the project has another of the same name.
 - **One file is one thumbnail**, in the place it was first named, showing the turn's latest look at it.
-- **The picture is the file on disk, not a copy.** A history holds the path alone, so a file deleted since has nothing to draw.
+- **The picture is the file on disk, not a copy.** A history holds the path alone, so a file deleted since is drawn as a broken picture that opens nothing.
 
 A picture the user attached is not in the strip, because the user's message shows it, and a turn that made no calls has no strip. The list is `tugdeck/src/components/tugways/cards/transcript-previews.ts`, the strip is `transcript-turn-strip.tsx` beside it, and `tests/app-test/at1060-turn-picture-strip.test.ts` holds both to this.
 

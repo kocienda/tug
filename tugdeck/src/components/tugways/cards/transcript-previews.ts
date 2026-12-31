@@ -331,12 +331,14 @@ export interface TurnStripAsset {
   version: string;
   /** The turn's latest look at it, an item of the transcript's walk. */
   item: PreviewLightboxItem;
+  /** The file is no longer there: it keeps its place, and opens nothing. */
+  gone: boolean;
 }
 
 /** A turn's pictures: the ones drawn, and the ones past the limit. */
 export interface TurnStrip {
   shown: readonly TurnStripAsset[];
-  /** Counted, not drawn; its first is where the count opens the lightbox. */
+  /** Counted, not drawn; the first still there is where the count opens the lightbox. */
   rest: readonly TurnStripAsset[];
 }
 
@@ -365,7 +367,9 @@ export function turnStrip(
       const verdict = resolve?.({ path: written, shape: "path" });
       if (verdict?.state === "pending") continue;
       const path = verdict?.state === "confirmed" ? verdict.canonical : written;
-      byPath.set(path, { path, kind, version, item });
+      // Asked past what the message keeps, which is only that it was there.
+      const gone = resolvePath?.({ path, shape: "path" }).state === "missing";
+      byPath.set(path, { path, kind, version, item, gone });
     }
   }
   const assets = [...byPath.values()];
@@ -373,7 +377,7 @@ export function turnStrip(
 }
 
 function sameAssets(a: readonly TurnStripAsset[], b: readonly TurnStripAsset[]): boolean {
-  return a.length === b.length && a.every((one, i) => one.path === b[i]?.path && one.item.key === b[i]?.item.key);
+  return a.length === b.length && a.every((one, i) => one.path === b[i]?.path && one.item.key === b[i]?.item.key && one.gone === b[i]?.gone);
 }
 
 /** A strip as a store React can read: it moves when a path's verdict does. */

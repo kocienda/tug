@@ -362,6 +362,23 @@ describe("turnStrip", () => {
     expect(walk.map((i) => i.key)).toEqual([pathPreviewKey("/w/a.png", "b1")]);
   });
 
+  test("a file that is gone says so, and a source tells of it", () => {
+    let there = true;
+    let tell: (() => void) | null = null;
+    const source = turnStripSource([read("r1", "/w/a.png")], {
+      resolvePath: () => (there ? { state: "confirmed", canonical: "/w/a.png", isDir: false } : { state: "missing" }),
+      subscribe: (listener) => {
+        tell = () => listener([]);
+        return () => {};
+      },
+    });
+    source.subscribe(() => {});
+    expect(source.getStrip().shown.map((a) => a.gone)).toEqual([false]);
+    there = false;
+    tell!();
+    expect(source.getStrip().shown.map((a) => [a.path, a.gone])).toEqual([["/w/a.png", true]]);
+  });
+
   test("as a source it is the same object until a verdict adds a file, one that lands before anyone listens included", () => {
     const onDisk: string[] = [];
     let tell: (() => void) | null = null;

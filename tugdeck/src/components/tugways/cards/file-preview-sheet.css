@@ -68,6 +68,18 @@
   cursor: default;
 }
 
+/* A file that is gone: a broken picture, not an empty one, and not a control. */
+.file-preview-thumbnail[data-status="gone"] {
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+
+.file-preview-thumbnail[data-status="gone"] .file-preview-thumbnail-glyph {
+  width: 45%;
+  height: 45%;
+}
+
 /* A picture hides the glyph beneath it, so a transparent image shows the
  * well rather than a file icon through its clear pixels. */
 .file-preview-thumbnail:not([data-status="error"]):has(> img) .file-preview-thumbnail-glyph {

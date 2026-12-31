@@ -38,3 +38,10 @@
   color: var(--tugx-block-text-color-muted);
   font-size: var(--tug-font-size-md);
 }
+
+/* Every one of the rest is gone, so the count opens nothing. */
+.transcript-turn-strip-more[aria-disabled="true"] {
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
