@@ -6,7 +6,8 @@
  * it stamps `data-variant="note"`, adopts the shared `--tugx-block-*` chrome
  * surface, and wears the shared affordance cluster — the same `BlockCopyButton`
  * + `TugBlockFoldCue` the tool header uses, on the trailing edge. It keeps its own
- * identity (the "Thinking" label + collapsed preview + height-animated body)
+ * identity (the light bulb and "Thinking" label + collapsed preview +
+ * height-animated body)
  * and `--tugx-thinking-*` tones ([P08]) rather than rendering through
  * `BlockHeader` (note has no dot/verb/detail and a different body-collapse), so
  * it shares the contract and the affordances, not the whole component.
@@ -65,6 +66,7 @@
 import "./session-thinking-block.css";
 
 import React from "react";
+import { Lightbulb } from "lucide-react";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
@@ -393,6 +395,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
               hidden marker when the body is showing: Find must never count
               or paint the same prose twice. */}
           <span className="session-thinking-block-label" data-tugx-findable="">
+            <Lightbulb className="session-thinking-block-icon" aria-hidden="true" />
             {THINKING_LABEL}
           </span>
           <span

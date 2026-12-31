@@ -2,9 +2,8 @@
  * mockup-thinking-blocks.tsx — the thinking block as a headed note: a gray
  * band with a yellow light bulb over an italic body on the sunk well.
  *
- * The block is the card's own `SessionThinkingBlock`: its heading, its Copy,
- * its fold and its markdown body are untouched, and only the stylesheet
- * beside this file restyles it.
+ * The block is the card's own `SessionThinkingBlock`, wearing its own
+ * stylesheet: the design is built, and this file only stands it in a turn.
  *
  * It stands in one stretch of a real turn. The first thought is shut, to show
  * the one-line preview, and the second is open and holds two paragraphs and a

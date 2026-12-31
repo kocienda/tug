@@ -31,8 +31,8 @@
 /// another picture. A record still wearing a retired id wears nothing the
 /// set knows ([`is_emblem`] is false), and is given a fresh emblem when it is
 /// next opened or projected, as a record with none is. Retired: `shell`,
-/// `star`, `bolt`, `rocket`, `hammer` and `hourglass`, whose pictures the app
-/// draws for other things.
+/// `star`, `bolt`, `rocket`, `hammer`, `hourglass` and `bulb`, whose pictures
+/// the app draws for other things.
 pub const EMBLEM_FAMILIES: [[&str; 5]; 20] = [
     ["anchor", "boat", "fish", "snail", "shrimp"],
     ["sun", "moon", "satellite", "cloud", "wind"],
@@ -43,7 +43,7 @@ pub const EMBLEM_FAMILIES: [[&str; 5]; 20] = [
     ["bird", "cat", "bug", "paw", "ghost"],
     ["key", "crown", "gem", "heart", "trophy"],
     ["shovel", "scissors", "sword", "shield", "hex"],
-    ["bulb", "lamp", "glasses", "note", "bike"],
+    ["backpack", "lamp", "glasses", "note", "bike"],
     ["dice", "puzzle", "spade", "knight", "joystick"],
     ["gift", "popper", "mask", "ribbon", "cane"],
     ["atom", "telescope", "globe", "cap", "dna"],

@@ -17,11 +17,12 @@
  *    flask or sparkle, and no letter, digit or typographic sign, which a seal
  *    already uses for a sketch's letter and an arc's lane number.
  *    No emblem's picture may be drawn anywhere else in the app, and a test
- *    holds that line: an emblem means its owner and nothing else. Six once
+ *    holds that line: an emblem means its owner and nothing else. Seven once
  *    broke it, and were retired for marks from their own families: Shell
  *    (shell output) for Snail, Star (a recommended answer) for Satellite,
  *    Bolt (web fetch) for Wind, Rocket (Configure Tug) for Drone, Hammer (an
- *    arc's implement phase) for Shovel, Hourglass (the usage limit) for Lamp.
+ *    arc's implement phase) for Shovel, Hourglass (the usage limit) for Lamp,
+ *    Lightbulb (a thinking block) for Backpack.
  * 4. **It is not a circle.** A round mark inside a round ring reads as a
  *    second ring. The capsule and the atom draw the emblem bare, so the rule
  *    was relaxed once the set grew to a hundred; Globe is the one round mark.
@@ -29,8 +30,8 @@
  *    14px are one mark, however different they are at 48px. Every mark was
  *    drawn beside every other, and one of each pair a reader could mistake
  *    was replaced: Axe for Hammer, Feather for Leaf, Lollipop for Shell, Kayak
- *    for Scissors, Turtle for Car, Drop for Flame, Flower for Atom, Balloon for
- *    Bulb, Martini for Cone, Banana for Moon, Carrot for Rocket, Helm for Snow.
+ *    for Scissors, Turtle for Car, Drop for Flame, Flower for Atom, Martini
+ *    for Cone, Banana for Moon, Carrot for Rocket, Helm for Snow.
  *
  * The hundred stand in twenty families of five. The families are there for the
  * reader's memory and for giving emblems out: taking each newcomer's emblem
@@ -50,6 +51,7 @@ import {
   Anchor,
   Apple,
   Atom,
+  Backpack,
   Bath,
   Bike,
   Bird,
@@ -95,7 +97,6 @@ import {
   Lamp,
   Landmark,
   Leaf,
-  Lightbulb,
   Luggage,
   Magnet,
   Map as MapIcon,
@@ -261,7 +262,7 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
   {
     name: "Things",
     emblems: [
-      e("bulb", "Bulb", Lightbulb),
+      e("backpack", "Backpack", Backpack),
       e("lamp", "Lamp", Lamp),
       e("glasses", "Glasses", Glasses),
       e("note", "Note", Music),

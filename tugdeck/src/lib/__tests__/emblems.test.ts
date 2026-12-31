@@ -40,6 +40,7 @@ describe("the emblem set", () => {
     expect(emblemById("wind")?.name).toBe("Wind");
     // A retired id is no emblem: the record holding it is given a fresh one.
     expect(emblemById("hammer")).toBeUndefined();
+    expect(emblemById("bulb")).toBeUndefined();
     expect(emblemById("no-such-emblem")).toBeUndefined();
     expect(emblemById(null)).toBeUndefined();
     expect(emblemById(undefined)).toBeUndefined();
