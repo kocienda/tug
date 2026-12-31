@@ -54,8 +54,8 @@ And two more after the first sketch:
 
 **[B02] One setting with two values replaces the eleven switches.** It is drawn as a segmented control with two segments and one line under each, in the style of the model list:
 
-- **Condensed** — "Groups a turn's work into a few rows, with the answer under them."
-- **Verbose** — "Shows every call as its own block, in the order it ran."
+- **Condensed** — "Groups and summarizes a turn's work"
+- **Verbose** — "Shows every command and call in the order it ran"
 
 Magnification stays above it. The setting is one string value in `dev.tugapp.transcript`, read by the deck and by tugcast in place of the three keys of [F07]. The eleven old keys are no longer read by anything. One value, not a bool, so a third way of drawing would not need a second setting.
 

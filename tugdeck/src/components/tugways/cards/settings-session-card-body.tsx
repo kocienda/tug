@@ -124,12 +124,12 @@ const TRANSCRIPT_VIEW_CHOICES: { value: TranscriptView; label: string; gives: st
   {
     value: "condensed",
     label: "Condensed",
-    gives: "Groups a turn's work into a few rows, with the answer under them.",
+    gives: "Groups and summarizes a turn's work",
   },
   {
     value: "verbose",
     label: "Verbose",
-    gives: "Shows every call as its own block, in the order it ran.",
+    gives: "Shows every command and call in the order it ran",
   },
 ];
 

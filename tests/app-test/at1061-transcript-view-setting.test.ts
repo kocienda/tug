@@ -76,8 +76,8 @@ describe.skipIf(!SHOULD_RUN)("AT1061: the transcript view in Settings", () => {
 
         expect(first.on).toEqual(["verbose"]);
         expect(first.lines.map((line) => line.text)).toEqual([
-          "Groups a turn's work into a few rows, with the answer under them.",
-          "Shows every call as its own block, in the order it ran.",
+          "Groups and summarizes a turn's work",
+          "Shows every command and call in the order it ran",
         ]);
         for (const line of first.lines) {
           expect(line.off, "the line is under its own segment").toBeLessThan(12);
