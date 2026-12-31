@@ -1,0 +1,263 @@
+/* ============================================================================
+   Report Audit Mockup: the filled row, played
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                           | Role          | Context |
+ * |-------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrl-name (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-says, .mrl-said, .mrl-chevron (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrl-red (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mrl-note, .mrl-command, .mrl-clock (color) |
+ */
+
+/* ---- The page ----------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mrl-note {
+  margin: -10px 0 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+.mrl-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mrl-command {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mrl-clock {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---- The report --------------------------------------------------------- */
+
+/* One set of columns for the call: the words, then a count, a time and a
+   chevron each as wide as the widest in the call and no wider. */
+.mrl-report {
+  --mrl-pass: var(--tug7-element-global-text-normal-success-rest);
+  --mrl-fail: var(--tug7-surface-control-primary-filled-danger-rest);
+  --mrl-running: var(--tug7-surface-control-primary-filled-action-rest);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+  row-gap: 3px;
+  padding: 6px;
+  border-radius: var(--tug-radius-md);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+/* The bar's box starts at the name and leaves the dot outside it, clear of
+   its pulse, which reaches 24px from the row's edge: the row's inset, the dot
+   and the room after it, less the 6px the name keeps inside the bar. */
+.mrl-row {
+  --mrl-bar-start: 27px;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  block-size: 24px;
+  padding-inline: 6px;
+  border-radius: var(--tug-radius-sm);
+}
+
+/* Every other row keeps a faint ground in the bar's box, to read across by. */
+.mrl-row:nth-child(even)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  inset-inline-start: var(--mrl-bar-start);
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--tug7-element-global-text-normal-default-rest) 5%, transparent);
+}
+
+/* The words end short of the count, so no rule is needed between them. */
+.mrl-lead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-inline-end: 12px;
+}
+
+.mrl-lead[data-under] {
+  padding-inline-start: 20px;
+}
+
+.mrl-dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  inline-size: 13px;
+  margin-inline-end: 7px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-name {
+  flex: 0 1 auto;
+  min-width: min(100%, 12ch);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.mrl-row[data-red] .mrl-name {
+  font-family: var(--tug-font-family-mono);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* The words after a name give way long before the name does, and are cut in
+   their middle: the start says where, and the end says which. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-says {
+  flex: 0 1000 auto;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: nowrap;
+}
+
+/* A report in a narrow place, such as a card at its least width. */
+.mrl-report[data-narrow] {
+  inline-size: 400px;
+  max-inline-size: 100%;
+}
+
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-report .mrl-said {
+  position: relative;
+  color: var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
+  font-family: var(--tug-font-family-sans);
+  font-size: 11px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-red {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.mrl-count,
+.mrl-time {
+  position: relative;
+  display: grid;
+  justify-items: end;
+}
+
+/* No rule before the count: it ends the words' side of the row. */
+.mrl-count {
+  padding-inline: 8px;
+}
+
+.mrl-count > * {
+  grid-area: 1 / 1;
+}
+
+.mrl-sizer {
+  visibility: hidden;
+}
+
+.mrl-time {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.mrl-time:empty {
+  border-inline-start-color: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrl-chevron {
+  position: relative;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mrl-chevron > svg {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  margin-inline-start: 4px;
+}
+
+/* ---- The fill ----------------------------------------------------------- */
+
+/* A track's marks behind the row's words: a wash of each mark's colour, with
+   the colour itself, bright, along its lower edge. What is not done
+   yet is the row's own ground. */
+.mrl-fill {
+  position: absolute;
+  inset: 0;
+  inset-inline-start: var(--mrl-bar-start);
+  display: flex;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.mrl-fill:not([data-band]) {
+  gap: 2px;
+}
+
+/* A run that has ended keeps no colour but its dot's and its count's. */
+.mrl-fill:not([data-state="running"]) {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.mrl-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mrl-part {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  block-size: 100%;
+}
+
+.mrl-cell:not([data-status="pending"]) {
+  box-sizing: border-box;
+}
+
+.mrl-cell[data-status="running"],
+.mrl-part,
+.mrl-part[data-status="running"] {
+  border-block-end: 1px solid var(--mrl-running);
+  background-color: color-mix(in srgb, var(--mrl-running) 30%, transparent);
+}
+
+.mrl-cell[data-status="pass"],
+.mrl-part[data-status="pass"] {
+  border-block-end: 1px solid var(--mrl-pass);
+  background-color: color-mix(in srgb, var(--mrl-pass) 18%, transparent);
+}
+
+.mrl-cell[data-status="fail"],
+.mrl-part[data-status="fail"] {
+  min-width: 3px;
+  border-block-end: 1px solid var(--mrl-fail);
+  background-color: color-mix(in srgb, var(--mrl-fail) 55%, transparent);
+}

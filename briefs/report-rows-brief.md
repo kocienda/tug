@@ -113,7 +113,7 @@ The row heights were taken before the last two rounds of column changes, which d
 
 **[B14] This reverses two decisions of `briefs/unified-progress-figure-brief.md` and narrows one; its rule stands.** Reversed: its [B07], "the full-width track is the transcript's form and the one-line form is for everything smaller", because the transcript now uses the one-line form too; and the part of its [B06] and [B08] that gives every figure a line of its own for work in hand, which becomes one foot line per call ([B07] here). Narrowed: its [B08]'s "detail behind the existing folds" becomes one fold. Unchanged: its [B01] and [B02], law L44 in `tuglaws/tuglaws.md`. A row is 24 px running and ended, the foot is always drawn, a red arriving adds rows at the foot, and a fold moves only on a press. `tugdeck/src/__tests__/nothing-shown-is-taken-away.test.tsx` and `tests/app-test/at1028-a-turn-never-shrinks.test.ts` keep asserting that guarantee over the new markup; where they name the old figure's parts they are moved to the row's, and the commit that moves them says this brief is why.
 
-**[B15] The mockup stays.** `mockup-report-audit.*` and its line in `mockup-registry.tsx` are not removed by this arc. They go when the user has seen the real surfaces and said they are right.
+**[B15] The mockup stays.** `mockup-report-audit.*` and its line in `mockup-registry.tsx` are not removed by this arc. They go when the user has seen the real surfaces and said they are right. On 2026-12-31 the user had the mockup's plates replaced by the filled row played live (`mockup-report-audit-live.tsx`); `mockup-report-audit-fixtures.ts` stays because `report-table.test.ts` reads it.
 
 ---
 
