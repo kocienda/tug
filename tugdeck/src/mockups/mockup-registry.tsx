@@ -48,6 +48,7 @@ import { mockup as transcriptEvolutionMockup } from "./mockup-transcript-evoluti
 import { mockup as reportAuditMockup } from "./mockup-report-audit";
 import { mockup as reportFitMockup } from "./mockup-report-fit";
 import { mockup as thinkingBlocksMockup } from "./mockup-thinking-blocks";
+import { mockup as transcriptTypeMockup } from "./mockup-transcript-type";
 
 /**
  * One mockup. The shape a mockup file exports as `mockup`.
@@ -123,6 +124,7 @@ export const MOCKUPS: readonly MockupDef[] = byTitle([
   reportAuditMockup,
   reportFitMockup,
   thinkingBlocksMockup,
+  transcriptTypeMockup,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

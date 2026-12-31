@@ -1,0 +1,418 @@
+/**
+ * mockup-transcript-type.css — the Transcript Type mockup: ten roles of text,
+ * and a transcript drawn from nothing else.
+ *
+ * Everything a reader can judge here is in the first rule: four sizes, one
+ * drop for the code face, and two ranks of ink. Every piece of text in the
+ * card wears one `data-role`, and a role is the only place a face, a size, a
+ * weight or a colour is set. Change a number in the first rule and the whole
+ * transcript follows.
+ *
+ * Size says how deep the text stands, never what kind it is: a container sets
+ * `--mk-ty-size` for what it holds (`data-depth="inner"` for the inside of a
+ * block), and the code face is always that size less `--mk-ty-mono-drop`.
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role          | Context                                        |
+ * |--------------------------------------------------|--------------------------------------------------|---------------|------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | speaker, heading, prose, thought, name, line   |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | aside, measure, key                            |
+ * | --tug7-element-tone-text-normal-code-rest        | --tug7-surface-global-primary-normal-default-rest | content       | literal in prose                               |
+ * | --tug7-element-global-text-normal-link-rest      | --tug7-surface-global-primary-normal-default-rest | content       | literal that opens something                   |
+ * | --tug7-element-global-text-normal-default-rest   | --tugx-block-chrome-bg                           | content       | a row's name and line, on its band             |
+ * | --tug7-element-global-text-normal-muted-rest     | --tugx-block-chrome-bg                           | informational | a row's measures, on its band                  |
+ * | --tug7-element-global-text-normal-default-rest   | --tugx-block-well-bg                             | content       | a thought, a run's name, output, on the well   |
+ * | --tug7-element-global-text-normal-muted-rest     | --tugx-block-well-bg                             | informational | a run's measures, on the well                  |
+ */
+
+/* ---- The whole design: four sizes, one drop, two inks ---- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-ty {
+  --mk-ty-head: var(--tug-font-size-lg); /* 16: who speaks, a heading */
+  --mk-ty-read: var(--tug-font-size-md); /* 14: the transcript's own line */
+  --mk-ty-inner: var(--tug-font-size-sm); /* 13: inside a block */
+  --mk-ty-small: var(--tug-font-size-2xs); /* 11: measures and keys */
+  --mk-ty-mono-drop: 1px; /* the code face, beside the sans */
+
+  --mk-ty-ink: var(--tug7-element-global-text-normal-default-rest);
+  --mk-ty-ink-muted: var(--tug7-element-global-text-normal-muted-rest);
+  --mk-ty-ink-literal: var(--tug7-element-tone-text-normal-code-rest);
+  --mk-ty-ink-link: var(--tug7-element-global-text-normal-link-rest);
+
+  --mk-ty-line: 1.5;
+  --mk-ty-size: var(--mk-ty-read);
+
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--mk-ty-size);
+  font-weight: var(--tug-font-weight-regular);
+  line-height: var(--mk-ty-line);
+  color: var(--mk-ty-ink);
+}
+
+.mk-ty [data-depth="inner"] {
+  --mk-ty-size: var(--mk-ty-inner);
+  font-size: var(--mk-ty-size);
+}
+
+/* ---- The ten roles ---- */
+
+.mk-ty [data-role] {
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--mk-ty-size);
+  font-style: normal;
+  font-weight: var(--tug-font-weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Who is speaking. */
+.mk-ty [data-role="speaker"] {
+  --mk-ty-size: var(--mk-ty-head);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--mk-ty-ink);
+}
+
+/* A heading inside an answer. */
+.mk-ty [data-role="heading"] {
+  --mk-ty-size: var(--mk-ty-head);
+  margin: var(--tug-space-lg) 0 0;
+  font-family: var(--tug-font-family-condensed);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.3;
+  color: var(--mk-ty-ink);
+}
+
+/* What is said, to be read. */
+.mk-ty [data-role="prose"] {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--mk-ty-ink);
+}
+
+/* What was thought. Italic is the whole of its mark. */
+.mk-ty [data-role="thought"] {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--mk-ty-ink);
+}
+
+/* What a thing is called. */
+.mk-ty [data-role="name"] {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--mk-ty-ink);
+}
+
+/* What a row did, in plain words. */
+.mk-ty [data-role="line"] {
+  color: var(--mk-ty-ink);
+}
+
+/* Words beside the point: a quiet line, a detail, a note. */
+.mk-ty [data-role="aside"] {
+  color: var(--mk-ty-ink-muted);
+}
+
+/* Bytes as typed: a command, a path, a hash, output. Always one drop under
+ * the words it stands beside, and in their colour unless it is in prose. */
+.mk-ty [data-role="literal"] {
+  font-family: var(--tug-font-family-mono);
+  font-size: calc(var(--mk-ty-size) - var(--mk-ty-mono-drop));
+  color: inherit;
+}
+.mk-ty [data-role="literal"][data-tone="code"] {
+  color: var(--mk-ty-ink-literal);
+}
+.mk-ty [data-role="literal"][data-tone="link"] {
+  color: var(--mk-ty-ink-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* A time, a count, a size, a clock: one look, wherever it stands. */
+.mk-ty [data-role="measure"] {
+  --mk-ty-size: var(--mk-ty-small);
+  font-weight: var(--tug-font-weight-medium);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  color: var(--mk-ty-ink-muted);
+}
+
+/* The name of a field or of a press. */
+.mk-ty [data-role="key"] {
+  --mk-ty-size: var(--mk-ty-small);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--mk-ty-ink-muted);
+}
+
+/* ---- The card's own notes and sheets ---- */
+
+.mk-ty-note {
+  max-width: 720px;
+  margin: 0;
+}
+
+.mk-ty-sheet {
+  display: grid;
+  column-gap: var(--tug-space-xl);
+  row-gap: var(--tug-space-md);
+  align-items: baseline;
+  max-width: 980px;
+}
+.mk-ty-sheet[data-cols="axes"] {
+  grid-template-columns: max-content max-content 1fr;
+}
+.mk-ty-sheet[data-cols="roles"] {
+  grid-template-columns: max-content minmax(180px, 1.2fr) max-content minmax(200px, 1.6fr);
+}
+.mk-ty-sheet[data-cols="pairs"] {
+  grid-template-columns: max-content 1fr 1fr;
+}
+.mk-ty-sheet[data-cols="measures"] {
+  grid-template-columns: minmax(160px, max-content) max-content max-content 1fr;
+}
+.mk-ty-sheet[data-cols="counts"] {
+  grid-template-columns: max-content max-content 1fr;
+}
+.mk-ty-sheet > [data-cell="rule"] {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--tug7-element-global-border-normal-muted-rest);
+}
+.mk-ty-sheet > [data-cell="number"] {
+  justify-self: end;
+}
+
+/* The same pair with the drop taken away, to compare. */
+.mk-ty [data-drop="none"] {
+  --mk-ty-mono-drop: 0px;
+}
+
+/* Today's measures, each as its own stylesheet draws it. These six are the
+ * only text in the card that no role sets. */
+.mk-ty-today {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--mk-ty-ink);
+}
+.mk-ty-today[data-as="badge"] {
+  font-family: var(--tug-font-family-mono);
+  font-size: 0.625rem;
+  font-weight: var(--tug-font-weight-medium);
+}
+.mk-ty-today[data-as="row"] {
+  font-size: 11px;
+  font-weight: var(--tug-font-weight-medium);
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-today[data-as="quiet"] {
+  font-size: calc(var(--tug-font-size-sm) * 0.9);
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-today[data-as="stamp"] {
+  font-size: var(--tug-font-size-xs);
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-today[data-as="commit"] {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-2xs);
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-today[data-as="foot"] {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* ---- The transcript ---- */
+
+.mk-ty-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xl);
+  max-width: 760px;
+}
+
+.mk-ty-entry {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: var(--tug-space-md);
+}
+.mk-ty-entry-icon {
+  display: flex;
+  align-items: center;
+  height: calc(var(--mk-ty-head) * var(--mk-ty-line));
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-entry[data-who="wheel"] .mk-ty-entry-icon {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+.mk-ty-entry-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+}
+.mk-ty-entry-head > :last-child {
+  margin-left: auto;
+}
+.mk-ty-entry-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+  margin-top: var(--tug-space-xs);
+}
+
+/* A block: a band, and whatever stands under it on the well. */
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.mk-ty-block {
+  overflow: hidden;
+  border-radius: var(--tugx-block-radius);
+  background: var(--tugx-block-chrome-bg);
+}
+.mk-ty-block[data-outlined] {
+  border: 1px solid var(--tugx-block-border);
+}
+
+.mk-ty-band {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+  padding: var(--tug-space-sm) var(--tug-space-lg);
+}
+.mk-ty-band > [data-part="words"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mk-ty-band > [data-part="words"] > [data-role="name"] {
+  margin-right: var(--tug-space-md);
+}
+
+/* The dot or icon at the head of a row: as tall as the row's first line. */
+.mk-ty-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: center;
+  width: 16px;
+  height: calc(var(--mk-ty-size) * var(--mk-ty-line));
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-mark[data-tone="caution"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* What trails a row: its measures, then its presses, each behind one rule. */
+.mk-ty-trail {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+  padding-left: var(--tug-space-md);
+  border-left: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+.mk-ty-trail[data-part="presses"] {
+  align-self: center;
+  align-items: center;
+  color: var(--mk-ty-ink-muted);
+}
+
+/* @tug-renders-on: --tugx-block-well-bg */
+.mk-ty-well {
+  padding: var(--tug-space-md) var(--tug-space-lg);
+  background: var(--tugx-block-well-bg);
+}
+.mk-ty-well[data-holds="thought"] {
+  padding-left: calc(var(--tug-space-lg) + 16px + var(--tug-space-md));
+}
+.mk-ty-well[data-holds="output"] {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.mk-ty-well[data-holds="run"] {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+  padding-left: calc(var(--tug-space-lg) + var(--tug-space-md));
+}
+.mk-ty-well[data-holds="run"] > [data-role="name"] {
+  flex: 1 1 auto;
+}
+
+/* A record line and a quiet line: an icon, then words. */
+.mk-ty-record {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+}
+.mk-ty-record > [data-part="words"] > * + * {
+  margin-left: var(--tug-space-sm);
+}
+
+/* A chip: something that can be opened, named in the code face. */
+.mk-ty-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--tug-space-xs);
+  padding: 0 var(--tug-space-md);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 999px;
+}
+.mk-ty-chip[data-square] {
+  border-radius: var(--tugx-block-radius);
+  background: var(--tugx-block-chrome-bg);
+}
+
+.mk-ty-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  margin: 0;
+  padding-left: var(--tug-space-2xl);
+}
+.mk-ty-list .mk-ty-list {
+  margin-top: var(--tug-space-sm);
+}
+
+.mk-ty-table {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  column-gap: var(--tug-space-2xl);
+  row-gap: var(--tug-space-xs);
+  align-items: baseline;
+}
+.mk-ty-table > [data-cell="number"] {
+  justify-self: end;
+}
+
+/* A turn's foot: how it ended, its measures, its presses. */
+.mk-ty-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--tug-space-lg);
+}
+.mk-ty-foot > * + *::before {
+  content: "•";
+  margin-right: var(--tug-space-lg);
+  color: var(--mk-ty-ink-muted);
+}
+.mk-ty-foot svg {
+  margin-right: var(--tug-space-xs);
+  vertical-align: -2px;
+}
+
+/* A stage's card: keys down the left, what each holds beside it. */
+.mk-ty-stage {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--tug-space-xl);
+  row-gap: var(--tug-space-sm);
+  align-items: baseline;
+}
