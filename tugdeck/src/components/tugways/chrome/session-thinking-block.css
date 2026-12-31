@@ -94,7 +94,7 @@
    * inline padding of its own, and is set tighter than an answer's prose. */
   --tugx-md-block-padding-x: 0;
   --tugx-md-body-line-height: 1.45;
-  --tugx-thinking-content-padding: var(--tug-space-lg) var(--tugx-thinking-inset) var(--tug-space-lg)
+  --tugx-thinking-content-padding: var(--tug-space-md) var(--tugx-thinking-inset) var(--tug-space-lg)
     calc(var(--tugx-thinking-inset) + var(--tugx-thinking-icon-size) + var(--tugx-thinking-icon-gap));
   --tugx-thinking-content-size:    var(--tug-font-size-md);
   --tugx-thinking-content-style:   italic;
