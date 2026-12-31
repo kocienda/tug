@@ -6,11 +6,12 @@
  * that has said it finished is settled, its time stopped and its marks still,
  * though the call goes on; and the whole report is ten rows, the foot and the
  * padding. A lane is then opened whose results say more than any run's own
- * count does: its rules stand under the run's, and no run's bar moves, nor
- * when it is closed. At the call's end every row is still 24 px, and the red
- * among them has cost its own row and its one line of failure, and has moved no
- * bar and no rule. The counts and
- * times are set as the block header sets its own, face, size, weight and colour.
+ * count does: its counts end and its times are ruled in line with the runs',
+ * and no run's bar moves, nor when it is closed. At the call's end every row is
+ * still 24 px, and the red among them has cost its own row and its one line of
+ * failure, and has moved no bar. The counts and times are set as the block
+ * header sets its own, face, size, weight and colour, and as it does they pack
+ * to the right, each no wider than its words and its rule.
  *
  * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-table.css
@@ -53,8 +54,12 @@ interface Box {
   height: number;
   barLeft: number | null;
   barRight: number | null;
-  /** Where the rules before the count and the time stand. */
-  rules: [number, number];
+  /** Where the count ends, and where the rule before the time stands. */
+  edges: [number, number];
+  /** The room in the count that neither its words nor what leads them take. */
+  slack: number;
+  /** The same for the time, which shares the width of the widest. */
+  timeSlack: number;
 }
 
 interface Reading {
@@ -68,13 +73,20 @@ const READ = `(function () {
     const r = el.getBoundingClientRect();
     const bar = el.querySelector(".tug-progress-row-track");
     const b = bar === null ? null : bar.getBoundingClientRect();
-    const left = (part) => el.querySelector(part).getBoundingClientRect().left;
+    const count = el.querySelector(".tug-progress-row-count");
+    const time = el.querySelector(".tug-progress-row-time");
+    // Less the 10px after the rule, and the rule.
+    const slack = (cell) =>
+      cell.getBoundingClientRect().width - 11 -
+      Array.from(cell.children).reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
     return {
       top: r.top,
       height: r.height,
       barLeft: b === null ? null : b.left,
       barRight: b === null ? null : b.right,
-      rules: [left(".tug-progress-row-count"), left(".tug-progress-row-time")],
+      edges: [count.getBoundingClientRect().right, time.getBoundingClientRect().left],
+      slack: slack(count),
+      timeSlack: slack(time),
     };
   };
   const all = (selector) => Array.from(document.querySelectorAll(selector)).map(box);
@@ -86,7 +98,7 @@ const READ = `(function () {
 })()`;
 
 const bars = (reading: Reading): (number | null)[][] => reading.runs.map((run) => [run.barLeft, run.barRight]);
-const rules = (boxes: readonly Box[]): string[] => [...new Set(boxes.map((b) => b.rules.map(Math.round).join(" ")))];
+const edges = (boxes: readonly Box[]): string[] => [...new Set(boxes.map((b) => b.edges.map(Math.round).join(" ")))];
 
 describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
   test(
@@ -221,11 +233,17 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
 
         expect(headerType, "the header times the call").toHaveLength(1);
         expect(rowType, "a row's count and time are set as the header's own").toEqual(headerType);
+        const [, nameSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red"] .tug-progress-row-label`))[0]!.split(" | ");
+        const [, failureSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red-preview"]`))[0]!.split(" | ");
+        note("at1058 failure type", JSON.stringify({ nameSize, failureSize }));
+        expect(parseFloat(failureSize!), "a failure's text is smaller than the row it explains").toBeLessThan(parseFloat(nameSize!));
 
         const tenRows = LANES.length * ROW_PX + FOOT_PX + PADDING_PX;
         for (const [when, reading] of Object.entries({ running, opened, closed, ended })) {
           expect(reading.runs.map((run) => run.height), `every run is one row, ${when}`).toEqual(LANES.map(() => ROW_PX));
-          expect(rules(reading.runs), `the runs share their rules, ${when}`).toHaveLength(1);
+          expect(edges(reading.runs), `the counts end in line, ${when}`).toHaveLength(1);
+          for (const run of reading.runs) expect(run.slack, `a count hugs its rule, ${when}`).toBeCloseTo(0, 0);
+          expect(Math.min(...reading.runs.map((run) => run.timeSlack)), `so does the widest time, ${when}`).toBeCloseTo(0, 0);
         }
         expect(running.table, "ten rows, a foot and the padding").toBeCloseTo(tenRows, 0);
         expect(live, "a lane in hand still pulses when a finished one is still").toBeGreaterThan(0);
@@ -233,12 +251,12 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect(foot).toStartWith("1 of 10 runs done · deck: ");
 
         expect(opened.results.map((row) => row.height), "a result is the same row").toEqual([ROW_PX, ROW_PX, ROW_PX]);
-        expect(rules([...opened.runs, ...opened.results]), "one set of rules from a run down through its results").toHaveLength(1);
+        expect(edges([...opened.runs, ...opened.results]), "in line from a run down through its results").toHaveLength(1);
         expect(bars(opened), "opening a run moves no bar").toEqual(bars(before));
         expect(bars(closed), "nor does closing it").toEqual(bars(before));
         // The words at the right went from `1 of 3 files` to `3 files · 1 failed`.
         expect(bars(ended), "nor does a count that ends, or gains a failure").toEqual(bars(running));
-        expect(rules(ended.runs), "nor do the rules move").toEqual(rules(running.runs));
+
         expect(cut, "the failures are whole").toBe(false);
 
         // Its row, the space over it, and its one line of failure.

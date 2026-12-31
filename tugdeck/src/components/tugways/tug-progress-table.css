@@ -9,10 +9,12 @@
 /**
  * tug-progress-table.css — one 24 px row for every part of a report.
  *
- * One set of columns for the whole table, which every row takes as a subgrid:
- * the name's is as wide as the widest in it, the count's and the time's are one
- * width in every table whatever they say, and the bar has the rest. Colour is
- * `data-state` on the row and `data-status` on a mark.
+ * One set of columns for the whole table, which every row takes as a subgrid.
+ * The name's is as wide as the widest in it. The count and the time pack to the
+ * right, each against its own rule, as a block header's sections do. The bar
+ * ends short of the most room they may take, whatever they say, so no change of
+ * their words moves it. Colour is `data-state` on the row and `data-status` on
+ * a mark.
  *
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context |
@@ -43,22 +45,29 @@ body {
 
 .tug-progress-table {
   --tugx-progress-table-row-height: 24px;
-  /* Never the width of the words in them, which change as the work goes on: a
-     first failure would pull the bar in. 28 characters of the count, and 8 of
-     the time, at the badge's 6px each, with what leads them. */
-  --tugx-progress-table-count-width: min(186px, 38%);
-  --tugx-progress-table-time-width: 60px;
+  /* The most the count and the time may take: 28 characters of the one, and 8
+     of the other, at the badge's 6px each, with what leads them. The `cqi` is
+     this table's own width, since the rows inside it read these too. */
+  --tugx-progress-table-count-room: min(186px, 38cqi);
+  --tugx-progress-table-time-room: 60px;
+  container-type: inline-size;
   display: grid;
+  /* A narrow table takes from the name before it takes the bar's last 48px. The
+     100px is that, the chevron and the four gaps. */
   grid-template-columns:
-    fit-content(30ch) minmax(48px, 1fr)
-    var(--tugx-progress-table-count-width) var(--tugx-progress-table-time-width) 12px;
+    fit-content(max(0px, min(30ch, 100% - min(186px, 38%) - var(--tugx-progress-table-time-room) - 100px)))
+    minmax(auto, 1fr) fit-content(min(186px, 38%)) max-content 12px;
   column-gap: 10px;
   min-width: 0;
   font-size: var(--tug-font-size-sm);
 }
 
 .tug-progress-table[data-show-time="false"] {
-  --tugx-progress-table-time-width: 0px;
+  --tugx-progress-table-time-room: 0px;
+}
+
+.tug-progress-table[data-show-time="false"] .tug-progress-row-time {
+  display: none;
 }
 
 .tug-progress-row,
@@ -129,7 +138,8 @@ body {
    the code face being about 0.62em wide. */
 .tug-progress-row-unit {
   display: grid;
-  grid-column: 1 / 3;
+  grid-area: 1 / 1 / 2 / 5;
+  padding-inline-end: calc(var(--tugx-progress-table-count-room) + var(--tugx-progress-table-time-room) + 20px);
   grid-template-columns:
     minmax(0, calc(28px + var(--tugx-progress-table-depth, 0) * 16px + var(--tugx-progress-table-name-length, 20) * 0.62em))
     minmax(48px, 1fr);
@@ -141,8 +151,10 @@ body {
 /* ---- The count and the time ---------------------------------------------- */
 
 /* A block header's own trailing sections: the same badge at the same size,
-   weight and colour, ruled off at its left, so a report reads as more of its
-   block. An empty one keeps its place and has no rule. */
+   weight and colour, set right and ruled off at its left, so a report reads as
+   more of its block. The times share a width, the widest in the table, and so a
+   rule. A count is as wide as its words and its rule goes with them. An empty
+   one has no rule. */
 .tug-progress-row-count,
 .tug-progress-row-time {
   display: flex;
@@ -159,13 +171,16 @@ body {
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-count {
-  margin-inline-start: 6px;
+  grid-area: 1 / 3;
+  justify-self: end;
+  max-inline-size: 100%;
   overflow: hidden;
   color: var(--tugx-progress-table-section);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-time {
+  grid-area: 1 / 4;
   justify-content: flex-end;
   color: var(--tugx-progress-table-section);
 }
@@ -206,6 +221,7 @@ body {
 /* Down to open, up once it is. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-chevron {
+  grid-area: 1 / 5;
   inline-size: 12px;
   block-size: 12px;
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -222,6 +238,16 @@ body {
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+/* The bar runs under the count and the time as far as the room kept for them.
+   The 20px is the gap before each. */
+.tug-progress-row[data-layout="run"] .tug-progress-row-middle {
+  --tugx-progress-table-kept: calc(var(--tugx-progress-table-count-room) + var(--tugx-progress-table-time-room) + 20px);
+  grid-area: 1 / 2 / 2 / 5;
+  box-sizing: border-box;
+  min-inline-size: calc(var(--tugx-progress-table-kept) + 48px);
+  padding-inline-end: var(--tugx-progress-table-kept);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */

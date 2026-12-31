@@ -44,7 +44,7 @@
   min-inline-size: 0;
 }
 
-/* Ruled under the red's own dot. */
+/* Ruled under the red's own dot, and a size below the row it explains. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .report-figure-red-text {
   margin-block-end: 4px;
@@ -53,7 +53,8 @@
   border-inline-start: 2px solid var(--tug7-surface-control-primary-filled-danger-rest);
   color: var(--tug7-element-global-text-normal-default-rest);
   font-family: var(--tug-font-family-mono);
-  line-height: 1.35;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

@@ -14,11 +14,12 @@
  *     press opens, or a list of failures. Its `unit` rows share a name width of
  *     their own.
  *
- * The name is as wide as the widest in the table, the count and the time are
- * one width in every table, and the bar has the rest. So no change of words at
- * the right, a first failure or a longer time, moves a bar or a rule. A `unit`
- * row spans the name and the bar together, so a long file name never moves the
- * bars of the runs above it.
+ * The name is as wide as the widest in the table. The count and the time pack
+ * to the right, each against its own rule, as a block header's sections do, and
+ * the bar ends short of the most room they may take. So no change of words at
+ * the right, a first failure or a longer time, moves a bar. A `unit` row spans
+ * the name and the bar together, so a long file name never moves the bars of
+ * the runs above it.
  *
  * A row is as tall when its work has ended as while it ran, and ending changes
  * its colour and its words. A row that gains something to open becomes a press

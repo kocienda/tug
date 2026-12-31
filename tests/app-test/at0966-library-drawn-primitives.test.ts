@@ -317,9 +317,13 @@ const DRAWN: Drawn[] = [
         // The empty foot is as tall as one with words.
         footHeights: distinct(all(root, ".tug-progress-table-foot").map(function (f) { return f.getBoundingClientRect().height; })),
         trackHeights: distinct(all(root, ".tug-progress-row-track").map(function (t) { return t.getBoundingClientRect().height; })),
-        // The rules stand in one line from a run down through its results, the
-        // scrolled ones too, and the runs' bars all start together.
-        columns: { counts: lefts(call, ".tug-progress-row-count"), times: lefts(call, ".tug-progress-row-time") },
+        // The counts end in one line and the times' rules stand in one, from a
+        // run down through its results, the scrolled ones too, and the runs'
+        // bars all start together.
+        columns: {
+          counts: distinct(all(call, ".tug-progress-row-count").map(function (el) { return Math.round(el.getBoundingClientRect().right * 2) / 2; })).length,
+          times: lefts(call, ".tug-progress-row-time"),
+        },
         runBars: distinct(runs.map(function (r) { return Math.round(r.querySelector(".tug-progress-row-track").getBoundingClientRect().left); })).length,
         shown: Math.round(call.querySelector("[data-max-rows]").getBoundingClientRect().height / 24),
         narrowFits: narrow.scrollWidth <= narrow.clientWidth,
