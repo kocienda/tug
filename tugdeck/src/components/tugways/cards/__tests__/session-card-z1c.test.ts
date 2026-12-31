@@ -2,8 +2,8 @@
  * What the now line draws of a session. Its words are tested where they are
  * made (`lib/__tests__/now-line.test.ts`); this holds what the line adds: that
  * it stands in every phase of a running turn and in no other, when its wave
- * moves and when the turn can be stopped, and that text arriving does not
- * change it.
+ * moves, that text arriving does not change it, and which changes of it are
+ * shown without waiting.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -14,6 +14,7 @@ import {
   sessionZ1CReading,
   type SessionZ1CReading,
   type SessionZ1CSnapshot,
+  urgentReading,
 } from "../session-card-z1c";
 import type { ActiveTurnSnapshot, CodeSessionPhase } from "@/lib/code-session-store/types";
 import { bash, say, tool } from "@/lib/transcript-rows/__tests__/recorded-turns";
@@ -74,7 +75,7 @@ describe("the line stands while a turn runs", () => {
 
   test("before the store holds the turn itself", () => {
     expect(read({ phase: "submitting", activeTurn: null })).toMatchObject({
-      state: "Waiting for the model",
+      state: "Thinking",
       since: null,
     });
   });
@@ -93,7 +94,6 @@ describe("the parts of the line", () => {
       size: "2.1 kB",
       since: 5_000,
       moving: true,
-      stoppable: true,
     });
   });
 
@@ -146,11 +146,11 @@ describe("a turn that wants attention says so, and since when", () => {
     ).toMatchObject({ state: "Interrupting", since: 9_500 });
     expect(
       read({ activeTurn: heard, stopStalled: true, interruptInFlightIntervals: [[9_500, 20_000]] }),
-    ).toMatchObject({ state: "Stop not answered", since: 9_500, stoppable: true });
+    ).toMatchObject({ state: "Stop not answered", since: 9_500 });
   });
 });
 
-describe("the wave and the Stop control", () => {
+describe("the wave", () => {
   test("the wave moves in every phase that is work, and in no other", () => {
     for (const phase of RUNNING) {
       expect([phase, sessionZ1CMoves(phase, false)]).toEqual([phase, phase !== "awaiting_approval"]);
@@ -158,12 +158,11 @@ describe("the wave and the Stop control", () => {
     for (const phase of SETTLED) expect([phase, sessionZ1CMoves(phase, false)]).toEqual([phase, false]);
   });
 
-  test("a stop rests the wave in every phase, and cannot be asked for twice", () => {
+  test("a stop rests it in every phase", () => {
     for (const phase of [...RUNNING, ...SETTLED]) expect(sessionZ1CMoves(phase, true)).toBe(false);
     expect(read({ interruptInFlight: true })).toMatchObject({
       state: "Interrupting",
       moving: false,
-      stoppable: false,
     });
   });
 
@@ -179,12 +178,11 @@ describe("the wave and the Stop control", () => {
     expect(read({ phase: "tool_work", pendingAsk, pendingAskSince: 9_000 })).toMatchObject({
       state: "Waiting for your answer",
       moving: false,
-      stoppable: true,
     });
   });
 
-  test("a turn waiting on the user can be stopped", () => {
-    expect(read({ phase: "awaiting_approval" })).toMatchObject({ moving: false, stoppable: true });
+  test("and so does a turn waiting on the user", () => {
+    expect(read({ phase: "awaiting_approval" })?.moving).toBe(false);
   });
 });
 
@@ -205,10 +203,25 @@ describe("what makes it a new line", () => {
       { size: "1 kB" },
       { since: 1 },
       { moving: false },
-      { stoppable: false },
     ];
     for (const change of changes) expect(sameReading(base, { ...base, ...change })).toBe(false);
     expect(sameReading(base, null)).toBe(false);
     expect(sameReading(null, null)).toBe(true);
+  });
+});
+
+describe("what is shown without waiting", () => {
+  const thinking = read();
+  const running = read({ activeTurn: turn({ messages: [bash("a", "bun test")] }) });
+  const waiting = read({ phase: "awaiting_approval" });
+
+  test("the line coming and going, and the turn coming to wait on the user or going on from it", () => {
+    for (const [shown, next] of [[null, thinking], [thinking, null], [running, waiting], [waiting, running]] as const) {
+      expect(urgentReading(shown, next)).toBe(true);
+    }
+  });
+
+  test("not one state of the work after another", () => {
+    expect(urgentReading(thinking, running)).toBe(false);
   });
 });

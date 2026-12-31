@@ -7,21 +7,21 @@
  * no line.
  */
 
-/* One height in every state, with the Stop control or without it: the height
- * of that control, the tallest thing the line holds. */
+/* One height in every state. */
 .session-z1c {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   box-sizing: border-box;
-  block-size: var(--tug-button-2xs-height);
+  block-size: calc(var(--tug-font-size-md) * 1.5);
   min-inline-size: 0;
   padding-inline-start: var(--tug-space-xs);
 }
 
-/* The whole width, so the Stop control keeps its place as the words change. */
-.session-z1c-mark {
+/* As large as the words in the rows above, and as wide as there is room for. */
+.session-z1c > .session-z1c-mark {
   flex: 1 1 auto;
+  font-size: var(--tug-font-size-md);
 }
 
 /* What the state is about gives way; how much and how long never do. The

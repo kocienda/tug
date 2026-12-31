@@ -100,7 +100,7 @@ describe.skipIf(!SHOULD_RUN)(
             decoded: { type: "compaction_status", tug_session_id: TUG_SESSION_ID, active: true },
           });
           await app.body("A").waitForCondition<boolean>(
-            `(${compactingSaid}).row.includes("Compacting context · ")`,
+            `(${compactingSaid}).row.includes("Compacting context")`,
             { timeoutMs: 6000 },
           );
           const during = await app.body("A").evalJS<{ row: string; state: string }>(compactingSaid);

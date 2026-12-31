@@ -19,7 +19,7 @@
 
 import React from "react";
 
-import { textMeasurer, whenFaceLoaded } from "@/lib/font-metrics";
+import { faceLoaded, textMeasurer, whenFaceLoaded } from "@/lib/font-metrics";
 import { heldResizeObserver } from "@/lib/gesture-scope";
 
 /** What a middle truncation puts between the two surviving ends. */
@@ -87,6 +87,15 @@ export function useMiddleTruncation(
     cut.textContent = cutMiddle(text, keep, headFraction);
     run.dataset.truncated = "true";
   }, [runRef, fullRef, cutRef, headFraction, enabled]);
+
+  // Words that take the place of others are measured before they are painted,
+  // or the cut of the last ones would show in their place for a frame.
+  React.useLayoutEffect(() => {
+    const run = runRef.current;
+    const text = fullRef.current?.textContent ?? "";
+    if (run === null || lastTextRef.current === null || text === lastTextRef.current) return;
+    if (faceLoaded(run, text)) measure();
+  });
 
   // Text changes arrive as renders; width changes arrive from the observer.
   // Comparing the text first keeps an unrelated re-render from forcing the

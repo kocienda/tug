@@ -13,18 +13,23 @@
  *      has ended.
  *   2. **It never moves the page.** The line is one height in every state, a
  *      subject far longer than the card included, and the turn is as tall
- *      after a call has been written, or timed, as it was before. (A read's
+ *      after a call has been written as it was before. (A read's
  *      kind is known by its name, so its row is drawn as it is announced. That
  *      is the row's height, and the first read is measured from there.)
- *   3. **The closed row is seen to work.** Its head times a call that has run
- *      five seconds, and it is marked when its line comes to name a new call.
+ *   3. **It can be read.** Each state stands for a moment before the next, and
+ *      a call over in a few milliseconds is passed over. No state here lasts
+ *      the half minute it takes to be timed.
+ *   4. **The closed row is seen to work.** It is marked when its line comes to
+ *      name a new call. That it times a long one is
+ *      `at1056-closed-row-timed.test.ts`'s.
  *
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.css
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.css
- * @covers tugdeck/src/components/tugways/blocks/block-header.tsx
  * @covers tugdeck/src/lib/now-line.ts
+ * @covers tugdeck/src/lib/paced-reading.ts
+ * @covers tugdeck/src/components/tugways/internal/middle-truncation.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -41,7 +46,6 @@ const TEST_TIMEOUT_MS = 120_000;
 const SID = "at1056-A";
 
 const LINE = '[data-slot="session-z1c"]';
-const HEAD_CLOCK = `${HEAD} [data-slot="tool-call-header-elapsed"]`;
 
 /** Far longer than the card is wide. */
 const LONG = `Check ${"every file the parser reads and ".repeat(12)}the last of them`;
@@ -55,22 +59,24 @@ const TURN: Turn = {
     { say: "The comma is dropped in one place." },
     { id: "now-check", tool: "Bash", input: { command: "bun test src/parser", description: LONG }, output: "2 passed\n" },
     { say: "The parser keeps a trailing comma now." },
+    { id: "now-quick", tool: "Read", input: { file_path: "/proj/src/quick.ts" }, output: "1\tconst c = 1;\n" },
+    { say: "That is all of it." },
   ],
 };
 
 /** The words the line is to go through, each state once, in order. */
 const STATES = [
-  "Waiting for the model",
+  "Thinking",
   "Reading",
   "Reading | parser.ts",
-  "Waiting for the model",
+  "Thinking",
   "Reading",
   "Reading | lexer.ts",
-  "Waiting for the model",
+  "Thinking",
   "Answering",
   "Writing a command",
   LONG,
-  "Waiting for the model",
+  "Thinking",
   "Answering",
 ];
 
@@ -79,6 +85,10 @@ interface Watched {
   /** Reads that found no line, or one with no words. */
   empty: number;
   states: string[];
+  /** When each of them came to be shown. */
+  at: number[];
+  /** Every time the line said how long. */
+  timed: string[];
   heights: number[];
   /** Marks the stylesheet played on a head's words. */
   played: string[];
@@ -86,7 +96,7 @@ interface Watched {
 
 /** Watch the line from when it first stands until `stop` is called. */
 const WATCH = `(function () {
-  const seen = { reads: 0, empty: 0, states: [], heights: [], played: [] };
+  const seen = { reads: 0, empty: 0, states: [], at: [], timed: [], heights: [], played: [] };
   let stood = false;
   // Words cut to the line's room are in the page whole beside what is shown.
   const whole = (el) => (el.querySelector(".tug-middle-cut-full") ?? el).textContent.trim();
@@ -98,8 +108,10 @@ const WATCH = `(function () {
     const label = line === null ? "" : whole(line.querySelector(".tug-state-mark-label"));
     if (label === "") { seen.empty += 1; return; }
     const about = line.querySelector(".session-z1c-subject .tug-middle-cut-full");
-    const said = about === null ? label : label + " | " + about.textContent;
-    if (seen.states[seen.states.length - 1] !== said) seen.states.push(said);
+    const said = (about?.textContent ?? "") === "" ? label : label + " | " + about.textContent;
+    if (seen.states[seen.states.length - 1] !== said) { seen.states.push(said); seen.at.push(performance.now()); }
+    const clock = / · \\d+s/.exec(line.textContent);
+    if (clock !== null) seen.timed.push(clock[0]);
     const h = Math.round(line.getBoundingClientRect().height * 100) / 100;
     if (!seen.heights.includes(h)) seen.heights.push(h);
   };
@@ -164,7 +176,7 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
           );
 
         await tell.open(TURN);
-        await says("Waiting for the model");
+        await says("Thinking");
 
         // ── Two reads, the second joining the first's closed row ──────────
         for (const at of [0, 1]) {
@@ -175,39 +187,46 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
           await runs();
           beats.push(await beatsNow());
           await tell.finish(TURN, at);
-          await says("Waiting for the model");
+          await says("Thinking");
         }
         await tell.steps(TURN, 2, 3);
         await says("Answering");
 
-        // ── A check that runs long enough to be timed ─────────────────────
+        // ── A check whose words are longer than the line ──────────────────
         await writeCall(3, "Writing a command");
         await tell.run(TURN, 3);
         await says(LONG);
-        await until(`document.querySelectorAll('${HEAD}').length === 2`);
-        const clockAtStart = await card.evalJS<number>(`document.querySelectorAll('${HEAD_CLOCK}').length`);
-        const running = await tall();
-        await until(`document.querySelector('${HEAD_CLOCK}') !== null`);
-        const clock = await card.evalJS<string>(`document.querySelector('${HEAD_CLOCK}').textContent`);
-        held["timing a call"] = [running, await tall()];
         const cut = await card.evalJS<{ line: number; card: number }>(
           `({ line: document.querySelector('${LINE}').scrollWidth, card: document.querySelector('${LINE}').clientWidth })`,
         );
         await keep("running");
+        const look = await card.evalJS<{ buttons: number; wave: number }>(`({
+          buttons: document.querySelectorAll('${LINE} button').length,
+          wave: document.querySelector('${LINE} [data-slot="tug-progress-wave"]').offsetHeight,
+        })`);
         await tell.finish(TURN, 3);
-        await says("Waiting for the model");
+        await says("Thinking");
         await tell.steps(TURN, 4);
         await says("Answering");
+
+        // ── A read over as soon as it began ───────────────────────────────
+        await tell.steps(TURN, 5, 7);
+        await until("performance.now() > (window.__at1056.quickAt ??= performance.now()) + 1500");
 
         const seen = await card.evalJS<Watched>("window.__at1056.stop()");
         await tell.end(TURN);
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         const after = await card.evalJS<number>(`document.querySelectorAll('${LINE}').length`);
-        note("at1056 readings", JSON.stringify({ seen, held, beats, clock, cut }));
+        note("at1056 readings", JSON.stringify({ seen, held, beats, cut }));
 
         expect(seen.reads, "the line was watched").toBeGreaterThan(20);
         expect(seen.empty, "at no moment was the line gone or without words").toBe(0);
         expect(seen.states).toEqual(STATES);
+        const stood = seen.at.slice(1).map((then, i) => then - seen.at[i]!);
+        expect(Math.min(...stood), "each state stood long enough to be read").toBeGreaterThan(500);
+        expect(seen.timed, "nothing was timed before it had lasted half a minute").toEqual([]);
+        expect(look.buttons, "the line has no control of its own").toBe(0);
+        expect(look.wave, "the wave is as tall as it was before it had words beside it").toBe(16);
         expect(after, "it stands only while the turn runs").toBe(0);
 
         expect(seen.heights, "one height in every state").toHaveLength(1);
@@ -216,8 +235,6 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         }
         expect(cut.line, "a long subject is cut to the line").toBeLessThanOrEqual(cut.card);
 
-        expect(clockAtStart, "a call that has only begun is not timed").toBe(0);
-        expect(clock).toMatch(/^0m 0[5-9]s$/);
         expect(beats, "the row is marked when its line names the second read, and not before").toEqual([
           [],
           [null],

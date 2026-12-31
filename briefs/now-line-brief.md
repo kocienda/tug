@@ -51,6 +51,14 @@ Grouped rows answer the fourth well. The rule that settles the rest: **the past 
 
 **[B02] It is always on.** The user's answer. It is no tenth switch and does not depend on the nine: it replaces bars that say less, in every session, grouped or flat.
 
+*Changed by the user after using it, 2026-12-30:*
+
+- *The Stop control is gone from the line ([B01]); a turn is stopped from the prompt entry.*
+- *The time is shown only once a state has lasted 30 seconds, where it was shown from the start.*
+- *"Waiting for the model" is "Thinking" ([B06]), whether or not a thought has been sent, and is timed from the last thing that happened before it.*
+- *Several calls at once are counted by what their row is called: "Running 4 checks", "Running 3 reads", "Making 2 changes", and "calls" only for a mix. The latest is named, where the longest-running was, because the row above names the latest ([B05]).*
+- *Each state stands at least 600 ms, because states that lasted a few milliseconds were seen as flashes. So the line can name a call for up to that long after it ended. The function of [B06] still never does; only the drawing is paced. Waiting on the user and stopping are shown at once.*
+
 **[B03] The line names a call from the moment it is minted, by its tool's name.** This closes [F02] without touching the row model: the call stays unplaced until its input arrives, and the line, which is no row, says it is being written.
 
 **[B04] While a call's input arrives, the line shows it growing.** The user's answer: "It can grow. Let's try that." The line reads "Writing a Write call · `app.ts` · 2.1 KB", from `tool_input_progress` ([F06]). Two changes follow. tugcode emits the frame for every tool call, on a cadence of bytes as well as of path and lines, so a long `Bash` command grows too. The deck accepts the frame as display state for the now line alone; the call's authoritative input still arrives on `tool_use`, and no transcript message is made from a progress frame. The digester's supersede rule already absorbs more frames per call; the arc confirms its line for a call with no file is still worth saying, and leaves it unsaid if not.

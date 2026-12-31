@@ -94,7 +94,7 @@ describe("at every beat of a real turn", () => {
   ] as const) {
     test(`${name}: the line is never empty, and names the call at work and no other`, () => {
       let messages: Message[] = [];
-      expect(line({ messages })?.state).toBe("Waiting for the model");
+      expect(line({ messages })?.state).toBe("Thinking");
       for (const beat of beatsOf(script)) {
         messages = beat(messages);
         const said = line({ messages });
@@ -104,7 +104,7 @@ describe("at every beat of a real turn", () => {
         const open = last.kind === "tool_use" && last.status === "pending" ? last.toolUseId : undefined;
         expect(said?.callId).toBe(open);
         if (open === undefined) {
-          expect(said?.state).toBe(last.kind === "tool_use" ? "Waiting for the model" : "Answering");
+          expect(said?.state).toBe(last.kind === "tool_use" ? "Thinking" : "Answering");
           expect(said?.subject).toBeUndefined();
         }
       }
@@ -158,14 +158,23 @@ describe("a call running", () => {
     expect(line({ messages: [tool("a", "TaskList", {})], inputLandedAt: { a: 0 } })?.state).toBe("Running TaskList");
   });
 
-  test("among several is counted, and the one waited on longest is named", () => {
-    const messages = [at(read("a", "a.ts"), 2_000), at(bash("b", "bun test"), 1_000), at(read("c"), 3_000)];
+  test("among several is counted, and the latest is named, as its row names it", () => {
+    const messages = [at(read("a", "a.ts"), 2_000), at(bash("b", "bun test"), 1_000), at(read("c", "c.ts"), 3_000)];
     expect(line({ messages })).toEqual({
       state: "Running 3 calls",
-      subject: "bun test",
-      callId: "b",
-      elapsedMs: NOW - 1_000,
+      subject: "c.ts",
+      callId: "c",
+      elapsedMs: NOW - 3_000,
     });
+  });
+
+  test("beside others of its kind is counted as what their row is called", () => {
+    const edit = (id: string) => tool(id, "Edit", { file_path: `/p/${id}.ts` });
+    const counted = (messages: Message[]) => line({ messages })?.state;
+    expect(counted([bash("a", "bun test"), bash("b", "just lint")])).toBe("Running 2 checks");
+    expect(counted([read("a"), tool("b", "Grep", { pattern: "x" })])).toBe("Running 2 reads");
+    expect(counted([edit("a"), edit("b")])).toBe("Making 2 changes");
+    expect(counted([bash("a", "bun test"), edit("b")])).toBe("Running 2 calls");
   });
 
   test("inside a subagent is the subagent's to show", () => {
@@ -176,11 +185,11 @@ describe("a call running", () => {
 });
 
 describe("the model at work", () => {
-  test("thinks, answers, or is waited on since the last call ended", () => {
-    expect(line({ messages: [at(think("Hm."), NOW - 3_000)] })).toEqual({ state: "Thinking", elapsedMs: 3_000 });
+  test("answers, or thinks from the last thing that happened, its first thought sent or not", () => {
+    expect(line({ submitAt: NOW - 4_000, messages: [at(think("Hm."), NOW - 3_000)] })).toEqual({ state: "Thinking", elapsedMs: 4_000 });
     expect(line({ messages: [at(say("So."), NOW - 2_000)] })).toEqual({ state: "Answering", elapsedMs: 2_000 });
     const done: ToolUseMessage = tool("a", "Read", {}, { createdAt: 50_000, status: "done", toolWallMs: 44_000 });
-    expect(line({ messages: [done] })).toEqual({ state: "Waiting for the model", elapsedMs: 6_000 });
+    expect(line({ messages: [done] })).toEqual({ state: "Thinking", elapsedMs: 6_000 });
   });
 
   test("a question it works on past is not a call at work", () => {

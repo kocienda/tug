@@ -33,6 +33,7 @@ import {
 import { COMPACTING_BEAT_TEXT } from "@/lib/compaction-progress-store";
 import { basename } from "@/lib/display-path";
 import { formatBytes } from "@/lib/transfer-rate";
+import { callKind } from "@/lib/transcript-rows/call-kind";
 import { callWords, inputCompleteAt, ownWords } from "@/lib/transcript-rows/head-text";
 
 type TurnParts = Pick<ActiveTurnSnapshot, "messages" | "inputProgress" | "inputLandedAt" | "lastHeardAt">;
@@ -72,7 +73,7 @@ export type NowLineSnapshot = Omit<NowLineInput, keyof TurnParts | "submitAt"> &
 
 /** A state in words, and what it is about. */
 interface Phrase {
-  /** The state: `Reading`, `Waiting for the model`, or a call's own words. */
+  /** The state: `Reading`, `Thinking`, or a call's own words. */
   state: string;
   /** What the state is about: a file, a command, a reason. */
   subject?: string;
@@ -203,9 +204,9 @@ function work(input: NowLineInput): NowLine {
   if (running.length > 0) return runningCalls(running, input);
 
   const last = input.messages.filter(isTopLevel).pop();
-  if (last?.kind === "assistant_thinking") return { state: "Thinking", since: last.createdAt };
   if (last?.kind === "assistant_text") return { state: "Answering", since: last.createdAt };
-  return { state: "Waiting for the model", since: waitingSince(input) };
+  // Whether or not it has sent a thought, the model has the turn.
+  return { state: "Thinking", since: thinkingSince(input) };
 }
 
 function writing(call: ToolUseMessage, input: NowLineInput): NowLine {
@@ -218,22 +219,32 @@ function writing(call: ToolUseMessage, input: NowLineInput): NowLine {
   };
 }
 
-/** Of several, the one that has run longest is named: it is the one waited on. */
+/** Of several, the latest is named, as the row above names it, and they are counted. */
 function runningCalls(calls: readonly ToolUseMessage[], input: NowLineInput): NowLine {
   const startOf = (call: ToolUseMessage): number => inputCompleteAt(call, input.inputLandedAt) ?? call.createdAt;
-  const longest = calls.reduce((a, b) => (startOf(b) < startOf(a) ? b : a));
+  const latest = calls[calls.length - 1];
   const phrase: Phrase =
     calls.length === 1
-      ? runningPhrase(longest, input)
+      ? runningPhrase(latest, input)
       : {
-          state: `Running ${calls.length} calls`,
-          subject: callWords(longest, input.commandDescriptions) ?? toolWord(longest.toolName),
+          state: countedWords(calls),
+          subject: callWords(latest, input.commandDescriptions) ?? toolWord(latest.toolName),
         };
   return {
     ...phrase,
-    callId: longest.toolUseId,
-    since: startOf(longest),
+    callId: latest.toolUseId,
+    since: startOf(latest),
   };
+}
+
+/** Several calls by what the row that holds them is called, and as calls when they are of several kinds. */
+function countedWords(calls: readonly ToolUseMessage[]): string {
+  const kinds = new Set(calls.map((call) => callKind(call)));
+  const [kind] = kinds;
+  if (kinds.size === 1 && kind === "check") return `Running ${calls.length} checks`;
+  if (kinds.size === 1 && kind === "read") return `Running ${calls.length} reads`;
+  if (kinds.size === 1 && kind === "edit") return `Making ${calls.length} changes`;
+  return `Running ${calls.length} calls`;
 }
 
 const isTopLevel = (message: Message): boolean =>
@@ -259,9 +270,10 @@ const inputFilled = (call: ToolUseMessage): boolean =>
 const hasInput = (call: ToolUseMessage, input: NowLineInput): boolean =>
   inputCompleteAt(call, input.inputLandedAt) !== undefined;
 
-/** The model has been waited on since the last thing that happened in the turn. */
-function waitingSince({ messages, submitAt }: NowLineInput): number | null {
-  const times = messages.map((message) =>
+/** The model has had the turn since the last thing in it that was not a thought. */
+function thinkingSince({ messages, submitAt }: NowLineInput): number | null {
+  const others = messages.filter((message) => message.kind !== "assistant_thinking");
+  const times = others.map((message) =>
     message.kind === "tool_use" ? message.createdAt + (message.toolWallMs ?? 0) : message.createdAt,
   );
   if (submitAt !== null) times.push(submitAt);

@@ -65,7 +65,7 @@ describe("what Copy Activity Line copies", () => {
   test("with the card open, the now line's words, whatever the digest last said", () => {
     expect(sessionActivityCopy(session(), BEAT)).toBe("Running bun test");
     expect(sessionActivityCopy(session(), null)).toBe("Running bun test");
-    expect(sessionActivityCopy(session({ phase: "submitting", activeTurn: null }), BEAT)).toBe("Waiting for the model");
+    expect(sessionActivityCopy(session({ phase: "submitting", activeTurn: null }), BEAT)).toBe("Thinking");
   });
 
   test("with the card open and no turn running, nothing", () => {
