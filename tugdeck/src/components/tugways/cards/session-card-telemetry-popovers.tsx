@@ -2157,7 +2157,7 @@ function ReportLine({
   const row = rows[rows.length - 1];
   if (row === undefined) return null;
   return (
-    <TugProgressTable>
+    <TugProgressTable showTime={false}>
       <ReportRunRow row={row} showTime={false} />
     </TugProgressTable>
   );

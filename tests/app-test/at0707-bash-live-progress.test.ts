@@ -425,12 +425,12 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           };
         })()`);
         // Every word the report draws, folds open, is 13px or more, but the
-        // counts and times, which are a block header's sections at 12px.
+        // counts and times, which are a block header's sections at its 10px.
         const small = await card.evalJS<string[]>(`(function () {
           const run = document.querySelector(${JSON.stringify(`${RUN_BLOCK} [data-slot="report-figures"]`)});
           return Array.from(run.querySelectorAll("*"))
             .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== ""))
-            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-section') ? 12 : 13))
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-section') ? 10 : 13))
             .map((el) => el.className + ": " + el.textContent);
         })()`);
         expect(small, "no small text in a report").toEqual([]);

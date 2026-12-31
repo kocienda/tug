@@ -10,14 +10,15 @@
  * tug-progress-table.css — one 24 px row for every part of a report.
  *
  * One set of columns for the whole table, which every row takes as a subgrid:
- * the name's and the count's are as wide as the widest in it, and the bar has
- * the rest. Colour is `data-state` on the row and `data-status` on a mark.
+ * the name's is as wide as the widest in it, the count's and the time's are one
+ * width in every table whatever they say, and the bar has the rest. Colour is
+ * `data-state` on the row and `data-status` on a mark.
  *
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context |
  * |------------------------------------------------|--------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label, .tug-progress-row-count (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-time, .tug-progress-row-description, .tug-progress-row-chevron, .tug-progress-table-foot, a row with no dot (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-description, .tug-progress-row-chevron, .tug-progress-table-foot, a row with no dot (color) |
  * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
@@ -34,23 +35,35 @@ body {
   --tugx-progress-table-rule:         var(--tug7-element-global-border-normal-muted-rest);
   --tugx-progress-table-tick:         var(--tug7-element-global-text-normal-muted-rest);
   --tugx-progress-table-ground:       var(--tug7-surface-global-primary-normal-sunken-rest);
+  /* The count and the time wear the tone of a block header's trailing sections. */
+  --tugx-progress-table-section:      var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
 }
 
 /* ---- The columns --------------------------------------------------------- */
 
 .tug-progress-table {
   --tugx-progress-table-row-height: 24px;
+  /* Never the width of the words in them, which change as the work goes on: a
+     first failure would pull the bar in. 28 characters of the count, and 8 of
+     the time, at the badge's 6px each, with what leads them. */
+  --tugx-progress-table-count-width: min(186px, 38%);
+  --tugx-progress-table-time-width: 60px;
   display: grid;
-  grid-template-columns: fit-content(30ch) minmax(48px, 1fr) fit-content(38ch) max-content 12px;
+  grid-template-columns:
+    fit-content(30ch) minmax(48px, 1fr)
+    var(--tugx-progress-table-count-width) var(--tugx-progress-table-time-width) 12px;
   column-gap: 10px;
   min-width: 0;
   font-size: var(--tug-font-size-sm);
 }
 
+.tug-progress-table[data-show-time="false"] {
+  --tugx-progress-table-time-width: 0px;
+}
+
 .tug-progress-row,
 .tug-progress-row-line,
-.tug-progress-row-group,
-.tug-progress-row-room {
+.tug-progress-row-group {
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
@@ -64,21 +77,6 @@ body {
 
 .tug-progress-row-group[hidden] {
   display: none;
-}
-
-/* The room of rows not drawn yet: their widths, and nothing to see. */
-.tug-progress-row-room {
-  block-size: 0;
-  overflow: hidden;
-  visibility: hidden;
-}
-
-.tug-progress-row-room > .tug-progress-row-count {
-  grid-column: 3;
-}
-
-.tug-progress-row-room [data-words]::before {
-  content: attr(data-words);
 }
 
 /* A scroll bar stands in the chevron's column, which these rows leave empty. */
@@ -142,8 +140,9 @@ body {
 
 /* ---- The count and the time ---------------------------------------------- */
 
-/* A block header's own trailing sections: a small badge in the code face, ruled
-   off at its left. An empty one keeps its place and has no rule. */
+/* A block header's own trailing sections: the same badge at the same size,
+   weight and colour, ruled off at its left, so a report reads as more of its
+   block. An empty one keeps its place and has no rule. */
 .tug-progress-row-count,
 .tug-progress-row-time {
   display: flex;
@@ -162,28 +161,31 @@ body {
 .tug-progress-row-count {
   margin-inline-start: 6px;
   overflow: hidden;
-  color: var(--tug7-element-global-text-normal-default-rest);
+  color: var(--tugx-progress-table-section);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-time {
   justify-content: flex-end;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+  color: var(--tugx-progress-table-section);
 }
 
 .tug-progress-row-section {
-  --tugx-badge-height: 1.25rem;
   min-width: 0;
+}
+
+/* A count too long for its column gives up its end, and the failures none. */
+.tug-progress-row-section:has(.tug-progress-row-reds) {
+  flex: none;
+}
+
+.tug-progress-row-reds {
+  white-space: pre;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-failed {
   color: var(--tug7-element-global-text-normal-danger-rest);
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-.tug-progress-row-verdict {
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */

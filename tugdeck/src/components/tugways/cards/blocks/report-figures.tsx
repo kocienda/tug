@@ -49,7 +49,6 @@ import type { Report, RunUnit, RunUnitStatus } from "@/lib/report-store";
 import {
   TugProgressRow,
   TugProgressRowGroup,
-  TugProgressRowRoom,
   TugProgressTable,
   type TugProgressRowWall,
 } from "@/components/tugways/tug-progress-table";
@@ -172,15 +171,9 @@ function RunRows({
         {...(results.length > 0 ? { open, onOpenChange: setOpen, controls: id } : {})}
       />
       {results.length > 0 ? (
-        <>
-          <TugProgressRowRoom
-            counts={results.map((u) => [WORD[u.status], ...wordsOf(u)].join(" · "))}
-            times={results.map((u) => timeOf(u, nowMs) ?? "")}
-          />
-          <Opened open={open}>
-            <Results id={id} open={open} units={results} nowMs={nowMs} depth={depth + 1} />
-          </Opened>
-        </>
+        <Opened open={open}>
+          <Results id={id} open={open} units={results} nowMs={nowMs} depth={depth + 1} />
+        </Opened>
       ) : null}
       {row.track.kind === "levels"
         ? row.track.levels.map((level) => (

@@ -13,12 +13,12 @@
  *   - {@link TugProgressRowGroup} holds rows that belong to another: what a
  *     press opens, or a list of failures. Its `unit` rows share a name width of
  *     their own.
- *   - {@link TugProgressRowRoom} keeps the columns as wide as rows that are not
- *     drawn yet will need them, so opening a row moves no bar above it.
  *
- * The name and the count are as wide as the widest in the table and the bar has
- * the rest. A `unit` row spans the name and the bar together, so a long file
- * name never moves the bars of the runs above it.
+ * The name is as wide as the widest in the table, the count and the time are
+ * one width in every table, and the bar has the rest. So no change of words at
+ * the right, a first failure or a longer time, moves a bar or a rule. A `unit`
+ * row spans the name and the bar together, so a long file name never moves the
+ * bars of the runs above it.
  *
  * A row is as tall when its work has ended as while it ran, and ending changes
  * its colour and its words. A row that gains something to open becomes a press
@@ -35,8 +35,8 @@
  *       length is an inline width, [L11] a fold is reported to its owner,
  *       [L13] the pulse is a CSS loop, [L15] no state changes but the fold's,
  *       [L16] pairings declared, [L17] aliases resolve in one hop,
- *       [L19] component authoring guide, [L20] owns `--tugx-progress-table-*`
- *       and sets the badge's own height knob, [L44] one height in every state
+ *       [L19] component authoring guide, [L20] owns `--tugx-progress-table-*`,
+ *       [L44] one height in every state
  * Decisions: [D220] red and green at two lightnesses
  *
  * @module components/tugways/tug-progress-table
@@ -122,12 +122,25 @@ export interface TugProgressTableProps extends React.ComponentPropsWithoutRef<"d
    * it is drawn even when it is empty, so its words come and go in place.
    */
   foot?: string;
+  /**
+   * Whether the rows say a time. A narrow place whose rows say none gives the
+   * column's width to the bar.
+   * @selector [data-show-time="false"]
+   * @default true
+   */
+  showTime?: boolean;
 }
 
 export const TugProgressTable = React.forwardRef<HTMLDivElement, TugProgressTableProps>(
-  function TugProgressTable({ foot, className, children, ...rest }, ref) {
+  function TugProgressTable({ foot, showTime = true, className, children, ...rest }, ref) {
     return (
-      <div ref={ref} data-slot="tug-progress-table" className={cn("tug-progress-table", className)} {...rest}>
+      <div
+        ref={ref}
+        data-slot="tug-progress-table"
+        className={cn("tug-progress-table", className)}
+        {...rest}
+        data-show-time={showTime ? undefined : "false"}
+      >
         {children}
         {foot !== undefined ? <TugMiddleCut text={foot} className="tug-progress-table-foot" /> : null}
       </div>
@@ -171,42 +184,6 @@ export const TugProgressRowGroup = React.forwardRef<HTMLDivElement, TugProgressR
     );
   },
 );
-
-/* ---------------------------------------------------------------------------
- * TugProgressRowRoom
- * ---------------------------------------------------------------------------*/
-
-export interface TugProgressRowRoomProps {
-  /** The counts the rows will say, a verdict with its words. */
-  counts: readonly string[];
-  /** The times they will say. */
-  times: readonly string[];
-}
-
-const longestOf = (words: readonly string[]): string =>
-  words.reduce((most, word) => (word.length > most.length ? word : most), "");
-
-/**
- * The width of rows a press has yet to open, at no height. Counts and times
- * are in the code face, so the longest is the widest. The words are the
- * stylesheet's to draw, and no text of the page: nothing finds or copies them.
- */
-export function TugProgressRowRoom({ counts, times }: TugProgressRowRoomProps): React.ReactElement {
-  return (
-    <div data-slot="tug-progress-row-room" className="tug-progress-row-room" aria-hidden="true">
-      <span className="tug-progress-row-count">
-        <Section>
-          <span data-words={longestOf(counts)} />
-        </Section>
-      </span>
-      <span className="tug-progress-row-time">
-        <Section>
-          <span data-words={longestOf(times)} />
-        </Section>
-      </span>
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------------------------
  * TugProgressRow
@@ -311,7 +288,6 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   const words = [
     verdict !== undefined ? <span key="verdict" className="tug-progress-row-verdict">{verdict}</span> : null,
     count !== undefined && count !== "" ? count : null,
-    failed > 0 ? <span key="failed" className="tug-progress-row-failed">{NUMBER.format(failed)} failed</span> : null,
   ].filter((part) => part !== null);
   const cells = (
     <>
@@ -325,6 +301,14 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
                 {part}
               </React.Fragment>
             ))}
+          </Section>
+        ) : null}
+        {failed > 0 ? (
+          <Section>
+            <span className="tug-progress-row-reds">
+              {words.length > 0 ? " · " : null}
+              <span className="tug-progress-row-failed">{NUMBER.format(failed)} failed</span>
+            </span>
           </Section>
         ) : null}
       </span>
@@ -362,10 +346,10 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   );
 });
 
-/** A trailing section, as a block's header draws its own. */
+/** A trailing section, at the size, weight and colour a block's header draws its own. */
 function Section({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    <TugBadge emphasis="ghost" role="inherit" size="md" mono numeric className="tug-progress-row-section">
+    <TugBadge emphasis="ghost" role="inherit" size="sm" mono numeric className="tug-progress-row-section">
       {children}
     </TugBadge>
   );

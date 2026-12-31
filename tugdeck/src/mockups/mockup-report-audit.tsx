@@ -194,10 +194,10 @@ function Row({ dot, name, mono, middle, words, time, depth = 0, state, unit, fol
     <>
       {unit ? <span className="mra-unit">{head}</span> : head}
       <span className="mra-words">
-        {words !== undefined ? <TugBadge emphasis="ghost" role="inherit" size="md">{words}</TugBadge> : null}
+        {words !== undefined ? <TugBadge emphasis="ghost" role="inherit" size="sm">{words}</TugBadge> : null}
       </span>
       <span className="mra-time">
-        {time !== undefined && time !== "" ? <TugBadge emphasis="ghost" role="inherit" size="md">{time}</TugBadge> : null}
+        {time !== undefined && time !== "" ? <TugBadge emphasis="ghost" role="inherit" size="sm">{time}</TugBadge> : null}
       </span>
     </>
   );

@@ -1895,7 +1895,7 @@ glyphPosition?: TugProgressIndicatorGlyphPosition // 3 callers
 - component: `TugProgressTable`
 - ref: `HTMLDivElement`
 - data-slot: `tug-progress-table`
-- other slots: `tug-progress-row`, `tug-progress-row-group`, `tug-progress-row-room`
+- other slots: `tug-progress-row`, `tug-progress-row-group`
 
 ### TugProgressRowGroupProps extends `React.ComponentPropsWithoutRef<"div">`
 
@@ -1924,17 +1924,11 @@ onOpenChange?: (open: boolean) => void // 0 callers
 controls?: string // 0 callers
 ```
 
-### TugProgressRowRoomProps
-
-```ts
-counts: readonly string[] // 1 caller
-times: readonly string[] // 1 caller
-```
-
 ### TugProgressTableProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
 foot?: string // 1 caller
+showTime?: boolean // 1 caller
 ```
 
 ## tug-push-button

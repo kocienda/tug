@@ -8,7 +8,9 @@
  * padding. A lane is then opened whose results say more than any run's own
  * count does: its rules stand under the run's, and no run's bar moves, nor
  * when it is closed. At the call's end every row is still 24 px, and the red
- * among them has cost its own row and its one line of failure.
+ * among them has cost its own row and its one line of failure, and has moved no
+ * bar and no rule. The counts and
+ * times are set as the block header sets its own, face, size, weight and colour.
  *
  * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-table.css
@@ -198,8 +200,27 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         const red = await card.evalJS<number>(
           `document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figure-reds"]`)}).getBoundingClientRect().height`,
         );
+        const cut = await card.evalJS<boolean>(`(function () {
+          const reds = document.querySelector(${JSON.stringify(`${RUN} .tug-progress-row-failed`)});
+          return reds.getBoundingClientRect().right > reds.closest(".tug-progress-row-count").getBoundingClientRect().right;
+        })()`);
         await shoot("ended");
+        const typeOf = (selector: string): Promise<string[]> =>
+          card.evalJS<string[]>(`(function () {
+            const set = new Set();
+            document.querySelectorAll(${JSON.stringify(selector)}).forEach((el) => {
+              const s = getComputedStyle(el);
+              set.add([s.fontFamily, s.fontSize, s.fontWeight, s.color, el.getBoundingClientRect().height].join(" | "));
+            });
+            return Array.from(set);
+          })()`);
+        const headerType = await typeOf(`${BLOCK} [data-slot="tool-call-header-duration"] .tug-badge`);
+        const rowType = await typeOf(`${RUN} .tug-progress-row-section`);
+        note("at1058 type", JSON.stringify({ headerType, rowType }));
         note("at1058 readings", JSON.stringify({ running, opened, ended, live, times, settledTime, foot, red }));
+
+        expect(headerType, "the header times the call").toHaveLength(1);
+        expect(rowType, "a row's count and time are set as the header's own").toEqual(headerType);
 
         const tenRows = LANES.length * ROW_PX + FOOT_PX + PADDING_PX;
         for (const [when, reading] of Object.entries({ running, opened, closed, ended })) {
@@ -215,6 +236,10 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect(rules([...opened.runs, ...opened.results]), "one set of rules from a run down through its results").toHaveLength(1);
         expect(bars(opened), "opening a run moves no bar").toEqual(bars(before));
         expect(bars(closed), "nor does closing it").toEqual(bars(before));
+        // The words at the right went from `1 of 3 files` to `3 files · 1 failed`.
+        expect(bars(ended), "nor does a count that ends, or gains a failure").toEqual(bars(running));
+        expect(rules(ended.runs), "nor do the rules move").toEqual(rules(running.runs));
+        expect(cut, "the failures are whole").toBe(false);
 
         // Its row, the space over it, and its one line of failure.
         expect(red, "a red is a row and its first lines").toBeGreaterThan(ROW_PX);
