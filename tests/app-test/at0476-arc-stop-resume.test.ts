@@ -53,6 +53,7 @@
  * @covers tugdeck/src/lib/arc-note-command.ts
  * @covers tugdeck/src/components/tugways/cards/session-arc-note-block.tsx
  * @covers tugdeck/src/components/tugways/tug-inline-dialog.tsx
+ * @covers tugdeck/src/components/tugways/tug-tooltip.tsx
  * @covers tugdeck/src/lib/arc-press-store.ts
  * @covers tugdeck/src/bus/declarations/relays.ts
  * @covers tugcode/src/session.ts
@@ -92,6 +93,7 @@ import {
   shellUntil,
   waitForPickUp,
 } from "./arc-stop-resume-fixture";
+import { openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -305,6 +307,37 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
           }).observe(document.body, { subtree: true, childList: true, attributes: true });
           return true;
         })()`);
+        // The arc shade, raised with the arc in hand and lowered again, keeps
+        // a Resume of its own mounted out of sight behind the composer, and
+        // it reports the same press. So every change of the pinned report is
+        // recorded too, as `shown/mounted`.
+        const cell = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
+        await app.body("A").click(cell);
+        await openArcEntry(app, "A");
+        await app.body("A").click(cell);
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector('${CARD} [data-slot="session-arc-shade"]');
+             return shade !== null && shade.getAttribute("data-raised") !== "true" &&
+               shade.getAnimations().length === 0 &&
+               shade.querySelector('[data-slot="arc-verb"][data-verb="resume"]') !== null;
+           })()`,
+          { timeoutMs: 10_000 },
+        );
+        await app.body("A").evalJS<boolean>(`(() => {
+          const read = () => {
+            const all = Array.from(document.querySelectorAll('[data-slot="tug-tooltip"][data-pinned="true"]'));
+            const shown = all.filter((el) => getComputedStyle(el).visibility !== "hidden");
+            return shown.length + "/" + all.length;
+          };
+          const seen = [read()];
+          window.__at0476Reports = seen;
+          new MutationObserver(() => {
+            const now = read();
+            if (now !== seen[seen.length - 1]) seen.push(now);
+          }).observe(document.body, { subtree: true, childList: true, attributes: true });
+          return true;
+        })()`);
         await app.body("A").nativeClickAtElement(RESUME_BUTTON);
 
         // The record is the reading, and it is a **moving target**: the press
@@ -393,6 +426,15 @@ describe.skipIf(!SHOULD_RUN)("AT0476: an interrupted arc says so on the card", (
         ) as string[];
         note("at0476 the button's faces after the press", faces.join(" → "));
         expect(faces).toEqual(["resume", "busy", "gone"]);
+
+        // The press is reported over the button that is in view and nowhere
+        // else: the lowered shade's bubble is mounted and hidden, rather than
+        // floating over the composer the shade is lowered behind.
+        const reports = JSON.parse(
+          await app.body("A").evalJS<string>("JSON.stringify(window.__at0476Reports)"),
+        ) as string[];
+        note("at0476 the pinned reports after the press, shown/mounted", reports.join(" → "));
+        expect(reports, "the lowered shade's report is hidden").toContain("1/2");
 
         // ── And the press was heard where it was made ─────────────────────
         //

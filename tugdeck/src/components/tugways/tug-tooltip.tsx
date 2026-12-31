@@ -78,6 +78,7 @@ import React from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
+import { observeOffscreen } from "@/lib/motion-guard/offscreen";
 import { observeTooltipDismiss } from "@/lib/tooltip-dismiss";
 import { anyMenuOpen, observeOpenMenus } from "@/lib/open-menu-registry";
 import {
@@ -284,7 +285,10 @@ export interface TugTooltipProps
    * click, a scroll, a menu, a chain action, Escape, or another bubble opening.
    * It takes no part in the one-bubble rule (it is a report beside the hover
    * tips, not one of them), and it opens even when tooltips are turned off,
-   * because a report is not a tip. It takes no pointer. A hover over the
+   * because a report is not a tip. It is hidden while its trigger is out of
+   * view (scrolled out, or in a lowered shade that stays mounted): the bubble
+   * portals past every clip its trigger is under, and would otherwise float
+   * over whatever stands there. It takes no pointer. A hover over the
    * trigger while pinned is ignored, so unpinning closes the bubble. The
    * caller passes the report as `content` for as long as it pins.
    * @selector [data-pinned="true"]
@@ -492,6 +496,36 @@ export function TugTooltip({
     if (closesHeardRef.current === heard) handleOpenChange(false);
   }
 
+  // A pinned bubble is hidden while its trigger is out of view. One act can be
+  // reported by several buttons at once, and one of them may be mounted out of
+  // sight, as the lowered arc shade's Resume is. The bubble portals out of the
+  // clip that hides its button, so the clip is read here instead: the page's
+  // one observer computes a crossing through every clipping ancestor, and the
+  // answer is written on the bubble as an attribute the CSS reads. [L03] [L06]
+  const contentElRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerHiddenRef = React.useRef(false);
+  const contentCallbackRef = React.useCallback((el: HTMLDivElement | null) => {
+    contentElRef.current = el;
+    el?.toggleAttribute("data-trigger-hidden", triggerHiddenRef.current);
+  }, []);
+  React.useLayoutEffect(() => {
+    const trigger = triggerElRef.current;
+    if (!pinned || trigger === null) return;
+    const write = (hidden: boolean): void => {
+      triggerHiddenRef.current = hidden;
+      contentElRef.current?.toggleAttribute("data-trigger-hidden", hidden);
+    };
+    const release = observeOffscreen(trigger, (visible) => write(!visible));
+    return () => {
+      // The release reports the trigger visible again, which is not a
+      // crossing: a bubble hidden as it unpins stays hidden through its exit.
+      const hidden = triggerHiddenRef.current;
+      release();
+      write(hidden);
+      triggerHiddenRef.current = false;
+    };
+  }, [pinned]);
+
   // The shared dismissal contract: the card deactivating, moving or folding,
   // the app resigning, and any action flowing through the chain. Tooltips
   // never self-dispatch, so no blink guard is needed — any action dismisses.
@@ -595,6 +629,7 @@ export function TugTooltip({
       <Tooltip.Trigger asChild>{trigger}</Tooltip.Trigger>
       <Tooltip.Portal container={overlayRoot}>
         <Tooltip.Content
+          ref={contentCallbackRef}
           data-slot="tug-tooltip"
           data-variant={variant}
           data-pinned={pinned ? "true" : undefined}

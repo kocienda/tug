@@ -107,6 +107,12 @@ body {
   pointer-events: none;
 }
 
+/* Its control is out of view: scrolled out, or in a lowered shade. The bubble
+   portals past the clip that hides the control, so it hides itself. */
+.tug-tooltip-content[data-trigger-hidden] {
+  visibility: hidden;
+}
+
 /* ---- Arrow ---- */
 
 .tug-tooltip-arrow {
