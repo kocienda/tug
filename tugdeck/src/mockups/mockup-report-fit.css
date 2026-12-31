@@ -80,15 +80,17 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.mrf-said {
+.tug-badge.mrf-said {
   color: var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
   /* The proportional face, with figures that stand at the capitals' height. */
   font-family: var(--tug-font-family-sans);
+  /* A point over the block header's 10px, which read too small here. */
+  font-size: 11px;
   font-variant-numeric: lining-nums;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.mrf-said[data-red],
+.tug-badge.mrf-said[data-red],
 .mrf-failed {
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
@@ -245,7 +247,7 @@
 }
 
 .mrf-b-time {
-  inline-size: 42px;
+  inline-size: 46px;
 }
 
 /* Under the name, from its left edge to the block's right. */
