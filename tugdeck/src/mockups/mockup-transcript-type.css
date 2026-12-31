@@ -268,10 +268,11 @@
   display: flex;
   align-items: center;
   height: calc(var(--mk-ty-head) * var(--mk-ty-line));
-  color: var(--mk-ty-ink-muted);
+  /* The entry's own icon colors, by who speaks, as `tug-transcript-entry.css` sets them. */
+  color: var(--tug7-element-tone-icon-normal-active-rest);
 }
-.mk-ty-entry[data-who="wheel"] .mk-ty-entry-icon {
-  color: var(--tug7-element-global-text-normal-caution-rest);
+.mk-ty-entry:is([data-who="wheel"], [data-who="user"]) .mk-ty-entry-icon {
+  color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 .mk-ty-entry-head {
   display: flex;
@@ -285,7 +286,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-md);
-  margin-top: var(--tug-space-xs);
+  margin-top: var(--tug-space-md);
 }
 
 /* A block: a band, and whatever stands under it on the well. */
