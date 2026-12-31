@@ -191,7 +191,7 @@ const ROWS = new Set([
   "report-figure-red",
 ]);
 /** What a row is made of. It may gain a part, such as the press that opens it. */
-const CELLS = ["lead", "count", "time", "under", "track", "wall", "description"];
+const CELLS = ["lead", "count", "time", "under", "track", "wall", "description", "detail"];
 /** The rows {@link reports} comes to: six runs, two counters and a red. */
 const ROWS_REPORTED = 9;
 /**

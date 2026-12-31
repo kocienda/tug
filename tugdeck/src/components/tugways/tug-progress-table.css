@@ -19,7 +19,7 @@
  * | Element                                        | Surface                                          | Role          | Context |
  * |------------------------------------------------|--------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-description, .tug-progress-row-chevron, .tug-progress-table-foot, a row with no dot (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-description, .tug-progress-row-detail, .tug-progress-row-chevron, a row with no dot (color) |
  * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
@@ -45,11 +45,9 @@ body {
 .tug-progress-table {
   --tugx-progress-table-row-height: 28px;
   --tugx-progress-table-row-gap: 10px;
-  /* The chevron and the space before it, a column every row keeps. */
-  --tugx-progress-table-chevron-room: 22px;
   container-type: inline-size;
   min-width: 0;
-  padding-block: 8px 4px;
+  padding-block-start: 8px;
   font-size: var(--tug-font-size-sm);
 }
 
@@ -74,10 +72,6 @@ body {
   padding-block-end: 6px;
 }
 
-.tug-progress-table > .tug-progress-row:last-child {
-  margin-block-end: 0;
-}
-
 .tug-progress-row-group[hidden] {
   display: none;
 }
@@ -89,11 +83,11 @@ body {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A scroll bar stands in the 12px margin of the ground the table is on. */
+  margin-inline-end: -12px;
 }
 
-/* As wide as the table, whatever a scroll bar takes: the bar stands in the
-   chevron's column, which these rows leave empty, and their own bars keep the
-   length of the others. */
+/* As wide as the table, so their bars keep the length of the others. */
 .tug-progress-row-group[data-max-rows] > .tug-progress-row {
   inline-size: 100cqi;
 }
@@ -115,14 +109,14 @@ body {
   block-size: 20px;
 }
 
-/* From the name's left edge to the time's right. The 18px is the dot and its
+/* From the name's left edge to the table's right. The 18px is the dot and its
    gap. */
 .tug-progress-row-under {
   display: flex;
   align-items: center;
   box-sizing: border-box;
   block-size: 6px;
-  padding-inline: calc(18px + var(--tugx-progress-table-depth, 0) * 16px) var(--tugx-progress-table-chevron-room);
+  padding-inline-start: calc(18px + var(--tugx-progress-table-depth, 0) * 16px);
 }
 
 /* ---- The dot and the name ------------------------------------------------ */
@@ -156,7 +150,8 @@ body {
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row-description {
+.tug-progress-row-description,
+.tug-progress-row-detail {
   min-width: 0;
   overflow: hidden;
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -164,13 +159,18 @@ body {
   white-space: nowrap;
 }
 
-/* A failure's words give way before its name does. */
-.tug-progress-row-top .tug-progress-row-description {
+/* They take what the name leaves, so they give way before it does. */
+.tug-progress-row-description {
   flex: 1 1 0;
 }
 
+/* With nothing to say, the name has the space before them too. */
+.tug-progress-row-description:empty {
+  display: none;
+}
+
 /* Taller than the bar's line, and centred on it. */
-.tug-progress-row-under > .tug-progress-row-description {
+.tug-progress-row-detail {
   font-size: var(--tug-font-size-2xs);
 }
 
@@ -254,12 +254,12 @@ body {
   color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
-/* Down to open, up once it is. A row that opens nothing keeps the column. */
+/* Down to open, up once it is. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-chevron {
   box-sizing: border-box;
   flex: none;
-  inline-size: var(--tugx-progress-table-chevron-room);
+  inline-size: 22px;
   padding-inline-start: 10px;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
@@ -275,12 +275,13 @@ body {
   transform: rotate(180deg);
 }
 
-/* A place that says no time and opens nothing has neither column. */
-.tug-progress-table[data-show-time="false"] {
-  --tugx-progress-table-chevron-room: 0px;
+/* Where some row opens, every row keeps the chevron's place, so the times line
+   up. Where none does, there is no place to keep. */
+.tug-progress-table:not(:has(.tug-progress-row-line[aria-expanded])) .tug-progress-row-chevron {
+  display: none;
 }
 
-.tug-progress-table[data-show-time="false"] :is(.tug-progress-row-time, .tug-progress-row-chevron) {
+.tug-progress-table[data-show-time="false"] .tug-progress-row-time {
   display: none;
 }
 
@@ -456,21 +457,4 @@ body {
   inset-block: -2px;
   inline-size: 1px;
   background-color: var(--tugx-progress-table-tick);
-}
-
-/* ---- The foot ------------------------------------------------------------- */
-
-/* The call's line and not the last row's: a rule sets it off. One line at one
-   height, whatever it says and when it says nothing. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-table-foot {
-  box-sizing: content-box;
-  flex: none;
-  block-size: 20px;
-  margin-block-start: 2px;
-  padding-block-start: 4px;
-  padding-inline-start: 18px;
-  border-block-start: 1px solid var(--tugx-progress-table-rule);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  line-height: 20px;
 }

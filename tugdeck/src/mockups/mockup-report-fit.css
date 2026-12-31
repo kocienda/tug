@@ -211,7 +211,7 @@
 
 /* A run is its words and the bar close under them, and the space between two
    runs is four times the space inside one, so a bar reads with the name over
-   it. The foot is the call's and not the last run's: a rule sets it off. */
+   it. Nothing stands under the last of them. */
 .mrf-b {
   display: flex;
   flex-direction: column;
@@ -276,7 +276,7 @@
   inline-size: 10px;
 }
 
-/* A failure's first line gives way before its name does. */
+/* The words after a name give way before it does. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .mrf-b-why {
   flex: 1 1 0;
@@ -306,13 +306,12 @@
   transform: rotate(180deg);
 }
 
-/* Under the name, from its left edge to the time's right. The 22px is the
-   chevron's column. */
+/* Under the name, from its left edge to the block's right. */
 .mrf-b-under {
   display: flex;
   align-items: center;
   block-size: 6px;
-  padding-inline: calc(18px + var(--mrf-depth, 0) * 16px) 22px;
+  padding-inline-start: calc(18px + var(--mrf-depth, 0) * 16px);
 }
 
 /* What the record said of a green that was red, on the line a bar has. */
@@ -388,15 +387,4 @@
 
 .mrf-placard .mrf-b-chevron {
   display: none;
-}
-
-.mrf-placard .mrf-b-under {
-  padding-inline-end: 0;
-}
-
-.mrf-b > .mrf-foot {
-  box-sizing: content-box;
-  margin-block-start: 2px;
-  padding-block-start: 4px;
-  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }

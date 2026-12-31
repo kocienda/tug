@@ -1,5 +1,5 @@
 /**
- * A call's report as rows and a foot — pure, so what is said of a run is a
+ * A call's report as rows — pure, so what is said of a run is a
  * function of the run and the clock, and testable without a DOM.
  *
  * {@link reportTable} is the one reading of a {@link Report}. Every place that
@@ -72,6 +72,12 @@ export interface ReportRow {
   track: TugProgressTrack;
   /** What is in hand, or how it ended. */
   description: string;
+  /**
+   * What the row says after its name: what is in hand and the time left, then
+   * what its count, its colour and the reds under it leave unsaid. Empty for a
+   * run that passed with nothing to add.
+   */
+  aside: string;
   /** The time taken; absent when nobody knows when it began. */
   spent: string | undefined;
   /** `~31s left`, while it runs and something says so. */
@@ -113,10 +119,9 @@ export interface ReportChildRow {
   underName: string | null;
 }
 
-/** A call's report: a row for each run that ran under no other, and one line for them all. */
+/** A call's report: a row for each run that ran under no other. */
 export interface ReportTable {
   rows: ReportRow[];
-  foot: string;
 }
 
 export function reportTable(
@@ -125,8 +130,7 @@ export function reportTable(
   nowMs: number,
   end: ReportCallEnd = {},
 ): ReportTable {
-  const rows = reportRows(entry, state, nowMs, end);
-  return { rows, foot: footOf(rows) };
+  return { rows: reportRows(entry, state, nowMs, end) };
 }
 
 // ---------------------------------------------------------------------------
@@ -401,6 +405,11 @@ function rowOf(
   const medians = units.map((u) => u.median);
   const allMedians = medians.length > 0 && medians.every((s) => s !== undefined);
   const spentMs = spentOf(countsPhases ? [phased, run] : [run], state, nowMs);
+  const left = state === "running" ? (projectedLeft(facts) ?? reading.left) : undefined;
+  const usualSecs = listed && allMedians ? sum(medians) / Math.max(1, run.jobs ?? 1) : undefined;
+  const nextAct = state === "failed" ? reading.record : null;
+  // A phase that failed as its own checks did is named by those.
+  const redRows = reds.length > 0 ? reds : phaseReds;
   return {
     runId: run.runId,
     key: phased !== undefined && runs.indexOf(phased) < runs.indexOf(run) ? phased.runId : run.runId,
@@ -412,19 +421,19 @@ function rowOf(
     failed: reading.measure === "errors" ? 0 : redCount,
     track: countsPhases ? { kind: "stages", stages: stagesOf(phases, phases.length, nowMs) } : trackOf(facts, spentMs),
     description: state === "running" ? inHand(facts) : howItEnded(facts),
+    aside: asideOf(facts, { left, usualSecs, nextAct, named: redRows.length > 0 }),
     spent: spentMs === undefined ? undefined : formatSecs(spentMs / 1000),
-    left: state === "running" ? (projectedLeft(facts) ?? reading.left) : undefined,
+    left,
     phases,
     units,
     listed,
     results: [...phases, ...(listed && units.some((u) => !isRed(u.status)) ? units : [])],
-    // A phase that failed as its own checks did is named by those.
-    reds: reds.length > 0 ? reds : phaseReds,
+    reds: redRows,
     redCount,
     recovered,
-    verdict: verdictOf(facts, recovered.length),
-    usualSecs: listed && allMedians ? sum(medians) / Math.max(1, run.jobs ?? 1) : undefined,
-    nextAct: state === "failed" ? reading.record : null,
+    verdict: verdictOf(facts),
+    usualSecs,
+    nextAct,
     children: childRows(run, units, over, nowMs, runs),
   };
 }
@@ -707,6 +716,47 @@ function ownLine({ run, reading, state }: Facts): string {
   return reading.measure === "bytes" || run.job === true || reportsResults(run) ? "" : reading.line;
 }
 
+/** The units that neither simply passed nor are red, in words. */
+function besides(units: readonly RunUnit[]): string[] {
+  const how = (status: RunUnitStatus): number => units.filter((u) => u.status === status).length;
+  const recovered = units.filter((u) => u.status === "pass" && u.history !== undefined).length;
+  return [
+    ...(recovered > 0 ? [`${recovered} recovered`] : []),
+    ...(how("skipped") > 0 ? [`${how("skipped")} skipped`] : []),
+    ...(how("unreported") > 0 ? [`${how("unreported")} never reported`] : []),
+  ];
+}
+
+/**
+ * What a row says after its name. The row's dot says that it passed and its
+ * count how many, so a passed one adds only what those leave out; and a red has
+ * a row of its own, which says what it was.
+ */
+function asideOf(
+  facts: Facts,
+  { left, usualSecs, nextAct, named }: Pick<ReportRow, "left" | "usualSecs" | "nextAct"> & { named: boolean },
+): string {
+  const { state, units, reading } = facts;
+  const parts: (string | undefined)[] = [];
+  switch (state) {
+    case "running":
+      parts.push(inHand(facts), left);
+      break;
+    case "passed":
+      parts.push(reading.measure === "tries" ? reading.line : ownLine(facts), ...besides(units));
+      if (usualSecs !== undefined) parts.push(`usually ${formatSecs(usualSecs)}`);
+      break;
+    case "failed":
+      parts.push(...(named ? besides(units) : [howItEnded(facts)]));
+      if (nextAct !== null) parts.push(`→ ${nextAct}`);
+      break;
+    case "stopped":
+      parts.push(howItEnded(facts));
+      break;
+  }
+  return parts.filter((part) => part).join(" · ");
+}
+
 function howItEnded(facts: Facts): string {
   const { run, reading, state, units, phases, done, total, redCount } = facts;
   const { line } = reading;
@@ -718,11 +768,7 @@ function howItEnded(facts: Facts): string {
       return inHand(facts);
     case "passed": {
       if (tries) return line || "The condition held";
-      const parts = [own || "Finished"];
-      const recovered = units.filter((u) => u.status === "pass" && u.history !== undefined).length;
-      if (recovered > 0) parts.push(`${recovered} recovered`);
-      if (how("skipped") > 0) parts.push(`${how("skipped")} skipped`);
-      return parts.join(" · ");
+      return [own || "Finished", ...besides(units)].join(" · ");
     }
     case "failed": {
       const red = units.find((u) => isRed(u.status)) ?? phases.find((u) => isRed(u.status));
@@ -750,7 +796,7 @@ function howItEnded(facts: Facts): string {
  * 1 skipped`, `25 files passed`. One that stopped says what is missing, `3 of 5
  * files reported · 2 never reported`, and a red one says what never reported.
  */
-function verdictOf(facts: Facts, recovered: number): string {
+function verdictOf(facts: Facts): string {
   const { run, reading, state, units, done, listed, redCount, passed } = facts;
   if (state === "running") return "";
   const noun = nounOf(run);
@@ -776,56 +822,7 @@ function verdictOf(facts: Facts, recovered: number): string {
   } else {
     parts.push(`${counted(passed, noun)} passed`);
   }
-  if (recovered > 0) parts.push(`${recovered} recovered`);
-  if (how("skipped") > 0) parts.push(`${how("skipped")} skipped`);
-  if (never > 0) parts.push(`${never} never reported`);
-  return parts.join(" · ");
-}
-
-// ---------------------------------------------------------------------------
-// The foot
-// ---------------------------------------------------------------------------
-
-/**
- * The call's one line. While a run goes on: how many runs are done, what is in
- * hand and the time left. After the last: how it went, the usual time when it
- * passed, and the next act when there is one.
- */
-function footOf(rows: readonly ReportRow[]): string {
-  const many = rows.length > 1;
-  const flying = rows.filter((row) => row.state === "running");
-  const now = flying.find((row) => row.description.length > 0) ?? flying[0];
-  const parts: (string | null | undefined)[] = [];
-  if (now !== undefined) {
-    if (many) parts.push(`${rows.length - flying.length} of ${rows.length} runs done`);
-    if (now.description.length > 0) parts.push(many ? `${now.label}: ${now.description}` : now.description);
-    parts.push(now.left);
-  } else if (many) {
-    parts.push(`${rows.length} runs`);
-    for (const state of ["passed", "failed", "stopped"] as const) {
-      const n = rows.filter((row) => row.state === state).length;
-      if (n > 0) parts.push(`${n} ${state}`);
-    }
-  } else if (rows[0] !== undefined) {
-    parts.push(footVerdict(rows[0]));
-    if (rows[0].state === "passed" && rows[0].usualSecs !== undefined) {
-      parts.push(`usually ${formatSecs(rows[0].usualSecs)}`);
-    }
-  }
-  const act = now === undefined ? rows.find((row) => row.nextAct !== null)?.nextAct : null;
-  if (act) parts.push(`→ ${act}`);
-  return parts.filter((part) => part).join(" · ");
-}
-
-function footVerdict(row: ReportRow): string {
-  const { run } = row;
-  const { shape, measure } = readRun(run);
-  // Only a run that said how its units went has them to speak of.
-  const said = measure === "units" && run.unit !== undefined && (shape === "stages" || reportsResults(run));
-  if (said && shape !== "levels" && (row.state !== "failed" || row.redCount > 0)) return capital(row.verdict);
-  // A red has a row of its own, which says what it was.
-  if (row.state === "failed" && row.reds.length > 0) return "The command failed";
-  return row.description === "Finished" ? "Passed" : row.description;
+  return [...parts, ...besides(units)].join(" · ");
 }
 
 // ---------------------------------------------------------------------------

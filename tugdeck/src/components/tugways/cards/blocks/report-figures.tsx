@@ -2,10 +2,12 @@
  * ReportFigures — what a call's command reported, as one table of rows,
  * from its first report on.
  *
- * A row is its words over its bar. Top to bottom:
+ * A row is its words over its bar: two lines, and nothing stands under the last
+ * of them. Top to bottom:
  *
  *   1. **A row per run**, in the order they first reported, with a nested
- *      run's counters and the runs under its units indented beneath it. A run
+ *      run's counters and the runs under its units indented beneath it. After
+ *      its name it says what is in hand, then how it went and the next act. A run
  *      that lists its units is a press, which opens them under it: a result to
  *      a row, its bar the wall time against the longest in the list and a tick
  *      at what it usually takes. Past twelve the list scrolls.
@@ -13,12 +15,10 @@
  *      The first shows the first lines of its failure under it; a later one
  *      says its first line in the row, which is one line, having no bar. A
  *      press opens the whole text.
- *   3. **The foot**, one line for the call: what is in hand, then how it went
- *      and the next act.
  *
  * The same rows stand while the call runs and after it returns. A run that
- * says it finished takes its verdict at once, and what comes late is added
- * above the foot. Only a press makes the table shorter. A check's earlier runs
+ * says it finished takes its verdict at once, and what comes late adds rows.
+ * Only a press makes the table shorter. A check's earlier runs
  * stand above its latest call's, in the same table.
  *
  * Laws: [L06] appearance via CSS and data attributes; [L19] `.tsx`/`.css`
@@ -80,7 +80,7 @@ export interface ReportFiguresProps {
 /** How many results show before their list scrolls. */
 const RESULTS_SHOWN = 12;
 
-/** A call's runs, its reds and its one line, as a table. */
+/** A call's runs and its reds, as a table. */
 export function ReportFigures({
   entry,
   before,
@@ -90,14 +90,9 @@ export function ReportFigures({
   jobCompleted = false,
   foldKey,
 }: ReportFiguresProps): React.ReactElement {
-  const { rows, foot } = reportTable(entry ?? { runs: [] }, state, nowMs, { callFailed, jobCompleted });
+  const { rows } = reportTable(entry ?? { runs: [] }, state, nowMs, { callFailed, jobCompleted });
   return (
-    <TugProgressTable
-      className="report-figures"
-      data-slot="report-figures"
-      data-state={state}
-      foot={entry === null ? undefined : foot}
-    >
+    <TugProgressTable className="report-figures" data-slot="report-figures" data-state={state}>
       {before}
       {rows.map((row) => (
         <RunRows key={row.key} row={row} nowMs={nowMs} foldKey={foldKey} />
@@ -293,7 +288,7 @@ function ResultRow({
       verdict={WORD[unit.status]}
       count={testsOf(unit)}
       time={timeOf(unit, nowMs)}
-      {...(recovered ? { description: `recovered · ${unit.history}` } : { wall })}
+      {...(recovered ? { detail: `recovered · ${unit.history}` } : { wall })}
     />
   );
 }

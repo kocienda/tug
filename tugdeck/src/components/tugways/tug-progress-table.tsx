@@ -3,12 +3,11 @@
  *
  * A row is two lines. The top one is a dot, a name and, at the right, a count
  * in words and the time. The one under it is the bar, alone, from the name's
- * left edge to the time's right. A run, a run under it, a counter, a result and
+ * left edge to the table's right. A run, a run under it, a counter, a result and
  * a phase are all that row with the parts they lack left out. A failure has no
  * bar, and is the top line alone:
  *
- *   - {@link TugProgressTable} holds the rows, and draws the one foot line they
- *     share, set off from them by a rule.
+ *   - {@link TugProgressTable} holds the rows, and draws nothing of its own.
  *   - {@link TugProgressRow} is the row. Given `open` it is also the press that
  *     opens what stands under it.
  *   - {@link TugProgressRowGroup} holds rows that belong to another: what a
@@ -16,10 +15,11 @@
  *
  * Nothing stands beside a bar, so every bar at one depth is one length in every
  * table of one width, and no name, count or time moves it. The name has the
- * whole of its line less what the count and the time take. Those pack to the
+ * whole of its line less what the count and the time take, and words about the
+ * work follow it in what is left, the first to give way. Those two pack to the
  * right, each behind a rule, as a block header's sections do. A time has room
- * for `00m 00s` whatever it says, and every row keeps the chevron's column, so
- * the times line up whether or not a row opens.
+ * for `00m 00s` whatever it says. Where some row opens, every row keeps the
+ * chevron's place, so the times line up; where none does, they end at the edge.
  *
  * A row is as tall when its work has ended as while it ran, and ending changes
  * its colour and its words. A row that gains something to open becomes a press
@@ -115,13 +115,8 @@ const percent = (fraction: number): string =>
 
 export interface TugProgressTableProps extends React.ComponentPropsWithoutRef<"div"> {
   /**
-   * One line under the rows: what is in hand, or how it all ended. Once given
-   * it is drawn even when it is empty, so its words come and go in place.
-   */
-  foot?: string;
-  /**
-   * Whether the rows say a time. A narrow place whose rows say none, and open
-   * nothing, gives those two columns' width to the words and the bar.
+   * Whether the rows say a time. A narrow place whose rows say none gives the
+   * column's width to the words.
    * @selector [data-show-time="false"]
    * @default true
    */
@@ -129,7 +124,7 @@ export interface TugProgressTableProps extends React.ComponentPropsWithoutRef<"d
 }
 
 export const TugProgressTable = React.forwardRef<HTMLDivElement, TugProgressTableProps>(
-  function TugProgressTable({ foot, showTime = true, className, children, ...rest }, ref) {
+  function TugProgressTable({ showTime = true, className, children, ...rest }, ref) {
     return (
       <div
         ref={ref}
@@ -139,7 +134,6 @@ export const TugProgressTable = React.forwardRef<HTMLDivElement, TugProgressTabl
         data-show-time={showTime ? undefined : "false"}
       >
         {children}
-        {foot !== undefined ? <TugMiddleCut text={foot} className="tug-progress-table-foot" /> : null}
       </div>
     );
   },
@@ -218,10 +212,12 @@ export interface TugProgressRowProps extends Omit<React.ComponentPropsWithoutRef
   /** A result's wall time, drawn where a run's bar is. */
   wall?: TugProgressRowWall;
   /**
-   * Words about it: after the name of an `inline` row, for a failure that says
-   * why, and on the bar's line of a `stacked` one.
+   * Words about it, after the name: what is in hand, how it ended, why it
+   * failed. They give way before the name does.
    */
   description?: string;
+  /** Words on the bar's line of a `stacked` row, for a result that has no bar. */
+  detail?: string;
   /** How a result came out, in the state's colour: `PASS`. */
   verdict?: string;
   /** How far along it is, in words: `12/28 files`. */
@@ -256,6 +252,7 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
     track,
     wall,
     description,
+    detail,
     verdict,
     count,
     failed = 0,
@@ -269,8 +266,6 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   },
   ref,
 ) {
-  const says =
-    description !== undefined ? <span className="tug-progress-row-description">{description}</span> : null;
   const words = [
     verdict !== undefined ? <span key="verdict" className="tug-progress-row-verdict">{verdict}</span> : null,
     count !== undefined && count !== "" ? count : null,
@@ -285,7 +280,7 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
             <span className="tug-progress-row-no-dot" />
           )}
           <TugMiddleCut text={label} className="tug-progress-row-label" />
-          {layout === "inline" ? says : null}
+          {description !== undefined ? <span className="tug-progress-row-description">{description}</span> : null}
         </span>
         <span className="tug-progress-row-count">
           {words.length > 0 ? (
@@ -314,7 +309,7 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
         <span className="tug-progress-row-under">
           {track !== undefined ? <RowTrack track={overallProgressTrack(track)} state={state} /> : null}
           {wall !== undefined ? <RowWall wall={wall} /> : null}
-          {says}
+          {detail !== undefined ? <span className="tug-progress-row-detail">{detail}</span> : null}
         </span>
       ) : null}
     </>

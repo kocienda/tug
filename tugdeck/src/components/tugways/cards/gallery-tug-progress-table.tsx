@@ -33,7 +33,8 @@ interface Shape {
   id: string;
   title: string;
   label: string;
-  foot: string;
+  /** What it says after its name while it runs. */
+  inHand: string;
   track: (state: State) => TugProgressTrack;
   words: Record<State, Words>;
 }
@@ -55,7 +56,7 @@ const SHAPES: readonly Shape[] = [
     id: "items",
     title: "Items — named things, each with a result",
     label: "app-test",
-    foot: "at0323-card.test.ts and 2 more · ~1m 46s left",
+    inHand: "at0323-card.test.ts and 2 more · ~1m 46s left",
     track: (state) => ({ kind: "items", items: cells(28, 13, state) }),
     words: {
       running: { count: "13/28 files", time: "1m 30s" },
@@ -68,7 +69,7 @@ const SHAPES: readonly Shape[] = [
     id: "band",
     title: "Items — too many to draw one by one",
     label: "rust",
-    foot: "session_ledger · ~40s left",
+    inHand: "session_ledger · ~40s left",
     track: (state) => ({
       kind: "items",
       total: 1204,
@@ -86,7 +87,7 @@ const SHAPES: readonly Shape[] = [
     id: "stages",
     title: "Stages — a fixed order of unlike steps",
     label: "build",
-    foot: "compile · ~50s left",
+    inHand: "compile · ~50s left",
     track: (state) => {
       const done = state === "passed";
       return {
@@ -112,7 +113,7 @@ const SHAPES: readonly Shape[] = [
     id: "amount",
     title: "Amount — how much of how much",
     label: "model",
-    foot: "38 MB/s · ~1m 57s left",
+    inHand: "38 MB/s · ~1m 57s left",
     track: (state) => ({ kind: "amount", fill: fill(state) }),
     words: {
       running: { count: "3.8 GB/8.2 GB", time: "1m 39s" },
@@ -125,7 +126,7 @@ const SHAPES: readonly Shape[] = [
     id: "wait",
     title: "Wait — the time spent of the time allowed",
     label: "quiet",
-    foot: "swift-frontend at 212% of a core",
+    inHand: "swift-frontend at 212% of a core",
     track: (state) => {
       const spent = state === "failed" ? 1 : state === "passed" ? 0.6 : 0.46;
       return {
@@ -145,7 +146,7 @@ const SHAPES: readonly Shape[] = [
     id: "open",
     title: "Open — work of unknown size",
     label: "crawl",
-    foot: "",
+    inHand: "",
     track: () => ({ kind: "open" }),
     words: {
       running: { count: "414 pages", time: "1m 23s" },
@@ -163,7 +164,7 @@ const RECOVERED: TugProgressRowProps = {
   verdict: "PASS",
   count: "2/2 tests",
   time: "4s",
-  description: "recovered · red in the last 2 recorded runs",
+  detail: "recovered · red in the last 2 recorded runs",
 };
 
 const RESULTS: readonly TugProgressRowProps[] = [
@@ -205,6 +206,7 @@ function OpenedRun(): React.ReactElement {
         state="running"
         track={{ kind: "items", items: cells(14, 4, "running") }}
         count="4/14 files"
+        description="at0325-card.test.ts · ~1m 46s left"
         failed={2}
         time="49s"
         open={open}
@@ -226,9 +228,16 @@ export function GalleryTugProgressTable() {
       {SHAPES.map((shape) => (
         <div key={shape.id} className="cg-section" data-specimen={shape.id}>
           <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{shape.title}</TugLabel>
-          <TugProgressTable style={PLATE} foot={shape.foot}>
+          <TugProgressTable style={PLATE}>
             {STATES.map((state) => (
-              <TugProgressRow key={state} label={shape.label} state={state} track={shape.track(state)} {...shape.words[state]} />
+              <TugProgressRow
+                key={state}
+                label={shape.label}
+                state={state}
+                track={shape.track(state)}
+                description={state === "running" ? shape.inHand : ""}
+                {...shape.words[state]}
+              />
             ))}
           </TugProgressTable>
         </div>
@@ -236,7 +245,7 @@ export function GalleryTugProgressTable() {
 
       <div className="cg-section" data-specimen="call">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A call — results, counters, a run under a run, failures</TugLabel>
-        <TugProgressTable style={PLATE} foot="at0325-card.test.ts · ~1m 46s left">
+        <TugProgressTable style={PLATE}>
           <TugProgressRow label="build" state="passed" track={{ kind: "amount", fill: 1 }} count="412 crates" time="1m 37s" />
           <OpenedRun />
           <TugProgressRow label="bench" state="running" track={{ kind: "amount", fill: 0.46 }} count="242/504 readings" time="41m 24s" />
@@ -253,9 +262,9 @@ export function GalleryTugProgressTable() {
 
       <div className="cg-section" data-specimen="narrow">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In a narrow place the bar keeps the width, and a name too long for its line gives up its middle</TugLabel>
-        <TugProgressTable style={{ ...PLATE, inlineSize: 320 }} foot="tugtool::folio_cli folio_render_writes_an_svg_and_a_png_of_both_specimens">
+        <TugProgressTable style={{ ...PLATE, inlineSize: 360 }}>
           <TugProgressRow
-            label="a run with a name longer than its column"
+            label="tugtool::folio_cli folio_render_writes_an_svg_and_a_png_of_both_specimens"
             state="running"
             track={{ kind: "items", total: 5583, passed: 3410, failed: 0 }}
             count="3,410/5,583 tests"

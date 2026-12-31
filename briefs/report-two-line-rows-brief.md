@@ -45,6 +45,8 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 
 **[B02] The bar runs the full width, from the name's left edge to the right edge of the time.** It starts 18 px in, under the name and not under the dot, and 16 px further for each row it stands under. It is 6 px tall and draws the same marks as today. Every bar of a block, and of every block of the same width, is the same length whatever any row says ([F04]).
 
+*Changed after it landed:* the bar runs to the block's right edge, under the chevron. It ended at the time's right edge, short of a 22 px column every row kept for a chevron, and a report with nothing to open showed only a gap there. The user: "Let's close up the gap on the right side here. I don't know why we have it." The chevron's place on the top line is now kept only in a report where some row opens, so that its times line up.
+
 **[B03] Nothing is cut.** The name has the whole top line less what the count and the time take, and is not middle-cut at any width the mockup was drawn at. The count is whole.
 
 **[B04] The count is in words, with `done/total` while it runs.** `12,351/16,019 tests` running, `16,019 tests` ended, `16,019 tests · 1 failed` with the failures in red. The slash replaces " of " and is the user's: "To narrow down the counts, just do N/M." The noun stays, since a line of its own has the room; option A's bare numbers were not taken. A count with no total keeps its words, as `no errors`.
@@ -56,6 +58,8 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 **[B07] A run holds together and stands apart from the next.** The top line is 20 px, the bar is 2 px under it, and runs are 10 px apart, so the space between two runs is several times the space inside one ([F05]). The table has 8 px above its first run.
 
 **[B08] The foot is the call's, and a rule says so.** A hairline in the rule colour runs the table's width above the foot line, with 4 px between it and the foot's text. The foot's text stays indented to the names.
+
+*Changed after it landed:* there is no foot and no rule. A call of one run was its two lines and the foot's third, set off by the rule. The user: "We've gone back to three lines here. I don't want that. Not only that, we added a rule in between." Each run now says its own words after its name, muted: what is in hand and the time left while it runs, then what its count and colour leave unsaid, such as what recovered, why it stopped or the next act. A pass with nothing to add says nothing. The words give way before the name and the count do. A call of several runs has no summary of them ("3 of 10 runs done"), since each says how it stands.
 
 **[B09] A row is still one height in every state.** [L44] holds as it did: a run is the same two lines running and ended, and ending changes its colour and its words.
 

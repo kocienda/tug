@@ -4,8 +4,9 @@
  *
  * One call runs ten lanes. While it runs: every closed row is 28 px; a lane
  * that has said it finished is settled, its time stopped and its marks still,
- * though the call goes on; and the whole report is ten rows, the space under
- * each, the foot and the padding. A lane is then opened whose results say more
+ * though the call goes on; a lane in hand says what it is on after its name;
+ * and the whole report is ten rows, the space under each and the padding over
+ * the first, with nothing under the last. A lane is then opened whose results say more
  * than any run's own count does: its counts end and its times are ruled in line
  * with the runs', and no run's bar moves, nor when it is closed. At the call's
  * end every row is still 28 px, and the red among them has cost its own line
@@ -50,10 +51,8 @@ const ROW_PX = 28;
 const GAP_PX = 10;
 /** A red is its line of words alone. */
 const RED_PX = 20;
-/** The foot's line, its rule, and the space on both sides of the rule. */
-const FOOT_PX = 27;
-/** The table's own padding. */
-const PADDING_PX = 12;
+/** The table's own padding, over its first row. */
+const PADDING_PX = 8;
 
 const LANES = ["rust", "deck", "code", "proto", "lint", "bunx tsc --noEmit", "types", "plug", "swift", "bun test tugcode"];
 /** Finished while the call goes on, and the one opened. */
@@ -77,6 +76,8 @@ interface Box {
 
 interface Reading {
   table: number;
+  /** The table's right edge, inside its margin. */
+  right: number;
   runs: Box[];
   results: Box[];
 }
@@ -103,8 +104,10 @@ const READ = `(function () {
     };
   };
   const all = (selector) => Array.from(document.querySelectorAll(selector)).map(box);
+  const table = document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figures"]`)});
   return {
-    table: document.querySelector(${JSON.stringify(`${BLOCK} [data-slot="report-figures"]`)}).getBoundingClientRect().height,
+    table: table.getBoundingClientRect().height,
+    right: table.getBoundingClientRect().right - parseFloat(getComputedStyle(table).paddingRight),
     runs: all(${JSON.stringify(RUN)}),
     results: all(${JSON.stringify(RESULT)}),
   };
@@ -199,8 +202,8 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
           `document.querySelectorAll(${JSON.stringify(RUN)})[${i}].getAnimations({ subtree: true }).filter((a) => a.playState === "running").length`;
         await until(`${moving(SETTLED)} === 0`);
         const live = await card.evalJS<number>(moving(1));
-        const foot = await card.evalJS<string>(
-          `document.querySelector(${JSON.stringify(`${BLOCK} .tug-progress-table-foot`)}).textContent`,
+        const said = await card.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN} .tug-progress-row-description`)})).map((el) => el.textContent)`,
         );
 
         // ── A press opens the settled lane ─────────────────────────────────
@@ -245,7 +248,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         const headerType = await typeOf(`${BLOCK} [data-slot="tool-call-header-duration"] .tug-badge`);
         const rowType = await typeOf(`${RUN} :is(.tug-progress-row-count, .tug-progress-row-time)`);
         note("at1058 type", JSON.stringify({ headerType, rowType }));
-        note("at1058 readings", JSON.stringify({ running, opened, ended, live, times, settledTime, foot, red }));
+        note("at1058 readings", JSON.stringify({ running, opened, ended, live, times, settledTime, said, red }));
 
         // ── The same report in a narrow card ───────────────────────────────
         // The red's file name is too long for the line there, and says when the
@@ -286,18 +289,22 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         note("at1058 failure type", JSON.stringify({ nameSize, failureSize }));
         expect(parseFloat(failureSize!), "a failure's text is smaller than the row it explains").toBeLessThan(parseFloat(nameSize!));
 
-        const tenRows = LANES.length * (ROW_PX + GAP_PX) + FOOT_PX + PADDING_PX;
+        const tenRows = LANES.length * (ROW_PX + GAP_PX) + PADDING_PX;
         for (const [when, reading] of Object.entries({ running, opened, closed, ended, narrow })) {
           expect(reading.runs.map((run) => run.height), `every run is one row, ${when}`).toEqual(LANES.map(() => ROW_PX));
           expect(edges(reading.runs), `the counts end in line, ${when}`).toHaveLength(1);
           for (const run of reading.runs) expect(run.slack, `a count hugs its rule, ${when}`).toBeCloseTo(0, 0);
           expect(new Set(reading.runs.map((run) => run.timeWidth)).size, `every time is one width, ${when}`).toBe(1);
           expect(lengths(reading.runs), `every run's bar is one length, ${when}`).toHaveLength(1);
+          for (const row of [...reading.runs, ...reading.results]) {
+            if (row.barRight !== null) expect(row.barRight, `a bar runs to the table's edge, ${when}`).toBeCloseTo(reading.right, 0);
+          }
         }
-        expect(running.table, "ten rows, the space under each, a foot and the padding").toBeCloseTo(tenRows, 0);
+        expect(running.table, "ten rows, the space under each and the padding").toBeCloseTo(tenRows, 0);
         expect(live, "a lane in hand still pulses when a finished one is still").toBeGreaterThan(0);
         expect(settledTime, "a finished lane's clock has stopped").toBe(times[SETTLED]!);
-        expect(foot).toStartWith("1 of 10 runs done · deck: ");
+        expect(said[SETTLED], "a lane that passed has nothing to add").toBe("");
+        expect(said[1], "one in hand says what it is on").toStartWith("deck/a-file-with-quite-a-long-name-1.test.ts");
 
         expect(opened.results.map((row) => row.height), "a result is the same row").toEqual([ROW_PX, ROW_PX, ROW_PX]);
         expect(edges([...opened.runs, ...opened.results]), "in line from a run down through its results").toHaveLength(1);
@@ -313,7 +320,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         // Its line, its one line of failure, and the space under both.
         expect(red, "a red is a line and its first lines").toBeGreaterThan(RED_PX + GAP_PX);
         expect(red).toBeLessThan(2 * ROW_PX);
-        expect(ended.table, "ten rows, the red, a foot and the padding").toBeCloseTo(tenRows + red, 0);
+        expect(ended.table, "ten rows, the red and the padding").toBeCloseTo(tenRows + red, 0);
       } finally {
         await app.close();
       }

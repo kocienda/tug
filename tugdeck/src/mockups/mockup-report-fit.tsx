@@ -13,7 +13,8 @@
  *     The name is whole, and the bar is nine tenths of what is left.
  *   - **B. Two lines.** The name, the count in words and the time on one line,
  *     and the bar under them at the full width. Nothing is beside the bar, so
- *     nothing can move it, and it is the same length in every block.
+ *     nothing can move it, and it is the same length in every block. What is in
+ *     hand, or the next act, follows the name, and no line stands under the rows.
  *   - **Today**, the product's own row, for comparison.
  *
  * Under those, B alone draws the rest of what a report holds: a run opened on
@@ -60,11 +61,14 @@ interface Run {
   time: string;
   /** The count as the product words it today. */
   today: string;
+  /** What B says after the name: what is in hand, or the next act. */
+  says?: string;
   depth?: number;
 }
 
 interface Call {
   runs: readonly Run[];
+  /** A's one line under its rows. */
   foot: string;
 }
 
@@ -143,6 +147,7 @@ const SPECIMENS: readonly Specimen[] = [
             total: 16_019,
             time: "50s",
             today: "12,351 of 16,019 tests",
+            says: "src/lib/report-model.test.ts · ~14s left",
           },
           DOCS,
         ],
@@ -160,6 +165,7 @@ const SPECIMENS: readonly Specimen[] = [
             failed: 1,
             time: "59s",
             today: "16,019 tests",
+            says: "→ tugtool test last --failures",
           },
           DOCS,
         ],
@@ -183,6 +189,7 @@ const SPECIMENS: readonly Specimen[] = [
             failed: 1,
             time: "17s",
             today: "2 files",
+            says: "→ tugtool test last --failures",
           },
         ],
         foot: "1 of 2 files failed · → tugtool test last --failures",
@@ -204,6 +211,7 @@ const SPECIMENS: readonly Specimen[] = [
             total: 1,
             time: "5m 19s",
             today: "0 of 1 system",
+            says: "golden-gate",
           },
           {
             name: "golden-screen-gate",
@@ -371,7 +379,7 @@ interface TwoLineRowProps {
   depth?: number;
   /** A result's or a failure's name, which is a file's or a test's. */
   code?: boolean;
-  /** Words after the name, for a failure that says why. */
+  /** Words after the name: what is in hand, the next act, or why it failed. */
   why?: string;
   count?: React.ReactNode;
   /** Empty keeps the column; absent where the place says no times at all. */
@@ -444,6 +452,7 @@ function RunRow({ run, open }: { run: Run; open?: boolean }): React.ReactElement
       name={run.name}
       dot={run.state}
       depth={run.depth}
+      why={run.says}
       count={<RunCount run={run} />}
       time={run.time}
       open={open}
@@ -459,7 +468,6 @@ function TwoLines({ call }: { call: Call }): React.ReactElement {
       {call.runs.map((run) => (
         <RunRow key={run.name} run={run} />
       ))}
-      <div className="mrf-foot">{call.foot}</div>
     </div>
   );
 }
@@ -522,6 +530,7 @@ const OPENED: Run = {
   failed: 1,
   time: "29s",
   today: "3 of 5 files",
+  says: "library-drawn-primitives.test.ts · ~8s left",
 };
 
 /** A result's second line: its wall time with a tick at what it usually takes, or what the record said. */
@@ -569,7 +578,6 @@ function OpenedRun(): React.ReactElement {
       ))}
       <RunRow run={DOCS} open={false} />
       <RunRow run={{ ...DOCS, name: "bun test tugcode" }} />
-      <div className="mrf-foot">library-drawn-primitives.test.ts · ~8s left</div>
     </div>
   );
 }
@@ -583,6 +591,7 @@ const BENCH: Run = {
   total: 15,
   time: "1m 12s",
   today: "7 of 15 runs",
+  says: "b.mov",
 };
 
 /** One level of a loop: which it is on, of how many. */
@@ -605,7 +614,6 @@ function Counters(): React.ReactElement {
       <RunRow run={BENCH} />
       <CounterRow unit="movie" done={1} total={3} />
       <CounterRow unit="run" done={2} total={5} />
-      <div className="mrf-foot">b.mov</div>
     </div>
   );
 }
@@ -620,6 +628,7 @@ const TWO_RED: Run = {
   failed: 2,
   time: "59s",
   today: "16,019 tests",
+  says: "→ tugtool test last --failures",
 };
 
 /** A run with two failures: the first with its first lines under it, the next with one in its row. */
@@ -641,7 +650,7 @@ function Failures(): React.ReactElement {
           <div className="mrf-red-more">{'Expected: "16,019 tests"\nReceived: "16,018 tests"'}</div>
         </div>
         <TwoLineRow
-          name="the foot names the reds"
+          name="a red run names its next act"
           dot="failed"
           code
           why="expect(received).toContain(expected)"
@@ -650,12 +659,11 @@ function Failures(): React.ReactElement {
           open={false}
         />
       </div>
-      <div className="mrf-foot">2 of 16,019 tests failed · → tugtool test last --failures</div>
     </div>
   );
 }
 
-/** One run in the Jobs placard: no time, no foot, and nothing to open. */
+/** One run in the Jobs placard: no time, no words after the name, and nothing to open. */
 function Placard(): React.ReactElement {
   const run = SPECIMENS[1].calls[0].runs[0];
   return (
@@ -680,13 +688,14 @@ const REST: readonly (readonly [string, string, () => React.ReactElement])[] = [
 function Today({ call }: { call: Call }): React.ReactElement {
   return (
     <div className="mrf-report">
-      <TugProgressTable foot={call.foot}>
+      <TugProgressTable>
         {call.runs.map((run) => (
           <TugProgressRow
             key={run.name}
             label={run.name}
             state={run.state}
             track={run.track}
+            description={run.says ?? ""}
             count={run.today}
             failed={run.failed}
             time={run.time}

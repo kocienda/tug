@@ -268,7 +268,7 @@ const DRAWN: Drawn[] = [
     name: "TugProgressTable",
     cardId: "table",
     componentId: "gallery-tug-progress-table",
-    settled: `document.getAnimations().some(function (a) { return a.animationName === "tug-progress-table-breath" && a.startTime === 0; }) && document.querySelector('[data-specimen="narrow"] .tug-progress-table-foot .tug-middle-cut-run[data-truncated]') !== null`,
+    settled: `document.getAnimations().some(function (a) { return a.animationName === "tug-progress-table-breath" && a.startTime === 0; }) && document.querySelector('[data-specimen="narrow"] .tug-progress-row-label .tug-middle-cut-run[data-truncated]') !== null`,
     read: `(function () {
       var root = ${ROOT("gallery-tug-progress-table")};
       function distinct(values) { return Array.from(new Set(values)); }
@@ -284,7 +284,7 @@ const DRAWN: Drawn[] = [
           (a.animationName === "tug-progress-table-breath" || target.closest('[data-variant="pulsing-dot"]') !== null);
       });
       function rowOf(el) { return el.closest('[data-slot="tug-progress-row"]').getAttribute("data-state"); }
-      function whole(kind) { return narrow.querySelector(".tug-progress-table-foot .tug-middle-cut-" + kind); }
+      function whole(kind) { return narrow.querySelector(".tug-progress-row-label .tug-middle-cut-" + kind); }
       var ends = whole("cut").textContent.split("…");
       var full = whole("full").textContent;
       var breathing = distinct(all(root, ".tug-progress-row-cell, .tug-progress-row-fill").filter(function (m) {
@@ -325,7 +325,7 @@ const DRAWN: Drawn[] = [
       return {
         rowHeights: heights(),
         whenNarrow: whenNarrow,
-        // A long line keeps both its ends, evenly, and fits.
+        // A long name keeps both its ends, evenly, and fits.
         longLine: {
           ends: ends.length === 2 && full.startsWith(ends[0]) && full.endsWith(ends[1]),
           even: Math.abs(ends[0].length - ends[1].length) <= 1 && ends[1].length > 5,
@@ -334,8 +334,6 @@ const DRAWN: Drawn[] = [
         // Work in hand moves, and nothing that has ended does.
         breathing: breathing,
         sliding: distinct(all(root, ".tug-progress-bar-indeterminate").map(rowOf)),
-        // The empty foot is as tall as one with words: its line, its rule and the space between.
-        footHeights: distinct(all(root, ".tug-progress-table-foot").map(function (f) { return f.getBoundingClientRect().height; })),
         trackHeights: distinct(all(root, ".tug-progress-row-track").map(function (t) { return t.getBoundingClientRect().height; })),
         // The counts end in one line and the times' rules stand in one, from a
         // run down through its results, the scrolled ones too, and the bars of
@@ -356,11 +354,13 @@ const DRAWN: Drawn[] = [
           var count = f.closest(".tug-progress-row-count");
           return f.getBoundingClientRect().right > count.getBoundingClientRect().right + 0.5 || count.scrollWidth > count.clientWidth;
         }).length,
-        // From the name's left edge to the time's right.
+        // From the name's left edge to the table's right, and so does the time,
+        // since nothing in this one opens.
         narrowBar: (function () {
           var bar = narrow.querySelector(".tug-progress-row-track").getBoundingClientRect();
+          var edge = narrow.getBoundingClientRect().right - parseFloat(getComputedStyle(narrow).paddingRight);
           return bar.left === narrow.querySelector(".tug-progress-row-label").getBoundingClientRect().left &&
-            bar.right === narrow.querySelector(".tug-progress-row-time").getBoundingClientRect().right;
+            bar.right === edge && narrow.querySelector(".tug-progress-row-time").getBoundingClientRect().right === edge;
         })(),
         phases: distinct(loops.map(function (a) { return a.startTime; })),
       };
@@ -372,7 +372,6 @@ const DRAWN: Drawn[] = [
       longLine: { ends: true, even: true, fits: true },
       breathing: ["amount", "items", "stages", "wait"].map((kind) => `running ${kind}`),
       sliding: ["running"],
-      footHeights: [25],
       trackHeights: [6],
       columns: { counts: 1, times: 1 },
       bars: ["0: 1", "1: 1"],
