@@ -189,7 +189,17 @@ export function FilePreviewThumbnail({
   onActivate,
 }: FilePreviewThumbnailProps): React.ReactElement {
   const elementRef = React.useRef<HTMLButtonElement>(null);
-  const src = useFileThumbnailSrc(path, kind, elementRef, ready, version);
+  const latest = useFileThumbnailSrc(path, kind, elementRef, ready, version);
+  // A new look at the same file keeps the last picture until its own arrives,
+  // so a file drawn again never blinks to the glyph.
+  const [held, setHeld] = React.useState<{ path: string; src: string } | null>(null);
+  if (latest !== null && (held?.src !== latest || held.path !== path)) setHeld({ path, src: latest });
+  const src = latest ?? (ready && held?.path === path ? held.src : null);
+  // A failed load marked the element; the next picture has not failed.
+  React.useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (element?.getAttribute("data-status") === "error") element.removeAttribute("data-status");
+  }, [src]);
   const Glyph = thumbnailGlyphFor(kind);
   return (
     <TugPressable

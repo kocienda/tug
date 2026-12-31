@@ -98,6 +98,31 @@ Five rules the readers depend on, beyond the fields:
 
 ---
 
+## A turn's pictures
+
+A turn that made, looked at or named an image, a PDF or a video shows it as a thumbnail in the Session card, in one strip at the foot of the turn's work and above its answer. The strip is no part of the "Worked" fold: it stands whether the work is folded or open, is there while the turn runs, and only ever gains files ([L44](tuglaws.md)). Pressing a thumbnail opens the preview at that file, on the walk through every picture in the conversation. Eight are shown, and a count opens the rest.
+
+The strip is read from the same replayed frames as the rest of the turn, so a history needs nothing beyond the fields above to have one:
+
+| Record | What supplies the picture |
+|---|---|
+| `Read` | `input.file_path` |
+| `Write`, `Edit` | `input.file_path`, so the file as it stands after the change |
+| `NotebookEdit` | `input.notebook_path`, the same way |
+| `Bash` | the paths in `input.command` and in the `tool_result`'s text, each once the file is confirmed to exist |
+| Assistant text | the paths in it, each once the file is confirmed to exist |
+
+Four rules hold:
+
+- **A call supplies nothing until its `tool_result` is on file, and nothing at all when `is_error` is true.**
+- **A relative path in a Bash call is tried in the directory the command opened by moving to** (a leading `cd` to an absolute path), and then in the session's. A file in neither is not shown, even when the project has another of the same name.
+- **One file is one thumbnail**, in the place it was first named, showing the turn's latest look at it.
+- **The picture is the file on disk, not a copy.** A history holds the path alone, so a file deleted since has nothing to draw.
+
+A picture the user attached is not in the strip, because the user's message shows it, and a turn that made no calls has no strip. The list is `tugdeck/src/components/tugways/cards/transcript-previews.ts`, the strip is `transcript-turn-strip.tsx` beside it, and `tests/app-test/at1060-turn-picture-strip.test.ts` holds both to this.
+
+---
+
 ## What the contract does not cover
 
 The kernel's recognisers are for text Claude Code itself writes into a user record: the `<command-name>` envelope of a slash command, a `<task-notification>` wake, and `[Request interrupted by user`. A history that never writes them never trips them.

@@ -146,11 +146,12 @@ function isBlockBoundary(el: Element): boolean {
 /** The enhancers' chrome — a label, a button, a statement's rows — whose
  *  text is never prose. A statement of arcs is written out by its hidden
  *  fence, so its rows' text would be the run said twice. A prompt offer's
- *  strip is chrome too; its prose is not always, see {@link inPromptProseSaidByFence}. */
+ *  strip is chrome too; its prose is not always, see {@link inPromptProseSaidByFence}.
+ *  So is the count on a turn's strip of pictures. */
 function inChrome(el: Element | null): boolean {
   return el !== null && (
     el.closest(".tugx-md-chrome-header") !== null
-    || el.closest(".tugx-md-run-result, .tugx-md-arcs-rows, .tugx-md-prompt-strip") !== null
+    || el.closest(".tugx-md-run-result, .tugx-md-arcs-rows, .tugx-md-prompt-strip, .transcript-turn-strip") !== null
     || el.closest(".footnote-definition-label") !== null
   );
 }

@@ -16,6 +16,9 @@
  *    what makes a path written relative to somewhere *else* still
  *    resolve: a tool header citing `tugdeck/src/…` is written relative to
  *    the repo root whether or not the session's cwd is the repo root.
+ *  - A path spelled from here (`./a.png`, `../a.png`) names one place, so the
+ *    cwd's answer is the whole answer. The index matches the tail of a
+ *    project path, which no such spelling ever is.
  *  - A **bare name** goes straight to the index. There is nothing for
  *    `fs/stat` to try that would not be a guess.
  *
@@ -30,6 +33,9 @@ import type { PathReference } from "./detect-path-reference";
 import type { PathResolutionStore, PathVerdict } from "./path-resolution";
 
 const UNKNOWN: PathVerdict = { state: "unknown" };
+
+/** A path spelled from the current directory: `./a.png` or `../a.png`. */
+const FROM_HERE = /^\.\.?\//;
 
 /**
  * The one thing this needs from a file index. Narrower than the store that
@@ -119,6 +125,7 @@ export function makeReferenceResolver(
         // index queue is single-file.
         if (probed.state !== "missing") return probed;
       }
+      if (FROM_HERE.test(reference.path)) return cwd === null ? UNKNOWN : { state: "missing" };
     }
     return names === null ? UNKNOWN : names.lookup(reference.path);
   };

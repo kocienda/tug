@@ -183,7 +183,8 @@ import { MadeGoodContext } from "@/components/tugways/blocks/made-good-mark";
 import { useRedsMadeGood } from "./reds-made-good";
 import { TranscriptRecordsLine } from "./transcript-records-line";
 import { TranscriptRowHead } from "./transcript-row-head";
-import { groupsCalls, isCompactAcknowledgement, turnRows } from "./transcript-turn-rows";
+import { groupsCalls, isCompactAcknowledgement, neverPaints, turnRows } from "./transcript-turn-rows";
+import { TranscriptTurnStrip } from "./transcript-turn-strip";
 import { workedRow } from "./transcript-worked";
 import { SessionHeadFigure } from "./session-head-figure";
 import { TranscriptTurnTime } from "./transcript-turn-time";
@@ -1743,6 +1744,9 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
     messages,
     hasCompactNote,
   );
+  // Where the row's work ends so far: past its last drawn call, or `null`
+  // before the first.
+  let workFoot: number | null = null;
   for (const message of messages) {
     if (message.kind === "user_message") {
       // Rendered separately by the user row — skip in the assistant body.
@@ -1993,6 +1997,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
             />
           </WorkedPart>,
         );
+        workFoot = elements.length;
       }
       continue;
     }
@@ -2050,6 +2055,18 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
           </ToolBlockHistoryCollapse>
         </ToolCallMetaProvider>
       </ToolUseIdContext.Provider>,
+    );
+    if (!neverPaints(message)) workFoot = elements.length;
+  }
+
+  // The turn's pictures stand at the foot of its work, in no `WorkedPart`, so
+  // folding the work leaves them. A row with no calls has no work to stand them
+  // under, and a path in its prose opens its own preview.
+  if (workFoot !== null) {
+    elements.splice(
+      workFoot,
+      0,
+      <TranscriptTurnStrip key="turn-strip" messages={messages} annotation={annotation} />,
     );
   }
 

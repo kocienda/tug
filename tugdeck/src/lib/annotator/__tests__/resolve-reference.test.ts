@@ -165,6 +165,22 @@ describe("makeReferenceResolver — who gets asked", () => {
     });
   });
 
+  test("a path spelled from here is the cwd's alone — the index is never asked", () => {
+    const asked: string[] = [];
+    const names: NameLookup = {
+      lookup: (name) => {
+        asked.push(name);
+        return { state: "confirmed", canonical: `/repo/elsewhere/${name}`, isDir: false };
+      },
+    };
+    const paths = seededPaths({ "/repo/a.png": "/repo/a.png", "/repo/b.png": false });
+    const resolve = makeReferenceResolver({ paths, names, cwd: "/repo" });
+    expect(resolve(pathRef("./a.png"))).toEqual({ state: "confirmed", canonical: "/repo/a.png", isDir: false });
+    expect(resolve(pathRef("./b.png"))).toEqual({ state: "missing" });
+    expect(makeReferenceResolver({ paths, names, cwd: null })(pathRef("./a.png"))).toEqual({ state: "unknown" });
+    expect(asked).toEqual([]);
+  });
+
   test("an absolute path is the filesystem's alone — the index holds relative paths", () => {
     const resolve = makeReferenceResolver({
       paths: seededPaths({ "/nowhere/a.ts": false }),

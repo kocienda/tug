@@ -8,6 +8,11 @@
  * the reader asked to see. A row with no answer folds nothing, since nothing
  * would be left to say what came of it.
  *
+ * The pictures the work made or looked at stay too, though the calls that name
+ * them fold: they stand as one strip of thumbnails between this row and the
+ * answer (`transcript-turn-strip`). The strip is no message, so it is in no
+ * fold here, and nothing about it depends on whether the work is open.
+ *
  * The transcript and Find's index both read the fold here, so what is hidden
  * is what is not searched.
  *

@@ -1,8 +1,8 @@
 /**
  * at1028-a-turn-never-shrinks.test.ts — through one whole turn, no block gets
- * shorter unless somebody presses something ([L44]).
+ * shorter unless somebody presses something ([L44]), its strip of pictures included.
  *
- * One turn makes five calls, each of a kind that shows something while it
+ * One turn makes seven calls. Five are each of a kind that shows something while it
  * runs: a command that streams its output, folded, and another whose box is
  * opened while it prints; a command that reports files and has a red among
  * them; one that reports a count with no unit; and one whose item is a run of
@@ -10,6 +10,11 @@
  * change to the page and each frame, from before the first call until after
  * the turn is over, so a block that dipped and came back is caught as well as
  * one that ended short.
+ *
+ * The other two name pictures, the first before the five and the second after
+ * them, which draws the first's file again beside a new one. The strip they
+ * fill is watched as the blocks are, and must stay one element, and a thumbnail
+ * that has shown its picture must never be without one.
  *
  * Then the presses, which are what may make a block shorter: the open output
  * is folded, and a report's results are opened and folded. The same recorder
@@ -20,9 +25,14 @@
  * @covers tugdeck/src/components/tugways/cards/blocks/report-figures.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/report-run-row.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
+ * @covers tugdeck/src/components/tugways/cards/transcript-turn-strip.tsx
+ * @covers tugdeck/src/components/tugways/cards/transcript-turn-strip.css
  */
 
 import { describe, expect, test } from "bun:test";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
@@ -31,6 +41,8 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 const FEED_CODE_OUTPUT = 0x40;
 const SID = "at1028-A";
+const PNG_FIXTURE = path.join(import.meta.dir, "..", "..", "resources", "AppIcon-1024b.png");
+const STRIP = '[data-slot="transcript-turn-strip"]';
 
 const blockOf = (id: string): string => `[data-tool-use-id="${id}"].tool-block-chrome`;
 /** A run's row, which is the press that opens its results. */
@@ -52,6 +64,9 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
   test(
     "streamed output, reports with and without a unit, and a nested run, to the end of the turn",
     async () => {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "at1028-")));
+      const pictures = ["first.png", "second.png"].map((name) => path.join(dir, name));
+      for (const picture of pictures) fs.copyFileSync(PNG_FIXTURE, picture);
       const app: App = await launchTugApp({ testName: "at1028-a-turn-never-shrinks" });
       try {
         await app.enableDeckTrace(true);
@@ -93,7 +108,23 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
         await frame({ type: "prompt_anchor", promptUuid: `${SID}-u1` });
         await card.evalJS(`(function () {
           const tracks = {};
+          let strip = null;
+          const drawn = new Set();
           const read = () => {
+            const pictures = document.querySelector(${JSON.stringify(STRIP)});
+            if (pictures !== null || strip !== null) {
+              const h = pictures === null ? 0 : pictures.getBoundingClientRect().height;
+              const t = (tracks.strip ||= { first: h, last: h, reads: 0, shrank: [] });
+              t.reads += 1;
+              if (h < t.last - 0.5) t.shrank.push(t.last + " → " + h);
+              if (strip !== null && pictures !== strip) t.shrank.push("another element");
+              for (const tile of pictures === null ? [] : pictures.querySelectorAll('[data-slot="file-preview-thumbnail"]')) {
+                if (tile.querySelector("img") !== null) drawn.add(tile);
+                else if (drawn.has(tile)) t.shrank.push("a picture gone");
+              }
+              t.last = h;
+              strip = pictures;
+            }
             for (const el of document.querySelectorAll(".tool-block-chrome[data-tool-use-id]")) {
               const id = el.getAttribute("data-tool-use-id");
               const h = Math.round(el.getBoundingClientRect().height * 100) / 100;
@@ -111,6 +142,14 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
           window.__at1028 = { tracks, stop: () => { on = false; seen.disconnect(); } };
           return true;
         })()`);
+
+        // ── Pictures: the strip opens under the first call ─────────────────
+        const thumbs = (count: number): Promise<unknown> =>
+          until(`document.querySelectorAll(${JSON.stringify(`${STRIP} [data-slot="file-preview-thumbnail"]`)}).length === ${count}`);
+        await start("drew", "./draw first");
+        await end("drew", `wrote ${pictures[0]}\n`);
+        await thumbs(1);
+        await until(`document.querySelector(${JSON.stringify(`${STRIP} img`)}) !== null`);
 
         // ── Output that streams: folded, then in a box opened mid-run ──────
         await start("folded", "bun crawl.ts docs");
@@ -200,6 +239,11 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
           `(document.querySelector(${JSON.stringify(`${blockOf("nested")} [data-slot="report-figure-child"]`)}) || { getAttribute: () => null }).getAttribute("data-state") === "passed"`,
         );
 
+        // ── The first picture drawn again, and a second beside it ──────────
+        await start("redrew", "./draw both");
+        await end("redrew", pictures.map((picture) => `wrote ${picture}\n`).join(""));
+        await thumbs(2);
+
         // ── The turn ends ──────────────────────────────────────────────────
         await frame({ type: "turn_complete", seq: 0, msg_id: "m1", result: "success" });
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
@@ -209,7 +253,7 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
           card.evalJS<Record<string, Track>>("window.__at1028.tracks");
         const tracks = await recorded();
         note("at1028 heights", JSON.stringify(tracks));
-        expect(Object.keys(tracks).sort()).toEqual(["bare", "files", "folded", "nested", "opened"]);
+        expect(Object.keys(tracks).sort()).toEqual(["bare", "drew", "files", "folded", "nested", "opened", "redrew", "strip"]);
         expect(
           Object.entries(tracks).flatMap(([id, t]) => t.shrank.map((by) => `${id}: ${by}`)),
           "a block got shorter with nobody pressing anything",
@@ -235,6 +279,7 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
         expect(pressed.files!.shrank.length, "and the results").toBeGreaterThan(0);
       } finally {
         await app.close();
+        fs.rmSync(dir, { recursive: true, force: true });
       }
     },
     TEST_TIMEOUT_MS,

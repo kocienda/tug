@@ -10,6 +10,7 @@
  * load is an attribute (`data-status="error"`) the rules below read [L06].
  *
  * Owns the `--tugx-file-preview-*` slot family [L20]; colors are the block's.
+ * @knob --tugx-file-preview-thumb-size — the thumbnail's edge in its host
  */
 
 /* @tug-pairings:

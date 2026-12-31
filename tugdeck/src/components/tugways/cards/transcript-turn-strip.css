@@ -1,0 +1,40 @@
+/**
+ * transcript-turn-strip.css — a turn's pictures in one row, each the size of
+ * a picture attached to a prompt. A narrow card wraps the row.
+ */
+
+/* @tug-pairings:
+   - --tugx-block-well-bg / --tugx-block-text-color-muted   (the count of the rest, on the thumbnail's well)
+*/
+
+.transcript-turn-strip {
+  --tugx-turn-strip-tile-size: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-sm);
+  user-select: none;
+}
+
+/* The follower owns the gap, as it does everywhere in the transcript's body. */
+* + .transcript-turn-strip,
+.transcript-turn-strip + .tug-markdown-block {
+  margin-top: var(--tugx-block-run-gap);
+}
+
+.transcript-turn-strip > .file-preview-thumbnail {
+  --tugx-file-preview-thumb-size: 64px;
+}
+
+.transcript-turn-strip-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tugx-turn-strip-tile-size);
+  height: var(--tugx-turn-strip-tile-size);
+  border-radius: var(--tug-radius-sm);
+  border: 1px solid var(--tugx-block-hairline);
+  background: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color-muted);
+  font-size: var(--tug-font-size-md);
+}
