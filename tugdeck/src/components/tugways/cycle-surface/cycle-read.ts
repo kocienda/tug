@@ -509,6 +509,14 @@ export function spikeOpenAt(spike: Pick<SpikeWire, "lean" | "taken_live">): "ask
   return spike.taken_live === true ? "running" : "asked";
 }
 
+/** Whether a question can be run now: open, with nobody finding out, and waiting on no other entry. */
+export function cycleSpikeRuns(
+  spike: Pick<SpikeWire, "state" | "lean" | "taken_live">,
+  entry?: Pick<CycleReadEntry, "state">,
+): boolean {
+  return spike.state === "open" && spikeOpenAt(spike) === "asked" && entry?.state !== "waiting";
+}
+
 const SPIKE_OPEN_WORDS = {
   asked: "Waiting for an answer",
   running: "Running in a session",

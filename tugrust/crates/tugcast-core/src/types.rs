@@ -1756,6 +1756,12 @@ pub struct SpikeWire {
     pub taken_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_callsign: Option<String>,
+    /// That session's line, which a rotated segment is still found by, and
+    /// when it took the question up. Present only with `taken_by`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_line: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_at: Option<String>,
     /// Whether that session is live, so the answer is being found out now.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub taken_live: bool,

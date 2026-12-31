@@ -1378,6 +1378,9 @@ export interface SpikeWire {
   /** The session that took the question up, when it may be named: its live segment while it has one. */
   taken_by?: string;
   taken_callsign?: string;
+  /** That session's line, and when it took the question up, ISO. Present only with `taken_by`. */
+  taken_line?: string;
+  taken_at?: string;
   /** Whether that session is live, so the answer is being found out now. */
   taken_live?: boolean;
   /** The number of the option the findings point to, and why, while the question is open. */
@@ -1798,6 +1801,9 @@ export function isSpikeWire(value: unknown): value is SpikeWire {
     (value.tried === undefined || isSpikeTriedWire(value.tried)) &&
     Array.isArray(value.options) &&
     value.options.every(isSpikeOptionWire) &&
+    isOptionalString(value.taken_by) &&
+    isOptionalString(value.taken_line) &&
+    isOptionalString(value.taken_at) &&
     isOptionalNumber(value.answer) &&
     isOptionalNumbers(value.kept) &&
     isOptionalString(value.settled_at) &&

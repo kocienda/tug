@@ -174,7 +174,7 @@ import { CompactingMark } from "@/components/tugways/chrome/compacting-mark";
 import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugCallsign, type TugCallsignSize } from "@/components/tugways/tug-callsign";
-import { useCallsign } from "@/lib/callsign";
+import { useCallsign, useLineOfSession } from "@/lib/callsign";
 
 
 import { useSessionIdentityMenu } from "@/components/tugways/cards/session-identity-menu";
@@ -1042,11 +1042,13 @@ export function SessionIdentityRow({
   // lifecycle mark and the ladders below read `arcFact`, so a landed arc never
   // looks bound.
   const landedArc = useLandedArcForSession(standingLine && arcFact === null ? sessionId : null);
-  // The callsign the capsule draws: the cycle's emblem and the arc's lane while
-  // the session runs one, its line's own emblem otherwise.
+  // The callsign the capsule draws: the cycle's emblem and the lane of the arc
+  // or the spike the session runs, its line's own emblem otherwise.
+  const line = useLineOfSession(sessionId);
   const callsign = useCallsign({
     arcName: arcFact?.name ?? null,
     arcOwnerId: arcFact?.ownerId ?? null,
+    line,
     emblem: identity.emblem,
     tint: identity.tint,
   });

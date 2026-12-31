@@ -15,7 +15,8 @@
  *
  * A spike or a checklist holds the body every surface opens it to
  * (`SpikeBody`, `ChecklistBody`), and its rows after it. A spike's body heads
- * the mark, since its question says more than its title, and draws Drop.
+ * the mark, since its question says more than its title, and seats the verbs
+ * under it, where any other entry has them.
  *
  * A sketch holds its full text, with a button that copies it, under its own
  * named rows; then what the sidebar's reading of it holds, from the same parts
@@ -83,7 +84,7 @@ import { CYCLE_WORK_GONE, CycleArcVerbs } from "@/components/tugways/cycle-surfa
 import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips, type CycleHostParts } from "@/components/tugways/cycle-surface/cycle-parts";
-import { cycleDropName, cycleMayDrop, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleRelationsAfter, cycleRelationsBefore } from "@/components/tugways/cycle-surface/cycle-relations";
 import { CYCLE_SKETCH_DROPPED, CycleSketchDrop, CycleSketchVersions, CycleSketchWant } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { SpikeBody } from "@/components/tugways/cycle-surface/spike-body";
@@ -302,7 +303,7 @@ function EntryBody({
           place={{ read, entry }}
           lead={entry.title !== spike.question ? `${entry.title} · ${standing}` : standing}
           acts={acts}
-          {...(onDrop !== undefined && cycleMayDrop(entry) ? { onDrop: () => onDrop(cycleDropName(entry)) } : {})}
+          verbs={<CycleArcVerbs entry={entry} read={read} />}
         />
       ) : (
         <>

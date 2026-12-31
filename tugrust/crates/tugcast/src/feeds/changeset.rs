@@ -2258,6 +2258,7 @@ fn mark_running<'a>(
     spikes: impl Iterator<Item = &'a mut SpikeWire>,
 ) {
     for spike in spikes {
+        let at = spike.taken_at.take();
         let Some(session) = spike.taken_by.take() else {
             continue;
         };
@@ -2268,6 +2269,8 @@ fn mark_running<'a>(
         let live = ledger.live_segment_of(&session).ok().flatten();
         spike.taken_live = live.is_some();
         spike.taken_callsign = line.tag;
+        spike.taken_line = Some(line.line_id);
+        spike.taken_at = at;
         spike.taken_by = Some(live.unwrap_or(session));
     }
 }
@@ -2576,6 +2579,8 @@ fn spike_wire(stores: &RecordStores, spike: tugarc_core::spike_record::SpikeReco
         // Whether it is live is the ledger's to say ([`mark_running`]).
         taken_by: spike.taken.as_ref().map(|t| t.session.clone()),
         taken_callsign: None,
+        taken_line: None,
+        taken_at: spike.taken.as_ref().map(|t| t.at.clone()),
         taken_live: false,
         title: spike.title().to_owned(),
         state: spike.standing().to_owned(),
@@ -7254,6 +7259,11 @@ Some context.
             assert_eq!(
                 (spike.lean, spike.lean_why.as_deref()),
                 (Some(1), Some("It reads."))
+            );
+            assert_eq!(
+                (spike.taken_line.is_some(), spike.taken_at.is_some()),
+                (spike.taken_by.is_some(), spike.taken_by.is_some()),
+                "its line and when it began go with its name"
             );
             (spike.taken_by, spike.taken_live)
         };

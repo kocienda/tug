@@ -6,7 +6,7 @@
  * arc on it wears, or a line of work, which its sessions wear while they run
  * no arc on a cycle. Which one a surface means is the resolver's answer, the
  * same answer that decides what it draws ([B06]): a ship, a cycle's head or a
- * session bound to an arc on a cycle changes the cycle; a loose session
+ * session on a cycle's arc or spike changes the cycle; a loose session
  * changes its line. Nothing on the menu says which, because the user gets the
  * look they are looking at.
  *
@@ -22,7 +22,7 @@
  */
 
 import type { CycleWire } from "./changeset-types";
-import { arcPlace } from "./arc-lane";
+import { workPlace } from "./arc-lane";
 import { arcForSessionNow } from "./arc-session-index";
 import { cyclesNow } from "./cycle-store";
 import { emblemTint } from "./emblems";
@@ -95,11 +95,11 @@ export interface SessionLookFacts {
 }
 
 /**
- * The owner of the look a session wears: the cycle of the arc it is bound to,
- * when that arc is on one, else its own line.
+ * The owner of the look a session wears: the cycle of the arc it is bound to
+ * or the spike it took up, when that is on one, else its own line.
  */
 export function sessionEmblemOwner(cycles: readonly CycleWire[], facts: SessionLookFacts): EmblemOwner {
-  const place = arcPlace(cycles, facts.arc?.name ?? null, facts.arc?.ownerId ?? null);
+  const place = workPlace(cycles, facts.arc, facts.lineId);
   if (place !== null) return cycleEmblemOwner(place.cycle);
   return { kind: "line", lineId: facts.lineId, label: facts.label, emblem: facts.emblem, tint: facts.tint };
 }

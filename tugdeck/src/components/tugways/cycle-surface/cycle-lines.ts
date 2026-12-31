@@ -37,7 +37,10 @@ import {
   briefCommandText,
   briefPromptArgs,
   entryStatedArc,
+  SPIKE_COMMAND,
+  spikePromptArgs,
 } from "@/lib/arc-statement";
+import type { SpikeWire } from "@/lib/changeset-types";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
 import { stubCountWords } from "@/lib/cycle-count-words";
 
@@ -684,4 +687,13 @@ export function cycleBriefCommand(
     ...(read.name !== undefined ? { cycleName: read.name } : {}),
   });
   return { name: BRIEF_COMMAND, args: briefCommandArgs(at), text: briefCommandText(at), prompt };
+}
+
+/** The command the Spike button leaves in a new session's prompt. `at` is the spike's place, when it is on a cycle. */
+export function cycleSpikeCommand(
+  spike: Pick<SpikeWire, "id" | "title">,
+  at?: { read: Pick<CycleRead, "id" | "name">; entry: Pick<CycleReadEntry, "n"> },
+): { name: string; args: string } {
+  const place = at !== undefined ? { cycle: at.read.id, n: at.entry.n, cycleName: at.read.name } : {};
+  return { name: SPIKE_COMMAND, args: spikePromptArgs({ id: spike.id, title: spike.title, ...place }) };
 }

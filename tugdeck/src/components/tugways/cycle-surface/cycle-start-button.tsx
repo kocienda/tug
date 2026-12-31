@@ -1,6 +1,7 @@
 /**
- * `CycleStartButton` — a ready entry's Start; `CycleBriefButtons` — an
- * stub's Brief, or Stop while its brief is being written.
+ * `CycleStartButton` — a ready entry's Start; `CycleSpikeButton` — an open
+ * question's Spike; `CycleBriefButtons` — a stub's Brief, or Stop while its
+ * brief is being written. All are the next step, drawn as one size and weight.
  *
  * One press, and what it does is the host's (`onStart`): the Cycles & Arcs
  * card opens a new Session card on the entry's project with the entry's arc
@@ -26,6 +27,11 @@
  * 2026-12-19 a Brief seeded the followed card's prompt and a smaller Brief in
  * a new session stood beside it.)
  *
+ * Spike does what Brief does, with `/spike` and a sentence naming the
+ * question, its entry and its cycle. It is offered while nobody is finding
+ * the answer out and nothing the question waits on is open
+ * (`cycleSpikeRuns`).
+ *
  * @module components/tugways/cycle-surface/cycle-start-button
  */
 
@@ -34,10 +40,11 @@ import { Play, Square, SquareArrowOutUpRight } from "lucide-react";
 
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { cycleBriefCommand } from "@/components/tugways/cycle-surface/cycle-lines";
+import { cycleBriefCommand, cycleSpikeCommand } from "@/components/tugways/cycle-surface/cycle-lines";
 import { cycleEntryBriefing, type CycleRead, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import type { SpikeWire } from "@/lib/changeset-types";
 import { sendCycleStopBrief } from "@/lib/cycle-drop";
 
 export interface CycleStartButtonProps {
@@ -56,6 +63,37 @@ export function CycleStartButton({ entry, onStart }: CycleStartButtonProps): Rea
         onClick={() => onStart(entry)}
       >
         Start
+      </TugPushButton>
+    </span>
+  );
+}
+
+export interface CycleSpikeButtonProps {
+  spike: SpikeWire;
+  /** The checkout the question is in, where the new session opens. */
+  projectDir: string;
+  /** The question's place, when it is on a cycle. */
+  at?: { read: CycleRead; entry: CycleReadEntry };
+}
+
+export function CycleSpikeButton({ spike, projectDir, at }: CycleSpikeButtonProps): React.ReactElement {
+  const followed = React.useContext(FollowedCardContext);
+  return (
+    <span className="cycle-arc-start" data-slot="cycle-arc-spike">
+      <TugPushButton
+        size="xs"
+        subtype="icon-text"
+        emphasis="outlined"
+        icon={<SquareArrowOutUpRight />}
+        onClick={() =>
+          dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
+            ...cycleSpikeCommand(spike, at),
+            ...(projectDir !== "" ? { projectDir } : {}),
+            ...(followed !== null ? { originCardId: followed } : {}),
+          })
+        }
+      >
+        Spike
       </TugPushButton>
     </span>
   );

@@ -101,7 +101,7 @@ import {
   useCycleSessionWaits,
   wantBarsTell,
 } from "@/components/tugways/cycle-surface/cycle-map";
-import { CycleBriefButtons, CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
+import { CycleBriefButtons, CycleSpikeButton, CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
   cycleArcStubRows,
@@ -128,6 +128,7 @@ import {
   cycleKindLead,
   cycleMayDrop,
   cycleProjectName,
+  cycleSpikeRuns,
   cycleTileState,
   type CycleRead,
   type CycleReadEntry,
@@ -519,29 +520,23 @@ export interface CycleArcOpenProps {
  * alone at the leading edge, then Show in Card, on the sidebar card alone,
  * then the host's verbs as icons that open into
  * their words under the pointer, and the next step (Start on a ready arc,
- * Brief on a stub, which opens a new session, or Stop while a
+ * Spike on a question or Brief on a stub, which open a new session, or Stop while a
  * session writes that brief, which has no Drop until it is stopped, or the host's Stop
  * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
  * its own foot, for the arc in hand.
  */
-export function CycleArcVerbs({
-  entry,
-  read,
-  drops = true,
-}: {
-  entry: CycleReadEntry;
-  read: CycleRead;
-  /** False where the entry's own body draws Drop. */
-  drops?: boolean;
-}): React.ReactElement | null {
+export function CycleArcVerbs({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement | null {
   const { verbs, onStart, onDrop, onShowInCard } = React.useContext(CycleHostPartsContext);
   const verbRow = verbs?.(entry);
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && entry.kind === undefined && onStart !== undefined;
-  const drop = drops && cycleMayDrop(entry) && onDrop !== undefined;
+  const drop = cycleMayDrop(entry) && onDrop !== undefined;
   const brief = entry.state === "stub";
-  if (!start && !hosted && !drop && !brief && onShowInCard === undefined) return null;
+  // A host with no Drop draws a record of the cycle, which nothing acts on.
+  const { spike } = entry;
+  const spikes = spike !== undefined && onDrop !== undefined && cycleSpikeRuns(spike, entry);
+  if (!start && !hosted && !drop && !brief && !spikes && onShowInCard === undefined) return null;
   return (
     <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs">
       {drop ? (
@@ -566,6 +561,7 @@ export function CycleArcVerbs({
       ) : null}
       {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}
       {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
+      {spikes ? <CycleSpikeButton spike={spike} projectDir={read.projectDir} at={{ read, entry }} /> : null}
       {start ? <CycleStartButton entry={entry} onStart={onStart} /> : null}
     </div>
   );
@@ -596,8 +592,6 @@ function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleA
           place={{ read, entry }}
           {...titled}
           acts={acts}
-          // Where the host pins the verbs, Drop is among them.
-          {...(shows.verbs && onDrop !== undefined && cycleMayDrop(entry) ? { onDrop: () => onDrop(cycleDropName(entry)) } : {})}
         />
       ) : null}
       {shows.steps && checklist !== undefined ? (
@@ -615,7 +609,7 @@ function CycleWorkOpen({ entry, read, host, shows = CYCLE_ARC_OPEN_ALL }: CycleA
           relations={[...cycleRelationsBefore(read, entry), ...(spike === undefined ? cycleRelationsAfter(read, entry) : [])]}
         />
       ) : null}
-      {shows.verbs ? <CycleArcVerbs entry={entry} read={read} drops={spike === undefined} /> : null}
+      {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
       {shows.verbs && refusal !== null ? (
         <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}

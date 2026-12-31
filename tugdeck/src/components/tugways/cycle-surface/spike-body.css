@@ -35,14 +35,18 @@
 }
 
 /* A question and its answers keep to a line short enough to read, however
-   wide the card is. */
+   wide the card is. The host's verbs run its whole width, as they do on every
+   other entry, so the next step stands at the same edge. */
 .spike-body-column {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-inline-size: 560px;
   font-size: var(--tug-font-size-md);
   line-height: 1.55;
+}
+
+.spike-body-column > :not([data-slot="cycle-arc-verbs"]) {
+  max-inline-size: 560px;
 }
 
 .spike-body-open {
@@ -87,11 +91,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-}
-
-.spike-body-end {
-  display: inline-flex;
-  margin-inline-start: auto;
 }
 
 /* The session finding out, and what it came to. */

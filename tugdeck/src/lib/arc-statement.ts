@@ -343,6 +343,27 @@ export function spikeCommandArgs(spike: { id: string; cycle?: string; n?: number
 }
 
 /**
+ * What follows the command's name when the Spike button leaves it in a new
+ * session's prompt: a sentence a person reads, ending on the address in
+ * parentheses, as `Run the spike “Swift tokens”, entry 10 of the Memory safety
+ * cycle (16cb427f/10).` `title` is what the question is called on its cycle.
+ */
+export function spikePromptArgs(spike: {
+  id: string;
+  title: string;
+  cycle?: string;
+  n?: number;
+  cycleName?: string;
+}): string {
+  const name = spike.cycleName?.trim() ?? "";
+  const place =
+    spike.cycle !== undefined && spike.n !== undefined
+      ? `, entry ${spike.n} of ${name !== "" ? `the ${name} cycle` : "its cycle"}`
+      : "";
+  return `Run the spike “${spike.title.trim()}”${place} (${spikeCommandArgs(spike)}).`;
+}
+
+/**
  * The name `/arc` gives an arc handed a brief and no name: the brief's file
  * stem, with a trailing `-brief` removed. `briefs/one-door-brief.md` is
  * `one-door`.

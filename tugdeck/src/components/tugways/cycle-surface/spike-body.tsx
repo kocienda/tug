@@ -4,9 +4,11 @@
  *
  * One body for every surface that opens a spike, on a cycle or on none. The
  * question leads. While it is open its answers are one choice, each with what
- * was found about it, and one button records the one that is marked. **Run in
- * New Session** opens a Session card with `/spike` in its composer, unsent.
- * While that session finds out, the body says so and names it. When the
+ * was found about it, and one button records the one that is marked. Running
+ * it and dropping it are the host's verbs, in the row every entry has them in
+ * (`CycleArcVerbs`); a host that wants that row under the question hands it
+ * over (`verbs`).
+ * While a session finds out, the body says so and names it. When the
  * session leans to an answer the body says why and marks that one, and the
  * answer is still the user's to record.
  *
@@ -37,11 +39,8 @@
 import "./cycle-surface.css";
 import "./spike-body.css";
 
-import React, { useContext, useId, useState } from "react";
-import { SquareArrowOutUpRight } from "lucide-react";
+import React, { useId, useState } from "react";
 
-import { dispatchCommand } from "@/command-dispatch";
-import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
 import { CycleSessionChip } from "@/components/tugways/cycle-surface/cycle-parts";
@@ -55,14 +54,12 @@ import {
   type SpikeSuggestionRead,
 } from "@/components/tugways/cycle-surface/spike-read";
 import { WorkRefusal } from "@/components/tugways/cycle-surface/work-refusal";
-import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { SPIKE_COMMAND, spikeCommandArgs } from "@/lib/arc-statement";
 import type { SpikeTriedWire, SpikeWire } from "@/lib/changeset-types";
 import { sendCycleDrop, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
@@ -91,11 +88,11 @@ export interface SpikeBodyProps {
   titled?: string;
   /** Whether the user may work it here. False on a record that is only read. */
   acts: boolean;
-  /** Give the question up. Absent where the host draws Drop itself, or offers none. */
-  onDrop?: () => void;
+  /** The host's verbs, seated under the question. Absent where the host seats them itself. */
+  verbs?: React.ReactNode;
 }
 
-export function SpikeBody({ spike, projectDir, place, lead, titled, acts, onDrop }: SpikeBodyProps): React.ReactElement {
+export function SpikeBody({ spike, projectDir, place, lead, titled, acts, verbs }: SpikeBodyProps): React.ReactElement {
   const read = readSpike(
     spike,
     place !== undefined ? { entries: place.read.entries, suggested: place.entry.suggested ?? [] } : undefined,
@@ -119,8 +116,9 @@ export function SpikeBody({ spike, projectDir, place, lead, titled, acts, onDrop
             {spike.tried !== undefined ? <SpikeTried tried={spike.tried} projectDir={projectDir} /> : null}
           </div>
         ) : null}
+        {verbs}
         {spike.state === "open" && acts ? (
-          <SpikeOpen spike={spike} read={read} projectDir={projectDir} place={place} onDrop={onDrop} />
+          <SpikeOpen spike={spike} read={read} projectDir={projectDir} />
         ) : (
           <SpikeSettled spike={spike} read={read} projectDir={projectDir} place={place} acts={acts} />
         )}
@@ -178,9 +176,7 @@ function SpikeOpen({
   spike,
   read,
   projectDir,
-  place,
-  onDrop,
-}: Pick<SpikeBodyProps, "spike" | "projectDir" | "place" | "onDrop"> & { read: SpikeRead }): React.ReactElement {
+}: Pick<SpikeBodyProps, "spike" | "projectDir"> & { read: SpikeRead }): React.ReactElement {
   const at = spikeOpenAt(spike);
   // What the user marked, else what the session leans to.
   const [marked, setMarked] = useState<number | undefined>(undefined);
@@ -192,8 +188,6 @@ function SpikeOpen({
   return (
     <ResponderScope>
       <div className="spike-body-open" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        {/* One that waits on another entry is not begun yet, as an arc is not. */}
-        {at === "asked" && place?.entry.state !== "waiting" ? <SpikeRun spike={spike} projectDir={projectDir} place={place} /> : null}
         {at === "running" ? (
           <div className="spike-body-box" data-slot="spike-running">
             <SpikeSession spike={spike} />
@@ -229,59 +223,24 @@ function SpikeOpen({
             No answers to choose from yet
           </span>
         )}
-        {read.options.length > 0 || onDrop !== undefined ? (
+        {read.options.length > 0 ? (
           <div className="spike-body-row" data-slot="spike-acts">
-            {read.options.length > 0 ? (
-              <TugPushButton
-                size="sm"
-                emphasis={at === "leaning" ? "filled" : "outlined"}
-                role="action"
-                disabled={pick === undefined}
-                onClick={() => {
-                  if (pick !== undefined) sendWorkPartPress("spike_choose", projectDir, spike.id, pick);
-                }}
-              >
-                Record Answer
-              </TugPushButton>
-            ) : null}
-            {onDrop !== undefined ? (
-              <span className="spike-body-end" data-slot="cycle-surface-drop">
-                <TugPushButton size="sm" subtype="text" emphasis="ghost" onClick={onDrop}>
-                  Drop
-                </TugPushButton>
-              </span>
-            ) : null}
+            <TugPushButton
+              size="sm"
+              emphasis={at === "leaning" ? "filled" : "outlined"}
+              role="action"
+              disabled={pick === undefined}
+              onClick={() => {
+                if (pick !== undefined) sendWorkPartPress("spike_choose", projectDir, spike.id, pick);
+              }}
+            >
+              Record Answer
+            </TugPushButton>
           </div>
         ) : null}
         {pick !== undefined ? <WorkRefusal id={spike.id} part={pick} /> : null}
       </div>
     </ResponderScope>
-  );
-}
-
-/** Opens a Session card with `/spike` and the question's address in its composer, unsent. */
-function SpikeRun({ spike, projectDir, place }: Pick<SpikeBodyProps, "spike" | "projectDir" | "place">): React.ReactElement {
-  const followed = useContext(FollowedCardContext);
-  return (
-    <div className="spike-body-row" data-slot="spike-run">
-      <TugPushButton
-        size="sm"
-        emphasis="filled"
-        role="action"
-        subtype="icon-text"
-        icon={<SquareArrowOutUpRight />}
-        onClick={() =>
-          dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
-            name: SPIKE_COMMAND,
-            args: spikeCommandArgs({ id: spike.id, ...(place !== undefined ? { cycle: place.read.id, n: place.entry.n } : {}) }),
-            ...(projectDir !== "" ? { projectDir } : {}),
-            ...(followed !== null ? { originCardId: followed } : {}),
-          })
-        }
-      >
-        Run in New Session
-      </TugPushButton>
-    </div>
   );
 }
 

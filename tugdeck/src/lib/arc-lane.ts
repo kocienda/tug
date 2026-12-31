@@ -7,6 +7,9 @@
  * Past eight entries the hues repeat, and the number is what keeps two
  * same-hued arcs apart.
  *
+ * A spike on a cycle has a lane too, for the session that took its question
+ * up: its entry's number and hue, by the same rule ({@link spikePlace}).
+ *
  * An arc on no cycle has no lane, and neither does an entry no arc carries
  * yet: a lane is never invented for work that has not begun.
  *
@@ -63,7 +66,7 @@ export function arcLane(
   return arcPlace(cycles, name, ownerId)?.lane ?? null;
 }
 
-/** Where an arc runs: its lane, and the cycle that lane is on. */
+/** Where an arc or a spike runs: its lane, and the cycle that lane is on. */
 export interface ArcPlace {
   readonly lane: ArcLane;
   readonly cycle: CycleWire;
@@ -91,6 +94,41 @@ export function arcPlace(
     }
   }
   return live ?? joined;
+}
+
+/**
+ * The lane of the question the session of line `line` took up, and the cycle
+ * it is on, or null when it took up none. Of several, the one it took up last.
+ *
+ * An answered question still counts: nothing else says which one the session
+ * ran. A dropped one does not, and one asked again names no session.
+ */
+export function spikePlace(cycles: readonly CycleWire[], line: string | null | undefined): ArcPlace | null {
+  if (line === null || line === undefined || line.length === 0) return null;
+  let last: { at: string; place: ArcPlace } | null = null;
+  for (const cycle of cycles) {
+    for (const entry of cycle.entries) {
+      const { spike } = entry;
+      if (spike === undefined || spike.state === "dropped" || entry.state === "dropped") continue;
+      if (spike.taken_line !== line && spike.taken_by !== line) continue;
+      const at = spike.taken_at ?? "";
+      if (last === null || at > last.at) last = { at, place: { lane: laneOf(entry), cycle } };
+    }
+  }
+  return last?.place ?? null;
+}
+
+/**
+ * Where a session works: the arc it is bound to, else the question it took
+ * up. A session bound to an arc on no cycle is nowhere, since the arc is what
+ * it is on.
+ */
+export function workPlace(
+  cycles: readonly CycleWire[],
+  arc: { readonly name: string; readonly ownerId?: string | null } | null,
+  line: string | null | undefined,
+): ArcPlace | null {
+  return arc !== null ? arcPlace(cycles, arc.name, arc.ownerId) : spikePlace(cycles, line);
 }
 
 function laneOf(entry: CycleEntryWire): ArcLane {

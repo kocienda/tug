@@ -368,7 +368,7 @@ function sessionChipCallsign(value: string): Callsign | null {
   const identity = resolveSessionIdentity(sessionId, {
     recordedProject: sessionAtomProject(value),
   });
-  return callsignNow(arcForSessionNow(sessionId), identity.emblem, identity.tint);
+  return callsignNow(sessionId, arcForSessionNow(sessionId), identity.emblem, identity.tint);
 }
 
 // ---- Chip geometry (shared between data-URI and inline-SVG renderers) ----
