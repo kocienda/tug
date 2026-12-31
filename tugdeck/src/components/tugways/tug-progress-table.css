@@ -9,9 +9,9 @@
 /**
  * tug-progress-table.css — one two-line row for every part of a report.
  *
- * The words are on a 20 px line and the bar on a 6 px one, 2 px under it, with
+ * The words are on a 20 px line and the bar on a 6 px one, 4 px under it, with
  * nothing beside it, so no change of words moves a bar. Rows stand 10 px apart,
- * several times the space inside one, so a bar reads with the name over it. The
+ * more than twice the space inside one, so a bar reads with the name over it. The
  * space is a margin under each row, so a fold that is shut takes none. Colour
  * is `data-state` on the row and `data-status` on a mark.
  *
@@ -43,7 +43,7 @@ body {
 /* ---- The rows, and the space between them -------------------------------- */
 
 .tug-progress-table {
-  --tugx-progress-table-row-height: 28px;
+  --tugx-progress-table-row-height: 30px;
   --tugx-progress-table-row-gap: 10px;
   container-type: inline-size;
   min-width: 0;
@@ -98,7 +98,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: 4px;
   inline-size: 100%;
   text-align: start;
 }
