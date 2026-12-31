@@ -1,0 +1,165 @@
+/**
+ * mockup-thinking-blocks.css — the Thinking Blocks mockup.
+ *
+ * Every block here is the card's own `SessionThinkingBlock`. A section's
+ * class restyles it: the shared rules under `.mk-th-styled` are what every
+ * proposed style has in common, and one group of rules per style follows.
+ * The `Today` section carries neither class and wears the block's own
+ * stylesheet untouched.
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context                          |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|----------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .mk-th-note                      |
+ * | --tug7-element-tone-text-normal-accent-rest      | --tugx-block-chrome-bg                            | informational | tint / band heading              |
+ * | --tug7-element-tone-text-normal-accent-rest      | --tug7-surface-global-primary-normal-default-rest | informational | rail heading                     |
+ * | --tugx-block-text-color-muted                    | --tug7-surface-global-primary-normal-default-rest | informational | dashed heading                   |
+ * | --tugx-block-text-color                          | --tugx-block-chrome-bg                            | content       | tint body                        |
+ * | --tugx-block-text-color                          | --tugx-block-well-bg                              | content       | band body                        |
+ */
+
+/* ---- The mockup's own layout ---- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-note {
+  margin: 0;
+  max-width: 76ch;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The turn is plain block flow, as a transcript entry's body is, so every
+ * block's own follower margin sets its gap and today's spacing is today's. */
+.mk-th-turn {
+  display: flow-root;
+  max-width: 760px;
+}
+
+/* A call's line in plain words, as the Bash block draws it. */
+.mk-th-turn .tool-call-header:has([data-slot="mk-th-line"]) {
+  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
+}
+/* @tug-renders-on: --tugx-block-header-bg */
+.mk-th-turn [data-slot="mk-th-line"] {
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tug-font-size-md);
+  color: var(--tugx-block-header-text-color);
+}
+
+/* ---- What every proposed style shares ---- */
+
+/* One left edge. Today the body's markdown adds its own inline padding to the
+ * content's, so the thought starts a step in from its heading. Here the
+ * markdown adds none, and the heading's mark, the heading and the body all
+ * start at the strip's padding. */
+.mk-th-styled .session-thinking-block[data-variant="note"] {
+  --tugx-md-block-padding-x: 0;
+  --tugx-thinking-content-padding: 0 var(--tug-space-md) var(--tug-space-md);
+  --tugx-thinking-content-size: var(--tug-font-size-md);
+}
+
+/* The heading wears a light bulb. Drawn as a mask so it takes the heading's
+ * own ink in every theme. */
+.mk-th-styled .session-thinking-block-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}
+
+.mk-th-styled .session-thinking-block-label::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--mk-th-bulb) center / contain no-repeat;
+  mask: var(--mk-th-bulb) center / contain no-repeat;
+}
+
+.mk-th-styled {
+  --mk-th-bulb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E");
+}
+
+/* ---- 1 · Tinted card ---- */
+
+.mk-th-tint .session-thinking-block[data-variant="note"] {
+  --tugx-thinking-content-style: normal;
+}
+
+.mk-th-tint .session-thinking-block {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tug7-element-global-border-normal-accent-rest) 12%, var(--tugx-block-chrome-bg));
+}
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.mk-th-tint .session-thinking-block-label {
+  color: var(--tug7-element-tone-text-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.mk-th-tint .session-thinking-block-content {
+  color: var(--tugx-block-text-color);
+}
+
+/* ---- 2 · Accent rail ---- */
+
+.mk-th-rail .session-thinking-block[data-variant="note"] {
+  --tugx-thinking-content-style: normal;
+  --tugx-thinking-content-padding: 0 var(--tug-space-md) var(--tug-space-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-rail .session-thinking-block {
+  border: 0;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-accent-rest);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-rail .session-thinking-block-label {
+  color: var(--tug7-element-tone-text-normal-accent-rest);
+}
+
+/* ---- 3 · Dashed outline ---- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-dashed .session-thinking-block {
+  border: 1px dashed var(--tug7-element-global-border-normal-muted-rest);
+  background: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-dashed .session-thinking-block-label {
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* ---- 4 · Headed note ---- */
+
+.mk-th-band .session-thinking-block[data-variant="note"] {
+  --tugx-thinking-content-style: normal;
+  --tugx-thinking-content-padding: var(--tug-space-sm) var(--tug-space-md) var(--tug-space-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.mk-th-band .session-thinking-block {
+  border-color: color-mix(in srgb, var(--tug7-element-global-border-normal-accent-rest) 45%, transparent);
+  background: var(--tugx-block-well-bg);
+}
+
+.mk-th-band .session-thinking-block-header {
+  background: color-mix(in srgb, var(--tug7-element-global-border-normal-accent-rest) 18%, var(--tugx-block-chrome-bg));
+}
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.mk-th-band .session-thinking-block-label {
+  color: var(--tug7-element-tone-text-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tugx-block-well-bg */
+.mk-th-band .session-thinking-block-content {
+  color: var(--tugx-block-text-color);
+}

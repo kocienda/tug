@@ -296,32 +296,32 @@ const tableOf = (id: string, runs?: Run[]): ReportTable => {
 };
 
 /** A table without the runs it was read from. */
-function drawn({ rows, foot }: ReportTable): unknown {
+function drawn({ rows }: ReportTable): unknown {
   const strip = ({ run: _run, children, ...row }: ReportRow): unknown => ({
     ...row,
     children: children.map((c) => ({ underName: c.underName, row: strip(c.row) })),
   });
-  return { rows: rows.map(strip), foot };
+  return rows.map(strip);
 }
 
 describe("every kind of run", () => {
-  test("is one row, and the call one line", () => {
+  test("is one row, which says its own words", () => {
     const read = Object.fromEntries(
       KINDS.map(({ id }) => {
-        const { rows, foot } = tableOf(id);
+        const { rows } = tableOf(id);
         expect(rows).toHaveLength(1);
-        const { state, track, count, spent } = rows[0]!;
-        return [id, [state, track.kind, count, spent, foot]];
+        const { state, track, count, spent, aside } = rows[0]!;
+        return [id, [state, track.kind, count, spent, aside]];
       }),
     );
     expect(read).toEqual({
       "items-cells": ["running", "items", "13/28 files", "1m 30s", "at0323-card.test.ts and 2 more · ~31s left"],
       "items-tally": ["running", "items", "550/1,204 tests", "34s", "session_ledger"],
-      reds: ["failed", "items", "28 files", "3m 16s", "3 of 28 files failed · → see the Failures section"],
+      reds: ["failed", "items", "28 files", "3m 16s", "→ see the Failures section"],
       stages: ["running", "stages", "1/5 phases", "47s", "compile · ~55s left"],
       phased: ["running", "stages", "5/7 phases", "2m 35s", "third-party-notices"],
       nested: ["running", "items", "1/3 surfaces", "2m 20s", "deck · ~3m 44s left"],
-      errors: ["failed", "open", "2 errors", "38s", "The command failed"],
+      errors: ["failed", "open", "2 errors", "38s", ""],
       amount: ["running", "amount", "1,200/8,000 rows", "21s", "customers.csv"],
       bytes: ["running", "amount", "3.8 GB/8.2 GB", "1m 39s", "38 MB/s · ~1m 57s left"],
       levels: ["running", "levels", "12/28 movies", "41m 24s", "h1, serial · base, run 3"],
@@ -336,12 +336,12 @@ describe("every kind of run", () => {
     }
   });
 
-  test("one green run says how it went and what is usual", () => {
-    expect(tableOf("smoke").foot).toBe("1 file passed · usually 17s");
+  test("a green run says what is usual, and its count and dot the rest", () => {
+    expect(tableOf("smoke").rows[0]!.aside).toBe("usually 17s");
   });
 
-  test("the lanes of a live call that finished are settled, and the foot counts them", () => {
-    const { rows, foot } = tableOf("ci");
+  test("the lanes of a live call that finished are settled, and each in hand says what it is on", () => {
+    const { rows } = tableOf("ci");
     expect(rows.map((row) => [row.label, row.state])).toEqual([
       ["lint-audit", "running"],
       ["lint-ts", "passed"],
@@ -356,30 +356,34 @@ describe("every kind of run", () => {
     ]);
     // It began 123 s ago and last reported 43 s ago.
     expect(rows[3]!.spent).toBe("1m 20s");
-    expect(foot).toBe("8 of 10 runs done · lint-audit: third-party-notices");
+    expect(rows[0]!.aside).toBe("third-party-notices");
+    expect(rows.filter((row) => row.state === "passed").map((row) => row.aside)).toEqual(Array(8).fill(""));
   });
 });
 
-describe("the foot of a call that is over", () => {
-  test("counts its runs by how they ended, with the first failed one's next act", () => {
+describe("what the rows of a call that is over say", () => {
+  test("each its own: nothing for a pass, the next act for a red, and why one stopped", () => {
     const runs = [WHOLE, { ...WHOLE, runId: "2", label: "rust", unit: "test", failures: 1 }, { ...WHOLE, runId: "3", finished: undefined }];
-    expect(reportTable({ runs }, "finished", NOW).foot).toBe(
-      "3 runs · 1 passed · 1 failed · 1 stopped · → tugtool test last --failures",
-    );
+    expect(reportTable({ runs }, "finished", NOW).rows.map((row) => [row.state, row.aside])).toEqual([
+      ["passed", ""],
+      ["failed", "The command failed · → tugtool test last --failures"],
+      ["stopped", "The run did not say it finished"],
+    ]);
   });
 
-  test("a bare count speaks for itself, and one with nothing to say passed", () => {
-    const foot = (run: Partial<Run>, callFailed = false) =>
-      reportTable({ runs: [{ runId: "r", done: 9, total: 9, finished: true, ...run }] }, "finished", NOW, { callFailed }).foot;
-    expect(foot({ unit: "row", text: "every row read" })).toBe("every row read");
-    expect(foot({ unit: "row" })).toBe("Passed");
-    expect(foot({ unit: "row", done: 4, text: "row 4" })).toBe("Stopped at row 4");
-    expect(foot({ unit: "error", done: 0, total: 0, failures: 0, units: [] })).toBe("Passed");
-    expect(foot({ unit: "file", units: PASSED, done: 2, total: 2 }, true)).toContain("The command failed");
+  test("a bare count speaks for itself, and a pass with nothing to add says nothing", () => {
+    const aside = (run: Partial<Run>, callFailed = false) =>
+      reportTable({ runs: [{ runId: "r", done: 9, total: 9, finished: true, ...run }] }, "finished", NOW, { callFailed })
+        .rows[0]!.aside;
+    expect(aside({ unit: "row", text: "every row read" })).toBe("every row read");
+    expect(aside({ unit: "row" })).toBe("");
+    expect(aside({ unit: "row", done: 4, text: "row 4" })).toBe("Stopped at row 4");
+    expect(aside({ unit: "error", done: 0, total: 0, failures: 0, units: [] })).toBe("");
+    expect(aside({ unit: "file", units: PASSED, done: 2, total: 2 }, true)).toContain("The command failed");
   });
 
   test("a call with no runs has nothing to say", () => {
-    expect(reportTable({ runs: [] }, "running", NOW)).toEqual({ rows: [], foot: "" });
+    expect(reportTable({ runs: [] }, "running", NOW)).toEqual({ rows: [] });
   });
 });
 

@@ -192,7 +192,7 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
         await says("files", "it settles");
         await files(["pass", "fail", "pass"], { finished: true });
         await end("files", "Exit code 1\n1 failed", true);
-        await says("files", "1 of 3 files failed");
+        await says("files", "1 failed");
 
         // ── One that names none ────────────────────────────────────────────
         await start("bare", "scripts/crawl");

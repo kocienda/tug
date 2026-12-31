@@ -48,7 +48,7 @@ fillFollowsFocus?: boolean // 1 caller
 showLabel?: boolean // 0 callers
 layout?: TugButtonLayout // 3 callers
 label?: React.ReactNode // 3 callers
-onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 304 callers
+onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 305 callers
 action?: TugAction // 12 callers
 target?: string // 6 callers
 value?: unknown // 0 callers
@@ -62,13 +62,13 @@ activityIcon?: React.ReactNode // 5 callers
 activityLabel?: React.ReactNode // 2 callers
 tip?: string | null // 2 callers
 trailing?: React.ReactNode // 2 callers
-"aria-label"?: string // 90 callers
+"aria-label"?: string // 91 callers
 confirmation?: TugButtonConfirmation // 4 callers
 isConfirming?: boolean // 4 callers
 widthStabilize?: TugButtonWidthStabilize // 7 callers
 rounded?: TugButtonRounded // 3 callers
 minWidth?: TugButtonMinWidth // 11 callers
-className?: string // 115 callers
+className?: string // 116 callers
 asChild?: boolean // 0 callers
 focusGroup?: string // 98 callers
 focusOrder?: number // 89 callers
@@ -1435,7 +1435,7 @@ itemRole?: string // 3 callers
 ### TugMarkdownBlockProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "dangerouslySetInnerHTML">`
 
 ```ts
-initialText?: string // 28 callers
+initialText?: string // 31 callers
 streamingStore?: PropertyStore // 8 callers
 streamingPath?: string // 8 callers
 className?: string // 19 callers
@@ -1533,7 +1533,7 @@ size?: TugMetaRunSize // 4 callers
 ### TugMiddleCutProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-text: string // 16 callers
+text: string // 15 callers
 ```
 
 ## tug-modal-panel
@@ -1851,7 +1851,7 @@ open: () => void
 
 ```ts
 variant?: TugPressableVariant // 14 callers
-onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 48 callers
+onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 49 callers
 ```
 
 ## tug-progress-indicator
@@ -1914,7 +1914,8 @@ depth?: number // 4 callers
 showDot?: boolean // 1 caller
 track?: TugProgressTrack // 3 callers
 wall?: TugProgressRowWall // 0 callers
-description?: string // 1 caller
+description?: string // 3 callers
+detail?: string // 0 callers
 verdict?: string // 2 callers
 count?: string // 4 callers
 failed?: number // 2 callers
@@ -1927,7 +1928,6 @@ controls?: string // 0 callers
 ### TugProgressTableProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-foot?: string // 2 callers
 showTime?: boolean // 1 caller
 ```
 
@@ -1955,12 +1955,12 @@ labelCase?: TugPushButtonLabelCase // 6 callers
 ### TugQuietLineProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-icon: React.ReactNode // 11 callers
+icon: React.ReactNode // 12 callers
 label?: React.ReactNode // 8 callers
-description?: React.ReactNode // 10 callers
+description?: React.ReactNode // 11 callers
 detail?: React.ReactNode // 3 callers
 tone?: TugQuietLineTone // 8 callers
-layout?: TugQuietLineLayout // 2 callers
+layout?: TugQuietLineLayout // 3 callers
 ```
 
 ## tug-radio-group

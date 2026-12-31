@@ -355,16 +355,24 @@ function Reds({ figures }: { figures: readonly ReportRow[] }): React.ReactElemen
 // The two proposals
 // ---------------------------------------------------------------------------
 
+/** The one line this proposal gave the call; the product's rows each say their own. */
+function footOf(figures: readonly ReportRow[]): string {
+  const now = figures.find((f) => f.state === "running" && f.aside.length > 0);
+  if (now !== undefined) return figures.length > 1 ? `${now.label}: ${now.aside}` : now.aside;
+  const act = figures.find((f) => f.nextAct !== null)?.nextAct;
+  return [...figures.map((f) => f.verdict), ...(act ? [`→ ${act}`] : [])].filter((part) => part).join(" · ");
+}
+
 /** Every run of the call a row, the reds, and one line for the call. */
 function ProposedRows({ specimen }: { specimen: Specimen }): React.ReactElement {
-  const { rows: figures, foot } = tableOf(specimen);
+  const { rows: figures } = tableOf(specimen);
   return (
     <div className="mra-report">
       {figures.map((figure) => (
         <RunRows key={figure.runId} figure={figure} />
       ))}
       <Reds figures={figures} />
-      <TugMiddleCut text={foot} className="mra-foot" />
+      <TugMiddleCut text={footOf(figures)} className="mra-foot" />
     </div>
   );
 }
@@ -373,7 +381,7 @@ const ROLLUP_STATUS = { running: "running", passed: "pass", failed: "fail", stop
 
 /** The call as one row, a segment for each of its runs, which a press opens to the rows. */
 function ProposedRollup({ specimen }: { specimen: Specimen }): React.ReactElement {
-  const { rows: figures, foot } = tableOf(specimen);
+  const { rows: figures } = tableOf(specimen);
   const [open, setOpen] = useState(false);
   const id = useId();
   const done = figures.filter((f) => f.state !== "running").length;
@@ -414,7 +422,7 @@ function ProposedRollup({ specimen }: { specimen: Specimen }): React.ReactElemen
         {open ? figures.map((figure) => <RunRows key={figure.runId} figure={figure} depth={1} />) : null}
       </div>
       <Reds figures={figures} />
-      <TugMiddleCut text={foot} className="mra-foot" />
+      <TugMiddleCut text={footOf(figures)} className="mra-foot" />
     </div>
   );
 }

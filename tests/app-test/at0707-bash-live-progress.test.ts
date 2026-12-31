@@ -57,8 +57,8 @@ const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const RUN_ID = `${SID}-tc2`;
 const RUN_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${RUN_ID}"]`;
 const FIGURE = '[data-slot="report-figure"]';
-/** The call's one line, under its rows. */
-const FOOT = ".tug-progress-table-foot";
+/** What a run says after its name. */
+const SAYS = '[data-slot="report-figure"] .tug-progress-row-description';
 /** What a row that opens is pressed on. */
 const PRESS = ".tug-progress-row-line";
 const CELL = ".tug-progress-row-cell";
@@ -201,8 +201,8 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           await attr(card, BLOCK, "data-block-collapsed"),
           "a shell block mounts collapsed, and the figure reads anyway",
         ).toBe("true");
-        expect(await text(card, COUNT_FIGURE)).toContain("rust3/10 items");
-        expect(await text(card, `${BLOCK} ${FOOT}`)).toBe("compiling tugcast");
+        expect(await text(card, COUNT_FIGURE)).toContain("3/10 items");
+        expect(await text(card, `${BLOCK} ${SAYS}`)).toBe("compiling tugcast");
 
         // The engine's reading, not the local clock since the replayed
         // start: 125 s at the heartbeat, carried forward.
@@ -226,7 +226,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           `(document.querySelector(${JSON.stringify(COUNT_FIGURE)}) || { getAttribute: () => null }).getAttribute("data-state") === "stopped"`,
           { timeoutMs: 10_000 },
         );
-        expect(await text(card, `${BLOCK} ${FOOT}`), "it holds its last reading, and says how it ended").toBe(
+        expect(await text(card, `${BLOCK} ${SAYS}`), "it holds its last reading, and says how it ended").toBe(
           "Stopped at compiling tugcast",
         );
         await kept(card, BLOCK);
@@ -263,9 +263,9 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await watch(card, RUN_BLOCK);
         expect(await count(card, `${RUN} ${CELL}`), "a cell per file").toBe(4);
         expect(await count(card, `${RUN} ${CELL}[data-status="fail"]`)).toBe(1);
-        const NOW = `${RUN_BLOCK} ${FOOT}`;
+        const NOW = `${RUN_BLOCK} ${SAYS}`;
         const now = await text(card, NOW);
-        expect(now, "one line for the file in flight, and the time the recorded medians leave").toMatch(
+        expect(now, "the file in flight, and the time the recorded medians leave").toMatch(
           /^at0352-pane-split-restore · ~\d+s left$/,
         );
         const REDS = `${RUN_BLOCK} ${RED}`;
@@ -383,9 +383,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         expect(await count(card, `${RUN} ${CELL}`), "the track the run ended on").toBe(4);
         expect(await count(card, `${RUN_BLOCK} [data-slot="tool-block-notice"]`), "the report, not the error band").toBe(0);
         // A red verdict names where the reds are, so nobody re-runs to see them.
-        expect(await text(card, NOW)).toBe(
-          "1 of 4 files failed, 1 stalled · 1 recovered · → see the Failures section",
-        );
+        expect(await text(card, NOW)).toBe("1 recovered · → see the Failures section");
         expect(await text(card, PREVIEW)).toContain("composer clears after send");
         expect(await text(card, REDS)).toContain("red in the last 7 recorded runs");
 
@@ -497,7 +495,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         // certainly applied (or dropped) the stale one before the read.
         await repeat(2, ["running", "pending", "pending"]);
         await repeat(4, ["pass", "running", "pending"]);
-        await says(card, `${REPEAT_BLOCK} ${FOOT}`, "a #2");
+        await says(card, `${REPEAT_BLOCK} ${SAYS}`, "a #2");
         expect(
           await card.evalJS<string | null>(
             `document.querySelector(${JSON.stringify(FIRST_CELL)}).getAttribute("data-status")`,

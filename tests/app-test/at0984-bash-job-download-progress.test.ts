@@ -44,7 +44,7 @@ const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const FIGURE = `${BLOCK} [data-slot="report-figure"]`;
 const PART = (name: string): string => `${FIGURE} .tug-progress-row-${name}`;
 /** The call's one line, under its row. */
-const FOOT = `${BLOCK} .tug-progress-table-foot`;
+const SAYS = `${BLOCK} .tug-progress-row-description`;
 const STOP = `${BLOCK} [data-slot="bash-stop-job"]`;
 const FILL = PART("fill");
 
@@ -164,7 +164,7 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
         await reading(app, 40);
         await says(card, PART("count"), "408 MB/1.0 GB");
         expect(await text(card, PART("label"))).toBe("flito_vae.safetensors");
-        expect(await text(card, FOOT)).toBe("200 MB/s · ~3s left");
+        expect(await text(card, SAYS)).toBe("200 MB/s · ~3s left");
         expect(await text(card, PART("time"))).toMatch(/^\d+s$/);
         expect(await fill(card)).toBe("40%");
         await card.evalJS<boolean>(
@@ -184,14 +184,14 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
           status: "completed",
           end_time: Date.now(),
         });
-        await says(card, FOOT, "The job ended at this reading");
+        await says(card, SAYS, "The job ended at this reading");
         expect(await text(card, PART("count")), "at its last reading").toBe("816 MB/1.0 GB");
         expect(await count(card, STOP), "nothing left to stop").toBe(0);
 
         // tugcast reads the output once more when the job has gone.
         await reading(app, 100);
-        await says(card, FOOT, "Passed");
-        expect(await text(card, PART("count"))).toBe("1.0 GB");
+        await says(card, PART("count"), "1.0 GB");
+        expect(await text(card, SAYS), "whole, it has nothing to add").toBe("");
         expect(await attr(card, FIGURE, "data-state")).toBe("passed");
         expect(
           await card.evalJS<boolean>(`document.querySelector(${JSON.stringify(FIGURE)}).__first === true`),
