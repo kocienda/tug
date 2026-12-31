@@ -12,7 +12,7 @@
  *   - the **size** says how deep it stands (who speaks, the transcript's own
  *     line, the inside of a block, a measure), never what kind it is;
  *   - the **weight** says whether it names a thing or says something;
- *   - the **colour** says its rank.
+ *   - the **color** says its rank.
  *
  * Ten roles come of that, and the code face is always one pixel under the
  * words beside it. The transcript in the card is drawn by hand from those ten
@@ -20,6 +20,11 @@
  * one role: it is a sheet of type, and stands in for no component. Its order
  * of blocks is the one twelve recent sessions most often hold, counted in the
  * last section.
+ *
+ * Three sets of specimens stand on the roles. The first transcript is a
+ * working turn, the reports are five calls that failed, and the second
+ * transcript is a prompt and its answer. Their words, names, paths and
+ * messages are taken from recent sessions of this project.
  *
  * Nothing here moves: the transcript is one pose.
  */
@@ -41,11 +46,16 @@ import {
   Share,
   ShipWheel,
   SquareTerminal,
+  User,
   Wrench,
 } from "lucide-react";
 import React from "react";
 
-import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
+import {
+  TugProgressIndicator,
+  type TugProgressIndicatorState,
+  type TugProgressIndicatorTone,
+} from "@/components/tugways/tug-progress-indicator";
 
 import type { MockupDef } from "./mockup-registry";
 
@@ -55,10 +65,15 @@ import type { MockupDef } from "./mockup-registry";
 
 type Role = "speaker" | "heading" | "prose" | "thought" | "name" | "line" | "aside" | "literal" | "measure" | "key";
 
+/**
+ * A color that is not the role's own: code in prose, a thing that opens, an
+ * outcome, or a literal standing beside the point.
+ */
+type Tone = "code" | "link" | "good" | "bad" | "caution" | "muted";
+
 interface TProps {
   r: Role;
-  /** A literal's colour when it is not the words' own: code in prose, or a thing that opens. */
-  tone?: "code" | "link";
+  tone?: Tone;
   children: React.ReactNode;
 }
 
@@ -79,8 +94,8 @@ interface RoleRow {
 }
 
 const ROLES: readonly RoleRow[] = [
-  { role: "speaker", specimen: "Opus 5.6", spec: "sans 16 semibold", where: "Who is speaking, at the head of an entry." },
-  { role: "heading", specimen: "What changed", spec: "condensed 16 semibold", where: "A heading inside an answer." },
+  { role: "speaker", specimen: "Opus 5.6", spec: "sans 15 semibold", where: "Who is speaking, at the head of an entry." },
+  { role: "heading", specimen: "What changed", spec: "condensed 15 semibold", where: "A heading inside an answer." },
   {
     role: "prose",
     specimen: "Every check of the step has passed.",
@@ -137,12 +152,32 @@ const ROLES: readonly RoleRow[] = [
 
 const ICON_PX = 14;
 
-/** The dot a finished row wears. */
-function Dot(): React.ReactElement {
+type State = "passed" | "failed" | "running";
+
+const DOT: Record<State, { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState }> = {
+  passed: { tone: "success", state: "completed" },
+  failed: { tone: "danger", state: "aborted" },
+  running: { tone: "action", state: "running" },
+};
+
+/** The dot a row wears. */
+function Dot({ state = "passed" }: { state?: State }): React.ReactElement {
   return (
     <span className="mk-ty-mark">
-      <TugProgressIndicator variant="pulsing-dot" size={ICON_PX} tone="success" state="completed" aria-label="passed" />
+      <TugProgressIndicator variant="pulsing-dot" size={ICON_PX} {...DOT[state]} aria-label={state} />
     </span>
+  );
+}
+
+/** A measure, or one in an outcome's color. */
+type Measure = string | { text: string; tone: Tone };
+
+function measureOf(m: Measure): React.ReactElement {
+  const text = typeof m === "string" ? m : m.text;
+  return (
+    <T key={text} r="measure" tone={typeof m === "string" ? undefined : m.tone}>
+      {text}
+    </T>
   );
 }
 
@@ -165,31 +200,32 @@ interface RowProps {
   /** What it ran or read, as typed. */
   literal?: string;
   /** Its measures, in order. */
-  measures?: readonly string[];
+  measures?: readonly Measure[];
+  state?: State;
   open?: boolean;
   children?: React.ReactNode;
 }
 
 /** One call: a band, and what stands under it. */
-function Row({ name, line, literal, measures = [], open = false, children }: RowProps): React.ReactElement {
+function Row({
+  name,
+  line,
+  literal,
+  measures = [],
+  state = "passed",
+  open = false,
+  children,
+}: RowProps): React.ReactElement {
   return (
     <div className="mk-ty-block">
       <div className="mk-ty-band">
-        <Dot />
+        <Dot state={state} />
         <span data-part="words">
           {name !== undefined ? <T r="name">{name}</T> : null}
           {line !== undefined ? <T r="line">{line}</T> : null}
           {literal !== undefined ? <T r="literal">{literal}</T> : null}
         </span>
-        {measures.length > 0 ? (
-          <span className="mk-ty-trail">
-            {measures.map((m) => (
-              <T key={m} r="measure">
-                {m}
-              </T>
-            ))}
-          </span>
-        ) : null}
+        {measures.length > 0 ? <span className="mk-ty-trail">{measures.map(measureOf)}</span> : null}
         <Presses open={open} command={name === undefined} />
       </div>
       {children}
@@ -197,19 +233,102 @@ function Row({ name, line, literal, measures = [], open = false, children }: Row
   );
 }
 
-/** A report's run, under the row that ran it. */
-function Run({ name, count, time }: { name: string; count: string; time: string }): React.ReactElement {
+/** A report's rows, under the row that ran it. */
+function Rows({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    <div className="mk-ty-well" data-holds="run" data-depth="inner">
-      <Dot />
-      <T r="name">{name}</T>
-      <span className="mk-ty-trail">
-        <T r="measure">{count}</T>
-      </span>
-      <span className="mk-ty-trail">
-        <T r="measure">{time}</T>
-      </span>
+    <div className="mk-ty-well" data-holds="rows" data-depth="inner">
+      {children}
     </div>
+  );
+}
+
+interface RunProps {
+  /** A run's label, or a result's name. */
+  name: string;
+  /** Sets the name as a literal: a file's or a test's. */
+  mono?: boolean;
+  state?: State;
+  /** How many rows it stands under. */
+  level?: 0 | 1 | 2;
+  /** How a result came out: `PASS`. */
+  verdict?: string;
+  /** What is in hand, or how it ended. */
+  says?: string;
+  /** Sets `says` as a literal: a check's or a test's name. */
+  saysMono?: boolean;
+  count?: string;
+  /** How many failed, after the count. */
+  failed?: string;
+  time?: string;
+}
+
+/** One row of a report: a run, or one of its results. */
+function Run({
+  name,
+  mono = false,
+  state = "passed",
+  level = 0,
+  verdict,
+  says,
+  saysMono = false,
+  count,
+  failed,
+  time,
+}: RunProps): React.ReactElement {
+  return (
+    <div className="mk-ty-run" data-level={level}>
+      <Dot state={state} />
+      <span data-part="words">
+        {mono ? <T r="literal">{name}</T> : <T r="name">{name}</T>}
+        {verdict !== undefined ? (
+          <T r="key" tone={state === "failed" ? "bad" : "good"}>
+            {verdict}
+          </T>
+        ) : null}
+        {says === undefined ? null : saysMono ? (
+          <T r="literal" tone="muted">
+            {says}
+          </T>
+        ) : (
+          <T r="aside">{says}</T>
+        )}
+      </span>
+      {count !== undefined || failed !== undefined ? (
+        <span className="mk-ty-trail">
+          {count !== undefined ? <T r="measure">{count}</T> : null}
+          {failed !== undefined ? (
+            <T r="measure" tone="bad">
+              {failed}
+            </T>
+          ) : null}
+        </span>
+      ) : null}
+      {time !== undefined ? (
+        <span className="mk-ty-trail">
+          <T r="measure">{time}</T>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A failure's words, under the row that failed. */
+function Fail({ level = 1, children }: { level?: 0 | 1 | 2; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="mk-ty-fail" data-level={level}>
+      {children}
+    </div>
+  );
+}
+
+/** A failure's message, as it was printed. */
+function Printed({ children }: { children: string }): React.ReactElement {
+  return (
+    <pre>
+      <T r="literal" tone="muted">
+        {children}
+      </T>
+    </pre>
   );
 }
 
@@ -258,7 +377,7 @@ function Foot({ clock, measures = [], share = true }: FootProps): React.ReactEle
 }
 
 interface EntryProps {
-  who: "wheel" | "model";
+  who: "wheel" | "model" | "user";
   speaker: string;
   clock?: string;
   address: string;
@@ -269,7 +388,9 @@ interface EntryProps {
 function Entry({ who, speaker, clock, address, children }: EntryProps): React.ReactElement {
   return (
     <div className="mk-ty-entry" data-who={who}>
-      <span className="mk-ty-entry-icon">{who === "wheel" ? <ShipWheel size={20} /> : <Bot size={20} />}</span>
+      <span className="mk-ty-entry-icon">
+        {who === "wheel" ? <ShipWheel size={20} /> : who === "user" ? <User size={20} /> : <Bot size={20} />}
+      </span>
       <div>
         <div className="mk-ty-entry-head">
           <T r="speaker">{speaker}</T>
@@ -324,12 +445,16 @@ function Transcript(): React.ReactElement {
           measures={["2 files"]}
         />
         <Row line="Run the windowless tests again with the new cases" measures={["1m 29s"]}>
-          <Run name="slim check build" count="162 files" time="31s" />
+          <Rows>
+            <Run name="slim check build" count="162 files" time="31s" />
+          </Rows>
         </Row>
         <Row line="Compare every page with the set kept before the first file moved" measures={["1m 47s"]} />
         <Row name="Read" literal="tests/test_slak_trace.m" measures={["212 lines", "40ms"]} />
         <Row line="Run a minute of random use against the committed code" measures={["4 lines", "1m 34s"]} open>
-          <Run name="slim check build" count="162 files" time="32s" />
+          <Rows>
+            <Run name="slim check build" count="162 files" time="32s" />
+          </Rows>
           <pre className="mk-ty-well" data-holds="output" data-depth="inner">
             <T r="literal">{OUTPUT}</T>
           </pre>
@@ -514,6 +639,339 @@ function Transcript(): React.ReactElement {
 }
 
 // ---------------------------------------------------------------------------
+// Reports that failed
+// ---------------------------------------------------------------------------
+
+/** One compiler error: where, its code, and what it says. */
+function CompileError({
+  where,
+  code,
+  children,
+}: {
+  where: string;
+  code: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <Fail level={0}>
+      <span>
+        <T r="literal" tone="link">
+          {where}
+        </T>{" "}
+        <T r="key" tone="bad">
+          {code}
+        </T>
+      </span>
+      <span data-role="line">{children}</span>
+    </Fail>
+  );
+}
+
+function Reports(): React.ReactElement {
+  return (
+    <div className="mk-ty-specimens">
+      <Row line="Run the push-time checks" state="failed" measures={["2m 35s"]} open>
+        <Rows>
+          <Run name="audit" state="running" says="third-party-notices" saysMono count="5/7 phases" time="2m 35s" />
+          <Run name="lint-audit" state="failed" count="23 checks" failed="2 failed" time="2m 35s" />
+          <Run level={1} mono name="audit-theme-contrast" state="failed" verdict="FAIL" time="19s" />
+          <Fail>
+            <T r="line">Contrast audit failed: a theme exceeds the ironclad accessibility budget (158).</T>
+            <Printed>{`error: script "audit:theme-contrast" exited with code 1`}</Printed>
+          </Fail>
+          <Run level={1} mono name="audit-components" state="failed" verdict="FAIL" time="21s" />
+          <Run
+            level={1}
+            mono
+            name="third-party-notices"
+            verdict="PASS"
+            says="494 shipped packages, all permissive, notices current"
+            time="12s"
+          />
+          <Run name="lint-ts" says="app-test-lint" saysMono count="6 checks" time="43s" />
+          <Run name="lint-rust" says="fmt" saysMono count="2 checks" time="12s" />
+          <Run
+            name="rust"
+            says="tugcast::bin/tugcast turn_engine::tests::engine_matches_tugcode_segmentation_over_real_corpus"
+            saysMono
+            count="5,833 tests"
+            time="2m 03s"
+          />
+          <Run name="bun test · tugcode" count="1,577 tests" time="1m 11s" />
+          <Run name="bun test · tugdeck" state="running" count="2,012/15,855 tests" time="19s" />
+        </Rows>
+      </Row>
+
+      <Row line="Run the deck's unit suites again" state="failed" measures={["10s"]} open>
+        <Rows>
+          <Run name="tugdeck" state="failed" count="808/809 tests" failed="1 failed" time="10.1s" />
+          <Fail level={0}>
+            <T r="line">
+              a finished turn's condensed work › is titled by the line written for it, and never by a row's over the
+              same calls
+            </T>
+            <T r="literal" tone="link">
+              src/components/tugways/cards/__tests__/work-summary-requests.test.ts:416:60
+            </T>
+            <Printed>{`error: expect(received).toBe(expected)
+
+Expected: "Read 2 times and changed 1 file"
+Received: "Read 2 times"`}</Printed>
+            <T r="aside">green in the last 9 runs</T>
+          </Fail>
+        </Rows>
+      </Row>
+
+      <Row line="Run the three report app-tests again" state="failed" measures={["12 lines", "1m 12s"]} open>
+        <Rows>
+          <Run name="app-test" state="failed" count="2/3 files" failed="1 failed" time="1m 12s" />
+          <Run
+            level={1}
+            mono
+            name="at0707-bash-live-progress.test.ts"
+            state="failed"
+            verdict="FAIL"
+            count="1/2 tests"
+            time="38s"
+          />
+          <Fail>
+            <span>
+              <T r="literal">report-figure-red-message</T> <T r="line">data-empty wait timed out</T>
+            </span>
+            <T r="literal" tone="link">
+              at0707-bash-live-progress.test.ts:436:52
+            </T>
+            <Printed>{`- []
++ [
++   ": composer clears after send",
++   "report-figure-red-message: data-empty wait timed out",
++ ]
+
+- Expected  - 1
++ Received  + 4`}</Printed>
+          </Fail>
+          <Run
+            level={1}
+            mono
+            name="at0966-library-drawn-primitives.test.ts"
+            verdict="PASS"
+            count="3/3 tests"
+            time="11s"
+          />
+          <Run level={1} mono name="at1058-report-rows-measured.test.ts" verdict="PASS" count="4/4 tests" time="23s" />
+        </Rows>
+        <pre className="mk-ty-well" data-holds="output" data-depth="inner">
+          <T r="literal">{`VERDICT: FAIL  (2/3 files green; 1 file(s) failed; 8/9 tests passed)
+error: Recipe \`app-test\` failed with exit code 1`}</T>
+        </pre>
+      </Row>
+
+      <Row line="Type-check the deck" state="failed" measures={["21s"]} open>
+        <Rows>
+          <Run name="tsc" state="failed" failed="3 errors" time="21s" />
+          <CompileError where="src/lib/transcript-rows/head-text.ts:348:24" code="TS2550">
+            Property <T r="literal">findLast</T> does not exist on type{" "}
+            <T r="literal">{"{ path: string; range: LineRange; }[]"}</T>. Do you need to change your target library?
+          </CompileError>
+          <CompileError where="src/components/tugways/cards/transcript-search-index.ts:724:64" code="TS2304">
+            Cannot find name <T r="literal">isTugCorrectedCall</T>.
+          </CompileError>
+          <CompileError where="src/lib/transcript-rows/__tests__/head-text.test.ts:84:20" code="TS2345">
+            Argument of type <T r="literal">ToolUseMessage[]</T> is not assignable to parameter of type{" "}
+            <T r="literal">RowCalls</T>.
+          </CompileError>
+        </Rows>
+      </Row>
+
+      <Row line="Run the Rust tests" state="failed" measures={["48s"]} open>
+        <Rows>
+          <Run name="rust" state="failed" count="74/5,349 tests" failed="2 failed" time="48s" />
+          <Run
+            level={1}
+            mono
+            name="tugcast::feed_subscriptions re_subscribing_an_already_subscribed_feed_re_delivers_nothing"
+            state="failed"
+            verdict="FAIL"
+            time="0.159s"
+          />
+          <Run
+            level={1}
+            mono
+            name="tugcast::feed_subscriptions adding_a_stream_feed_delivers_nothing_on_its_own"
+            state="failed"
+            verdict="FAIL"
+            time="0.210s"
+          />
+          <Fail level={0}>
+            <T r="aside">5,275 of 5,349 tests were not run because of the failure.</T>
+          </Fail>
+        </Rows>
+      </Row>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// A prompt and its answer
+// ---------------------------------------------------------------------------
+
+const IDEAS: readonly (readonly [string, string, string])[] = [
+  ["Cap at three lines", "2 lines", "Still looks broken"],
+  ["Cap at two lines", "1 line", "Small gaps stay common"],
+  ["Let the row shrink", "None", "The transcript jumps while you read"],
+];
+
+function Answer(): React.ReactElement {
+  return (
+    <div className="mk-ty-transcript">
+      <Entry who="user" speaker="You" clock="8:02:14 AM" address="#u14">
+        <div className="mk-ty-bubble">
+          <p data-role="prose">
+            Okay, this looks good. Give a little bit more padding inside the block and align the text on the left to
+            where the thinking label starts. So the icon should be hanging on the left.
+          </p>
+        </div>
+      </Entry>
+
+      <Entry who="model" speaker="Opus 5.6" clock="8:02:15 AM" address="#a14">
+        <div className="mk-ty-block" data-outlined>
+          <div className="mk-ty-band">
+            <span className="mk-ty-mark" data-tone="caution">
+              <Lightbulb size={ICON_PX} />
+            </span>
+            <span data-part="words">
+              <T r="name">Thinking</T>
+              <T r="thought" tone="muted">
+                The label starts after the bulb, so the body's inset is the icon's width and its gap.
+              </T>
+            </span>
+            <Presses command={false} />
+          </div>
+        </div>
+
+        <Row name="Read" line="Read the row head, its detail component and styles" measures={["3 files"]} />
+        <Row
+          name="Changed"
+          literal="tugdeck/src/mockups/mockup-transcript-type.css"
+          measures={[
+            { text: "+2", tone: "good" },
+            { text: "−2", tone: "bad" },
+          ]}
+          open
+        >
+          <pre className="mk-ty-well mk-ty-diff" data-depth="inner">
+            <T r="literal" tone="muted">{"@@ -286,7 +286,7 @@"}</T>
+            <T r="literal">{" .mk-ty-block {"}</T>
+            <T r="literal">{"   overflow: hidden;"}</T>
+            <T r="literal">{"   border-radius: var(--tugx-block-radius);"}</T>
+            <T r="literal" tone="bad">
+              {"-  background: var(--tugx-block-header-bg);"}
+            </T>
+            <T r="literal" tone="good">
+              {"+  background: var(--tugx-block-chrome-bg);"}
+            </T>
+            <T r="literal">{" }"}</T>
+          </pre>
+        </Row>
+        <Row line="Run the lint and style audits" state="failed" measures={["2 lines", "14s"]}>
+          <div className="mk-ty-well" data-depth="inner">
+            <T r="key" tone="bad">
+              Exit code 1
+            </T>{" "}
+            <T r="literal">error: script "audit:theme-contrast" exited with code 1</T>
+          </div>
+        </Row>
+        <Row line="Run the four report app-tests" state="running" measures={["42s"]}>
+          <Rows>
+            <Run
+              name="app-test"
+              state="running"
+              says="at1058-report-rows-measured.test.ts"
+              saysMono
+              count="2/4 files"
+              time="42s"
+            />
+          </Rows>
+        </Row>
+
+        <p data-role="prose">
+          The file count and time are now right-aligned in reports, the same way block headers do it, and the failure
+          text is smaller. I haven't changed the title gaps, since you asked for ideas first.
+        </p>
+        <h3 data-role="heading">
+          Fixed, uncommitted on{" "}
+          <T r="literal" tone="code">
+            main
+          </T>
+        </h3>
+        <ul className="mk-ty-list">
+          <li data-role="prose">
+            <T r="name">Count and time:</T> both now pack to the right, each tight against its divider. Bars still
+            don't move when a count grows or a first failure appears.
+          </li>
+          <li data-role="prose">
+            <T r="name">Space after the bar:</T> the leftover room now sits between the bar and the count. It's sized
+            for the longest count, 28 characters.
+          </li>
+          <li data-role="prose">
+            <T r="name">Failure text:</T> it's now 12px, under the 13px row name.
+          </li>
+        </ul>
+        <p data-role="prose">The four report app-tests, lints and audits pass.</p>
+
+        <h3 data-role="heading">The gaps</h3>
+        <p data-role="prose">
+          The tall gaps come from raw commands. When a row holds one shell command, its finished title is "Ran" plus
+          the command's entire first line. The commands behind the rows in your screenshot ran 368 to 521 characters,
+          so the title wrapped to many lines.
+        </p>
+        <div className="mk-ty-table" data-cols="words" data-depth="inner">
+          <T r="name">Idea</T>
+          <T r="name">Worst gap left</T>
+          <T r="name">Cost</T>
+          {IDEAS.map(([idea, gap, cost]) => (
+            <React.Fragment key={idea}>
+              <T r="line">{idea}</T>
+              <T r="line">{gap}</T>
+              <T r="line">{cost}</T>
+            </React.Fragment>
+          ))}
+          <T r="name">One line until the summary arrives, then show it in full</T>
+          <T r="line">None in the usual case</T>
+          <T r="line">A long temporary title is cut briefly</T>
+        </div>
+        <p data-role="prose">
+          <T r="name">
+            I recommend the last one, plus never using a raw command as a title when the call has a description.
+          </T>{" "}
+          <T r="literal" tone="code">
+            Ran cd /Users/… && sed -n …
+          </T>{" "}
+          would become "Check a created file's diff". To see it, rebuild and relaunch Tug:
+        </p>
+        <div className="mk-ty-block" data-outlined>
+          <div className="mk-ty-band">
+            <span data-part="words">
+              <T r="literal" tone="muted">
+                $
+              </T>{" "}
+              <T r="literal">just app-release</T>
+            </span>
+            <span className="mk-ty-trail">
+              <T r="key">Run</T>
+              <T r="key">Copy</T>
+            </span>
+          </div>
+        </div>
+        <p data-role="prose">Want me to build the recommended version?</p>
+
+        <Foot clock="8:19:40 AM" measures={["17m 25s", "62.4K tokens"]} />
+      </Entry>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The sheets around it
 // ---------------------------------------------------------------------------
 
@@ -527,12 +985,12 @@ function Axes(): React.ReactElement {
       <T r="key">Size</T>
       <T r="name">how deep it stands</T>
       <T r="aside">
-        16 for who speaks, 14 for the transcript's own line, 13 inside a block, 11 for a measure. Never what kind it is.
+        15 for who speaks, 14 for the transcript's own line, 13 inside a block, 11 for a measure. Never what kind it is.
       </T>
       <T r="key">Weight</T>
       <T r="name">naming or saying</T>
       <T r="aside">Semibold names a thing, regular says something, medium is a measure.</T>
-      <T r="key">Colour</T>
+      <T r="key">Color</T>
       <T r="name">its rank</T>
       <T r="aside">
         Default for what is said, muted for what stands beside it. A tone only for an outcome, and for code in prose.
@@ -687,9 +1145,27 @@ function MockupTranscriptType(): React.ReactElement {
         <h2 className="mk-section-title">A transcript drawn from the roles alone</h2>
         <p className="mk-ty-note" data-role="aside">
           The blocks are in the order sessions most often hold them. Every piece of text wears one role, and nothing
-          else sets a face, a size, a weight or a colour.
+          else sets a face, a size, a weight or a color.
         </p>
         <Transcript />
+      </section>
+
+      <section className="mk-section">
+        <h2 className="mk-section-title">Reports that failed</h2>
+        <p className="mk-ty-note" data-role="aside">
+          Five calls from recent sessions. A run's label is a name and a file's or a test's is a literal; a verdict is
+          a key in its outcome's color; a failure's own words are a line, and what was printed is a literal.
+        </p>
+        <Reports />
+      </section>
+
+      <section className="mk-section">
+        <h2 className="mk-section-title">A prompt and its answer</h2>
+        <p className="mk-ty-note" data-role="aside">
+          A change with its diff, a call that failed, one still running, and an answer with headings, a table and a
+          command to run.
+        </p>
+        <Answer />
       </section>
 
       <section className="mk-section">

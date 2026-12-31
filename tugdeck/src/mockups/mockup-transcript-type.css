@@ -5,12 +5,14 @@
  * Everything a reader can judge here is in the first rule: four sizes, one
  * drop for the code face, and two ranks of ink. Every piece of text in the
  * card wears one `data-role`, and a role is the only place a face, a size, a
- * weight or a colour is set. Change a number in the first rule and the whole
+ * weight or a color is set. Change a number in the first rule and the whole
  * transcript follows.
  *
  * Size says how deep the text stands, never what kind it is: a container sets
  * `--mk-ty-size` for what it holds (`data-depth="inner"` for the inside of a
  * block), and the code face is always that size less `--mk-ty-mono-drop`.
+ *
+ * A `data-tone` is an outcome, on any role: good, bad or caution.
  */
 
 /**
@@ -25,13 +27,17 @@
  * | --tug7-element-global-text-normal-muted-rest     | --tugx-block-chrome-bg                           | informational | a row's measures, on its band                  |
  * | --tug7-element-global-text-normal-default-rest   | --tugx-block-well-bg                             | content       | a thought, a run's name, output, on the well   |
  * | --tug7-element-global-text-normal-muted-rest     | --tugx-block-well-bg                             | informational | a run's measures, on the well                  |
+ * | --tug7-element-global-text-normal-success-rest   | --tugx-block-well-bg                             | content       | a verdict that passed, an added line           |
+ * | --tug7-element-global-text-normal-danger-rest    | --tugx-block-well-bg                             | content       | a verdict that failed, a count of failures     |
+ * | --tug7-element-global-text-normal-caution-rest   | --tugx-block-well-bg                             | content       | a verdict that stopped                         |
+ * | --tug7-element-global-text-normal-default-rest   | --tugx-block-chrome-bg                           | content       | the user's prompt, in its bubble               |
  */
 
 /* ---- The whole design: four sizes, one drop, two inks ---- */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .mk-ty {
-  --mk-ty-head: var(--tug-font-size-lg); /* 16: who speaks, a heading */
+  --mk-ty-head: calc(var(--tug-font-size-md) + 1px); /* 15: who speaks, a heading */
   --mk-ty-read: var(--tug-font-size-md); /* 14: the transcript's own line */
   --mk-ty-inner: var(--tug-font-size-sm); /* 13: inside a block */
   --mk-ty-small: var(--tug-font-size-2xs); /* 11: measures and keys */
@@ -117,7 +123,7 @@
 }
 
 /* Bytes as typed: a command, a path, a hash, output. Always one drop under
- * the words it stands beside, and in their colour unless it is in prose. */
+ * the words it stands beside, and in their color unless it is in prose. */
 .mk-ty [data-role="literal"] {
   font-family: var(--tug-font-family-mono);
   font-size: calc(var(--mk-ty-size) - var(--mk-ty-mono-drop));
@@ -149,6 +155,20 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--mk-ty-ink-muted);
+}
+
+/* An outcome, on any role. */
+.mk-ty [data-role][data-tone="good"] {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+.mk-ty [data-role][data-tone="bad"] {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+.mk-ty [data-role][data-tone="caution"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+.mk-ty [data-role][data-tone="muted"] {
   color: var(--mk-ty-ink-muted);
 }
 
@@ -335,14 +355,81 @@
   margin: 0;
   white-space: pre-wrap;
 }
-.mk-ty-well[data-holds="run"] {
+.mk-ty-well[data-holds="rows"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding-left: calc(var(--tug-space-lg) + var(--tug-space-md));
+}
+
+/* One row of a report: a run, one of its results, or a failure's words.
+ * `--mk-ty-level` is how many rows it stands under. */
+.mk-ty-run {
+  --mk-ty-level: 0;
   display: flex;
   align-items: baseline;
   gap: var(--tug-space-md);
-  padding-left: calc(var(--tug-space-lg) + var(--tug-space-md));
+  padding-left: calc(var(--mk-ty-level) * var(--tug-space-2xl));
 }
-.mk-ty-well[data-holds="run"] > [data-role="name"] {
+.mk-ty-run[data-level="1"] {
+  --mk-ty-level: 1;
+}
+.mk-ty-run[data-level="2"] {
+  --mk-ty-level: 2;
+}
+.mk-ty-run > [data-part="words"] {
   flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-ty-run > [data-part="words"] > * + * {
+  margin-left: var(--tug-space-md);
+}
+
+/* A failure's words, under the result that failed: no dot, so it stands in
+ * from the dot's place. */
+.mk-ty-fail {
+  --mk-ty-level: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  margin: 0 0 var(--tug-space-sm);
+  padding-left: calc(var(--mk-ty-level) * var(--tug-space-2xl) + 16px + var(--tug-space-md));
+  overflow-wrap: anywhere;
+}
+.mk-ty-fail[data-level="0"] {
+  --mk-ty-level: 0;
+}
+.mk-ty-fail[data-level="2"] {
+  --mk-ty-level: 2;
+}
+.mk-ty-fail > pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* A diff's lines. */
+.mk-ty-diff {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The user's prompt. */
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.mk-ty-bubble {
+  padding: var(--tug-space-md) var(--tug-space-lg);
+  border-radius: var(--tugx-block-radius);
+  background: var(--tugx-block-chrome-bg);
+}
+
+.mk-ty-specimens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xl);
+  max-width: 760px;
 }
 
 /* A record line and a quiet line: an icon, then words. */
@@ -386,6 +473,10 @@
   column-gap: var(--tug-space-2xl);
   row-gap: var(--tug-space-xs);
   align-items: baseline;
+}
+.mk-ty-table[data-cols="words"] {
+  grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr);
+  row-gap: var(--tug-space-sm);
 }
 .mk-ty-table > [data-cell="number"] {
   justify-self: end;
