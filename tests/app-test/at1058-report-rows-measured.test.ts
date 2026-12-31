@@ -227,6 +227,10 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         await until(`${moving(SETTLED)} === 0`);
         const besideSettled = (await read()).runs.map((run) => run.seen);
         const live = await card.evalJS<number>(moving(1));
+        /** The marks of a lane's bar that breathe, by their status. */
+        const breathing = (i: number): string =>
+          `Array.from(document.querySelectorAll(${JSON.stringify(RUN)})[${i}].querySelectorAll(".tug-progress-row-cell")).filter((cell) => cell.getAnimations().some((a) => a.animationName === "tug-progress-table-breath" && a.playState === "running")).map((cell) => cell.getAttribute("data-status"))`;
+        const breaths = await card.evalJS<(string | null)[][]>(`[${breathing(SETTLED)}, ${breathing(1)}]`);
         const said = await card.evalJS<string[]>(
           `Array.from(document.querySelectorAll(${JSON.stringify(`${RUN} .tug-progress-row-description`)})).map((el) => el.textContent)`,
         );
@@ -368,6 +372,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         }
         expect(running.table, "ten rows, the space under each and the padding").toBeCloseTo(tenRows, 0);
         expect(live, "a lane in hand still pulses when a finished one is still").toBeGreaterThan(0);
+        expect(breaths, "the file in hand breathes, and nothing else of any bar").toEqual([[], ["running"]]);
         expect(besideSettled, "a lane in hand has its bar and a finished one none").toEqual(
           LANES.map((_, i) => (i === SETTLED ? 0 : 1)),
         );

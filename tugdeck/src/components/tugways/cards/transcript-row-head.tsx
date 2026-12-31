@@ -19,8 +19,8 @@
  * row coming to rest is no new call, and its words change with no mark.
  *
  * A row of checks draws what each of its calls reported, running and ended
- * alike, with the table the call's own block draws. A check that ran earlier
- * in the turn has those runs above it in the same table, a row each, so the
+ * alike, with the rows the call's own block draws, all in one table. A check that ran earlier
+ * in the turn has those runs above it, a row each, so the
  * latest row tells the check's whole story. A new call comes last, so the stack
  * only grows at its foot. Open, the calls show their own tables and these are
  * hidden.
@@ -52,7 +52,7 @@ import { useTranscriptRowFold } from "@/components/tugways/blocks/transcript-row
 import { PathListBlock } from "@/components/tugways/body-kinds/path-list-block";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
-import { TugProgressRowGroup } from "@/components/tugways/tug-progress-table";
+import { TugProgressTable } from "@/components/tugways/tug-progress-table";
 import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -205,21 +205,16 @@ function CallRuns({
   const { live, callFailed, jobCompleted } = useCommandStanding(session, call.toolUseId, standingOf(call));
   return (
     <>
+      {earlier.map((one) => (
+        <EarlierRuns key={one.toolUseId} call={one} session={session} />
+      ))}
       <BashProgress
         toolUseId={call.toolUseId}
         live={live}
         callFailed={callFailed}
         jobCompleted={jobCompleted}
         foldKey={`checks:${call.toolUseId}`}
-        before={
-          earlier.length > 0 ? (
-            <TugProgressRowGroup data-slot="transcript-row-earlier-runs">
-              {earlier.map((one) => (
-                <EarlierRuns key={one.toolUseId} call={one} session={session} />
-              ))}
-            </TugProgressRowGroup>
-          ) : undefined
-        }
+        rowsOnly
       />
       <MadeGoodMark toolUseId={call.toolUseId} />
     </>
@@ -243,7 +238,7 @@ function EarlierRuns({ call, session }: { call: ToolUseMessage; session: CodeSes
   );
 }
 
-/** Every run so far of each check the row touched, in the order they ran. */
+/** Every run so far of each check the row touched, in the order they ran, as one table. */
 function CheckRuns({
   row,
   checks,
@@ -257,8 +252,8 @@ function CheckRuns({
 }): React.ReactElement {
   const told = new Set<string>();
   return (
-    <div
-      className="transcript-row-runs"
+    <TugProgressTable
+      className="report-figures transcript-row-runs"
       data-slot="transcript-row-runs"
       data-open={open ? "" : undefined}
       data-tugx-find-hidden={open ? "" : undefined}
@@ -270,7 +265,7 @@ function CheckRuns({
         if (check !== undefined) told.add(check.key);
         return <CallRuns key={call.toolUseId} call={call} earlier={earlier} session={session} />;
       })}
-    </div>
+    </TugProgressTable>
   );
 }
 

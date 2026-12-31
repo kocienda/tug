@@ -371,11 +371,11 @@ export const BashProgress: React.FC<{
   jobCompleted: boolean;
   /** Keys the folds; a second drawing of one call takes a key of its own. */
   foldKey?: string;
-  /** Rows that stand above the call's own, drawn whether or not it has reported. */
-  before?: React.ReactNode;
-}> = ({ toolUseId, live, callFailed, jobCompleted, foldKey = toolUseId, before }) => {
+  /** Draw the rows alone, for a table the caller has. */
+  rowsOnly?: boolean;
+}> = ({ toolUseId, live, callFailed, jobCompleted, foldKey = toolUseId, rowsOnly }) => {
   const { entry, nowMs } = useCallRuns(toolUseId, live);
-  if (entry === null && before === undefined) return null;
+  if (entry === null) return null;
   return (
     <ReportFigures
       entry={entry}
@@ -384,7 +384,7 @@ export const BashProgress: React.FC<{
       callFailed={!live && callFailed}
       jobCompleted={jobCompleted}
       foldKey={foldKey}
-      before={before}
+      rowsOnly={rowsOnly}
     />
   );
 };

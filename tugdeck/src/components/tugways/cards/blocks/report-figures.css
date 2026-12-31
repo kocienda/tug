@@ -22,7 +22,7 @@
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
 }
 
-/* Earlier runs that reported nothing, under a call that has not yet. */
+/* A row of checks, none of which has reported. */
 .report-figures:not(:has(> :not(:empty))) {
   display: none;
 }

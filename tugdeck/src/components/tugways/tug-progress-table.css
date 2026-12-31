@@ -450,6 +450,32 @@ body {
   align-items: flex-end;
 }
 
+/* ---- Work in hand breathes ------------------------------------------------ */
+
+/* The rise and fall is the pulsing dot's, and on the same clock. Work of
+   unknown size moves by its own stripes. */
+/* @tug-motion-hold ./tug-progress-table.tsx */
+@media (prefers-reduced-motion: no-preference) {
+  .tug-progress-row[data-state="running"] .tug-progress-row-cell[data-status="running"],
+  .tug-progress-row[data-state="running"] .tug-progress-row-stage[data-status="running"] > .tug-progress-row-fill,
+  .tug-progress-row[data-state="running"] .tug-progress-row-track > .tug-progress-row-fill {
+    animation: tug-progress-table-breath calc(2000ms * var(--tug-timing, 1))
+      ease-in-out var(--tug-loop-iterations, infinite);
+  }
+}
+
+@keyframes tug-progress-table-breath {
+  0% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
 /* ---- A result's wall time ------------------------------------------------- */
 
 .tug-progress-row-wall-bar {

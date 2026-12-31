@@ -32,9 +32,8 @@
  *
  * A row is as tall when its work has ended as while it ran, and ending changes
  * its colour and its words. A row that gains something to open becomes a press
- * and is drawn afresh; every running dot in a table pulses on the page's one
- * clock, so nothing shows of it. The dot is what says the work is alive, and
- * the bar holds still between reports.
+ * and is drawn afresh; every running dot and every mark in hand pulses on the
+ * page's one clock, so nothing shows of it.
  *
  * The caller words the count (`12/28 files`) and the time, since only it
  * knows the nouns. The bar's marks are `lib/progress-track.ts`'s.
@@ -58,6 +57,9 @@ import "./tug-progress-table.css";
 
 import { ChevronDown } from "lucide-react";
 import React from "react";
+
+import { useOffscreenMotionHold } from "@/lib/motion-guard";
+import { joinPageClock } from "@/lib/page-clock";
 
 import {
   isProgressBand,
@@ -110,6 +112,9 @@ const DOT: Record<
 
 /** As large as a dot can be with its pulse, 1.75 of it, inside a 24 px row. */
 const DOT_PX = 13;
+
+/** The breath of a mark in hand, as the stylesheet names it. */
+const BREATH = "tug-progress-table-breath";
 
 const NUMBER = createNumberFormatter({ decimals: 0, grouping: true });
 
@@ -362,12 +367,20 @@ function RowTrack({
   state: TugProgressRowState;
 }): React.ReactElement {
   const marks = progressTrackMarks(track);
+  // The marks in hand pulse (`tug-progress-table.css`): the motion registry
+  // hears it, and a bar out of view is stilled.
+  const trackRef = React.useRef<HTMLSpanElement | null>(null);
+  useOffscreenMotionHold(trackRef, state === "running" && marks.some(isInHand));
   return (
     <span
+      ref={trackRef}
       className="tug-progress-row-track"
       data-kind={track.kind}
       data-band={isProgressBand(track) ? "" : undefined}
       style={{ "--tugx-progress-table-marks": Math.max(1, marks.length) } as React.CSSProperties}
+      onAnimationStart={(event) => {
+        if (event.animationName === BREATH) joinPageClock(event.target as Element);
+      }}
       aria-hidden="true"
     >
       {marks.map((mark, i) => (
@@ -378,6 +391,11 @@ function RowTrack({
       ) : null}
     </span>
   );
+}
+
+/** Whether a running bar's mark is one that pulses. */
+function isInHand(mark: ProgressMark): boolean {
+  return mark.part === "fill" || (mark.part !== "try" && mark.status === "running");
 }
 
 function Mark({ mark }: { mark: ProgressMark }): React.ReactElement {

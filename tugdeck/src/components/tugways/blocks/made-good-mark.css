@@ -10,12 +10,18 @@
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
 }
 
-.report-figures + .made-good-mark {
+/* In a row of checks it stands among the rows of one table, whose inset it
+   reaches over. */
+.report-figures > .made-good-mark {
+  margin-inline: -6px;
+}
+
+:is(.report-figures, .report-figures > :not(.made-good-mark)) + .made-good-mark {
   padding-block-start: 0;
   /* The mark under the rows' dots, and its words under their names. */
   padding-inline-start: 10.5px;
 }
 
-.report-figures + .made-good-mark .made-good-mark-icon {
+:is(.report-figures, .report-figures > :not(.made-good-mark)) + .made-good-mark .made-good-mark-icon {
   margin-inline-end: 6.5px;
 }

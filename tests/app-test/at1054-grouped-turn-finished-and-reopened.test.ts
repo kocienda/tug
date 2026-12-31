@@ -11,6 +11,9 @@
  *      figures in their rows of checks. The work of the turns that had a prompt
  *      after them is condensed, and the last turn's stands. The session opens
  *      with its turns, in a figure whose height another turn does not change.
+ *   4. **One table.** The runs of several calls in one row of checks stand as
+ *      close as the runs of one call, in the same columns, and every other one
+ *      keeps a ground, whichever call it is of.
  *
  * @family at1054-grouped-turn
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.tsx
@@ -22,6 +25,7 @@
  * @covers tugdeck/src/components/tugways/blocks/made-good-mark.tsx
  * @covers tugdeck/src/lib/transcript-rows/checks.ts
  * @covers tugdeck/src/lib/transcript-rows/figures.ts
+ * @covers tugdeck/src/components/tugways/cards/transcript-row-head.tsx
  * @covers tugdeck/src/lib/session-transcript-data-source.ts
  */
 
@@ -169,6 +173,47 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         const later = await card.evalJS<{ height: number; gap: number }>(readHead);
         note("at1054 session head", JSON.stringify({ head, later }));
 
+        // ── 4. Three checks one after another, in one row ─────────────────
+        await tell.live({
+          id: "t5",
+          prompt: "Check everything",
+          steps: [
+            ...["types", "lint", "parser"].map((label, at) => ({
+              id: `t5-${label}`,
+              tool: "Bash",
+              input: { command: `bun test src/${label}`, description: `Check the ${label}` },
+              output: "passed\n",
+              reported: {
+                label,
+                unit: "file",
+                units: Array.from({ length: 1 + at * 9 }, (_, n) => ({ name: `${label}-${n}.test.ts`, status: "pass" as const })),
+              },
+            })),
+            { say: answerOf("t5") },
+          ],
+        });
+        // The reader is at the top, and a turn far below is not drawn.
+        await until(`(function () {
+          const scroller = document.querySelector(${JSON.stringify(SCROLLER)});
+          scroller.scrollTop = scroller.scrollHeight;
+          return document.body.textContent.includes(${JSON.stringify(answerOf("t5"))});
+        })()`);
+        const stacked = await card.evalJS<{ top: number; right: number; ground: boolean }[]>(`(function () {
+          const turn = document.querySelector('[data-tool-use-id^="t5-"]').closest(".session-card-transcript-assistant-turn");
+          return Array.from(turn.querySelectorAll(${JSON.stringify(`${HEAD} ${RUNS} .tug-progress-row[data-slot="report-figure"]`)})).map((row) => ({
+            top: row.getBoundingClientRect().top,
+            right: row.querySelector(".tug-progress-row-count").getBoundingClientRect().right,
+            ground: getComputedStyle(row, "::before").content !== "none",
+          }));
+        })()`);
+        note("at1054 stacked", JSON.stringify(stacked));
+        const keptStack = join(tmpdir(), "at1054-stacked.png");
+        copyFileSync((await card.screenshot()).path, keptStack);
+        note(`at1054 screenshot: ${keptStack}`);
+
+        expect(stacked.map((row) => row.ground), "every other run keeps a ground, across calls").toEqual([false, true, false]);
+        expect(stacked.slice(1).map((row, i) => Math.round(row.top - stacked[i]!.top)), "they stand 3 px apart").toEqual([27, 27]);
+        expect(new Set(stacked.map((row) => Math.round(row.right))).size, "their counts end in line").toBe(1);
         expect(live.map((row) => row.cells), "a red run, and then a green one under the red it followed").toEqual([
           ["pass", "fail"],
           ["pass", "fail", "pass", "pass"],

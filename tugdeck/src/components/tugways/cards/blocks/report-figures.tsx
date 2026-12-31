@@ -21,8 +21,8 @@
  *
  * The same rows stand while the call runs and after it returns. A run that
  * says it finished takes its verdict at once, and what comes late adds rows.
- * Only a press makes the table shorter. A check's earlier runs
- * stand above its latest call's, in the same table.
+ * Only a press makes the table shorter. In a row of checks, one table holds
+ * the rows of every call.
  *
  * Laws: [L06] appearance via CSS and data attributes; [L19] `.tsx`/`.css`
  *       pair, `data-slot`; [L20] seats the table, whose rows keep their own
@@ -66,8 +66,12 @@ import { ReportRunRow } from "./report-run-row";
 export interface ReportFiguresProps {
   /** The call's runs, as its latest reports left them; `null` before its first. */
   entry: Report | null;
-  /** Rows that stand above the call's own, in the same table. */
-  before?: React.ReactNode;
+  /**
+   * Draw the rows alone, for a table of the caller's that holds other calls'
+   * too, so that all of them share its columns and alternate as one list.
+   * @default false
+   */
+  rowsOnly?: boolean;
   /** Whether the call's command still runs. */
   state: ReportCallState;
   /** The clock a running row's times are read against (ms). */
@@ -86,7 +90,7 @@ const RESULTS_SHOWN = 12;
 /** A call's runs and its reds, as a table. */
 export function ReportFigures({
   entry,
-  before,
+  rowsOnly = false,
   state,
   nowMs,
   callFailed = false,
@@ -100,13 +104,18 @@ export function ReportFigures({
   const reds = redsOf(rows);
   seen.current = landingOrder(seen.current, reds.map((red) => red.key));
   const [firstRed] = seen.current;
-  return (
-    <TugProgressTable className="report-figures" data-slot="report-figures" data-state={state}>
-      {before}
+  const all = (
+    <>
       {rows.map((row) => (
         <RunRows key={row.key} row={row} nowMs={nowMs} foldKey={foldKey} firstRed={firstRed} />
       ))}
       <Reds reds={reds} order={seen.current} foldKey={foldKey} />
+    </>
+  );
+  if (rowsOnly) return all;
+  return (
+    <TugProgressTable className="report-figures" data-slot="report-figures" data-state={state}>
+      {all}
     </TugProgressTable>
   );
 }
