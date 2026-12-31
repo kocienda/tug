@@ -16,6 +16,8 @@
  *      after a call has been written as it was before. (A read's
  *      kind is known by its name, so its row is drawn as it is announced. That
  *      is the row's height, and the first read is measured from there.)
+ *      Its words all stand on one level, whichever parts it has and whichever
+ *      of them is cut.
  *   3. **It can be read.** Each state stands for a moment before the next, and
  *      a call over in a few milliseconds is passed over. No state here lasts
  *      the half minute it takes to be timed.
@@ -49,13 +51,14 @@ const LINE = '[data-slot="session-z1c"]';
 
 /** Far longer than the card is wide. */
 const LONG = `Check ${"every file the parser reads and ".repeat(12)}the last of them`;
+const LONG_FILE = `lexer-${"that-marks-each-comma-".repeat(8)}by-place.ts`;
 
 const TURN: Turn = {
   id: "now",
   prompt: "Say what you are doing",
   steps: [
     { id: "now-look1", tool: "Read", input: { file_path: "/proj/src/parser.ts" }, output: "1\tconst a = 1;\n" },
-    { id: "now-look2", tool: "Read", input: { file_path: "/proj/src/lexer.ts" }, output: "1\tconst b = 1;\n" },
+    { id: "now-look2", tool: "Read", input: { file_path: `/proj/src/${LONG_FILE}` }, output: "1\tconst b = 1;\n" },
     { say: "The comma is dropped in one place." },
     { id: "now-check", tool: "Bash", input: { command: "bun test src/parser", description: LONG }, output: "2 passed\n" },
     { say: "The parser keeps a trailing comma now." },
@@ -71,7 +74,7 @@ const STATES = [
   "Reading | parser.ts",
   "Thinking",
   "Reading",
-  "Reading | lexer.ts",
+  `Reading | ${LONG_FILE}`,
   "Thinking",
   "Answering",
   "Writing a command",
@@ -90,16 +93,31 @@ interface Watched {
   /** Every time the line said how long. */
   timed: string[];
   heights: number[];
+  /** The states in which some words stood higher than others, and by how much. */
+  uneven: Record<string, number>;
   /** Marks the stylesheet played on a head's words. */
   played: string[];
 }
 
 /** Watch the line from when it first stands until `stop` is called. */
 const WATCH = `(function () {
-  const seen = { reads: 0, empty: 0, states: [], at: [], timed: [], heights: [], played: [] };
+  const seen = { reads: 0, empty: 0, states: [], at: [], timed: [], uneven: {}, heights: [], played: [] };
   let stood = false;
   // Words cut to the line's room are in the page whole beside what is shown.
   const whole = (el) => (el.querySelector(".tug-middle-cut-full") ?? el).textContent.trim();
+  // The words are of one size, so on one level their boxes share a top.
+  const unevenBy = (line) => {
+    const tops = [];
+    const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      if (text.data.trim() === "" || text.parentElement.closest("[data-truncated] > .tug-middle-cut-full") !== null) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const box of range.getClientRects()) tops.push(box.top);
+    }
+    return Math.max(...tops) - Math.min(...tops);
+  };
   const read = () => {
     const line = document.querySelector('${LINE}');
     if (line === null && !stood) return;
@@ -113,6 +131,8 @@ const WATCH = `(function () {
     const clock = / · \\d+s/.exec(line.textContent);
     if (clock !== null) seen.timed.push(clock[0]);
     const h = Math.round(line.getBoundingClientRect().height * 100) / 100;
+    const uneven = unevenBy(line);
+    if (uneven > 0.1) seen.uneven[said.slice(0, 40)] = uneven;
     if (!seen.heights.includes(h)) seen.heights.push(h);
   };
   const changes = new MutationObserver(read);
@@ -200,9 +220,11 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
           `({ line: document.querySelector('${LINE}').scrollWidth, card: document.querySelector('${LINE}').clientWidth })`,
         );
         await keep("running");
-        const look = await card.evalJS<{ buttons: number; wave: number }>(`({
+        const look = await card.evalJS<{ buttons: number; wave: number; type: string; name: string }>(`({
           buttons: document.querySelectorAll('${LINE} button').length,
           wave: document.querySelector('${LINE} [data-slot="tug-progress-wave"]').offsetHeight,
+          type: getComputedStyle(document.querySelector('${LINE} .tug-state-mark-label')).fontSize,
+          name: getComputedStyle(document.querySelector('.tug-transcript-entry__identifier')).fontSize,
         })`);
         await tell.finish(TURN, 3);
         await says("Thinking");
@@ -217,7 +239,7 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await tell.end(TURN);
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         const after = await card.evalJS<number>(`document.querySelectorAll('${LINE}').length`);
-        note("at1056 readings", JSON.stringify({ seen, held, beats, cut }));
+        note("at1056 readings", JSON.stringify({ seen, held, beats, cut, look }));
 
         expect(seen.reads, "the line was watched").toBeGreaterThan(20);
         expect(seen.empty, "at no moment was the line gone or without words").toBe(0);
@@ -226,10 +248,12 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         expect(Math.min(...stood), "each state stood long enough to be read").toBeGreaterThan(500);
         expect(seen.timed, "nothing was timed before it had lasted half a minute").toEqual([]);
         expect(look.buttons, "the line has no control of its own").toBe(0);
+        expect(look.type, "the words are as large as the name at the head of the turn").toBe(look.name);
         expect(look.wave, "the wave is as tall as it was before it had words beside it").toBe(16);
         expect(after, "it stands only while the turn runs").toBe(0);
 
         expect(seen.heights, "one height in every state").toHaveLength(1);
+        expect(seen.uneven, "all the words of the line stand on one level").toEqual({});
         for (const [what, [before, then]] of Object.entries(held)) {
           expect(Math.abs(then - before), `${what} changed the turn's height, ${before} → ${then}`).toBeLessThan(0.5);
         }
