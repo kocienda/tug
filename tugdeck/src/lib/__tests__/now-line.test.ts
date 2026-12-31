@@ -63,7 +63,7 @@ function caseState({ stage, tool: name, input, path }: (typeof CASES)[number]): 
     case "running":
       return { messages: [tool("a", name, input)] };
     case "writing":
-      return { messages: [tool("a", name, {})], inputProgress: { a: { bytes: 0, path } } };
+      return { messages: [tool("a", name, {})], inputProgress: { a: { path } } };
     case "permission":
       return {
         phase: "awaiting_approval",
@@ -115,22 +115,19 @@ describe("at every beat of a real turn", () => {
 describe("a call being written", () => {
   test("is named from the moment it is minted", () => {
     expect(line({ messages: [at(tool("a", "Bash", {}), NOW - 14_000)] })).toEqual({
-      state: "Writing a command",
+      state: "Preparing a command",
+      foot: "Preparing a command",
       callId: "a",
       elapsedMs: 14_000,
     });
   });
 
-  test("shows its file and how much is written", () => {
+  test("shows its file, away from the foot", () => {
     const said = line({
       messages: [tool("a", "Write", {})],
-      inputProgress: { a: { bytes: 2100, path: "/p/src/app.ts" } },
+      inputProgress: { a: { path: "/p/src/app.ts" } },
     });
-    expect(said).toMatchObject({ state: "Writing", subject: "app.ts", join: "object", size: "2.1 kB" });
-  });
-
-  test("shows no size before one is known", () => {
-    expect(line({ messages: [tool("a", "Bash", {})], inputProgress: { a: { bytes: 0 } } })?.size).toBeUndefined();
+    expect(said).toMatchObject({ state: "Writing", subject: "app.ts", join: "object", foot: "Writing a file" });
   });
 
   test("is the news over a call already running", () => {
@@ -163,6 +160,7 @@ describe("a call running", () => {
     expect(line({ messages })).toEqual({
       state: "Running 3 calls",
       subject: "c.ts",
+      foot: "Running 3 calls",
       callId: "c",
       elapsedMs: NOW - 3_000,
     });
@@ -173,6 +171,7 @@ describe("a call running", () => {
     const counted = (messages: Message[]) => line({ messages })?.state;
     expect(counted([bash("a", "bun test"), bash("b", "just lint")])).toBe("Running 2 checks");
     expect(counted([read("a"), tool("b", "Grep", { pattern: "x" })])).toBe("Running 2 reads");
+    expect(counted([read("a"), read("b")])).toBe("Reading 2 files");
     expect(counted([edit("a"), edit("b")])).toBe("Making 2 changes");
     expect(counted([bash("a", "bun test"), edit("b")])).toBe("Running 2 calls");
   });
@@ -181,6 +180,36 @@ describe("a call running", () => {
     const agent = tool("a", "Agent", { description: "Look for callers" });
     const child = tool("b", "Bash", {}, { parentToolUseId: "a" });
     expect(line({ messages: [agent, child] })).toMatchObject({ state: "Look for callers", callId: "a" });
+  });
+});
+
+describe("at the foot of the turn, under the row that says which work it is", () => {
+  const WORK: [name: string, input: object, writing: string, running: string][] = [
+    ["Read", { file_path: "/p/a.ts" }, "Reading a file", "Reading a file"],
+    ["Write", { file_path: "/p/a.ts", content: "x" }, "Writing a file", "Writing a file"],
+    ["Edit", { file_path: "/p/a.ts" }, "Editing a file", "Editing a file"],
+    ["Grep", { pattern: "x" }, "Searching", "Searching"],
+    ["Glob", { pattern: "*.ts" }, "Finding files", "Finding files"],
+    ["Bash", { command: "make", description: "Build it" }, "Preparing a command", "Running a command"],
+    ["Bash", { command: "bun test", description: "Test it" }, "Preparing a command", "Running a check"],
+    ["Agent", { description: "Look for callers" }, "Preparing an agent", "Running an agent"],
+    ["Skill", { skill: "tugplug:brief" }, "Preparing a skill", "Running a skill"],
+    ["tugplug:brief", { args: "x" }, "Preparing a skill", "Running a skill"],
+    ["WebFetch", { url: "https://example.com" }, "Reading a web page", "Reading a web page"],
+    ["WebSearch", { query: "x" }, "Searching the web", "Searching the web"],
+    ["mcp__my_mail__search", { query: "invoices" }, "Preparing to use search", "Using search"],
+  ];
+  for (const [name, input, writing, running] of WORK) {
+    test(`${name}: ${running}`, () => {
+      expect(line({ messages: [tool("a", name, {})] })?.foot).toBe(writing);
+      expect(line({ messages: [tool("a", name, input)], commandDescriptions: { a: "Its own words" } })?.foot).toBe(running);
+    });
+  }
+
+  test("what nothing above says is left to the line", () => {
+    const apiRetry = { attempt: 2, maxRetries: 10, deadline: NOW, error: "overloaded", errorStatus: 529 };
+    expect(line({ apiRetry })?.foot).toBeUndefined();
+    expect(line()?.foot).toBeUndefined();
   });
 });
 
@@ -209,12 +238,19 @@ describe("a turn held up", () => {
       state: "Waiting for permission",
       subject: "Running rm -r build",
       join: "awaited",
+      foot: "Waiting for your permission",
       callId: "a",
       elapsedMs: 9_000,
     });
     expect(
       line({ ...held, pendingQuestion: { request_id: "r", is_question: true, question: "Which one?" } }),
-    ).toEqual({ state: "Waiting for your answer", subject: "Which one?", join: "awaited", elapsedMs: 9_000 });
+    ).toEqual({
+      state: "Waiting for your answer",
+      subject: "Which one?",
+      join: "awaited",
+      foot: "Waiting for your answer",
+      elapsedMs: 9_000,
+    });
   });
 
   test("says what a subagent's call wants allowed, though the call is its block's to show", () => {
@@ -240,6 +276,7 @@ describe("a turn held up", () => {
       state: "Waiting for your answer",
       subject: "Stop the build?",
       join: "awaited",
+      foot: "Waiting for your answer",
       elapsedMs: 12_000,
     });
   });
@@ -262,7 +299,7 @@ describe("a turn held up", () => {
 
   test("hears nothing from the model, but never while a call runs", () => {
     const quiet = { streamStalled: true, lastHeardAt: NOW - 45_000 };
-    expect(line(quiet)).toEqual({ state: "No word from the model", elapsedMs: 45_000 });
+    expect(line(quiet)).toEqual({ state: "Waiting for the model to respond", elapsedMs: 45_000 });
     expect(line({ ...quiet, messages })?.state).toBe("Running");
   });
 
@@ -274,13 +311,13 @@ describe("a turn held up", () => {
 
   test("stops, or does not answer the stop", () => {
     expect(line({ messages, interruptInFlight: true, interruptInFlightSegmentStartedAt: NOW - 1_000 })).toEqual({
-      state: "Interrupting",
+      state: "Stopping",
       elapsedMs: 1_000,
     });
     // Counted from when the stop was asked for, not from the model's last word.
     const interruptInFlightIntervals = [[NOW - 30_000, NOW - 5_000]] as const;
     expect(line({ messages, stopStalled: true, interruptInFlightIntervals, lastHeardAt: NOW - 2_000 })).toEqual({
-      state: "Stop not answered",
+      state: "Still trying to stop",
       elapsedMs: 30_000,
     });
     expect(line({ messages, stopStalled: true, lastHeardAt: NOW - 2_000 })?.elapsedMs).toBe(2_000);

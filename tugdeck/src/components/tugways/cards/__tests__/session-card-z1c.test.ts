@@ -82,16 +82,14 @@ describe("the line stands while a turn runs", () => {
 });
 
 describe("the parts of the line", () => {
-  test("a call being written is named, with its file and how much is written", () => {
+  test("a call being written is said by its kind, and not by its file or how much is written", () => {
     const activeTurn = turn({
       messages: [tool("a", "Write", {}, { createdAt: 5_000 })],
-      inputProgress: { a: { bytes: 2100, path: "/p/src/app.ts" } },
+      inputProgress: { a: { path: "/p/src/app.ts" } },
     });
     expect(read({ activeTurn })).toEqual({
-      state: "Writing",
-      subject: "app.ts",
-      join: "object",
-      size: "2.1 kB",
+      state: "Writing a file",
+      subject: undefined,
       since: 5_000,
       moving: true,
     });
@@ -99,7 +97,7 @@ describe("the parts of the line", () => {
 
   test("a call running is timed from when its input landed", () => {
     const activeTurn = turn({ messages: [bash("a", "bun test")], inputLandedAt: { a: 7_000 } });
-    expect(read({ activeTurn })).toMatchObject({ state: "Running", subject: "bun test", since: 7_000 });
+    expect(read({ activeTurn })).toMatchObject({ state: "Running a check", subject: undefined, since: 7_000 });
   });
 
   test("a compaction is said in words, whatever phase it came in", () => {
@@ -123,13 +121,13 @@ describe("a turn that wants attention says so, and since when", () => {
         awaitingApprovalSegmentStartedAt: 9_000,
         pendingApproval: { request_id: "r", is_question: false, tool_name: "Bash", tool_use_id: "a" },
       }),
-    ).toMatchObject({ state: "Waiting for permission", subject: "Running rm -r build", since: 9_000 });
+    ).toMatchObject({ state: "Waiting for your permission", subject: undefined, since: 9_000 });
   });
 
   test("hearing nothing, and being retried with the reason", () => {
     const quiet = turn({ messages: [say("So")], lastHeardAt: 8_000 });
     expect(read({ activeTurn: quiet, streamStalled: true })).toMatchObject({
-      state: "No word from the model",
+      state: "Waiting for the model to respond",
       since: 8_000,
     });
     const apiRetry = { attempt: 2, maxRetries: 10, deadline: 0, error: "overloaded", errorStatus: 529 };
@@ -143,10 +141,10 @@ describe("a turn that wants attention says so, and since when", () => {
   test("being stopped, and not answering the stop", () => {
     expect(
       read({ activeTurn: heard, interruptInFlight: true, interruptInFlightSegmentStartedAt: 9_500 }),
-    ).toMatchObject({ state: "Interrupting", since: 9_500 });
+    ).toMatchObject({ state: "Stopping", since: 9_500 });
     expect(
       read({ activeTurn: heard, stopStalled: true, interruptInFlightIntervals: [[9_500, 20_000]] }),
-    ).toMatchObject({ state: "Stop not answered", since: 9_500 });
+    ).toMatchObject({ state: "Still trying to stop", since: 9_500 });
   });
 });
 
@@ -161,7 +159,7 @@ describe("the wave", () => {
   test("a stop rests it in every phase", () => {
     for (const phase of [...RUNNING, ...SETTLED]) expect(sessionZ1CMoves(phase, true)).toBe(false);
     expect(read({ interruptInFlight: true })).toMatchObject({
-      state: "Interrupting",
+      state: "Stopping",
       moving: false,
     });
   });
@@ -199,8 +197,6 @@ describe("what makes it a new line", () => {
     const changes: Partial<SessionZ1CReading>[] = [
       { state: "Thinking" },
       { subject: "app.ts" },
-      { join: "object" },
-      { size: "1 kB" },
       { since: 1 },
       { moving: false },
     ];

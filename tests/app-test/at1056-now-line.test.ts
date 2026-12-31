@@ -7,17 +7,17 @@
  * change and each frame, from the line's first appearance to the turn's end:
  *
  *   1. **Never empty, never behind.** The line always stands and always says
- *      something. A call is named while it is still being written, before
+ *      something. A call is told while it is still being written, before
  *      anything else in the transcript shows it, and the states come in the
  *      order the turn went through them, with none left over from a call that
  *      has ended.
- *   2. **It never moves the page.** The line is one height in every state, a
- *      subject far longer than the card included, and the turn is as tall
- *      after a call has been written as it was before. (A read's
+ *      It says what kind of call it is and never which: the row above it says
+ *      that, so neither a file's name nor a command's own words are in it.
+ *   2. **It never moves the page.** The line is one height in every state, and
+ *      the turn is as tall after a call has been written as it was before. (A read's
  *      kind is known by its name, so its row is drawn as it is announced. That
  *      is the row's height, and the first read is measured from there.)
- *      Its words all stand on one level, whichever parts it has and whichever
- *      of them is cut.
+ *      Its words all stand on one level.
  *   3. **It can be read.** Each state stands for a moment before the next, and
  *      a call over in a few milliseconds is passed over. No state here lasts
  *      the half minute it takes to be timed.
@@ -49,7 +49,7 @@ const SID = "at1056-A";
 
 const LINE = '[data-slot="session-z1c"]';
 
-/** Far longer than the card is wide. */
+/** Words of the calls' own, which the line leaves to their rows. */
 const LONG = `Check ${"every file the parser reads and ".repeat(12)}the last of them`;
 const LONG_FILE = `lexer-${"that-marks-each-comma-".repeat(8)}by-place.ts`;
 
@@ -70,15 +70,13 @@ const TURN: Turn = {
 /** The words the line is to go through, each state once, in order. */
 const STATES = [
   "Thinking",
-  "Reading",
-  "Reading | parser.ts",
+  "Reading a file",
   "Thinking",
-  "Reading",
-  `Reading | ${LONG_FILE}`,
+  "Reading a file",
   "Thinking",
   "Answering",
-  "Writing a command",
-  LONG,
+  "Preparing a command",
+  "Running a check",
   "Thinking",
   "Answering",
 ];
@@ -161,9 +159,6 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         const until = (probe: string): Promise<unknown> => card.waitForCondition<boolean>(probe, { timeoutMs: 12_000 });
         const says = (words: string): Promise<unknown> =>
           until(`(document.querySelector('${LINE}')?.textContent ?? "").includes(${JSON.stringify(words)})`);
-        /** The call is written and runs: the line has dropped how much was written. */
-        const runs = (): Promise<unknown> =>
-          until(`!(document.querySelector('${LINE}')?.textContent ?? "kB").includes("kB")`);
         const tall = (): Promise<number> => card.evalJS<number>(TURN_HEIGHT);
         const keep = async (name: string): Promise<void> => {
           const kept = join(tmpdir(), `at1056-${name}.png`);
@@ -182,9 +177,8 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
           await says(named);
           if (at === 0) before = await tall();
           await tell.write(TURN, at, 900);
-          await says("900 B");
           await tell.write(TURN, at, 2_100);
-          await says("2.1 kB");
+          await Bun.sleep(100);
           held[`writing step ${at}`] = [before, await tall()];
         };
 
@@ -200,11 +194,11 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
 
         // ── Two reads, the second joining the first's closed row ──────────
         for (const at of [0, 1]) {
-          await writeCall(at, "Reading");
+          await writeCall(at, "Reading a file");
           if (at === 1) await keep("writing");
           beats.push(await beatsNow());
           await tell.run(TURN, at);
-          await runs();
+          await until(`Array.from(document.querySelectorAll('${HEAD} .transcript-row-words')).some((el) => el.textContent.includes(${JSON.stringify(at === 0 ? "parser.ts" : LONG_FILE)}))`);
           beats.push(await beatsNow());
           await tell.finish(TURN, at);
           await says("Thinking");
@@ -212,13 +206,10 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await tell.steps(TURN, 2, 3);
         await says("Answering");
 
-        // ── A check whose words are longer than the line ──────────────────
-        await writeCall(3, "Writing a command");
+        // ── A check with long words of its own ────────────────────────────
+        await writeCall(3, "Preparing a command");
         await tell.run(TURN, 3);
-        await says(LONG);
-        const cut = await card.evalJS<{ line: number; card: number }>(
-          `({ line: document.querySelector('${LINE}').scrollWidth, card: document.querySelector('${LINE}').clientWidth })`,
-        );
+        await says("Running a check");
         await keep("running");
         const look = await card.evalJS<{ buttons: number; wave: number; type: string; name: string }>(`({
           buttons: document.querySelectorAll('${LINE} button').length,
@@ -239,7 +230,7 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await tell.end(TURN);
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         const after = await card.evalJS<number>(`document.querySelectorAll('${LINE}').length`);
-        note("at1056 readings", JSON.stringify({ seen, held, beats, cut, look }));
+        note("at1056 readings", JSON.stringify({ seen, held, beats, look }));
 
         expect(seen.reads, "the line was watched").toBeGreaterThan(20);
         expect(seen.empty, "at no moment was the line gone or without words").toBe(0);
@@ -257,7 +248,6 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         for (const [what, [before, then]] of Object.entries(held)) {
           expect(Math.abs(then - before), `${what} changed the turn's height, ${before} → ${then}`).toBeLessThan(0.5);
         }
-        expect(cut.line, "a long subject is cut to the line").toBeLessThanOrEqual(cut.card);
 
         expect(beats, "the row is marked when its line names the second read, and not before").toEqual([
           [],

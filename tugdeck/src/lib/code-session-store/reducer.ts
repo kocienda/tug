@@ -3974,14 +3974,14 @@ function foldCallInput(
   const { inputProgress, inputLandedAt } = entry;
   if (inputLandedAt[toolUseId] !== undefined) return { inputProgress, inputLandedAt };
   if (!filled && inputProgress[toolUseId] === undefined) {
-    return { inputProgress: { ...inputProgress, [toolUseId]: { bytes: 0 } }, inputLandedAt };
+    return { inputProgress: { ...inputProgress, [toolUseId]: {} }, inputLandedAt };
   }
   const { [toolUseId]: _written, ...writing } = inputProgress;
   return { inputProgress: writing, inputLandedAt: { ...inputLandedAt, [toolUseId]: now } };
 }
 
 /**
- * `tool_input_progress` — keep how much of a call has been written, for a
+ * `tool_input_progress` — keep the file a call being written is about, for a
  * call this turn holds and whose input has not arrived. It touches no
  * Message. It is the model heard from, so it feeds the stall clock: a long
  * input is minutes with no other event.
@@ -3995,10 +3995,7 @@ function handleToolInputProgress(
   const entry = state.scratch.get(turnKey);
   if (entry === undefined || !entry.toolCallIndex.has(event.tool_use_id)) return { state, effects: [] };
   if (entry.inputLandedAt[event.tool_use_id] !== undefined) return { state, effects: [] };
-  const progress: CallInputProgress = {
-    bytes: event.bytes,
-    ...(event.file_path === null ? {} : { path: event.file_path }),
-  };
+  const progress: CallInputProgress = event.file_path === null ? {} : { path: event.file_path };
   return {
     state: {
       ...state,

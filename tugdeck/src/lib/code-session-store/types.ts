@@ -1071,10 +1071,8 @@ export interface ActiveTurnSnapshot {
   lastHeardAt: number | null;
 }
 
-/** How much of a call's input the model has written so far. */
+/** What is known of a call's input while the model writes it. */
 export interface CallInputProgress {
-  /** Zero until a frame has said. */
-  bytes: number;
   /** The file the call is about, once its path has been written. */
   path?: string;
 }

@@ -1,5 +1,5 @@
 /**
- * How much of a call has been written is display state of the running turn:
+ * What a call being written is about is display state of the running turn:
  * kept while the call is written, gone when its input lands, and never a
  * Message.
  */
@@ -54,11 +54,11 @@ const turn = (state: CodeSessionState) => deriveActiveTurnSnapshot(state)!;
 describe("a call being written", () => {
   test("keeps its latest progress, and no message changes", () => {
     const before = play(opened);
-    expect(turn(before).inputProgress).toEqual({ c: { bytes: 0 } });
+    expect(turn(before).inputProgress).toEqual({ c: {} });
     expect(turn(before).inputLandedAt).toEqual({});
 
     const after = play([progress(1100), progress(2300, "/p/a.ts")], before);
-    expect(turn(after).inputProgress).toEqual({ c: { bytes: 2300, path: "/p/a.ts" } });
+    expect(turn(after).inputProgress).toEqual({ c: { path: "/p/a.ts" } });
     expect(turn(after).messages).toBe(turn(before).messages);
   });
 

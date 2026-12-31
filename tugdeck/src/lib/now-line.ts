@@ -2,14 +2,19 @@
  * now-line — what a running turn is doing at this moment, in words.
  *
  * The rows of a transcript say what a turn has done, and may be compressed.
- * This says its present, which never is: the state, what it is about, and for
- * how long. It answers for every state a turn can be in, so the line it feeds
- * is never blank while a turn runs, and it names a call only while that call
- * is being written or is running.
+ * This says its present, which never is: the state, and for how long. It
+ * answers for every state a turn can be in, so the line it feeds is never
+ * blank while a turn runs, and it names a call only while that call is being
+ * written or is running.
  *
- * A call is said verb first, `Reading parser.ts`, or by the words it has of
- * its own. Its subject is `callWords`, the words its own row uses, so the line
- * and the row above it cannot disagree. The session digest says the same calls
+ * It has two readings. At the foot of the turn the call's own row stands just
+ * above and says which work it is, so the line says only what kind:
+ * `Reading a file`, `Running a command` (`foot`). Read apart from the
+ * transcript, as a copied line is, it says which as well.
+ *
+ * There a call is said verb first, `Reading parser.ts`, or by the words it has
+ * of its own. Its subject is `callWords`, the words its own row uses, so the
+ * two cannot disagree. The session digest says the same calls
  * and waits in the same words (`narrate_tool` in tugcast's
  * `session_digest.rs`), and `__tests__/fixtures/session-present.json` holds the
  * two together: a change of wording is an edit there first.
@@ -32,7 +37,6 @@ import {
 } from "@/lib/code-session-store/types";
 import { COMPACTING_BEAT_TEXT } from "@/lib/compaction-progress-store";
 import { basename } from "@/lib/display-path";
-import { formatBytes } from "@/lib/transfer-rate";
 import { callKind } from "@/lib/transcript-rows/call-kind";
 import { callWords, inputCompleteAt, ownWords } from "@/lib/transcript-rows/head-text";
 
@@ -86,8 +90,11 @@ interface Phrase {
 
 /** The parts of the line. How long it has stood is counted from `since`. */
 export interface NowLine extends Phrase {
-  /** How much has been written, while a call is: `2.1 kB`. */
-  size?: string;
+  /**
+   * What to say at the foot of the turn in place of the state and its subject,
+   * where what stands above already says which work it is.
+   */
+  foot?: string;
   /** The call the line names, when it names one. */
   callId?: string;
   /** When the state began, or `null` when nothing says. */
@@ -126,14 +133,14 @@ function overlay(input: NowLineInput): NowLine | null {
       since: input.transportDowntimeSegmentStartedAt,
     };
   }
-  if (input.interruptInFlight) return { state: "Interrupting", since: input.interruptInFlightSegmentStartedAt };
+  if (input.interruptInFlight) return { state: "Stopping", since: input.interruptInFlightSegmentStartedAt };
   if (input.stopStalled) {
     // The wait began when the stop was asked for, which its closed interval holds.
     const asked = input.interruptInFlightIntervals[input.interruptInFlightIntervals.length - 1];
-    return { state: "Stop not answered", since: asked?.[0] ?? input.lastHeardAt };
+    return { state: "Still trying to stop", since: asked?.[0] ?? input.lastHeardAt };
   }
   if (input.pendingAsk !== null) {
-    return { ...awaited(YOUR_ANSWER, input.pendingAsk.title), since: input.pendingAskSince };
+    return { ...awaited(YOUR_ANSWER, input.pendingAsk.title), foot: YOUR_ANSWER, since: input.pendingAskSince };
   }
   if (input.phase === "awaiting_approval") return waitingForUser(input);
   if (input.compacting) return { state: COMPACTING_BEAT_TEXT, since: input.compactingSince };
@@ -154,7 +161,7 @@ function waitingForUser(input: NowLineInput): NowLine {
   const approval = input.pendingApproval;
   if (approval === null) {
     const question = questionHoldsTurn(input.pendingQuestion) ? input.pendingQuestion : null;
-    return { ...awaited(YOUR_ANSWER, question === null ? undefined : questionWords(question)), since };
+    return { ...awaited(YOUR_ANSWER, question === null ? undefined : questionWords(question)), foot: YOUR_ANSWER, since };
   }
   // A subagent's call is asked about too, and it is among the turn's messages.
   const call = input.messages.find(
@@ -168,6 +175,7 @@ function waitingForUser(input: NowLineInput): NowLine {
         : verbPhrase(approval.tool_name, undefined);
   return {
     ...awaited("Waiting for permission", phrase && nowLineWords(phrase)),
+    foot: "Waiting for your permission",
     callId: call !== undefined && isTopLevel(call) ? call.toolUseId : undefined,
     since,
   };
@@ -197,7 +205,7 @@ function work(input: NowLineInput): NowLine {
   // A tool runs in silence for as long as it takes. In any other state the
   // next word is the model's, and its silence is the news.
   if (running.length === 0 && input.streamStalled) {
-    return { state: "No word from the model", since: input.lastHeardAt ?? input.submitAt };
+    return { state: "Waiting for the model to respond", since: input.lastHeardAt ?? input.submitAt };
   }
   const written = calls.filter((call) => !hasInput(call, input)).pop();
   if (written !== undefined) return writing(written, input);
@@ -213,7 +221,7 @@ function writing(call: ToolUseMessage, input: NowLineInput): NowLine {
   const progress = input.inputProgress[call.toolUseId];
   return {
     ...writingPhrase(call.toolName, progress?.path === undefined ? undefined : basename(progress.path)),
-    size: progress === undefined || progress.bytes === 0 ? undefined : formatBytes(progress.bytes),
+    foot: kindBeingWritten(call.toolName),
     callId: call.toolUseId,
     since: call.createdAt,
   };
@@ -232,6 +240,7 @@ function runningCalls(calls: readonly ToolUseMessage[], input: NowLineInput): No
         };
   return {
     ...phrase,
+    foot: calls.length === 1 ? kindOfCall(latest) : countedWords(calls),
     callId: latest.toolUseId,
     since: startOf(latest),
   };
@@ -242,6 +251,7 @@ function countedWords(calls: readonly ToolUseMessage[]): string {
   const kinds = new Set(calls.map((call) => callKind(call)));
   const [kind] = kinds;
   if (kinds.size === 1 && kind === "check") return `Running ${calls.length} checks`;
+  if (calls.every((call) => call.toolName === "Read")) return `Reading ${calls.length} files`;
   if (kinds.size === 1 && kind === "read") return `Running ${calls.length} reads`;
   if (kinds.size === 1 && kind === "edit") return `Making ${calls.length} changes`;
   return `Running ${calls.length} calls`;
@@ -296,6 +306,44 @@ const VERBS: ReadonlyMap<string, { verb: string; alone: string }> = new Map(
   }),
 );
 
+/** What kind of work a tool does, for a tool that says so before its input is known. */
+const KINDS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    Read: "Reading a file",
+    Write: "Writing a file",
+    Edit: "Editing a file",
+    MultiEdit: "Editing a file",
+    NotebookEdit: "Editing a file",
+    Grep: "Searching",
+    Glob: "Finding files",
+    WebFetch: "Reading a web page",
+    WebSearch: "Searching the web",
+    AskUserQuestion: "Asking a question",
+  }),
+);
+
+/** A tool that is run, by what is run: a command, an agent or a skill. */
+function whatIsRun(toolName: string): string | undefined {
+  if (toolName === "Bash") return "a command";
+  if (toolName === "Agent" || toolName === "Task") return "an agent";
+  // A skill can be a tool of its own, named after its plugin.
+  if (toolName === "Skill" || (toolName.includes(":") && !toolName.startsWith("mcp__"))) return "a skill";
+  return undefined;
+}
+
+/** What kind of work a running call is. Which work is its row's to say. */
+function kindOfCall(call: ToolUseMessage): string {
+  if (callKind(call) === "check") return "Running a check";
+  const run = whatIsRun(call.toolName);
+  return KINDS.get(call.toolName) ?? (run === undefined ? `Using ${toolWord(call.toolName)}` : `Running ${run}`);
+}
+
+/** The same of a call still being written. Nothing runs yet, so what would be run is being prepared. */
+const kindBeingWritten = (toolName: string): string => KINDS.get(toolName) ?? preparing(toolName);
+
+const preparing = (toolName: string): string =>
+  `Preparing ${whatIsRun(toolName) ?? `to use ${toolWord(toolName)}`}`;
+
 /** A call at work: its own words, else its tool's verb and its subject. */
 function runningPhrase(call: ToolUseMessage, input: NowLineInput): Phrase {
   const own = ownWords(call, input.commandDescriptions);
@@ -312,12 +360,11 @@ function verbPhrase(toolName: string, subject: string | undefined): Phrase {
 
 /**
  * A call still being written, by the same verb. Nothing runs yet, so a tool
- * that would be run is said to be written.
+ * that would be run is being prepared.
  */
 function writingPhrase(toolName: string, file: string | undefined): Phrase {
-  if (toolName === "Bash") return { state: "Writing a command", subject: file };
-  if (toolName !== "Skill" && VERBS.has(toolName)) return verbPhrase(toolName, file);
-  return { state: `Writing ${aCall(toolName)}`, subject: file };
+  if (whatIsRun(toolName) === undefined && VERBS.has(toolName)) return verbPhrase(toolName, file);
+  return { state: preparing(toolName), subject: file };
 }
 
 /** The skill a call runs, without its plugin. */
@@ -330,9 +377,3 @@ function skillOf(call: ToolUseMessage): string | undefined {
 
 /** A tool named as a person says it: without its server, or without its plugin. */
 const toolWord = (toolName: string): string => toolName.replace(/^(mcp__.+?__|[\w.-]+:)(?=[^:]+$)/, "");
-
-/** `a search call`, `an Odd call`. */
-function aCall(toolName: string): string {
-  const word = toolWord(toolName);
-  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word} call`;
-}

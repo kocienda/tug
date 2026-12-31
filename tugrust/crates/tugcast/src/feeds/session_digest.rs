@@ -953,16 +953,18 @@ fn verb_phrase(tool_name: &str, subject: Option<&str>) -> String {
 }
 
 /// A call still being written, by the same verb. Nothing runs yet, so a tool
-/// that would be run is said to be written.
+/// that would be run is being prepared.
 fn writing_phrase(tool_name: &str, file: Option<&str>) -> String {
     let state = match tool_name {
-        "Bash" => "Writing a command".to_string(),
-        _ if tool_verb(tool_name).is_some() => return verb_phrase(tool_name, file),
-        _ => {
-            let word = tool_word(tool_name);
-            let vowel = word.starts_with(|c: char| "aeiou".contains(c.to_ascii_lowercase()));
-            format!("Writing {} {word} call", if vowel { "an" } else { "a" })
+        "Bash" => "Preparing a command".to_string(),
+        "Agent" | "Task" => "Preparing an agent".to_string(),
+        "Skill" => "Preparing a skill".to_string(),
+        // A skill can be a tool of its own, named after its plugin.
+        _ if tool_name.contains(':') && !tool_name.starts_with("mcp__") => {
+            "Preparing a skill".to_string()
         }
+        _ if tool_verb(tool_name).is_some() => return verb_phrase(tool_name, file),
+        _ => format!("Preparing to use {}", tool_word(tool_name)),
     };
     match file {
         Some(file) => format!("{state} · {file}"),

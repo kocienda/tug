@@ -2,17 +2,16 @@
  * session-card-z1c.tsx — `SessionZ1C`, the now line at the foot of a running
  * turn.
  *
- * It says what the turn is doing at this moment: the state in words, what it
- * is about, how much of a call is written while one is, and for how long. The
- * rows above it may compress what the turn has done; this never compresses
- * what it is doing. The words are `lib/now-line`'s.
+ * It says what kind of thing the turn is doing at this moment, and for how
+ * long once that is long. Which work it is, the row or the dialog above says,
+ * so the line never repeats it. The words are `lib/now-line`'s.
  *
  * A turn can pass through a state faster than it can be read, so each state
  * shown stands for a moment and what came and went meanwhile is passed over.
  * A turn that comes to wait on the user, or is stopped, says so at once.
  *
- * It is one line of one fixed height in every state, its subject giving up its
- * middle when it is long, so nothing it says moves the transcript.
+ * It is one line of one fixed height in every state, its words giving up their
+ * middle in a card too narrow for them, so nothing it says moves the transcript.
  *
  * It stands in `TugTranscriptEntry`'s `inflightFooter` slot, on the one row
  * whose turn is running; every other row passes `null` and subscribes to
@@ -53,7 +52,7 @@ const TIMED_FROM_MS = 30_000;
 export type SessionZ1CSnapshot = NowLineSnapshot;
 
 /** What the line draws. */
-export interface SessionZ1CReading extends Omit<NowLine, "callId"> {
+export interface SessionZ1CReading extends Pick<NowLine, "state" | "subject" | "since"> {
   /** Work is under way, so the wave beside the words moves. */
   moving: boolean;
 }
@@ -71,25 +70,23 @@ export function sessionZ1CReading(snapshot: SessionZ1CSnapshot): SessionZ1CReadi
   const line = sessionNowLine(snapshot);
   if (line === null) return null;
   return {
-    state: line.state,
-    subject: line.subject,
-    join: line.join,
-    size: line.size,
+    state: line.foot ?? line.state,
+    subject: line.foot === undefined ? line.subject : undefined,
     since: line.since,
     // A question from outside the turn waits on the user without a phase of its own.
     moving: snapshot.pendingAsk === null && sessionZ1CMoves(snapshot.phase, snapshot.interruptInFlight),
   };
 }
 
-/** Whether two readings say the same words, however much is written and since when. */
+/** Whether two readings say the same words, since whenever. */
 function sameWords(a: SessionZ1CReading | null, b: SessionZ1CReading | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.state === b.state && a.subject === b.subject && a.join === b.join && a.moving === b.moving;
+  return a.state === b.state && a.subject === b.subject && a.moving === b.moving;
 }
 
 /** Whether two readings draw the same line. */
 export function sameReading(a: SessionZ1CReading | null, b: SessionZ1CReading | null): boolean {
-  return sameWords(a, b) && a?.size === b?.size && a?.since === b?.since;
+  return sameWords(a, b) && a?.since === b?.since;
 }
 
 /** Whether a reading is shown at once: the line comes or goes, or the work comes to rest or goes on. */
@@ -134,7 +131,7 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
   const reading = useReading(codeSessionStore);
   if (reading === null) return null;
 
-  const { state, subject, join, size, since, moving } = reading;
+  const { state, subject, since, moving } = reading;
   return (
     <div className="session-z1c" data-slot="session-z1c">
       <TugStateMark
@@ -143,20 +140,17 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
         icon={
           <TugProgressIndicator variant="wave" state={moving ? "running" : "stopped"} tone="inherit" size={16} />
         }
-        // With no subject the state may be a call's own words, of any length.
+        // With no subject the state is all the words there are, and gives way itself.
         labelGives={subject === undefined}
         // Both halves stay mounted, so words that replace others are cut before they are painted.
-        label={<TugMiddleCut text={join === "awaited" ? `${state}:` : state} />}
+        label={<TugMiddleCut text={state} />}
         description={
           <span className="session-z1c-about">
-            {subject !== undefined && join === undefined ? <span>{"· "}</span> : null}
+            {subject === undefined ? null : <span>{"· "}</span>}
             <TugMiddleCut text={subject ?? ""} className="session-z1c-subject" />
             {subject === undefined ? null : <span> </span>}
-            {/* A screen reader would read every kilobyte and second out. */}
-            <span aria-hidden="true">
-              {size === undefined ? null : `· ${size} `}
-              {since === null ? null : <Elapsed since={since} />}
-            </span>
+            {/* A screen reader would read every second out. */}
+            <span aria-hidden="true">{since === null ? null : <Elapsed since={since} />}</span>
           </span>
         }
       />

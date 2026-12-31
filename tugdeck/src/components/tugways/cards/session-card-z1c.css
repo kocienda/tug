@@ -30,7 +30,7 @@
   line-height: calc(var(--tug-font-size-md) * 1.5);
 }
 
-/* What the state is about gives way; how much and how long never do. The
+/* What the state is about gives way; how long it has lasted never does. The
  * spaces are the text's own, so a copy keeps them. */
 .session-z1c-about {
   display: flex;

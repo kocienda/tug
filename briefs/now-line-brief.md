@@ -58,6 +58,9 @@ Grouped rows answer the fourth well. The rule that settles the rest: **the past 
 - *"Waiting for the model" is "Thinking" ([B06]), whether or not a thought has been sent, and is timed from the last thing that happened before it.*
 - *Several calls at once are counted by what their row is called: "Running 4 checks", "Running 3 reads", "Making 2 changes", and "calls" only for a mix. The latest is named, where the longest-running was, because the row above names the latest ([B05]).*
 - *Each state stands at least 600 ms, because states that lasted a few milliseconds were seen as flashes. So the line can name a call for up to that long after it ended. The function of [B06] still never does; only the drawing is paced. Waiting on the user and stopping are shown at once.*
+- *The line says what kind of work is under way and never which: "Running a command", "Reading a file", "Reading 3 files", "Waiting for your permission". The row or the dialog above says which, and a call's description standing twice, one line over the other, "looks dumb". This reverses the subject of [B01] and the row's words of [B05] on the line; a copied line and the digest keep them. A retry still gives its reason, which nothing above shows.*
+- *How much of a call is written is no longer shown ([B04]). The deck still hears each progress frame, as the model heard from, and keeps no count.*
+- *A command being written is "Preparing a command", where it was "Writing a command"; an agent, a skill and any other tool are prepared too. "No word from the model" is "Waiting for the model to respond", "Interrupting" is "Stopping", and "Stop not answered" is "Still trying to stop".*
 
 **[B03] The line names a call from the moment it is minted, by its tool's name.** This closes [F02] without touching the row model: the call stays unplaced until its input arrives, and the line, which is no row, says it is being written.
 

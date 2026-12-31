@@ -126,12 +126,12 @@ What building the copy menu's item settled:
 - A tool with a verb is said by its verb and its subject: Reading, Editing, Searching, Finding, Running.
 - A call that has words of its own, a description given or written, is said by those words.
 - A tool with no verb is "Running" and its name.
-- A call still being written keeps its growing size, in the same verb-first form.
+- A call still being written is said in the same verb-first form, with no size (changed 2026-12-30).
 - The waits keep one phrasing on both sides, permission included.
 
 What the wording of the cases settled:
 
-- **A command being written is "Writing a command".** By the letter of the fourth rule it would be "Running a command", and nothing runs yet. The rule is there so the line says what is true now, so a tool that would be run is said to be written until its input is whole.
+- **A command being written is "Preparing a command"** ("Writing a command" until 2026-12-30). By the letter of the fourth rule it would be "Running a command", and nothing runs yet. The rule is there so the line says what is true now, so a tool that would be run is said to be prepared until its input is whole.
 - **The waits are "Waiting for permission: …" and "Waiting for your answer: …"**, each followed by what is waited for. A question is named by its header, and by its text when it has none.
 - **A launched agent is said by its description**, by the second rule, where the digest said "Launching General…".
 - **A path keeps each side's own spelling.** The digest carries it whole, because a reader follows it and the deck cuts it in the middle; the now line shows the file's name.
