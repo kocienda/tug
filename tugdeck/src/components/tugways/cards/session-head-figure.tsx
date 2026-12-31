@@ -3,7 +3,7 @@
  * head of its transcript.
  *
  * It first shows when a second turn settles, which is when a prompt is sent
- * or the session is reopened, and never when a turn ends. From then on its
+ * after it, and never when a turn ends. From then on its
  * height is fixed, so a turn that ends changes the bars and moves nothing.
  *
  * Laws: [L02] the turns through `useSyncExternalStore`, as one string that a

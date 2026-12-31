@@ -644,82 +644,27 @@ export function putCompactFloor(family: string): void {
   putAppDefault(MODEL_DEFAULT_DOMAIN, COMPACT_FLOOR_KEY, { kind: "string", value: family });
 }
 
-// ── Plain-words shell command headers ──────────────────────────────────────
+// ── How transcripts are drawn ──────────────────────────────────────────────
 
 /**
- * tugbank domain and key of **Describe shell commands in plain words**. It is
- * app-wide: the deck reads it to choose what a Bash block's header shows, and
- * tugcast reads the same key before it asks a side model to write a line.
+ * tugbank domain and key of the transcript view. It is app-wide: the deck
+ * draws every transcript by it, and tugcast reads the same key before it asks
+ * a side model for a line or asks an answer to draw.
  */
-export const DESCRIBE_COMMANDS_DOMAIN = "dev.tugapp.transcript";
-export const DESCRIBE_COMMANDS_KEY = "describe_commands";
+export const TRANSCRIPT_DOMAIN = "dev.tugapp.transcript";
+export const TRANSCRIPT_VIEW_KEY = "view";
 
-/** Plain-words headers are off unless set on: absent or mistyped reads as off. */
-export function parseDescribeCommands(entry: TaggedValue | undefined): boolean {
-  return entry?.kind === "bool" && entry.value === true;
+/** A turn's work gathered into a few rows, or every call as its own block. */
+export type TranscriptView = "condensed" | "verbose";
+
+/** Transcripts are condensed unless `verbose` is stored: absent, mistyped and unknown values read as the default. */
+export function parseTranscriptView(entry: TaggedValue | undefined): TranscriptView {
+  return entry?.kind === "string" && entry.value === "verbose" ? "verbose" : "condensed";
 }
 
-/** Persist **Describe shell commands in plain words**. */
-export function putDescribeCommands(on: boolean): void {
-  putAppDefault(DESCRIBE_COMMANDS_DOMAIN, DESCRIBE_COMMANDS_KEY, { kind: "bool", value: on });
-}
-
-// ── Written summaries of finished work ─────────────────────────────────────
-
-/** The tugbank domain of every setting under Transcript. */
-export const TRANSCRIPT_DOMAIN = DESCRIBE_COMMANDS_DOMAIN;
-
-/**
- * tugbank key of **Summarize finished work in plain words**. It is app-wide:
- * the deck reads it before it asks for a line and before it shows one, and
- * tugcast reads the same key before it asks a side model.
- */
-export const SUMMARIZE_WORK_KEY = "summarize_work";
-
-/** Written summaries are on unless set off: absent or mistyped reads as on. */
-export function parseSummarizeWork(entry: TaggedValue | undefined): boolean {
-  return !(entry?.kind === "bool" && entry.value === false);
-}
-
-/** Persist **Summarize finished work in plain words**. */
-export function putSummarizeWork(on: boolean): void {
-  putAppDefault(TRANSCRIPT_DOMAIN, SUMMARIZE_WORK_KEY, { kind: "bool", value: on });
-}
-
-// ── How the transcript draws a turn's work ─────────────────────────────────
-
-/**
- * The switches under **Summarize finished work in plain words**, in the order
- * Settings shows them. They are app-wide and live in the same domain. Each
- * `key` is the tugbank key, and `label` is the switch's own.
- */
-export const TRANSCRIPT_VIEW_SWITCHES = [
-  { key: "group_reading", label: "Group reading" },
-  { key: "group_checks", label: "Group checks" },
-  { key: "group_edits", label: "Group edits" },
-  { key: "quiet_records", label: "Quiet work records" },
-  { key: "turn_time", label: "Show where a turn's time went" },
-  { key: "answer_figures", label: "Let the answer draw what it describes" },
-  { key: "fold_finished", label: "Fold a finished turn's work" },
-  { key: "reds_made_good", label: "Mark reds made good" },
-  { key: "session_head", label: "Show the session's turns at its head" },
-] as const;
-
-/** The tugbank key of one transcript switch. */
-export type TranscriptViewKey = (typeof TRANSCRIPT_VIEW_SWITCHES)[number]["key"];
-
-export const TRANSCRIPT_VIEW_KEYS: readonly TranscriptViewKey[] = TRANSCRIPT_VIEW_SWITCHES.map(
-  ({ key }) => key,
-);
-
-/** A transcript switch is off unless set on: absent or mistyped reads as off. */
-export function parseTranscriptSwitch(entry: TaggedValue | undefined): boolean {
-  return entry?.kind === "bool" && entry.value === true;
-}
-
-/** Persist one transcript switch. */
-export function putTranscriptSwitch(key: TranscriptViewKey, on: boolean): void {
-  putAppDefault(DESCRIBE_COMMANDS_DOMAIN, key, { kind: "bool", value: on });
+/** Persist the transcript view. */
+export function putTranscriptView(view: TranscriptView): void {
+  putAppDefault(TRANSCRIPT_DOMAIN, TRANSCRIPT_VIEW_KEY, { kind: "string", value: view });
 }
 
 // ── Auto-resume after a usage limit ────────────────────────────────────────

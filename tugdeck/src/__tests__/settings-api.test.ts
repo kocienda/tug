@@ -16,10 +16,9 @@
 import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
   parseCompactFloor,
-  parseDescribeCommands,
-  parseSummarizeWork,
-  parseTranscriptSwitch,
-  TRANSCRIPT_VIEW_KEYS,
+  parseTranscriptView,
+  TRANSCRIPT_DOMAIN,
+  TRANSCRIPT_VIEW_KEY,
   fetchCardState,
   putCardState,
   putLayout,
@@ -797,54 +796,18 @@ describe("default project directory", () => {
   });
 });
 
-describe("parseDescribeCommands", () => {
-  test("reads on only for a stored true", () => {
-    expect(parseDescribeCommands({ kind: "bool", value: true })).toBe(true);
+describe("parseTranscriptView", () => {
+  test("reads a stored verbose, and anything else as condensed", () => {
+    expect(parseTranscriptView({ kind: "string", value: "verbose" })).toBe("verbose");
+    expect(parseTranscriptView({ kind: "string", value: "condensed" })).toBe("condensed");
+    expect(parseTranscriptView(undefined)).toBe("condensed");
+    expect(parseTranscriptView({ kind: "string", value: "sideways" })).toBe("condensed");
+    expect(parseTranscriptView({ kind: "bool", value: false })).toBe("condensed");
   });
 
-  test("reads off for absent, false and mistyped values", () => {
-    expect(parseDescribeCommands(undefined)).toBe(false);
-    expect(parseDescribeCommands({ kind: "bool", value: false })).toBe(false);
-    expect(parseDescribeCommands({ kind: "string", value: "true" })).toBe(false);
-    expect(parseDescribeCommands({ kind: "i64", value: 1 })).toBe(false);
-  });
-});
-
-describe("parseSummarizeWork", () => {
-  test("reads off only for a stored false", () => {
-    expect(parseSummarizeWork({ kind: "bool", value: false })).toBe(false);
-    expect(parseSummarizeWork(undefined)).toBe(true);
-    expect(parseSummarizeWork({ kind: "bool", value: true })).toBe(true);
-    expect(parseSummarizeWork({ kind: "string", value: "false" })).toBe(true);
-    expect(parseSummarizeWork({ kind: "i64", value: 0 })).toBe(true);
-  });
-});
-
-describe("parseTranscriptSwitch", () => {
-  test("reads on only for a stored true", () => {
-    expect(parseTranscriptSwitch({ kind: "bool", value: true })).toBe(true);
-  });
-
-  test("reads off for absent, false and mistyped values", () => {
-    expect(parseTranscriptSwitch(undefined)).toBe(false);
-    expect(parseTranscriptSwitch({ kind: "bool", value: false })).toBe(false);
-    expect(parseTranscriptSwitch({ kind: "string", value: "true" })).toBe(false);
-    expect(parseTranscriptSwitch({ kind: "i64", value: 1 })).toBe(false);
-  });
-
-  // These are the names on disk: a changed spelling turns a stored switch off.
-  test("the stored keys, in the order Settings shows them", () => {
-    expect([...TRANSCRIPT_VIEW_KEYS]).toEqual([
-      "group_reading",
-      "group_checks",
-      "group_edits",
-      "quiet_records",
-      "turn_time",
-      "answer_figures",
-      "fold_finished",
-      "reds_made_good",
-      "session_head",
-    ]);
+  // tugcast reads the same pair, and tugbank's migration writes it.
+  test("the stored name", () => {
+    expect([TRANSCRIPT_DOMAIN, TRANSCRIPT_VIEW_KEY]).toEqual(["dev.tugapp.transcript", "view"]);
   });
 });
 

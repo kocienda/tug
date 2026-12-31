@@ -219,6 +219,11 @@ pub trait SessionsRecorder: Send + Sync {
     /// than saying it ended. The ledger recorder pushes the row when it
     /// moved. The default holds nothing.
     fn record_turn_moved_off(&self, _session_id: &str) {}
+
+    /// Keep when the user pressed send on a prompt, for the replay to give
+    /// back. Best-effort: without it a reloaded card falls back on the time
+    /// claude took the prompt in. The default holds nothing.
+    fn record_prompt_press(&self, _session_id: &str, _submission_id: &str, _pressed_at: i64) {}
 }
 
 /// Call the recorder on the blocking pool and await the answer — the one way
@@ -626,6 +631,15 @@ impl SessionsRecorder for LedgerSessionsRecorder {
             journal_id,
         );
         Ok(())
+    }
+
+    fn record_prompt_press(&self, session_id: &str, submission_id: &str, pressed_at: i64) {
+        if let Err(err) = self
+            .ledger
+            .record_prompt_press(submission_id, session_id, pressed_at)
+        {
+            tracing::warn!(%err, session_id, submission_id, "could not record when a prompt was sent");
+        }
     }
 
     fn delete_pending_for_session_through(

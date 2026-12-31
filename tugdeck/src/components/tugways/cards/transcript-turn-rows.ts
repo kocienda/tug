@@ -1,6 +1,6 @@
 /**
- * transcript-turn-rows — one assistant row's calls as the grouped rows the
- * switches ask for, keyed by call.
+ * transcript-turn-rows — one assistant row's calls as the grouped rows of a
+ * condensed transcript, keyed by call.
  *
  * The transcript and Find's index both lay a turn out through this, so a row
  * that is drawn is a row that is searched.
@@ -57,28 +57,6 @@ export interface TurnRows {
   openKey: string | null;
 }
 
-/** Whether any switch that gathers calls into rows is on. */
-export function groupsCalls(view: TranscriptView): boolean {
-  return view.group_reading || view.group_checks || view.group_edits || view.quiet_records;
-}
-
-/** The kind of head `row` is drawn with, or `null` when its calls stand alone. */
-function headKind(row: TranscriptRow, view: TranscriptView): RowKind | null {
-  if (row.type === "other") return null;
-  if (row.type === "records") return view.quiet_records ? "records" : null;
-  return isHeaded(row.kind, view) ? row.kind : null;
-}
-
-function isHeaded(kind: GroupKind, view: TranscriptView): boolean {
-  switch (kind) {
-    case "read":
-      return view.group_reading;
-    case "check":
-      return view.group_checks;
-    case "edit":
-      return view.group_edits;
-  }
-}
 
 /**
  * Reads the text a message of one assistant row shows now, which while it
@@ -110,7 +88,7 @@ function rowsIn(
   return rowsSoFar(rowItems(messages, { textOf, neverPaints, corrected: isTugCorrectedCall }, turnOver));
 }
 
-/** The rows of a whole finished turn, whichever switches are on. */
+/** The rows of a whole finished turn, whichever way transcripts are drawn. */
 export function finishedRows(
   messages: readonly Message[],
   turnKey: string,
@@ -120,8 +98,8 @@ export function finishedRows(
 }
 
 /**
- * The rows of `messages`, one assistant row's slice, or `null` when no switch
- * groups anything and every call stands as its own block. `turnOver` says no
+ * The rows of `messages`, one assistant row's slice, or `null` in a verbose
+ * transcript, where every call stands as its own block. `turnOver` says no
  * input is still to come.
  *
  * Streamed text is read here from the store and is in no snapshot. That is
@@ -135,7 +113,7 @@ export function turnRows(
   streamingStore: PropertyStore,
   turnOver: boolean,
 ): TurnRows | null {
-  if (!groupsCalls(view)) return null;
+  if (view === "verbose") return null;
   const calls = new Map<string, ToolUseMessage>();
   for (const message of messages) {
     if (message.kind === "tool_use") calls.set(message.toolUseId, message);
@@ -146,11 +124,10 @@ export function turnRows(
   const { rows, lastIsOpen } = rowsIn(messages, turnKey, streamingStore, turnOver);
   for (const row of rows) {
     for (const id of row.callIds) placed.add(id);
-    const kind = headKind(row, view);
-    if (kind === null || row.callIds.length === 0) continue;
+    if (row.type === "other" || row.callIds.length === 0) continue;
     const headed: HeadedRow = {
       key: row.key,
-      kind,
+      kind: row.type === "records" ? "records" : row.kind,
       calls: row.callIds.map((id) => calls.get(id)).filter((call) => call !== undefined),
     };
     headBefore.set(row.callIds[0], headed);

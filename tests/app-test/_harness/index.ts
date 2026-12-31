@@ -47,6 +47,7 @@ import { unionReachMaps, type ReachMap } from "./reach-map";
 import { type BeepReport, recordBeeps } from "./beep-report";
 import { onTestRunEnd } from "./test-cleanup";
 import { launchBankPath, seedDiagnostics } from "./diagnostics-seed";
+import { seedTranscriptView } from "./transcript-view";
 import { RpcClient, WAIT_CEILING_MS, type RpcTransport } from "./rpc";
 import { scopeToCard } from "./scope-to-card";
 import {
@@ -2667,7 +2668,9 @@ export async function launchTugApp(
   // Diagnostics on, in the bank this launch opens, before the app reads it:
   // the harness socket and every probe a test reads through are refused
   // while the switch is off, and the gate has no app-test exemption.
-  seedDiagnostics(launchBankPath(resolved.env, resolved.instanceDataDir));
+  const bankPath = launchBankPath(resolved.env, resolved.instanceDataDir);
+  seedDiagnostics(bankPath);
+  seedTranscriptView(bankPath, opts.transcriptView);
 
   // A fixture ChatGPT sign-in, in the credential file this launch reads, so a
   // test can read the signed-in rows without a real sign-in.

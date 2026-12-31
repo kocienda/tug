@@ -2646,6 +2646,7 @@ function handleSend(
             content: event.content,
             // The submission's identity, for every copy made of it after.
             submission_id: event.turnKey,
+            submitted_at: submitAt,
           },
         },
       ],
@@ -2671,6 +2672,7 @@ function handleSend(
     !state.interruptInFlight &&
     !sessionIsGone(state) &&
     state.queuedSends.every((s) => s.sent === true);
+  const queuedAt = Date.now();
   const queuedSends = [
     ...state.queuedSends,
     {
@@ -2683,7 +2685,7 @@ function handleSend(
       // Submission time, stamped here rather than at the flush: this is
       // the moment the user posted, which is what the row's timestamp
       // shows and what its position among shell rows sorts on.
-      queuedAt: Date.now(),
+      queuedAt,
       // Waiting for the network, or merely for the turn ahead of it. An
       // idle card only ever reaches this enqueue when `held` is true.
       held,
@@ -2696,7 +2698,12 @@ function handleSend(
       ? [
           {
             kind: "send-frame",
-            msg: { type: "user_message", content: event.content, submission_id: event.turnKey },
+            msg: {
+              type: "user_message",
+              content: event.content,
+              submission_id: event.turnKey,
+              submitted_at: queuedAt,
+            },
           },
         ]
       : [],
@@ -4685,9 +4692,6 @@ function buildTurnEntry(
     msgId,
     turnKey,
     origin,
-    // Replay-window stamp: a turn committing while the replay window
-    // is open is reconstructed history, not a watched live turn.
-    ...(state.phase === "replaying" ? { replayed: true } : {}),
     // The `/rewind` anchor captured during the turn ([#step-7-1]); `undefined`
     // for turns whose anchor never arrived (older sessions, wake turns).
     ...(state.pendingTurn?.promptUuid !== undefined
@@ -4859,6 +4863,7 @@ function flushQueuedHeadResult(
           // verbatim — the reducer never re-reads the bytes-store.
           content: next.content,
           submission_id: next.turnKey,
+          submitted_at: next.queuedAt,
         },
       },
     ],
@@ -5045,11 +5050,11 @@ function handleTurnComplete(
   // attached a persisted telemetry block (replay path), buildTurnEntry
   // adopts it via `mergeTurnTelemetry`; when it's undefined (live
   // path), buildTurnEntry derives the block from reducer state.
-  // `event.timestamp` (replay path) carries the original JSONL terminal
-  // assistant entry's wall-clock time; without it, `endedAt` would
-  // reset to the replay-emission time and the Z1 transcript timestamp
-  // would re-stamp on every session restore.
-  const endedAt = event.timestamp ?? Date.now();
+  // A replayed turn ends when the card saw it end, which the ledger holds, so
+  // a prompt pressed right at the end falls on the same side of it as it did
+  // live. A turn with no row there ends at its last JSONL entry's time;
+  // without either, `endedAt` would re-stamp on every session restore.
+  const endedAt = event.telemetry?.endedAt ?? event.timestamp ?? Date.now();
   const ownEntry: TurnEntry = buildTurnEntry(
     state,
     msgId,
@@ -8160,16 +8165,19 @@ function placeReplayedUserMessage(
   // `event.timestamp` (replay path) carries the original JSONL entry's
   // wall-clock submission time; without it, `submitAt` would reset to
   // the replay-emission time and the Z1 transcript timestamp would
-  // re-stamp on every session restore.
+  // re-stamp on every session restore. Where tugcast recorded the press, the
+  // Message carries that, as a live one does however long it waited; the
+  // turn is still measured from when claude took the message in.
   const now = event.timestamp ?? Date.now();
+  const pressedAt = event.submittedAt ?? now;
   const userMessage: UserMessage = {
     kind: "user_message",
     messageKey: userMessageKey(event.turnKey),
-    createdAt: now,
+    createdAt: pressedAt,
     text: event.text,
     attachments: event.atoms,
     origin: senderOrigin(event.origin),
-    submitAt: now,
+    submitAt: pressedAt,
     ...(event.submissionId !== undefined ? { submissionId: event.submissionId } : {}),
   };
 

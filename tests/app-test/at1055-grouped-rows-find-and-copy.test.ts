@@ -1,13 +1,13 @@
 /**
  * at1055-grouped-rows-find-and-copy.test.ts — Find and Copy over grouped rows
- * and a folded turn.
+ * and a condensed turn.
  *
  *   1. **Find counts what is on screen.** With rows closed, open, under a
  *      closed "Worked" and under an open one, the count equals the marks
- *      painted and the index agrees with the page. Each fold that opens adds
+ *      painted and the index agrees with the page. Each row that opens adds
  *      what it shows.
- *   2. **A copied turn is a record.** Copy on a folded turn holds every call.
- *   3. **A copied selection is what was selected.** Drawn across a folded
+ *   2. **A copied turn is a record.** Copy on a condensed turn holds every call.
+ *   3. **A copied selection is what was selected.** Drawn across a condensed
  *      turn's work, it holds the answer and nothing of the work.
  *
  * @covers tugdeck/src/components/tugways/cards/transcript-search-index.ts
@@ -28,10 +28,8 @@ import { markTrace, openFindBar, readChip, sessionDeckShape, standUpSession, tra
 import {
   answerOf,
   CHECK_COMMAND,
-  EVERY_SWITCH,
   HEAD,
   HEAD_FOLD,
-  setSwitches,
   Teller,
   workTurn,
   WORKED,
@@ -56,15 +54,14 @@ describe.skipIf(!SHOULD_RUN)("AT1055: Find and Copy over grouped rows", () => {
   test(
     "Find counts what is shown, a copied turn holds every call, and a selection only what was on screen",
     async () => {
-      const app = await launchTugApp({ testName: "at1055-grouped-rows-find-and-copy" });
+      const app = await launchTugApp({ testName: "at1055-grouped-rows-find-and-copy", transcriptView: "condensed" });
       const pasteboardBefore = readPasteboard();
       try {
         await standUpSession(app, "A", SID, sessionDeckShape(["A"], { width: 900, height: 900 }));
         const card = app.body("A");
         const until = (probe: string): Promise<unknown> => card.waitForCondition<boolean>(probe, { timeoutMs: 10_000 });
-        await setSwitches(card, EVERY_SWITCH, true);
         const tell = new Teller(app, "A", SID);
-        // The second prompt folds the first turn; nothing has folded the second.
+        // The second prompt condenses the first turn; nothing has condensed the second.
         await tell.live(workTurn("t1"));
         await tell.live(workTurn("t2"));
         await until(`document.querySelectorAll(${JSON.stringify(WORKED)}).length === 1`);
@@ -81,7 +78,7 @@ describe.skipIf(!SHOULD_RUN)("AT1055: Find and Copy over grouped rows", () => {
           "Tests green",
         ]);
 
-        // ── 1. Find, as each fold opens ───────────────────────────────────
+        // ── 1. Find, as each row opens ───────────────────────────────────
         await openFindBar(app);
         const mark = await markTrace(card);
         await app.nativeType(QUERY);
@@ -110,22 +107,23 @@ describe.skipIf(!SHOULD_RUN)("AT1055: Find and Copy over grouped rows", () => {
         const rowsOpen = await read();
         await press(`${WORKED} ${WORKED_FOLD}`);
         const workOpen = await read();
-        await press(`${turnOf("t1")} ${HEAD} ${HEAD_FOLD}`);
+        // The rows under "Worked" alone: its checks stand outside it, and would stay open.
+        await press(`${turnOf("t1")} ${HEAD}[data-worked-part="open"] ${HEAD_FOLD}`);
         const allOpen = await read();
         await press(`${WORKED} ${WORKED_FOLD}`);
-        const foldedAgain = await read();
-        const found = { closed, rowsOpen, workOpen, allOpen, foldedAgain };
+        const closedAgain = await read();
+        const found = { closed, rowsOpen, workOpen, allOpen, closedAgain };
         note("at1055 find", JSON.stringify(found));
         await app.nativeKey("Escape");
 
-        // ── 2. Copy, on the folded turn ───────────────────────────────────
+        // ── 2. Copy, on the condensed turn ───────────────────────────────────
         setPasteboard("at1055 nothing copied");
         await press(`${turnOf("t1")} [data-slot="session-z1b-copy"]`);
         await Bun.sleep(400);
         const turnCopy = readPasteboard();
         note("at1055 turn copy", turnCopy);
 
-        // ── 3. A selection across the folded work ─────────────────────────
+        // ── 3. A selection across the condensed work ─────────────────────────
         setPasteboard("at1055 nothing copied");
         const selected = await card.evalJS<string>(`(function () {
           const turn = document.querySelector(${JSON.stringify(turnOf("t1"))});
@@ -151,9 +149,9 @@ describe.skipIf(!SHOULD_RUN)("AT1055: Find and Copy over grouped rows", () => {
           expect(divergences, `${state}: the index and the page agree`).toBe(0);
         }
         expect(rowsOpen.count, "open rows add their calls").toBeGreaterThan(closed.count);
-        expect(workOpen.count, "an open fold adds the work").toBeGreaterThan(rowsOpen.count);
+        expect(workOpen.count, "the open row adds the work").toBeGreaterThan(rowsOpen.count);
         expect(allOpen.count, "and its open rows add their calls").toBeGreaterThan(workOpen.count);
-        expect(foldedAgain.count, "closing the fold takes the work out again").toBe(rowsOpen.count);
+        expect(closedAgain.count, "closing the row takes the work out again").toBe(rowsOpen.count);
 
         expect(turnCopy.split(CHECK_COMMAND).length - 1, "both checks").toBe(2);
         for (const words of ["trailingComma", "parser.ts", "lexer.ts", "tugtool arc commit", answerOf("t1")]) {

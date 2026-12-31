@@ -21,6 +21,8 @@
  *      on; one claude had already taken in is seated where it was.
  *   7. The other holds are unchanged ([B08]): a submit that must wait off
  *      the wire still flushes at the turn's end.
+ *   8. Every send says when it was pressed, however long it waited, and a
+ *      replay draws the message at that press.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -466,6 +468,62 @@ describe("mid-turn steering — the submission id", () => {
     expect(submissionIds(flushed.effects)).toEqual(["s2"]);
     const queued = flushed.state.scratch.get("s2")!.messages[0] as UserMessage;
     expect(queued.submissionId).toBe("s2");
+  });
+});
+
+describe("mid-turn steering — when the user pressed send", () => {
+  const PRESSED = 1_000;
+  /** Every waiting message, as if it had been pressed at {@link PRESSED}. */
+  const pressedEarlier = (state: CodeSessionState): CodeSessionState => ({
+    ...state,
+    queuedSends: state.queuedSends.map((waiting) => ({ ...waiting, queuedAt: PRESSED })),
+  });
+  const pressesOf = (effects: ReadonlyArray<Effect>): (number | undefined)[] =>
+    sendFrames(effects).flatMap((f) => (f.msg.type === "user_message" ? [f.msg.submitted_at] : []));
+
+  test("each way out carries the press the message is drawn at", () => {
+    const opened = reduce(fresh(), send("go", "t1"));
+    const opener = opened.state.scratch.get("t1")!.messages[0] as UserMessage;
+    expect(pressesOf(opened.effects)).toEqual([opener.submitAt]);
+
+    const steer = reduce(openTurnWithPendingTool("t2"), send("steer me", "s1"));
+    expect(pressesOf(steer.effects)).toEqual([steer.state.queuedSends[0].queuedAt]);
+
+    // Held off the wire, it goes at the turn's end with the press and not the flush.
+    const parked = reduce(openTurnWithPendingTool("t3"), { ...send("after", "s2"), queueOnly: true } as CodeSessionEvent);
+    const flushed = applyAll(pressedEarlier(parked.state), [TOOL_RESULT, ...finishTurn("m1", "done")]);
+    expect(pressesOf(flushed.effects)).toEqual([PRESSED]);
+    expect((flushed.state.scratch.get("s2")!.messages[0] as UserMessage).submitAt).toBe(PRESSED);
+  });
+
+  test("a queued prompt comes back from a replay at the press it was sent with", () => {
+    const steer = reduce(openTurnWithPendingTool("t1"), send("and then this", "s1"));
+    const [sent] = sendFrames(steer.effects).flatMap((f) => (f.msg.type === "user_message" ? [f.msg] : []));
+    // claude ran it as a turn of its own, after the first one had ended.
+    const ranAt = sent.submitted_at! + 60_000;
+    const { state } = applyAll(fresh(), [
+      { type: "replay_started" },
+      {
+        type: "add_user_message",
+        turnKey: "again",
+        text: "and then this",
+        atoms: [],
+        timestamp: ranAt,
+        submissionId: sent.submission_id,
+        submittedAt: sent.submitted_at,
+      },
+    ]);
+    const message = state.scratch.get("again")!.messages[0] as UserMessage;
+    expect([message.submitAt, message.createdAt]).toEqual([sent.submitted_at!, sent.submitted_at!]);
+    expect(state.pendingTurn?.submitAt, "the turn is measured from when claude took it in").toBe(ranAt);
+  });
+
+  test("a replayed prompt with no recorded press keeps the time claude took it in", () => {
+    const { state } = applyAll(fresh(), [
+      { type: "replay_started" },
+      { type: "add_user_message", turnKey: "old", text: "before", atoms: [], timestamp: 500, submissionId: "sub-old" },
+    ]);
+    expect((state.scratch.get("old")!.messages[0] as UserMessage).submitAt).toBe(500);
   });
 });
 

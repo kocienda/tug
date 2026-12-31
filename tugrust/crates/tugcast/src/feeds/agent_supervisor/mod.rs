@@ -2172,6 +2172,13 @@ pub(super) fn submission_id_of(payload: &[u8]) -> Option<(String, bool)> {
     Some((canonical, spelled))
 }
 
+/// When the user pressed send on a `user_message`, in epoch milliseconds, as
+/// the deck stated it. A frame nobody pressed anything for says nothing.
+fn submitted_at_of(payload: &[u8]) -> Option<i64> {
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    value.get("submitted_at")?.as_i64().filter(|at| *at > 0)
+}
+
 /// `payload` with its `submission_id` set to `id`, re-serialized; `None` when
 /// the payload is not a JSON object, in which case the caller forwards it
 /// untouched and the row's id rides nowhere else.
@@ -4299,7 +4306,7 @@ impl AgentSupervisor {
             let user_attachments = inspected.attachments.clone().unwrap_or_default();
             let mut journal_text = user_text.clone();
             let ordinary = !user_text.trim_start().starts_with('/') && inspected.content.is_some();
-            if ordinary && crate::answer_figures::answer_figures_enabled(self.bank.as_deref()) {
+            if ordinary && crate::transcript_view::condensed(self.bank.as_deref()) {
                 let block = crate::answer_figures::answer_figures_block();
                 if let Some(bytes) = append_text_block(&frame.payload, &block) {
                     frame = Frame::new(FeedId::CODE_INPUT, bytes);
@@ -4346,16 +4353,30 @@ impl AgentSupervisor {
             }
             let now = crate::session_ledger::now_millis();
             let turn_id = journal_id.clone();
+            let pressed_at = submitted_at_of(&frame.payload);
             let inserted = {
                 let session_id = tug_session_id.as_str().to_owned();
+                // The press is kept as long as the engine's own session is,
+                // which a rotated card's id no longer names.
+                let press_session = {
+                    let entry = entry_arc.lock().await;
+                    entry.engine_session_id.clone()
+                }
+                .unwrap_or_else(|| session_id.clone());
                 offload_recorder(&self.sessions_recorder, move |r| {
-                    r.insert_pending_turn(
+                    let inserted = r.insert_pending_turn(
                         &session_id,
                         &journal_id,
                         &journal_text,
                         &user_attachments,
                         now,
-                    )
+                    );
+                    if inserted.is_ok()
+                        && let Some(at) = pressed_at
+                    {
+                        r.record_prompt_press(&press_session, &journal_id, at);
+                    }
+                    inserted
                 })
                 .await
             };
@@ -4724,8 +4745,8 @@ impl AgentSupervisor {
         if call.described || call.command.is_empty() {
             return;
         }
-        let switch_on = describe::describe_commands_enabled(self.bank.as_deref());
-        if !switch_on {
+        let condensed = crate::transcript_view::condensed(self.bank.as_deref());
+        if !condensed {
             return;
         }
         let entry_arc = {
@@ -4741,7 +4762,7 @@ impl AgentSupervisor {
                 return;
             };
             let gates = describe::Gates {
-                switch_on,
+                condensed,
                 // Unreadable is private: a private session's commands never
                 // reach a second model.
                 private: ledger
@@ -4901,7 +4922,7 @@ impl AgentSupervisor {
             let mut entry = entry_arc.lock().await;
             let engine_session_id = entry.engine_session_id.clone()?;
             let gates = summaries::Gates {
-                switch_on: summaries::summarize_work_enabled(self.bank.as_deref()),
+                condensed: crate::transcript_view::condensed(self.bank.as_deref()),
                 // Unreadable is private: a private session's work never
                 // reaches a second model.
                 private: ledger
@@ -7443,6 +7464,7 @@ mod tests {
     mod telemetry;
 
     use super::*;
+    use crate::transcript_view::{CONDENSED, VERBOSE, bank_with_view};
     use std::future::pending;
     use tokio::sync::Notify;
 
@@ -11610,10 +11632,10 @@ mod tests {
     }
 
     /// A supervisor wired to describe commands: a ledger, a bank with the
-    /// setting as given, a pool that answers every turn with `answer`, and a
-    /// session with an engine id.
+    /// transcript view as given, a pool that answers every turn with `answer`,
+    /// and a session with an engine id.
     async fn describing_supervisor(
-        switch_on: bool,
+        view: &str,
         answer: &str,
     ) -> (
         AgentSupervisor,
@@ -11624,17 +11646,7 @@ mod tests {
         let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sup.session_ledger = Some(Arc::clone(&ledger));
-        let dir = tempfile::tempdir().expect("tempdir");
-        let bank = Arc::new(
-            tugbank_core::TugbankClient::open(dir.path().join("bank.db")).expect("open a bank"),
-        );
-        bank.set(
-            crate::describe_commands::DESCRIBE_COMMANDS_DOMAIN,
-            crate::describe_commands::DESCRIBE_COMMANDS_KEY,
-            tugbank_core::Value::Bool(switch_on),
-        )
-        .expect("set");
-        bank.refresh_domain(crate::describe_commands::DESCRIBE_COMMANDS_DOMAIN);
+        let (bank, dir) = crate::transcript_view::bank_with_view(view);
         sup.set_bank(Some(bank));
         sup.set_describe_agent(crate::shared_agent::test_support::scripted_aux_pool(Ok(
             answer.to_owned(),
@@ -11668,7 +11680,7 @@ mod tests {
     /// frames carry the call.
     #[tokio::test]
     async fn an_undescribed_live_call_is_given_one_line_once() {
-        let (sup, ledger, id, _dir) = describing_supervisor(true, "\"Run the tests.\"").await;
+        let (sup, ledger, id, _dir) = describing_supervisor(CONDENSED, "\"Run the tests.\"").await;
         let mut code_rx = sup.code_output.subscribe();
 
         // The call's first frame carries no input yet, and asks nothing.
@@ -11707,12 +11719,12 @@ mod tests {
             !entry.described_calls.is_empty()
         }
 
-        let (sup, _ledger, id, _dir) = describing_supervisor(false, "Run the tests").await;
+        let (sup, _ledger, id, _dir) = describing_supervisor(VERBOSE, "Run the tests").await;
         sup.describe_command(&id, &bash_use("toolu_G", "just test", false))
             .await;
-        assert!(!asked(&sup, &id).await, "the setting is off");
+        assert!(!asked(&sup, &id).await, "transcripts are verbose");
 
-        let (sup, ledger, id, _dir) = describing_supervisor(true, "Run the tests").await;
+        let (sup, ledger, id, _dir) = describing_supervisor(CONDENSED, "Run the tests").await;
         sup.describe_command(&id, &bash_use_described("toolu_G", "just test", "Run them"))
             .await;
         assert!(!asked(&sup, &id).await, "described by its author");
@@ -11780,11 +11792,11 @@ mod tests {
 
     /// A row's request is answered with one line, kept by its first and last
     /// call, and asked for once. The same row with another last call is a new
-    /// stretch, and so is a turn over the same two calls. None of it rides
-    /// the setting that describes commands.
+    /// stretch, and so is a turn over the same two calls.
     #[tokio::test]
     async fn finished_work_is_given_one_line_for_each_stretch() {
-        let (sup, ledger, _id, _dir) = describing_supervisor(false, "\"Traced the inset.\"").await;
+        let (sup, ledger, _id, _dir) =
+            describing_supervisor(CONDENSED, "\"Traced the inset.\"").await;
         let mut code_rx = sup.code_output.subscribe();
         for (scope, last) in [("row", "toolu_2"), ("row", "toolu_3"), ("turn", "toolu_3")] {
             ask_for_summary(&sup, scope, last).await;
@@ -11816,7 +11828,7 @@ mod tests {
     #[tokio::test]
     async fn a_line_the_ledger_has_is_given_back_and_not_asked_for() {
         use crate::work_summaries::{WorkKey, WorkScope, WorkSummary};
-        let (sup, ledger, _id, _dir) = describing_supervisor(false, "Another line").await;
+        let (sup, ledger, _id, _dir) = describing_supervisor(CONDENSED, "Another line").await;
         let kept = WorkSummary {
             key: WorkKey {
                 scope: WorkScope::Row,
@@ -11838,7 +11850,7 @@ mod tests {
     /// the deck as no line, and neither is kept.
     #[tokio::test]
     async fn a_request_no_line_comes_of_is_answered_with_an_empty_one() {
-        let (sup, ledger, _id, _dir) = describing_supervisor(false, &"word ".repeat(60)).await;
+        let (sup, ledger, _id, _dir) = describing_supervisor(CONDENSED, &"word ".repeat(60)).await;
         let mut code_rx = sup.code_output.subscribe();
         for session in ["sess-describe", "sess-unknown"] {
             sup.handle_control(
@@ -11865,7 +11877,7 @@ mod tests {
         assert!(kept.is_empty());
     }
 
-    /// A replaying session, a private one and the setting turned off each leave
+    /// A replaying session, a private one and a verbose transcript each leave
     /// the side model unasked, and a request that names no work is refused.
     #[tokio::test]
     async fn gated_work_asks_the_side_model_nothing() {
@@ -11880,19 +11892,11 @@ mod tests {
             let entry = sup.ledger.lock().await.get(id).cloned().unwrap();
             entry.lock().await.replay_brackets_open = open;
         }
-        fn set_switch(sup: &AgentSupervisor, on: bool) {
-            use crate::work_summaries::{SUMMARIZE_WORK_DOMAIN, SUMMARIZE_WORK_KEY};
-            let bank = sup.bank.as_ref().expect("a bank");
-            bank.set(
-                SUMMARIZE_WORK_DOMAIN,
-                SUMMARIZE_WORK_KEY,
-                tugbank_core::Value::Bool(on),
-            )
-            .expect("set");
-            bank.refresh_domain(SUMMARIZE_WORK_DOMAIN);
+        fn set_view(sup: &AgentSupervisor, view: &str) {
+            crate::transcript_view::store_view(sup.bank.as_ref().expect("a bank"), view);
         }
 
-        let (sup, ledger, id, _dir) = describing_supervisor(false, "Traced the inset").await;
+        let (sup, ledger, id, _dir) = describing_supervisor(CONDENSED, "Traced the inset").await;
         set_replaying(&sup, &id, 1).await;
         ask_for_summary(&sup, "row", "toolu_2").await;
         assert!(!asked(&sup, &id).await, "a replaying session");
@@ -11917,10 +11921,10 @@ mod tests {
         ledger
             .set_session_private("claude-describe", false)
             .unwrap();
-        set_switch(&sup, false);
+        set_view(&sup, VERBOSE);
         ask_for_summary(&sup, "row", "toolu_2").await;
-        assert!(!asked(&sup, &id).await, "the setting is off");
-        set_switch(&sup, true);
+        assert!(!asked(&sup, &id).await, "transcripts are verbose");
+        set_view(&sup, CONDENSED);
         ask_for_summary(&sup, "row", "toolu_2").await;
         assert!(asked(&sup, &id).await, "every gate open, it is asked about");
 
@@ -15313,6 +15317,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn dispatch_one_keeps_when_a_prompt_was_pressed_past_the_turns_end() {
+        // The journal row goes when the turn ends; the press is what a later
+        // replay needs, so it stays. A frame that states no press has none.
+        let (sup, ledger, _rx) = make_supervisor_with_ledger();
+        let session_id_str = "sess-dispatch-press";
+        let tug_session_id = TugSessionId::new(session_id_str);
+        seed_session_for_journal_test(&ledger, session_id_str);
+        let pressed = "0f3c1e5a-1b2c-4d5e-8f90-123456789abc";
+        let unpressed = "1f3c1e5a-1b2c-4d5e-8f90-123456789abc";
+
+        // The card has moved on to a second engine session, and the press is
+        // that one's: it outlives the first and goes with the second.
+        let entry = insert_ledger_entry(&sup, &tug_session_id).await;
+        entry.lock().await.engine_session_id = Some("segment-2".to_owned());
+        seed_session_for_journal_test(&ledger, "segment-2");
+
+        for body in [
+            serde_json::json!({
+                "tug_session_id": session_id_str, "type": "user_message", "text": "hello",
+                "submission_id": pressed, "submitted_at": 1_234,
+            }),
+            serde_json::json!({
+                "tug_session_id": session_id_str, "type": "user_message", "text": "go on",
+                "submission_id": unpressed,
+            }),
+        ] {
+            let payload = serde_json::to_vec(&body).unwrap();
+            sup.dispatch_one(Frame::new(FeedId::CODE_INPUT, payload))
+                .await;
+        }
+        sup.apply_outbound_turn_intercept(
+            &tug_session_id,
+            &turn_complete_frame(),
+            crate::session_ledger::now_millis(),
+        )
+        .await;
+
+        assert_eq!(count_pending_for_session(&ledger, session_id_str), 0);
+        let presses = || {
+            ledger
+                .prompt_presses_for(&[pressed.to_owned(), unpressed.to_owned()])
+                .unwrap()
+        };
+        let kept = HashMap::from([(pressed.to_owned(), 1_234)]);
+        assert_eq!(presses(), kept);
+        for (trashed, left) in [(session_id_str, kept), ("segment-2", HashMap::new())] {
+            ledger.mark_closed(trashed).unwrap();
+            ledger.trash(trashed).unwrap();
+            assert_eq!(presses(), left, "{trashed} trashed");
+        }
+    }
+
+    #[tokio::test]
     async fn dispatch_one_lowercases_a_submission_id_spelled_in_capitals() {
         // An uppercase UUID is the same id, so it is lowercased rather than
         // re-minted: the row and the forwarded frame carry the deck's id in
@@ -15781,29 +15838,12 @@ mod tests {
         );
     }
 
-    /// A bank holding the answer-figures setting, in a directory that has to
-    /// outlive it.
-    fn bank_with_answer_figures(on: bool) -> (Arc<tugbank_core::TugbankClient>, tempfile::TempDir) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let bank = Arc::new(
-            tugbank_core::TugbankClient::open(dir.path().join("bank.db")).expect("open a bank"),
-        );
-        bank.set(
-            crate::answer_figures::ANSWER_FIGURES_DOMAIN,
-            crate::answer_figures::ANSWER_FIGURES_KEY,
-            tugbank_core::Value::Bool(on),
-        )
-        .expect("set");
-        bank.refresh_domain(crate::answer_figures::ANSWER_FIGURES_DOMAIN);
-        (bank, dir)
-    }
-
     #[tokio::test]
     async fn the_answer_figures_block_rides_first_and_the_journal_holds_it() {
         let worktree = tempfile::tempdir().unwrap();
         let (mut sup, ledger, shell, _tx) =
             make_supervisor_with_arc(worktree.path().to_str().unwrap());
-        let (bank, _dir) = bank_with_answer_figures(true);
+        let (bank, _dir) = bank_with_view(CONDENSED);
         Arc::get_mut(&mut sup)
             .expect("the only holder")
             .set_bank(Some(bank));
@@ -15836,10 +15876,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn no_answer_figures_block_rides_a_slash_command_or_with_the_setting_off() {
-        for (on, text) in [(true, "/compact"), (false, "hello")] {
+    async fn no_answer_figures_block_rides_a_slash_command_or_a_verbose_transcript() {
+        for (view, text) in [(CONDENSED, "/compact"), (VERBOSE, "hello")] {
             let (mut sup, ledger, _rx) = make_supervisor_with_ledger();
-            let (bank, _dir) = bank_with_answer_figures(on);
+            let (bank, _dir) = bank_with_view(view);
             Arc::get_mut(&mut sup)
                 .expect("the only holder")
                 .set_bank(Some(bank));
@@ -15852,7 +15892,7 @@ mod tests {
                 .await;
 
             let queued = entry_arc.lock().await.queue.pop().expect("frame queued");
-            assert_eq!(queued.payload, payload, "on: {on}, text: {text}");
+            assert_eq!(queued.payload, payload, "view: {view}, text: {text}");
         }
     }
 

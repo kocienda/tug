@@ -57,7 +57,6 @@ import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store"
 import type { ToolCallPhase } from "@/lib/code-session-store/tool-call-phase-visual";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { reportTable } from "@/lib/report-model";
-import { useShownSummaries } from "@/lib/summarize-work-store";
 import { checkOutcome, type TurnCheck } from "@/lib/transcript-rows/checks";
 import {
   type ChangedFile,
@@ -311,7 +310,7 @@ export function TranscriptRowHead({
   const { open, setOpen } = useTranscriptRowFold(row.key);
   const jobRunning = useAnyJobRunning(session, row.calls);
   const written = useSyncExternalStore(session.subscribe, () => session.getSnapshot().commandDescriptions);
-  const summaries = useShownSummaries(session);
+  const summaries = useSyncExternalStore(session.subscribe, () => session.getSnapshot().workSummaries);
   const { line, named } = useRowTitle(row, checks, written, summaries, session, turnInterrupted);
   const unsettled = useWorkUnsettled(session, rowStretch(row));
   const members = useMemberPhases(row, phases, session);

@@ -1191,6 +1191,12 @@ export interface AddUserMessageEvent {
    * The reducer drops a second copy of an id the bracket already holds.
    */
   submissionId?: string;
+  /**
+   * When the user pressed send (the wire frame's `submittedAt`), where tugcast
+   * recorded it. {@link timestamp} is when claude took the message in, which
+   * for a queued one is later.
+   */
+  submittedAt?: number;
   [key: string]: unknown;
 }
 

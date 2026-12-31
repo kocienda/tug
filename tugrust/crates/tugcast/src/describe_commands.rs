@@ -1,10 +1,9 @@
-//! **Describe shell commands in plain words**: the app-wide setting behind the
-//! plain-words Bash header, and the one line tugcast has written for a call
-//! that arrived with no description of its own.
+//! The one line tugcast has written, in plain words, for a shell command that
+//! arrived with no description of its own.
 //!
-//! The deck reads the key to choose what a Bash block's header shows. tugcast
-//! reads the same key before it spends a side model's turn, so nothing is
-//! asked while the setting is off.
+//! It heads the command's block in a condensed transcript
+//! (`transcript_view`). tugcast reads that setting before it spends a side
+//! model's turn, so nothing is asked while transcripts are verbose.
 //!
 //! A Bash call from Claude Code usually carries a `description`. One that does
 //! not, and every call from an engine whose shell tool has no such argument,
@@ -17,15 +16,8 @@
 
 use std::sync::Arc;
 
-use tugbank_core::{TugbankClient, Value};
-
 use crate::feeds::session_digest::{DigestKind, SessionDigest, clip};
 use crate::shared_agent::SharedAgentPool;
-
-/// The tugbank domain and key of the setting. The deck names the same pair in
-/// its settings API.
-pub const DESCRIBE_COMMANDS_DOMAIN: &str = "dev.tugapp.transcript";
-pub const DESCRIBE_COMMANDS_KEY: &str = "describe_commands";
 
 /// The shared-agent job that writes the line.
 pub const DESCRIBE_COMMAND_JOB: &str = "describe_command";
@@ -51,23 +43,6 @@ Answer with that one line and nothing else. At most 80 characters. No flags, no 
 If you cannot tell what the command is for, name what it does in the plainest words you can.
 
 Answer only from this message.";
-
-/// What a stored value says: on only for a stored `true`. Absent, `false` and
-/// wrongly typed all read as off, because the setting is off by default.
-pub fn parse_describe_commands(stored: Option<&Value>) -> bool {
-    matches!(stored, Some(Value::Bool(true)))
-}
-
-/// Whether the setting is on. No bank, or a bank that cannot be read, is off.
-pub fn describe_commands_enabled(bank: Option<&TugbankClient>) -> bool {
-    let Some(bank) = bank else {
-        return false;
-    };
-    match bank.get(DESCRIBE_COMMANDS_DOMAIN, DESCRIBE_COMMANDS_KEY) {
-        Ok(stored) => parse_describe_commands(stored.as_ref()),
-        Err(_) => false,
-    }
-}
 
 /// A Bash `tool_use` as this module reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,8 +84,8 @@ pub fn parse_bash_call(payload: &[u8]) -> Option<BashCall> {
 /// Everything that decides whether a call is asked about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Gates {
-    /// The setting is on.
-    pub switch_on: bool,
+    /// Transcripts are condensed.
+    pub condensed: bool,
     /// The session is private, or its privacy could not be read.
     pub private: bool,
     /// The frame is a replayed one: the call ran in the past.
@@ -121,9 +96,9 @@ pub struct Gates {
 
 /// Whether to ask the side model about `call`. Only a live call with a
 /// command and no description of its own, in a session that is not private,
-/// while the setting is on, and only once.
+/// while transcripts are condensed, and only once.
 pub fn should_ask(call: &BashCall, gates: Gates) -> bool {
-    gates.switch_on
+    gates.condensed
         && !gates.private
         && !gates.replaying
         && !gates.already_asked
@@ -244,31 +219,11 @@ mod tests {
     }
 
     const OPEN: Gates = Gates {
-        switch_on: true,
+        condensed: true,
         private: false,
         replaying: false,
         already_asked: false,
     };
-
-    #[test]
-    fn only_a_stored_true_reads_on() {
-        assert!(parse_describe_commands(Some(&Value::Bool(true))));
-    }
-
-    #[test]
-    fn absent_false_and_mistyped_read_off() {
-        assert!(!parse_describe_commands(None));
-        assert!(!parse_describe_commands(Some(&Value::Bool(false))));
-        assert!(!parse_describe_commands(Some(&Value::String(
-            "true".to_owned()
-        ))));
-        assert!(!parse_describe_commands(Some(&Value::I64(1))));
-    }
-
-    #[test]
-    fn no_bank_reads_off() {
-        assert!(!describe_commands_enabled(None));
-    }
 
     #[test]
     fn a_bash_call_is_read_with_whether_it_was_described() {
@@ -314,11 +269,11 @@ mod tests {
             !should_ask(
                 &bare,
                 Gates {
-                    switch_on: false,
+                    condensed: false,
                     ..OPEN
                 }
             ),
-            "the setting is off"
+            "transcripts are verbose"
         );
         assert!(
             !should_ask(

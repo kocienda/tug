@@ -28,7 +28,7 @@ import { hookRefusalReason, type ToolCallPhase } from "@/lib/code-session-store/
 import { basename } from "@/lib/display-path";
 
 import { callKind } from "./call-kind";
-import type { CheckHistory, CheckOutcome, CheckState } from "./checks";
+import type { CheckHistory, CheckState } from "./checks";
 import { commandLine, type Lookup, lookupsOf } from "./lookups";
 import type { GroupKind } from "./rows";
 
@@ -39,7 +39,7 @@ export const ROW_NAMES: Readonly<Record<GroupKind, string>> = {
   edit: "Changed",
 };
 
-/** The name over a finished turn's folded work. */
+/** The name over a finished turn's condensed work. */
 export const WORKED_NAME = "Worked";
 
 /** The lines a side model wrote for calls that had none, by call. */
@@ -438,18 +438,17 @@ function listed(parts: readonly string[]): string {
 }
 
 /**
- * What a finished turn's folded calls came to, leaving out what there was none
- * of, or `undefined` when they neither read, changed nor checked anything.
- * `checks` is how they left the checks they ran.
+ * What a finished turn's condensed calls came to, leaving out what there was none
+ * of, or `undefined` when they neither read nor changed anything. The turn's
+ * checks are never among them.
  */
-export function workedLine(calls: readonly ToolUseMessage[], checks: CheckOutcome): string | undefined {
+export function workedLine(calls: readonly ToolUseMessage[]): string | undefined {
   const kinds = calls.map((call) => callKind(call, true));
   const reads = kinds.filter((kind) => kind === "read").length;
   const files = rowFiles(calls.filter((_, at) => kinds[at] === "edit")).length;
   const parts: string[] = [];
   if (reads > 0) parts.push(reads === 1 ? "read once" : `read ${reads} times`);
   if (files > 0) parts.push(`changed ${files} ${files === 1 ? "file" : "files"}`);
-  if (checks !== null) parts.push(`left the checks ${checks}`);
   const line = listed(parts);
   return line === "" ? undefined : capitalized(line);
 }

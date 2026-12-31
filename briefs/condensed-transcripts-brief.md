@@ -70,7 +70,7 @@ Magnification stays above it. The setting is one string value in `dev.tugapp.tra
 7. **Reds made good.** A check that failed and was then turned green by a later run in the same turn keeps its red and gains a line under it saying it was made good.
 8. **A finished turn's work, under one row.** Once a turn is over and the user sends the next prompt, its calls, its thinking and what the model said between calls go under one **Worked** row, and the answer stands right under the prompt. Notes, the turn's pictures, any call that drew a chart, and every report ([B07]) stay out. The row opens to the work.
 9. **Answers that draw.** The model is told to draw what an answer describes when it has a shape: a chart for a trend, a comparison or a spread, a diagram for how parts fit or an order of events. An answer with no shape is written plainly.
-10. **The session's turns at its head.** A figure at the top of the transcript draws each turn by its time, so the long one is found without scrolling, and each bar goes to its turn.
+10. **The session's turns at its head.** A figure at the top of the transcript draws each turn by its time, so the long one is found without scrolling. (Corrected 2026-12-31: this said each bar goes to its turn. The bars carry the turns' numbers and no links, and [B03] takes the features as they stand.)
 
 One rule holds for all the grouping while a turn runs: a row is born where its first call stands and never moves, a call joins the row before it only when nothing else was painted between them, and a row only gains. The side-model lines of 1 and 6 are never asked for in a private session or on a replay ([F07]).
 
@@ -87,7 +87,11 @@ This list is the itemized description the user asked for, and it is what the rel
 
 **[B06] A turn is condensed once, by the user's next prompt, and by nothing else.** The second clause of `workFolded` ([F02]), a replayed turn the page never showed live, is removed. After it, a reload or a relaunch redraws each turn in the state it was in: a turn followed by a prompt of the user's comes back condensed, and the last turn of a session, or one followed only by an arc stage's prompt, comes back with its work standing. This reverses the second half of [B03] of `briefs/grouped-transcript-brief.md`, "or the session is reopened", and that brief is amended with this one. The user's rule in full: "once we condense a turn, it is never further condensed later on", and what was on screen after that one condense is what every later reload and relaunch shows.
 
+*Settled 2026-12-31, while building it.* A turn and the prompts pressed while it ran are one run of work, and end together when the last of them does. claude takes such a prompt in as part of the same exchange; the live card holds the two as one turn and a replay brings back two, so without this a prompt pressed during the second would condense the first only after a reload. The first prompt pressed after the run ends condenses all of it.
+
 **[B07] A report is never under the "Worked" row.** A Checks row, and any call that reported outside one, stays out of it, as a call that drew a chart already does ([F04]). The user's answer to whether report sections stay out altogether was "yes". So a report once shown is in view after every reload, whether or not its turn has been condensed, and item 8 of [B03] says so. Find's index follows, since what is hidden is what is not searched.
+
+*Settled 2026-12-31, while building it.* A subagent's block is drawn open, so a report by one of its calls is in view inside it, and that block stays out as well. A turn whose every call stays out has nothing to condense and gets no "Worked" row, as with one that only drew charts. With the checks always in view, the row no longer says how they were left, and its dot no longer turns red for them.
 
 **[B08] A new bank starts Condensed, and a bank that already exists is told Verbose once.** The value absent reads as Condensed. The tugbank schema goes to version 3 with a migration that writes Verbose into `dev.tugapp.transcript` and deletes the eleven old keys. By [F08] that migration runs exactly on a bank made by an earlier version and never on one made by this version, which is the line the user asked for:
 
@@ -103,11 +107,15 @@ It includes an existing install that had the switches turned on: it reads Verbos
 
 **[B09] A relaunch is covered by app-tests.** One for each thing this brief says a relaunch leaves alone: a turn with its work standing, a condensed turn, a turn with reports ([F09]), and a row the user opened ([F06]). And one that changes a transcript to Verbose and back and finds the same drawing ([B05]).
 
+*Settled 2026-12-31, while building it.* A row the user opened, and an opened "Worked" row, come back open after a relaunch; [F06] needed no fix. The relaunch did show one defect of Condensed: tugcast recorded each prompt as sent, with the "Answers that draw" block Tug appends for the model, so the line under a card's name went on into that block. It now records what the user typed.
+
 ---
 
 ## Open Questions {#open-questions}
 
 - **Does a replay know when a prompt was pressed, and when a turn ended?** [B06] rests on comparing the two after a replay. Live, a prompt typed while a turn ran and sent after it does not condense that turn, because its press came before the turn's end. `submitAt` is stamped from the clock in the reducer in at least one path (`reducer.ts`, near line 2544), and it was not read which path a replayed prompt takes or what `endedAt` a replayed turn carries. If a replayed prompt carries only the time it went out, a queued prompt condenses on replay a turn it did not condense live, which breaks the rule. If it carries the time of the replay, every turn would read as followed by a press. It is settled by reading the replay path of the reducer and what the session's record holds for each prompt; if the press time is not recorded, recording it is part of this work.
+
+  *Settled 2026-12-31.* Neither time came back. A replayed prompt carried when claude took it in, and a replayed turn ended at its last transcript record, a little before the card saw it end. tugcast now records each press and returns it, and returns the end the card saw, which it already kept with the turn's timings. A turn that was cut off ends at its own last record, where it had ended at the next prompt's. Prompts sent before this was recorded keep the time claude took them in, so one that had waited in the queue condenses the turn before it when it is reopened.
 
 ---
 

@@ -4,19 +4,18 @@
  *
  *   1. **A red made good.** The mark comes with the green that made it, and
  *      not before.
- *   2. **The work folds on a press.** A prompt queued while the turn ran is
- *      taken up after it and folds nothing. The next prompt the user sends
- *      folds the work of both, and their answers stay.
- *   3. **Reopened.** A relaunched app told the same two turns draws the same
- *      figures in their rows of checks, with the work folded. Each turn ends
- *      with where its time went, and the session opens with its turns, in a
- *      figure whose height another turn does not change.
+ *   2. **The work is condensed on a press.** A prompt queued while the turn ran is
+ *      taken up after it and condenses nothing. The next prompt the user sends
+ *      condenses the work of both, and their answers stay.
+ *   3. **Reopened.** A relaunched app told the same turns draws the same
+ *      figures in their rows of checks. The work of the turns that had a prompt
+ *      after them is condensed, and the last turn's stands. The session opens
+ *      with its turns, in a figure whose height another turn does not change.
  *
  * @family at1054-grouped-turn
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.css
  * @covers tugdeck/src/components/tugways/cards/transcript-worked.ts
- * @covers tugdeck/src/components/tugways/cards/transcript-turn-time.tsx
  * @covers tugdeck/src/components/tugways/cards/session-head-figure.tsx
  * @covers tugdeck/src/components/tugways/cards/session-head-figure.css
  * @covers tugdeck/src/components/tugways/cards/reds-made-good.ts
@@ -37,14 +36,11 @@ import {
   answerOf,
   AT,
   blockOf,
-  EVERY_SWITCH,
   HEAD,
   MADE_GOOD,
   RUNS,
   SESSION_HEAD,
-  setSwitches,
   Teller,
-  TURN_TIME,
   workTurn,
   WORKED,
 } from "./grouped-turn-fixture";
@@ -84,13 +80,12 @@ async function stand(app: App): Promise<{ card: BodyApp; tell: Teller; until: (p
 
 describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", () => {
   test(
-    "a red is made good, the next prompt folds the work, and a relaunch draws the same figures",
+    "a red is made good, the next prompt condenses the work, and a relaunch draws the same figures",
     async () => {
       let live: Checks[] = [];
-      const app = await launchTugApp({ testName: "at1054-finished" });
+      const app = await launchTugApp({ testName: "at1054-finished", transcriptView: "condensed" });
       try {
         const { card, tell, until } = await stand(app);
-        await setSwitches(card, EVERY_SWITCH, true);
 
         // ── 1. The red, and then the green that makes it good ─────────────
         const one = workTurn("t1");
@@ -114,7 +109,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         const kept = join(tmpdir(), "at1054-checks.png");
         copyFileSync((await card.screenshot()).path, kept);
         note(`at1054 screenshot: ${kept}`);
-        const foldedWaiting = await card.evalJS<number>(count(WORKED));
+        const condensedWaiting = await card.evalJS<number>(count(WORKED));
         await tell.frames([
           { type: "follow_on_started", submissionId: queued, content: [{ type: "text", text: two.prompt }] },
         ]);
@@ -122,11 +117,11 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
         await tell.end(two);
         await until(`document.body.textContent.includes(${JSON.stringify(answerOf("t2"))})`);
         await Bun.sleep(300);
-        const foldedByQueue = await card.evalJS<number>(count(WORKED));
+        const condensedByQueue = await card.evalJS<number>(count(WORKED));
 
         await tell.open(workTurn("t3"));
         await until(`${count(WORKED)} === 2`);
-        const folded = await card.evalJS<{ work: number[]; answers: boolean[] }>(`(function () {
+        const condensed = await card.evalJS<{ work: number[]; answers: boolean[] }>(`(function () {
           const shown = (id) => document.querySelector(id).getBoundingClientRect().height;
           const said = Array.from(document.querySelectorAll(".session-card-transcript-code-body"));
           const answer = (words) => said.some((el) => el.textContent.includes(words) && el.getBoundingClientRect().height > 0);
@@ -138,8 +133,8 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
 
         expect(markedEarly, "nothing has made the red good yet").toBe(0);
         expect(marked).toBe("Made good later: 2 files passed");
-        expect([foldedWaiting, foldedByQueue], "a prompt pressed before the turn ended folds nothing").toEqual([0, 0]);
-        expect(folded, "the next prompt folds the work of both and leaves their answers").toEqual({
+        expect([condensedWaiting, condensedByQueue], "a prompt pressed before the turn ended condenses nothing").toEqual([0, 0]);
+        expect(condensed, "the next prompt condenses the work of both and leaves their answers").toEqual({
           work: [0, 0],
           answers: [true, true],
         });
@@ -148,17 +143,16 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
       }
 
       // ── 3. The same session, in an app that never saw it live ────────────
-      const again = await launchTugApp({ testName: "at1054-reopened" });
+      const again = await launchTugApp({ testName: "at1054-reopened", transcriptView: "condensed" });
       try {
         const { card, tell, until } = await stand(again);
-        await setSwitches(card, EVERY_SWITCH, true);
-        await tell.replay([workTurn("t1"), workTurn("t2")]);
-        await until(`${count(WORKED)} === 2 && ${count(`${TURN_TIME} ${DRAWN}`)} === 2 && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
+        await tell.replay([workTurn("t1"), workTurn("t2"), workTurn("t3")]);
+        await until(`${count(WORKED)} === 2 && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
+        const lastStands = await card.evalJS<boolean>(
+          `document.querySelector('[data-tool-use-id^="t3-"]').closest(".session-card-transcript-assistant-turn").querySelector(${JSON.stringify(WORKED)}) === null`,
+        );
         const reopened = await card.evalJS<Checks[]>(checksOf("t1"));
         note("at1054 reopened checks", JSON.stringify(reopened));
-        const titles = await card.evalJS<string[]>(
-          `Array.from(document.querySelectorAll(${JSON.stringify(TURN_TIME)})).map((el) => el.textContent)`,
-        );
         await card.evalJS(`(document.querySelector(${JSON.stringify(SCROLLER)}).scrollTop = 0, true)`);
         await Bun.sleep(200);
         const readHead = `(function () {
@@ -170,18 +164,17 @@ describe.skipIf(!SHOULD_RUN)("AT1054: a grouped turn, finished and reopened", ()
           };
         })()`;
         const head = await card.evalJS<{ height: number; gap: number }>(readHead);
-        const three = workTurn("t3");
-        await tell.live(three);
-        await until(`document.querySelector(${JSON.stringify(SESSION_HEAD)}).textContent.includes("3 turns") && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
+        await tell.live(workTurn("t4"));
+        await until(`document.querySelector(${JSON.stringify(SESSION_HEAD)}).textContent.includes("4 turns") && ${count(`${SESSION_HEAD} ${DRAWN}`)} === 1`);
         const later = await card.evalJS<{ height: number; gap: number }>(readHead);
-        note("at1054 session head", JSON.stringify({ head, later, titles }));
+        note("at1054 session head", JSON.stringify({ head, later }));
 
         expect(live.map((row) => row.cells), "a red run, and then a green one under the red it followed").toEqual([
           ["pass", "fail"],
           ["pass", "fail", "pass", "pass"],
         ]);
+        expect(lastStands, "the last turn has had no prompt after it, so its work stands").toBe(true);
         expect(reopened, "a reopened turn draws the figures it drew live").toEqual(live);
-        for (const title of titles) expect(title).toContain("Reading took 30% of the turn's 2m 00s");
         expect(head.gap, "the chart's header is at its top").toBeLessThan(2);
         expect(later.height, "another turn does not change the figure's height").toBe(head.height);
       } finally {

@@ -255,4 +255,22 @@ describe("translateJsonlSession — orphan synthesis with content arrival ([D13]
     expect(turnCompletes[0].msg_id).toBe("msg_multi");
     expect(turnCompletes[0].result).toBe("interrupted");
   });
+
+  test("the turn ends when its own last entry was written, not when the next prompt's was", async () => {
+    const at = (entry: string, iso: string, more: object = {}): string =>
+      JSON.stringify({ ...JSON.parse(entry), timestamp: iso, ...more });
+    const session = [
+      at(userTextEntry("go"), "2026-12-31T09:00:00.000Z"),
+      at(assistantPartialEntry("msg_cut", "part of"), "2026-12-31T09:00:05.000Z"),
+      at(userTextEntry("[Request interrupted by user]"), "2026-12-31T09:00:07.000Z"),
+      at(userTextEntry("claude's own words, written for the next prompt"), "2026-12-31T10:00:00.000Z", { isMeta: true }),
+    ];
+    const next = at(userTextEntry("next"), "2026-12-31T10:00:00.000Z");
+    const endOf = async (jsonl: string[]): Promise<number | undefined> =>
+      (await collectSession(jsonl.join("\n"))).find((m): m is TurnComplete => m.type === "turn_complete")?.timestamp;
+
+    const cut = Date.parse("2026-12-31T09:00:07.000Z");
+    expect(await endOf(session), "as the last turn of the file").toBe(cut);
+    expect(await endOf([...session, next]), "with a prompt after it").toBe(cut);
+  });
 });

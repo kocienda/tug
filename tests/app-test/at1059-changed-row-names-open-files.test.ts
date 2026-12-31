@@ -29,7 +29,7 @@ import { join } from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { waitForBodyReady } from "./_harness/card-reach";
 import { sessionDeckShape, standUpSession } from "./find-probes";
-import { GROUPING, HEAD, setSwitches, Teller, type Turn } from "./grouped-turn-fixture";
+import { HEAD, Teller, type Turn } from "./grouped-turn-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -104,11 +104,10 @@ describe.skipIf(!SHOULD_RUN)("AT1059: the files a Changed row names", () => {
   test(
     "light under the pointer, and open where they were changed",
     async () => {
-      const app = await launchTugApp({ testName: "at1059-changed-row-names" });
+      const app = await launchTugApp({ testName: "at1059-changed-row-names", transcriptView: "condensed" });
       try {
         await standUpSession(app, "A", "at1059-A", sessionDeckShape(["A"], { width: 900, height: 700 }));
         const card = app.body("A");
-        await setSwitches(card, GROUPING, true);
         await new Teller(app, "A", "at1059-A").live(turn());
         const line = `document.querySelector(${JSON.stringify(`${HEAD} [data-slot="transcript-row-line"]`)})`;
         await card.waitForCondition<boolean>(`${line}?.textContent === "parser.ts and lexer.ts"`, { timeoutMs: 10_000 });

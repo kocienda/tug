@@ -1,6 +1,6 @@
 /**
  * TranscriptRowLine — the words in the head of a grouped row, and in the head
- * of a finished turn's folded work.
+ * of a finished turn's condensed work.
  *
  * A title that is still to change is held to one line: the words of a call at
  * work, and the count of what ended calls came to until the line written for

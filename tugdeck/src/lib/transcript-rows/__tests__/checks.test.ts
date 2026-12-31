@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { Report, Run } from "@/lib/report-store";
 
-import { type CheckEnd, checkHistories, checkOutcome, checksLeft, madeGood, turnChecks } from "../checks";
+import { type CheckEnd, checkHistories, checkOutcome, madeGood, turnChecks } from "../checks";
 
 const bash = (id: string, command: string, more: Partial<ToolUseMessage> = {}): ToolUseMessage => ({
   kind: "tool_use",
@@ -262,32 +262,6 @@ describe("a red made good", () => {
     ];
     const marked = turn.map((_, at) => Object.keys(marksOf(...turn.slice(0, at + 1))));
     expect(marked).toEqual([[], [], [], ["1"], ["0", "1"]]);
-  });
-});
-
-describe("how a turn's work left its checks", () => {
-  /** Each command with whether its call failed; `among` picks the calls asked about. */
-  const left = (ran: [command: string, failed?: "failed"][], among = ran.map((_, at) => at)) =>
-    checksLeft(
-      checksOf(ran.map(([command], at) => bash(String(at), command))),
-      ({ toolUseId }) => ({ end: { phase: ran[Number(toolUseId)][1] ? "error" : "success" }, report: null }),
-      new Set(among.map(String)),
-    );
-
-  test("by the latest run of every check", () => {
-    expect(left([["bun test", "failed"], ["bunx tsc"], ["bun test"]])).toBe("green");
-    expect(left([["bun test"], ["bunx tsc"], ["bun test", "failed"]])).toBe("red");
-    expect(left([["bun test", "failed"], ["bunx tsc"]])).toBe("red");
-  });
-
-  test("a run nobody can judge changes nothing, and nothing known says nothing", () => {
-    expect(left([["bun test", "failed"], ["bun test | tail -3"]])).toBe("red");
-    expect(left([["bun test | tail -3"]])).toBeNull();
-    expect(left([["ls"]])).toBeNull();
-  });
-
-  test("only the calls asked about count", () => {
-    expect(left([["bunx tsc", "failed"], ["bun test"]], [1])).toBe("green");
   });
 });
 

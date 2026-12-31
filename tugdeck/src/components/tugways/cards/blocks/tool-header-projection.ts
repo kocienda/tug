@@ -170,18 +170,18 @@ interface HeaderProjection {
  * routing via the same helpers it uses.
  *
  * The header holds two texts, the command and the call's description, and a
- * stylesheet shows one: the description while the Describe Commands switch is
- * on and the call has one, the command otherwise. `describeCommands` is that
- * switch, so the target projected is the one on screen. The same rules hide
- * the tool's name while the switch is on and there is a command, so it is not
- * projected then; a commit's composed name stays. A call with no
+ * stylesheet shows one: the description where the transcript is condensed
+ * and the call has one, the command otherwise. `condensed` is that setting, so
+ * the target projected is the one on screen. The same rules hide the tool's
+ * name where it is condensed and there is a command, so it is not projected
+ * then; a commit's composed name stays. A call with no
  * description of its own may have been given a line by a side model;
  * `written` is the session's lines by call, and the call's stands where its
  * own would.
  */
 function bashHeader(
   message: ToolUseMessage,
-  describeCommands: boolean,
+  condensed: boolean,
   written: Readonly<Record<string, string>>,
 ): HeaderProjection {
   const input = narrowBashInput(message.input);
@@ -189,7 +189,7 @@ function bashHeader(
   const hasCommand = command !== undefined && command !== "";
   // The block draws neither text until the command has begun to arrive.
   const described =
-    describeCommands && command !== undefined
+    condensed && command !== undefined
       ? (bashDescription(input.description) ?? bashDescription(written[message.toolUseId]))
       : undefined;
   const terminal = composeTerminalData(
@@ -206,7 +206,7 @@ function bashHeader(
     return { name: "Git Commit", target: described ?? command };
   }
   return {
-    name: describeCommands && hasCommand ? undefined : message.toolName,
+    name: condensed && hasCommand ? undefined : message.toolName,
     target: described ?? (hasCommand ? command : undefined),
   };
 }
@@ -251,18 +251,18 @@ function fileRefHeader(
 /**
  * The header text of one top-level tool call, in DOM order. Empty for a
  * hidden tool (no ink at all) and for `TaskInlineToolBlock`, which renders a
- * quiet marker line rather than a block header. `describeCommands` is the
- * Describe Commands switch, which decides which of a Bash header's two texts
+ * quiet marker line rather than a block header. `condensed` says how
+ * the transcript is drawn, which decides which of a Bash header's two texts
  * is on screen, and `written` the lines a side model wrote for calls that
  * had no description, by call.
  */
 export function toolHeaderParts(
   message: ToolUseMessage,
-  describeCommands = false,
+  condensed = false,
   written: Readonly<Record<string, string>> = NO_WRITTEN_DESCRIPTIONS,
 ): string[] {
   const factory = renderedToolBlock(message);
-  const projection = projectHeader(factory, message, describeCommands, written);
+  const projection = projectHeader(factory, message, condensed, written);
   const parts: string[] = [];
   if (projection.name !== undefined && projection.name !== "") {
     parts.push(projection.name);
@@ -276,13 +276,13 @@ export function toolHeaderParts(
 function projectHeader(
   factory: ReturnType<typeof renderedToolBlock>,
   message: ToolUseMessage,
-  describeCommands: boolean,
+  condensed: boolean,
   written: Readonly<Record<string, string>>,
 ): HeaderProjection {
   const name = message.toolName;
   switch (factory) {
     case BashToolBlock:
-      return bashHeader(message, describeCommands, written);
+      return bashHeader(message, condensed, written);
     case ReadToolBlock:
       return fileRefHeader(message, narrowReadInput(message.input).file_path);
     case WriteToolBlock: {

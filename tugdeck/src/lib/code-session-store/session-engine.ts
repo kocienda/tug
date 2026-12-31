@@ -1097,6 +1097,7 @@ export class SessionEngine {
       ...(frame.submissionId !== undefined && frame.submissionId.length > 0
         ? { submissionId: frame.submissionId }
         : {}),
+      ...(frame.submittedAt !== undefined ? { submittedAt: frame.submittedAt } : {}),
       ...(seedSummary !== null ? { compactionSummary: seedSummary } : {}),
       ...(suppressedTurn ? { suppressedTurn: true } : {}),
     };

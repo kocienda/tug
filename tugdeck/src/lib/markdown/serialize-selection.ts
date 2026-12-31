@@ -488,7 +488,7 @@ function marksOf(node: Node): Marks {
 
 /**
  * What is mounted and not on screen says so with this attribute, the one Find
- * skips it by: a closed row's calls, a folded turn's work. A range drawn
+ * skips it by: a closed row's calls, a condensed turn's work. A range drawn
  * across it holds its text all the same, and nobody selected that.
  */
 const NOT_ON_SCREEN: NodeFilter = {

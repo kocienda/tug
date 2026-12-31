@@ -17,7 +17,6 @@ import type { JobItem } from "@/lib/code-session-store/select-jobs";
 import { turnEntry, userMessage } from "@/lib/code-session-store/__tests__/_helpers/messages";
 import { bash, read, say, tool } from "@/lib/transcript-rows/__tests__/recorded-turns";
 import { type WorkSummaryRequest, workStretchKey } from "@/lib/transcript-rows/work-summary";
-import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
 import { UnsettledWorkStore } from "@/lib/unsettled-work-store";
 
 import { type CheckRecords, rowTitle } from "../reds-made-good";
@@ -31,13 +30,6 @@ beforeAll(() => {
   registerToolBlock("edit", EditToolBlock);
 });
 
-const GROUPED: TranscriptView = {
-  ...TRANSCRIPT_VIEW_OFF,
-  group_reading: true,
-  group_checks: true,
-  group_edits: true,
-  quiet_records: true,
-};
 const NO_REPORTS = { get: () => null, getSettled: () => null };
 
 const done = (call: ToolUseMessage, more: Partial<ToolUseMessage> = {}): ToolUseMessage => ({
@@ -51,9 +43,8 @@ const done = (call: ToolUseMessage, more: Partial<ToolUseMessage> = {}): ToolUse
 class FakeSession {
   readonly asked: WorkSummaryRequest[] = [];
   readonly unsettled = new UnsettledWorkStore();
-  isOn = true;
+  isCondensed = true;
   isPrivate = false;
-  view = GROUPED;
   private readonly heard = new Set<() => void>();
   private readonly spoken = new Set<() => void>();
   private readonly streamed = new Map<string, string>();
@@ -86,9 +77,8 @@ class FakeSession {
   watch(): this {
     watchFinishedWork(
       this.session,
-      () => this.isOn,
+      () => this.isCondensed,
       () => this.isPrivate,
-      () => this.view,
     );
     return this;
   }
@@ -114,8 +104,11 @@ class FakeSession {
     for (const listener of this.spoken) listener();
   }
 
+  /** The rows asked about, by first and last call. */
   get stretches(): string[] {
-    return this.asked.map(({ firstCall, lastCall }) => `${firstCall}-${lastCall}`);
+    return this.asked
+      .filter(({ scope }) => scope === "row")
+      .map(({ firstCall, lastCall }) => `${firstCall}-${lastCall}`);
   }
 }
 
@@ -212,10 +205,10 @@ describe("what is never asked about", () => {
     expect(session.stretches).toEqual([]);
   });
 
-  test("rows that finish while the setting is off, unlike the ones after it is on", () => {
-    const session = begun((made) => (made.isOn = false));
+  test("rows that finish while transcripts are verbose, unlike the ones after they are condensed", () => {
+    const session = begun((made) => (made.isCondensed = false));
     session.turn(work);
-    session.isOn = true;
+    session.isCondensed = true;
     session.turn([...work, done(read("r2")), say("And there.")]);
     expect(session.stretches).toEqual(["r2-r2"]);
   });
@@ -236,10 +229,17 @@ describe("what is never asked about", () => {
     expect(session.stretches).toEqual(["r2-r2"]);
   });
 
-  test("rows that are not drawn, and stretches of work records", () => {
-    const session = begun((made) => (made.view = TRANSCRIPT_VIEW_OFF));
+  test("a turn that ran while transcripts were verbose, whatever they are now", () => {
+    const session = begun((made) => (made.isCondensed = false));
     session.turn(work);
-    expect(session.stretches).toEqual([]);
+    session.end(work);
+    session.isCondensed = true;
+    session.set({ jobs: [] });
+    session.turn([], "t2");
+    expect(session.asked).toEqual([]);
+  });
+
+  test("stretches of work records", () => {
     const records = begun();
     records.turn([done(bash("w1", "tugtool arc commit x")), say("Done.")]);
     expect(records.stretches).toEqual([]);
@@ -286,7 +286,7 @@ describe("whose title is still to change", () => {
   test("not a finished row that is never asked about", () => {
     for (const prepare of [
       (made: FakeSession) => void (made.isPrivate = true),
-      (made: FakeSession) => void (made.isOn = false),
+      (made: FakeSession) => void (made.isCondensed = false),
       (made: FakeSession) => made.set({ phase: "replaying" }),
     ]) {
       const session = begun(prepare);
@@ -342,8 +342,7 @@ describe("what is said of a row", () => {
   });
 });
 
-describe("a finished turn's folded work", () => {
-  const folding = (session: FakeSession): void => void (session.view = { ...GROUPED, fold_finished: true });
+describe("a finished turn's condensed work", () => {
   const turns = (session: FakeSession): WorkSummaryRequest[] => session.asked.filter(({ scope }) => scope === "turn");
   const reads = [done(read("r1")), done(read("r2", "b.ts"))];
   const edit = done(tool("e1", "Edit", { file_path: "/w/a.ts" }), { status: "error" });
@@ -351,7 +350,7 @@ describe("a finished turn's folded work", () => {
   const work = [say("Let me look."), ...reads, say("Now fix it."), edit, check];
 
   test("is asked about once, when the turn ends, by its rows' titles", () => {
-    const session = begun(folding);
+    const session = begun();
     session.turn(work);
     session.set({ workSummaries: { [workStretchKey({ scope: "row", firstCall: "r1", lastCall: "r2" })]: "Traced the inset" } });
     session.turn([...work, say("Done.")]);
@@ -362,15 +361,15 @@ describe("a finished turn's folded work", () => {
       {
         scope: "turn",
         firstCall: "r1",
-        lastCall: "c1",
-        work: ["Traced the inset", "Edits: Tried to change a.ts", "Type check green"],
+        lastCall: "e1",
+        work: ["Traced the inset", "Edits: Tried to change a.ts"],
         said: "Let me look.",
       },
     ]);
   });
 
   test("is told by its calls where they stand in no row", () => {
-    const session = begun(folding);
+    const session = begun();
     const agent = done(tool("a1", "Agent", { description: "Review the parser" }));
     session.end([agent, ...reads, say("Done.")]);
     expect(turns(session).map((request) => request.work)).toEqual([
@@ -378,34 +377,28 @@ describe("a finished turn's folded work", () => {
     ]);
   });
 
-  test("is not asked about when nothing folds: the switch off, or no answer left standing", () => {
-    const flat = begun();
-    flat.end([...work, say("Done.")]);
-    expect(turns(flat)).toEqual([]);
-    const unanswered = begun(folding);
+  test("is not asked about when no answer is left standing", () => {
+    const unanswered = begun();
     unanswered.end(work, "interrupted");
     expect(turns(unanswered)).toEqual([]);
   });
 
-  test("is asked about though no kind of call is grouped", () => {
-    const session = begun((made) => (made.view = { ...TRANSCRIPT_VIEW_OFF, fold_finished: true }));
-    session.end([...reads, say("Done.")]);
-    expect(session.asked.map(({ scope }) => scope)).toEqual(["turn"]);
-  });
-
-  test("waits for a check still running in the background", () => {
-    const session = begun(folding);
-    const job = { toolUseId: "c1", status: "running" } as JobItem;
-    session.set({ jobs: [job] });
-    session.end([check, say("It is running.")]);
-    expect(session.asked).toEqual([]);
-    session.set({ jobs: [{ ...job, status: "completed" }] });
-    expect(session.asked.map(({ scope }) => scope)).toEqual(["row", "turn"]);
+  test("waits for work still running in the background, and not for a check, which is no part of it", () => {
+    const search = done(bash("s1", "grep -r inset src"));
+    for (const [call, first] of [[search, []], [check, ["r1-r1"]]] as const) {
+      const session = begun();
+      const job = { toolUseId: call.toolUseId, status: "running" } as JobItem;
+      session.set({ jobs: [job] });
+      session.end([reads[0], say("Now the rest."), call, say("It is running.")]);
+      const stretches = (): string[] => turns(session).map(({ firstCall, lastCall }) => `${firstCall}-${lastCall}`);
+      expect(stretches()).toEqual([...first]);
+      session.set({ jobs: [{ ...job, status: "completed" }] });
+      expect(stretches()).toEqual(call === check ? ["r1-r1"] : ["r1-s1"]);
+    }
   });
 
   test("is never asked about when any of the turn was private", () => {
     const session = begun((made) => {
-      folding(made);
       made.isPrivate = true;
     });
     session.turn(reads);
@@ -418,9 +411,9 @@ describe("a finished turn's folded work", () => {
     const stretch = { firstCall: "r1", lastCall: "r2" };
     const row = { [workStretchKey({ scope: "row", ...stretch })]: "Traced the inset" };
     const turn = { [workStretchKey({ scope: "turn", ...stretch })]: "Fixed the inset" };
-    expect(workedTitle({ calls: reads }, null, { ...row, ...turn })).toBe("Fixed the inset");
-    expect(workedTitle({ calls: reads }, null, row)).toBe("Read 2 times");
-    expect(workedTitle({ calls: [...reads, check] }, "green", turn)).toBe("Read 2 times and left the checks green");
+    expect(workedTitle({ calls: reads }, { ...row, ...turn })).toBe("Fixed the inset");
+    expect(workedTitle({ calls: reads }, row)).toBe("Read 2 times");
+    expect(workedTitle({ calls: [...reads, { ...edit, status: "done" }] }, turn)).toBe("Read 2 times and changed 1 file");
   });
 });
 

@@ -73,6 +73,7 @@ mod shell_ledger;
 mod terminal_registry;
 mod tier;
 mod tool_use;
+mod transcript_view;
 mod turn_engine;
 mod wheel;
 mod work_conversation;

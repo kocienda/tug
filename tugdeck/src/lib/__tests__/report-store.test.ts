@@ -389,6 +389,16 @@ describe("ReportStore — a run that names its unit", () => {
     expect(heard).toBe(2);
   });
 
+  test("a reader of many calls hears a job's first report, and none after it", () => {
+    const store = new ReportStore();
+    store.close("job");
+    store.applyReport({ tool_use_id: "job", run_id: "l", text: "one" } as never, 1, () => true);
+    expect(store.getSettledVersion()).toBe(1);
+    store.applyReport({ tool_use_id: "job", run_id: "l", text: "two" } as never, 2, () => true);
+    store.applyReport({ tool_use_id: "job", run_id: "m", text: "three" } as never, 3, () => true);
+    expect(store.getSettledVersion()).toBe(1);
+  });
+
   test("a restore does not replace a settled entry the page already holds", () => {
     const store = new ReportStore();
     store.applyReport({ tool_use_id: "t", text: "live", unit: "file", units: ROWS, run_id: "r" }, 1000);

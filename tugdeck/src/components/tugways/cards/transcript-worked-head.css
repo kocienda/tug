@@ -1,22 +1,22 @@
 /* @tug-pairings: none — layout only; the head's colours are the shared block header's. */
 
 /**
- * transcript-worked-head.css — a finished turn's folded work.
+ * transcript-worked-head.css — a finished turn's condensed work.
  *
  * Every part of the work stamps `data-worked-part` on its own root once its
- * turn has folded, and `<html>` carries the switch
+ * turn is condensed, and `<html>` says that transcripts are condensed
  * (`lib/transcript-view-store.ts`). What is not stamped is never hidden, so a
  * part this misses is shown and not lost. The head's line is styled with the
  * grouped rows' (`transcript-row-head.css`).
  */
 
-:root[data-transcript-fold-finished] [data-worked-part="closed"] {
+:root[data-transcript-condensed] [data-worked-part="closed"] {
   display: none;
 }
 
-/* What stands below a closed fold follows a hidden part, whose kind would
+/* What stands below a closed row follows a hidden part, whose kind would
  * otherwise decide the gap. */
-:root[data-transcript-fold-finished]
+:root[data-transcript-condensed]
   [data-worked-part="closed"]
   + :is(.session-card-transcript-code-body, .tool-block-chrome):not([data-worked-part="closed"]) {
   margin-top: var(--tugx-block-run-gap);
@@ -24,19 +24,19 @@
 
 /* Open, the work is set in under its head, and a grouped row's calls under
  * theirs. A block inside a part, as in a subagent's, is in place already. */
-:root[data-transcript-fold-finished] [data-worked-part="open"] {
+:root[data-transcript-condensed] [data-worked-part="open"] {
   margin-inline-start: var(--tug-space-lg);
 }
 
 /* Prose asks for the whole width, which with the inset would run past the edge. */
-:root[data-transcript-fold-finished] .session-card-transcript-code-body[data-worked-part="open"] {
+:root[data-transcript-condensed] .session-card-transcript-code-body[data-worked-part="open"] {
   width: auto;
 }
 
-:root[data-transcript-fold-finished] [data-worked-part="open"][data-row-open="true"] {
+:root[data-transcript-condensed] [data-worked-part="open"][data-row-open="true"] {
   margin-inline-start: calc(var(--tug-space-lg) * 2);
 }
 
-:root[data-transcript-fold-finished] [data-worked-part="open"] [data-worked-part="open"] {
+:root[data-transcript-condensed] [data-worked-part="open"] [data-worked-part="open"] {
   margin-inline-start: 0;
 }

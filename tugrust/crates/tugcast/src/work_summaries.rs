@@ -7,8 +7,8 @@
 //! done in it: a row by its calls, a turn by its rows. The
 //! `summarize_work` job on the auxiliary shared agent writes the line. It is
 //! asked once for a stretch, never in a private session, never while a session
-//! is replayed, and never while the setting is off. The deck reads the same
-//! setting, before it asks and before it shows a line.
+//! is replayed, and never while transcripts are verbose (`transcript_view`).
+//! The deck reads the same setting, before it asks and before it shows a line.
 //!
 //! The answer is kept in the session ledger by the stretch, sent to the deck
 //! in a `work_summaries` frame, and given back from the ledger when the last
@@ -23,16 +23,9 @@
 
 use std::sync::Arc;
 
-use tugbank_core::{TugbankClient, Value};
-
 use crate::describe_commands::whole_line;
 use crate::feeds::session_digest::clip;
 use crate::shared_agent::SharedAgentPool;
-
-/// The tugbank domain and key of **Summarize finished work in plain words**.
-/// The deck names the same pair in its settings API.
-pub const SUMMARIZE_WORK_DOMAIN: &str = "dev.tugapp.transcript";
-pub const SUMMARIZE_WORK_KEY: &str = "summarize_work";
 
 /// The shared-agent job that writes the line.
 pub const SUMMARIZE_WORK_JOB: &str = "summarize_work";
@@ -64,19 +57,6 @@ Answer with that one line and nothing else. At most 120 characters. Cover all of
 Claim nothing the items do not say: not that a search found something, nor that a check passed, unless an item says so. If you cannot tell what the work was for, name what was done in the plainest words you can.
 
 Answer only from this message.";
-
-/// What a stored value says: off only for a stored `false`. Absent and wrongly
-/// typed both read as on, because the setting is on by default.
-pub fn parse_summarize_work(stored: Option<&Value>) -> bool {
-    !matches!(stored, Some(Value::Bool(false)))
-}
-
-/// Whether the setting is on. No bank, or a bank that cannot be read, is off:
-/// nothing then says the user has not turned it off.
-pub fn summarize_work_enabled(bank: Option<&TugbankClient>) -> bool {
-    bank.and_then(|bank| bank.get(SUMMARIZE_WORK_DOMAIN, SUMMARIZE_WORK_KEY).ok())
-        .is_some_and(|stored| parse_summarize_work(stored.as_ref()))
-}
 
 /// What kind of stretch a line is written for. A turn whose work is one row
 /// has the same first and last call as that row, so the kind is part of the
@@ -177,8 +157,8 @@ pub fn parse_request(value: &serde_json::Value) -> Option<WorkRequest> {
 /// Everything that decides whether a stretch is asked about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Gates {
-    /// The setting is on.
-    pub switch_on: bool,
+    /// Transcripts are condensed.
+    pub condensed: bool,
     /// The session is private, or its privacy could not be read.
     pub private: bool,
     /// The session is being replayed: its work ran in the past.
@@ -188,9 +168,9 @@ pub struct Gates {
 }
 
 /// Whether to ask the side model: only for live work, in a session that is
-/// not private, while the setting is on, and only once.
+/// not private, while transcripts are condensed, and only once.
 pub fn should_ask(gates: Gates) -> bool {
-    gates.switch_on && !gates.private && !gates.replaying && !gates.already_asked
+    gates.condensed && !gates.private && !gates.replaying && !gates.already_asked
 }
 
 /// The job's input: what was said before the work when that is known, then
@@ -316,25 +296,16 @@ mod tests {
     }
 
     #[test]
-    fn the_setting_is_on_unless_it_was_turned_off() {
-        assert!(parse_summarize_work(None));
-        assert!(parse_summarize_work(Some(&Value::Bool(true))));
-        assert!(parse_summarize_work(Some(&Value::I64(0))));
-        assert!(!parse_summarize_work(Some(&Value::Bool(false))));
-        assert!(!summarize_work_enabled(None));
-    }
-
-    #[test]
     fn each_gate_alone_keeps_the_side_model_unasked() {
         let open = Gates {
-            switch_on: true,
+            condensed: true,
             private: false,
             replaying: false,
             already_asked: false,
         };
         assert!(should_ask(open));
         assert!(!should_ask(Gates {
-            switch_on: false,
+            condensed: false,
             ..open
         }));
         assert!(!should_ask(Gates {

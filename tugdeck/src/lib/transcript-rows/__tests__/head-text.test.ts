@@ -409,15 +409,15 @@ describe("a finished turn's line", () => {
   const read = call("Read", { file_path: "a.ts" });
   const changed = (path: string) => call("Edit", { file_path: path });
 
-  test("says what was read, changed and checked", () => {
+  test("says what was read and changed", () => {
     const calls = [read, read, changed("a.ts"), changed("b.ts"), changed("a.ts")];
-    expect(workedLine(calls, "green")).toBe("Read 2 times, changed 2 files, and left the checks green");
+    expect(workedLine(calls)).toBe("Read 2 times and changed 2 files");
   });
 
   test("leaves out a part there is none of", () => {
-    expect(workedLine([read, changed("a.ts")], null)).toBe("Read once and changed 1 file");
-    expect(workedLine([call("Bash", { command: "bun test" })], "red")).toBe("Left the checks red");
-    expect(workedLine([call("Bash", { command: "rm -r out" })], null)).toBeUndefined();
+    expect(workedLine([read])).toBe("Read once");
+    expect(workedLine([changed("a.ts")])).toBe("Changed 1 file");
+    expect(workedLine([call("Bash", { command: "rm -r out" })])).toBeUndefined();
   });
 });
 

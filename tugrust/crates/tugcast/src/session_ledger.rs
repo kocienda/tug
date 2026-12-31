@@ -2310,6 +2310,29 @@ impl SessionLedger {
                 DELETE FROM work_summaries WHERE session_id = OLD.session_id;
             END;
 
+            -- When the user pressed send on a prompt. The JSONL records when
+            -- claude took a prompt in, which for one that waited in a queue
+            -- is later, and `turns` lets its rows go when the turn ends. A
+            -- reloaded card reads from here which turns had ended when the
+            -- user moved on. Keyed by the submission id every copy of the
+            -- prompt carries, so a replay across a line's segments finds
+            -- each press; it lives as long as its session and goes with it.
+            CREATE TABLE IF NOT EXISTS prompt_presses (
+                submission_id TEXT PRIMARY KEY,
+                session_id    TEXT NOT NULL,
+                pressed_at    INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS prompt_presses_session
+                ON prompt_presses(session_id);
+
+            CREATE TRIGGER IF NOT EXISTS prompt_presses_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM prompt_presses WHERE session_id = OLD.session_id;
+            END;
+
             -- The stretches of time each segment held a line that moved
             -- between engines: one row per run, a run ending where the next
             -- begins. The first are written when a switch is acknowledged,
@@ -8300,6 +8323,46 @@ impl SessionLedger {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Record when the user pressed send on a prompt. The first press stays:
+    /// a submission sent again is the same press.
+    pub fn record_prompt_press(
+        &self,
+        submission_id: &str,
+        session_id: &str,
+        pressed_at: i64,
+    ) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO prompt_presses (submission_id, session_id, pressed_at)
+             VALUES (?1, ?2, ?3)",
+            params![submission_id, session_id, pressed_at],
+        )?;
+        Ok(())
+    }
+
+    /// When each of these submissions was pressed, by id; one with no
+    /// recorded press is absent. One query however many ids a replayed line
+    /// carries.
+    pub fn prompt_presses_for(
+        &self,
+        submission_ids: &[String],
+    ) -> Result<HashMap<String, i64>, LedgerError> {
+        if submission_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let conn = self.db.lock();
+        let marks = vec!["?"; submission_ids.len()].join(", ");
+        let mut stmt = conn.prepare(&format!(
+            "SELECT submission_id, pressed_at FROM prompt_presses WHERE submission_id IN ({marks})"
+        ))?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(submission_ids.iter()), |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?
+            .collect::<Result<HashMap<_, _>, _>>()?;
         Ok(rows)
     }
 
@@ -23293,6 +23356,59 @@ mod tests {
         assert_eq!(ending_at(&["c", "b", "z"]), vec![shorter, row, turn]);
         assert!(ending_at(&["a"]).is_empty(), "a stretch only begins there");
         assert!(ending_at(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_prompts_press_reads_back_by_submission_and_the_first_one_stays() {
+        let ledger = fresh();
+        ledger.record_prompt_press("sub-a", "s1", 10).unwrap();
+        ledger.record_prompt_press("sub-a", "s1", 20).unwrap();
+        ledger.record_prompt_press("sub-b", "s2", 30).unwrap();
+        let ids = ["sub-a", "sub-b", "sub-z"].map(str::to_string);
+        assert_eq!(
+            ledger.prompt_presses_for(&ids).unwrap(),
+            HashMap::from([("sub-a".to_string(), 10), ("sub-b".to_string(), 30)])
+        );
+        assert!(ledger.prompt_presses_for(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn trashing_a_session_removes_its_prompt_presses() {
+        let ledger = fresh();
+        seed_live(&ledger, "s1", WS_A, "card-1", millis(0));
+        seed_live(&ledger, "s2", WS_A, "card-2", millis(0));
+        ledger.record_prompt_press("sub-a", "s1", 10).unwrap();
+        ledger.record_prompt_press("sub-b", "s2", 20).unwrap();
+        {
+            let conn = ledger.db.lock();
+            conn.execute("DELETE FROM sessions WHERE session_id = 's1'", [])
+                .expect("delete session row");
+        }
+        let ids = ["sub-a", "sub-b"].map(str::to_string);
+        assert_eq!(
+            ledger.prompt_presses_for(&ids).unwrap(),
+            HashMap::from([("sub-b".to_string(), 20)])
+        );
+    }
+
+    /// A ledger written before the table existed gains it at the next open.
+    #[test]
+    fn a_ledger_predating_prompt_presses_gains_the_table_at_open() {
+        let ledger = fresh();
+        {
+            let conn = ledger.db.lock();
+            conn.execute_batch(
+                "DROP TRIGGER prompt_presses_cascade_delete_on_session;
+                 DROP TABLE prompt_presses;",
+            )
+            .unwrap();
+            SessionLedger::bootstrap_schema(&conn, false).expect("bring the schema up again");
+        }
+        ledger.record_prompt_press("sub-a", "s1", 10).unwrap();
+        assert_eq!(
+            ledger.prompt_presses_for(&["sub-a".to_string()]).unwrap(),
+            HashMap::from([("sub-a".to_string(), 10)])
+        );
     }
 
     #[test]

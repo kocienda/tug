@@ -1,12 +1,12 @@
 /**
  * at1057-finished-work-said-in-one-line.test.ts — a grouped row names its call
  * while the call runs, says what all its calls did once they have ended, and
- * is then given one written line; so is the turn that folds it away; and a
+ * is then given one written line; so is the turn once it is condensed; and a
  * card opened again has the same lines.
  *
  * A stub session (`tugcode/src/stub-replay.ts`) plays two turns through the
  * real tugcast: two reads, an edit and an answer, and then a word more, since
- * it is the next prompt that folds a finished turn. The side model spawns no
+ * it is the next prompt that condenses a finished turn. The side model spawns no
  * worker under an app-test, so the launch names its answer in
  * `TUG_SUMMARIZE_WORK_SCRIPT`. The rows are read at each change to the page
  * and each frame:
@@ -19,7 +19,7 @@
  *      long, so the counted title has more to say than one line holds, and is
  *      held to one. The written line is long as well: it takes the lines it
  *      needs, is never cut, and has no empty room under it. No row gets shorter.
- *   3. **The folded turn.** The next prompt folds it, and its "Worked" row says
+ *   3. **The condensed turn.** The next prompt condenses it, and its "Worked" row says
  *      the line written for it.
  *   4. **Opened again.** The card's page is evicted and made anew, so nothing
  *      it knew is left. It reads the session back, and each line with it, from
@@ -41,7 +41,7 @@
  * @covers tugdeck/src/components/tugways/cards/transcript-worked.ts
  * @covers tugdeck/src/lib/transcript-rows/head-text.ts
  * @covers tugdeck/src/lib/transcript-rows/work-summary.ts
- * @covers tugdeck/src/lib/summarize-work-store.ts
+ * @covers tugdeck/src/lib/transcript-view-store.ts
  * @covers tugdeck/src/lib/unsettled-work-store.ts
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.css
  */
@@ -55,7 +55,7 @@ import { join } from "node:path";
 import { launchTugApp, note, TUGCODE_TRANSCRIPT_SCHEMA_VERSION, type BodyApp, type TugcodeTranscript } from "./_harness";
 import { onTestRunEnd } from "./_harness/test-cleanup";
 import { bodyOf, evictByWarning, pollFor, promptPhase, sessionPane, waitForBody } from "./body-grounding/_bodies";
-import { GROUPING, HEAD, setSwitches, WORKED } from "./grouped-turn-fixture";
+import { HEAD, WORKED } from "./grouped-turn-fixture";
 import { STUB_TRANSCRIPT_DIR_ENV, stubDirectory } from "./streaming-stub-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -176,7 +176,7 @@ const WATCH = `(function () {
   return true;
 })()`;
 
-/** What the page says of the turn: each row's title, and the folded turn's. */
+/** What the page says of the turn: each row's title, and the condensed turn's. */
 interface Lines {
   phase: string | null;
   rows: string[];
@@ -190,7 +190,7 @@ const LINES = `(function () {
   };
 })()`;
 const ENDED: Lines = { phase: "idle", rows: [LINE, LINE], worked: null };
-const FOLDED: Lines = { phase: "idle", rows: [LINE, LINE], worked: LINE };
+const CONDENSED: Lines = { phase: "idle", rows: [LINE, LINE], worked: LINE };
 const linesOf = (body: BodyApp, wanted: Lines): Promise<Lines> =>
   pollFor(
     () => body.evalJS<Lines>(LINES),
@@ -203,6 +203,7 @@ async function launched(script: string) {
   const stubDir = stubDirectory();
   const app = await launchTugApp({
     testName: "at1057-finished-work-said-in-one-line",
+    transcriptView: "condensed",
     env: { [STUB_TRANSCRIPT_DIR_ENV]: stubDir, TUG_SUMMARIZE_WORK_SCRIPT: script },
   });
   try {
@@ -214,7 +215,6 @@ async function launched(script: string) {
     await app.spawnSessionNew(A, { tugSessionId, projectDir });
     await waitForBody(app, A);
     const live = app.body(A);
-    await setSwitches(live, [...GROUPING, "fold_finished"], true);
     return { app, live };
   } catch (error) {
     await app.close();
@@ -239,8 +239,8 @@ describe.skipIf(!SHOULD_RUN)("AT1057: finished work is said in one line", () => 
       try {
         const rows = await watchedTurn(live, ENDED);
         await live.driveSession({ op: "send", text: "Is that all of it?" });
-        const folded = await linesOf(live, FOLDED);
-        note("at1057 rows", JSON.stringify({ rows, folded }));
+        const condensed = await linesOf(live, CONDENSED);
+        note("at1057 rows", JSON.stringify({ rows, condensed }));
 
         // ── The card's page is taken down, and made again ─────────────────
         const home = await app.evalJS<string>(ACTIVE_SPACE);
@@ -253,7 +253,7 @@ describe.skipIf(!SHOULD_RUN)("AT1057: finished work is said in one line", () => 
         await pollFor(() => bodyOf(app, A), (made) => made?.state === "ready" && made.visible, 5_000);
         const again = app.body(A);
         const kept = await again.evalJS<boolean>("window.__at1057old === true");
-        const reopened = await linesOf(again, FOLDED);
+        const reopened = await linesOf(again, CONDENSED);
         note("at1057 reopened", JSON.stringify(reopened));
 
         expect(rows.map((row) => row.titles)).toEqual([
@@ -267,11 +267,11 @@ describe.skipIf(!SHOULD_RUN)("AT1057: finished work is said in one line", () => 
           expect(heights, `never shorter through ${titles.join(" → ")}`).toEqual([...heights].sort((a, b) => a - b));
           expect(heights.length, "one line, and then as many as the written one takes").toBe(2);
         }
-        expect(folded, "the finished turn's rows, and the turn").toEqual(FOLDED);
+        expect(condensed, "the finished turn's rows, and the turn").toEqual(CONDENSED);
 
         expect(standing, "the card's page was taken down").toEqual([]);
         expect(kept, "and another made").toBe(false);
-        expect(reopened, "the card opened again says the same lines").toEqual(FOLDED);
+        expect(reopened, "the card opened again says the same lines").toEqual(CONDENSED);
       } finally {
         await app.close();
       }

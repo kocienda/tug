@@ -851,6 +851,13 @@ export interface TranslateContext {
    */
   openTurnLocalCommand: boolean;
   /**
+   * When the open turn's latest entry was written, epoch milliseconds: the end
+   * of a turn that closes with no terminal of its own. The entry that closes
+   * it belongs to the next prompt, and was written after that prompt was
+   * pressed, so its time would put the press inside the turn before it.
+   */
+  openTurnLastAt: number | undefined;
+  /**
    * Counter for synthesized opener ids. Bumped every time a new
    * synthesized id is minted (`u-<n>` for user-text openers,
    * `w-<n>` for wake openers — see {@link mintOpenerId}). Monotonic
@@ -924,6 +931,7 @@ export function makeTranslateContext(
     turnsCommitted: 0,
     openTurnMsgId: null,
     openTurnLocalCommand: false,
+    openTurnLastAt: undefined,
     orphanCounter: 0,
     blockCountByMsgId: new Map(),
     toolUsesDrawn: new Set(),
@@ -1017,25 +1025,18 @@ function parseEntryTimestamp(entry: JsonlEntry): number | undefined {
  * Idempotent on no open turn — returns `[]` if `openTurnMsgId` is
  * null, so callers can invoke unconditionally before any new opener.
  */
-function emitOrphanIfOpen(
-  ctx: TranslateContext,
-  closingEntry?: JsonlEntry,
-): OutboundMessage[] {
+function emitOrphanIfOpen(ctx: TranslateContext): OutboundMessage[] {
   if (ctx.openTurnMsgId === null) return [];
   const msgId = ctx.openTurnMsgId;
   const result = ctx.openTurnLocalCommand ? "success" : "interrupted";
-  const timestamp =
-    closingEntry !== undefined ? parseEntryTimestamp(closingEntry) : undefined;
   const turnComplete: TurnComplete = {
     type: "turn_complete",
     msg_id: msgId,
     seq: ctx.globalSeq++,
     result,
-    timestamp,
-    // An orphan/interrupted turn replays with zero cost: `closingEntry`
-    // is the *next* opener (callers pass the arriving entry that closes
-    // the prior open turn), NOT this turn's own content, so its `usage`
-    // is not this turn's (Risk R01). `deriveContextWindows` carries the
+    timestamp: ctx.openTurnLastAt,
+    // An orphan/interrupted turn replays with zero cost: nothing in it
+    // reported a final usage (Risk R01). `deriveContextWindows` carries the
     // prior window forward across a zero-usage turn, so CONTEXT is set
     // by the last real turn rather than dropped.
     telemetry: buildReplayTurnTelemetry(
@@ -1496,12 +1497,13 @@ export function translateJsonlEntry(
     return [];
   }
 
-  if (entry.type === "user") {
-    return handleUserEntry(entry, ctx, options);
-  }
-
-  if (entry.type === "assistant") {
-    return handleAssistantEntry(entry, ctx, options);
+  if (entry.type === "user" || entry.type === "assistant") {
+    const messages =
+      entry.type === "user" ? handleUserEntry(entry, ctx, options) : handleAssistantEntry(entry, ctx, options);
+    // An `isMeta` entry is claude's own scaffolding, often for the next prompt.
+    if (ctx.openTurnMsgId === null) ctx.openTurnLastAt = undefined;
+    else if (entry.type === "assistant" || entry.isMeta !== true) ctx.openTurnLastAt = parseEntryTimestamp(entry) ?? ctx.openTurnLastAt;
+    return messages;
   }
 
   const topType = entry.type === "unrecognized" ? entry.rawType : entry.type;
@@ -1672,7 +1674,7 @@ function handleUserEntry(
       // (`wake_started` carries no `msg_id` on the wire); it reaches
       // the wire only via the orphan-synthesis `turn_complete` AND
       // only when no content event arrives to swap it.
-      out.push(...emitOrphanIfOpen(ctx, entry));
+      out.push(...emitOrphanIfOpen(ctx));
       out.push({
         type: "wake_started",
         session_id: "",
@@ -1826,7 +1828,7 @@ function handleUserEntry(
   // Post-Step-5c: emit the interleaved content blocks verbatim from
   // JSONL; tugdeck's wrapper walks them through
   // `synthesizeUserMessageFromBlocks` to produce the substrate.
-  out.push(...emitOrphanIfOpen(ctx, entry));
+  out.push(...emitOrphanIfOpen(ctx));
   out.push({
     type: "add_user_message",
     content: submittedContent,

@@ -512,12 +512,12 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // ref scans the rendered `<code>`; the command text is its only input.
   //
   // A call's description stands beside it in the DOM, and `bash-tool-block.css`
-  // shows one of the two by the Describe Commands attribute on `<html>`, so the
-  // switch re-renders nothing ([L06]). The same rules hide the tool's name and
-  // its count of lines while the switch is on. The name and both texts are
+  // shows one of the two by the view's attribute on `<html>`, so changing the
+  // view re-renders nothing ([L06]). The same rules hide the tool's name and
+  // its count of lines in a condensed transcript. The name and both texts are
   // marked `switched`, which is how Find knows to count only what is on
-  // screen. Not in preview: what is approved there is the command, whatever
-  // the switch says.
+  // screen. Not in preview: what is approved there is the command, whichever
+  // way transcripts are drawn.
   //
   // A call that arrived with no description may be given one line by a side
   // model (`useCommandDescription`); it stands where the call's own would,

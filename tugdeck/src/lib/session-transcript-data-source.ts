@@ -243,16 +243,17 @@ export interface SessionRowDescriptor {
    */
   arcStopSuperseded?: boolean;
   /**
-   * Set on a committed `assistant` row: whether the turn's work may be folded
-   * away. True once the user has pressed send on a prompt after the turn
-   * ended, or for a turn that was replayed and that this page never showed
-   * live. A prompt pressed while the turn ran does not count when it goes out
-   * later, since nobody pressed anything then ([L44]).
+   * Set on a committed `assistant` row: whether the turn's work may be condensed
+   * under one row. True once the user has pressed send on a prompt after the turn
+   * ended, and by nothing else: a replayed turn is judged by the same two times,
+   * so a reload draws it as it was. A prompt pressed while the turn ran does not
+   * count when it goes out later, since nobody pressed anything then ([L44]);
+   * the turn it opens carries on the one before it (see {@link workEnds}).
    *
    * Like {@link arcStopSuperseded} it changes after the turn is over, so it
    * rides the descriptor, which is what the `React.memo` gate compares.
    */
-  workFolded?: boolean;
+  workCondensed?: boolean;
   /**
    * Stable per-turn React-key seed. Present on every row (committed,
    * in-flight, or ghost). The unified `AssistantTurnCell` derives its
@@ -266,38 +267,6 @@ export interface SessionRowDescriptor {
   turnKey: string;
 }
 
-// ---------------------------------------------------------------------------
-// Turns this page has shown live
-// ---------------------------------------------------------------------------
-
-/**
- * The turns this page showed live, running or finished, each by its first
- * call's id, which is Claude's own and outlives a replay where a `turnKey`
- * does not. A finished turn with no call goes by its reply's `msgId`.
- *
- * A reconnect replays the session into a new store and marks every turn
- * replayed, the one being read among them. This is how such a turn is told
- * from one the reader has just reopened, so it belongs to the page and not to
- * a store. It is never persisted: a relaunched page has shown nothing.
- */
-const turnsShownLive = new Set<string>();
-
-/** Empty the page's record of the turns it has shown live. For tests. */
-export function forgetTurnsShownLive(): void {
-  turnsShownLive.clear();
-}
-
-/** The id of a turn's first call, a subagent's aside. */
-function firstCallId(messages: TurnEntry["messages"]): string | undefined {
-  for (const message of messages) {
-    if (message.kind === "tool_use" && message.parentToolUseId === undefined) return message.toolUseId;
-  }
-  return undefined;
-}
-
-/** The id a committed turn is kept by. */
-const shownLiveId = (turn: TurnEntry): string => firstCallId(turn.messages) ?? turn.msgId;
-
 /** When the user last sent something among `messages`; the wheel's prompts are not theirs. */
 function latestPress(messages: TurnEntry["messages"], since: number): number {
   let latest = since;
@@ -305,6 +274,41 @@ function latestPress(messages: TurnEntry["messages"], since: number): number {
     if (message.kind === "user_message" && message.origin === "user") latest = Math.max(latest, message.submitAt);
   }
   return latest;
+}
+
+/** When the user pressed send on the prompt that opened a turn, if one of theirs did. */
+function openerPressAt(messages: TurnEntry["messages"]): number | undefined {
+  const opener = messages[0];
+  return opener?.kind === "user_message" && opener.origin === "user" ? opener.submitAt : undefined;
+}
+
+/** Whether a prompt pressed at `pressedAt` was already waiting when a turn that ended at `endedAt` ran. */
+const pressedBefore = (pressedAt: number | undefined, endedAt: number): boolean =>
+  pressedAt !== undefined && pressedAt <= endedAt;
+
+/**
+ * When the work each turn belongs to ended, one time per turn, and the first
+ * turn of the last such run of work.
+ *
+ * A prompt pressed while a turn ran carries that turn's work on, so the two
+ * end together, when the later one does. claude takes such a prompt in as part
+ * of the same exchange, which the live card holds as one turn and a replay
+ * brings back as two. Reading them as one run is what gives a prompt pressed
+ * during the second the same answer for the first, live and replayed.
+ */
+function workEnds(transcript: ReadonlyArray<TurnEntry>): { ends: number[]; lastRunStart: number } {
+  const ends = transcript.map((turn) => turn.endedAt);
+  let next = -1;
+  let lastRunStart = -1;
+  for (let t = transcript.length - 1; t >= 0; t -= 1) {
+    const turn = transcript[t];
+    if (isInkOrigin(turn.origin)) continue;
+    const carriedOn = next >= 0 && pressedBefore(openerPressAt(transcript[next].messages), turn.endedAt);
+    if (carriedOn) ends[t] = ends[next];
+    if (next < 0 || (carriedOn && lastRunStart === next)) lastRunStart = t;
+    next = t;
+  }
+  return { ends, lastRunStart };
 }
 
 // ---------------------------------------------------------------------------
@@ -545,6 +549,10 @@ interface CommittedLayout {
   arcAskOffers: ReadonlyMap<string, string>;
   /** When the user last pressed send on a prompt a committed turn holds. */
   latestPressAt: number;
+  /** Per turn, when the work it belongs to ended: {@link workEnds}. */
+  workEndedAt: ReadonlyArray<number>;
+  /** The first turn of the last run of work, or -1 with none. */
+  lastRunStart: number;
 }
 
 /** Walk the committed turns into row slots, shell ordinals included. */
@@ -584,7 +592,8 @@ function buildCommittedLayout(
   // offers its question, since only it knows which stop is the live one.
   const arcAskOffers = markSupersededArcStops(slots, transcript);
   const latestPressAt = transcript.reduce((latest, turn) => latestPress(turn.messages, latest), -Infinity);
-  return { slots, turnStartRow, turnRowCount, arcAskOffers, latestPressAt };
+  const { ends, lastRunStart } = workEnds(transcript);
+  return { slots, turnStartRow, turnRowCount, arcAskOffers, latestPressAt, workEndedAt: ends, lastRunStart };
 }
 
 /**
@@ -1180,13 +1189,6 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     } else {
       committed = committedLayoutFor(snap.transcript);
       this._committedMemo = { transcript: snap.transcript, committed };
-      for (const turn of snap.transcript) {
-        if (turn.replayed !== true) turnsShownLive.add(shownLiveId(turn));
-      }
-    }
-    if (snap.activeTurn !== null && snap.phase !== "replaying") {
-      const id = firstCallId(snap.activeTurn.messages);
-      if (id !== undefined) turnsShownLive.add(id);
     }
     const layout = composeRowLayout(committed, snap);
     this._layoutMemo = { snapshot: snap, layout };
@@ -1207,22 +1209,39 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     return snap.heldPrompt === null ? latest : Math.max(latest, snap.heldPrompt.queuedAt);
   }
 
-  /** {@link SessionRowDescriptor.workFolded} for a committed turn. */
-  private workFolded(snap: CodeSessionSnapshot, turn: TurnEntry): boolean {
-    if (this.latestPressAt(snap) > turn.endedAt) return true;
-    return turn.replayed === true && !turnsShownLive.has(shownLiveId(turn));
+  /** {@link SessionRowDescriptor.workCondensed} for a committed turn. */
+  private workCondensed(snap: CodeSessionSnapshot, turnIndex: number): boolean {
+    const latest = this.latestPressAt(snap);
+    const committed = this._committedMemo?.committed;
+    if (committed === undefined || latest <= committed.workEndedAt[turnIndex]) return false;
+    return turnIndex < committed.lastRunStart || committed.lastRunStart < 0 || !this.lastRunGoesOn(snap, committed);
+  }
+
+  /**
+   * Whether the last run of work is still going: the open turn, or the first
+   * prompt waiting to open one, was pressed before the last turn ended.
+   */
+  private lastRunGoesOn(snap: CodeSessionSnapshot, committed: CommittedLayout): boolean {
+    const waiting = snap.queuedSends[0];
+    const pressedAt =
+      snap.activeTurn !== null
+        ? openerPressAt(snap.activeTurn.messages)
+        : waiting?.origin === "user"
+          ? waiting.queuedAt
+          : undefined;
+    return pressedBefore(pressedAt, committed.workEndedAt[committed.lastRunStart]);
   }
 
   /**
    * The loaded committed turns, oldest first, each with whether it has
-   * settled, by the same rule that lets its work fold.
+   * settled, by the same rule that lets its work be condensed.
    */
   sessionTurns(): SessionTurn[] {
     const snap = this._codeSessionStore.getSnapshot();
-    return snap.transcript.map((turn) => ({
+    return snap.transcript.map((turn, index) => ({
       origin: turn.origin,
       activeMs: turn.activeMs,
-      settled: this.workFolded(snap, turn),
+      settled: this.workCondensed(snap, index),
     }));
   }
 
@@ -1618,7 +1637,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
         basePerTurn !== undefined
           ? agentTokensForTurn(turn.messages, snap.jobs)
           : undefined,
-      workFolded: this.workFolded(snap, turn),
+      workCondensed: this.workCondensed(snap, slot.turnIndex),
       turnKey: turn.turnKey,
     };
   }
@@ -1736,7 +1755,7 @@ export function sameTranscriptRowData(
     // its red pose until the card reloads ([L26]).
     a.arcStopSuperseded === b.arcStopSuperseded &&
     // So is this one, from a prompt sent after the turn ended.
-    a.workFolded === b.workFolded
+    a.workCondensed === b.workCondensed
   );
 }
 

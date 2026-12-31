@@ -3,7 +3,7 @@
  * at, as a row of thumbnails.
  *
  * It stands at the foot of the work, above the answer, and is no part of the
- * "Worked" fold, so the pictures are on screen whatever is folded. Which files
+ * "Worked" row, so the pictures are on screen whatever is condensed. Which files
  * it holds, and in what order, is `turnStrip`'s to say. Pressing one opens the
  * app preview on the transcript's walk at that file, so the arrows reach every
  * other picture in the conversation. Past the limit the rest are a count, which
@@ -40,7 +40,7 @@ import {
 } from "./transcript-previews";
 
 export interface TranscriptTurnStripProps {
-  /** The row's messages, as its fold reads them. */
+  /** The row's messages, as its "Worked" row reads them. */
   messages: ReadonlyArray<Message>;
   /** The transcript's resolver; without one only files the calls name outright are shown. */
   annotation?: AnnotationContext;

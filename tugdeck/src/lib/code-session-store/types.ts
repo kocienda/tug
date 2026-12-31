@@ -569,14 +569,6 @@ export interface TurnEntry {
    */
   origin: TurnOrigin;
   /**
-   * True when this turn committed during a replay window (`phase ===
-   * "replaying"` at `turn_complete`) — i.e. it is reconstructed
-   * history, not a turn the user watched stream. Renderers use it to
-   * pick the collapsed-history presentation for tool blocks; live
-   * turns leave it unset.
-   */
-  replayed?: boolean;
-  /**
    * Claude's user-prompt-record `uuid` for this turn — the `/rewind`
    * anchor ([#step-7-1]/[#step-7-3]). Captured from the live `prompt_anchor`
    * frame (steady-state) or `add_user_message.promptUuid` (replay /

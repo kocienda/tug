@@ -1,14 +1,14 @@
 /**
  * at1060-turn-picture-strip.test.ts — a turn's pictures stand as thumbnails
- * above its answer, whether its work is folded or open.
+ * above its answer, whether its work is closed or open.
  *
  * One turn, told live, reads a PNG and then runs a Bash command that names a
  * video by a relative path in the directory it moved to. Each file joins the
- * strip when its call ends. The turn ends, and the next prompt folds its work:
+ * strip when its call ends. The turn ends, and the next prompt condenses its work:
  * both thumbnails stand through each, in the strip they had while it ran, and
  * then between the "Worked" line and the answer. Opening the work leaves them
  * where they are, below it. A press opens the preview on the file pressed: the
- * video from the folded turn, the PNG from the open one.
+ * video from the condensed turn, the PNG from the open one.
  *
  * The second turn's command lists ten pictures: eight are shown, and the "+2"
  * opens the preview at the ninth.
@@ -30,7 +30,7 @@ import * as path from "node:path";
 
 import { launchTugApp, note } from "./_harness";
 import { sessionDeckShape, standUpSession } from "./find-probes";
-import { blockOf, setSwitches, Teller, type Turn, WORKED, WORKED_FOLD } from "./grouped-turn-fixture";
+import { blockOf, Teller, type Turn, WORKED, WORKED_FOLD } from "./grouped-turn-fixture";
 import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -58,7 +58,7 @@ interface Reading {
 
 describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
   test(
-    "stand above the answer with the work folded and open, and open on the one pressed",
+    "stand above the answer with the work closed and open, and open on the one pressed",
     async () => {
       // The resolver answers with canonical paths, and the temp dir is a symlink.
       const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "at1060-")));
@@ -71,7 +71,7 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         prompt: "Make the clip open on that frame",
         steps: [
           { id: "t1-read", tool: "Read", input: { file_path: frame }, output: "read\n" },
-          { id: "t1-cut", tool: "Bash", input: { command: `cd ${dir} && ./cut frame.png -o clip.mp4` }, output: "done\n" },
+          { id: "t1-cut", tool: "Bash", input: { command: `cd ${dir} && ./render-clip frame.png -o clip.mp4` }, output: "done\n" },
           { say: ANSWER },
         ],
       };
@@ -95,12 +95,11 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
       };
       fs.copyFileSync(PNG_FIXTURE, path.join(dir, "late.png"));
 
-      const app = await launchTugApp({ testName: "at1060-turn-picture-strip" });
+      const app = await launchTugApp({ testName: "at1060-turn-picture-strip", transcriptView: "condensed" });
       try {
         await standUpSession(app, "A", SID, sessionDeckShape(["A"], { width: 900, height: 900 }));
         const card = app.body("A");
         const overlay = await overlayReady(app);
-        await setSwitches(card, ["fold_finished"], true);
         const until = (probe: string): Promise<unknown> => card.waitForCondition<boolean>(probe, { timeoutMs: 12_000 });
         const thumbs = (count: number): Promise<unknown> =>
           until(`document.querySelectorAll(${JSON.stringify(THUMB)}).length === ${count}`);
@@ -151,7 +150,7 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         await thumbs(2);
         const running = await read();
 
-        // ── It ends, and the next prompt folds its work ───────────────────
+        // ── It ends, and the next prompt condenses its work ───────────────────
         await teller.steps(turn, 2);
         await teller.end(turn);
         await until(
@@ -161,9 +160,9 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         await teller.open(sheets);
         await until(`document.querySelector(${JSON.stringify(WORKED)}) !== null`);
         await Bun.sleep(500);
-        const folded = await read();
-        note("at1060 folded shot", (await card.screenshot()).path);
-        const fromFolded = await opens(`${THUMB}[data-kind="video"]`);
+        const condensed = await read();
+        note("at1060 condensed shot", (await card.screenshot()).path);
+        const fromCondensed = await opens(`${THUMB}[data-kind="video"]`);
 
         // ── The work is opened ────────────────────────────────────────────
         await card.nativeClickAtElement(`${WORKED} ${WORKED_FOLD}`);
@@ -207,15 +206,15 @@ describe.skipIf(!SHOULD_RUN)("AT1060: a turn's pictures", () => {
         fs.rmSync(path.join(dir, "late.png"));
         await opens(tileOf("t3-late"));
         await until(`document.querySelector(${JSON.stringify(broken("t3-late"))}) !== null`);
-        note("at1060 readings", JSON.stringify({ running, ended, folded, open, fromFolded, fromOpen, more, fromMore }));
+        note("at1060 readings", JSON.stringify({ running, ended, condensed, open, fromCondensed, fromOpen, more, fromMore }));
 
         expect(running.kinds, "both files join while the turn runs").toEqual(["image", "video"]);
         expect(running.belowCall, "the running strip stands under the work so far").toBe(true);
         const stands = { kinds: ["image", "video"], same: true, sized: true, belowWorked: true, aboveAnswer: true };
         expect(ended, "both stand when the turn has ended").toEqual({ ...stands, belowWorked: false, callShown: true, belowCall: true });
-        expect(folded, "both stand while the work is folded").toEqual({ ...stands, callShown: false, belowCall: false });
+        expect(condensed, "both stand while the work is condensed").toEqual({ ...stands, callShown: false, belowCall: false });
         expect(open, "and while it is open").toEqual({ ...stands, callShown: true, belowCall: true });
-        expect(fromFolded, "the video's press opens the video").toEqual({ title: "clip.mp4", kind: "video" });
+        expect(fromCondensed, "the video's press opens the video").toEqual({ title: "clip.mp4", kind: "video" });
         expect(fromOpen, "the picture's press opens the picture").toEqual({ title: "frame.png", kind: "image" });
         expect(more, "past eight the rest are a count").toEqual({ text: "+2", shown: 8 });
         expect(fromMore, "which opens at the ninth").toEqual({ title: "sheet-9.png", kind: "image" });

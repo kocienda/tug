@@ -181,6 +181,7 @@ const turnTelemetry = obj({
   maxStreamGapMs: num,
   sessionInitTokens: union(num, lit(null)),
   turnEndReason: opt(lit("complete", "interrupted", "error", "transport_lost")),
+  endedAt: opt(num),
 });
 
 const turnComplete = obj({
@@ -239,6 +240,7 @@ const addUserMessage = obj({
   origin: opt(lit("user", "wheel")),
   inflightSnapshot: opt(bool),
   submissionId: opt(str),
+  submittedAt: opt(num),
 });
 
 const wakeStarted = obj({

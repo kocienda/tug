@@ -110,7 +110,10 @@ describe.skipIf(!SHOULD_RUN)("AT1048: a line written for a call takes its header
   test(
     "the late line changes the words and not the height, the first line stays, and the well says who wrote it",
     async () => {
-      const app = await launchTugApp({ testName: "at1048-written-command-description" });
+      const app = await launchTugApp({
+        testName: "at1048-written-command-description",
+        transcriptView: "condensed",
+      });
       try {
         await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 900 }), focusCardId: "A" });
         await app.waitForCondition<boolean>(
@@ -119,19 +122,6 @@ describe.skipIf(!SHOULD_RUN)("AT1048: a line written for a call takes its header
         await app.bindSession("A", { tugSessionId: SID });
         await app.awaitEngineReady("A", { timeoutMs: 20_000 });
         const card = app.body("A");
-
-        // Describe Commands on, before any call is drawn.
-        await card.evalJS(`(function () {
-          fetch("/api/defaults/dev.tugapp.transcript/describe_commands", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ kind: "bool", value: true }),
-          });
-          return true;
-        })()`);
-        await card.waitForCondition<boolean>(`document.documentElement.hasAttribute("data-describe-commands")`, {
-          timeoutMs: 10_000,
-        });
 
         await app.driveSession("A", { op: "send", text: "fetch the docs" });
         await frame(app, { type: "prompt_anchor", promptUuid: `${SID}-u1` });

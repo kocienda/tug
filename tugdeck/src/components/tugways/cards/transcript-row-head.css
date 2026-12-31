@@ -14,11 +14,11 @@
 
 /* ---- The calls of a row ---- */
 
-/* `BlockChrome` stamps the row on each of its calls, and `<html>` carries the
- * switch (`lib/transcript-view-store.ts`). A closed row shows its head alone. */
-:root[data-transcript-group-reading] .tool-block-chrome[data-row-kind="read"][data-row-open="false"],
-:root[data-transcript-group-checks] .tool-block-chrome[data-row-kind="check"][data-row-open="false"],
-:root[data-transcript-group-edits] .tool-block-chrome[data-row-kind="edit"][data-row-open="false"] {
+/* `BlockChrome` stamps the row on each of its calls, and `<html>` says that
+ * transcripts are condensed (`lib/transcript-view-store.ts`). A closed row
+ * shows its head alone. */
+:root[data-transcript-condensed]
+  .tool-block-chrome:is([data-row-kind="read"], [data-row-kind="check"], [data-row-kind="edit"])[data-row-open="false"] {
   display: none;
 }
 

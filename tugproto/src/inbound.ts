@@ -73,6 +73,15 @@ export interface UserMessage {
    * carries it back as {@link AddUserMessage.submissionId}. A UUID.
    */
   submission_id?: string;
+  /**
+   * When the user pressed send, in epoch milliseconds. A message can wait in
+   * the deck's queue, or at claude, long after the press, and claude's JSONL
+   * records only when it was taken in. tugcast keeps the press by
+   * `submission_id` and gives it back on replay as
+   * {@link AddUserMessage.submittedAt}. Absent from a sender nobody pressed
+   * anything for, the wheel's prompts among them.
+   */
+  submitted_at?: number;
 }
 
 /** Approve / deny a pending `can_use_tool` permission request. */

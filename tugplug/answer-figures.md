@@ -1,10 +1,10 @@
 # An answer that draws what it describes
 
-A person reads a figure faster than the paragraph that describes one, and some users want an answer to draw what it describes whenever it can. They say so once, with a switch in the app's Settings, and Tug tells you on each message the wish applies to.
+A person reads a figure faster than the paragraph that describes one, and some users want an answer to draw what it describes whenever it can. It comes with the condensed transcript, one of the two ways the app's Settings can draw every session, and Tug tells you on each message the wish applies to.
 
 ## The answer-figures block
 
-So while the switch is on, every ordinary message the user types carries one block saying so:
+So while transcripts are condensed, every ordinary message the user types carries one block saying so:
 
 ```text
 <!-- tug:answer-figures -->
@@ -12,7 +12,7 @@ The user wants this answer to draw what it describes:
 - Where the answer has a shape (a trend, a comparison, how parts fit, an order of events), draw it as one tugchart or tugdiagram beside the sentence that states the finding. Where it has none, write it plainly.
 ```
 
-**It governs the answer to the message it rides, and no other.** The user can turn the switch on or off between two messages, so read each message for itself. One with no block is answered as you would have answered it anyway: draw when the charts and diagrams sections say a figure earns its place. When a `tug:arc` or `tug:landings` block rides the same message, this one comes before them. A slash command never carries it.
+**It governs the answer to the message it rides, and no other.** The user can change the setting between two messages, so read each message for itself. One with no block is answered as you would have answered it anyway: draw when the charts and diagrams sections say a figure earns its place. When a `tug:arc` or `tug:landings` block rides the same message, this one comes before them. A slash command never carries it.
 
 **What earns a figure:**
 

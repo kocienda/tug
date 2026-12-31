@@ -949,6 +949,11 @@ export interface TurnTelemetry {
    * is absent.
    */
   turnEndReason?: TurnEndReason;
+  /**
+   * When the card saw the turn end, on a replayed block only: the live block
+   * travels beside its `endedAt` rather than holding it.
+   */
+  endedAt?: number;
 }
 
 /**

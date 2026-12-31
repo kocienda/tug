@@ -87,8 +87,7 @@ import {
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
-import { summarizeWorkStore } from "@/lib/summarize-work-store";
-import { transcriptViewStore } from "@/lib/transcript-view-store";
+import { useTranscriptView } from "@/lib/transcript-view-store";
 import {
   COMPACT_FLOOR_KEY,
   DEFAULT_COMPACT_FLOOR,
@@ -104,25 +103,35 @@ import {
   AUTO_RESUME_KEEP_AWAKE_KEY,
   type BatteryFloor,
   DEFAULT_BATTERY_FLOOR,
-  DESCRIBE_COMMANDS_DOMAIN,
-  DESCRIBE_COMMANDS_KEY,
   parseAutoResumeEnabled,
   parseBatteryFloor,
   parseHasBattery,
   parseCompactFloor,
-  parseDescribeCommands,
   parseKeepAwake,
+  parseTranscriptView,
   putAutoResumeEnabled,
   putCompactFloor,
   putBatteryFloor,
-  putDescribeCommands,
-  putSummarizeWork,
-  putTranscriptSwitch,
   putKeepAwake,
-  TRANSCRIPT_VIEW_SWITCHES,
+  putTranscriptView,
+  type TranscriptView,
 } from "@/settings-api";
 
 import "./settings-session-card-body.css";
+
+/** The two ways to draw a transcript, and what each gives. */
+const TRANSCRIPT_VIEW_CHOICES: { value: TranscriptView; label: string; gives: string }[] = [
+  {
+    value: "condensed",
+    label: "Condensed",
+    gives: "Groups a turn's work into a few rows, with the answer under them.",
+  },
+  {
+    value: "verbose",
+    label: "Verbose",
+    gives: "Shows every call as its own block, in the order it ran.",
+  },
+];
 
 /** The keep-awake battery floor's choices, highest first. */
 const BATTERY_FLOOR_CHOICES: { value: BatteryFloor; label: string }[] = [
@@ -285,20 +294,8 @@ export function SettingsSessionCardBody() {
   const returnKeyId = useId();
   const enterKeyId = useId();
   const transcriptMagnificationSliderId = useId();
-  const describeCommandsId = useId();
-  const describeCommands = useTugbankValue(
-    DESCRIBE_COMMANDS_DOMAIN,
-    DESCRIBE_COMMANDS_KEY,
-    parseDescribeCommands,
-    false,
-  );
-  const summarizeWorkId = useId();
-  const summarizeWork = useSyncExternalStore(summarizeWorkStore.subscribe, summarizeWorkStore.getSnapshot);
-  const transcriptSwitchId = useId();
-  const transcriptView = useSyncExternalStore(
-    transcriptViewStore.subscribe,
-    transcriptViewStore.getSnapshot,
-  );
+  const transcriptViewId = useId();
+  const transcriptView = useTranscriptView();
   const autoResumeId = useId();
   const keepAwakeId = useId();
   const batteryFloorId = useId();
@@ -344,18 +341,12 @@ export function SettingsSessionCardBody() {
       [activeLineGutterId]: (v: boolean) =>
         editorStore.set({ highlightActiveLineGutter: v }),
       [softTabsId]: (v: boolean) => editorStore.set({ softTabs: v }),
-      [describeCommandsId]: (v: boolean) => putDescribeCommands(v),
-      [summarizeWorkId]: (v: boolean) => putSummarizeWork(v),
-      ...Object.fromEntries(
-        TRANSCRIPT_VIEW_SWITCHES.map(({ key }) => [
-          `${transcriptSwitchId}-${key}`,
-          (v: boolean) => putTranscriptSwitch(key, v),
-        ]),
-      ),
       [autoResumeId]: (v: boolean) => putAutoResumeEnabled(v),
       [keepAwakeId]: (v: boolean) => putKeepAwake(v),
     },
     selectValue: {
+      [transcriptViewId]: (v: string) =>
+        putTranscriptView(parseTranscriptView({ kind: "string", value: v })),
       [returnKeyId]: (v: string) =>
         editorStore.set({ returnKeyAction: v as "submit" | "newline" }),
       [enterKeyId]: (v: string) =>
@@ -398,32 +389,24 @@ export function SettingsSessionCardBody() {
             />
             </TugSettingsRow>
           </TugSettingsGrid>
-          <TugSettingsSwitches layout="stacked">
-            <TugSwitch
-              label="Describe shell commands in plain words"
-              checked={describeCommands}
-              senderId={describeCommandsId}
-              size="md"
-              data-testid="settings-describe-commands"
+          {/* One choice for every transcript, each segment over the line that
+              says what it gives. */}
+          <div className="settings-session-card-view">
+            <TugSegmentedControl
+              className="settings-session-card-view-choice"
+              size="sm"
+              senderId={transcriptViewId}
+              value={transcriptView}
+              aria-label="Transcript view"
+              items={TRANSCRIPT_VIEW_CHOICES}
+              data-testid="settings-transcript-view"
             />
-            <TugSwitch
-              label="Summarize finished work in plain words"
-              checked={summarizeWork}
-              senderId={summarizeWorkId}
-              size="md"
-              data-testid="settings-summarize-work"
-            />
-            {TRANSCRIPT_VIEW_SWITCHES.map(({ key, label }) => (
-              <TugSwitch
-                key={key}
-                label={label}
-                checked={transcriptView[key]}
-                senderId={`${transcriptSwitchId}-${key}`}
-                size="md"
-                data-testid={`settings-transcript-${key.replace(/_/g, "-")}`}
-              />
+            {TRANSCRIPT_VIEW_CHOICES.map(({ value, gives }) => (
+              <TugLabel key={value} size="sm" volume="calm" align="center">
+                {gives}
+              </TugLabel>
             ))}
-          </TugSettingsSwitches>
+          </div>
         </TugSettingsGroup>
 
         <TugSettingsGroup

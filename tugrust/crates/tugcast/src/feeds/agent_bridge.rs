@@ -4201,6 +4201,20 @@ async fn relay_session_io_tracked(
                             }
                         }
 
+                        // A replayed prompt goes out with when the user
+                        // pressed send, which claude's JSONL does not know.
+                        let line_to_emit = match session_ledger {
+                            Some(ledger)
+                                if in_replay
+                                    && line_to_emit
+                                        .windows(ADD_USER_MESSAGE_MARK.len())
+                                        .any(|w| w == ADD_USER_MESSAGE_MARK) =>
+                            {
+                                stamp_prompt_presses(line_to_emit, ledger, tug_session_id).await
+                            }
+                            _ => line_to_emit,
+                        };
+
                         let spliced = splice_tug_session_id(&line_to_emit, tug_session_id.as_str());
                         let frame = Frame::new(FeedId::CODE_OUTPUT, spliced);
                         if in_replay {
@@ -4691,7 +4705,8 @@ fn parse_session_title(line: &[u8]) -> Option<String> {
 /// `turn_complete.telemetry` before this point. The `turn_telemetry`
 /// side-table is the authoritative source only for the timing the JSONL
 /// cannot carry (wall/active/ttft). So this overlay writes **only** the
-/// timing keys (`wallClockMs … maxStreamGapMs`) and never touches `cost`
+/// timing keys (`wallClockMs … maxStreamGapMs`, and `endedAt`, when the card
+/// saw the turn end) and never touches `cost`
 /// or `sessionInitTokens` — the JSONL cost survives even when a (possibly
 /// stale) side-table row exists. See plan `[P03]` / Risk R02.
 ///
@@ -4739,6 +4754,57 @@ const TOOL_RESULT_MARK: &[u8] = b"\"type\":\"tool_result\"";
 
 /// The bytes every line carrying a `tool_use` holds, tested the same way.
 const TOOL_USE_MARK: &[u8] = b"\"type\":\"tool_use\"";
+
+/// The bytes every line carrying an `add_user_message` holds, tested the same
+/// way.
+const ADD_USER_MESSAGE_MARK: &[u8] = b"\"type\":\"add_user_message\"";
+
+/// `line` with `submittedAt` on every `add_user_message` whose press the
+/// ledger holds, a raw frame and a `replay_batch` alike. A line with none of
+/// them, or one that does not parse, is returned as it came.
+async fn stamp_prompt_presses(
+    line: Vec<u8>,
+    ledger: &crate::ledger_handle::LedgerHandle,
+    session: &TugSessionId,
+) -> Vec<u8> {
+    let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(&line) else {
+        return line;
+    };
+    let frames = if value["type"] == "replay_batch" {
+        value["frames"].as_array_mut().map(Vec::as_mut_slice)
+    } else {
+        Some(std::slice::from_mut(&mut value))
+    };
+    let mut prompts: Vec<(String, &mut serde_json::Value)> = frames
+        .unwrap_or_default()
+        .iter_mut()
+        .filter(|frame| frame["type"] == "add_user_message")
+        .filter_map(|frame| Some((frame.get("submissionId")?.as_str()?.to_owned(), frame)))
+        .collect();
+    let ids: Vec<String> = prompts.iter().map(|(id, _)| id.clone()).collect();
+    let presses = match ledger.run(move |l| l.prompt_presses_for(&ids)).await {
+        Ok(presses) => presses,
+        Err(e) => {
+            warn!(
+                session = %session,
+                error = %e,
+                "prompt_presses_for failed; replayed prompts carry the time claude took them in"
+            );
+            return line;
+        }
+    };
+    let mut stamped = false;
+    for (id, frame) in &mut prompts {
+        if let Some(at) = presses.get(id) {
+            frame["submittedAt"] = serde_json::Value::from(*at);
+            stamped = true;
+        }
+    }
+    if !stamped {
+        return line;
+    }
+    serde_json::to_vec(&value).unwrap_or(line)
+}
 
 /// The `tool_use_id` of every `tool_result` a line carries.
 fn tool_result_ids(line: &[u8]) -> Vec<String> {
@@ -4877,6 +4943,7 @@ fn inject_turn_timing(
         ("ttftcMs", serde_json::json!(row.ttftc_ms)),
         ("reconnectCount", serde_json::json!(row.reconnect_count)),
         ("maxStreamGapMs", serde_json::json!(row.max_stream_gap_ms)),
+        ("endedAt", serde_json::json!(row.ended_at)),
     ];
 
     let serde_json::Value::Object(obj) = frame else {
@@ -4968,18 +5035,18 @@ fn merge_and_persist_system_metadata(
 /// shape (interrupt, tool_approval, etc.) so the ledger only sees actual
 /// user prompts. The picker uses this snippet to label resume rows.
 ///
-/// Post-Step-5c, `user_message` carries an Anthropic-API `content` array
-/// of blocks; the text is the concatenation of every `text` block's
-/// `text` field (image blocks contribute nothing). A legacy top-level
-/// `text` field is honored as a fallback so pre-5c payloads still
-/// produce a snippet during transitional builds.
+/// A `user_message` carries an Anthropic-API `content` array of blocks. The
+/// text is what [`crate::external_sessions::submission_text`] reads of it, as
+/// a scan of the session's file does: every `text` block the user wrote, and
+/// none that Tug appended for the model. An image block contributes nothing.
+/// A payload with a top-level `text` field and no content is read by that.
 fn parse_user_message_text(json: &[u8]) -> Option<String> {
     let value: serde_json::Value = serde_json::from_slice(json).ok()?;
     if value.get("type").and_then(|v| v.as_str()) != Some("user_message") {
         return None;
     }
-    if let Some(blocks) = value.get("content").and_then(|v| v.as_array()) {
-        let (text, _atts) = crate::feeds::payload_inspector::derive_legacy_journal_view(blocks);
+    if let Some(content) = value.get("content") {
+        let text = crate::external_sessions::submission_text(content);
         if !text.is_empty() {
             return Some(text);
         }
@@ -8803,6 +8870,28 @@ mod tests {
         );
     }
 
+    /// What Tug appends for the model is not what the user said: neither the
+    /// card's line under its name nor the Operator's record of a prompt holds
+    /// it, and a message of a picture alone still has no text.
+    #[test]
+    fn parse_user_message_text_leaves_out_what_tug_appended() {
+        let text = |text: &str| serde_json::json!({"type": "text", "text": text});
+        let appended = text(&crate::answer_figures::answer_figures_block());
+        let parse = |content: serde_json::Value| {
+            let message = serde_json::json!({"type": "user_message", "content": content});
+            parse_user_message_text(&serde_json::to_vec(&message).unwrap())
+        };
+        assert_eq!(
+            parse(serde_json::json!([text("keep the comma"), appended])),
+            Some("keep the comma".to_owned())
+        );
+        let picture = serde_json::json!({
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/png", "data": "PNG"},
+        });
+        assert_eq!(parse(serde_json::json!([picture, appended])), None);
+    }
+
     #[test]
     fn parse_user_message_text_returns_none_for_image_only_content() {
         let json = br#"{
@@ -8925,6 +9014,8 @@ mod tests {
         assert_eq!(telemetry["ttftcMs"], 300);
         assert_eq!(telemetry["reconnectCount"], 0);
         assert_eq!(telemetry["maxStreamGapMs"], 90);
+        // The end the card saw, for the prompts pressed around it.
+        assert_eq!(telemetry["endedAt"], 1_000);
 
         // Original top-level fields preserved.
         assert_eq!(parsed["type"], "turn_complete");
@@ -9305,6 +9396,65 @@ mod tests {
         assert_eq!(restore["tug_session_id"], "tug-settled");
         assert_eq!(restore["calls"][0]["tool_use_id"], "toolu_W");
         assert_eq!(restore["calls"][0]["text"], "Run the tests");
+    }
+
+    /// A replayed prompt carries when the user pressed send, alone on its line
+    /// or in a batch. One with no recorded press goes as tugcode wrote it, and
+    /// so does one outside the bracket.
+    #[tokio::test]
+    async fn a_replayed_prompt_carries_when_it_was_pressed() {
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        for (id, at) in [("sub-1", 100), ("sub-2", 200)] {
+            ledger.record_prompt_press(id, "s", at).expect("record");
+        }
+        let prompt = |id: &str| {
+            format!(
+                r#"{{"type":"add_user_message","content":[],"timestamp":900,"submissionId":"{id}","ipc_version":2}}"#
+            )
+        };
+        let batch = format!(
+            r#"{{"type":"replay_batch","frames":[{},{}],"ipc_version":2}}"#,
+            prompt("sub-2"),
+            prompt("sub-3")
+        );
+        let forwarded = relayed(
+            ledger,
+            &[
+                r#"{"type":"protocol_ack"}"#,
+                r#"{"type":"replay_started"}"#,
+                &prompt("sub-1"),
+                &batch,
+                r#"{"type":"replay_complete","count":0,"firstLoadedTurnIndex":0,"totalTurns":0,"hasOlder":false,"ipc_version":2}"#,
+                &prompt("sub-1"),
+            ],
+        )
+        .await;
+        let read = |frame: &serde_json::Value| {
+            (
+                frame["submissionId"].as_str().unwrap_or("").to_owned(),
+                frame["submittedAt"].as_i64(),
+                frame["timestamp"].as_i64(),
+            )
+        };
+        let prompts: Vec<_> = forwarded
+            .iter()
+            .flat_map(|frame| match frame["frames"].as_array() {
+                Some(frames) => frames.clone(),
+                None => vec![frame.clone()],
+            })
+            .filter(|frame| frame["type"] == "add_user_message")
+            .map(|frame| read(&frame))
+            .collect();
+        assert_eq!(
+            prompts,
+            [
+                ("sub-1".to_owned(), Some(100), Some(900)),
+                ("sub-2".to_owned(), Some(200), Some(900)),
+                ("sub-3".to_owned(), None, Some(900)),
+                ("sub-1".to_owned(), None, Some(900)),
+            ]
+        );
     }
 
     /// The lines of finished work come back after the replayed `tool_use`

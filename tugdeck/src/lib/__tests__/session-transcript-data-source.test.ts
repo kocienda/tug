@@ -15,14 +15,13 @@
  * because the Z2 popovers route scroll clicks through them.
  */
 
-import { beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import {
   MODAL_OUTSIDE_ROW_ID,
   SessionTranscriptDataSource,
   assistantRowIndexForTurn,
   buildRowLayout,
-  forgetTurnsShownLive,
   userRowIndexForTurn,
   sameTranscriptRowData,
 } from "@/lib/session-transcript-data-source";
@@ -1519,18 +1518,15 @@ describe("versions: a publish reconciles the rows it changed", () => {
   });
 });
 
-describe("a finished turn's work folds on the user's next press, or on reopening", () => {
-  beforeEach(forgetTurnsShownLive);
-
+describe("a finished turn's work is condensed on the user's next press, and by nothing else", () => {
   type Sent = { at: number; by?: "user" | "wheel" };
 
   /** A turn that made one call and answered. With no `sent`, a wake opened it. */
-  function worked(key: string, endedAt: number, sent?: Sent, replayed = false): TurnEntry {
+  function worked(key: string, endedAt: number, sent?: Sent): TurnEntry {
     const opener =
       sent === undefined ? [] : [userMessage({ turnKey: key, text: "go", submitAt: sent.at, origin: sent.by })];
-    // A replay mints a new turn key, and the call's id is the engine's own.
-    const turn = turnEntry({
-      turnKey: replayed ? `${key}-replayed` : key,
+    return turnEntry({
+      turnKey: key,
       msgId: `msg-${key}`,
       endedAt,
       messages: [
@@ -1539,95 +1535,79 @@ describe("a finished turn's work folds on the user's next press, or on reopening
         assistantText({ msgId: key, blockIndex: 1, text: "done" }),
       ],
     });
-    return replayed ? { ...turn, replayed } : turn;
   }
 
-  /** Whether each committed turn's work is folded, as a new store's card reads it. */
-  function folded(...args: Parameters<typeof snapshotWith>): (boolean | undefined)[] {
+  /** Whether each committed turn's work is condensed, as a new store's card reads it. */
+  function condensed(...args: Parameters<typeof snapshotWith>): (boolean | undefined)[] {
     const ds = new SessionTranscriptDataSource(storeWith(snapshotWith(...args)));
     return Array.from({ length: ds.numberOfItems() }, (_, i) => ds.rowAt(i))
       .filter((row) => row.kind === "assistant" && row.turn !== undefined)
-      .map((row) => row.workFolded);
+      .map((row) => row.workCondensed);
   }
 
   const first = worked("A", 100, { at: 10 });
 
   test("a turn just finished stands open until a prompt is sent after it", () => {
-    expect(folded({ transcript: [first] })).toEqual([false]);
+    expect(condensed({ transcript: [first] })).toEqual([false]);
     const next = activeTurn({ turnKey: "B", isWake: false, submitAt: 200 });
     const sent = { ...next, messages: [userMessage({ turnKey: "B", text: "next", submitAt: 200 })] };
-    expect(folded({ transcript: [first], activeTurn: sent })).toEqual([true]);
-    expect(folded({ transcript: [first, worked("B", 300, { at: 200 })] })).toEqual([true, false]);
+    expect(condensed({ transcript: [first], activeTurn: sent })).toEqual([true]);
+    expect(condensed({ transcript: [first, worked("B", 300, { at: 200 })] })).toEqual([true, false]);
   });
 
-  test("a prompt queued while the turn ran folds nothing when it goes out, and the one after it does", () => {
+  test("a prompt queued while the turn ran condenses nothing when it goes out, and the one after it does", () => {
     const queued = worked("B", 200, { at: 50 });
-    expect(folded({ transcript: [first, queued] })).toEqual([false, false]);
-    expect(folded({ transcript: [first, queued, worked("C", 400, { at: 300 })] })).toEqual([true, true, false]);
+    expect(condensed({ transcript: [first, queued] })).toEqual([false, false]);
+    expect(condensed({ transcript: [first, queued, worked("C", 400, { at: 300 })] })).toEqual([true, true, false]);
   });
 
-  test("a prompt folds the turns that had ended when it was pressed, waiting or not", () => {
+  test("a prompt condenses the turns that had ended when it was pressed, waiting or not", () => {
     // B is a wheel's turn, still running when the user queues a prompt behind it.
     const running = activeTurn({ turnKey: "B", isWake: true, submitAt: 150 });
     const waiting = { turnKey: "Q", origin: "user", queuedAt: 180 } as unknown as QueuedSend;
-    expect(folded({ transcript: [first], activeTurn: running, queuedSends: [waiting] })).toEqual([true]);
-    expect(folded({ transcript: [first, worked("B", 200), worked("Q", 300, { at: 180 })] })).toEqual([
+    expect(condensed({ transcript: [first], activeTurn: running, queuedSends: [waiting] })).toEqual([true]);
+    expect(condensed({ transcript: [first, worked("B", 200), worked("Q", 300, { at: 180 })] })).toEqual([
       true,
       false,
       false,
     ]);
     const wheels = { ...waiting, origin: "wheel" } as QueuedSend;
-    expect(folded({ transcript: [first], activeTurn: running, queuedSends: [wheels] })).toEqual([false]);
+    expect(condensed({ transcript: [first], activeTurn: running, queuedSends: [wheels] })).toEqual([false]);
   });
 
-  test("a wheel's turn and a wake fold nothing", () => {
-    expect(folded({ transcript: [first, worked("B", 300, { at: 200, by: "wheel" })] })).toEqual([false, false]);
-    expect(folded({ transcript: [first, worked("B", 300)] })).toEqual([false, false]);
+  test("a wheel's turn and a wake condense nothing", () => {
+    expect(condensed({ transcript: [first, worked("B", 300, { at: 200, by: "wheel" })] })).toEqual([false, false]);
+    expect(condensed({ transcript: [first, worked("B", 300)] })).toEqual([false, false]);
   });
 
-  test("a reopened session's turns are folded, its last one too", () => {
-    const reopened = [worked("A", 100, { at: 10 }, true), worked("B", 300, { at: 200 }, true)];
-    expect(folded({ transcript: reopened })).toEqual([true, true]);
-  });
-
-  test("a reconnect's replay does not fold the turn that was being read", () => {
-    const live = [first, worked("B", 300, { at: 200 })];
-    expect(folded({ transcript: live })).toEqual([true, false]);
-    const replayed = [worked("A", 100, { at: 10 }, true), worked("B", 300, { at: 200 }, true)];
-    expect(folded({ transcript: replayed })).toEqual([true, false]);
-    expect(folded({ transcript: [...replayed, worked("C", 500, { at: 400 })] })).toEqual([true, true, false]);
+  test("a prompt pressed while the next one's turn runs leaves the turn both were waiting on", () => {
+    // B was pressed while A ran, so its turn carries A's on. C is pressed while B's runs.
+    const running = activeTurn({ turnKey: "B", isWake: false });
+    const carriedOn = { ...running, messages: [userMessage({ turnKey: "B", text: "next", submitAt: 50 })] };
+    const waiting = (key: string, queuedAt: number): QueuedSend =>
+      ({ turnKey: key, origin: "user", queuedAt }) as unknown as QueuedSend;
+    expect(condensed({ transcript: [first], queuedSends: [waiting("B", 50), waiting("C", 150)] })).toEqual([false]);
+    expect(condensed({ transcript: [first], activeTurn: carriedOn, queuedSends: [waiting("C", 150)] })).toEqual([false]);
+    const both = [first, worked("B", 200, { at: 50 })];
+    expect(condensed({ transcript: both, queuedSends: [waiting("C", 150)] })).toEqual([false, false]);
+    expect(condensed({ transcript: [...both, worked("C", 300, { at: 150 })] })).toEqual([false, false, false]);
+    expect(condensed({ transcript: both, queuedSends: [waiting("D", 250)] })).toEqual([true, true]);
   });
 
   test("a turn that only answered settles as one that worked does", () => {
-    const said = (key: string, at: number, endedAt: number, replayed = false): TurnEntry => {
+    const said = (key: string, at: number, endedAt: number): TurnEntry => {
       const messages = [
         userMessage({ turnKey: key, text: "go", submitAt: at }),
         assistantText({ msgId: key, blockIndex: 0, text: "done" }),
       ];
-      const turn = turnEntry({ turnKey: replayed ? `${key}-replayed` : key, msgId: `msg-${key}`, endedAt, messages });
-      return replayed ? { ...turn, replayed } : turn;
+      return turnEntry({ turnKey: key, msgId: `msg-${key}`, endedAt, messages });
     };
     const settled = (transcript: TurnEntry[]): boolean[] => {
       const ds = new SessionTranscriptDataSource(storeWith(snapshotWith({ transcript })));
       ds.numberOfItems();
       return ds.sessionTurns().map((turn) => turn.settled);
     };
-    const replayed = [said("A", 10, 100, true), said("B", 200, 300, true)];
-    expect(settled(replayed)).toEqual([true, true]);
-    // Shown live, then replayed by a reconnect.
     expect(settled([said("A", 10, 100), said("B", 200, 300)])).toEqual([true, false]);
-    expect(settled(replayed)).toEqual([true, false]);
-  });
-
-  test("a turn seen only while it ran was shown live, and one replayed as it opened was not", () => {
-    const messages = worked("A", 100, { at: 10 }).messages;
-    const open = { ...activeTurn({ turnKey: "A", isWake: false }), messages };
-    const replayed = { transcript: [worked("A", 100, { at: 10 }, true)] };
-    const replaying = { ...snapshotWith({ activeTurn: open }), phase: "replaying" as const };
-    new SessionTranscriptDataSource(storeWith(replaying)).numberOfItems();
-    expect(folded(replayed)).toEqual([true]);
-    folded({ activeTurn: open });
-    expect(folded(replayed)).toEqual([false]);
   });
 });
 

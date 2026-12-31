@@ -5,13 +5,31 @@ use rusqlite::Connection;
 use crate::Error;
 
 /// The current schema version produced by [`bootstrap_schema`].
-const CURRENT_SCHEMA_VERSION: u64 = 2;
+const CURRENT_SCHEMA_VERSION: u64 = 3;
 
 /// The domain-name prefix every tugbank domain wore before schema v2.
 const V1_DOMAIN_PREFIX: &str = "dev.tugtool.";
 
 /// The prefix those domains wear from schema v2 onward.
 const V2_DOMAIN_PREFIX: &str = "dev.tugapp.";
+
+/// The domain of the transcript settings.
+const TRANSCRIPT_DOMAIN: &str = "dev.tugapp.transcript";
+
+/// The transcript switches schema v3 replaces with one value.
+const V2_TRANSCRIPT_SWITCHES: [&str; 11] = [
+    "describe_commands",
+    "summarize_work",
+    "group_reading",
+    "group_checks",
+    "group_edits",
+    "quiet_records",
+    "turn_time",
+    "answer_figures",
+    "fold_finished",
+    "reds_made_good",
+    "session_head",
+];
 
 /// Apply required SQLite pragmas to a connection.
 ///
@@ -109,8 +127,14 @@ pub(crate) fn migrate_schema(conn: &Connection) -> Result<(), Error> {
         Some(v) if v < CURRENT_SCHEMA_VERSION => {
             // Run incremental migrations inside a transaction so a failure
             // rolls back cleanly and the version stamp moves with the data.
-            conn.execute_batch("BEGIN;")?;
-            let result = run_migrations(conn, v);
+            // Several processes open one bank, so the version is read again
+            // once the write lock is held: the one that waited finds the
+            // migration done, and leaves alone what was written since.
+            conn.execute_batch("BEGIN IMMEDIATE;")?;
+            let result = match read_schema_version(conn).unwrap_or(v) {
+                held if held < CURRENT_SCHEMA_VERSION => run_migrations(conn, held),
+                _ => Ok(()),
+            };
             match result {
                 Ok(()) => {
                     conn.execute_batch("COMMIT;")?;
@@ -136,6 +160,9 @@ pub(crate) fn migrate_schema(conn: &Connection) -> Result<(), Error> {
 fn run_migrations(conn: &Connection, from_version: u64) -> Result<(), Error> {
     if from_version < 2 {
         migrate_domain_prefix_v2(conn)?;
+    }
+    if from_version < 3 {
+        migrate_transcript_view_v3(conn)?;
     }
     stamp_schema_version(conn)?;
     Ok(())
@@ -174,6 +201,38 @@ fn migrate_domain_prefix_v2(conn: &Connection) -> Result<(), Error> {
     conn.execute(
         "DELETE FROM domains WHERE name LIKE ?1",
         rusqlite::params![old_like],
+    )?;
+    Ok(())
+}
+
+/// v2 → v3: one transcript view in place of eleven switches.
+///
+/// A bank that is here was made before the setting existed, so it is told
+/// `verbose`, whatever its switches said: that is the transcript an existing
+/// install has always drawn. A new bank is bootstrapped straight at the
+/// current version, never comes here, and holds no value, which its readers
+/// take as `condensed`.
+fn migrate_transcript_view_v3(conn: &Connection) -> Result<(), Error> {
+    let now = crate::domain::now_rfc3339();
+    for key in V2_TRANSCRIPT_SWITCHES {
+        conn.execute(
+            "DELETE FROM entries WHERE domain = ?1 AND key = ?2",
+            [TRANSCRIPT_DOMAIN, key],
+        )?;
+    }
+    conn.execute(
+        "INSERT INTO domains (name, generation, updated_at) VALUES (?1, 1, ?2)
+         ON CONFLICT(name) DO UPDATE SET
+           generation = generation + 1, updated_at = excluded.updated_at",
+        [TRANSCRIPT_DOMAIN, &now],
+    )?;
+    let (kind, i64v, f64v, textv, blobv) =
+        crate::value::encode_value(&crate::Value::String("verbose".to_owned()));
+    conn.execute(
+        "INSERT OR REPLACE INTO entries
+           (domain, key, value_kind, value_i64, value_f64, value_text, value_blob, updated_at)
+         VALUES (?1, 'view', ?2, ?3, ?4, ?5, ?6, ?7)",
+        rusqlite::params![TRANSCRIPT_DOMAIN, kind, i64v, f64v, textv, blobv, now],
     )?;
     Ok(())
 }
@@ -345,7 +404,7 @@ mod tests {
         assert_eq!(read_schema_version(&conn), Some(CURRENT_SCHEMA_VERSION));
         assert_eq!(
             domain_names(&conn),
-            vec!["dev.tugapp.app", "dev.tugapp.overview"]
+            vec!["dev.tugapp.app", "dev.tugapp.overview", TRANSCRIPT_DOMAIN]
         );
         assert_eq!(
             entry_text(&conn, "dev.tugapp.app", "theme").as_deref(),
@@ -377,7 +436,10 @@ mod tests {
 
         migrate_schema(&conn).expect("v1 -> v2 migration should succeed");
 
-        assert_eq!(domain_names(&conn), vec!["dev.tugapp.app"]);
+        assert_eq!(
+            domain_names(&conn),
+            vec!["dev.tugapp.app", TRANSCRIPT_DOMAIN]
+        );
         // The newer row keeps its generation; the copy is skipped.
         assert_eq!(generation_of(&conn, "dev.tugapp.app"), Some(9));
         // A value written since the rename wins over the one being carried.
@@ -404,7 +466,7 @@ mod tests {
 
         assert_eq!(
             domain_names(&conn),
-            vec!["com.example.settings", "dev.tugtoolbox"]
+            vec!["com.example.settings", TRANSCRIPT_DOMAIN, "dev.tugtoolbox"]
         );
         assert_eq!(generation_of(&conn, "com.example.settings"), Some(2));
         assert_eq!(
@@ -421,14 +483,122 @@ mod tests {
 
         migrate_schema(&conn).expect("first migration should succeed");
         // A domain re-created under the old name after the migration is not
-        // swept up by a later open: the database is already at v2.
+        // swept up by a later open: the database is already current.
         seed_domain(&conn, "dev.tugtool.late", 1);
         migrate_schema(&conn).expect("second migration should be a no-op");
 
         assert_eq!(
             domain_names(&conn),
-            vec!["dev.tugapp.app", "dev.tugtool.late"]
+            vec!["dev.tugapp.app", TRANSCRIPT_DOMAIN, "dev.tugtool.late"]
         );
         assert_eq!(generation_of(&conn, "dev.tugapp.app"), Some(4));
+    }
+
+    /// A database at `version`, with the tables every version has had.
+    fn open_at(version: &str) -> Connection {
+        let conn = open_v1();
+        conn.execute(
+            "UPDATE meta SET value = ?1 WHERE key = 'schema_version'",
+            [version],
+        )
+        .expect("stamping a version should succeed");
+        conn
+    }
+
+    fn transcript_view(conn: &Connection) -> Option<String> {
+        entry_text(conn, TRANSCRIPT_DOMAIN, "view")
+    }
+
+    fn transcript_keys(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT key FROM entries WHERE domain = ?1 ORDER BY key")
+            .expect("prepare should succeed");
+        stmt.query_map([TRANSCRIPT_DOMAIN], |row| row.get::<_, String>(0))
+            .expect("query should succeed")
+            .map(|r| r.expect("row should read"))
+            .collect()
+    }
+
+    #[test]
+    fn test_a_new_bank_holds_no_transcript_view() {
+        let conn = open_in_memory();
+        migrate_schema(&conn).expect("bootstrap should succeed");
+        migrate_schema(&conn).expect("second open should succeed");
+        assert_eq!(domain_names(&conn), Vec::<String>::new());
+        assert_eq!(transcript_view(&conn), None);
+    }
+
+    #[test]
+    fn test_v3_tells_an_untouched_bank_verbose() {
+        let conn = open_at("2");
+        migrate_schema(&conn).expect("v2 -> v3 migration should succeed");
+        assert_eq!(read_schema_version(&conn), Some(CURRENT_SCHEMA_VERSION));
+        assert_eq!(transcript_view(&conn).as_deref(), Some("verbose"));
+    }
+
+    #[test]
+    fn test_v3_replaces_the_old_switches_and_keeps_their_neighbours() {
+        let conn = open_at("2");
+        seed_domain(&conn, TRANSCRIPT_DOMAIN, 5);
+        for key in V2_TRANSCRIPT_SWITCHES {
+            seed_entry(&conn, TRANSCRIPT_DOMAIN, key, "on");
+        }
+        seed_entry(&conn, TRANSCRIPT_DOMAIN, "settings", "magnified");
+        seed_domain(&conn, "dev.tugapp.other", 1);
+        seed_entry(&conn, "dev.tugapp.other", "session_head", "mine");
+
+        migrate_schema(&conn).expect("v2 -> v3 migration should succeed");
+
+        assert_eq!(transcript_keys(&conn), vec!["settings", "view"]);
+        assert_eq!(transcript_view(&conn).as_deref(), Some("verbose"));
+        assert_eq!(generation_of(&conn, TRANSCRIPT_DOMAIN), Some(6));
+        assert_eq!(
+            entry_text(&conn, "dev.tugapp.other", "session_head").as_deref(),
+            Some("mine")
+        );
+    }
+
+    #[test]
+    fn test_v3_reaches_a_bank_still_at_v1() {
+        let conn = open_v1();
+        seed_domain(&conn, "dev.tugtool.transcript", 1);
+        seed_entry(&conn, "dev.tugtool.transcript", "settings", "magnified");
+        seed_entry(&conn, "dev.tugtool.transcript", "group_edits", "on");
+
+        migrate_schema(&conn).expect("v1 -> v3 migration should succeed");
+
+        assert_eq!(transcript_keys(&conn), vec!["settings", "view"]);
+        assert_eq!(transcript_view(&conn).as_deref(), Some("verbose"));
+    }
+
+    #[test]
+    fn test_v3_leaves_a_later_choice_alone_on_the_next_open() {
+        use crate::{DefaultsStore, Value};
+        let tmp = NamedTempFile::new().expect("temp file failed");
+        {
+            let conn = Connection::open(tmp.path()).expect("open failed");
+            bootstrap_schema(&conn).expect("bootstrap should succeed");
+            conn.execute(
+                "UPDATE meta SET value = '2' WHERE key = 'schema_version'",
+                [],
+            )
+            .expect("stamping v2 should succeed");
+        }
+        let view = |store: &DefaultsStore| {
+            let domain = store.domain(TRANSCRIPT_DOMAIN).expect("a domain");
+            domain.get("view").expect("a readable value")
+        };
+
+        let store = DefaultsStore::open(tmp.path()).expect("first open");
+        assert_eq!(view(&store), Some(Value::String("verbose".to_owned())));
+        store
+            .domain(TRANSCRIPT_DOMAIN)
+            .expect("a domain")
+            .set("view", Value::String("condensed".to_owned()))
+            .expect("set");
+        drop(store);
+
+        let again = DefaultsStore::open(tmp.path()).expect("second open");
+        assert_eq!(view(&again), Some(Value::String("condensed".to_owned())));
     }
 }

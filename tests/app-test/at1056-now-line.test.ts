@@ -41,7 +41,7 @@ import { join } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
 import { sessionDeckShape, standUpSession } from "./find-probes";
-import { GROUPING, HEAD, setSwitches, Teller, type Turn } from "./grouped-turn-fixture";
+import { HEAD, Teller, type Turn } from "./grouped-turn-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -152,7 +152,7 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
   test(
     "at every moment, on one line that never moves the page",
     async () => {
-      const app = await launchTugApp({ testName: "at1056-now-line" });
+      const app = await launchTugApp({ testName: "at1056-now-line", transcriptView: "condensed" });
       try {
         await standUpSession(app, "A", SID, sessionDeckShape(["A"], { width: 900, height: 900 }));
         const card = app.body("A");
@@ -166,7 +166,6 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
           note(`screenshot: ${kept}`);
         };
         const tell = new Teller(app, "A", SID);
-        await setSwitches(card, GROUPING, true);
         await card.evalJS(WATCH);
 
         /** Heights that should be equal, by what stood between the two reads. */

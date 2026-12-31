@@ -7,13 +7,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runMeasureLoop } from "@/lib/chart/chart-measure";
-import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { ChartRound } from "@/lib/lazy/load-tuggraphics";
 
 import { compile_round, initSync } from "../../../../crates/tuggraphics-wasm/pkg/tuggraphics_wasm.js";
-import type { CheckOutcome } from "../checks";
-import { type SessionTurn, sessionHeadSpec, type TimedTurn, turnTimeSpec } from "../figures";
-import { rowItems, transcriptRows } from "../rows";
+import { type SessionTurn, sessionHeadSpec } from "../figures";
 
 const ENGINE = join(import.meta.dir, "../../../../crates/tuggraphics-wasm/pkg/tuggraphics_wasm_bg.wasm");
 
@@ -21,46 +18,10 @@ beforeAll(() => {
   initSync({ module: readFileSync(ENGINE) });
 });
 
-/** The turn's start on the clock. */
-const BEGAN = 1_700_000_000_000;
-
-const COMMANDS = {
-  read: "ls",
-  check: "bun test",
-  edit: "tugtool file rm a.ts",
-  record: "tugtool arc commit a",
-  other: "node a.js",
-} as const;
-
-/** Calls in order, each at its second of the turn. */
-type Script = readonly (readonly [at: number, kind: keyof typeof COMMANDS])[];
-
-const call = (id: string, at: number, command: string): ToolUseMessage => ({
-  kind: "tool_use",
-  messageKey: `m-${id}`,
-  createdAt: BEGAN + at * 1000,
-  toolUseId: id,
-  toolName: "Bash",
-  input: { command },
-  status: "done",
-  result: "",
-  structuredResult: null,
-  toolWallMs: 1,
-});
-
-/** A turn of `script`'s calls, each named by its place, that took `took` seconds. */
-const turnOf = (script: Script, took: number): TimedTurn => ({
-  messages: script.map(([at, kind], index) => call(String(index), at, COMMANDS[kind])),
-  endedAt: BEGAN + took * 1000,
-  wallClockMs: took * 1000,
-  activeMs: took * 1000,
-});
-
 interface Spec {
   form: string;
   title: string;
   subtitle?: string;
-  items?: { label: string; start: number; end: number; status?: string }[];
   categories?: string[];
   series?: { values: number[] }[];
 }
@@ -76,101 +37,6 @@ function compiled(source: string | null): Spec | null {
   expect(round.status).toBe("done");
   return JSON.parse(source) as Spec;
 }
-
-/** Where the turn's time went, drawn. */
-function drawn(turn: TimedTurn, outcomes: Readonly<Record<string, CheckOutcome>> = {}): Spec | null {
-  const readers = {
-    textOf: (message: { text: string }) => message.text,
-    neverPaints: () => false,
-    corrected: (one: ToolUseMessage) => one.result === "corrected",
-  };
-  const rows = transcriptRows(rowItems(turn.messages, readers, true));
-  return compiled(turnTimeSpec(turn, rows, new Map(Object.entries(outcomes))));
-}
-
-/** Items in short: `Reading 10-68 accent`. */
-const items = (spec: Spec | null): string[] =>
-  (spec?.items ?? []).map(({ label, start, end, status }) => `${label} ${start}-${end}${status ? ` ${status}` : ""}`);
-
-/** A step of an arc, in 241 seconds. */
-const GREEN: Script = [
-  [10, "read"], [30, "read"], [68, "check"], [80, "check"], [93, "read"],
-  [118, "edit"], [150, "edit"], [195, "check"], [214, "record"], [230, "record"],
-];
-
-describe("where a turn's time went", () => {
-  test("is its stretches of one kind, end to end", () => {
-    const spec = drawn(turnOf(GREEN, 241), { "2": "green", "3": "green", "7": "green" });
-    expect(items(spec)).toEqual([
-      "Before the first call 0-10",
-      "Reading 10-68 accent",
-      "Checks 68-93 good",
-      "Reading 93-118",
-      "Edits 118-195",
-      "Checks 195-214 good",
-      "Record keeping 214-241",
-    ]);
-    // Two stretches of reading come to more than the one longer stretch of edits.
-    expect(spec?.title).toBe("Reading took a third of the turn's 4m 01s");
-  });
-
-  test("words between two calls of a kind do not part their stretch", () => {
-    const turn = turnOf([[0, "read"], [20, "read"], [40, "read"]], 60);
-    const said: Message = { kind: "assistant_text", messageKey: "s", createdAt: BEGAN + 10_000, text: "So." };
-    const [first, ...rest] = turn.messages;
-    const spec = drawn({ ...turn, messages: [first, said, ...rest] });
-    expect(items(spec)).toEqual(["Reading 0-60 accent"]);
-    expect(spec?.title).toBe("Reading took nearly all of the turn's 1m 00s");
-  });
-
-  test("a stretch of checks is red for one red, and plain when nobody can say", () => {
-    const turn = turnOf([[10, "check"], [30, "check"], [50, "edit"]], 60);
-    const checks = (outcomes: Readonly<Record<string, CheckOutcome>>) => items(drawn(turn, outcomes))[1];
-    expect(checks({ "0": "red", "1": "green" })).toBe("Checks 10-50 bad");
-    expect(checks({ "0": "green", "1": null })).toBe("Checks 10-50");
-    expect(drawn(turn)?.title).toBe("Checks took two thirds of the turn's 1m 00s");
-  });
-
-  test("a share no plain fraction is true of is a percentage", () => {
-    expect(drawn(turnOf([[0, "read"], [42, "edit"], [71, "other"]], 100))?.title).toBe(
-      "Reading took 42% of the turn's 1m 40s",
-    );
-  });
-
-  test("past ten stretches it is each kind's total, the most first", () => {
-    const script = Array.from({ length: 12 }, (_, at): Script[number] => [at * 10, at % 2 === 0 ? "read" : "edit"]);
-    expect(drawn(turnOf(script.slice(0, 10), 100))?.form).toBe("spans");
-    const spec = drawn(turnOf(script, 125));
-    expect(spec?.form).toBe("bar");
-    expect(spec?.categories).toEqual(["Edits", "Reading"]);
-    expect(spec?.series?.[0].values).toEqual([65, 60]);
-  });
-
-  test("a call the hook corrected has no stretch", () => {
-    const turn = turnOf([[0, "read"], [20, "check"], [40, "read"], [50, "read"]], 60);
-    const messages = turn.messages.map((one, at) =>
-      at === 1 ? { ...(one as ToolUseMessage), result: "corrected" } : one,
-    );
-    expect(items(drawn({ ...turn, messages }))).toEqual(["Reading 0-60 accent"]);
-  });
-});
-
-describe("a turn whose time is not drawn", () => {
-  test("one of two calls, or under half a minute of work", () => {
-    expect(drawn(turnOf([[1, "read"], [20, "edit"]], 60))).toBeNull();
-    const short = turnOf([[1, "read"], [5, "edit"], [9, "check"]], 60);
-    expect(drawn(short)).not.toBeNull();
-    // The rest of the minute was spent waiting for the user.
-    expect(drawn({ ...short, activeMs: 29_000 })).toBeNull();
-  });
-
-  test("one with a call stamped outside it", () => {
-    expect(drawn(turnOf([[1, "read"], [5, "edit"], [90, "check"]], 60))).toBeNull();
-    expect(drawn(turnOf([[-1, "read"], [5, "edit"], [9, "check"]], 60))).toBeNull();
-    // A later call of a stretch, whose own time is not on the chart.
-    expect(drawn(turnOf([[1, "read"], [5, "edit"], [90, "edit"]], 60))).toBeNull();
-  });
-});
 
 describe("the session's turns", () => {
   /** Finished turns that worked for `secs` each, all settled but the last. */

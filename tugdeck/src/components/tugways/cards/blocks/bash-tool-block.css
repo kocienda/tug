@@ -141,41 +141,42 @@
 /* ---- The header's one line, in plain words ----
  *
  * A call with a description holds two texts in its header: the command and
- * the description. `<html>` carries `data-describe-commands` while the switch
- * is on (`lib/describe-commands-store.ts`), and these rules show one of the
- * two by it, so flipping the switch restyles every block and renders none
- * ([L06]). Off, the description is not shown. On, it stands in the command's
- * place, and a call with no description keeps its command.
+ * the description. `<html>` carries `data-transcript-condensed` while
+ * transcripts are condensed (`lib/transcript-view-store.ts`), and these rules
+ * show one of the two by it, so changing the view restyles every block and
+ * renders none ([L06]). Verbose, the description is not shown. Condensed, it
+ * stands in the command's place, and a call with no description keeps its
+ * command.
  *
- * On, the header is for reading: the description is prose, so it is set in
+ * Condensed, the header is for reading: the description is prose, so it is set in
  * the sans face a size up from the mono, wraps, and is never cut short; the
  * tool's name and its count of output lines are not shown. A commit keeps its
  * composed name, and the permission preview its tool's. A command standing in
  * for a description keeps the mono face and one line, as tall as a
  * description's one line, so a short description that arrives late changes
  * the words and not the height. The whole command is in the block's well. */
-:root:not([data-describe-commands]) [data-slot="bash-tool-block"] [data-slot="bash-tool-block-description"],
-:root[data-describe-commands]
+:root:not([data-transcript-condensed]) [data-slot="bash-tool-block"] [data-slot="bash-tool-block-description"],
+:root[data-transcript-condensed]
   [data-slot="bash-tool-block-command"]:has(+ [data-slot="bash-tool-block-description"]) {
   display: none;
 }
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header[data-collapsed="true"] {
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header[data-collapsed="true"] {
   --tugx-toolheader-clamp-lines: 1;
 }
 /* Not the permission preview, which marks nothing as switched. A receipt is
  * named, so it keeps the height its header had while the commit ran. A call
  * whose input has not arrived holds no command and marks nothing either; it
  * takes the height it will have when the words land. */
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header:has([data-tugx-find-switched]),
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header:not(:has([data-slot="bash-tool-block-command"])),
-:root[data-describe-commands] [data-slot="bash-tool-block"][data-variant="receipt"] > .tool-call-header {
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:has([data-tugx-find-switched]),
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:not(:has([data-slot="bash-tool-block-command"])),
+:root[data-transcript-condensed] [data-slot="bash-tool-block"][data-variant="receipt"] > .tool-call-header {
   --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
 }
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-name[data-tugx-find-switched],
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-summary[data-counts="line"] {
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-name[data-tugx-find-switched],
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-summary[data-counts="line"] {
   display: none;
 }
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header [data-slot="bash-tool-block-description"] {
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header [data-slot="bash-tool-block-description"] {
   display: block;
   -webkit-line-clamp: none;
   line-clamp: none;
@@ -185,7 +186,7 @@
 }
 /* With no name before it, the description is the block's title. */
 /* @tug-renders-on: --tugx-block-header-bg */
-:root[data-describe-commands] [data-slot="bash-tool-block"] > .tool-call-header:has(.tool-call-header-name[data-tugx-find-switched]) [data-slot="bash-tool-block-description"] {
+:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:has(.tool-call-header-name[data-tugx-find-switched]) [data-slot="bash-tool-block-description"] {
   color: var(--tugx-block-header-text-color);
 }
 

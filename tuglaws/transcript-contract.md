@@ -100,7 +100,7 @@ Five rules the readers depend on, beyond the fields:
 
 ## A turn's pictures
 
-A turn that made, looked at or named an image, a PDF or a video shows it as a thumbnail in the Session card, in one strip at the foot of the turn's work and above its answer. The strip is no part of the "Worked" fold: it stands whether the work is folded or open, is there while the turn runs, and only ever gains files ([L44](tuglaws.md)). Pressing a thumbnail opens the preview at that file, on the walk through every picture in the conversation. Eight are shown, and a count opens the rest.
+A turn that made, looked at or named an image, a PDF or a video shows it as a thumbnail in the Session card, in one strip at the foot of the turn's work and above its answer. The strip is no part of the "Worked" row: it stands whether that row is closed or open, is there while the turn runs, and only ever gains files ([L44](tuglaws.md)). Pressing a thumbnail opens the preview at that file, on the walk through every picture in the conversation. Eight are shown, and a count opens the rest.
 
 The strip is read from the same replayed frames as the rest of the turn, so a history needs nothing beyond the fields above to have one:
 

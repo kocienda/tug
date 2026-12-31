@@ -355,6 +355,10 @@ export class ReportStore {
       engineElapsedMs: prev?.engineElapsedMs,
       heartbeatAtMs: prev?.heartbeatAtMs,
     });
+    // A job's first report, which comes after its call settled with none.
+    if (id !== null && held === undefined && (prev?.runs.length ?? 0) === 0 && (this.closed.has(id) || isRunningJob(id))) {
+      this.tellSettled();
+    }
   }
 
   /**
@@ -375,10 +379,11 @@ export class ReportStore {
     };
     if (running) {
       this.put(toolUseId, entry);
-      return;
+    } else {
+      this.settled.set(toolUseId, entry);
+      this.notify(toolUseId);
     }
-    this.settled.set(toolUseId, entry);
-    this.notify(toolUseId);
+    if (held === undefined) this.tellSettled();
   }
 
   /**
@@ -506,17 +511,21 @@ export class ReportStore {
     };
   }
 
-  /** Subscribe to any call's runs settling, for a reader of many calls. */
+  /** Subscribe to any call's runs settling, or an ended call's first report, for a reader of many calls. */
   subscribeSettled = (cb: () => void): (() => void) => {
     this.settledListeners.add(cb);
     return () => this.settledListeners.delete(cb);
   };
 
-  /** Goes up each time a call's runs settle. */
+  /** Goes up each time {@link subscribeSettled} is heard. */
   getSettledVersion = (): number => this.settledCount;
 
   private settle(toolUseId: string, entry: Report): void {
     this.settled.set(toolUseId, entry);
+    this.tellSettled();
+  }
+
+  private tellSettled(): void {
     this.settledCount += 1;
     for (const cb of [...this.settledListeners]) cb();
   }

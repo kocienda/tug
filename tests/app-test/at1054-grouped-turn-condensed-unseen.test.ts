@@ -1,22 +1,22 @@
 /**
- * at1054-grouped-turn-folded-unseen.test.ts — turns that fold while they are
+ * at1054-grouped-turn-condensed-unseen.test.ts — turns condensed while they are
  * not mounted are scrolled back to without a jump.
  *
- * A long session is drawn with every switch off and read from its foot, so
- * the list holds a height for turns it no longer mounts. The switches then
- * fold those turns, which are much shorter now. Walking back up, what is on
+ * A long session is drawn verbose and read from its foot, so the list holds a
+ * height for turns it no longer mounts. Changing the view to Condensed then condenses
+ * those turns, which are much shorter now. Walking back up, what is on
  * screen moves by each step and by nothing else, in every frame while the
- * rows above it mount at their new heights. A switch pressed while reading
+ * rows above it mount at their new heights. Changing the view while reading
  * in the middle changes every turn around the reader, and leaves the prompt
  * under the top edge where it was.
  *
  * @family at1054-grouped-turn
  * @covers tugdeck/src/components/tugways/tug-list-view/use-measurement.ts
  * @covers tugdeck/src/lib/markdown/pending-enhancements.ts
- * @covers tugdeck/src/components/tugways/cards/transcript-turn-time.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-worked-head.css
  * @covers tugdeck/src/components/tugways/cards/transcript-worked.ts
+ * @covers tugdeck/src/components/tugways/tug-progress-table.css
  * @covers tugdeck/src/components/tugways/cards/session-head-figure.tsx
  */
 
@@ -24,14 +24,25 @@ import { describe, expect, test } from "bun:test";
 
 import { launchTugApp, note } from "./_harness";
 import { SCROLLER, sessionDeckShape, standUpSession } from "./find-probes";
-import { answerOf, blockOf, EVERY_SWITCH, setSwitches, Teller, workTurn, WORKED } from "./grouped-turn-fixture";
+import { setTranscriptView } from "./_harness/transcript-view";
+import { answerOf, blockOf, Teller, type Turn, workTurn, WORKED } from "./grouped-turn-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 const SID = "at1054-B";
-const TURNS = 6;
+const TURNS = 10;
 const STEP_PX = 320;
 const FIRST_CALL = `document.querySelector(${JSON.stringify(blockOf("s0-look1"))})`;
+
+/** A turn with enough read and said in it to be much shorter condensed, though its checks stay in view. */
+function longTurn(id: string): Turn {
+  const turn = workTurn(id);
+  const more = ["lexer", "printer", "scanner", "tokens"].flatMap((name) => [
+    { id: `${id}-${name}`, tool: "Read", input: { file_path: `/proj/src/${name}.ts` }, output: "1\tconst a = 1;\n" },
+    { say: `The ${name} keeps the comma, so it is not dropped there.` },
+  ]);
+  return { ...turn, steps: [...turn.steps.slice(0, 3), ...more, ...turn.steps.slice(3)] };
+}
 
 interface Step {
   /** How far the list scrolled. */
@@ -42,17 +53,17 @@ interface Step {
   marked: boolean;
 }
 
-describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
+describe.skipIf(!SHOULD_RUN)("AT1054: turns condensed off screen", () => {
   test(
     "scrolling back to them does not move what is on screen",
     async () => {
-      const app = await launchTugApp({ testName: "at1054-folded-unseen" });
+      const app = await launchTugApp({ testName: "at1054-condensed-unseen" });
       try {
         await standUpSession(app, "A", SID, sessionDeckShape(["A"], { width: 900, height: 900 }));
         const card = app.body("A");
         const until = (probe: string): Promise<unknown> => card.waitForCondition<boolean>(probe, { timeoutMs: 10_000 });
         const list = `document.querySelector(${JSON.stringify(SCROLLER)})`;
-        await new Teller(app, "A", SID).replay(Array.from({ length: TURNS }, (_, at) => workTurn(`s${at}`)));
+        await new Teller(app, "A", SID).replay(Array.from({ length: TURNS }, (_, at) => longTurn(`s${at}`)));
         await until(`${list}.scrollHeight > ${list}.clientHeight * 3`);
 
         // Every turn is mounted once at its full height, then left behind.
@@ -61,7 +72,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
         await card.evalJS(`(${list}.scrollTop = 1e6, true)`);
         await until(`document.body.textContent.includes(${JSON.stringify(answerOf(`s${TURNS - 1}`))}) && ${FIRST_CALL} === null`);
         const tall = await card.evalJS<number>(`${list}.scrollHeight`);
-        await setSwitches(card, EVERY_SWITCH, true);
+        await setTranscriptView(card, "condensed");
         await until(`document.querySelector(${JSON.stringify(WORKED)}) !== null`);
         // The list measures every row again, a few at a time.
         await until(`!${list}.hasAttribute("data-evict-stale")`);
@@ -102,7 +113,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
         const reached = await card.evalJS<boolean>(`${FIRST_CALL} !== null`);
         note("at1054 scroll steps", JSON.stringify({ tall, drained, short, steps: steps.map(({ by, off, marked }) => [by, off, marked]) }));
 
-        // The switches off and on again, with the fourth prompt under the top edge.
+        // Verbose and condensed again, with the fourth prompt under the top edge.
         const prompt = `Array.from(${list}.querySelectorAll("[data-tug-list-cell-index]")).find((cell) => cell.textContent.includes(${JSON.stringify(workTurn("s3").prompt)}))`;
         const place = `(${prompt}.getBoundingClientRect().top - ${list}.getBoundingClientRect().top)`;
         for (let at = 0; at < 20 && !(await card.evalJS<boolean>(`${prompt} !== undefined`)); at += 1) {
@@ -113,7 +124,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
         await Bun.sleep(500);
         const places = [await card.evalJS<number>(place)];
         for (const on of [false, true]) {
-          await setSwitches(card, EVERY_SWITCH, on);
+          await setTranscriptView(card, on ? "condensed" : "verbose");
           await until(`(document.querySelector(${JSON.stringify(WORKED)}) !== null) === ${on}`);
           await until(`!${list}.hasAttribute("data-evict-stale")`);
           await Bun.sleep(500);
@@ -121,13 +132,13 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
         }
         note("at1054 the prompt's place", JSON.stringify(places));
 
-        expect(unseen, "the first turn was not mounted when it folded").toBe(true);
+        expect(unseen, "the first turn was not mounted when it was condensed").toBe(true);
         expect(reached, "the walk reached it").toBe(true);
-        expect(tall - short, "folding made the session shorter by several steps").toBeGreaterThan(STEP_PX * 3);
+        expect(tall - short, "condensing made the session shorter by several steps").toBeGreaterThan(STEP_PX * 3);
         expect(steps.filter((step) => step.marked).length, "most steps had a row to watch").toBeGreaterThan(3);
         expect(steps.filter((step) => step.marked && step.off > 1.5), "what was on screen jumped").toEqual([]);
         expect(places[0], "the prompt was under the top edge").toBeCloseTo(-10, 0);
-        expect(places.filter((at) => Math.abs(at - places[0]!) > 1.5), "a switch moved the prompt being read").toEqual([]);
+        expect(places.filter((at) => Math.abs(at - places[0]!) > 1.5), "changing the view moved the prompt being read").toEqual([]);
       } finally {
         await app.close();
       }

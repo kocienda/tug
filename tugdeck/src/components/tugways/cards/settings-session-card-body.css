@@ -20,6 +20,22 @@
   width: 100%;
 }
 
+/* The transcript view: the control across the top, and under each of its two
+   segments the line that says what it gives. */
+.settings-session-card-view {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  column-gap: var(--tug-space-lg);
+  row-gap: var(--tug-space-sm);
+  width: 100%;
+}
+
+.settings-session-card-view-choice.tug-segmented-control {
+  grid-column: 1 / -1;
+  width: auto;
+}
+
 /* Submit-key option groups — a label + choice-group pair per physical
    key, stacked above the live legend. */
 .settings-session-card-keys {

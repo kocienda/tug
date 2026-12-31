@@ -6,7 +6,7 @@
  */
 
 /* The line has no fold: its calls are hidden for as long as it is there. */
-:root[data-transcript-quiet-records] .tool-block-chrome[data-row-kind="records"][data-row-open="false"] {
+:root[data-transcript-condensed] .tool-block-chrome[data-row-kind="records"][data-row-open="false"] {
   display: none;
 }
 
@@ -19,7 +19,7 @@
 
 /* The sibling before the next block is a hidden call, so without this the
  * block would sit as close to the line as to another block. */
-:root[data-transcript-quiet-records]
+:root[data-transcript-condensed]
   .tool-block-chrome[data-row-kind="records"][data-row-open="false"]
   + .tool-block-chrome:not([data-row-kind="records"]) {
   margin-top: var(--tugx-block-run-gap);

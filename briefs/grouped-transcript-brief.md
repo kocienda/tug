@@ -58,6 +58,8 @@ The nine, by what the user sees:
 
 **[B03] The rows follow six rules, and the rules are the mockup's.** A call joins the last row only when that row is a group of its own kind; anything else, including the model saying something, closes the row and starts another. A row never moves and only gains. A row's line is its latest call's own words. A running call is drawn as running in its row until it lands. A Checks row carries every run so far of each check it touched. Nothing folds by itself: the "Worked" fold happens only when the next prompt is sent or the session is reopened. This keeps [F09] true, and the transcript stays an account in the order things happened.
 
+*Amended 2026-12-31 by [B06] of `briefs/condensed-transcripts-brief.md`, which reverses the clause "or the session is reopened".* Only the user's next prompt folds a turn's work. A reopened session draws each turn as it was: folded if the user had sent a prompt after it, and with its work standing if not. The same reversal applies wherever this brief says the fold comes on reopening.
+
 **[B04] The rules graduate as a pure function.** The function in [F05] moves into `tugdeck/src/lib/`, reads a turn's real calls rather than a script, and brings its "no row moves, leaves or loses anything" test with it. Its kinds are read, check, edit, record and other, decided from the tool's name and the head of its command.
 
 **[B05] The report figure is used wherever a row stands for a run.** Three places, each replacing something the mockup built by hand:

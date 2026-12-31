@@ -1,7 +1,6 @@
 /**
- * Replay-origin turn stamp — turns committed while the replay window
- * is open carry `replayed: true` (the collapsed-history presentation
- * keys off it); turns committed live leave the flag unset.
+ * `replayEverCompleted` — unset until a replay window has closed once, and
+ * never cleared after.
  */
 
 import { describe, expect, it } from "bun:test";
@@ -52,48 +51,10 @@ function emitTurn(conn: TestFrameChannel, n: number): void {
   });
 }
 
-describe("replayed-turn stamp", () => {
-  it("stamps turns committed inside the replay window and not after", () => {
+describe("replayEverCompleted", () => {
+  it("is monotonic across a reconnect window", () => {
     const { store, conn } = makeStore();
-
     expect(store.getSnapshot().replayEverCompleted).toBe(false);
-    emit(conn, { type: "replay_started" });
-    emitTurn(conn, 1);
-    emitTurn(conn, 2);
-    emit(conn, { type: "replay_complete", count: 2 });
-    expect(store.getSnapshot().replayEverCompleted).toBe(true);
-
-    const replayed = store.getSnapshot().transcript;
-    expect(replayed).toHaveLength(2);
-    expect(replayed[0].replayed).toBe(true);
-    expect(replayed[1].replayed).toBe(true);
-
-    // A turn committed after the window closes is live history — the
-    // live path opens via `send` and binds its msg_id on the first
-    // content frame.
-    store.send("live prompt", []);
-    emit(conn, {
-      type: "assistant_text",
-      status: "complete",
-      msg_id: FIXTURE_IDS.MSG_ID_N(3),
-      text: "live reply",
-      is_partial: false,
-      rev: 0,
-      seq: 0,
-    });
-    emit(conn, {
-      type: "turn_complete",
-      seq: 0,
-      msg_id: FIXTURE_IDS.MSG_ID_N(3),
-      result: "success",
-    });
-    const transcript = store.getSnapshot().transcript;
-    expect(transcript).toHaveLength(3);
-    expect(transcript[2].replayed).toBeUndefined();
-  });
-
-  it("replayEverCompleted is monotonic across a reconnect window", () => {
-    const { store, conn } = makeStore();
     emit(conn, { type: "replay_started" });
     emitTurn(conn, 1);
     emit(conn, { type: "replay_complete", count: 1 });

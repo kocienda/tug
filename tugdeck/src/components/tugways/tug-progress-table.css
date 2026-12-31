@@ -42,10 +42,12 @@ body {
 
 /* ---- The rows, and the space between them -------------------------------- */
 
+/* Never a size container: WebKit lays one out empty and then again with its
+   rows, so a turn mounting above the reader grew by them, and scroll anchoring
+   moved the page as far. */
 .tug-progress-table {
   --tugx-progress-table-row-height: 30px;
   --tugx-progress-table-row-gap: 10px;
-  container-type: inline-size;
   min-width: 0;
   padding-block-start: 8px;
   font-size: var(--tug-font-size-sm);
@@ -81,15 +83,12 @@ body {
     var(--tugx-progress-table-max-rows) * (var(--tugx-progress-table-row-height) + var(--tugx-progress-table-row-gap))
   );
   overflow-x: hidden;
-  overflow-y: auto;
   overscroll-behavior: contain;
-  /* A scroll bar stands in the 12px margin of the ground the table is on. */
+  /* The scroll bar's 12px lane stands in the margin of the ground the table is
+     on, and is always reserved [D182], so the rows are as wide as the table
+     and their bars keep the length of the others. */
+  overflow-y: scroll;
   margin-inline-end: -12px;
-}
-
-/* As wide as the table, so their bars keep the length of the others. */
-.tug-progress-row-group[data-max-rows] > .tug-progress-row {
-  inline-size: 100cqi;
 }
 
 /* ---- The row's two lines ------------------------------------------------- */

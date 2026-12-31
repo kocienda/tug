@@ -1,19 +1,20 @@
 /**
  * transcript-worked — which parts of one assistant row a finished turn's
- * "Worked" row folds away.
+ * "Worked" row takes under it.
  *
- * What folds is the work: the calls, the heads over them, the thinking, and
+ * What is condensed is the work: the calls, the heads over them, the thinking, and
  * what the model said between calls. What stays is the answer, which is the
- * text after the last call, every note, and any call that drew a chart, which
- * the reader asked to see. A row with no answer folds nothing, since nothing
- * would be left to say what came of it.
+ * text after the last call, every note, any call that drew a chart, which the
+ * reader asked to see, and every report: a row of checks, and any other call
+ * that reported. A row with no answer condenses nothing, since nothing would be
+ * left to say what came of it.
  *
  * The pictures the work made or looked at stay too, though the calls that name
- * them fold: they stand as one strip of thumbnails between this row and the
+ * them are condensed: they stand as one strip of thumbnails between this row and the
  * answer (`transcript-turn-strip`). The strip is no message, so it is in no
- * fold here, and nothing about it depends on whether the work is open.
+ * set here, and nothing about it depends on whether the work is open.
  *
- * The transcript and Find's index both read the fold here, so what is hidden
+ * The transcript and Find's index both read the row here, so what is hidden
  * is what is not searched.
  *
  * @module components/tugways/cards/transcript-worked
@@ -21,7 +22,6 @@
 
 import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { PropertyStore } from "@/lib/property-store";
-import type { CheckOutcome } from "@/lib/transcript-rows/checks";
 import { workedLine } from "@/lib/transcript-rows/head-text";
 import { type WorkStretch, type WorkSummaries, writtenLine } from "@/lib/transcript-rows/work-summary";
 
@@ -30,31 +30,27 @@ import { extractTextOutput, isTugCorrectedCall, renderedToolBlock } from "./sess
 import { neverPaints, shownText, type TurnRows } from "./transcript-turn-rows";
 
 export interface WorkedRow {
-  /** The fold's key in the card's expansion state. */
+  /** The row's key in the card's expansion state. */
   key: string;
-  /** The messages that fold, by `messageKey`. A head folds with its row's first call. */
-  folds: ReadonlySet<string>;
+  /** The messages under the row, by `messageKey`. A head goes with its own row's first call. */
+  condensed: ReadonlySet<string>;
   /** The calls among them, oldest first; never empty. */
   calls: readonly ToolUseMessage[];
 }
 
-/** The stretch of work a fold is. */
+/** The stretch of work the row stands for. */
 export const workedStretch = ({ calls }: Pick<WorkedRow, "calls">): WorkStretch => ({
   scope: "turn",
   firstCall: calls[0].toolUseId,
   lastCall: calls[calls.length - 1].toolUseId,
 });
 
-/** The fold's line: the one written for exactly its work, and what the work came to until there is one. */
-export function workedTitle(
-  work: Pick<WorkedRow, "calls">,
-  checks: CheckOutcome,
-  summaries: WorkSummaries,
-): string | undefined {
-  return writtenLine(summaries, workedStretch(work)) ?? workedLine(work.calls, checks);
+/** The row's line: the one written for exactly its work, and what the work came to until there is one. */
+export function workedTitle(work: Pick<WorkedRow, "calls">, summaries: WorkSummaries): string | undefined {
+  return writtenLine(summaries, workedStretch(work)) ?? workedLine(work.calls);
 }
 
-/** The fold's key. The row's first call is Claude's own and outlives a replay. */
+/** The row's key. Its first call is Claude's own and outlives a replay. */
 const workedKey = (toolUseId: string): string => `worked:${toolUseId}`;
 
 function drewChart(call: ToolUseMessage): boolean {
@@ -64,15 +60,17 @@ function drewChart(call: ToolUseMessage): boolean {
 }
 
 /**
- * The fold over `messages`, one assistant row's slice of a finished turn, or
- * `null` when it has nothing to fold or no answer to leave standing. `rows`
- * are the grouped rows the same messages are drawn as.
+ * The "Worked" row over `messages`, one assistant row's slice of a finished turn, or
+ * `null` when it has nothing to condense or no answer to leave standing. `rows`
+ * are the grouped rows the same messages are drawn as, and `reported` the calls
+ * that reported (`reportedCalls`).
  */
 export function workedRow(
   messages: readonly Message[],
   turnKey: string,
   streamingStore: PropertyStore,
   rows: TurnRows | null,
+  reported: ReadonlySet<string>,
 ): WorkedRow | null {
   const calls = messages.filter(
     (message): message is ToolUseMessage =>
@@ -90,20 +88,21 @@ export function workedRow(
     .some((message) => message.kind === "assistant_text" && message.apiError === undefined && textOf(message).trim() !== "");
   if (!answered) return null;
 
-  // A chart inside a grouped row keeps the row, whose head stands for it.
+  // A chart or a report inside a grouped row keeps the row, whose head stands for it.
   const kept = new Set<string>();
   for (const call of calls) {
-    if (!drewChart(call)) continue;
+    const row = rows?.rowOf.get(call.toolUseId);
+    if (row?.kind !== "check" && !reported.has(call.toolUseId) && !drewChart(call)) continue;
     kept.add(call.toolUseId);
-    for (const one of rows?.rowOf.get(call.toolUseId)?.calls ?? []) kept.add(one.toolUseId);
+    for (const one of row?.calls ?? []) kept.add(one.toolUseId);
   }
-  const folded = calls.filter((call) => !kept.has(call.toolUseId));
-  if (folded.length === 0) return null;
+  const under = calls.filter((call) => !kept.has(call.toolUseId));
+  if (under.length === 0) return null;
 
-  const folds = new Set(folded.map((call) => call.messageKey));
+  const condensed = new Set(under.map((call) => call.messageKey));
   messages.forEach((message, at) => {
     const said = message.kind === "assistant_text" && message.apiError === undefined && at < lastCall;
-    if (said || message.kind === "assistant_thinking") folds.add(message.messageKey);
+    if (said || message.kind === "assistant_thinking") condensed.add(message.messageKey);
   });
-  return { key: workedKey(calls[0].toolUseId), folds, calls: folded };
+  return { key: workedKey(calls[0].toolUseId), condensed, calls: under };
 }

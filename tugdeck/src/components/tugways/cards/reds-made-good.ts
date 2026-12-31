@@ -1,7 +1,7 @@
 /**
  * reds-made-good — what a turn's calls came to, read from the session: how
- * each check went, which reds a later run made good, whether a turn's work
- * left its checks green, and the line of a grouped row.
+ * each check went, which reds a later run made good, which calls reported, and
+ * the line of a grouped row.
  * It reads the calls, the jobs they became and what each one reported.
  *
  * The transcript and Find's index both read a turn here, so the words that are
@@ -21,9 +21,6 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type { ReportStore } from "@/lib/report-store";
 import {
   checkHistories,
-  type CheckOutcome,
-  checkOutcome,
-  checksLeft,
   type CheckStanding,
   madeGood,
   type TurnCheck,
@@ -68,33 +65,25 @@ export function redsMadeGood(
   return madeGood(turnChecks(messages, isTugCorrectedCall), standingFrom(records, turnInterrupted));
 }
 
-/** How each of a turn's checks went, by call. `messages` are the whole turn's. */
-export function checkOutcomes(
+/**
+ * The calls among `messages` that reported, read from their recorded runs and
+ * so the same live and replayed. A subagent's call is drawn inside its
+ * parent's block, so the parent is among them too.
+ */
+export function reportedCalls(
   messages: readonly Message[],
-  records: CheckRecords,
-  turnInterrupted: boolean,
-): ReadonlyMap<string, CheckOutcome> {
-  const standingOf = standingFrom(records, turnInterrupted);
-  return new Map(
-    [...turnChecks(messages, isTugCorrectedCall)].map(([id, { call }]) => {
-      const { end, report } = standingOf(call);
-      return [id, checkOutcome(call, end, report)];
-    }),
-  );
-}
-
-/** How `calls`, some of the turn's, left the checks they ran. `messages` are the whole turn's. */
-export function workLeftChecks(
-  messages: readonly Message[],
-  calls: readonly ToolUseMessage[],
-  records: CheckRecords,
-  turnInterrupted: boolean,
-): CheckOutcome {
-  return checksLeft(
-    turnChecks(messages, isTugCorrectedCall),
-    standingFrom(records, turnInterrupted),
-    new Set(calls.map((call) => call.toolUseId)),
-  );
+  { reports }: Pick<CheckRecords, "reports">,
+): ReadonlySet<string> {
+  const parents = new Map<string, string | undefined>();
+  for (const message of messages) {
+    if (message.kind === "tool_use") parents.set(message.toolUseId, message.parentToolUseId);
+  }
+  const reported = new Set<string>();
+  for (const id of parents.keys()) {
+    if (![reports.get(id), reports.getSettled(id)].some((report) => report !== null && report.runs.length > 0)) continue;
+    for (let at: string | undefined = id; at !== undefined && !reported.has(at); at = parents.get(at)) reported.add(at);
+  }
+  return reported;
 }
 
 /** The stretch of work a row is, so far. */
@@ -140,12 +129,14 @@ export function rowTitle(
 }
 
 const NO_MARKS = "[]";
+const NO_CALLS = "[]";
 const subscribeToNothing = (): (() => void) => () => {};
 
 /**
  * What `read` makes of the session's records, or `null` while there is no
- * `read`. It is read again only when a call or a job ends, and it answers one
- * string, so an answer that has not changed renders nothing.
+ * `read`. It is read again only when a call or a job ends, or an ended call
+ * first reports, and it answers one string, so an answer that has not changed
+ * renders nothing.
  */
 export function useCheckReading(
   session: CodeSessionStore,
@@ -209,17 +200,16 @@ export function useRowTitle(
   return React.useMemo(() => JSON.parse(title) as RowTitle, [title]);
 }
 
-/** {@link workLeftChecks}, kept current. */
-export function useWorkLeftChecks(
+/** {@link reportedCalls}, kept current, or none while `on` is false. */
+export function useReportedCalls(
+  on: boolean,
   messages: readonly Message[],
-  calls: readonly ToolUseMessage[],
   session: CodeSessionStore,
-  turnInterrupted: boolean,
-): CheckOutcome {
+): ReadonlySet<string> {
   const read = React.useMemo(
-    () => (records: CheckRecords) => workLeftChecks(messages, calls, records, turnInterrupted) ?? "",
-    [messages, calls, turnInterrupted],
+    () => (on ? (records: CheckRecords) => JSON.stringify([...reportedCalls(messages, records)]) : null),
+    [on, messages],
   );
-  const left = useCheckReading(session, read);
-  return left === "green" || left === "red" ? left : null;
+  const reported = useCheckReading(session, read) ?? NO_CALLS;
+  return React.useMemo(() => new Set(JSON.parse(reported) as string[]), [reported]);
 }

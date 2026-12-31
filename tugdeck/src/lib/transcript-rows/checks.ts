@@ -245,27 +245,6 @@ export function madeGood(
   return marksOf(howEachWent(checks, standingOf));
 }
 
-/**
- * How `calls`, some of the turn's, left the checks they ran: red while any
- * check's latest known outcome is a red that no later run made good, green
- * when none is, and `null` when nobody can say of any.
- */
-export function checksLeft(
-  checks: ReadonlyMap<string, TurnCheck>,
-  standingOf: (call: ToolUseMessage) => CheckStanding,
-  calls: ReadonlySet<string>,
-): CheckOutcome {
-  const went = howEachWent(checks, standingOf);
-  const marks = marksOf(went);
-  const latest = new Map<string, CheckOutcome>();
-  for (const { check, outcome } of went) {
-    const id = check.call.toolUseId;
-    if (outcome !== null && calls.has(id)) latest.set(check.key, marks.has(id) ? "green" : outcome);
-  }
-  if (latest.size === 0) return null;
-  return [...latest.values()].includes("red") ? "red" : "green";
-}
-
 /** Where one check stood after a call ran it. */
 export type CheckState = "green" | "red" | "stopped" | "refused" | "unknown";
 

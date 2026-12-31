@@ -75,10 +75,10 @@ describe("sameTranscriptRowData", () => {
     ).toBe(false);
   });
 
-  test("a finished turn whose work folds compares unequal, though its turn is the same", () => {
-    const row = { ...committedRow("t1"), workFolded: false };
+  test("a finished turn whose work is condensed compares unequal, though its turn is the same", () => {
+    const row = { ...committedRow("t1"), workCondensed: false };
     expect(sameTranscriptRowData(row, { ...row })).toBe(true);
-    expect(sameTranscriptRowData(row, { ...row, workFolded: true })).toBe(false);
+    expect(sameTranscriptRowData(row, { ...row, workCondensed: true })).toBe(false);
   });
 });
 

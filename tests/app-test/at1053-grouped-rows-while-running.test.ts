@@ -2,11 +2,11 @@
  * at1053-grouped-rows-while-running.test.ts — calls gather into rows while a
  * turn runs, and nothing on screen moves or gets shorter for it.
  *
- *   1. **Every switch off.** A turn of reads, checks, edits and a record
+ *   1. **Verbose.** A turn of reads, checks, edits and a record
  *      leaves no trace of the grouping in the page: no head, no attribute.
- *   2. **A switch pressed mid-turn.** The heads come and go, and every call is
+ *   2. **The view changed mid-turn.** The heads come and go, and every call is
  *      the element it was before, so nothing in it was lost.
- *   3. **Grouping on, start to finish.** Every block, head and record line of
+ *   3. **Condensed, start to finish.** Every block, head and record line of
  *      the turn is read at each change to the page and each frame. None gets
  *      shorter, none leaves or changes its place, and no call is drawn even
  *      once before its row has taken it.
@@ -26,17 +26,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { launchTugApp, note } from "./_harness";
+import { setTranscriptView } from "./_harness/transcript-view";
 import { sessionDeckShape, standUpSession } from "./find-probes";
 import {
   AT,
   blockOf,
   callsOf,
   FIGURE,
-  GROUPING,
   HEAD,
   RECORDS,
   RUNS,
-  setSwitches,
   Teller,
   workTurn,
 } from "./grouped-turn-fixture";
@@ -45,12 +44,12 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 const SID = "at1053-A";
 
-/** Every element and attribute the switches can add, anywhere in the page. */
+/** Every element and attribute a condensed transcript can add, anywhere in the page. */
 const TRACES = `(function () {
   const found = Array.from(document.querySelectorAll([
     "[data-row-kind]", "[data-row-open]", "[data-worked-part]",
     '[data-slot^="transcript-row"]', '[data-slot^="transcript-worked"]', '[data-slot^="transcript-records"]',
-    '[data-slot="transcript-turn-time"]', '[data-slot="session-head-figure"]', '[data-slot="made-good-mark-words"]',
+    '[data-slot="session-head-figure"]', '[data-slot="made-good-mark-words"]',
   ].join(","))).map((el) => el.outerHTML.slice(0, 80));
   const worn = document.documentElement.getAttributeNames().filter((name) => name.startsWith("data-transcript-"));
   return found.concat(worn);
@@ -66,7 +65,7 @@ interface Track {
 
 describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs", () => {
   test(
-    "off leaves no trace, a switch remounts nothing, and no row moves or gets shorter",
+    "verbose leaves no trace, changing the view remounts nothing, and no row moves or gets shorter",
     async () => {
       const app = await launchTugApp({ testName: "at1053-grouped-rows-while-running" });
       try {
@@ -76,7 +75,7 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
         const count = (selector: string): string => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
         const tell = new Teller(app, "A", SID);
 
-        // ── 1. Every switch off, up to a check that is still running ──────
+        // ── 1. Verbose, up to a check that is still running ───────────────
         const plain = workTurn("off");
         const calls = callsOf(plain).map((call) => blockOf(call.id));
         const drawn = `${JSON.stringify(calls)}.every((block) => document.querySelector(block) !== null)`;
@@ -86,15 +85,15 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
         await until(drawn);
         const traces = { running: await card.evalJS<string[]>(TRACES), back: [] as string[], ended: [] as string[] };
 
-        // ── 2. The switches on and off again, with the turn still running ─
+        // ── 2. Condensed and back again, with the turn still running ──────
         await card.evalJS(
           `(${JSON.stringify(calls)}.forEach((block) => { document.querySelector(block).__at1053 = true; }), true)`,
         );
         const same = `${JSON.stringify(calls)}.map((block) => { const el = document.querySelector(block); return el !== null && el.__at1053 === true; })`;
-        await setSwitches(card, GROUPING, true);
+        await setTranscriptView(card, "condensed");
         await until(`${count(HEAD)} === 4 && ${count(RECORDS)} === 1`);
         const sameOn = await card.evalJS<boolean[]>(same);
-        await setSwitches(card, GROUPING, false);
+        await setTranscriptView(card, "verbose");
         await until(`${count(HEAD)} === 0`);
         const sameOff = await card.evalJS<boolean[]>(same);
         traces.back = await card.evalJS<string[]>(TRACES);
@@ -103,8 +102,8 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         traces.ended = await card.evalJS<string[]>(TRACES);
 
-        // ── 3. A whole turn with grouping on, watched ─────────────────────
-        await setSwitches(card, GROUPING, true);
+        // ── 3. A whole condensed turn, watched ─── ─────────────────────
+        await setTranscriptView(card, "condensed");
         const grouped = workTurn("on");
         await card.evalJS(`(function () {
           const tracks = {};
@@ -169,14 +168,14 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
         );
         note("at1053 heights", JSON.stringify(tracks));
 
-        expect(traces, "with every switch off the page holds nothing of the grouping").toEqual({
+        expect(traces, "a verbose page holds nothing of the grouping").toEqual({
           running: [],
           back: [],
           ended: [],
         });
         const every = calls.map(() => true);
-        expect(sameOn, "the switches going on remounted no call").toEqual(every);
-        expect(sameOff, "nor going off").toEqual(every);
+        expect(sameOn, "condensing remounted no call").toEqual(every);
+        expect(sameOff, "nor going back").toEqual(every);
 
         const ids = callsOf(grouped).map((call) => call.id);
         const names = Object.keys(tracks);

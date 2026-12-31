@@ -1,33 +1,34 @@
 /**
- * at1047-described-command-header.test.ts — with Describe Commands on, a
- * Bash header says what the call is for, whole and in the prose face, and the
- * switch restyles the blocks already on screen.
+ * at1047-described-command-header.test.ts — in a condensed transcript, a
+ * Bash header says what the call is for, whole and in the prose face, and
+ * changing the view restyles the blocks already on screen.
  *
  * A Bash call's header holds its command and, when the call has one, its
- * description. `<html>` carries `data-describe-commands` while the switch is
- * on and a stylesheet shows one of the two by it. Find reads what is on
- * screen, so it counts the description while that shows and the command
+ * description. `<html>` carries `data-transcript-condensed` while transcripts
+ * are condensed and a stylesheet shows one of the two by it. Find reads what
+ * is on screen, so it counts the description while that shows and the command
  * while that shows, and never both.
  *
  * The drive: two finished calls with the same long command, one described.
- * Off, both show the command, clamped to a few lines. The bank value flips
- * on: the described call shows its description and the other keeps its
+ * Verbose, both show the command, clamped to a few lines. The bank value
+ * changes to condensed: the described call shows its description and the other keeps its
  * command, both one line tall, and the header's two elements are the ones
  * that were there before. The tool's name and its count of lines are gone,
  * the description is in the sans face, and a third call's long description
  * wraps with none of it cut. A word that is in the command and in the
  * description is then found once, in whichever of the two shows, across a
- * flip back.
+ * change back.
  *
- * A call is on screen under its tool's name before its input arrives. Its
- * header is already the height it has once the description lands, so nothing
- * below it moves.
+ * The third call only looks, so it is in a row, which is opened to read it.
+ * A call after it is not on screen before its input arrives, since nothing
+ * yet says which row it is in. It lands with its description, at the height
+ * of one line, so it never changes height under the reader.
  *
  * The third call's command is one line of several statements. Its well sets
  * them out a line each, coloured and numbered, and a match in it stays
  * painted when the colour arrives.
  *
- * @covers tugdeck/src/lib/describe-commands-store.ts
+ * @covers tugdeck/src/lib/transcript-view-store.ts
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.css
  * @covers tugdeck/src/components/tugways/cards/blocks/bash-command-well.tsx
@@ -44,7 +45,9 @@ import { describe, expect, test } from "bun:test";
 
 import { launchTugApp, type App, type BodyApp } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
+import { setTranscriptView, TRANSCRIPT_CONDENSED } from "./_harness/transcript-view";
 import { openFindBar, readChip } from "./find-probes";
+import { HEAD, HEAD_FOLD } from "./grouped-turn-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -108,7 +111,7 @@ function read(card: BodyApp, id: string): Promise<Reading> {
     const description = block.querySelector('[data-slot="bash-tool-block-description"]');
     const shown = (el) => getComputedStyle(el).display !== "none";
     return {
-      on: document.documentElement.hasAttribute("data-describe-commands"),
+      on: ${TRANSCRIPT_CONDENSED},
       commandShown: shown(command),
       descriptionShown: description === null ? null : shown(description),
       sameNodes: command.__at1047 === true && (description === null || description.__at1047 === true),
@@ -147,25 +150,9 @@ const PAINTED = `(function () {
   return slots.join(",");
 })()`;
 
-async function flip(card: BodyApp, on: boolean): Promise<void> {
-  // The page answers with a plain value; the wait below is what reads the result.
-  await card.evalJS(`(function () {
-    fetch("/api/defaults/dev.tugapp.transcript/describe_commands", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "bool", value: ${on} }),
-    });
-    return true;
-  })()`);
-  await card.waitForCondition<boolean>(
-    `document.documentElement.hasAttribute("data-describe-commands") === ${on}`,
-    { timeoutMs: 10_000 },
-  );
-}
-
 describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in plain words", () => {
   test(
-    "the switch shows the description whole in the command's place, and Find reads what shows",
+    "condensed shows the description whole in the command's place, and Find reads what shows",
     async () => {
       const app = await launchTugApp({ testName: "at1047-described-command-header" });
       try {
@@ -215,7 +202,7 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         await mark(card, bare);
 
         // ── On: the description stands in the command's place, one line ──
-        await flip(card, true);
+        await setTranscriptView(card, "condensed");
         const onDescribed = await read(card, described);
         const onBare = await read(card, bare);
         expect(onDescribed.descriptionShown, "on, the header says what the call is for").toBe(true);
@@ -223,18 +210,23 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         expect(onBare.commandShown, "a call with no description keeps its command").toBe(true);
         expect(onDescribed.header, "one line is shorter than the clamped command").toBeLessThan(offDescribed.header);
         expect(onBare.header, "described or not, the header is the same one line").toBe(onDescribed.header);
-        expect(onDescribed.sameNodes, "the switch remounted nothing").toBe(true);
+        expect(onDescribed.sameNodes, "changing the view remounted nothing").toBe(true);
         expect(onBare.sameNodes).toBe(true);
         for (const reading of [onDescribed, onBare]) {
           expect(reading.nameShown, "on, no name stands before the line").toBe(false);
           expect(reading.countShown, "on, no count of lines stands after it").toBe(false);
         }
         expect(onDescribed.descriptionSans, "a description is prose, in the prose face").toBe(true);
+        await card.click(`${HEAD} ${HEAD_FOLD}`);
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(blockOf(long))}).getBoundingClientRect().height > 0`,
+          { timeoutMs: 10_000 },
+        );
         const onLong = await read(card, long);
         expect(onLong.header, "a long description wraps").toBeGreaterThan(onDescribed.header + 10);
         expect(onLong.descriptionCut, "and none of it is cut").toBe(false);
 
-        // ── A call named before its input arrives does not change height ──
+        // ── A call is drawn once its input arrives, at its full height ────
         const pending = `${SID}-pending`;
         const pendingUse = (input: Record<string, unknown>): Promise<unknown> =>
           frame(app, {
@@ -249,18 +241,17 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
           `document.querySelector(${JSON.stringify(`${blockOf(pending)} ${selector}`)})`;
         const headerHeight = `${inPending(".tool-call-header")}.getBoundingClientRect().height`;
         await pendingUse({});
-        await card.waitForCondition<boolean>(`${inPending(".tool-call-header")} !== null`, { timeoutMs: 10_000 });
+        await Bun.sleep(300);
         expect(
-          await card.evalJS<boolean>(`${inPending('[data-slot="bash-tool-block-command"]')} === null`),
-          "the call has only its name",
+          await card.evalJS<boolean>(`${inPending(".tool-call-header")} === null`),
+          "nothing says yet where the call goes",
         ).toBe(true);
-        const named = await card.evalJS<number>(headerHeight);
         await pendingUse({ command: "ls", description: "List the files" });
         await card.waitForCondition<boolean>(
           `${inPending('[data-slot="bash-tool-block-description"]')} !== null`,
           { timeoutMs: 10_000 },
         );
-        expect(await card.evalJS<number>(headerHeight), "the description arrives without a hop").toBe(named);
+        expect(await card.evalJS<number>(headerHeight), "it lands at the height of its one line").toBe(onDescribed.header);
         await frame(app, { type: "tool_result", tool_use_id: pending, is_error: false, output: "ok\n" });
 
         // ── Find counts the text that shows, and never both ──────────────
@@ -271,7 +262,7 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         });
         expect(await readChip(app)).toBe("1 of 1");
 
-        await flip(card, false);
+        await setTranscriptView(card, "verbose");
         await card.waitForCondition<boolean>(`${PAINTED} === "bash-tool-block-command"`, {
           timeoutMs: 15_000,
         });
@@ -284,7 +275,7 @@ describe.skipIf(!SHOULD_RUN)("AT1047: a described Bash call's header says it in 
         // ── The well sets a one-line script out, and Find keeps its place ─
         await app.nativeKey("a", ["cmd"]);
         await app.nativeType("quokka");
-        await flip(card, true);
+        await setTranscriptView(card, "condensed");
         await card.click(`${blockOf(long)} [data-slot="tool-block-well-toggle"]`);
         const well = `document.querySelector(${JSON.stringify(`${blockOf(long)} [data-slot="bash-tool-block-command-well"]`)})`;
         await card.waitForCondition<boolean>(`${well} !== null && ${well}.querySelector('[class*="tug-syn-"]') !== null`, {

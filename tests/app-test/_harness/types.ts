@@ -952,4 +952,12 @@ export interface LaunchTugAppOptions {
    * that explicitly test ConfigureTug.
    */
   keepSetup?: boolean;
+
+  /**
+   * How this launch draws its transcripts, stored in its bank before it
+   * starts. When unset, a bank that holds no choice is told `"verbose"`, so a
+   * test reads every call as its own block, and one that holds a choice keeps
+   * it. `setTranscriptView` changes it while the app runs.
+   */
+  transcriptView?: "condensed" | "verbose";
 }

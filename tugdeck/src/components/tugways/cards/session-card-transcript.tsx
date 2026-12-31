@@ -170,9 +170,7 @@ import type { FindSession } from "@/lib/find-session";
 import { TranscriptFindEngine } from "@/lib/transcript-find-engine";
 import type { RowSegment, SegmentedFindMatch } from "@/lib/transcript-search";
 import { buildTranscriptSearchSegments } from "./transcript-search-index";
-import { describeCommandsStore } from "@/lib/describe-commands-store";
-import { useShownSummaries } from "@/lib/summarize-work-store";
-import { transcriptViewStore } from "@/lib/transcript-view-store";
+import { useTranscriptView } from "@/lib/transcript-view-store";
 import {
   TranscriptRowMember,
   useWorkedPartAttributes,
@@ -180,14 +178,13 @@ import {
 } from "@/components/tugways/blocks/transcript-row-context";
 import { turnChecks } from "@/lib/transcript-rows/checks";
 import { MadeGoodContext } from "@/components/tugways/blocks/made-good-mark";
-import { useRedsMadeGood } from "./reds-made-good";
+import { useRedsMadeGood, useReportedCalls } from "./reds-made-good";
 import { TranscriptRecordsLine } from "./transcript-records-line";
 import { TranscriptRowHead } from "./transcript-row-head";
-import { groupsCalls, isCompactAcknowledgement, neverPaints, turnRows } from "./transcript-turn-rows";
+import { isCompactAcknowledgement, neverPaints, turnRows } from "./transcript-turn-rows";
 import { TranscriptTurnStrip } from "./transcript-turn-strip";
 import { workedRow } from "./transcript-worked";
 import { SessionHeadFigure } from "./session-head-figure";
-import { TranscriptTurnTime } from "./transcript-turn-time";
 import { TranscriptWorkedHead } from "./transcript-worked-head";
 import { TranscriptFindHighlighter } from "@/components/tugways/transcript-find-highlighter";
 import {
@@ -464,17 +461,6 @@ const NO_MESSAGES: ReadonlyArray<never> = [];
 
 /** The find index's subscriptions while find is closed: nothing to follow. */
 const NOOP_SUBSCRIBE = (): (() => void) => () => {};
-
-/** The settings that make a row taller or shorter, as one string: the list's `rowLayoutKey`. */
-function readRowLayoutKey(): string {
-  const { answer_figures: _inThePrompt, session_head: _aboveTheRows, ...rows } = transcriptViewStore.getSnapshot();
-  return JSON.stringify([describeCommandsStore.getSnapshot(), rows]);
-}
-
-function subscribeToRowLayout(changed: () => void): () => void {
-  const leave = [describeCommandsStore.subscribe(changed), transcriptViewStore.subscribe(changed)];
-  return () => leave.forEach((one) => one());
-}
 
 /**
  * An arc's stage boundary — the server rotated this card onto a fresh
@@ -1586,8 +1572,8 @@ interface CodeRowBodyProps {
    * its text arrives — never flashes a plumbing marker or placeholder.
    */
   committed?: boolean;
-  /** The turn is over and the user has moved on: its work may fold. */
-  workFolded?: boolean;
+  /** The turn is over and the user has moved on: its work may be condensed. */
+  workCondensed?: boolean;
   /** How long the turn took, when this row is all of it and that is known. */
   wallMs?: number;
   /**
@@ -1654,7 +1640,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
   awaitingToolUseId,
   turnInterrupted = false,
   committed = false,
-  workFolded = false,
+  workCondensed = false,
   wallMs,
   annotation,
 }) => {
@@ -1687,31 +1673,33 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
   // the map and take the per-event path unchanged.
   const taskRuns = useMemo(() => groupTaskMarkerRuns(messages), [messages]);
 
-  // The rows the transcript switches gather calls into, or `null` while none
-  // is on. A row's head goes in before its first call and every call stays
-  // where it is, so a switch flipped mid-turn remounts nothing ([L26]).
-  const view = useSyncExternalStore(transcriptViewStore.subscribe, transcriptViewStore.getSnapshot);
+  // The rows a condensed transcript gathers calls into, or `null` in a verbose
+  // one. A row's head goes in before its first call and every call stays where
+  // it is, so changing the view mid-turn remounts nothing ([L26]).
+  const view = useTranscriptView();
+  const condensed = view === "condensed";
   const rows = useMemo(
     () => turnRows(messages, view, turnKey, streamingStore, committed),
     [messages, view, turnKey, streamingStore, committed],
   );
   const checks = useMemo(
-    () => (view.group_checks ? turnChecks(turnMessages, isTugCorrectedCall) : null),
-    [turnMessages, view.group_checks],
+    () => (condensed ? turnChecks(turnMessages, isTugCorrectedCall) : null),
+    [turnMessages, condensed],
   );
   // The finished turn's work under one "Worked" row, or `null` while it stands
-  // open. Its parts stay where they are, each told of the fold by a
-  // `WorkedPart` that is always there, so folding remounts nothing ([L26]).
+  // open. Its parts stay where they are, each told of the row by a
+  // `WorkedPart` that is always there, so condensing remounts nothing ([L26]).
+  const reported = useReportedCalls(condensed && workCondensed, messages, session);
   const work = useMemo(
-    () => (view.fold_finished && workFolded ? workedRow(messages, turnKey, streamingStore, rows) : null),
-    [view.fold_finished, workFolded, messages, turnKey, streamingStore, rows],
+    () => (condensed && workCondensed ? workedRow(messages, turnKey, streamingStore, rows, reported) : null),
+    [condensed, workCondensed, messages, turnKey, streamingStore, rows, reported],
   );
   const foldKeyOf = (messageKey: string): string | null =>
-    work !== null && work.folds.has(messageKey) ? work.key : null;
+    work !== null && work.condensed.has(messageKey) ? work.key : null;
   // Which of the turn's reds a later run made good. The provider below is
-  // always there, so flipping the switch remounts no block ([L26]).
+  // always there, so changing the view remounts no block ([L26]).
   const madeGoodMarks = useRedsMadeGood(
-    view.reds_made_good,
+    condensed,
     turnMessages,
     session,
     turnInterrupted,
@@ -1723,8 +1711,6 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
       <TranscriptWorkedHead
         key={work.key}
         work={work}
-        turnMessages={turnMessages}
-        turnInterrupted={turnInterrupted}
         wallMs={wallMs}
         session={session}
       />,
@@ -2060,7 +2046,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
   }
 
   // The turn's pictures stand at the foot of its work, in no `WorkedPart`, so
-  // folding the work leaves them. A row with no calls has no work to stand them
+  // condensing the work leaves them. A row with no calls has no work to stand them
   // under, and a path in its prose opens its own preview.
   if (workFoot !== null) {
     elements.splice(
@@ -2230,10 +2216,6 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   // row, so a merged turn shows them once (after the continuation), not per
   // run.
   const isLastAssistant = row.isLastAssistantOfTurn ?? false;
-  const showsTurnTime = useSyncExternalStore(
-    transcriptViewStore.subscribe,
-    () => transcriptViewStore.getSnapshot().turn_time,
-  );
   // Full-turn markdown for the Z1B COPY affordance — every tool
   // call's input/output followed by the assistant prose. Serialized
   // once per committed turn (the turn is frozen post-commit, so the
@@ -2458,7 +2440,7 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
                   turn !== undefined && turn.turnEndReason !== "complete"
                 }
                 committed={isCommitted}
-                workFolded={row.workFolded}
+                workCondensed={row.workCondensed}
                 wallMs={
                   // A turn the user spoke in has several of these rows, and
                   // its time is no one row's.
@@ -2468,9 +2450,6 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
                 }
               />
               {permissionSlot}
-              {showsTurnTime && turn !== undefined && isLastAssistant ? (
-                <TranscriptTurnTime turn={turn} streamingStore={streamingStore} session={codeSessionStore} />
-              ) : null}
             </div>
           }
           inflightFooter={
@@ -2838,10 +2817,12 @@ export const SessionTranscriptHost = forwardRef<
       [codeSessionStore],
     ),
   );
-  const showsSessionHead = useSyncExternalStore(
-    transcriptViewStore.subscribe,
-    () => transcriptViewStore.getSnapshot().session_head,
-  );
+  // How transcripts are drawn. It makes nearly every row taller or shorter, so
+  // the list measures all of them again when it changes, those it has
+  // unmounted among them, and scrolling back to one never moves what is on
+  // screen.
+  const transcriptView = useTranscriptView();
+  const showsSessionHead = transcriptView === "condensed";
   const [settlingAfterLoad, setSettlingAfterLoad] = useState(false);
   const prevLoadActiveRef = useRef(loadActive);
   useLayoutEffect(() => {
@@ -3364,21 +3345,6 @@ export const SessionTranscriptHost = forwardRef<
   const findQueuedSendsKey = findOpen ? queuedSendsKey : null;
   const findStreamTextVersion = findOpen ? streamTextVersion : null;
   const findExpansionVersion = findOpen ? expansionVersion : null;
-  // Which of a Bash header's two texts is on screen. Followed only while find
-  // is open, so flipping the switch with the bar closed renders nothing here.
-  const describeCommands = useSyncExternalStore(
-    findOpen ? describeCommandsStore.subscribe : NOOP_SUBSCRIBE,
-    describeCommandsStore.getSnapshot,
-  );
-  // What makes a row taller or shorter besides its data and the card's width.
-  // The list measures every row again when it changes, those it has unmounted
-  // among them, so scrolling back to one never moves what is on screen.
-  const rowLayoutKey = useSyncExternalStore(subscribeToRowLayout, readRowLayoutKey);
-  // Which calls stand under a row's head, followed on the same terms.
-  const transcriptView = useSyncExternalStore(
-    findOpen ? transcriptViewStore.subscribe : NOOP_SUBSCRIBE,
-    transcriptViewStore.getSnapshot,
-  );
   // The lines written for calls that had no description: one arriving swaps
   // a header's text under an open bar, so it re-projects the index too.
   const writtenDescriptions = useSyncExternalStore(
@@ -3387,13 +3353,15 @@ export const SessionTranscriptHost = forwardRef<
   );
   const findWrittenDescriptions = findOpen ? writtenDescriptions : null;
   // And the lines written for whole rows, which take the place of their titles.
-  const workSummaries = useShownSummaries(codeSessionStore, findOpen);
+  const workSummaries = useSyncExternalStore(
+    findSubscribe,
+    () => codeSessionStore.getSnapshot().workSummaries,
+  );
   const findWorkSummaries = findOpen ? workSummaries : null;
-  // A red made good later wears a mark, a folded turn says how it left its
-  // checks, and a grouped row at rest what its calls came to; a call or a job
-  // ending can change any of them.
-  const findMarks =
-    findOpen && (transcriptView.reds_made_good || transcriptView.fold_finished || groupsCalls(transcriptView));
+  // A red made good later wears a mark, a grouped row at rest says what its
+  // calls came to, and a call that reported stays out of its turn's condensed
+  // work; a call or a job ending can change any of them.
+  const findMarks = findOpen && transcriptView === "condensed";
   const findJobs = useSyncExternalStore(
     findMarks ? codeSessionStore.subscribe : NOOP_SUBSCRIBE,
     () => (findMarks ? codeSessionStore.getSnapshot().jobs : null),
@@ -3409,7 +3377,7 @@ export const SessionTranscriptHost = forwardRef<
             dataSource,
             streamingStore,
             toolBlockExpansion,
-            { on: describeCommands, written: writtenDescriptions, summaries: workSummaries },
+            { written: writtenDescriptions, summaries: workSummaries },
             transcriptView,
             findJobs === null ? null : { reports: codeSessionStore.reports, jobs: findJobs },
           )
@@ -3419,7 +3387,7 @@ export const SessionTranscriptHost = forwardRef<
     // bumps on every expand/collapse toggle. All of them key the memo only
     // while find is open, so a closed bar rebuilds nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the row keys, `streamTextVersion` and `expansionVersion` are the invalidation keys named above; the builder reads the live stores
-    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion, describeCommands, findWrittenDescriptions, findWorkSummaries, transcriptView, findJobs, findSettledVersion],
+    [dataSource, streamingStore, toolBlockExpansion, findOpen, findTranscriptKey, findActiveTurnKey, findQueuedSendsKey, findStreamTextVersion, findExpansionVersion, findWrittenDescriptions, findWorkSummaries, transcriptView, findJobs, findSettledVersion],
   );
   // The transcript's find ENGINE — the session's delegate: the session owns
   // query/options/wrap semantics; this engine owns the index search, the
@@ -4026,7 +3994,7 @@ export const SessionTranscriptHost = forwardRef<
               // evicted row occupied no pixels of its own before, and the
               // spacer occupies exactly the pixels it did.
               evictOffscreen={!transcriptEvictionDisabled}
-              rowLayoutKey={rowLayoutKey}
+              rowLayoutKey={transcriptView}
               // The transcript is a read-only stream surface: its rows are
               // prose and tool blocks, not pickable list items. Without this,
               // the un-authored default makes every row wrapper (and the

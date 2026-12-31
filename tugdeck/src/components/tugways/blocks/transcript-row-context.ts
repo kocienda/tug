@@ -3,7 +3,7 @@
  *
  * A grouped row is a head standing before its calls. The calls stay where they
  * are in the transcript's flat list, each the block it always was, so nothing
- * remounts when a switch flips ([L26]). What makes them a row is this context:
+ * remounts when the view changes ([L26]). What makes them a row is this context:
  * `BlockChrome` stamps the row's kind and whether it is open on its root, and
  * a stylesheet hides the calls of a closed one ([L06]).
  *
@@ -87,7 +87,7 @@ export const WorkedPartContext = React.createContext<WorkedPartState>(null);
 
 /**
  * Puts one part of a turn's work under the fold `foldKey`, or under none. It
- * is mounted around every part whether or not the turn has folded, so folding
+ * is mounted around every part whether or not the turn is condensed, so condensing
  * a turn remounts nothing ([L26]).
  */
 export function WorkedPart({

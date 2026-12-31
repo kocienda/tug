@@ -123,13 +123,13 @@ import {
 } from "@/lib/code-session-store/stages";
 import { ROW_CLOSED_BY_DEFAULT } from "@/components/tugways/blocks/transcript-row-context";
 import type { MadeGoodMarks } from "@/components/tugways/blocks/made-good-mark";
-import { type CheckRecords, redsMadeGood, rowTitle, workLeftChecks } from "@/components/tugways/cards/reds-made-good";
+import { type CheckRecords, redsMadeGood, reportedCalls, rowTitle } from "@/components/tugways/cards/reds-made-good";
 import { type GroupedRow, type HeadedRow, turnRows } from "@/components/tugways/cards/transcript-turn-rows";
 import { workedRow, workedTitle } from "@/components/tugways/cards/transcript-worked";
 import { basename } from "@/lib/display-path";
 import { turnChecks } from "@/lib/transcript-rows/checks";
 import { recordsLine, ROW_NAMES, rowFiles, WORKED_NAME } from "@/lib/transcript-rows/head-text";
-import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
+import type { TranscriptView } from "@/lib/transcript-view-store";
 import type { WorkSummaries } from "@/lib/transcript-rows/work-summary";
 import type { ToolBlockExpansionState } from "@/components/tugways/blocks/expansion-state";
 import type { ToolUseMessage } from "@/lib/code-session-store/types";
@@ -372,7 +372,8 @@ function messageSegments(
   turnKey: string,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
-  describeCommands: DescribedCommands,
+  view: TranscriptView,
+  lines: WrittenLines,
   marks: MadeGoodMarks,
 ): RowSegment[] {
   switch (message.kind) {
@@ -476,7 +477,7 @@ function messageSegments(
       // the collapse; only the body, which `BlockChrome` unmounts while
       // collapsed, is expansion-gated.
       if (message.parentToolUseId !== undefined) return [];
-      const segments: RowSegment[] = domSegments(toolHeaderParts(message, describeCommands.on, describeCommands.written));
+      const segments: RowSegment[] = domSegments(toolHeaderParts(message, view === "condensed", lines.written));
       // An open well stands directly under the header, in both collapse
       // states; a closed one is not mounted.
       if (expansion.isWellOpen(message.toolUseId)) {
@@ -621,19 +622,15 @@ function domSegments(parts: string[]): RowSegment[] {
   return parts.map((text) => ({ kind: "dom" as const, text }));
 }
 
-/**
- * What decides which text a Bash header shows: the Describe Commands switch,
- * and the lines a side model wrote for calls that had no description of
- * their own, by call.
- */
-export interface DescribedCommands {
-  on: boolean;
+/** The lines a side model wrote, which only a condensed transcript shows. */
+export interface WrittenLines {
+  /** For calls that had no description of their own, by call. */
   written: Readonly<Record<string, string>>;
-  /** The lines written for whole stretches of work, which a row's head shows. */
+  /** For whole stretches of work, which a row's head shows. */
   summaries: WorkSummaries;
 }
 
-const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {}, summaries: {} };
+const NOTHING_WRITTEN: WrittenLines = { written: {}, summaries: {} };
 
 /**
  * A grouped row's head, in DOM order: its name, its line, and, open, the
@@ -644,7 +641,7 @@ const COMMANDS_NOT_DESCRIBED: DescribedCommands = { on: false, written: {}, summ
 function rowHeadParts(
   row: HeadedRow,
   open: boolean,
-  written: DescribedCommands["written"],
+  written: WrittenLines["written"],
   lineOf: (row: GroupedRow) => string | undefined,
 ): string[] {
   if (row.kind === "records") {
@@ -671,7 +668,7 @@ function rowSegments(
   descriptor: SessionRowDescriptor,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
-  describeCommands: DescribedCommands,
+  lines: WrittenLines,
   view: TranscriptView,
   records: CheckRecords | null,
 ): RowSegment[] {
@@ -714,31 +711,30 @@ function rowSegments(
   const { turn } = descriptor;
   const interrupted = turn !== undefined && turn.turnEndReason !== "complete";
   const marks: MadeGoodMarks =
-    view.reds_made_good && records !== null ? redsMadeGood(messages, records, interrupted) : new Map();
+    view === "condensed" && records !== null ? redsMadeGood(messages, records, interrupted) : new Map();
   const work =
-    view.fold_finished && descriptor.workFolded === true
-      ? workedRow(slice, descriptor.turnKey, streamingStore, rows)
+    view === "condensed" && descriptor.workCondensed === true
+      ? workedRow(slice, descriptor.turnKey, streamingStore, rows, reportedCalls(slice, records ?? NO_RECORDS))
       : null;
   if (work !== null) {
-    const checks = records === null ? null : workLeftChecks(messages, work.calls, records, interrupted);
-    const line = workedTitle(work, checks, describeCommands.summaries);
+    const line = workedTitle(work, lines.summaries);
     segments.push(...domSegments(line === undefined ? [WORKED_NAME] : [WORKED_NAME, line]));
   }
   const workHidden = work !== null && expansion.resolve(work.key, ROW_CLOSED_BY_DEFAULT);
-  const turnsChecks = view.group_checks ? turnChecks(messages, isTugCorrectedCall) : null;
+  const turnsChecks = view === "condensed" ? turnChecks(messages, isTugCorrectedCall) : null;
   const lineOf = (row: GroupedRow): string | undefined =>
-    rowTitle(row, turnsChecks, describeCommands.written, describeCommands.summaries, records ?? NO_RECORDS, interrupted)
+    rowTitle(row, turnsChecks, lines.written, lines.summaries, records ?? NO_RECORDS, interrupted)
       .line;
   for (const message of slice) {
-    // The parts of a closed fold are mounted and not shown, their heads too.
-    if (workHidden && work.folds.has(message.messageKey)) continue;
+    // The parts under a closed "Worked" row are mounted and not shown, their heads too.
+    if (workHidden && work.condensed.has(message.messageKey)) continue;
     if (rows !== null && message.kind === "tool_use" && message.parentToolUseId === undefined) {
       if (!rows.placed.has(message.toolUseId)) continue;
       const row = rows.rowOf.get(message.toolUseId);
       if (row !== undefined) {
         const open = !expansion.resolve(row.key, ROW_CLOSED_BY_DEFAULT);
         if (rows.headBefore.has(message.toolUseId)) {
-          segments.push(...domSegments(rowHeadParts(row, open, describeCommands.written, lineOf)));
+          segments.push(...domSegments(rowHeadParts(row, open, lines.written, lineOf)));
           // Closed, a row of checks draws its calls' marks with their figures.
           if (!open && row.kind === "check") segments.push(...markSegments(row.calls, marks));
         }
@@ -747,7 +743,7 @@ function rowSegments(
       }
     }
     segments.push(
-      ...messageSegments(message, descriptor.turnKey, streamingStore, expansion, describeCommands, marks),
+      ...messageSegments(message, descriptor.turnKey, streamingStore, expansion, view, lines, marks),
     );
   }
   return segments;
@@ -757,26 +753,26 @@ function rowSegments(
  * Build the whole-transcript row→segments index: `result[i]` is the ordered
  * list of search segments of data-source row `i` (empty for non-searchable
  * rows). The array length equals `dataSource.numberOfItems()`, so a match's
- * `row` is a valid `scrollToIndex` target. `describeCommands` says which of a
- * Bash header's two texts is on screen, and the index projects that one.
- * `view` is the transcript's switches: calls grouped under a closed row are
- * not on screen, and its head's text stands for them, and so with a finished
- * turn's folded work. `records` are what the marks on reds made good, a row's
- * line at rest, and how
- * a turn left its checks, are read from.
+ * `row` is a valid `scrollToIndex` target. `view` says which of a Bash
+ * header's two texts is on screen, and the index projects that one. In a
+ * condensed transcript, calls grouped under a closed row are not on screen,
+ * and its head's text stands for them, and so with a finished turn's condensed
+ * work. `lines` are those a side model wrote. `records` are what the marks on
+ * reds made good, a row's line at rest, and which calls reported, are read
+ * from.
  */
 export function buildTranscriptSearchSegments(
   dataSource: SessionTranscriptDataSource,
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
-  describeCommands: DescribedCommands = COMMANDS_NOT_DESCRIBED,
-  view: TranscriptView = TRANSCRIPT_VIEW_OFF,
+  lines: WrittenLines = NOTHING_WRITTEN,
+  view: TranscriptView = "verbose",
   records: CheckRecords | null = null,
 ): RowSegment[][] {
   const n = dataSource.numberOfItems();
   const rows: RowSegment[][] = new Array(n);
   for (let i = 0; i < n; i++) {
-    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion, describeCommands, view, records);
+    rows[i] = rowSegments(dataSource.rowAt(i), streamingStore, expansion, lines, view, records);
   }
   return rows;
 }

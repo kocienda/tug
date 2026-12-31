@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 
 import { launchTugApp } from "./_harness";
 import { sessionDeckShape, standUpSession } from "./find-probes";
-import { GROUPING, HEAD, setSwitches, Teller, type Turn } from "./grouped-turn-fixture";
+import { HEAD, Teller, type Turn } from "./grouped-turn-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -31,7 +31,7 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a closed row times its call", () => {
   test(
     "once it has run five seconds, and grows no taller for it",
     async () => {
-      const app = await launchTugApp({ testName: "at1056-closed-row-timed" });
+      const app = await launchTugApp({ testName: "at1056-closed-row-timed", transcriptView: "condensed" });
       try {
         await standUpSession(app, "A", SID, sessionDeckShape(["A"], { width: 900, height: 900 }));
         const card = app.body("A");
@@ -41,7 +41,6 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a closed row times its call", () => {
             `document.querySelector('${HEAD}').closest('[data-slot="tug-transcript-entry"]').getBoundingClientRect().height`,
           );
         const tell = new Teller(app, "A", SID);
-        await setSwitches(card, GROUPING, true);
         await tell.open(TURN);
         await tell.announce(TURN, 0);
         await tell.run(TURN, 0);

@@ -4,7 +4,7 @@
  * call back later is given the same line from the session ledger.
  *
  * Codex's shell calls, and any Claude call that omits the field, arrive with
- * a command and no description. With Describe Commands on, tugcast asks its
+ * a command and no description. While transcripts are condensed, tugcast asks its
  * shared side model for one line as the call opens, keeps it in the session
  * ledger, and sends it to the card as a `command_descriptions` frame. A
  * replayed call is never asked about again: the bridge reads the kept line
@@ -131,6 +131,7 @@ describe.skipIf(!SHOULD_RUN)("AT1050: a call with no description is given one li
       const stubDir = stubDirectory();
       const app = await launchTugApp({
         testName: "at1050-command-described-by-side-model",
+        transcriptView: "condensed",
         env: { [STUB_TRANSCRIPT_DIR_ENV]: stubDir, TUG_DESCRIBE_COMMAND_SCRIPT: LINE },
       });
       try {
@@ -147,19 +148,6 @@ describe.skipIf(!SHOULD_RUN)("AT1050: a call with no description is given one li
         // card the shell does not keep would.
         await app.unkeptCards("all");
         await body.waitForCondition<boolean>(`${promptPhase} === "idle"`, { timeoutMs: 10_000 });
-
-        // Describe Commands on, in the bank tugcast reads at each call.
-        await body.evalJS(`(function () {
-          fetch("/api/defaults/dev.tugapp.transcript/describe_commands", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ kind: "bool", value: true }),
-          });
-          return true;
-        })()`);
-        await body.waitForCondition<boolean>(`document.documentElement.hasAttribute("data-describe-commands")`, {
-          timeoutMs: 10_000,
-        });
 
         // ── Heard live: the call opens with its command and is given a line ──
         await body.driveSession({ op: "send", text: "How long is the source?" });

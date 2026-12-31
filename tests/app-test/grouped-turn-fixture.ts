@@ -11,50 +11,11 @@
  * @module tests/app-test/grouped-turn-fixture
  */
 
-import type { App, BodyApp } from "./_harness";
+import { randomUUID } from "node:crypto";
+
+import type { App } from "./_harness";
 import type { SessionDriveAction } from "./_harness/client";
 import { ingest } from "./find-probes";
-
-export type SwitchKey =
-  | "group_reading"
-  | "group_checks"
-  | "group_edits"
-  | "quiet_records"
-  | "turn_time"
-  | "answer_figures"
-  | "fold_finished"
-  | "reds_made_good"
-  | "session_head";
-
-export const GROUPING: readonly SwitchKey[] = ["group_reading", "group_checks", "group_edits", "quiet_records"];
-export const EVERY_SWITCH: readonly SwitchKey[] = [
-  ...GROUPING,
-  "turn_time",
-  "answer_figures",
-  "fold_finished",
-  "reds_made_good",
-  "session_head",
-];
-
-const attributeOf = (key: SwitchKey): string => `data-transcript-${key.replace(/_/g, "-")}`;
-
-/** Turn `keys` on or off, and wait for the card's page to wear them. */
-export async function setSwitches(card: BodyApp, keys: readonly SwitchKey[], on: boolean): Promise<void> {
-  await card.evalJS(`(function () {
-    for (const key of ${JSON.stringify(keys)}) {
-      fetch("/api/defaults/dev.tugapp.transcript/" + key, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "bool", value: ${on} }),
-      });
-    }
-    return true;
-  })()`);
-  await card.waitForCondition<boolean>(
-    `${JSON.stringify(keys.map(attributeOf))}.every((name) => document.documentElement.hasAttribute(name) === ${on})`,
-    { timeoutMs: 10_000 },
-  );
-}
 
 /** What a check's command reported about itself. */
 export interface Reported {
@@ -181,6 +142,114 @@ const endOf = (turn: Turn): Decoded => ({
   msg_id: `${turn.id}-m${turn.steps.length - 1}`,
   result: "success",
 });
+
+/** How many frames the stub sends while a call that reports runs, so its command has time to report. */
+const FRAMES_WHILE_REPORTING = 20;
+
+/**
+ * What the stub engine says for a turn (`tugcode/src/stub-replay.ts`), one
+ * frame at a time through the real tugcast. A call that reports is held open
+ * long enough for the test to run {@link reportCommands} for it.
+ */
+export function stubOutputs(turn: Turn): Decoded[] {
+  const frames = turn.steps.flatMap((step, at): Decoded[] => {
+    const msgId = `${turn.id}-m${at}`;
+    if ("say" in step) return liveStep(turn, at);
+    return [
+      announce(step, msgId),
+      callFrame(step, msgId, at + 1, step.input),
+      ...Array.from({ length: step.reported === undefined ? 0 : FRAMES_WHILE_REPORTING }, () => ({
+        type: "tool_progress",
+        tool_use_id: step.id,
+        tool_name: step.tool,
+        elapsed_time_seconds: 1,
+        parent_tool_use_id: null,
+      })),
+      ...resultOf(step),
+    ];
+  });
+  return [...frames, endOf(turn)].map((frame) => ({ ...frame, ipc_version: 2 }));
+}
+
+/** The `tugtool` commands by which a call's own command would report, in order. */
+export function reportCommands(call: Call): string[][] {
+  if (call.reported === undefined) return [];
+  const { label, unit, units } = call.reported;
+  return [
+    ["plan", label, "--unit", unit, "--of", ...units.map(({ name }) => name)],
+    ...units.flatMap(({ name, status, title, message }) => [
+      ["start", label, name],
+      [
+        "done",
+        label,
+        name,
+        status,
+        ...(title === undefined ? [] : ["--title", title]),
+        ...(message === undefined ? [] : ["--message", message]),
+      ],
+    ]),
+    ["finish", label],
+  ].map((args) => ["report", "unit", ...args]);
+}
+
+/** A turn as it ran: the id its prompt was sent under, and when it began and ended. */
+export interface RanTurn {
+  turn: Turn;
+  submissionId: string;
+  beganMs: number;
+  endedMs: number;
+}
+
+/** The transcript Claude Code would have left on disk for these turns. */
+export function onDisk(cwd: string, sessionId: string, ran: readonly RanTurn[]): string {
+  let parentUuid: string | null = null;
+  const lines: Decoded[] = [];
+  const entry = (type: "user" | "assistant", uuid: string, atMs: number, message: Decoded, rest: Decoded = {}): void => {
+    lines.push({
+      isSidechain: false,
+      userType: "external",
+      cwd,
+      sessionId,
+      version: "2.1.105",
+      gitBranch: "main",
+      parentUuid,
+      type,
+      uuid,
+      timestamp: new Date(atMs).toISOString(),
+      message: { role: type, ...message },
+      ...rest,
+    });
+    parentUuid = uuid;
+  };
+  for (const { turn, submissionId, beganMs, endedMs } of ran) {
+    entry("user", submissionId, beganMs, { content: [{ type: "text", text: turn.prompt }] });
+    turn.steps.forEach((step, at) => {
+      const atMs = beganMs + ((endedMs - beganMs) * (at + 1)) / turn.steps.length;
+      entry("assistant", randomUUID(), atMs, {
+        id: `${turn.id}-m${at}`,
+        type: "message",
+        model: "claude-opus-4-8",
+        content: [
+          "say" in step
+            ? { type: "text", text: step.say }
+            : { type: "tool_use", id: step.id, name: step.tool, input: step.input },
+        ],
+        stop_reason: at === turn.steps.length - 1 ? "end_turn" : "tool_use",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+      });
+      if ("say" in step) return;
+      entry(
+        "user",
+        randomUUID(),
+        atMs,
+        { content: [{ type: "tool_result", tool_use_id: step.id, is_error: step.failed === true, content: step.output }] },
+        step.structured === undefined ? {} : { toolUseResult: step.structured },
+      );
+    });
+  }
+  return `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`;
+}
 
 /** Tells turns to one Session card. */
 export class Teller {
@@ -404,5 +473,41 @@ export const RECORDS = ".transcript-records-line";
 export const RUNS = '[data-slot="transcript-row-runs"]';
 export const FIGURE = '[data-slot="report-figure"]';
 export const MADE_GOOD = '[data-slot="made-good-mark-words"]';
-export const TURN_TIME = '[data-slot="transcript-turn-time"]';
 export const SESSION_HEAD = '[data-slot="session-head-figure"]';
+export const turnOf = (id: string): string =>
+  `.session-card-transcript-assistant-turn:has([data-tool-use-id^="${id}-"])`;
+
+/** What a person sees of one turn, less how long things took. */
+export interface DrawnTurn {
+  /** The "Worked" row's words, or `null` for a turn whose work stands. */
+  worked: string | null;
+  workedOpen: boolean;
+  /** The grouped rows on screen: their words, whether each is open, and the cells of what they reported. */
+  rows: { words: string; open: boolean; cells: (string | null)[] }[];
+  /** The calls on screen as blocks of their own. */
+  calls: string[];
+  /** What the assistant said, where it is on screen. */
+  said: string[];
+}
+
+/** An expression: every turn of the transcript as it is drawn, first to last. */
+export const DRAWN_TURNS = `(function () {
+  const shown = (el) => el.getBoundingClientRect().height > 0;
+  const words = (el) => el.textContent.replace(/\\d+(\\.\\d+)?(ms|s)/g, "").replace(/\\s+/g, " ").trim();
+  const open = (el, fold) => (el.querySelector(fold)?.getAttribute("aria-label") ?? "").startsWith("Hide");
+  return Array.from(document.querySelectorAll(".session-card-transcript-assistant-turn")).map((turn) => {
+    const all = (selector) => Array.from(turn.querySelectorAll(selector)).filter(shown);
+    const worked = all(${JSON.stringify(WORKED)})[0] ?? null;
+    return {
+      worked: worked === null ? null : words(worked),
+      workedOpen: worked !== null && open(worked, ${JSON.stringify(WORKED_FOLD)}),
+      rows: all(${JSON.stringify(HEAD)}).map((row) => ({
+        words: words(row),
+        open: open(row, ${JSON.stringify(HEAD_FOLD)}),
+        cells: Array.from(row.querySelectorAll(".tug-progress-row-cell"), (cell) => cell.getAttribute("data-status")),
+      })),
+      calls: all("[data-tool-use-id].tool-block-chrome").map((block) => block.getAttribute("data-tool-use-id")),
+      said: all(".session-card-transcript-code-body").map(words),
+    };
+  });
+})()`;

@@ -224,6 +224,14 @@ export interface TurnTelemetry {
    * falls back to its `event.result`-derived reason when absent.
    */
   turnEndReason?: TurnEndReason;
+  /**
+   * When the card saw the turn end, epoch milliseconds. tugcast puts it on a
+   * replayed turn from the ledger, and it is what the reducer ends the turn
+   * at in place of {@link TurnComplete.timestamp}: the time claude wrote its
+   * last record is a little earlier, and a prompt pressed between the two was
+   * pressed while the turn ran. Absent on a turn the ledger holds no row for.
+   */
+  endedAt?: number;
 }
 
 /**
@@ -284,7 +292,7 @@ export interface TurnComplete {
   telemetry?: TurnTelemetry;
   /**
    * Optional original wall-clock timestamp (epoch milliseconds) of
-   * the terminal assistant JSONL entry that closes this turn. Set
+   * the turn's last JSONL entry. Set
    * only on the replay path so the reducer can stamp the committed
    * `TurnEntry.endedAt` with the original completion time instead of
    * `Date.now()` (the replay-emission time). Live `turn_complete`
@@ -1599,6 +1607,14 @@ export interface AddUserMessage {
    * holds is the same submission again, and the reducer keeps one.
    */
   submissionId?: string;
+  /**
+   * When the user pressed send, in epoch milliseconds
+   * ({@link UserMessage.submitted_at}). Stamped by tugcast inside a replay
+   * bracket from its own record; tugcode never sets it. Absent for a
+   * submission with no recorded press, whose `timestamp` is the nearest
+   * thing known.
+   */
+  submittedAt?: number;
   ipc_version: number;
 }
 

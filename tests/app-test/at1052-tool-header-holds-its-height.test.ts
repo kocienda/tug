@@ -8,7 +8,7 @@
  *
  * The drive: for each tool, a call with no input, its header measured; then
  * the same call with a short input, measured again. Bash has its own reading,
- * with Describe Commands on, in at1047.
+ * in a condensed transcript, in at1047.
  *
  * @covers tugdeck/src/components/tugways/blocks/block-chrome.tsx
  * @covers tugdeck/src/components/tugways/blocks/block-header.css
