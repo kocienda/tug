@@ -75,10 +75,13 @@
    * under the strip. */
   --tugx-thinking-margin: var(--tug-space-lg) 0 0 0;
 
-  /* Inset, and the light bulb that hangs at it */
+  /* Inset, and the light bulb that hangs at its start. The bulb stands where a
+   * tool row's dot does and the label where its name does: the strip's padding
+   * less this block's own border, a mark the dot's size, and the row's gap. */
   --tugx-thinking-inset:      var(--tug-space-lg);
+  --tugx-thinking-icon-inset: calc(var(--tug-space-md) - 1px);
   --tugx-thinking-icon-size:  14px;
-  --tugx-thinking-icon-gap:   var(--tug-space-xs);
+  --tugx-thinking-icon-gap:   var(--tug-space-sm);
   --tugx-thinking-icon-color: var(--tug7-element-tone-icon-normal-caution-rest);
 
   /* Label — strong "Thinking" header text */
@@ -90,12 +93,12 @@
   --tugx-thinking-preview-weight: var(--tug-font-weight-regular);
 
   /* Content — italic body for streaming reasoning. It starts where the label
-   * does: past the inset, the bulb and the gap after it. The markdown adds no
+   * does: past the bulb and the gap after it. The markdown adds no
    * inline padding of its own, and is set tighter than an answer's prose. */
   --tugx-md-block-padding-x: 0;
   --tugx-md-body-line-height: 1.45;
   --tugx-thinking-content-padding: var(--tug-space-md) var(--tugx-thinking-inset) var(--tug-space-lg)
-    calc(var(--tugx-thinking-inset) + var(--tugx-thinking-icon-size) + var(--tugx-thinking-icon-gap));
+    calc(var(--tugx-thinking-icon-inset) + var(--tugx-thinking-icon-size) + var(--tugx-thinking-icon-gap));
   --tugx-thinking-content-size:    var(--tug-font-size-md);
   --tugx-thinking-content-style:   italic;
 
@@ -164,7 +167,7 @@
   display: flex;
   align-items: center;
   gap: var(--tugx-block-strip-gap);
-  padding: var(--tug-space-sm) var(--tugx-thinking-inset);
+  padding: var(--tug-space-sm) var(--tugx-thinking-inset) var(--tug-space-sm) var(--tugx-thinking-icon-inset);
   color: var(--tugx-block-text-color);
   font-size: var(--tugx-thinking-label-size);
   font-weight: var(--tugx-thinking-label-weight);
