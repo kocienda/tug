@@ -50,7 +50,7 @@ describe("items", () => {
   test("a listed run is a mark each, and its line names one unit in flight and how many more", () => {
     const f = figure(FILES, "running");
     expect(f.label).toBe("app-test");
-    expect(said(f)).toEqual({ state: "running", count: "3 of 6 files", description: "d and 1 more", failed: 1 });
+    expect(said(f)).toEqual({ state: "running", count: "3/6 files", description: "d and 1 more", failed: 1 });
     expect(f.track).toEqual({
       kind: "items",
       items: ["pass", "pass", "fail", "running", "running", "pending"],
@@ -68,7 +68,7 @@ describe("items", () => {
     const f = figure(FILES, "finished");
     expect(said(f)).toEqual({
       state: "failed",
-      count: "3 of 6 files",
+      count: "3/6 files",
       description: "c: expected 3 rows, found 2",
       failed: 1,
     });
@@ -88,7 +88,7 @@ describe("items", () => {
     const suite: Run = { runId: "r", label: "rust", unit: "test", done: 800, total: 1204, failures: 0, text: "session_ledger" };
     const clean = figure(suite, "running");
     expect(clean.track).toEqual({ kind: "items", total: 1204, passed: 800, failed: 0 });
-    expect(clean.count).toBe("800 of 1,204 tests");
+    expect(clean.count).toBe("800/1,204 tests");
     expect(clean.description).toBe("session_ledger");
     const red = figure({ ...suite, failures: 3, units: [row("x::y", 40, { status: "fail" })] }, "running");
     expect(red.track).toEqual({ kind: "items", total: 1204, passed: 797, failed: 3 });
@@ -135,7 +135,7 @@ describe("what a row may claim", () => {
     const short = { ...whole, total: 3, finished: true, units: [...landed(2), row("c", 2, { status: "running" })] };
     expect(said(figure(short, "finished"))).toMatchObject({
       state: "stopped",
-      count: "2 of 3 files",
+      count: "2/3 files",
       description: "1 never reported",
     });
   });
@@ -216,7 +216,7 @@ describe("stages", () => {
 
   test("each is as wide as its median, which landing does not change", () => {
     const f = figure(BUILD, "running");
-    expect(said(f)).toEqual({ state: "running", count: "1 of 3 phases", description: "bundle", failed: 0 });
+    expect(said(f)).toEqual({ state: "running", count: "1/3 phases", description: "bundle", failed: 0 });
     expect(f.track).toEqual({
       kind: "stages",
       stages: [
@@ -244,7 +244,7 @@ describe("stages", () => {
     expect(said(figure(last, "finished", true))).toMatchObject({ state: "failed", description: "bundle failed" });
     expect(said(figure(BUILD, "finished"))).toMatchObject({
       state: "stopped",
-      count: "2 of 3 phases",
+      count: "2/3 phases",
       description: "1 never started",
     });
   });
@@ -264,8 +264,8 @@ describe("amounts and open work", () => {
     const run: Partial<Run> = { label: "tube traces", done: 96, total: 240, text: "B3a from its formulas" };
     const f = figure({ ...run, unit: "trace" }, "running");
     expect(f.track).toEqual({ kind: "amount", fill: 0.4 });
-    expect(said(f)).toMatchObject({ count: "96 of 240 traces", description: "B3a from its formulas" });
-    expect(figure(run, "running").count).toBe("96 of 240 items");
+    expect(said(f)).toMatchObject({ count: "96/240 traces", description: "B3a from its formulas" });
+    expect(figure(run, "running").count).toBe("96/240 items");
     expect(figure(run, "running").track).toEqual(f.track);
     expect(figure(run, "finished").description).toBe("Stopped at B3a from its formulas");
     expect(figure(run, "finished", true).description).toBe("Failed at B3a from its formulas");
@@ -274,7 +274,7 @@ describe("amounts and open work", () => {
   test("a total that grew leaves the track at its furthest and the words at the true count", () => {
     const build: Partial<Run> = { label: "swift build", unit: "step", done: 102, total: 296, furthest: 0.5, text: "Kit" };
     const amount = figure(build, "running");
-    expect(amount.count).toBe("102 of 296 steps");
+    expect(amount.count).toBe("102/296 steps");
     expect(amount.track).toEqual({ kind: "amount", fill: 0.5 });
     // Reporting its reds from the start, as a wrapped build does.
     const tally = { ...build, failures: 0, units: [] };
@@ -311,7 +311,7 @@ describe("amounts and open work", () => {
     };
     const f = figure(watch, "running");
     expect(f.track).toEqual({ kind: "amount", fill: 0.295 });
-    expect(said(f)).toEqual({ state: "running", count: "2.4 GB of 8.0 GB", description: "42.7 MB/s", failed: 0 });
+    expect(said(f)).toEqual({ state: "running", count: "2.4 GB/8.0 GB", description: "42.7 MB/s", failed: 0 });
     expect([f.spent, f.left]).toEqual(["1m 20s", "~2m 10s left"]);
     expect(said(figure({ ...watch, done: 8_000_000_000, finished: true }, "finished"))).toMatchObject({
       state: "passed",
@@ -351,7 +351,7 @@ describe("loops inside loops", () => {
 
   test("a track for each counter, counted by the outermost, and the line says where every one is", () => {
     const f = figure(BENCH, "running");
-    expect(said(f)).toEqual({ state: "running", count: "2 of 4 movies", description: "h3, run 2", failed: 0 });
+    expect(said(f)).toEqual({ state: "running", count: "2/4 movies", description: "h3, run 2", failed: 0 });
     expect(levelsOf(f).levels.map((l) => [l.name, l.description])).toEqual([["Movie", "h3"], ["Run", "run 2"]]);
     expect(items(f)).toEqual([["pass", "pass", "running", "pending"], ["pass", "running"]]);
     expect(levelsOf(f).fill).toBe((2 + 1 / 2) / 4);
@@ -379,7 +379,7 @@ describe("loops inside loops", () => {
     expect(said(cut)).toMatchObject({ state: "stopped", description: "Stopped at h3, run 2" });
     expect(items(cut)[0]).toEqual(["pass", "pass", "unreported", "unreported"]);
     const early = figure({ ...BENCH, done: 3, finished: true }, "finished");
-    expect(said(early)).toMatchObject({ state: "stopped", count: "3 of 4 movies" });
+    expect(said(early)).toMatchObject({ state: "stopped", count: "3/4 movies" });
   });
 
   test("a call that failed failed at the place in hand", () => {
@@ -402,7 +402,7 @@ describe("loops inside loops", () => {
     const units = [0, 1, 2, 3].map((i) => row(`h1, run ${i}`, i, { status: "fail" }));
     const f = figure({ ...BENCH, failures: 4, units }, "running");
     expect(f.listed).toBe(false);
-    expect(f.count).toBe("2 of 4 movies");
+    expect(f.count).toBe("2/4 movies");
   });
 
   test("a counter of very many places is a tally", () => {
@@ -448,7 +448,7 @@ describe("waits", () => {
 
   test("a run of things called probes is no wait once its reporter says so", () => {
     const f = figure({ unit: "probe", shape: "items", done: 2, total: 3, failures: 0, units: [] }, "running");
-    expect(f.count).toBe("2 of 3 probes");
+    expect(f.count).toBe("2/3 probes");
     expect(f.track).toEqual({ kind: "items", total: 3, passed: 2, failed: 0 });
   });
 

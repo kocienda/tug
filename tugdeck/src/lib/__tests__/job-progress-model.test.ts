@@ -37,7 +37,7 @@ describe("a job's download, as a row", () => {
     expect(said(figure(VAE))).toEqual({
       state: "running",
       label: "flito_vae.safetensors",
-      count: "408 MB of 1.0 GB",
+      count: "408 MB/1.0 GB",
       description: "200 MB/s",
       spent: "2s",
       left: "~3s left",
@@ -54,7 +54,7 @@ describe("a job's download, as a row", () => {
   test("a count with no total is open, in the tool's own unit", () => {
     const f = figure({ format: "tqdm", name: "steps", done: 37, unit: "it", rate: 4.5 });
     expect(said(f)).toMatchObject({ count: "37 items", description: "4.5 items/s", track: { kind: "open" } });
-    expect(figure({ format: "tqdm", done: 3, total: 9, unit: " files" }).count).toBe("3 of 9 files");
+    expect(figure({ format: "tqdm", done: 3, total: 9, unit: " files" }).count).toBe("3/9 files");
   });
 
   test("a line with only a percent says the percent, and never a whole one early", () => {
@@ -71,7 +71,7 @@ describe("a job's download, as a row", () => {
     expect(said(figure(whole, "finished"))).toMatchObject({ state: "passed", count: "1.0 GB", description: "Finished", spent: "2s", left: undefined });
     expect(said(figure(VAE, "finished"))).toMatchObject({
       state: "stopped",
-      count: "408 MB of 1.0 GB",
+      count: "408 MB/1.0 GB",
       description: "The job ended at this reading",
       track: { kind: "amount", fill: 0.4 },
     });
@@ -156,9 +156,9 @@ describe("a run with no unit, before, at and after its call's end", () => {
     };
     store.applyReport({ tool_use_id: "t", ...frame }, 1000);
     const track = { kind: "amount" as const, fill: 0.05 };
-    expect(drawn(store.get("t"), "running")).toEqual({ count: "12 of 240 items", track, description: "batch 12" });
+    expect(drawn(store.get("t"), "running")).toEqual({ count: "12/240 items", track, description: "batch 12" });
     store.close("t");
-    const ended = { count: "12 of 240 items", track, description: "Stopped at batch 12" };
+    const ended = { count: "12/240 items", track, description: "Stopped at batch 12" };
     expect(drawn(store.getSettled("t"), "finished")).toEqual(ended);
 
     const reloaded = new ReportStore();

@@ -157,7 +157,7 @@ describe.skipIf(!SHOULD_RUN)("AT1053: calls gather into rows while a turn runs",
           const figure = heads.length === 0 ? null : heads[heads.length - 1].querySelector(${JSON.stringify(`${RUNS} ${FIGURE}`)});
           return figure === null || figure.getBoundingClientRect().height === 0 ? "" : figure.${read};
         })()`;
-        await until(`${reported("textContent")}.includes("1 of 2 files")`);
+        await until(`${reported("textContent")}.includes("1/2 files")`);
 
         await tell.steps(grouped, AT.green);
         await tell.end(grouped);

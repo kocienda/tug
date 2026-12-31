@@ -1,32 +1,32 @@
 /**
  * TugProgressTable — how far several pieces of work have got, a row to each.
  *
- * Every row is 24 px of the same five parts: a dot, a name, a bar, a count in
- * words and the time. A run, a run under it, a counter, a result, a phase and a
- * failure are all that row with the parts they lack left out, so whatever a
- * report holds lines up down one set of columns:
+ * A row is two lines. The top one is a dot, a name and, at the right, a count
+ * in words and the time. The one under it is the bar, alone, from the name's
+ * left edge to the time's right. A run, a run under it, a counter, a result and
+ * a phase are all that row with the parts they lack left out. A failure has no
+ * bar, and is the top line alone:
  *
- *   - {@link TugProgressTable} is the grid, and draws the one foot line the
- *     rows share.
- *   - {@link TugProgressRow} is the row, a subgrid of the table. Given `open`
- *     it is also the press that opens what stands under it.
+ *   - {@link TugProgressTable} holds the rows, and draws the one foot line they
+ *     share, set off from them by a rule.
+ *   - {@link TugProgressRow} is the row. Given `open` it is also the press that
+ *     opens what stands under it.
  *   - {@link TugProgressRowGroup} holds rows that belong to another: what a
- *     press opens, or a list of failures. Its `unit` rows share a name width of
- *     their own.
+ *     press opens, or a list of failures.
  *
- * The name is as wide as the widest in the table. The count and the time pack
- * to the right, each against its own rule, as a block header's sections do, and
- * the bar ends short of the most room they may take. So no change of words at
- * the right, a first failure or a longer time, moves a bar. A `unit` row spans
- * the name and the bar together, so a long file name never moves the bars of
- * the runs above it.
+ * Nothing stands beside a bar, so every bar at one depth is one length in every
+ * table of one width, and no name, count or time moves it. The name has the
+ * whole of its line less what the count and the time take. Those pack to the
+ * right, each behind a rule, as a block header's sections do. A time has room
+ * for `00m 00s` whatever it says, and every row keeps the chevron's column, so
+ * the times line up whether or not a row opens.
  *
  * A row is as tall when its work has ended as while it ran, and ending changes
  * its colour and its words. A row that gains something to open becomes a press
  * and is drawn afresh; every running mark in a table breathes on the page's one
  * clock, so nothing shows of it.
  *
- * The caller words the count (`12 of 28 files`) and the time, since only it
+ * The caller words the count (`12/28 files`) and the time, since only it
  * knows the nouns. The bar's marks are `lib/progress-track.ts`'s.
  *
  * Its sibling is {@link TugProgressIndicator}, the one mark that stands for one
@@ -62,7 +62,6 @@ import {
 import { createNumberFormatter } from "@/lib/tug-format";
 import { cn } from "@/lib/utils";
 
-import { TugBadge } from "./tug-badge";
 import { TugFoldHeader } from "./tug-fold-header";
 import { TugMiddleCut } from "./tug-middle-cut";
 import {
@@ -75,7 +74,7 @@ import { TugTooltip } from "./tug-tooltip";
 /** How a run stands, or how one of its results does. */
 export type TugProgressRowState = "passed" | "failed" | "stopped" | "error" | TugProgressItemStatus;
 
-export type TugProgressRowLayout = "run" | "unit";
+export type TugProgressRowLayout = "stacked" | "inline";
 
 /** A result's wall time, as shares 0…1 of the longest in its list. */
 export interface TugProgressRowWall {
@@ -105,9 +104,6 @@ const DOT: Record<
 /** The breath of a mark in hand, as the stylesheet names it. */
 const BREATH = "tug-progress-table-breath";
 
-/** A list's name width is its longest name's, up to this many characters. */
-const NAME_LENGTH_UP_TO = 32;
-
 const NUMBER = createNumberFormatter({ decimals: 0, grouping: true });
 
 const percent = (fraction: number): string =>
@@ -124,8 +120,8 @@ export interface TugProgressTableProps extends React.ComponentPropsWithoutRef<"d
    */
   foot?: string;
   /**
-   * Whether the rows say a time. A narrow place whose rows say none gives the
-   * column's width to the bar.
+   * Whether the rows say a time. A narrow place whose rows say none, and open
+   * nothing, gives those two columns' width to the words and the bar.
    * @selector [data-show-time="false"]
    * @default true
    */
@@ -154,8 +150,6 @@ export const TugProgressTable = React.forwardRef<HTMLDivElement, TugProgressTabl
  * ---------------------------------------------------------------------------*/
 
 export interface TugProgressRowGroupProps extends React.ComponentPropsWithoutRef<"div"> {
-  /** The names of the group's `unit` rows, whose longest sets the width they share. */
-  names?: readonly string[];
   /**
    * How many rows show before the group scrolls. Absent, it never does.
    * @selector [data-max-rows]
@@ -164,13 +158,8 @@ export interface TugProgressRowGroupProps extends React.ComponentPropsWithoutRef
 }
 
 export const TugProgressRowGroup = React.forwardRef<HTMLDivElement, TugProgressRowGroupProps>(
-  function TugProgressRowGroup({ names, maxRows, className, style, children, ...rest }, ref) {
-    const vars: Record<string, number> = {};
-    if (names !== undefined) {
-      const longest = names.reduce((most, name) => Math.max(most, name.length), 0);
-      vars["--tugx-progress-table-name-length"] = Math.min(NAME_LENGTH_UP_TO, longest);
-    }
-    if (maxRows !== undefined) vars["--tugx-progress-table-max-rows"] = maxRows;
+  function TugProgressRowGroup({ maxRows, className, style, children, ...rest }, ref) {
+    const vars = maxRows === undefined ? {} : { "--tugx-progress-table-max-rows": maxRows };
     return (
       <div
         ref={ref}
@@ -199,12 +188,19 @@ export interface TugProgressRowProps extends Omit<React.ComponentPropsWithoutRef
    */
   state: TugProgressRowState;
   /**
-   * `run` puts the name and the bar in the table's own columns. `unit` is a
-   * result or a failure: its name is code, and it spans both.
-   * @selector [data-layout="run"] | [data-layout="unit"]
-   * @default "run"
+   * `stacked` is the words over the bar, and keeps the bar's line when there is
+   * nothing to draw in it. `inline` is the words alone, for a failure, which
+   * has no bar.
+   * @selector [data-layout="stacked"] | [data-layout="inline"]
+   * @default "stacked"
    */
   layout?: TugProgressRowLayout;
+  /**
+   * Sets the name in the code face, for a file's or a test's.
+   * @selector [data-mono="true"]
+   * @default false
+   */
+  mono?: boolean;
   /**
    * How many rows it stands under.
    * @default 0
@@ -221,11 +217,14 @@ export interface TugProgressRowProps extends Omit<React.ComponentPropsWithoutRef
   track?: TugProgressTrack;
   /** A result's wall time, drawn where a run's bar is. */
   wall?: TugProgressRowWall;
-  /** Words drawn where the bar is, for a failure that says why. */
+  /**
+   * Words about it: after the name of an `inline` row, for a failure that says
+   * why, and on the bar's line of a `stacked` one.
+   */
   description?: string;
   /** How a result came out, in the state's colour: `PASS`. */
   verdict?: string;
-  /** How far along it is, in words: `12 of 28 files`. */
+  /** How far along it is, in words: `12/28 files`. */
   count?: string;
   /**
    * How many failed, in red after the count.
@@ -250,7 +249,8 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   {
     label,
     state,
-    layout = "run",
+    layout = "stacked",
+    mono = false,
     depth = 0,
     showDot = true,
     track,
@@ -269,53 +269,54 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   },
   ref,
 ) {
-  const lead = (
-    <>
-      <span className="tug-progress-row-lead">
-        {showDot ? (
-          <TugProgressIndicator variant="pulsing-dot" size={10} clock="page" {...DOT[state]} />
-        ) : (
-          <span className="tug-progress-row-no-dot" />
-        )}
-        <TugMiddleCut text={label} className="tug-progress-row-label" />
-      </span>
-      <span className="tug-progress-row-middle">
-        {track !== undefined ? <RowTrack track={overallProgressTrack(track)} state={state} /> : null}
-        {wall !== undefined ? <RowWall wall={wall} /> : null}
-        {description !== undefined ? <span className="tug-progress-row-description">{description}</span> : null}
-      </span>
-    </>
-  );
+  const says =
+    description !== undefined ? <span className="tug-progress-row-description">{description}</span> : null;
   const words = [
     verdict !== undefined ? <span key="verdict" className="tug-progress-row-verdict">{verdict}</span> : null,
     count !== undefined && count !== "" ? count : null,
   ].filter((part) => part !== null);
-  const cells = (
+  const lines = (
     <>
-      {layout === "unit" ? <span className="tug-progress-row-unit">{lead}</span> : lead}
-      <span className="tug-progress-row-count">
-        {words.length > 0 ? (
-          <Section>
-            {words.map((part, i) => (
-              <React.Fragment key={i}>
-                {i > 0 ? " · " : null}
-                {part}
-              </React.Fragment>
-            ))}
-          </Section>
-        ) : null}
-        {failed > 0 ? (
-          <Section>
+      <span className="tug-progress-row-top">
+        <span className="tug-progress-row-lead">
+          {showDot ? (
+            <TugProgressIndicator variant="pulsing-dot" size={10} clock="page" {...DOT[state]} />
+          ) : (
+            <span className="tug-progress-row-no-dot" />
+          )}
+          <TugMiddleCut text={label} className="tug-progress-row-label" />
+          {layout === "inline" ? says : null}
+        </span>
+        <span className="tug-progress-row-count">
+          {words.length > 0 ? (
+            <span className="tug-progress-row-words">
+              {words.map((part, i) => (
+                <React.Fragment key={i}>
+                  {i > 0 ? " · " : null}
+                  {part}
+                </React.Fragment>
+              ))}
+            </span>
+          ) : null}
+          {failed > 0 ? (
             <span className="tug-progress-row-reds">
               {words.length > 0 ? " · " : null}
               <span className="tug-progress-row-failed">{NUMBER.format(failed)} failed</span>
             </span>
-          </Section>
-        ) : null}
+          ) : null}
+        </span>
+        <span className="tug-progress-row-time">{time}</span>
+        <span className="tug-progress-row-chevron">
+          {open !== undefined ? <ChevronDown aria-hidden="true" /> : null}
+        </span>
       </span>
-      <span className="tug-progress-row-time">
-        {time !== undefined && time !== "" ? <Section>{time}</Section> : null}
-      </span>
+      {layout === "stacked" ? (
+        <span className="tug-progress-row-under">
+          {track !== undefined ? <RowTrack track={overallProgressTrack(track)} state={state} /> : null}
+          {wall !== undefined ? <RowWall wall={wall} /> : null}
+          {says}
+        </span>
+      ) : null}
     </>
   );
   return (
@@ -326,6 +327,7 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
       {...rest}
       data-state={state}
       data-layout={layout}
+      data-mono={mono ? "true" : undefined}
       data-show-dot={showDot ? undefined : "false"}
       style={{ "--tugx-progress-table-depth": depth, ...style } as React.CSSProperties}
     >
@@ -337,24 +339,14 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
           chevron="none"
           className="tug-progress-row-line"
         >
-          {cells}
-          <ChevronDown className="tug-progress-row-chevron" aria-hidden="true" />
+          {lines}
         </TugFoldHeader>
       ) : (
-        <div className="tug-progress-row-line">{cells}</div>
+        <div className="tug-progress-row-line">{lines}</div>
       )}
     </div>
   );
 });
-
-/** A trailing section, at the size, weight and colour a block's header draws its own. */
-function Section({ children }: { children: React.ReactNode }): React.ReactElement {
-  return (
-    <TugBadge emphasis="ghost" role="inherit" size="sm" mono numeric className="tug-progress-row-section">
-      {children}
-    </TugBadge>
-  );
-}
 
 /* ---------------------------------------------------------------------------
  * The bar

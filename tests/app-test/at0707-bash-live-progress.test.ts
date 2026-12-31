@@ -201,7 +201,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           await attr(card, BLOCK, "data-block-collapsed"),
           "a shell block mounts collapsed, and the figure reads anyway",
         ).toBe("true");
-        expect(await text(card, COUNT_FIGURE)).toContain("rust3 of 10 items");
+        expect(await text(card, COUNT_FIGURE)).toContain("rust3/10 items");
         expect(await text(card, `${BLOCK} ${FOOT}`)).toBe("compiling tugcast");
 
         // The engine's reading, not the local clock since the replayed
@@ -315,7 +315,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "at0360-session-identity-menu", status: "pending", index: 3, median: 7 },
           ],
         });
-        await says(card, `${RUN} .tug-progress-row-count`, "3 of 4 files · 1 failed");
+        await says(card, `${RUN} .tug-progress-row-count`, "3/4 files · 1 failed");
         expect(await count(card, `${RUN_BLOCK} ${FIGURE}`), "the build and its files are one row").toBe(1);
         expect(await count(card, `${RUN} ${CELL}`), "still a cell per file").toBe(4);
 
@@ -425,13 +425,14 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           };
         })()`);
         // Every word the report draws, folds open, is 13px or more, but the
-        // counts and times, which are a block header's sections at its 10px, and
-        // a failure's own text, 12px under the 13px name of its row.
+        // counts and times, and what the record said of a result, which stands
+        // where its bar would, all at 11px, and a failure's own text, 12px
+        // under the 13px name of its row.
         const small = await card.evalJS<string[]>(`(function () {
           const run = document.querySelector(${JSON.stringify(`${RUN_BLOCK} [data-slot="report-figures"]`)});
           return Array.from(run.querySelectorAll("*"))
             .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== ""))
-            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-section') ? 10 : el.closest('.report-figure-red-text') ? 12 : 13))
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < (el.closest('.tug-progress-row-count, .tug-progress-row-time, .tug-progress-row-under') ? 11 : el.closest('.report-figure-red-text') ? 12 : 13))
             .map((el) => el.className + ": " + el.textContent);
         })()`);
         expect(small, "no small text in a report").toEqual([]);
@@ -595,7 +596,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           { timeoutMs: 10_000 },
         );
         expect(await text(card, `${LIVE_RUN} [data-slot="session-jobs-popover-live-run-line"]`)).toBe(
-          "app-test7 of 20 items",
+          "app-test7/20 items",
         );
         expect(await text(card, UNATTACHED), "a card-level report says it missed its block").toBe("unattached");
         expect(

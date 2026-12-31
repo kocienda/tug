@@ -12,7 +12,7 @@
  * | TugKeyValueRow         | gallery-tug-key-value-row     | its key and value parts, per layout           |
  * | TugInlineMarkdown      | gallery-tug-inline-markdown   | code, strong and emphasis marks; unclosed stays literal |
  * | TugBlockDropCaret      | gallery-tug-rail-card-shell   | the caret placed in the gap is drawn there    |
- * | TugProgressTable       | gallery-tug-progress-table    | every row 24 px in every shape and state, one set of columns, only running marks move and all in phase |
+ * | TugProgressTable       | gallery-tug-progress-table    | every row one height in every shape and state, every bar at one depth one length, no count cut, only running marks move and all in phase |
  *
  * Each card is seeded alone in one launch, and each check is read in one
  * evaluation of the card's own page.
@@ -277,7 +277,6 @@ const DRAWN: Drawn[] = [
         return distinct(all(within, selector).map(function (el) { return Math.round(el.getBoundingClientRect().left * 2) / 2; })).length;
       }
       var call = root.querySelector('[data-specimen="call"]');
-      var runs = all(call, '.tug-progress-row[data-layout="run"]');
       var narrow = root.querySelector('[data-specimen="narrow"] [data-slot="tug-progress-table"]');
       var loops = document.getAnimations().filter(function (a) {
         var target = a.effect && a.effect.target;
@@ -292,8 +291,29 @@ const DRAWN: Drawn[] = [
         return getComputedStyle(m).animationName === "tug-progress-table-breath";
       }).map(function (m) { return rowOf(m) + " " + m.closest(".tug-progress-row-track").getAttribute("data-kind"); })).sort();
       var heights = function () {
-        return distinct(all(root, '[data-slot="tug-progress-row"]').map(function (r) { return r.getBoundingClientRect().height; }));
+        var of = function (layout) {
+          return distinct(all(root, '.tug-progress-row[data-layout="' + layout + '"]').map(function (r) { return r.getBoundingClientRect().height; }));
+        };
+        return { stacked: of("stacked"), inline: of("inline") };
       };
+      // How many different bars each depth of the call has, by both its ends.
+      var bars = function () {
+        var ends = {};
+        all(call, ".tug-progress-row-track, .tug-progress-row-wall").forEach(function (bar) {
+          var depth = getComputedStyle(bar).getPropertyValue("--tugx-progress-table-depth").trim();
+          var r = bar.getBoundingClientRect();
+          (ends[depth] = ends[depth] || new Set()).add(Math.round(r.left * 2) + " " + Math.round(r.right * 2));
+        });
+        return Object.keys(ends).sort().map(function (depth) { return depth + ": " + ends[depth].size; });
+      };
+      // The runs' names and all the counts of the call that lose any of their words.
+      var lost = function () {
+        return all(call, ".tug-progress-row:not([data-mono]) .tug-progress-row-label .tug-middle-cut-run, .tug-progress-row-words")
+          .filter(function (el) { return el.scrollWidth > el.clientWidth; })
+          .map(function (el) { return el.textContent; });
+      };
+      root.style.width = "460px";
+      var inNarrowCard = { lost: lost(), bars: bars() };
       root.style.width = "240px";
       var whenNarrow = {
         rowHeights: heights(),
@@ -314,39 +334,50 @@ const DRAWN: Drawn[] = [
         // Work in hand moves, and nothing that has ended does.
         breathing: breathing,
         sliding: distinct(all(root, ".tug-progress-bar-indeterminate").map(rowOf)),
-        // The empty foot is as tall as one with words.
+        // The empty foot is as tall as one with words: its line, its rule and the space between.
         footHeights: distinct(all(root, ".tug-progress-table-foot").map(function (f) { return f.getBoundingClientRect().height; })),
         trackHeights: distinct(all(root, ".tug-progress-row-track").map(function (t) { return t.getBoundingClientRect().height; })),
         // The counts end in one line and the times' rules stand in one, from a
-        // run down through its results, the scrolled ones too, and the runs'
-        // bars all start together.
+        // run down through its results, the scrolled ones too, and the bars of
+        // each depth are one.
         columns: {
           counts: distinct(all(call, ".tug-progress-row-count").map(function (el) { return Math.round(el.getBoundingClientRect().right * 2) / 2; })).length,
           times: lefts(call, ".tug-progress-row-time"),
         },
-        runBars: distinct(runs.map(function (r) { return Math.round(r.querySelector(".tug-progress-row-track").getBoundingClientRect().left); })).length,
-        shown: Math.round(call.querySelector("[data-max-rows]").getBoundingClientRect().height / 24),
+        bars: bars(),
+        lost: lost(),
+        inNarrowCard: inNarrowCard,
+        // A row and the space under it.
+        shown: call.querySelector("[data-max-rows]").getBoundingClientRect().height / 38,
         narrowFits: narrow.scrollWidth <= narrow.clientWidth,
         // The open run's mark points up, and no count of failures is cut.
-        chevron: getComputedStyle(call.querySelector('[aria-expanded="true"] .tug-progress-row-chevron')).transform,
+        chevron: getComputedStyle(call.querySelector('[aria-expanded="true"] .tug-progress-row-chevron > svg')).transform,
         cutCounts: all(root, ".tug-progress-row-failed").filter(function (f) {
-          var text = f.closest(".tug-badge-text");
-          return text.scrollWidth > text.clientWidth;
+          var count = f.closest(".tug-progress-row-count");
+          return f.getBoundingClientRect().right > count.getBoundingClientRect().right + 0.5 || count.scrollWidth > count.clientWidth;
         }).length,
-        narrowBar: narrow.querySelector(".tug-progress-row-track").getBoundingClientRect().width >= 48,
+        // From the name's left edge to the time's right.
+        narrowBar: (function () {
+          var bar = narrow.querySelector(".tug-progress-row-track").getBoundingClientRect();
+          return bar.left === narrow.querySelector(".tug-progress-row-label").getBoundingClientRect().left &&
+            bar.right === narrow.querySelector(".tug-progress-row-time").getBoundingClientRect().right;
+        })(),
         phases: distinct(loops.map(function (a) { return a.startTime; })),
       };
     })()`,
     expected: {
-      rowHeights: [24],
-      whenNarrow: { rowHeights: [24], lostMarks: 0 },
+      // A failure has no bar, and is its line of words alone.
+      rowHeights: { stacked: [28], inline: [20] },
+      whenNarrow: { rowHeights: { stacked: [28], inline: [20] }, lostMarks: 0 },
       longLine: { ends: true, even: true, fits: true },
       breathing: ["amount", "items", "stages", "wait"].map((kind) => `running ${kind}`),
       sliding: ["running"],
-      footHeights: [20],
+      footHeights: [25],
       trackHeights: [6],
       columns: { counts: 1, times: 1 },
-      runBars: 1,
+      bars: ["0: 1", "1: 1"],
+      lost: [],
+      inNarrowCard: { lost: [], bars: ["0: 1", "1: 1"] },
       shown: 12,
       narrowFits: true,
       chevron: "matrix(-1, 0, 0, -1, 0, 0)",

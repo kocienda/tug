@@ -23,8 +23,8 @@ export interface ReportRunRowProps
   /** The parent's unit it ran under, by name. */
   underName?: ReportChildRow["underName"];
   /**
-   * Whether the row says the time it took. A narrow place leaves it out, so
-   * the count of failures is not cut.
+   * Whether the row says the time it took. A narrow place leaves it out, and
+   * gives its width to the name.
    * @default true
    */
   showTime?: boolean;

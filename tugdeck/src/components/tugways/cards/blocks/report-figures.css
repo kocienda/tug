@@ -17,7 +17,7 @@
  */
 
 .report-figures {
-  padding: 6px 12px;
+  padding-inline: 12px;
   background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
 }
 
@@ -26,22 +26,15 @@
   display: none;
 }
 
-/* The box that eases open, and the box inside it, pass the table's columns on
-   to the rows they hold. */
-.report-figure-opened,
+/* The box that eases open keeps the space under its last row inside it, so the
+   height it crosses to is the whole of what it holds. */
+.report-figure-opened {
+  flex: none;
+}
+
 .report-figure-opened > div {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-}
-
-.report-figure-reds {
-  margin-block-start: 2px;
-}
-
-.report-figure-opened .report-figure-red-body {
-  grid-column: 1 / -1;
-  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Ruled under the red's own dot, and a size below the row it explains. */

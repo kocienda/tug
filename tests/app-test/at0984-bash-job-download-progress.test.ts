@@ -162,7 +162,7 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
 
         // ── The download, as its output says it is going ─────────────────
         await reading(app, 40);
-        await says(card, PART("count"), "408 MB of 1.0 GB");
+        await says(card, PART("count"), "408 MB/1.0 GB");
         expect(await text(card, PART("label"))).toBe("flito_vae.safetensors");
         expect(await text(card, FOOT)).toBe("200 MB/s · ~3s left");
         expect(await text(card, PART("time"))).toMatch(/^\d+s$/);
@@ -172,7 +172,7 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
         );
 
         await reading(app, 80);
-        await says(card, PART("count"), "816 MB of 1.0 GB");
+        await says(card, PART("count"), "816 MB/1.0 GB");
         expect(await fill(card)).toBe("80%");
         const running = await height(card);
 
@@ -185,7 +185,7 @@ describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its b
           end_time: Date.now(),
         });
         await says(card, FOOT, "The job ended at this reading");
-        expect(await text(card, PART("count")), "at its last reading").toBe("816 MB of 1.0 GB");
+        expect(await text(card, PART("count")), "at its last reading").toBe("816 MB/1.0 GB");
         expect(await count(card, STOP), "nothing left to stop").toBe(0);
 
         // tugcast reads the output once more when the job has gone.

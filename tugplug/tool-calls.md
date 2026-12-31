@@ -80,7 +80,7 @@ A {{tool:run-commands}} block draws what its command reports as **rows**, one to
 
 Two rules hold for all six:
 
-- **Name what is counted.** Pass `--unit` with a singular noun, `file` or `page`, to every verb that takes one, and the block says `12 of 28 files`. A count with no unit can say only "items", and is still recorded as a gap.
+- **Name what is counted.** Pass `--unit` with a singular noun, `file` or `page`, to every verb that takes one, and the block says `12/28 files`. A count with no unit can say only "items", and is still recorded as a gap.
 - **A counter is data, never text.** Never write `12/28`, `run 3/3` or a percentage into a report's text. Give each number to the option that takes it, so the block can draw it. The text says what is in hand: a name, a path.
 
 A run that says it is over can be drawn green, and one that never says so cannot, whatever its bar shows. One that says so takes its verdict at once, though the call goes on to other work. So end each run with the closing call its shape below gives, as soon as it is over. A wait is the exception: it ends itself.

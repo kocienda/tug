@@ -187,7 +187,7 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
             ...rest,
           });
         await files(["running", "running", "pending"]);
-        await says("files", "0 of 3 files");
+        await says("files", "0/3 files");
         await files(["pass", "fail", "running"]);
         await says("files", "it settles");
         await files(["pass", "fail", "pass"], { finished: true });
@@ -197,9 +197,9 @@ describe.skipIf(!SHOULD_RUN)("AT1028: a turn never makes a block shorter", () =>
         // ── One that names none ────────────────────────────────────────────
         await start("bare", "scripts/crawl");
         await report("bare", { label: "crawl", text: "page 3", done: 3, total: 9 });
-        await says("bare", "3 of 9");
+        await says("bare", "3/9");
         await report("bare", { label: "crawl", text: "page 8", done: 8, total: 9 });
-        await says("bare", "8 of 9");
+        await says("bare", "8/9");
         await end("bare", "ok");
         await says("bare", "Stopped at page 8");
 

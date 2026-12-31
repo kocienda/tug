@@ -166,9 +166,9 @@ describe("runs that share a row", () => {
       expect(rows.map((row) => row.runId)).toEqual(["f"]);
       expect(rows[0]?.phases.map((u) => u.name)).toEqual(["build", "sign"]);
       expect(rows[0]?.results).toHaveLength(12);
-      expect(rows[0]?.count, "it lists its files, so it counts them").toBe("4 of 10 files");
+      expect(rows[0]?.count, "it lists its files, so it counts them").toBe("4/10 files");
     }
-    expect(rowsOf([BUILD], "running").map((row) => row.count)).toEqual(["1 of 2 phases"]);
+    expect(rowsOf([BUILD], "running").map((row) => row.count)).toEqual(["1/2 phases"]);
     // The row is one element from its first report on, whichever run joins it.
     expect([[BUILD], [BUILD, MID_RUN], [MID_RUN, BUILD]].map((runs) => rowsOf(runs, "running")[0]?.key)).toEqual([
       BUILD.runId,
@@ -191,7 +191,7 @@ describe("runs that share a row", () => {
       const [row] = rowsOf([phase, run], "running");
       return { state: row!.state, count: row!.count, kind: row!.track.kind, opens: row!.results.length, now: row!.description };
     };
-    const during = { state: "running", count: "1 of 2 phases", kind: "stages", opens: 2, now: "sign" } as const;
+    const during = { state: "running", count: "1/2 phases", kind: "stages", opens: 2, now: "sign" } as const;
     expect(read(BUILD, tests)).toEqual(during);
     expect(read(BUILD, { ...tests, done: 90, finished: true }), "not over before its phases are").toEqual(during);
     // The phases are done and the tests are not: the line says how far those are.
@@ -315,16 +315,16 @@ describe("every kind of run", () => {
       }),
     );
     expect(read).toEqual({
-      "items-cells": ["running", "items", "13 of 28 files", "1m 30s", "at0323-card.test.ts and 2 more · ~31s left"],
-      "items-tally": ["running", "items", "550 of 1,204 tests", "34s", "session_ledger"],
+      "items-cells": ["running", "items", "13/28 files", "1m 30s", "at0323-card.test.ts and 2 more · ~31s left"],
+      "items-tally": ["running", "items", "550/1,204 tests", "34s", "session_ledger"],
       reds: ["failed", "items", "28 files", "3m 16s", "3 of 28 files failed · → see the Failures section"],
-      stages: ["running", "stages", "1 of 5 phases", "47s", "compile · ~55s left"],
-      phased: ["running", "stages", "5 of 7 phases", "2m 35s", "third-party-notices"],
-      nested: ["running", "items", "1 of 3 surfaces", "2m 20s", "deck · ~3m 44s left"],
+      stages: ["running", "stages", "1/5 phases", "47s", "compile · ~55s left"],
+      phased: ["running", "stages", "5/7 phases", "2m 35s", "third-party-notices"],
+      nested: ["running", "items", "1/3 surfaces", "2m 20s", "deck · ~3m 44s left"],
       errors: ["failed", "open", "2 errors", "38s", "The command failed"],
-      amount: ["running", "amount", "1,200 of 8,000 rows", "21s", "customers.csv"],
-      bytes: ["running", "amount", "3.8 GB of 8.2 GB", "1m 39s", "38 MB/s · ~1m 57s left"],
-      levels: ["running", "levels", "12 of 28 movies", "41m 24s", "h1, serial · base, run 3"],
+      amount: ["running", "amount", "1,200/8,000 rows", "21s", "customers.csv"],
+      bytes: ["running", "amount", "3.8 GB/8.2 GB", "1m 39s", "38 MB/s · ~1m 57s left"],
+      levels: ["running", "levels", "12/28 movies", "41m 24s", "h1, serial · base, run 3"],
       wait: ["running", "wait", "10 tries", "2m 18s", "not yet · exit 7"],
       open: ["running", "open", "414 pages", "1m 23s", "docs/layout/painter"],
     });

@@ -63,8 +63,10 @@ A mockup, `tugdeck/src/mockups/mockup-report-fit.tsx`, drew the calls in those s
 
 ## Open Questions {#open-questions}
 
-- **What a result row and a failure row look like on two lines.** A result today has its wall time as a bar beside its name, and a failure has words where a bar would be, then its first lines under it ([F07]). The nearest reading of [B01] is that a result takes the same two lines with its wall-time bar under its name, and a failure, having no bar, stays one line with its words under it as now. Neither has been drawn, and a list of sixty results at two lines each is twice as tall. Drawing both in the mockup before building them would settle it.
-- **Whether the Jobs placard takes two lines.** It draws one run in a narrow place with no time. Nothing in the conversation said.
+Both were settled by drawing them in the mockup and reading it at 760 px and 460 px.
+
+- **What a result row and a failure row look like on two lines.** *Settled:* a result takes the two lines, its wall-time bar under its name, and keeps the second line when it has no bar yet. A green the record had red says `recovered`, then its history, on that second line and not in the count, where the word took its name's room. A failure is one line of 20 px, its first lines under it or its first line after its name, and failures stand 4 px apart. A row that opens has its chevron on the top line, in a 12 px column every row keeps, and the bar ends at the time's right edge ([B02]), short of that column. At 460 px a long file or test name in a result or a failure is still longer than its line beside a whole count, so it gives up its middle; [B03] holds for the names of runs. The question as it stood: a result today has its wall time as a bar beside its name, and a failure has words where a bar would be, then its first lines under it ([F07]). The nearest reading of [B01] is that a result takes the same two lines with its wall-time bar under its name, and a failure, having no bar, stays one line with its words under it as now. Neither has been drawn, and a list of sixty results at two lines each is twice as tall. Drawing both in the mockup before building them would settle it.
+- **Whether the Jobs placard takes two lines.** *Settled:* it does, with no time and no chevron column, so its bar runs to the edge. The question as it stood: it draws one run in a narrow place with no time. Nothing in the conversation said.
 
 ---
 

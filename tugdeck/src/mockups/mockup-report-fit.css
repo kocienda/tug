@@ -6,9 +6,10 @@
  * @tug-pairings
  * | Element                                         | Surface                                           | Role          | Context |
  * |-------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrf-name (color) |
- * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-foot, .mrf-said (color) |
- * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-failed, .mrf-said[data-red] (color) |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-sunken-rest  | content       | .mrf-name, .mrf-red-text (color) |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-foot, .mrf-said, .mrf-b-why, .mrf-b-history, .mrf-b-chevron, .mrf-red-more, a counter's .mrf-name (color) |
+ * | --tug7-element-global-text-normal-danger-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-failed, .mrf-said[data-red], .mrf-verdict (color) |
+ * | --tug7-element-global-text-normal-success-rest  | --tug7-surface-global-primary-normal-sunken-rest  | informational | .mrf-verdict (color) |
  * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .mrf-note, .mrf-plate-caption (color) |
  */
 
@@ -80,7 +81,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-badge.mrf-said {
+.mrf-report .mrf-said {
   color: var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
   /* The proportional face, with figures that stand at the capitals' height. */
   font-family: var(--tug-font-family-sans);
@@ -90,7 +91,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-badge.mrf-said[data-red],
+.mrf-report .mrf-said[data-red],
 .mrf-failed {
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
@@ -250,12 +251,147 @@
   inline-size: 46px;
 }
 
-/* Under the name, from its left edge to the block's right. */
+.mrf-b-time:empty {
+  border-inline-start-color: transparent;
+}
+
+.mrf-b-row .mrf-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.mrf-b-row[data-code] .mrf-name {
+  font-family: var(--tug-font-family-mono);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-b-row[data-counter] .mrf-name {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+.mrf-no-dot {
+  flex: none;
+  inline-size: 10px;
+}
+
+/* A failure's first line gives way before its name does. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-b-why {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every row keeps the column, so the times line up whether or not one opens. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-b-chevron {
+  flex: none;
+  inline-size: 12px;
+  margin-inline-start: 10px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mrf-b-chevron > svg {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.mrf-b-chevron[data-open] > svg {
+  transform: rotate(180deg);
+}
+
+/* Under the name, from its left edge to the time's right. The 22px is the
+   chevron's column. */
 .mrf-b-under {
   display: flex;
   align-items: center;
   block-size: 6px;
-  padding-inline-start: calc(18px + var(--mrf-depth, 0) * 16px);
+  padding-inline: calc(18px + var(--mrf-depth, 0) * 16px) 22px;
+}
+
+/* What the record said of a green that was red, on the line a bar has. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-b-history {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  white-space: nowrap;
+}
+
+.mrf-wall {
+  position: relative;
+  flex: 1 1 auto;
+  block-size: 4px;
+}
+
+.mrf-wall-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--tug-radius-2xs);
+  background-color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.mrf-wall[data-state="failed"] > .mrf-wall-bar {
+  background-color: var(--tug7-surface-control-primary-filled-danger-rest);
+}
+
+.mrf-wall-tick {
+  position: absolute;
+  inset-block: -2px;
+  inline-size: 1px;
+  background-color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-verdict[data-state="passed"] {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-verdict[data-state="failed"] {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* A failure is one line and its words, so failures stand closer than runs. */
+.mrf-b-reds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-red-text {
+  margin-inline-start: 4px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--tug7-surface-control-primary-filled-danger-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.mrf-red-more {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.mrf-placard {
+  inline-size: 320px;
+}
+
+.mrf-placard .mrf-b-chevron {
+  display: none;
+}
+
+.mrf-placard .mrf-b-under {
+  padding-inline-end: 0;
 }
 
 .mrf-b > .mrf-foot {

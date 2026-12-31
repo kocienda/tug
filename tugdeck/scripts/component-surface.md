@@ -460,8 +460,8 @@ widthStabilize?: {alternateLabel?: React.ReactNode; alternateContent?: React.Rea
 copyText?: string // 6 callers
 copyOnClick?: boolean // 2 callers
 copyLabel?: string // 1 caller
-numeric?: boolean // 4 callers
-mono?: boolean // 2 callers
+numeric?: boolean // 3 callers
+mono?: boolean // 1 caller
 ```
 
 ## tug-banner
@@ -1533,7 +1533,7 @@ size?: TugMetaRunSize // 4 callers
 ### TugMiddleCutProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-text: string // 15 callers
+text: string // 16 callers
 ```
 
 ## tug-modal-panel
@@ -1864,7 +1864,7 @@ onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 48 callers
 ### TugProgressIndicatorProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "role" | "children">`
 
 ```ts
-variant?: TugProgressIndicatorVariant // 64 callers
+variant?: TugProgressIndicatorVariant // 66 callers
 tone?: TugProgressIndicatorTone // 28 callers
 state?: TugProgressIndicatorState // 49 callers
 shape?: TugProgressIndicatorShape // 1 caller
@@ -1874,7 +1874,7 @@ value?: number // 6 callers
 max?: number // 6 callers
 showValue?: boolean // 2 callers
 formatValue?: (value: number, max: number) => string // 2 callers
-size?: number // 67 callers
+size?: number // 69 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
@@ -1886,7 +1886,7 @@ layout?: TugProgressIndicatorLayout // 1 caller
 labelPosition?: TugProgressIndicatorLabelPosition // 0 callers
 labelAlign?: TugProgressIndicatorLabelAlign // 1 caller
 glyphPosition?: TugProgressIndicatorGlyphPosition // 3 callers
-"aria-label"?: string // 32 callers
+"aria-label"?: string // 34 callers
 ```
 
 ## tug-progress-table
@@ -1900,25 +1900,25 @@ glyphPosition?: TugProgressIndicatorGlyphPosition // 3 callers
 ### TugProgressRowGroupProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-names?: readonly string[] // 2 callers
 maxRows?: number // 1 caller
 ```
 
 ### TugProgressRowProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
 
 ```ts
-label: string // 4 callers
-state: TugProgressRowState // 4 callers
-layout?: TugProgressRowLayout // 2 callers
-depth?: number // 3 callers
+label: string // 5 callers
+state: TugProgressRowState // 5 callers
+layout?: TugProgressRowLayout // 1 caller
+mono?: boolean // 2 callers
+depth?: number // 4 callers
 showDot?: boolean // 1 caller
-track?: TugProgressTrack // 2 callers
+track?: TugProgressTrack // 3 callers
 wall?: TugProgressRowWall // 0 callers
 description?: string // 1 caller
 verdict?: string // 2 callers
-count?: string // 3 callers
-failed?: number // 1 caller
-time?: string // 3 callers
+count?: string // 4 callers
+failed?: number // 2 callers
+time?: string // 4 callers
 open?: boolean // 0 callers
 onOpenChange?: (open: boolean) => void // 0 callers
 controls?: string // 0 callers
@@ -1927,7 +1927,7 @@ controls?: string // 0 callers
 ### TugProgressTableProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-foot?: string // 1 caller
+foot?: string // 2 callers
 showTime?: boolean // 1 caller
 ```
 
@@ -2868,12 +2868,12 @@ extensions?: Extension | readonly Extension[] // 5 callers
 ### TugTooltipProps extends `Omit<React.ComponentPropsWithoutRef<typeof Tooltip.Root>, "open" | "defaultOpen" | "onOpenChange" | "delayDuration" | "children">`
 
 ```ts
-content: React.ReactNode // 104 callers
+content: React.ReactNode // 105 callers
 shortcut?: string // 9 callers
 action?: string // 17 callers
-variant?: "label" | "entity" // 15 callers
+variant?: "label" | "entity" // 16 callers
 side?: "top" | "bottom" | "left" | "right" // 12 callers
-align?: "start" | "center" | "end" // 18 callers
+align?: "start" | "center" | "end" // 19 callers
 sideOffset?: number // 0 callers
 showArrow?: boolean // 1 caller
 delayDuration?: number // 2 callers

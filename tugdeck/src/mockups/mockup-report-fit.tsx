@@ -16,15 +16,21 @@
  *     nothing can move it, and it is the same length in every block.
  *   - **Today**, the product's own row, for comparison.
  *
+ * Under those, B alone draws the rest of what a report holds: a run opened on
+ * its results, the counters of a loop, failures with their words, and one run
+ * in a place as narrow as the Jobs placard.
+ *
  * Nothing here moves: the specimens are poses at one instant.
  */
 
 import "./mockup.css";
 import "./mockup-report-fit.css";
 
+import { ChevronDown } from "lucide-react";
 import React, { useLayoutEffect, useRef } from "react";
 
 import { TugBadge } from "@/components/tugways/tug-badge";
+import { TugMiddleCut } from "@/components/tugways/tug-middle-cut";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorState,
@@ -273,6 +279,12 @@ const DOT: Record<State, { tone: TugProgressIndicatorTone; state: TugProgressInd
   failed: { tone: "danger", state: "aborted" },
 };
 
+/** The dots of B's rows: a run's, and those only a result has. */
+const ROW_DOT = {
+  ...DOT,
+  pending: { tone: "inherit", state: "stopped" },
+} as const satisfies Record<string, { tone: TugProgressIndicatorTone; state: TugProgressIndicatorState }>;
+
 const percent = (fraction: number): string => `${Math.min(1, Math.max(0, fraction)) * 100}%`;
 
 /** One line of marks, 6 px tall, from the library's own reading of a track. */
@@ -352,33 +364,317 @@ function OneLine({ call }: { call: Call }): React.ReactElement {
   );
 }
 
+interface TwoLineRowProps {
+  name: string;
+  /** Absent for a counter, which stands for the run above it and has no dot. */
+  dot?: keyof typeof ROW_DOT;
+  depth?: number;
+  /** A result's or a failure's name, which is a file's or a test's. */
+  code?: boolean;
+  /** Words after the name, for a failure that says why. */
+  why?: string;
+  count?: React.ReactNode;
+  /** Empty keeps the column; absent where the place says no times at all. */
+  time?: string;
+  /** Given, the row opens, and wears a chevron. */
+  open?: boolean;
+  /** The second line. `null` keeps it and draws nothing in it; absent, the row is one line. */
+  under?: React.ReactNode;
+}
+
+/** One row of B: its words, and its bar under them. */
+function TwoLineRow({
+  name,
+  dot,
+  depth = 0,
+  code = false,
+  why,
+  count,
+  time,
+  open,
+  under,
+}: TwoLineRowProps): React.ReactElement {
+  return (
+    <div
+      className="mrf-b-row"
+      data-code={code ? "" : undefined}
+      data-counter={dot === undefined ? "" : undefined}
+      style={{ "--mrf-depth": depth } as React.CSSProperties}
+    >
+      <div className="mrf-b-top">
+        <span className="mrf-lead">
+          {dot === undefined ? (
+            <span className="mrf-no-dot" />
+          ) : (
+            <TugProgressIndicator variant="pulsing-dot" size={10} {...ROW_DOT[dot]} aria-label={dot} />
+          )}
+          <TugMiddleCut text={name} className="mrf-name" />
+          {why === undefined ? null : <span className="mrf-b-why">{why}</span>}
+        </span>
+        {count === undefined ? null : (
+          <span className="mrf-b-count">
+            <Said>{count}</Said>
+          </span>
+        )}
+        {time === undefined ? null : (
+          <span className="mrf-b-time">{time === "" ? null : <Said>{time}</Said>}</span>
+        )}
+        <span className="mrf-b-chevron" data-open={open === true ? "" : undefined}>
+          {open === undefined ? null : <ChevronDown aria-hidden="true" />}
+        </span>
+      </div>
+      {under === undefined ? null : <div className="mrf-b-under">{under}</div>}
+    </div>
+  );
+}
+
+/** A run's count in words, with its failures in red after it. */
+function RunCount({ run }: { run: Run }): React.ReactElement {
+  return (
+    <>
+      {words(run)}
+      {(run.failed ?? 0) > 0 ? <span className="mrf-failed"> · {n(run.failed ?? 0)} failed</span> : null}
+    </>
+  );
+}
+
+function RunRow({ run, open }: { run: Run; open?: boolean }): React.ReactElement {
+  return (
+    <TwoLineRow
+      name={run.name}
+      dot={run.state}
+      depth={run.depth}
+      count={<RunCount run={run} />}
+      time={run.time}
+      open={open}
+      under={<Bar run={run} />}
+    />
+  );
+}
+
 /** B. Two lines: the words on one, and the bar under them at the full width. */
 function TwoLines({ call }: { call: Call }): React.ReactElement {
   return (
     <div className="mrf-report mrf-b">
       {call.runs.map((run) => (
-        <div key={run.name} className="mrf-b-row" style={{ "--mrf-depth": run.depth ?? 0 } as React.CSSProperties}>
-          <div className="mrf-b-top">
-            <Lead run={run} />
-            <span className="mrf-b-count">
-              <Said>
-                {words(run)}
-                {(run.failed ?? 0) > 0 ? <span className="mrf-failed"> · {n(run.failed ?? 0)} failed</span> : null}
-              </Said>
-            </span>
-            <span className="mrf-b-time">
-              <Said>{run.time}</Said>
-            </span>
-          </div>
-          <div className="mrf-b-under">
-            <Bar run={run} />
-          </div>
-        </div>
+        <RunRow key={run.name} run={run} />
       ))}
       <div className="mrf-foot">{call.foot}</div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// B, the rest of a report
+// ---------------------------------------------------------------------------
+
+interface Result {
+  name: string;
+  state: keyof typeof ROW_DOT;
+  verdict: string;
+  tests?: string;
+  time?: string;
+  /** Its wall time and what it usually takes, as shares of the longest in the list. */
+  spent?: number;
+  usual?: number;
+  /** What the record said of it, for a green that was red. */
+  history?: string;
+}
+
+const RESULTS: readonly Result[] = [
+  {
+    name: "bash-live-progress.test.ts",
+    state: "passed",
+    verdict: "PASS",
+    tests: "2/2 tests",
+    time: "7s",
+    spent: 0.47,
+    usual: 0.33,
+  },
+  {
+    name: "report-rows-measured.test.ts",
+    state: "failed",
+    verdict: "FAIL",
+    tests: "0/1 test",
+    time: "15s",
+    spent: 1,
+    usual: 0.33,
+  },
+  {
+    name: "a-turn-never-shrinks.test.ts",
+    state: "passed",
+    verdict: "PASS",
+    tests: "1/1 test",
+    time: "4s",
+    history: "recovered · red in the 2 runs before this one",
+  },
+  { name: "library-drawn-primitives.test.ts", state: "running", verdict: "running", time: "3s" },
+  { name: "grouped-rows-while-running.test.ts", state: "pending", verdict: "pending" },
+];
+
+const OPENED: Run = {
+  name: "app-test",
+  state: "running",
+  track: { kind: "items", items: ["pass", "fail", "pass", "running", "pending"] },
+  unit: "file",
+  done: 3,
+  total: 5,
+  failed: 1,
+  time: "29s",
+  today: "3 of 5 files",
+};
+
+/** A result's second line: its wall time with a tick at what it usually takes, or what the record said. */
+function ResultUnder({ result }: { result: Result }): React.ReactElement | null {
+  if (result.history !== undefined) return <span className="mrf-b-history">{result.history}</span>;
+  if (result.spent === undefined) return null;
+  return (
+    <span className="mrf-wall" data-state={result.state} aria-hidden="true">
+      <span className="mrf-wall-bar" style={{ width: percent(result.spent) }} />
+      {result.usual === undefined ? null : (
+        <span className="mrf-wall-tick" style={{ left: percent(result.usual) }} />
+      )}
+    </span>
+  );
+}
+
+function ResultRow({ result }: { result: Result }): React.ReactElement {
+  return (
+    <TwoLineRow
+      name={result.name}
+      dot={result.state}
+      depth={1}
+      code
+      count={
+        <>
+          <span className="mrf-verdict" data-state={result.state}>
+            {result.verdict}
+          </span>
+          {result.tests === undefined ? null : ` · ${result.tests}`}
+        </>
+      }
+      time={result.time ?? ""}
+      under={<ResultUnder result={result} />}
+    />
+  );
+}
+
+/** A run a press has opened, over one that opens and has not been, and one with nothing to open. */
+function OpenedRun(): React.ReactElement {
+  return (
+    <div className="mrf-report mrf-b">
+      <RunRow run={OPENED} open />
+      {RESULTS.map((result) => (
+        <ResultRow key={result.name} result={result} />
+      ))}
+      <RunRow run={DOCS} open={false} />
+      <RunRow run={{ ...DOCS, name: "bun test tugcode" }} />
+      <div className="mrf-foot">library-drawn-primitives.test.ts · ~8s left</div>
+    </div>
+  );
+}
+
+const BENCH: Run = {
+  name: "bench",
+  state: "running",
+  track: { kind: "amount", fill: 7 / 15 },
+  unit: "run",
+  done: 7,
+  total: 15,
+  time: "1m 12s",
+  today: "7 of 15 runs",
+};
+
+/** One level of a loop: which it is on, of how many. */
+function CounterRow({ unit, done, total }: { unit: string; done: number; total: number }): React.ReactElement {
+  return (
+    <TwoLineRow
+      name={unit}
+      depth={1}
+      count={`${done}/${total} ${plural(unit, total)}`}
+      time=""
+      under={<Bar run={{ ...BENCH, track: counted(total, done) }} />}
+    />
+  );
+}
+
+/** A loop inside a loop: the run, and a counter to each level of it. */
+function Counters(): React.ReactElement {
+  return (
+    <div className="mrf-report mrf-b">
+      <RunRow run={BENCH} />
+      <CounterRow unit="movie" done={1} total={3} />
+      <CounterRow unit="run" done={2} total={5} />
+      <div className="mrf-foot">b.mov</div>
+    </div>
+  );
+}
+
+const TWO_RED: Run = {
+  name: "bun test tugdeck",
+  state: "failed",
+  track: counted(16_019, 16_017, 2),
+  unit: "test",
+  done: 16_019,
+  total: 16_019,
+  failed: 2,
+  time: "59s",
+  today: "16,019 tests",
+};
+
+/** A run with two failures: the first with its first lines under it, the next with one in its row. */
+function Failures(): React.ReactElement {
+  return (
+    <div className="mrf-report mrf-b">
+      <RunRow run={TWO_RED} />
+      <div className="mrf-b-reds">
+        <TwoLineRow
+          name="a run that ended red keeps its count"
+          dot="failed"
+          code
+          count={<span className="mrf-failed">FAIL</span>}
+          time="0s"
+          open={false}
+        />
+        <div className="mrf-red-text">
+          <div>expect(received).toBe(expected)</div>
+          <div className="mrf-red-more">{'Expected: "16,019 tests"\nReceived: "16,018 tests"'}</div>
+        </div>
+        <TwoLineRow
+          name="the foot names the reds"
+          dot="failed"
+          code
+          why="expect(received).toContain(expected)"
+          count={<span className="mrf-failed">FAIL</span>}
+          time="0s"
+          open={false}
+        />
+      </div>
+      <div className="mrf-foot">2 of 16,019 tests failed · → tugtool test last --failures</div>
+    </div>
+  );
+}
+
+/** One run in the Jobs placard: no time, no foot, and nothing to open. */
+function Placard(): React.ReactElement {
+  const run = SPECIMENS[1].calls[0].runs[0];
+  return (
+    <div className="mrf-report mrf-b mrf-placard">
+      <TwoLineRow name={run.name} dot={run.state} count={<RunCount run={run} />} under={<Bar run={run} />} />
+    </div>
+  );
+}
+
+const REST: readonly (readonly [string, string, () => React.ReactElement])[] = [
+  [
+    "A run opened on its results",
+    "A result is the same two lines, its wall time under its name. One that has no bar yet keeps the line.",
+    OpenedRun,
+  ],
+  ["The counters of a loop", "A counter has no dot, and reads quieter than its run.", Counters],
+  ["Failures", "A failure has no bar and is one line, with its words under it or after its name.", Failures],
+  ["The Jobs placard", "One run in a narrow place that says no time.", Placard],
+];
 
 /** The product's own table. */
 function Today({ call }: { call: Call }): React.ReactElement {
@@ -452,6 +748,15 @@ function MockupReportFit(): React.ReactElement {
               ))}
             </Plate>
           ))}
+        </section>
+      ))}
+      {REST.map(([title, note, Drawing]) => (
+        <section key={title} className="mk-section">
+          <h2 className="mk-section-title">{title}</h2>
+          <p className="mrf-note">{note}</p>
+          <Plate label="B · two lines">
+            <Drawing />
+          </Plate>
         </section>
       ))}
     </div>

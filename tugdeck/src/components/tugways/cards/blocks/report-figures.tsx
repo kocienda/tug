@@ -1,8 +1,8 @@
 /**
- * ReportFigures — what a call's command reported, as one table of 24 px rows,
+ * ReportFigures — what a call's command reported, as one table of rows,
  * from its first report on.
  *
- * Top to bottom, on one set of columns:
+ * A row is its words over its bar. Top to bottom:
  *
  *   1. **A row per run**, in the order they first reported, with a nested
  *      run's counters and the runs under its units indented beneath it. A run
@@ -11,14 +11,15 @@
  *      at what it usually takes. Past twelve the list scrolls.
  *   2. **A row per red**, whichever run it is of, in the order they failed.
  *      The first shows the first lines of its failure under it; a later one
- *      says its first line in the row. A press opens the whole text.
+ *      says its first line in the row, which is one line, having no bar. A
+ *      press opens the whole text.
  *   3. **The foot**, one line for the call: what is in hand, then how it went
  *      and the next act.
  *
  * The same rows stand while the call runs and after it returns. A run that
  * says it finished takes its verdict at once, and what comes late is added
  * above the foot. Only a press makes the table shorter. A check's earlier runs
- * stand above its latest call's, on the same columns.
+ * stand above its latest call's, in the same table.
  *
  * Laws: [L06] appearance via CSS and data attributes; [L19] `.tsx`/`.css`
  *       pair, `data-slot`; [L20] seats the table, whose rows keep their own
@@ -62,7 +63,7 @@ import { ReportRunRow } from "./report-run-row";
 export interface ReportFiguresProps {
   /** The call's runs, as its latest reports left them; `null` before its first. */
   entry: Report | null;
-  /** Rows that stand above the call's own, on the same columns. */
+  /** Rows that stand above the call's own, in the same table. */
   before?: React.ReactNode;
   /** Whether the call's command still runs. */
   state: ReportCallState;
@@ -223,11 +224,9 @@ const WORD: Record<RunUnitStatus, string> = {
 /** Whether a unit is a green the record had red. */
 const hasRecovered = (u: RunUnit): boolean => u.status === "pass" && u.history !== undefined;
 
-/** What a result says after its verdict: `2 of 2 tests`. */
-const wordsOf = (u: RunUnit): string[] => [
-  ...(hasRecovered(u) ? ["recovered"] : []),
-  ...(u.total !== undefined ? [`${u.passed ?? 0} of ${u.total} ${unitWord("test", u.total)}`] : []),
-];
+/** What a result says after its verdict: `2/2 tests`. */
+const testsOf = (u: RunUnit): string | undefined =>
+  u.total === undefined ? undefined : `${u.passed ?? 0}/${u.total} ${unitWord("test", u.total)}`;
 
 /** What a unit took, or how long it has run. */
 function timeOf(u: RunUnit, nowMs: number): string | undefined {
@@ -251,13 +250,7 @@ function Results({
 }): React.ReactElement {
   const longest = Math.max(1, ...units.map((u) => Math.max(u.secs ?? 0, u.median ?? 0)));
   return (
-    <TugProgressRowGroup
-      id={id}
-      hidden={!open}
-      data-slot="report-figure-rows"
-      maxRows={RESULTS_SHOWN}
-      names={units.map((u) => u.name)}
-    >
+    <TugProgressRowGroup id={id} hidden={!open} data-slot="report-figure-rows" maxRows={RESULTS_SHOWN}>
       {open
         ? units.map((u) => <ResultRow key={keyOf(u)} unit={u} longest={longest} nowMs={nowMs} depth={depth} />)
         : null}
@@ -266,9 +259,9 @@ function Results({
 }
 
 /**
- * One unit: its name, its wall time as a bar, `PASS · 2 of 2 tests`, its time.
- * A green the record had red says it recovered, and what the record said
- * stands where its bar would.
+ * One unit: its name, `PASS · 2/2 tests` and its time, over its wall time as a
+ * bar. A green the record had red says so where its bar would be, with what the
+ * record said of it.
  */
 function ResultRow({
   unit,
@@ -293,14 +286,14 @@ function ResultRow({
     <TugProgressRow
       data-slot="report-figure-row"
       data-recovered={recovered ? "" : undefined}
-      layout="unit"
+      mono
       depth={depth}
       label={unit.name}
       state={unit.status}
       verdict={WORD[unit.status]}
-      count={wordsOf(unit).join(" · ")}
+      count={testsOf(unit)}
       time={timeOf(unit, nowMs)}
-      {...(recovered ? { description: unit.history } : { wall })}
+      {...(recovered ? { description: `recovered · ${unit.history}` } : { wall })}
     />
   );
 }
@@ -330,11 +323,7 @@ function Reds({ rows, foldKey }: { rows: readonly ReportRow[]; foldKey: string }
   seen.current = landingOrder(seen.current, [...reds.keys()]);
   if (reds.size === 0) return null;
   return (
-    <TugProgressRowGroup
-      className="report-figure-reds"
-      data-slot="report-figure-reds"
-      names={[...reds.values()].map((u) => u.name)}
-    >
+    <TugProgressRowGroup data-slot="report-figure-reds">
       {seen.current.map((key, i) => (
         <RedRows key={key} unit={reds.get(key)!} first={i === 0} foldKey={`${foldKey}-red-full-${key}`} />
       ))}
@@ -359,7 +348,8 @@ function RedRows({ unit, first, foldKey }: { unit: RunUnit; first: boolean; fold
     <>
       <TugProgressRow
         data-slot="report-figure-red"
-        layout="unit"
+        layout="inline"
+        mono
         label={unit.name}
         state={unit.status}
         verdict={WORD[unit.status]}
@@ -369,7 +359,7 @@ function RedRows({ unit, first, foldKey }: { unit: RunUnit; first: boolean; fold
       />
       {says ? (
         <Opened open={open}>
-          <div id={id} className="report-figure-red-body">
+          <div id={id}>
             {open ? (
               <Failure title={unit.title} message={unit.message} history={first ? undefined : unit.history} whole />
             ) : first ? (

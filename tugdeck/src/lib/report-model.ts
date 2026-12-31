@@ -407,7 +407,7 @@ function rowOf(
     run,
     label: run.label !== undefined && run.label.length > 0 ? run.label : "progress",
     state,
-    count: countsPhases ? phasesCount(phases) : countOf(facts),
+    count: countsPhases ? phasesCount(phases, "/") : countOf(facts, "/"),
     // Errors are counted by nothing but their reds.
     failed: reading.measure === "errors" ? 0 : redCount,
     track: countsPhases ? { kind: "stages", stages: stagesOf(phases, phases.length, nowMs) } : trackOf(facts, spentMs),
@@ -625,25 +625,29 @@ export function formatSecs(s: number): string {
 /** `1,204 tests`. */
 const counted = (n: number, unit: string): string => `${NUMBER.format(n)} ${unitWord(unit, n)}`;
 
-/** `12 of 28 files`, or `28 files` once they are all done. */
-const fraction = (done: number, total: number, unit: string): string =>
-  done >= total ? counted(done, unit) : `${NUMBER.format(done)} of ${counted(total, unit)}`;
+/** What stands between a part and its whole: a row's count has a slash, and a sentence has a word. */
+type Between = "/" | " of ";
 
-const phasesCount = (phases: readonly RunUnit[]): string =>
-  fraction(phases.filter(hasLanded).length, phases.length, "phase");
+/** `12 of 28 files` or `12/28 files`, and `28 files` once they are all done. */
+const fraction = (done: number, total: number, unit: string, between: Between = " of "): string =>
+  done >= total ? counted(done, unit) : `${NUMBER.format(done)}${between}${counted(total, unit)}`;
+
+const phasesCount = (phases: readonly RunUnit[], between: Between): string =>
+  fraction(phases.filter(hasLanded).length, phases.length, "phase", between);
 
 /** The noun a run counts in. */
 const nounOf = (run: Run): string => run.levels?.[0]?.name ?? run.unit ?? PLAIN_UNIT;
 
-/** `12 of 28 files`, `28 files`, `412 pages`, `408 MB of 1.0 GB`. */
-function countOf({ run, reading, state, units, done, total, redCount }: Facts): string {
+/** `12/28 files`, `28 files`, `412 pages`, `408 MB/1.0 GB`; in a sentence, `12 of 28 files`. */
+function countOf(facts: Facts, between: Between = " of "): string {
+  const { run, reading, state, units, done, total, redCount } = facts;
   const running = state === "running";
   const noun = nounOf(run);
   switch (reading.measure) {
     case "errors":
       return redCount > 0 ? counted(redCount, noun) : `no ${unitWord(noun, 0)}${running ? " yet" : ""}`;
     case "bytes":
-      return total === undefined || done >= total ? formatBytes(done) : `${formatBytes(done)} of ${formatBytes(total)}`;
+      return total === undefined || done >= total ? formatBytes(done) : `${formatBytes(done)}${between}${formatBytes(total)}`;
     case "percent":
       return `${NUMBER.format(done)}%`;
     case "tries": {
@@ -659,7 +663,7 @@ function countOf({ run, reading, state, units, done, total, redCount }: Facts): 
   }
   // A stage the call's end landed is done, though no report said so.
   const landed = reading.shape === "stages" ? Math.max(done, units.filter(hasLanded).length) : done;
-  return fraction(landed, total, noun);
+  return fraction(landed, total, noun, between);
 }
 
 /** `h1, base, run 2`: where every counter is. */
