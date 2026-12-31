@@ -1787,6 +1787,7 @@ export interface CommandDescriptionsEvent {
 /**
  * The one line a side model wrote for each named stretch of finished work: the
  * answer to one this card asked for, or the lines a replayed line's calls end.
+ * An empty text answers that no line could be written.
  */
 export interface WorkSummariesEvent {
   type: "work_summaries";

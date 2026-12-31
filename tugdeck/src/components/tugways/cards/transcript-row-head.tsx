@@ -5,8 +5,8 @@
  * It is a `BlockChrome` like any call's, so it reads as one more block in the
  * run. At work, its line is its current call's words. At rest, it is what all
  * its calls came to, and then the line written for them once that arrives.
- * A call's words are held to one line and what the calls came to is shown
- * whole, and the row never gets shorter between them (`TranscriptRowLine`).
+ * Until that line is answered for, the title is held to one line; what stays
+ * is shown whole (`TranscriptRowLine`).
  * Open, it lists the files behind the row, and the calls follow it. A file a
  * row changed is a reference wherever the head names it, in the line and in
  * the list, and opens at the lines that were changed.
@@ -70,10 +70,11 @@ import {
   rowPhase,
   rowSummary,
 } from "@/lib/transcript-rows/head-text";
+import { useWorkUnsettled } from "@/lib/unsettled-work-store";
 
 import { BashProgress, useCallRuns, useCommandStanding } from "./blocks/bash-tool-block";
 import { ReportRunRow } from "./blocks/report-run-row";
-import { useRowTitle } from "./reds-made-good";
+import { rowStretch, useRowTitle } from "./reds-made-good";
 import { TranscriptRowLine } from "./transcript-row-line";
 import { TranscriptRowWords } from "./transcript-row-words";
 import type { GroupedRow } from "./transcript-turn-rows";
@@ -312,6 +313,7 @@ export function TranscriptRowHead({
   const written = useSyncExternalStore(session.subscribe, () => session.getSnapshot().commandDescriptions);
   const summaries = useShownSummaries(session);
   const { line, named } = useRowTitle(row, checks, written, summaries, session, turnInterrupted);
+  const unsettled = useWorkUnsettled(session, rowStretch(row));
   const members = useMemberPhases(row, phases, session);
   const clock = useCurrentCallMeta(row, session);
   const words = useLineBeat(named, row.calls.length);
@@ -330,7 +332,7 @@ export function TranscriptRowHead({
       toolName={ROW_NAMES[row.kind]}
       command={
         line !== undefined ? (
-          <TranscriptRowLine line={line} atWork={named >= 0}>
+          <TranscriptRowLine line={line} passing={named >= 0 || unsettled}>
             <span ref={words} className="transcript-row-words" data-open={open ? "" : undefined}>
               <TranscriptRowWords line={line} files={changed} />
             </span>

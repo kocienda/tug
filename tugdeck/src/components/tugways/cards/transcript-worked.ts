@@ -18,7 +18,7 @@ import type { Message, ToolUseMessage } from "@/lib/code-session-store";
 import type { PropertyStore } from "@/lib/property-store";
 import type { CheckOutcome } from "@/lib/transcript-rows/checks";
 import { workedLine } from "@/lib/transcript-rows/head-text";
-import { type WorkStretch, type WorkSummaries, workStretchKey } from "@/lib/transcript-rows/work-summary";
+import { type WorkStretch, type WorkSummaries, writtenLine } from "@/lib/transcript-rows/work-summary";
 
 import { BashToolBlock, composeTerminalData, narrowStructured } from "./blocks/bash-tool-block";
 import { extractTextOutput, isTugCorrectedCall, renderedToolBlock } from "./session-assistant-renderer-dispatch";
@@ -46,7 +46,7 @@ export function workedTitle(
   checks: CheckOutcome,
   summaries: WorkSummaries,
 ): string | undefined {
-  return summaries[workStretchKey(workedStretch(work))] ?? workedLine(work.calls, checks);
+  return writtenLine(summaries, workedStretch(work)) ?? workedLine(work.calls, checks);
 }
 
 /** The fold's key. The row's first call is Claude's own and outlives a replay. */

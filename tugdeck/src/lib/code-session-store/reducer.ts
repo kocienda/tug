@@ -9265,9 +9265,10 @@ function handleCommandDescriptions(
 }
 
 /**
- * Hold the line written for each named stretch of work, in every phase, as
+ * Hold the answer for each named stretch of work, in every phase, as
  * {@link handleCommandDescriptions} does. The first line a stretch is given
- * stays, so a title never changes its words under a reader.
+ * stays, so a title never changes its words under a reader. An empty one says
+ * that none could be written, and gives way to a line that comes after all.
  */
 function handleWorkSummaries(
   state: CodeSessionState,
@@ -9277,7 +9278,7 @@ function handleWorkSummaries(
   let gained = false;
   for (const summary of event.summaries) {
     const key = workStretchKey(summary);
-    if (summary.text === "" || key in next) continue;
+    if (next[key] || next[key] === summary.text) continue;
     next[key] = summary.text;
     gained = true;
   }

@@ -30,11 +30,12 @@ import type { CodeSessionStore, Message } from "@/lib/code-session-store";
 import { formatDurationMs } from "@/lib/session-telemetry-format";
 import { useShownSummaries } from "@/lib/summarize-work-store";
 import { WORKED_NAME } from "@/lib/transcript-rows/head-text";
+import { useWorkUnsettled } from "@/lib/unsettled-work-store";
 
 import { useWorkLeftChecks } from "./reds-made-good";
 import { useAnyJobRunning } from "./transcript-row-head";
 import { TranscriptRowLine } from "./transcript-row-line";
-import { type WorkedRow, workedTitle } from "./transcript-worked";
+import { type WorkedRow, workedStretch, workedTitle } from "./transcript-worked";
 
 export interface TranscriptWorkedHeadProps {
   work: WorkedRow;
@@ -57,6 +58,7 @@ export function TranscriptWorkedHead({
   const checks = useWorkLeftChecks(turnMessages, work.calls, session, turnInterrupted);
   const jobRunning = useAnyJobRunning(session, work.calls);
   const line = workedTitle(work, checks, useShownSummaries(session));
+  const unsettled = useWorkUnsettled(session, workedStretch(work));
   const summary: ToolResultSummary[] = [{ kind: "count", count: work.calls.length, noun: "call" }];
   if (wallMs !== undefined) summary.push({ kind: "text", text: formatDurationMs(wallMs) });
   return (
@@ -65,7 +67,7 @@ export function TranscriptWorkedHead({
       toolName={WORKED_NAME}
       command={
         line !== undefined ? (
-          <TranscriptRowLine line={line}>{line}</TranscriptRowLine>
+          <TranscriptRowLine line={line} passing={unsettled}>{line}</TranscriptRowLine>
         ) : undefined
       }
       flowTrailing

@@ -15,6 +15,11 @@
  * would refuse both as well. A turn that was private for any of its length is
  * never asked about whole.
  *
+ * The same watch says which titles are still to change, and the heads hold
+ * those to one line: a row's until it is finished, and then until its line has
+ * been answered for. tugcast answers every request, with nothing when it wrote
+ * no line. An answer lost with the connection is not waited for.
+ *
  * Laws: [L03] the watch is armed in a layout effect; [L24] a request is an
  * act off a store's change and no React state.
  *
@@ -28,7 +33,7 @@ import { sessionPrivateStore } from "@/lib/session-private-store";
 import { summarizeWorkStore } from "@/lib/summarize-work-store";
 import { type CheckOutcome, checkOutcome, type CheckStanding, type TurnCheck, turnChecks } from "@/lib/transcript-rows/checks";
 import { callStanding, callWords, ownWords, type WrittenDescriptions } from "@/lib/transcript-rows/head-text";
-import { type WorkStretch, workStretchKey, type WorkSummaryRequest } from "@/lib/transcript-rows/work-summary";
+import { type WorkStretch, workStretchKey, type WorkSummaryRequest, writtenLine } from "@/lib/transcript-rows/work-summary";
 import { type TranscriptView, transcriptViewStore } from "@/lib/transcript-view-store";
 
 import { rowStretch, rowTitle, standingFrom } from "./reds-made-good";
@@ -102,6 +107,8 @@ export interface FinishedWork {
   working: boolean;
   /** A row is at rest, and only the next thing painted will say it is finished. */
   resting: boolean;
+  /** The rows not finished, by key: those at work and one at rest that a call may still join. */
+  unfinished: string[];
 }
 
 /**
@@ -115,7 +122,7 @@ export function finishedWork(
   session: Pick<CodeSessionStore, "streamingDocument" | "reports">,
   { jobs, commandDescriptions, workSummaries }: Pick<CodeSessionSnapshot, "jobs" | "commandDescriptions" | "workSummaries">,
 ): FinishedWork {
-  const found: FinishedWork = { requests: [], working: false, resting: false };
+  const found: FinishedWork = { requests: [], working: false, resting: false, unfinished: [] };
   const records = { reports: session.reports, jobs };
   const standingOf = standingFrom(records, turn.interrupted);
   let known: ReadonlyMap<string, TurnCheck> | null = null;
@@ -132,7 +139,7 @@ export function finishedWork(
   };
   /** A grouped row as one item: the line written for it, else what its calls came to. */
   const rowItem = (row: GroupedRow): string | undefined => {
-    const written = workSummaries[workStretchKey(rowStretch(row))];
+    const written = writtenLine(workSummaries, rowStretch(row));
     if (written !== undefined) return written;
     const { line } = rowTitle(row, checks(), commandDescriptions, workSummaries, records, turn.interrupted);
     // An edit row's line is its files alone: its head says what became of them.
@@ -150,9 +157,13 @@ export function finishedWork(
       if (row.kind === "records") continue;
       const grouped = row as GroupedRow;
       const stretch = rowStretch(grouped);
-      if (skip.has(workStretchKey(stretch))) continue;
-      if (grouped.calls.some(atWork)) found.working = true;
-      else if (!turn.over && at === slices.length - 1 && row.key === rows?.openKey) found.resting = true;
+      const key = workStretchKey(stretch);
+      if (skip.has(key)) continue;
+      const working = grouped.calls.some(atWork);
+      const resting = !working && !turn.over && at === slices.length - 1 && row.key === rows?.openKey;
+      if (working) found.working = true;
+      if (resting) found.resting = true;
+      if (working || resting) found.unfinished.push(key);
       else ask(stretch, grouped.calls[0], grouped.calls.map(itemOf));
     }
 
@@ -185,7 +196,7 @@ export function finishedWork(
 /** What a watch asks of the session. */
 export type WatchedSession = Pick<
   CodeSessionStore,
-  "subscribe" | "observeStreamText" | "getSnapshot" | "streamingDocument" | "reports" | "askWorkSummary"
+  "subscribe" | "observeStreamText" | "getSnapshot" | "streamingDocument" | "reports" | "askWorkSummary" | "unsettledWork"
 >;
 
 /** Ask about the work of `session` as it finishes while the setting is on, until the answer is called. */
@@ -201,6 +212,9 @@ export function watchFinishedWork(
   const turns = new Set<string>();
   /** Those of them that were private at some point. */
   const privateTurns = new Set<string>();
+  /** The stretches asked about whose answer is still to come. */
+  const unanswered = new Set<string>();
+  let unfinished: string[] = [];
   let resting = false;
   let last: { from: CodeSessionSnapshot; view: TranscriptView } | null = null;
 
@@ -210,11 +224,16 @@ export function watchFinishedWork(
     const { activeTurn: active, transcript } = snap;
     last = { from: snap, view };
     resting = false;
+    unfinished = [];
     const deal = (turn: TurnSeen, live: boolean): FinishedWork => {
       const found = finishedWork(turn, dealtWith, view, session, snap);
+      unfinished.push(...found.unfinished);
       for (const request of found.requests) {
-        dealtWith.add(workStretchKey(request));
-        if (live && !(request.scope === "turn" && privateTurns.has(turn.turnKey))) session.askWorkSummary(request);
+        const key = workStretchKey(request);
+        dealtWith.add(key);
+        if (!live || (request.scope === "turn" && privateTurns.has(turn.turnKey))) continue;
+        unanswered.add(key);
+        session.askWorkSummary(request);
       }
       return found;
     };
@@ -238,6 +257,17 @@ export function watchFinishedWork(
     resting = found.resting;
   };
 
+  /** Say which titles are still to change. */
+  const tell = (): void => {
+    const { phase, transportState, workSummaries } = session.getSnapshot();
+    // What was asked over a connection since lost may never be answered.
+    if (phase === "replaying" || transportState !== "online") unanswered.clear();
+    for (const key of unanswered) {
+      if (workSummaries[key] !== undefined) unanswered.delete(key);
+    }
+    session.unsettledWork.set(new Set([...unfinished, ...unanswered]));
+  };
+
   const changed = (): void => {
     const now = session.getSnapshot();
     const same =
@@ -249,14 +279,21 @@ export function watchFinishedWork(
       last.from.activeTurn?.turnKey === now.activeTurn?.turnKey &&
       last.from.activeTurn?.messages === now.activeTurn?.messages;
     if (!same) look();
+    tell();
   };
   // A sentence begun after a row changes no message once it is streaming.
   const spoke = (): void => {
-    if (resting) look();
+    if (!resting) return;
+    look();
+    tell();
   };
   look();
+  tell();
   const leave = [session.subscribe(changed), session.observeStreamText(spoke)];
-  return () => leave.forEach((one) => one());
+  return () => {
+    leave.forEach((one) => one());
+    session.unsettledWork.set(new Set());
+  };
 }
 
 /** {@link watchFinishedWork}, for as long as the card holds `session`. */

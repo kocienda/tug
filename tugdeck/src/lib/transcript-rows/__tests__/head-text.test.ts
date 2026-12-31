@@ -137,7 +137,7 @@ describe("a reading row at rest", () => {
     expect(line(grep("trailing\n  comma"))).toBe("Searched for trailing comma");
     expect(line(readOf("/w/a.ts"), grep("foo"))).toBe("Read a.ts, searched for foo");
     expect(line(call("Bash", { command: "ls src/lib" }))).toBe("Listed lib");
-    expect(line(call("Bash", { command: "git log -3", description: "Show the log" }))).toBe("Ran git log -3");
+    expect(line(call("Bash", { command: "git log -3" }))).toBe("Ran git log -3");
     expect(line(call("Bash", { command: "git log -3" }), call("Bash", { command: "git status" }))).toBe("Ran 2 commands");
   });
 
@@ -170,6 +170,19 @@ describe("an edit row at rest", () => {
     const format = call("Bash", { command: "cargo fmt" });
     expect(rowLine(rowOf("edit", [format]), {})).toBe("Ran cargo fmt");
     expect(rowLine(rowOf("edit", [edit("/w/a.ts", 1, 0), format]), {})).toBe("a.ts · ran cargo fmt");
+  });
+
+  test("says a lone command by the words it has, given or written, and never by its text", () => {
+    const own = call("Bash", { command: "cd /w && sed -n 1,9p x > y", description: "Copy the head of x" });
+    const bare = call("Bash", { command: "cd /w && sed -n 1,9p x > y" });
+    expect(rowLine(rowOf("edit", [own]), {})).toBe("Ran a command: Copy the head of x");
+    const log = call("Bash", { command: "git log -3", description: "Show the log" });
+    expect(rowLine(rowOf("read", [log]), {})).toBe("Ran a command: Show the log");
+    expect(rowLine(rowOf("edit", [bare]), { [bare.toolUseId]: "Copy it" })).toBe("Ran a command: Copy it");
+    expect(rowLine(rowOf("edit", [edit("/w/a.ts", 1, 0), own]), {})).toBe("a.ts · ran a command: Copy the head of x");
+    expect(rowLine(rowOf("edit", [own], { standings: ["undone"] }), {})).toBe(
+      "Tried to run a command: Copy the head of x",
+    );
   });
 
   test("claims no change that failed", () => {

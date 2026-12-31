@@ -39,8 +39,16 @@ describe("work_summaries", () => {
   test("the first line stays, and a frame that brings nothing changes nothing", () => {
     const first = reduce(fresh(), frame(["row", "a", "b", "Traced the inset"])).state;
     expect(reduce(first, frame(["row", "a", "b", "A second answer"])).state).toBe(first);
-    expect(reduce(first, frame(["row", "c", "d", ""])).state).toBe(first);
     expect(reduce(first, frame()).state).toBe(first);
+  });
+
+  test("an empty line says none was written, gives way to one that comes, and replaces none", () => {
+    const none = reduce(fresh(), frame(["row", "a", "b", ""])).state;
+    expect(none.workSummaries).toEqual({ [key("row", "a", "b")]: "" });
+    expect(reduce(none, frame(["row", "a", "b", ""])).state).toBe(none);
+    const written = reduce(none, frame(["row", "a", "b", "Traced the inset"])).state;
+    expect(written.workSummaries).toEqual({ [key("row", "a", "b")]: "Traced the inset" });
+    expect(reduce(written, frame(["row", "a", "b", ""])).state).toBe(written);
   });
 
   test("a replayed line is held, so a reload reads it back", () => {

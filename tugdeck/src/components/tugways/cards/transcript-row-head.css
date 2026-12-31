@@ -36,8 +36,7 @@
   --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
 }
 
-/* What the work came to, whole, on as many lines as it takes. The room it
- * reached is kept by `transcript-row-line.tsx`. */
+/* The title that stays, whole, on as many lines as it takes. */
 /* @tug-renders-on: --tugx-block-header-bg */
 :is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"] {
   display: block;
@@ -51,10 +50,10 @@
   color: var(--tugx-block-header-text-color);
 }
 
-/* A call at work is one line: its words change with every call, and a command
- * can be any length. The whole of it is in the tooltip, and shown when Find's
- * active match sits past the cut. */
-:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"]:not([data-tugx-find-unclamp]):has(> [data-at-work]) {
+/* A title still to change is one line, so the one that replaces it never has
+ * less to fill than it left. The whole of it is in the tooltip, and shown when
+ * Find's active match sits past the cut. */
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"]:not([data-tugx-find-unclamp]):has(> [data-passing]) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;

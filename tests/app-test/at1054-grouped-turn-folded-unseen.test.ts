@@ -123,7 +123,7 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns that fold off screen", () => {
 
         expect(unseen, "the first turn was not mounted when it folded").toBe(true);
         expect(reached, "the walk reached it").toBe(true);
-        expect(short, "folding made the session much shorter").toBeLessThan(tall * 0.75);
+        expect(tall - short, "folding made the session shorter by several steps").toBeGreaterThan(STEP_PX * 3);
         expect(steps.filter((step) => step.marked).length, "most steps had a row to watch").toBeGreaterThan(3);
         expect(steps.filter((step) => step.marked && step.off > 1.5), "what was on screen jumped").toEqual([]);
         expect(places[0], "the prompt was under the top edge").toBeCloseTo(-10, 0);

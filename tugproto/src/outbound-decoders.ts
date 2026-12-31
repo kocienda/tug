@@ -848,7 +848,8 @@ const commandDescriptions = obj({
  * named stretch of finished work, a grouped row's or a whole turn's. A stretch
  * is named by its first and last `tool_use`. Sent once when the answer to a
  * `write_work_summary` request comes back, and again after a replayed line
- * that carried a stretch's last call, from the session ledger.
+ * that carried a stretch's last call, from the session ledger. Every request
+ * is answered: an empty `text` says that no line was written.
  */
 export interface WorkSummariesFrame {
   type: "work_summaries";

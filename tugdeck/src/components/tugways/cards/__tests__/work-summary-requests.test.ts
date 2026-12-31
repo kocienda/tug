@@ -18,6 +18,7 @@ import { turnEntry, userMessage } from "@/lib/code-session-store/__tests__/_help
 import { bash, read, say, tool } from "@/lib/transcript-rows/__tests__/recorded-turns";
 import { type WorkSummaryRequest, workStretchKey } from "@/lib/transcript-rows/work-summary";
 import { TRANSCRIPT_VIEW_OFF, type TranscriptView } from "@/lib/transcript-view-store";
+import { UnsettledWorkStore } from "@/lib/unsettled-work-store";
 
 import { type CheckRecords, rowTitle } from "../reds-made-good";
 import { workedTitle } from "../transcript-worked";
@@ -49,6 +50,7 @@ const done = (call: ToolUseMessage, more: Partial<ToolUseMessage> = {}): ToolUse
 /** A session a test moves by hand, and what it was asked. */
 class FakeSession {
   readonly asked: WorkSummaryRequest[] = [];
+  readonly unsettled = new UnsettledWorkStore();
   isOn = true;
   isPrivate = false;
   view = GROUPED;
@@ -57,6 +59,7 @@ class FakeSession {
   private readonly streamed = new Map<string, string>();
   private snapshot = {
     phase: "tool_work",
+    transportState: "online",
     activeTurn: null,
     transcript: [],
     jobs: [],
@@ -76,6 +79,7 @@ class FakeSession {
     getSnapshot: () => this.snapshot,
     streamingDocument: { get: (path: string) => this.streamed.get(path) },
     reports: NO_REPORTS,
+    unsettledWork: this.unsettled,
     askWorkSummary: (request: WorkSummaryRequest) => this.asked.push(request),
   } as unknown as WatchedSession;
 
@@ -242,6 +246,58 @@ describe("what is never asked about", () => {
   });
 });
 
+describe("whose title is still to change", () => {
+  const pair = [done(read("r1")), done(read("r2", "b.ts"))];
+  const followed = [...pair, say("Found it.")];
+  const key = workStretchKey({ scope: "row", firstCall: "r1", lastCall: "r2" });
+  const passing = (session: FakeSession): boolean => session.unsettled.has(key);
+  const asked = (): FakeSession => {
+    const session = begun();
+    session.turn(followed);
+    expect(passing(session)).toBe(true);
+    return session;
+  };
+
+  test("a row's from its work until its line is written", () => {
+    const session = begun();
+    session.turn([pair[0], read("r2", "b.ts")]);
+    expect(passing(session)).toBe(true);
+    session.turn(pair);
+    expect(passing(session)).toBe(true);
+    session.turn(followed);
+    session.end(followed);
+    expect(passing(session)).toBe(true);
+    session.set({ workSummaries: { [key]: "Traced the inset" } });
+    expect(passing(session)).toBe(false);
+  });
+
+  test("not once it is known that no line was written", () => {
+    const session = asked();
+    session.set({ workSummaries: { [key]: "" } });
+    expect(passing(session)).toBe(false);
+  });
+
+  test("not once the connection that would bring the answer is lost", () => {
+    const session = asked();
+    session.set({ transportState: "offline" });
+    expect(passing(session)).toBe(false);
+  });
+
+  test("not a finished row that is never asked about", () => {
+    for (const prepare of [
+      (made: FakeSession) => void (made.isPrivate = true),
+      (made: FakeSession) => void (made.isOn = false),
+      (made: FakeSession) => made.set({ phase: "replaying" }),
+    ]) {
+      const session = begun(prepare);
+      session.turn(pair);
+      expect(passing(session)).toBe(true);
+      session.turn(followed);
+      expect(passing(session)).toBe(false);
+    }
+  });
+});
+
 describe("what is said of a row", () => {
   test("its calls in their own words or by tool and subject, and what came before", () => {
     const session = begun();
@@ -377,6 +433,12 @@ describe("a row's title", () => {
 
   test("is the line written for exactly its calls", () => {
     expect(line(one, two)).toBe("Traced the inset");
+  });
+
+  test("is what they came to when no line could be written", () => {
+    const none = { [workStretchKey({ scope: "row", firstCall: "r1", lastCall: "r2" })]: "" };
+    const row = { key: "row:r1", kind: "read" as const, calls: [one, two] };
+    expect(rowTitle(row, null, {}, none, records, false).line).toBe("Read 2 files · a.ts and b.ts");
   });
 
   test("is never a line that did not see all of them", () => {

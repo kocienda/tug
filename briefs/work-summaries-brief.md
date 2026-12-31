@@ -55,7 +55,7 @@ What the wording of the cases settled:
 
 - **A row is at rest when no call is at work**, and a call is at work while it is pending, waits on a dialog, or its background job runs. That is what the row's dot already says. A call whose input is still to come leaves the line as it was.
 - **One of a kind is said by what it was**: "Read `parser.ts`, searched for trailingComma". A count of one says less than the call's own subject.
-- **A changed row's line is the files alone**, because the row's name beside it is "Changed". A command that did not say what it changed is named: "Ran cargo fmt".
+- **A changed row's line is the files alone**, because the row's name beside it is "Changed". A command that did not say what it changed is named: "Ran cargo fmt". A lone command is said by the words it has, given or written, and by its own text only when it has none: "Ran a command: Print the settings rules".
 - **A call that failed is not counted as done.** When every one failed the line says what was tried: "Tried to read `parser.ts`". The number that failed stays in the facts beside it.
 - **A check stands red until every red under its name was made good by the row's own calls**, so one selection's green never covers another's red. An outcome nobody knows is not claimed: "Tests run".
 
@@ -90,9 +90,17 @@ What building the setting settled:
 
 **[B07] Tense marks the difference, and nothing else does.** A running row is in the present ("Find the session row component"). A resting row is in the past ("Read 4 files…", "Traced…"). The job's instructions ask for the past tense, and the counted function writes it. The change of words at rest plays no mark: the mark of [B08] of the now-line brief is for a new call, and a row coming to rest is not one.
 
-**[B08] What finished work came to is shown whole, on as many lines as it takes.** Counted or written, a title at rest is never cut. A running call's words still take one line, with the whole of them in the tooltip, because they change with every call and a command can be any length. A row keeps the height it has reached when a shorter title replaces a longer one, so no row gets shorter while a turn plays and `at1053` keeps holding ([F10]). The folded turn's title is drawn the same way.
+**[B08] A title is one line until the one that stays arrives, and that one is shown whole.** A running call's words take one line, and so does the counted title for as long as a written line may still replace it, with the whole of each in the tooltip. The written line is then shown on as many lines as it takes and is never cut. When no line is coming the counted title is the one that stays, and it is shown whole: the setting is off, the session is private, the row came from a replay, or the side model wrote nothing. So a row starts at one line and only grows, `at1053` keeps holding ([F10]), and a long count leaves no empty room under a short summary. The folded turn's title is drawn the same way.
 
-*Reversed, 2026-12-30: the title stayed one line in every state and was cut when long. The user saw a resting row's summary cut short and said not to truncate it.*
+What building it settled:
+
+- **tugcast answers every request**, with an empty text when no line comes of it, so the card knows when to stop waiting. No clock decides it. An empty answer is not kept in the ledger, and a line that comes after one is still shown.
+- **An answer lost with the connection is not waited for.** The counted title opens, and the line is read back from the ledger if it was written.
+- **A row a call may still join is held too**, whether or not it will be asked about, because its count is still to change.
+
+*Changed, 2026-12-30, the second time: every title at rest was shown whole and the row kept the height it had reached, so a counted title of several lines left a blank gap when its short summary came. The user called the gaps bad and chose one line until the summary arrives.*
+
+*Reversed, 2026-12-30, the first time: the title stayed one line in every state and was cut when long. The user saw a resting row's summary cut short and said not to truncate it.*
 
 **[B09] A finished turn's folded work gets the same two layers.** The counted line of [F09] stays as the floor. The same job writes one line for the whole turn's work from its rows' titles, asked when the turn ends, stored by the turn's first and last folded call.
 

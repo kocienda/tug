@@ -30,7 +30,7 @@ import {
   turnChecks,
 } from "@/lib/transcript-rows/checks";
 import { callStanding, namedCall, type RowCalls, rowLine, type WrittenDescriptions } from "@/lib/transcript-rows/head-text";
-import { type WorkStretch, type WorkSummaries, workStretchKey } from "@/lib/transcript-rows/work-summary";
+import { type WorkStretch, type WorkSummaries, writtenLine } from "@/lib/transcript-rows/work-summary";
 
 import { isTugCorrectedCall, toolCallPhase } from "./session-assistant-renderer-dispatch";
 import type { GroupedRow } from "./transcript-turn-rows";
@@ -135,7 +135,7 @@ export function rowTitle(
     checks: row.kind === "check" && checks !== null ? checkHistories(row.calls, checks, standingOf) : [],
   };
   const named = namedCall(from, written);
-  const summary = named < 0 ? summaries[workStretchKey(rowStretch(row))] : undefined;
+  const summary = named < 0 ? writtenLine(summaries, rowStretch(row)) : undefined;
   return { line: summary ?? rowLine(from, written), named };
 }
 

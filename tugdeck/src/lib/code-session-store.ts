@@ -39,6 +39,7 @@ import type { ConnectionLifecycle } from "@/lib/connection-lifecycle";
 import { PropertyStore } from "@/lib/property-store";
 import { Subscribable } from "@/lib/subscribable";
 import { ReportStore, type ReportFrame } from "@/lib/report-store";
+import { UnsettledWorkStore } from "@/lib/unsettled-work-store";
 import { narrowJobProgressReading } from "@/lib/job-progress-model";
 import { RoutedFrameStore } from "@/lib/ingest/routed-frame-store";
 import type { AtomSegment } from "./tug-atom-img";
@@ -475,6 +476,9 @@ export class CodeSessionStore extends Subscribable {
    * The session engine diverts them; its `progress` patches land here.
    */
   readonly reports = new ReportStore();
+
+  /** The stretches of work whose title may still be replaced. Written by the watch that asks for the lines. */
+  readonly unsettledWork = new UnsettledWorkStore();
 
   /**
    * The narrow per-session stores' frames, one store per routed CODE_OUTPUT
@@ -1648,7 +1652,8 @@ export class CodeSessionStore extends Subscribable {
 
   /**
    * Have a line written for a stretch of work that just finished. Whether to
-   * ask is the caller's to know; an answer arrives in `workSummaries`.
+   * ask is the caller's to know; an answer arrives in `workSummaries`, empty
+   * when no line could be written.
    */
   askWorkSummary(request: WorkSummaryRequest): void {
     if (this._disposed) return;

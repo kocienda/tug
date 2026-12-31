@@ -19,11 +19,15 @@ export interface WorkStretch {
   lastCall: string;
 }
 
-/** The lines written for finished work, by {@link workStretchKey}. */
+/** The answers for finished work, by {@link workStretchKey}: the line written, or `""` when none could be. */
 export type WorkSummaries = Readonly<Record<string, string>>;
 
 export const workStretchKey = ({ scope, firstCall, lastCall }: WorkStretch): string =>
   `${scope} ${firstCall} ${lastCall}`;
+
+/** The line written for `stretch`, or `undefined` when there is none, whether it was asked for or not. */
+export const writtenLine = (summaries: WorkSummaries, stretch: WorkStretch): string | undefined =>
+  summaries[workStretchKey(stretch)] || undefined;
 
 /** A stretch to have a line written for. */
 export interface WorkSummaryRequest extends WorkStretch {

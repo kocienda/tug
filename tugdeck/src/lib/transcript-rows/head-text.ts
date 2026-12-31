@@ -128,7 +128,7 @@ export function rowLine(row: RowCalls, written: WrittenDescriptions): string | u
   if (named >= 0) return callWords(row.calls[named], written);
   const ended = row.calls.filter((_, at) => row.standings[at] !== "working");
   const done = row.calls.filter((_, at) => row.standings[at] === "done");
-  return cameTo(row, ended, done) ?? ended.map((call) => callWords(call, written)).filter((words) => words !== undefined).pop();
+  return cameTo(row, ended, done, written) ?? ended.map((call) => callWords(call, written)).filter((words) => words !== undefined).pop();
 }
 
 /** What a row's `ended` calls came to, by those of them that were `done`, or what they tried when none was. */
@@ -136,12 +136,13 @@ function cameTo(
   { kind, checks }: RowCalls,
   ended: readonly ToolUseMessage[],
   done: readonly ToolUseMessage[],
+  written: WrittenDescriptions,
 ): string | undefined {
   switch (kind) {
     case "read":
-      return lookedLine(done, LOOKED) ?? tried(lookedLine(ended, LOOK));
+      return lookedLine(done, LOOKED, written) ?? tried(lookedLine(ended, LOOK, written));
     case "edit":
-      return changedLine(done) ?? tried(triedChange(ended));
+      return changedLine(done, written) ?? tried(triedChange(ended, written));
     case "check":
       return checks.length === 0 ? undefined : capitalized(checks.map(checkWords).join(", "));
   }
@@ -167,13 +168,28 @@ function namedFiles(paths: readonly string[]): string {
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/**
+ * A lone command that ran, as the line names it: by the words it has of its
+ * own, and by its first line when it has none.
+ */
+function ranWords(call: ToolUseMessage, written: WrittenDescriptions): string | undefined {
+  const own = ownWords(call, written);
+  return own === undefined ? commandLine(call) : `a command: ${own}`;
+}
+
 type LookVerbs = Readonly<Record<Lookup["act"], string>>;
 const LOOKED: LookVerbs = { read: "read", search: "searched", list: "listed", fetch: "fetched", run: "ran" };
 const LOOK: LookVerbs = { read: "read", search: "search", list: "list", fetch: "fetch", run: "run" };
 
 /** What `calls` looked at, by kind, and then the files by name when there are several. */
-function lookedLine(calls: readonly ToolUseMessage[], verbs: LookVerbs): string | undefined {
-  const lookups = calls.flatMap(lookupsOf);
+function lookedLine(
+  calls: readonly ToolUseMessage[],
+  verbs: LookVerbs,
+  written: WrittenDescriptions,
+): string | undefined {
+  const lookups = calls.flatMap((call) =>
+    lookupsOf(call).map((lookup) => (lookup.act === "run" ? { ...lookup, of: ranWords(call, written) } : lookup)),
+  );
   const paths = lookups.flatMap(({ act, of }) => (act === "read" && of !== undefined ? [of] : []));
   const files = paths.filter((path, at) => paths.findIndex((other) => sameFile(other, path)) === at);
   const parts: string[] = [];
@@ -197,20 +213,20 @@ function lookedLine(calls: readonly ToolUseMessage[], verbs: LookVerbs): string 
 }
 
 /** The files `calls` changed, by name, and the commands that did not say what they changed. */
-function changedLine(calls: readonly ToolUseMessage[]): string | undefined {
+function changedLine(calls: readonly ToolUseMessage[], written: WrittenDescriptions): string | undefined {
   const files = rowFiles(calls).map(({ path }) => path);
   const silent = calls.filter((call) => changesOf(call).length === 0);
-  const command = silent.length === 1 ? commandLine(silent[0]) : undefined;
+  const command = silent.length === 1 ? ranWords(silent[0], written) : undefined;
   const parts = files.length > 0 ? [namedFiles(files)] : [];
   if (silent.length > 0) parts.push(`${files.length > 0 ? "ran" : "Ran"} ${command ?? `${silent.length} commands`}`);
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
 /** What a row whose every change failed set out to do. */
-function triedChange(calls: readonly ToolUseMessage[]): string | undefined {
+function triedChange(calls: readonly ToolUseMessage[], written: WrittenDescriptions): string | undefined {
   const paths = calls.map((call) => firstText(inputOf(call), PATH_FIELDS)).filter((path) => path !== undefined);
   if (paths.length > 0) return `change ${namedFiles([...new Set(paths)])}`;
-  const command = calls.length === 1 ? commandLine(calls[0]) : undefined;
+  const command = calls.length === 1 ? ranWords(calls[0], written) : undefined;
   return calls.length === 0 ? undefined : `run ${command ?? `${calls.length} commands`}`;
 }
 

@@ -16,6 +16,10 @@
 //! last call, so a line is never shown over work it did not see. A timeout, a
 //! cold lane or a refusal leaves the deck its own counted line, and nothing
 //! asks again.
+//!
+//! Every request is answered, one that no line comes of with an empty text,
+//! because the deck holds a title to one line for as long as it may be
+//! replaced. The empty answer is never kept in the ledger.
 
 use std::sync::Arc;
 
@@ -109,11 +113,22 @@ pub struct WorkKey {
     pub last_call: String,
 }
 
-/// One written line and the stretch it speaks for.
+/// One written line and the stretch it speaks for. An empty text in a frame
+/// says that no line was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkSummary {
     pub key: WorkKey,
     pub text: String,
+}
+
+impl WorkSummary {
+    /// The answer for a stretch no line was written for.
+    pub fn none(key: WorkKey) -> Self {
+        Self {
+            key,
+            text: String::new(),
+        }
+    }
 }
 
 /// A stretch the deck asks about.
