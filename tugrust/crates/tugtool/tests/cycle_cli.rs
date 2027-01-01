@@ -217,6 +217,47 @@ fn a_cycle_is_written_and_its_entries_read_from_the_arc_log() {
     assert_eq!(absent.status.code(), Some(3), "{absent:?}");
 }
 
+// A dropped arc's entry meets no wait, so the drop names what it strands and
+// the command that frees it, and that command does.
+#[test]
+fn a_drop_names_what_it_strands_and_wait_remove_frees_it() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Stranded"]);
+    let sketch = s.root.join(".tug/arcs/want/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant it.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "want"]);
+    let sketch = recorded.split_whitespace().nth(1).unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch]), "A");
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+    s.ok(&["cycle", "wait", &id, "2", "1"]);
+
+    let dropped = s.ok(&["cycle", "drop", &id, "1"]);
+    let free = format!("tugtool cycle wait {id} 2 1 --remove");
+    assert!(dropped.contains("1  dropped"), "{dropped}");
+    assert!(dropped.contains("2  still waits on 1"), "{dropped}");
+    assert!(dropped.contains(&free), "{dropped}");
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "waiting"
+    );
+
+    // A wait the entry does not have is refused, and says what it has.
+    let out = s.out(&["cycle", "wait", &id, "2", "7", "--remove"]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(refusal.contains("it waits on 1"), "{refusal}");
+
+    let freed = s.ok(&["cycle", "wait", &id, "2", "1", "--remove"]);
+    assert!(freed.contains("entry 2  waits on nothing"), "{freed}");
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "ready"
+    );
+}
+
 // The same guarantees `cycle close` was tested for, under the verb's new
 // spelling: Close became Drop All, and the old spelling has no alias.
 #[test]

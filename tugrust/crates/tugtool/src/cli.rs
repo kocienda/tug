@@ -1257,15 +1257,25 @@ pub enum CycleCommands {
     /// Add waits to an entry: entry numbers of its cycle, or records outside
     /// it, as brief:<id or path>, <cycle>/<n> or sketch:<id>, each met when
     /// that record's work has landed. Every name is checked before anything
-    /// is written; a wait already there is kept as it is.
+    /// is written; a wait already there is kept as it is. With `--remove`,
+    /// take the named waits off instead.
+    ///
+    /// `--remove` is how an entry stops waiting on work it no longer depends
+    /// on, such as an entry that was dropped: a dropped arc never meets a
+    /// wait, so what waited on it stays waiting until the wait is taken off.
+    /// It is refused, writing nothing, when the entry does not wait on a
+    /// name, and its answer lists the waits the entry has.
     Wait {
         /// The cycle's id.
         id: String,
         /// The entry's number.
         n: u32,
-        /// What it waits on. One or more.
+        /// What it waits on, or with `--remove` stops waiting on. One or more.
         #[arg(required = true)]
         waits: Vec<String>,
+        /// Take the named waits off the entry instead of adding them.
+        #[arg(long)]
+        remove: bool,
     },
     /// Add sketch letters to an entry already on record, and print the
     /// letters it comes from.

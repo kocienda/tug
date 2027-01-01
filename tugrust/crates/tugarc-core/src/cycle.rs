@@ -5598,6 +5598,52 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_on_a_dropped_entry_is_taken_off_and_the_entry_reads_ready() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/c.md", &[1, 2])).unwrap();
+        let state = |n: u32| {
+            let record = load(&paths, &repo, &id).unwrap();
+            let view = view_cycle(&paths, &record);
+            let e = view.entries.iter().find(|e| e.entry.n == n).unwrap();
+            (e.state, e.open_waits.clone())
+        };
+        let remove = |n: u32, names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+            crate::waits::remove_waits(&paths, &repo, &id, n, &names)
+        };
+
+        // The rule stands: a dropped arc's entry meets no wait.
+        drop_item(&paths, &repo, &id, "1").unwrap();
+        assert_eq!(state(3), (EntryState::Waiting, vec![1, 2]));
+
+        // A name the entry does not wait on refuses the whole call, the
+        // good name beside it included, and says what the entry waits on.
+        let before = load(&paths, &repo, &id).unwrap();
+        let err = remove(3, &["1", "9"]).unwrap_err().to_string();
+        assert!(err.contains("does not wait on 9"), "{err}");
+        assert!(err.contains("it waits on 1, 2"), "{err}");
+        assert_eq!(load(&paths, &repo, &id).unwrap(), before);
+        assert!(remove(7, &["1"]).is_err());
+
+        // Taking the wait off is what frees the entry; its other wait stays.
+        remove(3, &["1"]).unwrap();
+        assert_eq!(
+            load(&paths, &repo, &id).unwrap().entry(3).unwrap().waits,
+            [2]
+        );
+        assert_eq!(state(3), (EntryState::Waiting, vec![2]));
+
+        // The cycle's own entry spelled as a record is the number it is.
+        remove(3, &[&format!("{id}/2")]).unwrap();
+        assert_eq!(state(3), (EntryState::Ready, vec![]));
+        let err = remove(3, &["2"]).unwrap_err().to_string();
+        assert!(err.contains("it waits on nothing"), "{err}");
+    }
+
+    #[test]
     fn entries_number_in_order_and_waits_are_validated() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "C");

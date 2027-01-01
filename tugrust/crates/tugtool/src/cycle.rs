@@ -51,9 +51,12 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         CycleCommands::AddFrom { id, n, from } => {
             ("cycle add-from", run_add_from(&paths, &id, n, from, json))
         }
-        CycleCommands::Wait { id, n, waits } => {
-            ("cycle wait", run_wait(&paths, &id, n, &waits, json))
-        }
+        CycleCommands::Wait {
+            id,
+            n,
+            waits,
+            remove,
+        } => ("cycle wait", run_wait(&paths, &id, n, &waits, remove, json)),
         CycleCommands::AddSketch { id, sketch, brief } => (
             "cycle add-sketch",
             run_add_sketch(&paths, &id, &sketch, brief.as_deref(), json),
@@ -450,10 +453,23 @@ struct WaitPayload {
     changed: bool,
 }
 
-/// `cycle wait`: add waits to an entry, and print every wait it now has.
-fn run_wait(paths: &Paths, id: &str, n: u32, names: &[String], json: bool) -> Result<(), AppError> {
+/// `cycle wait`: add waits to an entry, or with `remove` take them off, and
+/// print every wait it now has.
+fn run_wait(
+    paths: &Paths,
+    id: &str,
+    n: u32,
+    names: &[String],
+    remove: bool,
+    json: bool,
+) -> Result<(), AppError> {
     let repo = repo()?;
-    let changed = waits::add_waits(paths, &repo, id, n, names)?;
+    let changed = if remove {
+        waits::remove_waits(paths, &repo, id, n, names)?;
+        true
+    } else {
+        waits::add_waits(paths, &repo, id, n, names)?
+    };
     let record = cycle::find_cycle(paths, id)
         .into_iter()
         .next()
@@ -475,14 +491,19 @@ fn run_wait(paths: &Paths, id: &str, n: u32, names: &[String], json: bool) -> Re
             },
         );
     } else {
-        let verb = if changed {
-            "waits on"
-        } else {
-            "already waits on"
-        };
-        println!("{id}  entry {n}  {verb} {}", all.join(", "));
+        println!("{id}  entry {n}  {}", waits_line(&all, remove, changed));
     }
     Ok(())
+}
+
+/// What `cycle wait` says of the waits an entry now has.
+fn waits_line(all: &[String], removed: bool, changed: bool) -> String {
+    match (all.is_empty(), removed, changed) {
+        (true, _, _) => "waits on nothing".to_string(),
+        (false, true, _) => format!("still waits on {}", all.join(", ")),
+        (false, false, true) => format!("waits on {}", all.join(", ")),
+        (false, false, false) => format!("already waits on {}", all.join(", ")),
+    }
 }
 
 /// Every wait of an entry as it is written: its numbers, then its records.
@@ -737,26 +758,57 @@ struct DropPayload {
     id: String,
     #[serde(flatten)]
     item: DroppedItem,
+    /// The entries left waiting on the dropped entry, which no landing will
+    /// ever free.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    stranded: Vec<u32>,
 }
 
 fn run_drop(paths: &Paths, id: &str, item: &str, json: bool) -> Result<(), AppError> {
     let repo = repo()?;
     let item = cycle::drop_item(paths, &repo, id, item)?;
+    let stranded = match &item {
+        DroppedItem::Entry(n) => stranded_by(paths, id, *n),
+        DroppedItem::Sketch(_) => Vec::new(),
+    };
     if json {
         print_ok(
             "cycle drop",
             DropPayload {
                 id: id.to_string(),
                 item,
+                stranded,
             },
         );
     } else {
         match item {
-            DroppedItem::Entry(n) => println!("{n}  dropped"),
+            DroppedItem::Entry(n) => {
+                println!("{n}  dropped");
+                for m in stranded {
+                    println!(
+                        "{m}  still waits on {n}, which will never land: tugtool cycle wait {id} {m} {n} --remove"
+                    );
+                }
+            }
             DroppedItem::Sketch(letter) => println!("{letter}  dropped"),
         }
     }
     Ok(())
+}
+
+/// The entries of cycle `id` that are not settled and still wait on entry
+/// `n`, read after `n` was dropped: each stays waiting until the wait is
+/// taken off.
+fn stranded_by(paths: &Paths, id: &str, n: u32) -> Vec<u32> {
+    let Some((_, record)) = cycle::find_cycle(paths, id).into_iter().next() else {
+        return Vec::new();
+    };
+    cycle::view_cycle(paths, &record)
+        .entries
+        .iter()
+        .filter(|e| e.open_waits.contains(&n) && !e.state.is_settled())
+        .map(|e| e.entry.n)
+        .collect()
 }
 
 #[derive(Serialize)]

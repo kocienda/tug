@@ -285,6 +285,90 @@ pub(crate) fn put_waits(
     Ok(true)
 }
 
+/// Take `names` off the waits of entry `n` of cycle `id`: the one way a wait
+/// leaves an entry, for work that no longer depends on what it named, such
+/// as an entry the user dropped. A name is read as [`add_waits`] reads it,
+/// and one whose record is gone from the machine is read as it is stored, so
+/// a wait on a record that no longer exists can still be taken off. Every
+/// name is checked before anything is written. Refused when the entry is not
+/// there, and when it does not wait on a name, with the waits it has.
+/// Removing a wait can close no loop, so nothing else is checked.
+pub fn remove_waits(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    n: u32,
+    names: &[String],
+) -> Result<(), ArcError> {
+    let _held = crate::cycle::hold_cycle(paths, repo, id)?;
+    let mut record = crate::cycle::load(paths, repo, id)?;
+    let resolved: Vec<WaitName> = names
+        .iter()
+        .map(|t| {
+            resolve(paths, repo, &record.id, t).or_else(|refused| {
+                Wait::try_from(t.trim().to_string())
+                    .map(WaitName::Record)
+                    .map_err(|_| refused)
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    take_waits(&mut record, n, resolved)?;
+    crate::cycle::save(&mut record)
+}
+
+/// [`remove_waits`] on a record whose lock the caller holds, over waits
+/// already resolved, without the save.
+pub(crate) fn take_waits(
+    record: &mut CycleRecord,
+    n: u32,
+    waits: Vec<WaitName>,
+) -> Result<(), ArcError> {
+    let id = record.id.clone();
+    let Some(entry) = record.entries.iter_mut().find(|e| e.n == n) else {
+        return Err(ArcError::Refused(format!("cycle {id} has no entry {n}")));
+    };
+    let waits: Vec<WaitName> = waits
+        .into_iter()
+        .map(|name| match name {
+            WaitName::Record(Wait::Entry(cycle, w)) if cycle == id => WaitName::Number(w),
+            name => name,
+        })
+        .collect();
+    for name in &waits {
+        let has = match name {
+            WaitName::Number(w) => entry.waits.contains(w),
+            WaitName::Record(w) => entry.waits_on.contains(w),
+        };
+        if !has {
+            let named = match name {
+                WaitName::Number(w) => w.to_string(),
+                WaitName::Record(w) => w.to_string(),
+            };
+            let has: Vec<String> = entry
+                .waits
+                .iter()
+                .map(u32::to_string)
+                .chain(entry.waits_on.iter().map(ToString::to_string))
+                .collect();
+            let has = if has.is_empty() {
+                "it waits on nothing".to_string()
+            } else {
+                format!("it waits on {}", has.join(", "))
+            };
+            return Err(ArcError::Refused(format!(
+                "entry {n} does not wait on {named}; {has}"
+            )));
+        }
+    }
+    for name in waits {
+        match name {
+            WaitName::Number(w) => entry.waits.retain(|&x| x != w),
+            WaitName::Record(w) => entry.waits_on.retain(|x| *x != w),
+        }
+    }
+    Ok(())
+}
+
 /// One checkout's cycles, viewed against one reading of its arc log and of
 /// what lies outside them.
 ///
