@@ -28,13 +28,15 @@
  * WebKit draws a composited layer at the page's device scale and never at a
  * transform above it, so the transform alone would stretch every card's
  * layer. The host therefore sets the page's device scale to the display's
- * backing scale × the factor (`MainWindow.rasterizeAtZoom`), and each layer is
- * drawn at the size it is shown. The shell's is set just ahead of the step. A
+ * backing scale × the factor (`MainWindow.rasterizeAtZoom`), or to a whole
+ * number above it while that is under 2, where WebKit loses a 1px border at
+ * any other scale (`ScreenFit.rasterScale`). No layer is drawn coarser than it
+ * is shown. The shell's is set just ahead of the step. A
  * card's or the overlay's is set once that page says it has written the
  * transform ({@link tellHostZoomDrawn}): a page whose ratio moved first would
  * lay out and repaint whole at the factor it is leaving, in a frame already
  * sized for the next one, and mount its whole transcript to fill it. So
- * `devicePixelRatio` is device px per *layout* px, the zoom already in it
+ * `devicePixelRatio` is raster px per *layout* px, the zoom already in it
  * (`lib/device-pixel-ratio.ts`): nothing multiplies it by the factor.
  *
  * # What one apply writes

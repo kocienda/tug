@@ -17,8 +17,9 @@
  * The zoom is set through the harness's `setPageZoom`, which runs the host's
  * own `MainWindow.applyPageZoom` and resolves once the deck's apply has — so
  * nothing here waits on a ratio. `devicePixelRatio` is asserted to be the
- * display's × the factor: the host sets each page's device scale to the size
- * the transform shows it at, so its layers are drawn there and not stretched.
+ * display's × the factor, or under 2 a whole number no lower: the host sets
+ * each page's device scale to at least the size the transform shows it at, so
+ * its layers are never stretched (`at1099` holds why it is whole).
  * A canvas sized from that ratio must therefore not multiply the factor in
  * again, which the card's own canvases are read for.
  *
@@ -225,13 +226,22 @@ describe.skipIf(!SHOULD_RUN)("AT0710: a zoom changes scale and nothing else", ()
         for (const zoom of ZOOM_FACTORS) {
           const at = readings[String(zoom)];
           const label = `at ${zoom}`;
-          // The ratio is device px per layout px: the display's × the factor.
-          expect(at.devicePixelRatio, label).toBeCloseTo(baseline.devicePixelRatio * zoom, 3);
-          // And a canvas holds one pixel for each it is shown at: the factor
-          // in once, not twice.
+          // The ratio is raster px per layout px: the display's × the factor,
+          // or under 2 a whole number above it.
+          const size = baseline.devicePixelRatio * zoom;
+          if (size >= 2 || Number.isInteger(size)) {
+            expect(at.devicePixelRatio, label).toBeCloseTo(size, 3);
+          } else {
+            expect(Number.isInteger(at.devicePixelRatio), `whole ratio ${label}`).toBe(true);
+            expect(at.devicePixelRatio, label).toBeGreaterThan(size);
+            expect(at.devicePixelRatio, label).toBeLessThanOrEqual(3);
+          }
+          // And a canvas holds one pixel for each raster px it covers: the
+          // factor in once, not twice.
           expect(at.canvases.length, `canvases ${label}`).toBeGreaterThan(0);
           for (const canvas of at.canvases) {
-            expect(Math.abs(canvas.pixels - canvas.shown * baseline.devicePixelRatio), `canvas ${label}`).toBeLessThanOrEqual(2);
+            const layoutWidth = canvas.shown / zoom;
+            expect(Math.abs(canvas.pixels - layoutWidth * at.devicePixelRatio), `canvas ${label}`).toBeLessThanOrEqual(2);
           }
           expect(at.rootTransform, label).toBe(`matrix(${zoom}, 0, 0, ${zoom}, 0, 0)`);
           // The scaled root fills the window exactly…

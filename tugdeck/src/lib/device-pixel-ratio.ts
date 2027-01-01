@@ -1,11 +1,12 @@
 /**
- * device-pixel-ratio.ts — device pixels per layout px, for a surface that
+ * device-pixel-ratio.ts — raster pixels per layout px, for a surface that
  * sizes its own backing store.
  *
  * `window.devicePixelRatio` is the whole answer, View › Zoom included. The
  * zoom is a transform on the deck root, and the host sets each page's device
- * scale to the display's backing scale × the zoom (`MainWindow.rasterizeAtZoom`)
- * so that every layer is rasterized at the size it is shown. **Never multiply
+ * scale to the display's backing scale × the zoom, or a whole number above it
+ * (`ScreenFit.rasterScale`), so that no layer is rasterized coarser than it is
+ * shown and no 1px border is lost. **Never multiply
  * the ratio by the zoom factor: it is already in it**, and a canvas sized by
  * both is the factor too large in each direction. `zoom-pixel-ratio.test.ts`
  * refuses a file that reads the two together.

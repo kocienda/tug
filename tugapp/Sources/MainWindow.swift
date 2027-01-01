@@ -753,9 +753,10 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// composited layer (every card frame, every scroller) at the page's
     /// device scale whatever transform stands above it, so at any factor but
     /// 1 the layer would be drawn at 100 % and stretched. The page's device
-    /// scale is therefore the display's × the factor, which also makes
-    /// `devicePixelRatio` device px per layout px: the deck never multiplies
-    /// it by the zoom (`tugdeck/src/lib/device-pixel-ratio.ts`).
+    /// scale is therefore the display's × the factor or a whole number above
+    /// it (`ScreenFit.rasterScale`), which also makes `devicePixelRatio`
+    /// raster px per layout px: the deck never multiplies it by the zoom
+    /// (`tugdeck/src/lib/device-pixel-ratio.ts`).
     ///
     /// At 1 the override is taken off (0), and WebKit follows the display by
     /// itself. Private SPI, reached by selector: a WebKit without it draws
@@ -772,7 +773,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
             return
         }
         typealias Setter = @convention(c) (AnyObject, Selector, CGFloat) -> Void
-        let scale = abs(factor - 1) < 0.0001 ? 0 : backingScaleFactor * factor
+        let scale = abs(factor - 1) < 0.0001 ? 0 : ScreenFit.rasterScale(backing: backingScaleFactor, factor: factor)
         unsafeBitCast(imp, to: Setter.self)(view, setter, scale)
     }
 

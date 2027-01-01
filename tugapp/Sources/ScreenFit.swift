@@ -147,4 +147,24 @@ enum ScreenFit {
         let percent = (user * fit * 100 + 1e-6).rounded(.down) / 100
         return min(highest, max(lowest, percent))
     }
+
+    /// The device scale a page drawn at `factor` rasterizes its layers at:
+    /// the size they are shown, or a whole number above it.
+    ///
+    /// WebKit snaps a rounded box's right and bottom edges to device px from
+    /// the fraction of its position alone, which is only right when a layout
+    /// px is a whole number of them. At any other scale its outer and inner
+    /// edges can land a device px apart from where they should, so a 1 px
+    /// border, one device px below a scale of 2, is drawn double or not at
+    /// all. Under 2 the scale is therefore whole, and the least that is 1.4
+    /// times the size shown: a raster only just larger than its picture reads
+    /// soft, and one over twice it is sampled with gaps, so a line's weight
+    /// varies. From 2 up a border is two device px and is never lost, and the
+    /// scale is the size shown exactly.
+    static func rasterScale(backing: CGFloat, factor: CGFloat) -> CGFloat {
+        let shown = backing * factor
+        let whole = shown.rounded()
+        if whole >= 1, abs(shown - whole) < 1e-4 { return whole }
+        return shown >= 2 ? shown : (shown * 1.4 - 1e-4).rounded(.up)
+    }
 }

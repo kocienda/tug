@@ -128,4 +128,30 @@ final class ScreenFitTests: XCTestCase {
         // 0.7 × 1 stays 0.7 despite 0.7 × 100 = 69.99…
         XCTAssertEqual(ScreenFit.drawnZoom(user: 0.7, fit: 1, lowest: 0.5, highest: 2), 0.7, accuracy: 1e-9)
     }
+
+    // A 1 px border is one device px under a scale of 2, and WebKit loses it
+    // at a scale that is not whole.
+    func testEveryRasterUnderTwoIsWholeAndNoCoarserThanItIsShown() {
+        for backing: CGFloat in [1, 2] {
+            for percent in 50...200 {
+                let factor = CGFloat(percent) / 100
+                let scale = ScreenFit.rasterScale(backing: backing, factor: factor)
+                XCTAssertGreaterThanOrEqual(scale, backing * factor - 1e-4, "\(percent)% at \(backing)x")
+                XCTAssertLessThanOrEqual(scale, max(3, backing * factor), "\(percent)% at \(backing)x")
+                if scale < 2 || backing * factor < 2 - 1e-4 {
+                    XCTAssertEqual(scale, scale.rounded(), "\(percent)% at \(backing)x")
+                }
+            }
+        }
+    }
+
+    func testTheRasterAtTheZoomLevels() {
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 0.5), 1)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 0.7), 2)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 0.8), 3)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 0.9), 3)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 1.25), 2.5)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 2, factor: 2), 4)
+        XCTAssertEqual(ScreenFit.rasterScale(backing: 1, factor: 0.8), 2)
+    }
 }
