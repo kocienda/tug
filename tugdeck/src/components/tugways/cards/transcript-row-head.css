@@ -49,7 +49,8 @@
   overflow: hidden;
 }
 
-/* The line names a new call: its words come up from faint. Two alike names,
+/* The line names a new call after standing a while (`useLineBeat` decides
+ * which changes are marked): its words come up from faint. Two alike names,
  * because an animation plays again only when its name changes. An open row
  * shows the call itself, so its words hold still. That is set on where the
  * mark starts and not on the animation, so closing a row does not play it. */

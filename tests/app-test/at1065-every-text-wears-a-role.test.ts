@@ -250,6 +250,38 @@ describe.skipIf(!SHOULD_RUN)("at1065 — every text wears a role", () => {
           { timeoutMs: 5_000 },
         );
         await card.click(fold);
+
+        // The speaker's glyph stands on the speaker's baseline: its box's foot
+        // is below it by the one declared glyph offset, which is how far a
+        // glyph's ink stops short of its box, and its box is larger than the
+        // name's type, so its ink is not smaller than the capitals beside it.
+        const seats = await card.evalJS<{ who: string; under: number; offset: number; side: number; line: number }[]>(`(() => {
+          const px = (value) => Number.parseFloat(value);
+          return Array.from(document.querySelectorAll(${JSON.stringify(`${TRANSCRIPT} .tug-transcript-entry__pin`)})).map((pin) => {
+            const name = pin.querySelector(".tug-transcript-entry__identifier");
+            const glyph = pin.querySelector(".tug-transcript-entry__icon > svg");
+            const strut = document.createElement("span");
+            strut.style.cssText = "display:inline-block;width:0;height:0";
+            name.appendChild(strut);
+            const baseline = strut.getBoundingClientRect().bottom;
+            strut.remove();
+            const box = glyph.getBoundingClientRect();
+            return {
+              who: name.textContent.trim(),
+              under: box.bottom - baseline,
+              offset: -px(getComputedStyle(glyph).verticalAlign),
+              side: box.height,
+              line: px(getComputedStyle(name).fontSize),
+            };
+          });
+        })()`);
+        note("at1065 seats", JSON.stringify(seats.slice(0, 2)));
+        expect(seats.length, "the transcript has speakers").toBeGreaterThan(0);
+        for (const seat of seats) {
+          expect(seat.offset, `${seat.who}: the glyph rides the declared offset`).toBeGreaterThan(0);
+          expect(Math.abs(seat.under - seat.offset), `${seat.who}: the glyph stands on the name's baseline`).toBeLessThan(0.75);
+          expect(seat.side, `${seat.who}: the glyph is larger than the name's type`).toBeGreaterThan(seat.line);
+        }
         const stops = await walk("verbose", true);
         await setTranscriptView(card, "condensed");
         const condensed = await walk("condensed", false);

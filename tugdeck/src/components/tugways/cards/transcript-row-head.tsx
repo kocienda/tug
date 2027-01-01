@@ -14,9 +14,10 @@
  * A row at work times its current call, in the header's own clock, once the
  * call has run long enough to be worth timing ({@link CLOCK_FROM_MS}).
  *
- * Closed, its line comes up from faint each time it names a new call, so a row
- * whose words change in place is seen to have moved ({@link useLineBeat}). A
- * row coming to rest is no new call, and its words change with no mark.
+ * Closed, its line comes up from faint when it names a new call after standing
+ * a while, so a row whose words change in place is seen to have moved
+ * ({@link useLineBeat}). Calls that follow one another quickly change the words
+ * with no mark, and so does a row coming to rest, which is no new call.
  *
  * A row of checks draws what each of its calls reported, running and ended
  * alike, with the rows the call's own block draws, all in one table. A check that ran earlier
@@ -119,21 +120,38 @@ function useCurrentCallMeta(row: GroupedRow, session: CodeSessionStore): ToolCal
 }
 
 /**
- * Marks the line's words each time they come to name a new call, one further
- * along the row than any before it (`named`, -1 for a row at rest). The mark is
- * one of two alike, written on the element in turn, and each names keyframes of
- * its own, so it plays again with nothing remounted. A row's first words are
- * not a change of them, and a row drawn anew, as by scrolling back to it,
- * starts unmarked.
+ * How long a line must have stood, in ms, for its next change to be marked.
+ * Twice the mark's own length, so one mark is over, and the words have been
+ * read at full ink, before another can start.
+ */
+const LINE_BEAT_QUIET_MS = 1_000;
+
+/**
+ * Marks the line's words when they come to name a new call, one further along
+ * the row than any before it (`named`, -1 for a row at rest), and the words
+ * they replace had stood for {@link LINE_BEAT_QUIET_MS}. A run of quick calls
+ * is therefore marked once, at its start: a mark on every one of them starts
+ * each fade before the last is over, and the line flashes. How long the words
+ * stood is read when they change, and nothing waits on a clock. The mark is one
+ * of two alike, written on the element in turn, and each names keyframes of its
+ * own, so it plays again with nothing remounted. A row's first words are not a
+ * change of them, and a row drawn anew, as by scrolling back to it, starts
+ * unmarked.
  */
 function useLineBeat(named: number, calls: number): React.RefObject<HTMLSpanElement | null> {
   const words = React.useRef<HTMLSpanElement>(null);
   // Drawn at rest, the row has spoken for every call it holds.
   const last = React.useRef(named >= 0 ? named : calls - 1);
+  // When the words last changed to name a new call, marked or not.
+  const changedAt = React.useRef(Number.NEGATIVE_INFINITY);
   React.useLayoutEffect(() => {
     if (named <= last.current) return;
     last.current = named;
     if (named === 0 || words.current === null) return;
+    const now = performance.now();
+    const stood = now - changedAt.current;
+    changedAt.current = now;
+    if (stood < LINE_BEAT_QUIET_MS) return;
     words.current.dataset.beat = words.current.dataset.beat === "0" ? "1" : "0";
   }, [named]);
   return words;

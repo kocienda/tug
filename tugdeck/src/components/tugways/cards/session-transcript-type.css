@@ -29,8 +29,7 @@
   line-height: normal;
   --session-transcript-row-gap: 24px;
   --tugx-transcript-icon-column-width: 2.5em;
-  --tugx-transcript-icon-size: 1.2em;
-  --tugx-transcript-icon-nudge: 2px;
+  --tugx-transcript-icon-size: 1.35em;
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
 }
 

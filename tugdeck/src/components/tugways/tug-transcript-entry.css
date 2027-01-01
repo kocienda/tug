@@ -61,7 +61,7 @@
  * up with the body column.
  *
  * @knob --tugx-transcript-icon-size (inherits) — the gutter glyph's side, for a host whose type is not the primitive's
- * @knob --tugx-transcript-icon-nudge (inherits) — how far the gutter glyph sits below the header's top, to meet a host's type
+ * @knob --tugx-transcript-icon-scale (inherits) — an optical correction to one voice's glyph, grown or shrunk about its own center
  * @knob --tugx-transcript-icon-column-width (inherits) — the gutter's width, which also moves where the body column begins
  * @knob --tugx-transcript-controls-margin-top (inherits) — the gap between the body and the controls row
  * @knob --tugx-transcript-column-start (inherits) — how far in from the entry's leading edge its column, which holds the gutter and the body, begins; the entry itself still spans its host
@@ -86,7 +86,7 @@ body {
    * which sizes the SVG's own attributes; this rule is what a host's knob
    * overrides. */
   --tugx-transcript-icon-size:          20px;
-  --tugx-transcript-icon-nudge:         1px;
+  --tugx-transcript-icon-scale:         1;
   /* Icons in the controls row scale with the row's type. */
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
@@ -208,7 +208,9 @@ body {
   grid-template-columns: var(--tugx-transcript-icon-column-width) 1fr;
   column-gap: var(--tugx-transcript-icon-column-gap);
   padding-inline: var(--tugx-transcript-column-start) var(--tugx-transcript-column-end);
-  align-items: start;
+  /* The glyph and the speaker's name share one baseline, by the grid and not
+   * by an offset written against one host's type. */
+  align-items: baseline;
   background: var(--tugx-transcript-header-bg);
 }
 
@@ -234,33 +236,32 @@ body {
 /* Gutter icon — rides the sticky pin wrapper so the speaker identity
  * icon stays visible while a long entry body scrolls.
  *
- * `padding-block-start` mirrors the header's so the SVG and the
- * header text share the same vertical origin. The bottom pad doesn't
- * matter for visual alignment (no body content sits in this column),
- * so it stays small. */
+ * The glyph is an inline box on a line of this cell's own, and the pin
+ * seats that line's baseline on the speaker's. The cell has no block
+ * padding: the header's is what sets the row's height, and a glyph taller
+ * than the name rises into it. */
 .tug-transcript-entry__icon {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
   width: var(--tugx-transcript-icon-column-width);
-  padding-block: var(--tugx-transcript-header-padding-block);
+  text-align: center;
   background: var(--tugx-transcript-header-bg);
   color: var(--tugx-transcript-icon-color);
   user-select: none;
 }
 
-/* SVG-baseline correction — text inside the header has line-height
- * leading (extra space above the visible glyphs), which the icon SVG
- * doesn't. Without an offset, the SVG visually renders above the
- * header text's top. The nudge brings their optical centres into line. */
-/* Glyphs differ in how much of their em box they fill, so the shared
- * correction lands some participants high and others low. The
- * per-participant knob below overrides it; larger pushes the glyph
- * down. */
+/* A glyph's ink stops short of its box's foot, so the box rides the one
+ * declared glyph offset (`--tug-glyph-cap-offset`, `styles/tug.css`;
+ * `tuglaws/type-alignment.md` rule (iv)), which sets the ink on the
+ * baseline the name stands on.
+ *
+ * Glyphs differ in how much of their box they fill. A voice whose glyph
+ * reads large or small is corrected with the scale knob, which grows it
+ * about its own center and so leaves it on the line the others keep. */
 .tug-transcript-entry__icon > svg {
+  display: inline-block;
   width: var(--tugx-transcript-icon-size);
   height: var(--tugx-transcript-icon-size);
-  margin-block-start: var(--tugx-transcript-icon-nudge);
+  vertical-align: var(--tug-glyph-cap-offset);
+  scale: var(--tugx-transcript-icon-scale);
   filter: var(--tugx-transcript-icon-shadow);
 }
 
@@ -543,7 +544,7 @@ body {
 
 /* ---- Density: compact (`density="compact"`) ----
    The layout a narrow rail reads (the Overview), sized in `em` against the
-   host's 14px root: glyph 1.2em nudged 2px down, controls hugging the body.
+   host's 14px root: glyph 1.2em, controls hugging the body.
    The words are the same as at the regular density.
 
    The gutter is the one number narrower than a full card's: 2.2em. The glyph
@@ -558,28 +559,24 @@ body {
   --tugx-transcript-icon-column-width: 2.2em;
   --tugx-transcript-icon-column-gap: 2px;
   --tugx-transcript-icon-size: 1.2em;
-  --tugx-transcript-icon-nudge: 2px;
 }
 
 /* Optical corrections to that one box, per voice. The size above is the side
    of the glyph's square, not how large the glyph READS: `Newspaper` inks
    nearly the whole square, so at the shared size it out-weighed the `User`
    above it; the `operator` sprite carries margin inside its own viewBox, so
-   at the same number it read a size below everything else. Nudged until the
-   three sit at one weight down a column of posts. Here rather than on the
+   at the same number it read a size below everything else. Scaled until the
+   three sit at one weight down a column of posts, each about its own center,
+   so all three stay on one line. Here rather than on the
    icon registry: the `size` that registry sets is overridden by
    `--tugx-transcript-icon-size`, so a number written there governs nothing.
    Judged by eye,
    because "reads the same size" is a perceptual claim and nothing computes
    it; `at0365` measures that the pair is applied at all. */
 .tug-transcript-entry[data-density="compact"][data-participant="observer"] {
-  --tugx-transcript-icon-size: 1.08em;
-  /* Vertical offset from the header's text top; larger reads lower. */
-  --tugx-transcript-icon-nudge: 3px;
+  --tugx-transcript-icon-scale: 0.9;
 }
 
 .tug-transcript-entry[data-density="compact"][data-participant="operator"] {
-  --tugx-transcript-icon-size: 1.34em;
-  /* Vertical offset from the header's text top; smaller reads higher. */
-  --tugx-transcript-icon-nudge: 1.25px;
+  --tugx-transcript-icon-scale: 1.117;
 }

@@ -325,9 +325,10 @@
     "margin-top": "2px"
   },
   "[data-testid=\"overview-transcript\"] .tug-transcript-entry .tug-transcript-entry__icon svg": {
-    "height": "15.109375px",
-    "margin-top": "3px",
-    "width": "15.109375px"
+    "height": "16.796875px",
+    "scale": "0.9",
+    "vertical-align": "-2.1px",
+    "width": "16.796875px"
   },
   "[data-testid=\"overview-transcript\"] .tug-transcript-entry .tug-transcript-entry__identifier": {
     "align-items": "normal",

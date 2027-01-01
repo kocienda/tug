@@ -184,7 +184,7 @@ describe.skipIf(!SHOULD_RUN)("at0799 — style census: receipts and notices", ()
           },
           { selector: `${POST} .tug-transcript-entry__identifier` },
           { selector: `${POST} .tug-transcript-entry__timestamp`, properties: ["font-size", "font-variant-numeric", "color"] },
-          { selector: `${POST} .tug-transcript-entry__icon svg`, properties: ["width", "height", "margin-top"] },
+          { selector: `${POST} .tug-transcript-entry__icon svg`, properties: ["width", "height", "scale", "vertical-align"] },
           { selector: `${POST} .tug-transcript-entry__controls`, properties: ["display", "flex-direction", "align-items", "gap", "margin-top"] },
         ]));
 
