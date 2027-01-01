@@ -327,7 +327,7 @@
   "[data-testid=\"overview-transcript\"] .tug-transcript-entry .tug-transcript-entry__icon svg": {
     "height": "16.796875px",
     "scale": "0.9",
-    "vertical-align": "-2.1px",
+    "vertical-align": "-3.5px",
     "width": "16.796875px"
   },
   "[data-testid=\"overview-transcript\"] .tug-transcript-entry .tug-transcript-entry__identifier": {

@@ -251,9 +251,9 @@ describe.skipIf(!SHOULD_RUN)("at1065 — every text wears a role", () => {
         );
         await card.click(fold);
 
-        // The speaker's glyph stands on the speaker's baseline: its box's foot
-        // is below it by the one declared glyph offset, which is how far a
-        // glyph's ink stops short of its box, and its box is larger than the
+        // The speaker's glyph is seated from the speaker's baseline: its box's
+        // foot is below it by the offset its rule declares and by nothing the
+        // layout added, and its box is larger than the
         // name's type, so its ink is not smaller than the capitals beside it.
         const seats = await card.evalJS<{ who: string; under: number; offset: number; side: number; line: number }[]>(`(() => {
           const px = (value) => Number.parseFloat(value);
@@ -279,7 +279,7 @@ describe.skipIf(!SHOULD_RUN)("at1065 — every text wears a role", () => {
         expect(seats.length, "the transcript has speakers").toBeGreaterThan(0);
         for (const seat of seats) {
           expect(seat.offset, `${seat.who}: the glyph rides the declared offset`).toBeGreaterThan(0);
-          expect(Math.abs(seat.under - seat.offset), `${seat.who}: the glyph stands on the name's baseline`).toBeLessThan(0.75);
+          expect(Math.abs(seat.under - seat.offset), `${seat.who}: the glyph is seated from the name's baseline`).toBeLessThan(0.75);
           expect(seat.side, `${seat.who}: the glyph is larger than the name's type`).toBeGreaterThan(seat.line);
         }
         const stops = await walk("verbose", true);

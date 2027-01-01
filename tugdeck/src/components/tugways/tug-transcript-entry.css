@@ -87,6 +87,8 @@ body {
    * overrides. */
   --tugx-transcript-icon-size:          20px;
   --tugx-transcript-icon-scale:         1;
+  /* How far below the baseline's own seat the glyph is set, by eye. */
+  --tugx-transcript-icon-drop:          0.1em;
   /* Icons in the controls row scale with the row's type. */
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
@@ -251,7 +253,9 @@ body {
 /* A glyph's ink stops short of its box's foot, so the box rides the one
  * declared glyph offset (`--tug-glyph-cap-offset`, `styles/tug.css`;
  * `tuglaws/type-alignment.md` rule (iv)), which sets the ink on the
- * baseline the name stands on.
+ * baseline the name stands on. Seated exactly there it reads high, because
+ * it is taller than the name's capitals and all of the excess is above
+ * them, so it is dropped a little to bring the two middles together.
  *
  * Glyphs differ in how much of their box they fill. A voice whose glyph
  * reads large or small is corrected with the scale knob, which grows it
@@ -260,7 +264,7 @@ body {
   display: inline-block;
   width: var(--tugx-transcript-icon-size);
   height: var(--tugx-transcript-icon-size);
-  vertical-align: var(--tug-glyph-cap-offset);
+  vertical-align: calc(var(--tug-glyph-cap-offset) - var(--tugx-transcript-icon-drop));
   scale: var(--tugx-transcript-icon-scale);
   filter: var(--tugx-transcript-icon-shadow);
 }
