@@ -2080,6 +2080,21 @@
       ]
     },
     {
+      "name": "zoomDrawn",
+      "from": "any",
+      "samples": [
+        {
+          "factor": 1.25
+        }
+      ],
+      "refused": [
+        1.25,
+        {
+          "factor": "1.25"
+        }
+      ]
+    },
+    {
       "name": "hostFrames",
       "from": "shell",
       "samples": [

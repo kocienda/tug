@@ -91,6 +91,7 @@ import {
   pageZoomApplyCall,
   pageZoomToHost,
   pageZoomToPage,
+  zoomDrawnToHost,
   pathChosenToPage,
   dragFilesToPage,
   rememberSpellingToHost,
@@ -182,6 +183,7 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   updateActionToHost,
   dictationToHost,
   pageZoomToHost,
+  zoomDrawnToHost,
   hostFramesToHost,
   captureFramesToHost,
 ] as readonly ToHost<unknown>[];

@@ -6015,7 +6015,13 @@ impl AgentSupervisor {
                             let mut entry = entry_arc.lock().await;
                             match update {
                                 Some(ContextWindowUpdate::Measured(window)) => {
-                                    entry.context_window_tokens = Some(window)
+                                    // The first measurement after a compaction
+                                    // or a fresh session lands mid-turn, with
+                                    // no turn end to carry it to the arc runner.
+                                    if entry.context_window_tokens.is_none() {
+                                        crate::feeds::arc_runner::wake();
+                                    }
+                                    entry.context_window_tokens = Some(window);
                                 }
                                 // A replayed boundary is history: it says a
                                 // compaction happened once, not that this
@@ -6027,6 +6033,7 @@ impl AgentSupervisor {
                                         entry.compact_boundaries =
                                             entry.compact_boundaries.saturating_add(1);
                                         entry.last_turn_cache = None;
+                                        crate::feeds::arc_runner::wake();
                                     }
                                 }
                                 None => {}
@@ -6468,6 +6475,7 @@ impl AgentSupervisor {
                 // entry now holds.
                 if restored {
                     publish_turn_latch(&self.sessions_recorder, &entry_arc).await;
+                    crate::feeds::arc_runner::wake();
                 }
             }
             Some("turn_complete") | Some("turn_cancelled") => {
@@ -6801,6 +6809,9 @@ impl AgentSupervisor {
                 .await;
                 held_return.session_ended(panic_session_id.as_str());
             }
+            // The bridge has ended, whichever way: an arc seated here has no
+            // session left, and no turn end is coming to say so.
+            crate::feeds::arc_runner::wake();
         });
     }
 

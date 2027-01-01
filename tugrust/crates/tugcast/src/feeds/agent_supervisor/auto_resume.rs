@@ -33,8 +33,7 @@ impl AgentSupervisor {
     /// Resume a stopped arc on its bound session, as the receipt's Resume
     /// press does — the same handler, so the deck hears the same
     /// `bind_arc_ok` and `arc_resume_ok` — and wake the arc runner so the
-    /// stage starts on this sweep rather than the minute clock's. A refusal
-    /// is returned, and wakes nothing.
+    /// stage starts on this sweep. A refusal is returned, and wakes nothing.
     pub(crate) async fn auto_resume_arc(
         &self,
         session: &str,

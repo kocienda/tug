@@ -683,6 +683,19 @@ export const pageZoomToHost = defineToHost({
   refused: [1.25, { factor: "1.25" }],
 });
 
+/**
+ * A card's or the overlay's page has written the zoom's transform: the host
+ * may rasterize it at that scale. Said after the write, so the page lays out
+ * once at the factor it is drawn at rather than first at the one it is leaving.
+ */
+export const zoomDrawnToHost = defineToHost({
+  name: "zoomDrawn",
+  from: "any",
+  codec: obj({ factor: num }),
+  samples: [{ factor: 1.25 }],
+  refused: [1.25, { factor: "1.25" }],
+});
+
 export const hostFramesToHost = defineToHost({
   name: "hostFrames",
   from: "shell",

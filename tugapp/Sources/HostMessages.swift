@@ -952,7 +952,7 @@ struct ShareRenderHtml: Decodable, Equatable {
     var html: String
 }
 
-/// `pageZoom` and `onPageZoom`: a zoom factor. Toward the page, `fit` is the
+/// `pageZoom`, `zoomDrawn` and `onPageZoom`: a zoom factor. Toward the page, `fit` is the
 /// window's fit factor (below 1 when the window is smaller than the deck's
 /// floor and the deck is drawn smaller to stay whole) and `level` the user's
 /// own View › Zoom level, which `factor` is that level × the fit; both are
@@ -1337,7 +1337,7 @@ enum ToHostName: String, CaseIterable {
     case openPath, lookUpInDictionary, spellingGuesses, rememberSpelling, trashPath, restorePath, thumbnailPath, defaultApp
     case exportSession, sharePreview, shareSave, shareRender, shareHello, shareRenderReady, shareRenderHtml
     case shareCopy, sharePick
-    case updateAction, dictation, pageZoom, hostFrames, captureFrames
+    case updateAction, dictation, pageZoom, zoomDrawn, hostFrames, captureFrames
 
     /// Whether only the shell may post it: the deck's own chrome, the
     /// window's settings, and the commands that direct bodies. `pageZoom` is
@@ -1451,6 +1451,7 @@ enum ToHost {
     case updateAction(UpdateAction)
     case dictation(DictationRequest)
     case pageZoom(PageZoom)
+    case zoomDrawn(PageZoom)
     case hostFrames(HostFramesRequest)
     /// Settings → Diagnostics' Capture frames: a burst of the window's
     /// composited frames, written to a folder. Any page may ask, since the
@@ -1531,6 +1532,7 @@ enum ToHost {
         case .shareCopy: return .shareCopy(try read(ShareCopy.self))
         case .sharePick: return .sharePick(try read(SharePick.self))
         case .pageZoom: return .pageZoom(try read(PageZoom.self))
+        case .zoomDrawn: return .zoomDrawn(try read(PageZoom.self))
         case .hostFrames: return .hostFrames(try read(HostFramesRequest.self))
         case .captureFrames: _ = try read(EmptyPayload.self); return .captureFrames
         case .updateAction: return .updateAction(try read(UpdateAction.self))

@@ -101,7 +101,7 @@ import { KEYMAP_DOMAIN, keymapOverrideStore } from "../keymap-override-store";
 import { focusRingModalityStore, normalizeFocusRingModality } from "../focus-ring-modality-store";
 import { applyShellModifierLatch } from "../components/tugways/modifier-latch";
 import { applyTheme, followShellTheme, getOnScreenTheme } from "../contexts/theme-provider";
-import { pageZoomStore } from "../lib/page-zoom-store";
+import { pageZoomStore, tellHostZoomDrawn } from "../lib/page-zoom-store";
 import { initMotionObserver } from "../lib/scale-timing";
 import { installClipMode } from "../lib/clip-mode";
 import { installMotionGuard } from "../lib/motion-guard";
@@ -651,6 +651,7 @@ function applyDeckFacts(facts: Partial<DeckFactsValue>, deck: BodyCardDeck | nul
   if (typeof facts.zoom === "number") {
     if (deck === null) pageZoomStore.report(facts.zoom);
     else void pageZoomStore.apply(facts.zoom);
+    tellHostZoomDrawn();
   }
   if (deck === null && typeof facts.theme === "string") return applyCardTheme(facts.theme);
   return Promise.resolve();

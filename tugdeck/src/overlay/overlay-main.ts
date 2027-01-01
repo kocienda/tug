@@ -90,7 +90,7 @@ import {
   setPreviewBytesWantSink,
 } from "../lib/preview-request";
 import { OVERLAY_CARD_ID } from "../lib/overlay-card";
-import { pageZoomStore } from "../lib/page-zoom-store";
+import { pageZoomStore, tellHostZoomDrawn } from "../lib/page-zoom-store";
 import { restoreGateStore } from "../lib/restore-gate-store";
 import { initMotionObserver } from "../lib/scale-timing";
 import { transportStateStore } from "../lib/transport-state-store";
@@ -218,6 +218,7 @@ follow(deckFacts, (facts) => {
   } else if (facts.zoom !== pageZoomStore.getFactor()) {
     void pageZoomStore.apply(facts.zoom);
   }
+  tellHostZoomDrawn();
   if (facts.theme !== "" && facts.theme !== getOnScreenTheme()) void applyTheme(facts.theme);
 });
 

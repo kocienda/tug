@@ -1364,6 +1364,9 @@ pub async fn run_session_bridge(
             entry.open_runs.clear();
         })
         .await;
+        // The arc runner starts this absence's grace now: a dead child ends no
+        // turn, so nothing else would bring it to look.
+        crate::feeds::arc_runner::wake();
         // A prompt held over a compaction this child was running will never
         // see the turn end it waits on, so it goes back to the card now. Every
         // errored ending below runs after a child went away here, so this one
@@ -2640,6 +2643,9 @@ async fn relay_session_io_tracked(
                                     // later `Idle` a death rather than a card
                                     // that has not spawned yet ([P05]).
                                     entry.ever_live_here = true;
+                                    // An arc seated here before a relaunch has
+                                    // been waiting for exactly this.
+                                    crate::feeds::arc_runner::wake();
                                     if let Some(tx) = entry.input_tx.clone() {
                                         while let Some(queued) = entry.queue.pop() {
                                             if tx.try_send(queued).is_err() {
