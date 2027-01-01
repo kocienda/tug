@@ -84,6 +84,8 @@ const SOURCE = `${SURFACE} [data-slot="cycle-sketch-source"]`;
 /** The reading as the overlay draws it, beside the sidebar. */
 const PANEL = `[data-slot="overlay-side-panel"]`;
 const PANEL_DROP = `${PANEL} [data-slot="cycle-surface-drop"] button`;
+/** What an entry's Drop asks before it drops. */
+const CONFIRM = '[data-slot="tug-confirm-popover"]';
 /** How far the host's view of a card may reach past its pane's edge. */
 const VIEW_BLEED_PX = 12;
 
@@ -145,7 +147,7 @@ afterAll(() => {
 
 describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settles what will not run", () => {
   test(
-    "one press drops an entry that has not started from its line and a sketch no entry came from from its reading, and a sketch with an entry has no Drop",
+    "an entry that has not started drops from its line once Drop is confirmed, a sketch no entry came from drops from its reading, and a sketch with an entry has no Drop",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -235,7 +237,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         await card.click(seal("A"));
         await ui.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PANEL)}) === null`, { timeoutMs: 10000 });
 
-        // ── An entry that has not started: Drop, one press ─────────────────
+        // ── An entry that has not started: Drop asks, and Keep keeps it ─────
         await card.click(tile("e2"));
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(drop("e2"))}) !== null`,
@@ -252,6 +254,14 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
           text: "Drop",
         });
         await card.click(drop("e2"));
+        await card.waitForCondition<boolean>(`document.querySelector('${CONFIRM}') !== null`, { timeoutMs: 5000 });
+        expect(await card.evalJS<string>(`document.querySelector('${CONFIRM} [data-slot="tug-confirm-message"]').textContent`)).toContain("Drop 2, ");
+        await card.click(`${CONFIRM} [data-slot="tug-confirm-cancel"]`);
+        await card.waitForCondition<boolean>(`document.querySelector('${CONFIRM}') === null`, { timeoutMs: 5000 });
+        expect(lineOf(await card.evalJS<Line[]>(readLines), "e2").state, "Keep drops nothing").toBe("waiting");
+        await card.click(drop("e2"));
+        await card.waitForCondition<boolean>(`document.querySelector('${CONFIRM}') !== null`, { timeoutMs: 5000 });
+        await card.click(`${CONFIRM} [data-slot="tug-confirm-confirm"]`);
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(row("e2"))})?.getAttribute("data-entry-state") === "dropped"`,
           { timeoutMs: 10000 },

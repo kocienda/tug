@@ -35,8 +35,9 @@
 }
 
 /* A question and its answers keep to a line short enough to read, however
-   wide the card is. The host's verbs run its whole width, as they do on every
-   other entry, so the next step stands at the same edge. */
+   wide the card is. The host's verbs, and the top they stand in the corner
+   of, run its whole width, as they do on every other entry, so the next step
+   stands at the same edge. */
 .spike-body-column {
   display: flex;
   flex-direction: column;
@@ -45,7 +46,8 @@
   line-height: 1.55;
 }
 
-.spike-body-column > :not([data-slot="cycle-arc-verbs"]) {
+.spike-body-column > :not([data-slot="cycle-arc-verbs"], [data-slot="cycle-mark-top"]),
+.spike-body-top {
   max-inline-size: 560px;
 }
 

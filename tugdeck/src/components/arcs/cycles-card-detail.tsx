@@ -3,7 +3,8 @@
  * Arcs card, across the card under the mark's row.
  *
  * An entry says everything the product knows about it, in one column. Its
- * header never folds: its whole title, how it stands, its verbs, its named
+ * header never folds: its whole title and how it stands, with its verbs in
+ * the top right corner beside them (`CycleMarkTop`), its named
  * rows (`cycles-card-rows`), what blocks it and what it blocks
  * (`cycle-relations`), and the keeper's account of it. Under the header are
  * its sections, one accordion (`mark-section`): its steps, a summary of how it
@@ -15,8 +16,8 @@
  *
  * A spike or a checklist holds the body every surface opens it to
  * (`SpikeBody`, `ChecklistBody`), and its rows after it. A spike's body heads
- * the mark, since its question says more than its title, and seats the verbs
- * under it, where any other entry has them.
+ * the mark, since its question says more than its title, and stands the verbs
+ * in its corner, where any other entry has them.
  *
  * A sketch holds its full text, with a button that copies it, under its own
  * named rows; then what the sidebar's reading of it holds, from the same parts
@@ -82,6 +83,7 @@ import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { ChecklistBody } from "@/components/tugways/cycle-surface/checklist-body";
 import { CYCLE_WORK_GONE, CycleArcVerbs } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
+import { CycleMarkTop } from "@/components/tugways/cycle-surface/cycle-mark-top";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CycleHostPartsContext, CycleKeeperBlocks, CycleSessionChip, CycleSourceLine, CycleStartedFromLine, CycleWorkedByChips, type CycleHostParts } from "@/components/tugways/cycle-surface/cycle-parts";
 import { cycleDropName, type CycleRead, type CycleReadEntry, type CycleReadSketch } from "@/components/tugways/cycle-surface/cycle-read";
@@ -158,15 +160,17 @@ export function CycleOpenedMark(props: CycleMarkBodyProps): React.ReactElement {
   );
 }
 
-/** What heads the opened mark: the entry's title, or what the sketch wants. A spike is headed by its own body. */
+/** What heads an opened sketch: what it wants. An entry's body draws its own head, with its verbs in the corner. */
 function CycleMarkHead({ read, mark }: { read: CycleRead; mark: string }): React.ReactElement | null {
-  const entry = read.entries.find((e) => e.key === mark);
   const sketch = read.sketches.find((s) => s.key === mark);
-  if (entry?.spike !== undefined) return null;
-  const title = entry?.title ?? (sketch !== undefined && sketch.want !== "" ? sketch.want : `Sketch ${sketch?.letter ?? ""}`);
+  if (sketch === undefined) return null;
+  return <MarkTitle>{sketch.want !== "" ? sketch.want : `Sketch ${sketch.letter}`}</MarkTitle>;
+}
+
+function MarkTitle({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
     <span className="cycles-card-mark-title" data-slot="cycles-card-mark-title">
-      {title}
+      {children}
     </span>
   );
 }
@@ -304,15 +308,16 @@ function EntryBody({
           lead={entry.title !== spike.question ? `${entry.title} · ${standing}` : standing}
           acts={acts}
           verbs={<CycleArcVerbs entry={entry} read={read} />}
+          verbsAt="corner"
         />
       ) : (
-        <>
+        <CycleMarkTop verbs={<CycleArcVerbs entry={entry} read={read} />}>
+          <MarkTitle>{entry.title}</MarkTitle>
           <div className="cycles-card-mark-standing" data-slot="cycles-card-mark-standing">
             {standing}
             {entry.stub?.takenBy !== undefined ? <CycleSessionChip session={entry.stub.takenBy} /> : null}
           </div>
-          <CycleArcVerbs entry={entry} read={read} />
-        </>
+        </CycleMarkTop>
       )}
       {refusal !== null ? (
         <div className="cycles-card-mark-refused" data-slot="cycles-card-mark-refused" role="status">

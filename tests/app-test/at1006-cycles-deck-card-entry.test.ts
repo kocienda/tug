@@ -138,6 +138,8 @@ interface Detail {
   shortest: number;
   steps: number;
   verbs: string[];
+  /** Where the verbs stand from the top right corner of the mark's first line, in px: the topmost, and the last. */
+  corner: { top: number; right: number; clear: number } | null;
 }
 
 const READ = `(() => {
@@ -166,8 +168,27 @@ const READ = `(() => {
     shortest: cells.length === 0 ? 0 : Math.min(...cells.map((el) => el.getBoundingClientRect().height)),
     steps: d.querySelectorAll('[data-slot="arc-step"]').length,
     verbs: Array.from(d.querySelectorAll('[data-slot="cycle-arc-verbs"] button')).map((el) => el.dataset.verb ?? el.textContent.trim()),
+    corner: (() => {
+      const top = d.querySelector('[data-slot="cycle-mark-top"]');
+      const boxes = Array.from(top?.querySelectorAll('[data-slot="cycle-arc-verbs"] button') ?? []).map((el) => el.getBoundingClientRect());
+      if (boxes.length === 0) return null;
+      const t = top.getBoundingClientRect();
+      return {
+        top: Math.max(...boxes.map((b) => b.top)) - t.top,
+        right: t.right - Math.max(...boxes.map((b) => b.right)),
+        clear: Math.min(...boxes.map((b) => b.left)) - top.firstElementChild.getBoundingClientRect().right,
+      };
+    })(),
   };
 })()`;
+
+/** The verbs are on the mark's first line, at its right edge, and clear of its title. */
+function inCorner({ title, corner }: Detail): void {
+  expect(corner, `${title} has verbs in its corner`).not.toBeNull();
+  expect(Math.abs(corner!.top), `${title}: on the first line`).toBeLessThanOrEqual(3);
+  expect(Math.abs(corner!.right), `${title}: at the right edge`).toBeLessThanOrEqual(1);
+  expect(corner!.clear, `${title}: clear of the title`).toBeGreaterThanOrEqual(8);
+}
 
 /** The mark `key` stands open at its full width with the card done scrolling to it, and what it holds. */
 async function opened(card: BodyApp, key: string): Promise<Detail> {
@@ -249,6 +270,7 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         for (const [i, off] of first.off.entries()) expect(Math.abs(off), `${first.names[i]}'s label is level with it`).toBeLessThanOrEqual(1.5);
         for (const pitch of first.pitch) expect(Math.abs(pitch - first.pitch[0]!), "the rows are evenly spaced").toBeLessThanOrEqual(0.5);
         expect(first.verbs).toContain("discard");
+        inCorner(first);
 
         // A drag from the title to the last thing it blocks selects what is between.
         const at = await card.evalJS<{ from: { x: number; y: number }; to: { x: number; y: number } }>(`(() => {
@@ -305,6 +327,7 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         expect(second.title).toBe("Second brief");
         expect(second.relations).toEqual({ "Blocked by:": ["First brief"] });
         expect(second.verbs).toEqual(["Drop"]);
+        inCorner(second);
         await card.nativeClickAtElement(`${DETAIL} [data-to="sA"]`);
         await opened(card, "sA");
         await app.nativeKey("Escape");
@@ -317,6 +340,10 @@ describe.skipIf(!SHOULD_RUN)("AT1006: an opened entry on the full-size Cycles & 
         expect(stub.rows["Promised by"]).toBe("two.md");
         expect(stub.rows.Brief).toBeUndefined();
         expect(stub.verbs).toEqual(["Drop", "Brief"]);
+        inCorner(stub);
+        const pictured = join(tmpdir(), "at1006-stub.png");
+        copyFileSync((await card.screenshot()).path, pictured);
+        note(`screenshot: ${pictured}`);
         const PROMISED = `${DETAIL} [data-slot="arc-recap-block"]`;
         await card.waitForCondition<boolean>(`document.querySelector('${PROMISED}') !== null`, { timeoutMs: 5000 });
         const why = await card.evalJS<string[]>(`Array.from(document.querySelectorAll('${PROMISED}')).map((el) => el.innerText)`);

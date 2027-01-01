@@ -13,18 +13,16 @@
  * arc, as one lockup the way a Session card's masthead names its session
  * (`CycleSessionArcLockup`); then the work, the arc's steps; the keeper's
  * account; the brief alone, bare, a size smaller and cut in the middle so its
- * `-brief.md` end stays in view; and last the verbs: Drop, on an arc that has
- * not started, alone at the leading edge, and one cluster at the trailing
- * edge with the next step (the host's Stop or Resume, Start on a ready arc,
- * or Brief on a stub) last, every other verb before it as an
- * icon that opens into its word under the pointer. An arc
+ * `-brief.md` end stays in view; and last the verbs, one cluster at the
+ * trailing edge: the next step (the host's Stop or Resume, Start on a ready
+ * arc, or Brief on a stub) last, Drop just before it on an arc that has not
+ * started, and every other verb before that as an icon. An arc
  * with no steps yet says where it stands in one sentence instead.
  *
  * A stub has no arc and no brief, so it opens to
  * named rows saying where it came from (`Promised by`, `Group`,
  * `after`), then the command that briefs it, as text that can be copied.
- * Its verbs are Brief, which opens a new session, at the leading edge, and
- * Drop at the trailing edge.
+ * Its verbs are Drop and then Brief, which opens a new session.
  *
  * A spike opens to its question, its options and the choice (`SpikeBody`),
  * with the brief it was written up in, where there is one, and Drop while it
@@ -86,6 +84,7 @@ import "./cycle-arc-line.css";
 
 import React from "react";
 import { AppWindow } from "lucide-react";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
@@ -516,15 +515,16 @@ export interface CycleArcOpenProps {
 }
 
 /**
- * An arc's verbs, one row: Drop, on an arc that has not started, always
- * alone at the leading edge, then Show in Card, on the sidebar card alone,
- * then the host's verbs as icons that open into
- * their words under the pointer, and the next step (Start on a ready arc,
+ * An arc's verbs, one cluster: Show in Card, on the sidebar card alone,
+ * then the host's verbs as icons, then Drop, on an arc that has not started,
+ * outlined in the danger tone and asking first (`CycleDropButton`), and the
+ * next step (Start on a ready arc,
  * Spike on a question or Brief on a stub, which open a new session, or Stop while a
  * session writes that brief, which has no Drop until it is stopped, or the host's Stop
  * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
- * its own foot, for the arc in hand.
+ * its own foot, for the arc in hand; the full-size card stands it in the top
+ * right corner of the opened mark (`CycleMarkTop`).
  */
 export function CycleArcVerbs({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement | null {
   const { verbs, onStart, onDrop, onShowInCard } = React.useContext(CycleHostPartsContext);
@@ -539,13 +539,6 @@ export function CycleArcVerbs({ entry, read }: { entry: CycleReadEntry; read: Cy
   if (!start && !hosted && !drop && !brief && !spikes && onShowInCard === undefined) return null;
   return (
     <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs">
-      {drop ? (
-        <span className="cycle-arc-drop" data-slot="cycle-surface-drop">
-          <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>
-            Drop
-          </TugPushButton>
-        </span>
-      ) : null}
       {onShowInCard !== undefined ? (
         <span className="cycle-arc-show" data-slot="cycle-arc-show">
           <TugPushButton
@@ -560,10 +553,41 @@ export function CycleArcVerbs({ entry, read }: { entry: CycleReadEntry; read: Cy
         </span>
       ) : null}
       {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}
+      {drop ? <CycleDropButton entry={entry} onDrop={onDrop} /> : null}
       {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
       {spikes ? <CycleSpikeButton spike={spike} projectDir={read.projectDir} at={{ read, entry }} /> : null}
       {start ? <CycleStartButton entry={entry} onStart={onStart} /> : null}
     </div>
+  );
+}
+
+/**
+ * An entry's Drop. It stands beside the next step and nothing undrops, so it
+ * asks first, from the button itself.
+ */
+function CycleDropButton({ entry, onDrop }: { entry: CycleReadEntry; onDrop: (item: string) => void }): React.ReactElement {
+  const { ask, confirmTrigger } = useTugConfirm({ side: "bottom" });
+  const press = (): void => {
+    void ask(
+      {
+        message: `Drop ${entry.n}, “${cycleLineTitle(entry)}”? This cannot be undone.`,
+        confirmLabel: "Drop",
+        cancelLabel: "Keep",
+        confirm: { role: "danger" },
+      },
+      "trigger",
+    ).then((ok) => {
+      if (ok) onDrop(cycleDropName(entry));
+    });
+  };
+  return (
+    <span className="cycle-arc-drop" data-slot="cycle-surface-drop">
+      {confirmTrigger(
+        <TugPushButton size="xs" subtype="text" emphasis="outlined" role="danger" onClick={press}>
+          Drop
+        </TugPushButton>,
+      )}
+    </span>
   );
 }
 

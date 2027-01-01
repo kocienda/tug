@@ -1,0 +1,47 @@
+/* cycle-mark-top.css — the first line of an opened mark: what names it, and
+   its verbs in the top right corner.
+
+   It paints nothing of its own, so it declares no pairing. The verbs are
+   laid out here and not in their own row: their wrappers give up their boxes,
+   so each button stands in the corner and a part that needs the whole width
+   (a stopped arc's band, its join, what it waits on) takes a row under it.
+
+   Laws: [L06] appearance via CSS; [L19] component authoring guide; [L20] the
+   buttons and the band keep their own tokens. */
+
+.cycle-mark-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 6px;
+  min-inline-size: 0;
+}
+
+/* It asks for no width, so the verbs never wrap under it: it takes what they
+   leave, and its words wrap in that. */
+.cycle-mark-top-named {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  margin-inline-end: 10px;
+}
+
+.cycle-mark-top > .cycle-arc-verbs,
+.cycle-mark-top .cycle-arc-verbs-host,
+.cycle-mark-top .arc-cycle-verbs {
+  display: contents;
+}
+
+.cycle-mark-top .arc-cycle-verbs > * {
+  order: 1;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+}
+
+.cycle-mark-top .arc-cycle-verbs > .arcs-verb-row,
+.cycle-mark-top .arc-cycle-verbs > .arc-verb-row {
+  order: 0;
+  flex: none;
+}

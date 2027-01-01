@@ -6,8 +6,8 @@
  * question leads. While it is open its answers are one choice, each with what
  * was found about it, and one button records the one that is marked. Running
  * it and dropping it are the host's verbs, in the row every entry has them in
- * (`CycleArcVerbs`); a host that wants that row under the question hands it
- * over (`verbs`).
+ * (`CycleArcVerbs`); a host that wants it by the question hands it over
+ * (`verbs`) and says whether it stands under it or in the corner beside it.
  * While a session finds out, the body says so and names it. When the
  * session leans to an answer the body says why and marks that one, and the
  * answer is still the user's to record.
@@ -43,6 +43,7 @@ import React, { useId, useState } from "react";
 
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { CycleRelations } from "@/components/tugways/cycle-surface/cycle-entry-list";
+import { CycleMarkTop } from "@/components/tugways/cycle-surface/cycle-mark-top";
 import { CycleSessionChip } from "@/components/tugways/cycle-surface/cycle-parts";
 import { spikeOpenAt, type CycleRead, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleRelationsAfter } from "@/components/tugways/cycle-surface/cycle-relations";
@@ -88,35 +89,54 @@ export interface SpikeBodyProps {
   titled?: string;
   /** Whether the user may work it here. False on a record that is only read. */
   acts: boolean;
-  /** The host's verbs, seated under the question. Absent where the host seats them itself. */
+  /** The host's verbs. Absent where the host seats them itself. */
   verbs?: React.ReactNode;
+  /** Where the verbs stand: under the question, or in the top right corner beside it. */
+  verbsAt?: "under" | "corner";
 }
 
-export function SpikeBody({ spike, projectDir, place, lead, titled, acts, verbs }: SpikeBodyProps): React.ReactElement {
+export function SpikeBody({
+  spike,
+  projectDir,
+  place,
+  lead,
+  titled,
+  acts,
+  verbs,
+  verbsAt = "under",
+}: SpikeBodyProps): React.ReactElement {
   const read = readSpike(
     spike,
     place !== undefined ? { entries: place.read.entries, suggested: place.entry.suggested ?? [] } : undefined,
   );
   const asks = spike.question !== titled;
+  const top =
+    lead !== undefined || asks || spike.tried !== undefined ? (
+      <div className="spike-body-top">
+        {lead !== undefined ? (
+          <span className="cycle-surface-quiet" data-slot="spike-lead">
+            {lead}
+          </span>
+        ) : null}
+        {asks ? (
+          <span className="spike-body-question" data-slot="spike-question">
+            {spike.question}
+          </span>
+        ) : null}
+        {spike.tried !== undefined ? <SpikeTried tried={spike.tried} projectDir={projectDir} /> : null}
+      </div>
+    ) : null;
   return (
     <div className="spike-body" data-slot="spike-body" data-spike={spike.id} data-state={spike.state}>
       <div className="spike-body-column">
-        {lead !== undefined || asks || spike.tried !== undefined ? (
-          <div className="spike-body-top">
-            {lead !== undefined ? (
-              <span className="cycle-surface-quiet" data-slot="spike-lead">
-                {lead}
-              </span>
-            ) : null}
-            {asks ? (
-              <span className="spike-body-question" data-slot="spike-question">
-                {spike.question}
-              </span>
-            ) : null}
-            {spike.tried !== undefined ? <SpikeTried tried={spike.tried} projectDir={projectDir} /> : null}
-          </div>
-        ) : null}
-        {verbs}
+        {verbsAt === "corner" ? (
+          <CycleMarkTop verbs={verbs}>{top}</CycleMarkTop>
+        ) : (
+          <>
+            {top}
+            {verbs}
+          </>
+        )}
         {spike.state === "open" && acts ? (
           <SpikeOpen spike={spike} read={read} projectDir={projectDir} />
         ) : (

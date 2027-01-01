@@ -230,7 +230,8 @@ describe.skipIf(!SHOULD_RUN)("AT0965: a stub stands in the stubs' plane and open
                  const brief = row?.querySelector('[data-slot="cycle-arc-brief-new"]');
                  if (!row || !drop || !brief) return false;
                  const r = row.getBoundingClientRect();
-                 return Math.abs(drop.getBoundingClientRect().left - r.left) < 1 &&
+                 const gap = brief.getBoundingClientRect().left - drop.getBoundingClientRect().right;
+                 return gap > 0 && gap < 12 &&
                    Math.abs(brief.getBoundingClientRect().right - r.right) < 1;
                })(),
              };

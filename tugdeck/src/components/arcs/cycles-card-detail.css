@@ -49,11 +49,6 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-/* The verbs are part of the head, so they stand nearer it than a section does. */
-.cycles-card-mark > [data-slot="cycle-arc-verbs"] {
-  margin-block: -12px -4px;
-}
-
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycles-card-mark-standing {
   display: flex;
@@ -67,14 +62,8 @@
 
 /* A stopped arc's band says how it stands, and the record still says it is
    running. */
-.cycles-card-mark:has(.arc-cycle-verbs [data-stop]) > [data-slot="cycles-card-mark-standing"] {
+.cycle-mark-top:has(.arc-cycle-verbs [data-stop]) [data-slot="cycles-card-mark-standing"] {
   display: none;
-}
-
-/* With that line gone the band stands straight under the title, so there is no
-   section gap above the verbs to take back: it wants air of its own. */
-.cycles-card-mark:has(.arc-cycle-verbs [data-stop]) > [data-slot="cycle-arc-verbs"] {
-  margin-block-start: 8px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
