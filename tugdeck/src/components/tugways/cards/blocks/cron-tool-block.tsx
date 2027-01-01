@@ -296,7 +296,7 @@ function renderCreateBody(
     <BlockBody>
       {hasCron ? (
         <TugKeyValueRow label="cron">
-          <code>{input.cron}</code>
+          <code data-type-role="literal">{input.cron}</code>
         </TugKeyValueRow>
       ) : null}
       {hasPrompt ? (
@@ -306,12 +306,12 @@ function renderCreateBody(
       ) : null}
       {hasRecurring ? (
         <TugKeyValueRow label="recurring">
-          <code>{String(input.recurring)}</code>
+          <code data-type-role="literal">{String(input.recurring)}</code>
         </TugKeyValueRow>
       ) : null}
       {hasDurable ? (
         <TugKeyValueRow label="durable">
-          <code>{String(input.durable)}</code>
+          <code data-type-role="literal">{String(input.durable)}</code>
         </TugKeyValueRow>
       ) : null}
       {hasResult ? (
@@ -343,12 +343,12 @@ function renderDeleteBody(
     <BlockBody>
       {hasId ? (
         <TugKeyValueRow label="id">
-          <code>{`#${input.id}`}</code>
+          <code data-type-role="literal">{`#${input.id}`}</code>
         </TugKeyValueRow>
       ) : null}
       {hasShortResult ? (
         <TugKeyValueRow label="result">
-          <code>{trimmedResult}</code>
+          <code data-type-role="literal">{trimmedResult}</code>
         </TugKeyValueRow>
       ) : null}
       {hasMultilineResult ? (

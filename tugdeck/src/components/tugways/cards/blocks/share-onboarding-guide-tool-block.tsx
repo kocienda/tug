@@ -241,12 +241,12 @@ function renderShareBody({
     <BlockBody>
       {hasMode ? (
         <TugKeyValueRow label="mode">
-          <code>{input.mode}</code>
+          <code data-type-role="literal">{input.mode}</code>
         </TugKeyValueRow>
       ) : null}
       {hasShortCode ? (
         <TugKeyValueRow label="short_code">
-          <code>{input.short_code}</code>
+          <code data-type-role="literal">{input.short_code}</code>
         </TugKeyValueRow>
       ) : null}
       {shareLink !== null ? (
@@ -256,7 +256,7 @@ function renderShareBody({
             external
             data-slot="share-onboarding-guide-tool-block-link"
           >
-            <code>{shareLink}</code>
+            <code data-type-role="literal">{shareLink}</code>
           </TugLink>
         </TugKeyValueRow>
       ) : hasResult ? (

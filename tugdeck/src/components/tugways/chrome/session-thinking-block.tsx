@@ -35,9 +35,13 @@
  *
  * Composition:
  * - The body delegates to `TugMarkdownBlock` so thinking prose
- *   inherits the typography pass from #step-2 / #step-3 (footnotes,
- *   smart-punct, inline emphasis, etc.). The wrapping chrome is the
- *   only piece this component owns.
+ *   gets the Markdown an answer does (footnotes, smart punctuation,
+ *   inline emphasis). The wrapping chrome is the only piece this
+ *   component owns.
+ * - Type is by role (`styles/tug-type.css`): the label is a `name`,
+ *   and the shut preview and the open body are both a `thought`, so
+ *   the words are one size whichever way the fold stands. The preview
+ *   is muted, since it stands beside the label.
  *
  * Laws:
  * - [L03] `useLayoutEffect` for the initial-render and streaming
@@ -48,8 +52,7 @@
  * - [L19] `.tsx` + `.css` pair, exported props interface,
  *   `data-slot="session-thinking-block"`.
  * - [L20] component-token sovereignty — owns the `--tugx-thinking-*`
- *   slot family ([Table T07]), declared in `ironclad.css` and
- *   `sloop.css`.
+ *   slot family ([Table T07]), declared in its own stylesheet.
  * - [L22] streaming binding in streaming mode subscribes the body's
  *   `TugMarkdownBlock` directly to the `PropertyStore`; deltas write
  *   the DOM imperatively without a React render cycle. The chrome
@@ -92,8 +95,8 @@ export function thinkingCollapseKey(streamingPath: string): string {
 
 /**
  * Maximum length of the collapsed-state preview line before truncation.
- * Picked to fit the typical Session card width without wrapping at
- * 14-16 px label sizes. Exported for the test that asserts truncation.
+ * Picked to fit the typical Session card width at the transcript's own
+ * line size. Exported for the test that asserts truncation.
  */
 export const PREVIEW_MAX_LENGTH = 80;
 
@@ -363,6 +366,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       ref={rootRef}
       data-slot="session-thinking-block"
       data-variant="note"
+      data-type-depth="read"
       data-mode={isStreaming ? "streaming" : "static"}
       data-collapsed={collapsed ? "true" : "false"}
       data-empty="true"
@@ -394,13 +398,15 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
               collapsed (`visibility: hidden` otherwise), so it carries the
               hidden marker when the body is showing: Find must never count
               or paint the same prose twice. */}
-          <span className="session-thinking-block-label" data-tugx-findable="">
+          <span className="session-thinking-block-label" data-type-role="name" data-tugx-findable="">
             <Lightbulb className="session-thinking-block-icon" aria-hidden="true" />
             {THINKING_LABEL}
           </span>
           <span
             ref={previewRef}
             className="session-thinking-block-preview"
+            data-type-role="thought"
+            data-type-tone="muted"
             data-tugx-findable=""
             data-tugx-find-hidden={collapsed ? undefined : "true"}
           />
@@ -441,7 +447,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
         data-tugx-find-hidden={collapsed ? "true" : undefined}
       >
         <div className="session-thinking-block-viewport">
-          <div className="session-thinking-block-content">
+          <div className="session-thinking-block-content" data-type-role="thought">
             <ThinkingProse
               initialText={initialText}
               streamingStore={streamingStore}

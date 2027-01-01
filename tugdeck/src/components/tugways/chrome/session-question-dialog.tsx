@@ -2389,7 +2389,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         data-slot="session-question-dialog-actionbar"
       >
         {wizardSummary !== null ? (
-          <span className="session-question-dialog-nav-summary">{wizardSummary}</span>
+          <span className="session-question-dialog-nav-summary" data-type-role="aside">{wizardSummary}</span>
         ) : null}
         <div className="session-question-dialog-actionbar-buttons">
           {dialogActions}

@@ -421,7 +421,7 @@ const JsonNode: React.FC<JsonNodeProps> = ({
           ) : (
             <span className="tugx-json-summary">
               <span className="tugx-json-bracket">{open}…{close}</span>
-              <span className="tugx-json-count">
+              <span className="tugx-json-count" data-type-role="measure">
                 {childCount} {countWord}
               </span>
             </span>
@@ -626,6 +626,7 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
       data-empty="false"
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
+      data-type-depth="inner"
     >
       {/* Embedded: portal only the body-specific tree controls. */}
       <BodyKindStrip
@@ -643,7 +644,7 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
         portalActions={treeControls}
       />
 
-      <div className="tugx-json-tree" data-slot={DATA_SLOT_TREE}>
+      <div className="tugx-json-tree" data-slot={DATA_SLOT_TREE} data-type-role="literal">
         <JsonNode
           value={data}
           nodeKey={undefined}

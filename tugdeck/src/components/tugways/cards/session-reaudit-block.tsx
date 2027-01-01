@@ -88,11 +88,21 @@ export function reauditPhase(state: ReauditViewState): ToolCallPhase {
   }
 }
 
+/** The tone the status word and the verdict wear; most states have none. */
+function reauditTone(state: ReauditViewState): "good" | "caution" | undefined {
+  if (state === "verified") return "good";
+  return state === "seated" || state === "released" ? "caution" : undefined;
+}
+
 /** When the run will be stopped, once that is near. Mounted only while live. */
 function ReauditLimit({ model }: { model: ReauditModel }): React.ReactElement | null {
   const now = useLiveTick();
   const limit = reauditLimit(model, now);
-  return limit === null ? null : <p className="reaudit-block-limit">{limit}</p>;
+  return limit === null ? null : (
+    <p className="reaudit-block-limit" data-type-role="aside">
+      {limit}
+    </p>
+  );
 }
 
 /** The card's bound session, read from the binding store. */
@@ -119,10 +129,15 @@ function ReauditBlockView({
   const summary = reauditSummary(model);
   const identity = (
     <span className="reaudit-block-identity">
-      <span className="reaudit-block-title">
+      <span className="reaudit-block-title" data-type-role="name">
         Re-audit · <span data-tugx-findable="">{model.arc}</span>
       </span>
-      <span className="reaudit-block-status" data-state={model.state}>
+      <span
+        className="reaudit-block-status"
+        data-type-role="aside"
+        data-type-tone={reauditTone(model.state)}
+        data-state={model.state}
+      >
         {verified ? `${model.statusWord} on ${model.headline.base}` : model.statusWord}
       </span>
       {verified && model.headline.sha.length > 0 ? (
@@ -149,15 +164,22 @@ function ReauditBlockView({
         status="ready"
         copyText={message.output}
       >
-        <div className="reaudit-block-body" data-state={model.state}>
+        <div className="reaudit-block-body" data-type-depth="inner" data-state={model.state}>
           <ReauditHeadline facts={model.headline} root={message.cwd} />
           {model.phaseLine !== null ? (
-            <p className="reaudit-block-phase">{model.phaseLine}</p>
+            <p className="reaudit-block-phase" data-type-role="aside">
+              {model.phaseLine}
+            </p>
           ) : null}
           <ReauditRows surfaces={model.surfaces} />
           {model.live ? <ReauditLimit model={model} /> : null}
           {model.verdict !== null ? (
-            <p className="reaudit-block-verdict" data-tugx-findable="">
+            <p
+              className="reaudit-block-verdict"
+              data-type-role="aside"
+              data-type-tone={model.state === "verified" ? undefined : reauditTone(model.state)}
+              data-tugx-findable=""
+            >
               {model.verdict}
             </p>
           ) : null}

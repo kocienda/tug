@@ -30,9 +30,7 @@ import {
   SHOULD_RUN,
   TEST_TIMEOUT_MS,
   mountSkillHeader,
-  offSizeNote,
   readHeader,
-  spreadAtRowSize,
   summarize,
 } from "./type-baseline-fixture";
 
@@ -58,15 +56,14 @@ describe.skipIf(!SHOULD_RUN)("AT0624: the tool-call header's type baseline", () 
           "the header must give up more than one run to compare",
         ).toBeGreaterThan(1);
 
-        // The inverted assertion, and the arc's central claim: with every
-        // nudge deleted the header's runs agree, because one font size in
-        // one line box is already one baseline. Read over the runs at the
-        // row's own size — the timing badge is set two steps smaller, and
-        // that is rule (i)'s business, reported rather than asserted here.
-        const atSize = spreadAtRowSize(runs);
-        note(offSizeNote("at0625 by size", atSize));
+        // With no nudge, the header's runs agree at every size: the name,
+        // the literal a pixel under it, and the measure smaller than both.
         expect(
-          atSize.spread,
+          new Set(runs.map((run) => run.fontSize)).size,
+          "the header sets its name, its literal and its measure at three sizes",
+        ).toBe(3);
+        expect(
+          asMounted.spread ?? NaN,
           `the header's runs share one baseline (was ${BEFORE.skill}px with the nudges in)`,
         ).toBeLessThanOrEqual(0.5);
 
@@ -87,6 +84,7 @@ describe.skipIf(!SHOULD_RUN)("AT0624: the tool-call header's type baseline", () 
         );
         const toggled = await readHeader(app);
         note(summarize(`at0625 toggled (data-collapsed=${toggledAttr})`, toggled));
+        expect(toggled.spread ?? NaN, "and in the other fold state").toBeLessThanOrEqual(0.5);
         note(
           `at0625 [Q01] strut under -webkit-line-clamp: ${
             toggled.found === true && (toggled.runs ?? []).length > 1

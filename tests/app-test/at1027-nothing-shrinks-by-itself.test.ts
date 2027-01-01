@@ -278,6 +278,15 @@ describe.skipIf(!SHOULD_RUN)("AT1027: nothing in the transcript gets shorter by 
           b.setAttribute("data-at1027", "submit");
           return '[data-at1027="submit"]';
         })()`);
+        // The turn is taller than the transcript, which rests on its end, so the
+        // form's top row stands under the block's pinned header. Scroll up to it,
+        // as a person would, or the press lands on that header.
+        await card.evalJS(`(document.querySelector('${CARD} .tug-list-view').scrollTop -= 80, true)`);
+        await until(`(function () {
+          const b = document.querySelector('[data-at1027="submit"]');
+          const r = b.getBoundingClientRect();
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })()`);
         await card.nativeClickAtElement(submit);
         await until(`!(${present(QUESTION)})`);
         await rest(150);

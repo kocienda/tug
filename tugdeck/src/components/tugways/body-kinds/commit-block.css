@@ -8,9 +8,9 @@
  * and the disclosures are `BlockDisclosure`s, so their look is
  * inherited, not redefined here.
  *
- * The stat row (`+N` / `−M` / file count) and the branch / hash chips are
- * all `TugBadge`s, so their color and shape are the badge's own — this
- * file adds only layout. The receipt-specific bits below (header line,
+ * The stat row (`+N` / `−M` / file count) is three `measure`s and the
+ * branch / hash chips are `TugBadge`s, so their look is the role's and the
+ * badge's — this file adds only layout. The receipt-specific bits below (header line,
  * file list) paint one hop from a `--tug7-*` / `--tug-*`
  * base ([L17]).
  */
@@ -23,7 +23,6 @@
      transcript's "Git Commit" block replaces it with the receipt inset
      below, keyed on its slot. */
   padding: var(--tug-space-sm) var(--tugx-filerow-inset);
-  font-family: var(--tugx-filerow-name-font);
   color: var(--tugx-filerow-text-color);
 }
 
@@ -62,14 +61,11 @@
   padding: var(--tug-space-xs) var(--tugx-block-receipt-inset-inline);
   border-top: 1px solid var(--tugx-block-strip-border);
   background: var(--tugx-block-strip-bg);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
 }
 
 .tugx-commit-line-summary {
   flex: 1 1 auto;
   min-width: 0;
-  font-weight: var(--tug-font-weight-medium);
   color: var(--tugx-block-text-color);
   white-space: nowrap;
   overflow: hidden;
@@ -83,16 +79,15 @@
   gap: var(--tug-space-xs);
   /* `inherit`-role badges take `currentColor`. Pin them to the normal block
      text color so the branch / hash read at the same weight as the header's
-     summary badges (`2 lines`, `+N −M`), not drained. */
+     text, not drained. */
   color: var(--tugx-block-text-color);
 }
 
 /* ---- Diffstat row ---------------------------------------------------- */
 
-/* Diff deltas + file count are three outlined `TugBadge`s. The `+N` / `−M`
-   deltas are drained to the neutral `inherit` role — the signs, not color,
-   carry add/remove — so no green/red chromostereopsis can form; the file
-   count keeps the `action` tone. The row is just their flex container. */
+/* Diff deltas + file count are three `measure`s. The signs, not color, carry
+   add/remove, so no green/red chromostereopsis can form. The row is just
+   their flex container. */
 .tugx-commit-stat {
   display: flex;
   align-items: center;
@@ -117,7 +112,6 @@
   display: flex;
   align-items: center;
   gap: var(--tugx-filerow-lead-gap);
-  font-size: var(--tugx-filerow-name-size);
 }
 
 .tugx-commit-file-status {
@@ -127,9 +121,6 @@
   justify-content: center;
   width: var(--tugx-filerow-marker-size);
   height: var(--tugx-filerow-marker-size);
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-3xs);
-  font-weight: var(--tug-font-weight-semibold);
   border-radius: var(--tug-radius-xs);
 }
 
@@ -160,7 +151,6 @@
   flex: 0 0 auto;
   display: inline-flex;
   gap: var(--tug-space-2xs);
-  font-family: var(--tug-font-family-mono);
   font-variant-numeric: tabular-nums;
 }
 

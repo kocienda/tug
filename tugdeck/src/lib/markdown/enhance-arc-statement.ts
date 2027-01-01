@@ -79,6 +79,7 @@ export function buildArcStatementFrame(pre: HTMLElement, codeEl: HTMLElement): b
 
   const rows = document.createElement("div");
   rows.className = ARC_STATEMENT_ROWS_CLASS;
+  rows.dataset.typeDepth = "inner";
   for (const arc of parsed.arcs) {
     const row = document.createElement("div");
     row.className = ARC_STATEMENT_ROW_CLASS;
@@ -87,6 +88,7 @@ export function buildArcStatementFrame(pre: HTMLElement, codeEl: HTMLElement): b
 
     const label = document.createElement("span");
     label.className = "tugx-md-arcs-label";
+    label.dataset.typeRole = "name";
     label.textContent = arc.label ?? arc.name;
 
     const brief = document.createElement("span");
@@ -97,6 +99,7 @@ export function buildArcStatementFrame(pre: HTMLElement, codeEl: HTMLElement): b
 
     const state = document.createElement("span");
     state.className = STATE_CLASS;
+    state.dataset.typeRole = "key";
 
     const command = document.createElement("span");
     command.className = COMMAND_CLASS;
@@ -119,6 +122,8 @@ export function buildArcStatementFrame(pre: HTMLElement, codeEl: HTMLElement): b
   frame.appendChild(rows);
   const refusal = document.createElement("div");
   refusal.className = ARC_STATEMENT_REFUSAL_CLASS;
+  refusal.dataset.typeDepth = "inner";
+  refusal.dataset.typeRole = "aside";
   refusal.hidden = true;
   frame.appendChild(refusal);
   if (parsed.refused !== undefined) frame.dataset.vetRefusal = parsed.refused;

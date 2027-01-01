@@ -613,7 +613,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
         holdTail
       />
       {previewKind !== null ? <PathPreviewMark path={row.path} kind={previewKind} /> : null}
-      <span className="tugx-search-file-count" data-slot="search-result-file-count">
+      <span className="tugx-search-file-count" data-slot="search-result-file-count" data-type-role="measure">
         {composeMatchCountLabel(row.matchCount)}
       </span>
     </div>
@@ -626,10 +626,10 @@ const ContextLine: React.FC<{
   /** Hold the ref column's width so the row's right edge stays straight. */
   numbered: boolean;
 }> = ({ line, numbered }) => (
-  <div className="tugx-search-line tugx-search-line--context">
+  <div className="tugx-search-line tugx-search-line--context" data-type-role="literal">
     <span className="tugx-search-lineno">{line.line}</span>
     <span className="tugx-search-linetext">{line.text}</span>
-    {numbered ? <span className="tugx-search-ref" aria-hidden="true" /> : null}
+    {numbered ? <span className="tugx-search-ref" data-type-role="measure" aria-hidden="true" /> : null}
   </div>
 );
 
@@ -678,7 +678,7 @@ const MatchCell: TugListViewCellRenderer<SearchResultDataSource> = ({
       {match.before?.map((line) => (
         <ContextLine key={`b${line.line}`} line={line} numbered={dataSource.numbered} />
       ))}
-      <div className="tugx-search-line tugx-search-line--match">
+      <div className="tugx-search-line tugx-search-line--match" data-type-role="literal">
         <span className="tugx-search-lineno">{match.line}</span>
         <span className="tugx-search-linetext">
           {segments.map((segment, segmentIndex) => {
@@ -703,13 +703,13 @@ const MatchCell: TugListViewCellRenderer<SearchResultDataSource> = ({
             );
           })}
           {elidedMatches > 0 ? (
-            <span className="tugx-search-more" data-slot="search-result-more">
+            <span className="tugx-search-more" data-slot="search-result-more" data-type-role="measure">
               {`+${elidedMatches.toLocaleString()} more on this line`}
             </span>
           ) : null}
         </span>
         {dataSource.numbered ? (
-          <span className="tugx-search-ref" data-slot="search-result-ref">
+          <span className="tugx-search-ref" data-slot="search-result-ref" data-type-role="measure">
             {match.refNumber ?? ""}
           </span>
         ) : null}
@@ -885,6 +885,7 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
       data-empty="false"
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
+      data-type-depth="inner"
     >
       <BodyKindStrip
         standalone={!embedded}
@@ -907,13 +908,15 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
           data-slot="search-result-count"
           showRule={label !== undefined}
           parts={[
-            <span key="files">{composeFileCountLabel(data.files.length)}</span>,
-            <span key="matches">{composeMatchCountLabel(totalMatchCount(data))}</span>,
+            <span key="files" data-type-role="measure">{composeFileCountLabel(data.files.length)}</span>,
+            <span key="matches" data-type-role="measure">{composeMatchCountLabel(totalMatchCount(data))}</span>,
           ]}
         />
         {truncationLabel !== undefined ? (
           <span
             className="tugx-search-truncation"
+            data-type-role="aside"
+            data-type-tone="caution"
             data-slot="search-result-truncation"
           >
             {truncationLabel}

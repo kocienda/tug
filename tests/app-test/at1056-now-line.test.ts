@@ -17,7 +17,9 @@
  *      the turn is as tall after a call has been written as it was before. (A read's
  *      kind is known by its name, so its row is drawn as it is announced. That
  *      is the row's height, and the first read is measured from there.)
- *      Its words all stand on one level.
+ *      Its words all stand on one level, as large as the words in the rows
+ *      above. When the turn ends, the words of its head and of its foot wear
+ *      their roles, each row on one baseline.
  *   3. **It can be read.** Each state stands for a moment before the next, and
  *      a call over in a few milliseconds is passed over. No state here lasts
  *      the half minute it takes to be timed.
@@ -27,6 +29,13 @@
  *
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-z1c.css
+ * @covers tugdeck/src/components/tugways/cards/session-card-z1b.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-card-z1b.css
+ * @covers tugdeck/src/components/tugways/cards/z1b-words.tsx
+ * @covers tugdeck/src/components/tugways/cards/z1b-words.css
+ * @covers tugdeck/src/components/tugways/tug-state-mark.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-mark.css
+ * @covers tugdeck/src/components/tugways/tug-transcript-entry.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-row-head.css
  * @covers tugdeck/src/lib/now-line.ts
@@ -210,11 +219,11 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await tell.run(TURN, 3);
         await says("Running a check");
         await keep("running");
-        const look = await card.evalJS<{ buttons: number; wave: number; type: string; name: string }>(`({
+        const look = await card.evalJS<{ buttons: number; wave: number; type: string; row: string }>(`({
           buttons: document.querySelectorAll('${LINE} button').length,
           wave: document.querySelector('${LINE} [data-slot="tug-progress-wave"]').offsetHeight,
           type: getComputedStyle(document.querySelector('${LINE} .tug-state-mark-label')).fontSize,
-          name: getComputedStyle(document.querySelector('.tug-transcript-entry__identifier')).fontSize,
+          row: getComputedStyle(document.querySelector('${HEAD} .transcript-row-words')).fontSize,
         })`);
         await tell.finish(TURN, 3);
         await says("Thinking");
@@ -229,7 +238,23 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         await tell.end(TURN);
         await until(`document.querySelector('[data-slot="session-z1b-end-state"]') !== null`);
         const after = await card.evalJS<number>(`document.querySelectorAll('${LINE}').length`);
-        note("at1056 readings", JSON.stringify({ seen, held, beats, look }));
+        // The head and the foot of the turn: each word's role, its type, and where its baseline is.
+        const worn = await card.evalJS<Record<"head" | "foot", { type: string; words: string; base: number }[]>>(`(() => {
+          const read = (row) => Array.from(row.querySelectorAll("[data-type-role]")).map((el) => {
+            const s = getComputedStyle(el);
+            const mark = document.createElement("span");
+            mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+            const text = el.lastElementChild ?? el;
+            text.append(mark);
+            const base = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            return { type: [el.dataset.typeRole, s.fontSize, s.fontWeight].join(" "), words: el.textContent, base };
+          });
+          const foot = document.querySelector('[data-slot="session-z1b"][data-participant="assistant"]');
+          return { head: read(foot.closest(".tug-transcript-entry").querySelector(".tug-transcript-entry__header")), foot: read(foot) };
+        })()`);
+        await keep("ended");
+        note("at1056 readings", JSON.stringify({ seen, held, beats, look, worn }));
 
         expect(seen.reads, "the line was watched").toBeGreaterThan(20);
         expect(seen.empty, "at no moment was the line gone or without words").toBe(0);
@@ -238,9 +263,21 @@ describe.skipIf(!SHOULD_RUN)("AT1056: a running turn says what it is doing", () 
         expect(Math.min(...stood), "each state stood long enough to be read").toBeGreaterThan(500);
         expect(seen.timed, "nothing was timed before it had lasted half a minute").toEqual([]);
         expect(look.buttons, "the line has no control of its own").toBe(0);
-        expect(look.type, "the words are as large as the name at the head of the turn").toBe(look.name);
+        expect(look.type, "the words are as large as the words in the rows above").toBe(look.row);
         expect(look.wave, "the wave is as tall as it was before it had words beside it").toBe(16);
         expect(after, "it stands only while the turn runs").toBe(0);
+
+        expect(new Set(worn.head.map(({ type }) => type)), "who speaks, and measures beside it").toEqual(
+          new Set(["speaker 15px 600", "measure 11px 500"]),
+        );
+        expect(worn.foot[0]).toMatchObject({ type: "key 11px 600", words: "OK" });
+        expect(new Set(worn.foot.slice(1).map(({ type }) => type)), "the rest of the foot is measures").toEqual(
+          new Set(["measure 11px 500"]),
+        );
+        for (const [row, parts] of Object.entries(worn)) {
+          const bases = parts.map(({ base }) => base);
+          expect(Math.max(...bases) - Math.min(...bases), `the words of the ${row} share a baseline`).toBeLessThan(0.6);
+        }
 
         expect(seen.heights, "one height in every state").toHaveLength(1);
         expect(seen.uneven, "all the words of the line stand on one level").toEqual({});

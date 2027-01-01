@@ -7,7 +7,17 @@
 
 /**
  * tugx-md.css — the shared markdown sheet: the `--tugx-md-*` tokens and the
- * typography every rendered markdown block wears.
+ * rules every rendered markdown block wears.
+ *
+ * **Type is the role file's.** The renderer emits bare elements that cannot
+ * carry a `data-type-role`, so the element rules below say which role of
+ * `styles/tug-type.css` each one is, reading its `--tug-type-*` values and
+ * nothing else (`tuglaws/transcript-type.md`): a paragraph and a list item are
+ * prose, `strong` a name, `code` a literal, a heading a heading; a table and a
+ * fence stand at the inner depth, its header a name, its cells lines, its code
+ * a literal. What an enhancer builds around them can carry the attribute, and
+ * does. A host that stands at another size names a `data-type-depth`, never a
+ * `font-size` on the blocks.
  *
  * Its owner is the markdown surface as a whole rather than one component,
  * like `styles/tugx-block.css` beside it: `TugMarkdownBlock` renders the
@@ -20,9 +30,9 @@
  *    for fenced-code header, hover overlay, divider for hr / footnote
  *    border, tone-add for the "copied!" flash) comes from `--tugx-block-*`
  *    in `styles/tugx-block.css`. Consumed directly in the rules below.
- *  - Markdown-specific slots (heading scale, link colors, list indents,
- *    blockquote rhythm, table padding, image radius, footnote sizing)
- *    live in the body{} block below as `--tugx-md-*`.
+ *  - Markdown-specific slots (link colors, list indents, blockquote rhythm,
+ *    table padding, image radius) live in the body{} block below as
+ *    `--tugx-md-*`.
  *
  * Laws:
  * - [L06] All appearance changes go through CSS.
@@ -36,7 +46,7 @@
 
 body {
   /* Body rhythm */
-  --tugx-md-body-line-height: 1.6;
+  --tugx-md-body-line-height: var(--tug-type-leading-prose);
   --tugx-md-paragraph-margin: 0.6em;
 
   /* Inter-block spacing model ([P04]). ALL vertical spacing between
@@ -51,32 +61,7 @@ body {
   --tugx-md-heading-gap:       1.6em;
   --tugx-md-after-heading-gap: 0.5em;
 
-  /* Heading scale — COMPRESSED ([P04]). Headings in a chat-style
-   * transcript read better differentiated by WEIGHT and SPACING than by
-   * large size jumps (the old Major-Third scale topped out at a 24px h1
-   * that shouted). Sizes are `em`-relative to the surrounding body so
-   * they track context, and the whole h1–h3 span is ~4px: the hierarchy
-   * is carried by weight (700 down to 600) and the generous heading
-   * margin-top, not by scale. */
-  --tugx-md-h1-size: 1.25em;
-  --tugx-md-h2-size: 1.15em;
-  --tugx-md-h3-size: 1.05em;
-  --tugx-md-h4-size: 1em;
-  --tugx-md-h5-size: 1em;
-  --tugx-md-h6-size: 1em;
-  --tugx-md-heading-line-height:   1.3;
-  --tugx-md-heading-margin-top:    1.5em;
-  --tugx-md-heading-margin-bottom: 0.45em;
-  --tugx-md-h1-weight: var(--tug-font-weight-bold);
-  --tugx-md-h2-weight: var(--tug-font-weight-bold);
-  --tugx-md-h3-weight: var(--tug-font-weight-bold);
-  --tugx-md-h4-weight: var(--tug-font-weight-semibold);
-  --tugx-md-h5-weight: var(--tug-font-weight-semibold);
-  --tugx-md-h6-weight: var(--tug-font-weight-semibold);
-
   /* Inline emphasis */
-  --tugx-md-strong-weight:            var(--tug-font-weight-semibold);
-  --tugx-md-em-style:                 italic;
   --tugx-md-strikethrough-decoration: line-through;
 
   /* Links — md-specific; not part of the shared block vocabulary */
@@ -91,17 +76,14 @@ body {
    * quiet literal, never as a link or affordance. The final color is
    * authored per theme as `--tug7-element-tone-text-normal-code-rest`
    * (spot at the theme's level over the neutral), so it tracks every theme
-   * and its mode. A slight 0.95em size-down lets the mono sit a touch
-   * quieter against the sans without leaving the prose baseline. */
+   * and its mode. Its size is a literal's: one pixel under the words. */
   --tugx-md-inline-code-padding: 0;
   --tugx-md-inline-code-radius:  0;
-  --tugx-md-inline-code-size:    0.95em;
   --tugx-md-inline-code-color:   var(--tug7-element-tone-text-normal-code-rest);
   --tugx-md-inline-code-bg:      transparent;
 
   /* Fenced code body */
   --tugx-md-fenced-code-padding:     var(--tug-space-md) var(--tug-space-lg);
-  --tugx-md-fenced-code-size:        0.875em;
   --tugx-md-fenced-code-line-height: 1.5;
   --tugx-md-fenced-code-margin:      var(--tug-space-md);
 
@@ -111,8 +93,6 @@ body {
   --tugx-md-run-rail-color:  var(--tug7-element-global-border-normal-accent-rest);
   --tugx-md-run-sigil-color: var(--tug7-element-tone-text-normal-accent-rest);
   --tugx-md-run-sigil-width: 2ch;
-  --tugx-md-run-status-ok:   var(--tug7-element-tone-text-normal-success-rest);
-  --tugx-md-run-status-fail: var(--tug7-element-global-text-normal-danger-rest);
   /* How many lines of output a result shows before it scrolls inside itself. */
   --tugx-md-run-output-max-lines: 20;
 
@@ -144,13 +124,12 @@ body {
   --tugx-md-chrome-header-h:
     calc(var(--tug-button-xs-height) + 2 * var(--tug-space-xs) + 1px);
 
-  /* Tables — bespoke header weight, cell padding, outer margin, and
+  /* Tables — bespoke cell padding, outer margin, and
    * zebra-stripe tone. Sticky `<thead>` needs `border-collapse:
    * separate` so the header's bottom border isn't merged away by the
    * first body row; the stripe tone is the raised surface so the
    * alternation reads against the inset block background, not the same
    * inset that base rows show through. */
-  --tugx-md-table-header-weight: var(--tug-font-weight-semibold);
   --tugx-md-table-cell-padding:  var(--tug-space-sm) var(--tug-space-md);
   --tugx-md-table-margin:        var(--tug-space-md);
   --tugx-md-table-stripe-bg:     var(--tug7-surface-global-primary-normal-raised-rest);
@@ -158,9 +137,6 @@ body {
   /* Images */
   --tugx-md-image-radius: var(--tug-radius-sm);
   --tugx-md-image-margin: var(--tug-space-md);
-
-  /* Footnotes */
-  --tugx-md-footnote-size: 0.85em;
 
   /* Layout */
   --tugx-md-block-padding-x: 1rem;
@@ -170,21 +146,23 @@ body {
 /*
  * Prose styles scoped to the markdown block container. Body color, code
  * surfaces, table chrome, and the like consume the shared `--tugx-block-*`
- * family; per-element rhythm (heading scale, list indents, blockquote
+ * family; per-element rhythm (list indents, blockquote
  * border-width, etc.) consumes md-specific `--tugx-md-*` slots.
  */
 
 /* Body — every block inherits these unless overridden by an
-   element-specific rule below. */
+   element-specific rule below. The size is the depth its host stands at;
+   face, weight and slant stay the host's, so a thought's markdown is a
+   thought's. */
 .tugx-md-block {
+  font-size: var(--tug-type-size);
   color: var(--tugx-prose-text-color);
   line-height: var(--tugx-md-body-line-height);
 }
 
-/* Headings — shared rhythm + per-level size and weight. The
-   first-child reset zeros the heading's top margin so a markdown
-   document that begins with a heading does not push extra space at
-   the top of the block container. */
+/* Headings — the `heading` role at every level: one condensed face, one size,
+   one weight. The levels are told apart by the space around them, in the
+   inter-block rules below. */
 .tugx-md-block h1,
 .tugx-md-block h2,
 .tugx-md-block h3,
@@ -192,11 +170,11 @@ body {
 .tugx-md-block h5,
 .tugx-md-block h6 {
   color: var(--tugx-prose-text-color);
-  line-height: var(--tugx-md-heading-line-height);
-  /* Condensed display face — headings carry the Plex Sans Condensed cut
-     so they read as a distinct display register against the regular-width
-     body Sans, without changing weight or size. Falls back to Plex Sans. */
-  font-family: var(--tug-font-family-condensed);
+  --tug-type-size: var(--tug-type-size-head);
+  font-family: var(--tug-type-face-heading);
+  font-size: var(--tug-type-size);
+  font-weight: var(--tug-type-weight-names);
+  line-height: var(--tug-type-leading-heading);
   /* Margin intentionally omitted — inter-block spacing is owned by the
      block-wrapper rules below ([P04] spacing model), not the heading
      element, so it cannot stack against a preceding BFC block. */
@@ -227,33 +205,20 @@ body {
 }
 
 /* The section-break rhythm (larger gap before, tighter gap after) is
-   reserved for the headings that are visually LARGER than body text —
-   h1 (1.25em), h2 (1.15em), h3 (1.05em). h4–h6 render at body size
-   (1em), so a big section-break gap above them reads as stray space,
-   not hierarchy; they fall through to the default block gap and behave
-   like any other block. The bigger margin tracks bigger content. */
+   reserved for h1–h3, which open a section. h4–h6 title a passage inside
+   one: they take the default block gap and behave like any other block.
+   Every heading is one size, so this gap is what tells the two apart. */
 
-/* Larger gap BEFORE a larger heading — a section break. */
+/* Larger gap BEFORE a section heading — a section break. */
 .tugx-md-block
   + .tugx-md-block:is(:has(> h1), :has(> h2), :has(> h3)) {
   margin-top: var(--tugx-md-heading-gap);
 }
 
-/* Tighter gap AFTER a larger heading — the heading hugs the content it titles. */
+/* Tighter gap AFTER a section heading — it hugs the content it titles. */
 .tugx-md-block:is(:has(> h1), :has(> h2), :has(> h3))
   + .tugx-md-block {
   margin-top: var(--tugx-md-after-heading-gap);
-}
-
-.tugx-md-block h1 { font-size: var(--tugx-md-h1-size); font-weight: var(--tugx-md-h1-weight); }
-.tugx-md-block h2 { font-size: var(--tugx-md-h2-size); font-weight: var(--tugx-md-h2-weight); }
-.tugx-md-block h3 { font-size: var(--tugx-md-h3-size); font-weight: var(--tugx-md-h3-weight); }
-.tugx-md-block h4 { font-size: var(--tugx-md-h4-size); font-weight: var(--tugx-md-h4-weight); }
-.tugx-md-block h5 { font-size: var(--tugx-md-h5-size); font-weight: var(--tugx-md-h5-weight); }
-.tugx-md-block h6 {
-  font-size: var(--tugx-md-h6-size);
-  font-weight: var(--tugx-md-h6-weight);
-  color: var(--tugx-block-text-color-muted);
 }
 
 /* Paragraph */
@@ -264,14 +229,9 @@ body {
 .tugx-md-block > p:first-child { margin-top: 0; }
 .tugx-md-block > p:last-child { margin-bottom: 0; }
 
-/* Inline emphasis */
-/* Strong (`**`) carries the condensed display face — in assistant prose,
-   bold is overwhelmingly run-in labels ("Note:", "Step 1:"), so it reads
-   as a micro-heading and ties to the block headings. `***` is <strong><em>:
-   the nested em inherits condensed and adds italic → real Condensed
-   BoldItalic. Single `*` em (below) stays regular-width body italic. */
-.tugx-md-block strong { font-weight: var(--tugx-md-strong-weight); }
-.tugx-md-block em { font-style: var(--tugx-md-em-style); }
+/* Inline emphasis. `strong` is a name. `em` is the author's own slant, which
+   the browser already gives it, so nothing is said of it here. */
+.tugx-md-block strong { font-weight: var(--tug-type-weight-names); }
 .tugx-md-block del,
 .tugx-md-block s {
   text-decoration: var(--tugx-md-strikethrough-decoration);
@@ -291,13 +251,16 @@ body {
 /* Inline code — `<code>` outside of `<pre>`. The descendant rule
    `.tugx-md-block pre code` below resets the inline chrome so that
    fenced blocks aren't double-styled. */
-/* Inline code keeps the prose text color ([P05]) — only a faint
- * `currentColor`-derived tint sets it apart, so it reads as emphasized
- * prose rather than a foreign "code surface". The `pre code` reset below
- * still strips this for fenced blocks, which own the full code surface. */
+/* A literal: the drop under whatever words it stands in, and upright and
+ * regular even in a heading, a bold run or a thought. A `<code>` emptied to
+ * its atom holds no bytes, so it keeps the weight and slant around it. */
+.tugx-md-block code:not([data-tugx-atom-code="true"]) {
+  font-weight: var(--tug-type-weight-says);
+  font-style: var(--tug-type-style-bytes);
+}
 .tugx-md-block code {
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-md-inline-code-size);
+  font-family: var(--tug-type-face-bytes);
+  font-size: calc(var(--tug-type-size) - var(--tug-type-mono-drop));
   color: var(--tugx-md-inline-code-color);
   background: var(--tugx-md-inline-code-bg);
   padding: var(--tugx-md-inline-code-padding);
@@ -320,9 +283,7 @@ body {
    (`tug-commit-atom.css`), and a `<code>` the reader can no longer read is
    not a surface.
 
-   `inherit` rather than a named family, because the prose face is whatever
-   the card set and this sheet does not know it — the same reason the pill
-   itself names none.
+   So it takes back the words' face and size, or a heading's in a heading.
 
    `data-tugx-atom-code` is set by the portal pass rather than by the
    annotator, because the condition is "nothing else is left in here": a sha
@@ -330,12 +291,15 @@ body {
    is still code a reader reads. Only a `<code>` emptied down to its atom
    takes this. */
 .tugx-md-block code[data-tugx-atom-code="true"] {
-  font-family: inherit;
-  font-size: inherit;
+  font-family: var(--tug-type-face-words);
+  font-size: var(--tug-type-size);
   color: inherit;
   background: none;
   padding: 0;
   border-radius: 0;
+}
+.tugx-md-block :is(h1, h2, h3, h4, h5, h6) code[data-tugx-atom-code="true"] {
+  font-family: var(--tug-type-face-heading);
 }
 
 /* An inline `<code>` span the annotator confirmed — a *known* slash
@@ -419,23 +383,7 @@ body {
   padding: var(--tugx-block-strip-padding);
   background: var(--tugx-block-strip-bg);
   border-bottom: 1px solid var(--tugx-block-strip-border);
-  /* Sans strip font (NOT the mono code font) so the identity reads like
-     a tool name. */
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
   user-select: none;
-}
-
-/* Block identity — the fence's language / the table's row count, styled
-   like a tool name: sans, semibold, `sm` size, full text color. */
-.tugx-md-block .tugx-md-fenced-code-lang,
-.tugx-md-block .tugx-md-table-title {
-  color: var(--tugx-block-text-color);
-  font-size: var(--tug-font-size-sm);
-  font-weight: var(--tug-font-weight-semibold);
-}
-.tugx-md-block .tugx-md-fenced-code-lang {
-  text-transform: lowercase;
 }
 
 :is(.tugx-md-block, .tugx-chart) .tugx-md-chrome-spacer {
@@ -576,6 +524,14 @@ body {
   display: inline;
 }
 
+/* Every `<pre>`, framed or not, is a literal at the inner depth: a fence's
+   code, an offer's command, a run's output. */
+.tugx-md-block pre {
+  --tug-type-size: var(--tug-type-size-inner);
+  font-family: var(--tug-type-face-bytes);
+  font-size: calc(var(--tug-type-size) - var(--tug-type-mono-drop));
+}
+
 /* Code body — sits flush below the header. The wrapper owns the
    surface, so the `<pre>` itself drops bg/radius/margin and just
    handles the code's padding + scroll. */
@@ -584,7 +540,6 @@ body {
   border-radius: 0;
   margin: 0;
   padding: var(--tugx-md-fenced-code-padding);
-  font-size: var(--tugx-md-fenced-code-size);
   line-height: var(--tugx-md-fenced-code-line-height);
   color: var(--tugx-block-text-color);
   overflow-x: auto;
@@ -608,7 +563,6 @@ body {
   border: 1px solid var(--tugx-block-border);
   border-radius: var(--tugx-block-radius);
   padding: var(--tugx-md-fenced-code-padding);
-  font-size: var(--tugx-md-fenced-code-size);
   line-height: var(--tugx-md-fenced-code-line-height);
   margin: var(--tugx-md-fenced-code-margin) 0;
   overflow-x: auto;
@@ -654,7 +608,6 @@ body {
   background: transparent;
   border: 0;
   border-radius: 0;
-  font-size: var(--tugx-md-fenced-code-size);
   line-height: var(--tugx-md-fenced-code-line-height);
   color: var(--tugx-block-text-color);
   white-space: pre-wrap;
@@ -670,7 +623,6 @@ body {
   position: absolute;
   left: 0;
   color: var(--tugx-md-run-sigil-color);
-  font-weight: var(--tug-font-weight-semibold);
   user-select: none;
 }
 
@@ -702,12 +654,8 @@ body {
 .tugx-md-block :is(.tugx-md-run, .tugx-md-fenced-code)[data-needs-terminal] .tugx-md-run-play {
   display: none;
 }
-/* @tug-renders-on: --tugx-block-chrome-bg */
 .tugx-md-block .tugx-md-run-note {
   padding: 0 var(--tug-space-sm) var(--tug-space-xs) calc(var(--tug-space-lg) + var(--tugx-md-run-sigil-width));
-  color: var(--tugx-block-text-color-muted);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
   user-select: none;
 }
 .tugx-md-block .tugx-md-run-play[data-pose="play"] .tugx-md-run-play-icon--stop,
@@ -733,7 +681,6 @@ body {
   background: transparent;
   border: 0;
   border-radius: 0;
-  font-size: var(--tugx-md-fenced-code-size);
   line-height: var(--tugx-md-fenced-code-line-height);
   color: var(--tugx-block-text-color);
   white-space: pre-wrap;
@@ -747,16 +694,12 @@ body {
   overscroll-behavior: contain;
 }
 
-/* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-md-block .tugx-md-run-footer {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--tug-space-md);
   padding: var(--tug-space-xs) var(--tug-space-lg);
   background: var(--tugx-block-strip-bg);
-  color: var(--tugx-block-text-color-muted);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
   user-select: none;
 }
 .tugx-md-block .tugx-md-run-output + .tugx-md-run-footer {
@@ -765,15 +708,6 @@ body {
 
 .tugx-md-block .tugx-md-run-status {
   flex: 0 0 auto;
-  font-weight: var(--tug-font-weight-semibold);
-}
-/* @tug-renders-on: --tugx-block-strip-bg */
-.tugx-md-block .tugx-md-run-result[data-tone="ok"] .tugx-md-run-status {
-  color: var(--tugx-md-run-status-ok);
-}
-/* @tug-renders-on: --tugx-block-strip-bg */
-.tugx-md-block .tugx-md-run-result[data-tone="fail"] .tugx-md-run-status {
-  color: var(--tugx-md-run-status-fail);
 }
 
 .tugx-md-block .tugx-md-run-duration {
@@ -781,20 +715,18 @@ body {
 }
 
 /* A running command's reading: how long it has run, then how long ago it
-   last printed. The text is rewritten in place once a second, so the
-   figures are tabular and the row never shifts under them. */
+   last printed. The text is rewritten in place once a second, and a measure's
+   figures are tabular, so the row never shifts under them. */
 .tugx-md-block .tugx-md-run-liveness {
   flex: 0 0 auto;
   display: inline-flex;
   gap: var(--tug-space-md);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The question a quiet command is asked, between its output and its footer:
    the sentence, then Terminate and Keep Waiting. It sits on the strip's
    surface and takes no colour of its own. Nothing was decided and nothing
    has gone wrong, so it does not read as an alarm. */
-/* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-md-block .tugx-md-run-quiet {
   display: flex;
   flex-wrap: wrap;
@@ -802,9 +734,6 @@ body {
   gap: var(--tug-space-sm);
   padding: var(--tug-space-xs) var(--tug-space-lg);
   background: var(--tugx-block-strip-bg);
-  color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
   user-select: none;
 }
 .tugx-md-block .tugx-md-run-output + .tugx-md-run-quiet {
@@ -843,7 +772,6 @@ body {
   background-color: var(--tug7-surface-control-primary-ghost-action-rest);
   color: var(--tug7-element-control-text-ghost-action-rest);
   border-radius: 0.5rem;
-  font: inherit;
   line-height: 1;
   cursor: pointer;
   transition:
@@ -869,7 +797,6 @@ body {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-family: var(--tugx-block-code-font);
 }
 
 /* Add to context, at the footer's end. It holds both glyphs and its pressed
@@ -885,12 +812,11 @@ body {
 
 /* The inline-code chrome (background, padding, radius) is for inline
    `<code>` only; reset it inside `<pre>` so fenced blocks aren't
-   double-styled. */
+   double-styled. The size needs no reset: both are the inner literal's. */
 .tugx-md-block pre code {
   background: transparent;
   padding: 0;
   border-radius: 0;
-  font-size: inherit;
   color: inherit;
 }
 
@@ -972,6 +898,9 @@ body {
 }
 
 .tugx-md-block table {
+  /* The inside of a block; its cells are lines. */
+  --tug-type-size: var(--tug-type-size-inner);
+  font-size: var(--tug-type-size);
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
@@ -1004,11 +933,7 @@ body {
 
 /* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-md-block thead th {
-  font-weight: var(--tugx-md-table-header-weight);
-  /* Condensed display face — table headers are tabular and column-width
-     constrained, so the narrower set width earns room; matches the heading
-     register. */
-  font-family: var(--tug-font-family-condensed);
+  font-weight: var(--tug-type-weight-names);
   background: var(--tugx-block-strip-bg);
   position: sticky;
   /* Fallback (unwrapped table): stick at the bare pin-stack top. */
@@ -1188,9 +1113,15 @@ body {
   background: transparent;
   border: none;
   color: var(--tug7-element-global-text-normal-inverse-rest);
-  font-size: 28px;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+}
+
+.tugx-md-img-overlay-close svg {
+  width: 24px;
+  height: 24px;
 }
 
 .tugx-md-img-overlay-close:hover {
@@ -1206,12 +1137,16 @@ body {
   margin-top: var(--tugx-md-paragraph-margin);
   padding-top: var(--tugx-md-paragraph-margin);
   border-top: 1px solid var(--tugx-block-strip-border);
-  font-size: var(--tugx-md-footnote-size);
+  --tug-type-size: var(--tug-type-size-inner);
+  font-size: var(--tug-type-size);
   color: var(--tugx-block-text-color-muted);
 }
 
+/* A raised or lowered figure is a measure's size and weight. */
 .tugx-md-block sup,
 .tugx-md-block sub {
-  font-size: var(--tugx-md-footnote-size);
+  --tug-type-size: var(--tug-type-size-small);
+  font-size: var(--tug-type-size);
+  font-weight: var(--tug-type-weight-measures);
   line-height: 0;
 }

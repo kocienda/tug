@@ -90,23 +90,13 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* Markdown answer — mini scale, flush with the text column. The markdown
+/* Markdown answer — at the `inner` depth the answer names, the mini-pane's
+   scale, and flush with the text column. The markdown
    block ships a 1rem horizontal `--tugx-md-block-padding-x`; zero it here so
    the answer prose aligns to the same left edge as the question text (no extra
    indent), and trim the first/last block's stray vertical margin. */
 .side-question-markdown {
-  font-size: 0.82rem;
   --tugx-md-block-padding-x: 0px;
-}
-
-/* Anchor the per-block content to the mini-pane root scale, exactly as the
-   transcript anchors its markdown (`.session-card-transcript-code-body
-   .tugx-md-block { font-size: 1em }`). Headings, lists, fenced code, and
-   tables then render with the shared markdown rhythm — identical in shape to
-   the main transcript, just at the mini-pane's smaller root — instead of
-   inheriting the `.side-question-text` wrapper's flat sans scale. */
-.side-question-markdown .tugx-md-block {
-  font-size: 1em;
 }
 
 .side-question-markdown > :first-child {

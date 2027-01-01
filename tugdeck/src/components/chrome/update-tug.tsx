@@ -656,7 +656,7 @@ export function UpdateTug(): ReactElement {
       zoom={UPDATE_ZOOM}
       leading={
         notes !== null ? (
-          <div className="update-tug-notes" data-testid="update-tug-notes">
+          <div className="update-tug-notes" data-type-depth="inner" data-testid="update-tug-notes">
             {/* Keyed on the text: the block's static mode is mount-once, and
                 linked notes arrive after the wizard is already up. */}
             <TugMarkdownBlock key={notes} initialText={notes} />

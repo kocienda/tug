@@ -50,15 +50,12 @@
   display: contents;
 }
 
-/* The expanded diff well under a row. The embedded `DiffBlock` types itself
-   with the shared block code tokens (`--tugx-block-code-*`), sized for
-   transcript tool blocks; re-declaring them here steps the whole block —
-   body rows, header strip, fold cue — down to the compact list's own `xs`
-   scale so an expanded diff matches the rows around it. */
+/* The expanded diff well under a row. The embedded `DiffBlock` takes its type
+   by role at the depth of a block's inside, which is the size of the compact
+   list's own mono rows; only the leading is set for this list. */
 .changes-list-file-diff {
   min-width: 0;
   padding: 2px 8px 6px;
-  --tugx-block-code-font-size: var(--tug-font-size-xs);
   --tugx-block-code-line-height: 1.5;
 }
 

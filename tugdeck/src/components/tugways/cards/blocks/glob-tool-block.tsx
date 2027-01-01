@@ -41,8 +41,7 @@
  *    `data-slot="glob-tool-block"` (delegated via the chrome's
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*` and the body's
- *    `--tugx-paths-*`; the count / truncation badges ride the chrome's
- *    existing caution-badge metrics. No new tokens.
+ *    `--tugx-paths-*`; the count is the header's measure. No new tokens.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — `PathListBlock` owns the list rendering,

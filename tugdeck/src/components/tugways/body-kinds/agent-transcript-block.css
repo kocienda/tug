@@ -87,8 +87,6 @@ body {
    * and would capture sticky positioning from `.tugx-agent-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
 }
 
 /* Embedded under a host chrome, the frame drops so the body sits flush:
@@ -109,7 +107,6 @@ body {
 
 /* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-agent-type {
-  font-weight: var(--tug-font-weight-semibold);
   color: var(--tugx-agent-type-color);
   white-space: nowrap;
 }
@@ -154,18 +151,10 @@ body {
  * the wrapper does NOT pre-wrap — the markdown blocks own their own
  * flow, exactly as top-level assistant prose does.
  *
- * Voice convention: inside a tool block, MONOSPACE is the default
- * voice (commands, paths, raw output — the well's `.tugx-agent`
- * `--tugx-block-code-font` cascade). Markdown PROSE — an agent's
- * narrative / report — is the exception: it reads in the transcript's
- * sans prose voice, exactly like top-level assistant text, so this
- * wrapper resets the family out of the well's code cascade. Inline
- * `code` / fenced blocks inside the markdown re-opt into mono via the
- * markdown block's own rules, so the two voices nest correctly. */
+ * It is `prose` at the block's own depth, one step under the answer the
+ * transcript itself gives; its nested calls state their own roles. */
 .tugx-agent-text {
   color: var(--tugx-agent-text-color);
-  font-family: var(--tug-font-family-sans);
-  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 

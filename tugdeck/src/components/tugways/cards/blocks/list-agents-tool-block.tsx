@@ -53,7 +53,7 @@ import type { ToolBlockProps } from "../../blocks/types";
  * one row per agent, each beginning with a list marker (`-` or `*`)
  * or a bullet; lines that do not are the heading, blank spacing, or
  * the "no agents" sentence. Returns `0` for an empty or absent
- * listing — the caller then omits the count badge rather than
+ * listing — the caller then omits the count rather than
  * claiming "0 agents" over text it could not read.
  */
 export function countListAgentsRows(textOutput: string | undefined): number {

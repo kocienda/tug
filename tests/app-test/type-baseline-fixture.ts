@@ -21,13 +21,11 @@
  *
  * Asserts:
  *  - **the runs share one baseline** (`-spread`): spread `<= 0.5px` across
- *    the header's runs *set at the row's own size*, with no nudge anywhere
- *    in the stylesheet holding them there. The sweep is what taught the test
- *    to read it that way: once the offsets were gone the sans name and the
- *    mono `<code>` coincided exactly, and the only run still off the line
- *    was the timing badge, two size steps smaller — a rule (i) size
- *    disagreement, which is `note()`d rather than asserted because no
- *    baseline mechanism can close one;
+ *    ALL the header's runs, whatever their size, with no nudge anywhere in
+ *    the stylesheet holding them there. A header sets its literal a pixel
+ *    under its name and its measures at 11px (`tuglaws/transcript-type.md`),
+ *    and each sits in a line of the header's own size, which is the mechanism
+ *    this measures;
  *  - **the instrument is stable** (`-stable`): two consecutive reads of an
  *    untouched header agree to within a tenth of a pixel. A jittering
  *    instrument is not an instrument, and every later step's before/after
@@ -357,18 +355,8 @@ export async function mountCensusSurfaces(app: Harness): Promise<void> {
  * The spread among the runs set at the row's own size, and the runs that
  * are not.
  *
- * The whole-row spread turned out to be the wrong number to assert on, and
- * finding out why is what the family-A sweep bought. With every nudge
- * deleted, the tool-call header's sans name and its mono `<code>` detail
- * land on *exactly* the same baseline — one size in one line box is
- * already one baseline, as `block-header.css`'s own docstring always said.
- * What is left over is the timing badge, set at 10px in a 13px row: a
- * `font-size` disagreement, which is rule (i)'s subject and which no
- * amount of deleting offsets could ever close.
- *
- * So the claim this sweep proves is about the runs that share the row's
- * size, and `offSize` is what carries the rule (i) observation into the
- * report rather than burying it inside a spread.
+ * For a row outside the tool-call header, whose sizes are not yet seated on
+ * one line. A header is held to its whole spread instead.
  */
 export function spreadAtRowSize(runs: readonly RunBaseline[]): {
   size: string;

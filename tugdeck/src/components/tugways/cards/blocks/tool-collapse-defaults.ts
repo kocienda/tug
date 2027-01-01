@@ -10,7 +10,7 @@
  * same for an in-flight call and a replayed one.
  *
  * Policy: tool blocks mount **collapsed by default**. The collapsed
- * header alone (tool + target + one-line result badge) is enough to scan
+ * header alone (tool + target + one-line result) is enough to scan
  * a transcript; the body is one click away. Only the few content-bearing
  * tools the user is meant to read or act on *as it arrives* mount
  * expanded — the {@link EXPANDED_BY_DEFAULT} allowlist. Everything else,

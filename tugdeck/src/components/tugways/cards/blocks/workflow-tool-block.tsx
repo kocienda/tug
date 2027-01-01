@@ -258,7 +258,7 @@ function renderWorkflowBody({
     <BlockBody>
       {name !== undefined ? (
         <TugKeyValueRow label="name">
-          <code>{name}</code>
+          <code data-type-role="literal">{name}</code>
         </TugKeyValueRow>
       ) : null}
       {meta.description !== undefined ? (
@@ -268,12 +268,12 @@ function renderWorkflowBody({
       ) : null}
       {input.resumeFromRunId !== undefined ? (
         <TugKeyValueRow label="resume">
-          <code>{input.resumeFromRunId}</code>
+          <code data-type-role="literal">{input.resumeFromRunId}</code>
         </TugKeyValueRow>
       ) : null}
       {input.scriptPath !== undefined ? (
         <TugKeyValueRow label="script path">
-          <code>{input.scriptPath}</code>
+          <code data-type-role="literal">{input.scriptPath}</code>
         </TugKeyValueRow>
       ) : null}
       {hasArgs ? (

@@ -260,6 +260,8 @@ function drawTerminalNeed(frame: HTMLElement): void {
   }
   const built = document.createElement("div");
   built.className = "tugx-md-run-note";
+  built.dataset.typeDepth = "inner";
+  built.dataset.typeRole = "aside";
   built.textContent = text;
   const row = frame.querySelector<HTMLElement>(":scope > .tugx-md-run-row");
   if (row !== null) row.after(built);
@@ -411,24 +413,32 @@ function drawRunOfferResult(result: HTMLElement, run: RunOfferRun, canAdd: boole
 
   const footer = document.createElement("div");
   footer.className = "tugx-md-run-footer";
+  footer.dataset.typeDepth = "inner";
   const label = document.createElement("span");
   label.className = "tugx-md-run-status";
+  // How it ended is a verdict in its outcome's color; a run still going has none.
+  label.dataset.typeRole = "key";
+  if (status.tone !== "running") label.dataset.typeTone = status.tone === "ok" ? "good" : "bad";
   label.textContent = status.label;
   footer.appendChild(label);
   if (run.status === "running") {
     const reading = document.createElement("span");
     reading.className = "tugx-md-run-liveness";
+    reading.dataset.typeRole = "measure";
     setLivenessReading(reading, run.startedAtMs, run.lastOutputAtMs, Date.now());
     footer.appendChild(reading);
   }
   if (status.duration !== null) {
     const duration = document.createElement("span");
     duration.className = "tugx-md-run-duration";
+    duration.dataset.typeRole = "measure";
     duration.textContent = status.duration;
     footer.appendChild(duration);
   }
   const cwd = document.createElement("span");
   cwd.className = "tugx-md-run-cwd";
+  cwd.dataset.typeRole = "literal";
+  cwd.dataset.typeTone = "muted";
   cwd.textContent = run.cwd;
   cwd.title = run.cwd;
   footer.appendChild(cwd);
@@ -461,10 +471,12 @@ function drawQuietBand(result: HTMLElement, footer: HTMLElement, run: RunOfferRu
   if (band === null) {
     band = document.createElement("div");
     band.className = RUN_OFFER_QUIET_CLASS;
+    band.dataset.typeDepth = "inner";
     band.setAttribute("role", "group");
     band.setAttribute("aria-label", "This command has gone quiet");
     const text = document.createElement("span");
     text.className = "tugx-md-run-quiet-text";
+    text.dataset.typeRole = "line";
     const words = document.createElement("span");
     words.className = "tugx-md-run-quiet-words";
     text.appendChild(words);
@@ -485,6 +497,7 @@ function drawQuietBand(result: HTMLElement, footer: HTMLElement, run: RunOfferRu
 
 function buildQuietButton(className: string, label: string): HTMLButtonElement {
   const button = buildPressable({ className: `tugx-md-run-quiet-btn ${className}` });
+  button.dataset.typeRole = "key";
   button.textContent = label;
   return button;
 }

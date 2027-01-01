@@ -125,6 +125,7 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
         icon={<Hourglass />}
         tone="caution"
         accent
+        typeByRole
       />
       <AutoResumeOffer matches={matches} />
     </>

@@ -28,6 +28,12 @@
 
 .help-card-body {
   min-width: 0;
+  /* A help document is read as a page, not as a transcript, so its scale
+     stands two pixels over the transcript's at every depth. */
+  --tug-type-size-head: calc(var(--tug-font-size-lg) + 1px);
+  --tug-type-size-read: var(--tug-font-size-lg);
+  --tug-type-size-inner: calc(var(--tug-font-size-sm) + 2px);
+  --tug-type-size: var(--tug-type-size-read);
   /* The document is read and copied from: `TugMarkdownBlock` carries the
      read-only text opt-in (`use-read-only-text-surface.css`) itself. */
 }

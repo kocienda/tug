@@ -1,18 +1,14 @@
 /* @tug-pairings {
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-content-rest | informational
-  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content
 } */
 
 /**
  * @tug-pairings
  * | Element                                        | Surface                                           | Role          | Context                                        |
  * |------------------------------------------------|---------------------------------------------------|---------------|------------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-object, -verb, values      |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-quiet, fold hover          |
- * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .session-wheel-turn-label, -file-dir, -chevron |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-flag, caution values       |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | the fold's chevron, hovered                    |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .session-wheel-turn-file-dir, -chevron         |
  */
 
 /* ============================================================================
@@ -25,13 +21,12 @@
  * grid's first row, its verb in the label column, so the line that says what
  * the turn is starts where every fact under it starts.
  *
- * Three sizes carry it: the act's value at the transcript's body size, the
- * other values one step down, the labels two steps down in small capitals.
- * Tone, not size, tells a caution apart, so a caution word shares its line's
- * baseline and a caution value its column's edge.
+ * The type is by role (`styles/tug-type.css`): a label is a `key`, what the
+ * act names a `name`, a path or a hash a `literal`, and any other value a
+ * `line`. Tone, not size, tells a caution apart, so a caution word shares its
+ * line's baseline and a caution value its column's edge.
  */
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-wheel-turn {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -40,7 +35,6 @@
   align-items: baseline;
   min-width: 0;
   margin: 0;
-  color: var(--tug7-element-global-text-normal-default-rest);
 }
 
 /* Placed by column, never by flow, so a row is a label and its value. */
@@ -54,28 +48,14 @@
   min-width: 0;
 }
 
-/* A label is the library's eyebrow, `TugLabel volume="eyebrow"`, in the
-   subtle tone: read once, then only found. Tabular figures keep "Cites 12"
-   from shifting its chevron. */
+/* Tabular figures keep "Cites 12" from shifting its chevron. */
 .session-wheel-turn-label {
-  font-size: var(--tug-font-size-2xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   user-select: none;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-label .session-wheel-turn-label-text {
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
 /* ---- The act ------------------------------------------------------------ */
-
-/* The verb is a label in full ink: it is the one label that says something. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-verb .session-wheel-turn-label-text {
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
 
 .session-wheel-turn-label.session-wheel-turn-verb {
   user-select: text;
@@ -92,42 +72,16 @@
   line-height: var(--tugx-transcript-body-line-height, 1.5);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-object {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* The caution word is part of the phrase: its size and baseline, told apart
-   by tone alone. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-flag {
-  color: var(--tug7-element-global-text-normal-caution-rest);
-}
-
 /* ---- Facts -------------------------------------------------------------- */
 
 /* A value's first line sits on its label's baseline, and a value that wraps
    keeps its own leading. */
 .session-wheel-turn-value {
-  font-size: var(--tug-font-size-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-value[data-tone="caution"] {
-  color: var(--tug7-element-global-text-normal-caution-rest);
-}
-
-.session-wheel-turn-mono {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-quiet {
-  color: var(--tug7-element-global-text-normal-muted-rest);
+.session-wheel-turn-sha {
   white-space: pre;
 }
 
@@ -137,8 +91,6 @@
    rest, so a list of twelve reads as a list; the name underlines under the
    pointer. The global annotation rule draws nothing here at rest. */
 .session-wheel-turn-file {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
   white-space: nowrap;
   text-decoration: none;
 }
@@ -166,7 +118,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--tug-font-size-xs);
   line-height: 1.6;
 }
 
@@ -180,15 +131,14 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-fold:hover,
-.session-wheel-turn-fold:hover .session-wheel-turn-label-text {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-wheel-turn-chevron {
   align-self: center;
   color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-fold:hover .session-wheel-turn-chevron {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 .session-wheel-turn-value[data-folded] > .session-wheel-turn-paths {

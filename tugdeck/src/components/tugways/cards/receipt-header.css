@@ -1,17 +1,13 @@
-/* @tug-pairings {
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-block-rest | content
-} */
+/* @tug-pairings: none — layout only; the words' type and color are their
+   roles' (`styles/tug-type.css`). */
 
 /* ----------------------------------------------------------------------------
    receipt-header.css — the identity line of a landing receipt
    ----------------------------------------------------------------------------
    The commit, push, join and discard receipts each put one identity line in
-   their header's detail column. A receipt is prose, so the line takes the
-   proportional family the block root's scope class publishes, with the
-   header's mono command face as the fallback for a header standing outside
-   that scope; and the code run that carries the receipt's own sentence takes
-   the line's face rather than the code face its element would otherwise get.
-   Appearance only ([L06]).
+   their header's detail column. The receipt's own sentence is a `line`
+   (`styles/tug-type.css`), and the commit atom beside it takes the ink and
+   the face around it. Layout only ([L06]).
    ----------------------------------------------------------------------------- */
 
 /* The identity is PLAIN INLINE TEXT in the detail column — the same thing
@@ -29,14 +25,4 @@
 .receipt-header {
   display: block;
   min-width: 0;
-  font-family: var(--tugx-commit-subject-font, var(--tugx-block-code-font));
-}
-
-/* The receipt's sentence is a `<code>`, which `.tool-call-header-detail code`
-   hands the column's own family; it is the receipt's sentence rather than a
-   code run, so it takes the line's face instead. */
-/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
-.receipt-header .receipt-header-text {
-  color: var(--tugx-block-text-color);
-  font-family: inherit;
 }

@@ -421,7 +421,7 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
       data-tug-focus={annotated ? "refuse" : undefined}
       data-no-activate={annotated ? "" : undefined}
       leading={
-        <span className="tugx-paths-icon" aria-hidden="true">
+        <span className="tugx-paths-icon" data-type-role="literal" aria-hidden="true">
           {previewKind !== null ? (
             <PathPreviewChip path={path} kind={previewKind} previewKey={pathPreviewKey(path)} />
           ) : (
@@ -431,7 +431,7 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
       }
       trailing={
         refNumber !== null ? (
-          <span className="tugx-paths-ref" data-slot="path-list-ref">
+          <span className="tugx-paths-ref" data-slot="path-list-ref" data-type-role="measure">
             {refNumber}
           </span>
         ) : undefined
@@ -624,6 +624,7 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
       data-empty="false"
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
+      data-type-depth="inner"
     >
       {/* Embedded: portal only the body-specific sort toggle (when shown). */}
       <BodyKindStrip
@@ -640,12 +641,14 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
         actions={actions}
         portalActions={sortToggle}
       >
-        <span className="tugx-paths-count" data-slot="path-list-count">
+        <span className="tugx-paths-count" data-slot="path-list-count" data-type-role="measure">
           {composePathCountLabel(displayPaths.length)}
         </span>
         {truncationLabel !== undefined ? (
           <span
             className="tugx-paths-truncation"
+            data-type-role="aside"
+            data-type-tone="caution"
             data-slot="path-list-truncation"
           >
             {truncationLabel}

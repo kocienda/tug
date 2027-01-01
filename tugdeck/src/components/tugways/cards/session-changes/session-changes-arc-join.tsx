@@ -575,6 +575,7 @@ export function SessionChangesArcJoin({
           <BlockNoticeBand
             tone="error"
             maxLines={8}
+            says="line"
             text={reasons.map(({ slot, text }) => (
               <span key={slot} className="session-changes-arc-join-reason" data-slot={slot}>
                 {text}

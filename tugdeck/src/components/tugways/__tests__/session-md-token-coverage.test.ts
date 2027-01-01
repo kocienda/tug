@@ -92,7 +92,7 @@ describe("markdown token coverage", () => {
     expect(undeclared).toEqual([]);
   });
 
-  test("token vocabulary covers every md-specific typography axis the pass commits to", () => {
+  test("token vocabulary covers every md-specific axis of rhythm and color", () => {
     // Spot-check a representative subset of the *md-specific* tokens so a
     // future refactor that accidentally drops a category fails loudly here.
     //
@@ -102,26 +102,15 @@ describe("markdown token coverage", () => {
     // color, table border, table header bg, footnote color — are
     // intentionally NOT in this list. They live in `--tugx-block-*` via
     // `styles/tugx-block.css`.
+    //
+    // Nor is any face, size, weight or slant: those are the role file's
+    // (`styles/tug-type.css`), and `audit:transcript-type` holds the sheet to it.
     const declared = extractDeclared(read(MARKDOWN_CSS));
     const required: ReadonlyArray<string> = [
       // Body rhythm
       "--tugx-md-body-line-height",
       "--tugx-md-paragraph-margin",
-      // Heading scale (sizes + weights)
-      "--tugx-md-h1-size",
-      "--tugx-md-h2-size",
-      "--tugx-md-h3-size",
-      "--tugx-md-h4-size",
-      "--tugx-md-h5-size",
-      "--tugx-md-h6-size",
-      "--tugx-md-heading-line-height",
-      "--tugx-md-heading-margin-top",
-      "--tugx-md-heading-margin-bottom",
-      "--tugx-md-h1-weight",
-      "--tugx-md-h6-weight",
       // Inline
-      "--tugx-md-strong-weight",
-      "--tugx-md-em-style",
       "--tugx-md-strikethrough-decoration",
       // Links
       "--tugx-md-link-color",
@@ -130,13 +119,11 @@ describe("markdown token coverage", () => {
       // Inline code geometry (chrome comes from --tugx-block-*)
       "--tugx-md-inline-code-padding",
       "--tugx-md-inline-code-radius",
-      "--tugx-md-inline-code-size",
       // Fenced code geometry (chrome + buttons come from --tugx-block-*,
       // --tug-button-xs-*, and --tug7-* ghost-action tokens — the fence
       // matches the tool-block header directly, so no fence-specific
       // header/button geometry tokens remain).
       "--tugx-md-fenced-code-padding",
-      "--tugx-md-fenced-code-size",
       "--tugx-md-fenced-code-line-height",
       "--tugx-md-fenced-code-margin",
       // Blockquote / hr / lists / table / image / footnote — bespoke
@@ -148,12 +135,10 @@ describe("markdown token coverage", () => {
       "--tugx-md-list-indent",
       "--tugx-md-list-margin",
       "--tugx-md-list-item-margin",
-      "--tugx-md-table-header-weight",
       "--tugx-md-table-cell-padding",
       "--tugx-md-table-margin",
       "--tugx-md-image-radius",
       "--tugx-md-image-margin",
-      "--tugx-md-footnote-size",
       // Layout
       "--tugx-md-block-padding-x",
     ];

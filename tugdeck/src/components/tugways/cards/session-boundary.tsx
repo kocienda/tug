@@ -118,7 +118,7 @@ export function SessionBoundary({
           projects it as the boundary's first part. Units pair POSITIONALLY
           with projected parts, so a boundary that marks this span must be
           projected with its event first — see `transcript-search-index.ts`. */}
-      <span className="session-boundary-event" data-tugx-findable="">
+      <span className="session-boundary-event" data-type-role="name" data-tugx-findable="">
         {event}
       </span>
       {detail !== undefined ? <> {detail}</> : null}

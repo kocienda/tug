@@ -4,8 +4,8 @@
  * The wrapper composes `BlockChrome` (frame + the shared
  * `BlockHeader`) and `FileBlock` for its body. The old args-row rule
  * (`.write-tool-block-args`) is gone: the path chip is the header's
- * `identity` and the size + new/overwrite badges render trailing in the
- * header's `meta` cluster ([Q02]) via `TugBadge`. No write-specific
+ * `identity` and the size + new/overwrite are measures trailing in the
+ * header's `meta` cluster ([Q02]). No write-specific
  * header CSS remains; the file is kept as the wrapper's import target
  * ([L19] file pair).
  *

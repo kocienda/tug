@@ -87,7 +87,7 @@ export function TranscriptTurnStrip({
               : (event: React.MouseEvent<HTMLElement>) => open(next, event.currentTarget)
           }
         >
-          +{rest.length}
+          <span data-type-role="measure">+{rest.length}</span>
         </TugPressable>
       ) : null}
     </div>

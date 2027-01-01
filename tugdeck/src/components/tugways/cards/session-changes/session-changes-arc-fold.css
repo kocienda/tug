@@ -17,7 +17,7 @@
  * |--------------------------------------------------|---------------------------------------------------|---------|-----------------------------|
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | .arc-fold-fact, .arc-fold-sha, .arc-fold-cell[data-tone="muted"], .session-changes-arc-join-act, .session-changes-arc-join-fold-sentence |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content | .arc-fold-path, .arc-fold-prose, .session-changes-arc-draft-message |
- * | --tug7-element-tone-icon-normal-danger-rest      | --tug7-surface-global-primary-normal-content-rest | content | .arc-fold-path-danger, .arc-fold-cell[data-tone="danger"] |
+ * | --tug7-element-tone-icon-normal-danger-rest      | --tug7-surface-global-primary-normal-content-rest | content | .arc-fold-cell[data-tone="danger"] |
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-content-rest | content | .arc-fold-fact-caution      |
  */
 
@@ -94,10 +94,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.arc-fold-path-danger {
-  color: var(--tug7-element-tone-icon-normal-danger-rest);
 }
 
 /* Prose in a mono row: a title, a subject, a fold's own name. The family is
@@ -298,10 +294,6 @@
    What is authored here is the stack — subject, summary, totals, areas,
    rounds, detail — and the one rule every fold shares: a
    `data-expanded="false"` host hides the list it stands over.
-
-   Both readings of `--tugx-filerow-name-size` are gone with the markup that
-   read them ([P03]): the rows set their own size now, and it is the row
-   primitive's.
    ------------------------------------------------------------------------- */
 
 .session-changes-arc-brief {

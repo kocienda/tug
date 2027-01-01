@@ -140,9 +140,7 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   padding-inline-start: calc(var(--tugx-qrow-pad-inline) + var(--tugx-qrow-gutter));
-  font-size:   var(--tugx-idialog-description-size);
   line-height: var(--tugx-idialog-description-leading);
-  opacity:     var(--tugx-idialog-description-opacity);
   text-align: left;
 }
 

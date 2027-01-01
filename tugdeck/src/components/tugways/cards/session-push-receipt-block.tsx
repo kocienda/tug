@@ -152,9 +152,7 @@ function PushReceipt({
       <div data-testid="session-push-receipt">
         <BlockChrome
           rootSlot="push-receipt-block"
-          // The commit receipt's scope class first, so the route and the
-          // subjects take the same prose face the commit receipt's do.
-          className="tugx-commit-receipt tugx-push-receipt"
+          className="tugx-push-receipt"
           variant="receipt"
           identity={identity}
           flowTrailing
@@ -172,6 +170,7 @@ function PushReceipt({
               body={pushReceiptBody(subjects)}
               dataSlot="push-receipt-detail"
               findable
+              typed
             />
           ) : null}
         </BlockChrome>

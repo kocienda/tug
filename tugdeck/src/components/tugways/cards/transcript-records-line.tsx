@@ -52,11 +52,12 @@ export function TranscriptRecordsLine({ row, phases, session }: TranscriptRecord
       className="transcript-records-line"
       icon={<BookCheck size={16} aria-hidden="true" />}
       description={
-        <ToolHeaderDetail data-slot="transcript-records-words" tooltip={line}>
+        <ToolHeaderDetail data-slot="transcript-records-words" tooltip={line} says="aside">
           {line}
         </ToolHeaderDetail>
       }
       detail={detail}
+      detailIsWords
       tone={tone}
       {...workedPart}
     />

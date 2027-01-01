@@ -29,9 +29,7 @@ import {
   TEST_TIMEOUT_MS,
   blockHeader,
   mountCensusSurfaces,
-  offSizeNote,
   readRow,
-  spreadAtRowSize,
   summarize,
 } from "./type-baseline-fixture";
 
@@ -99,10 +97,8 @@ describe.skipIf(!SHOULD_RUN)("AT0624: the tool-call header's type baseline", () 
         const row = await readRow(app, blockHeader("tc-read"));
         note(summarize("at0625 glyph host row", row));
         expect(row.found, row.why ?? "").toBe(true);
-        const atSize = spreadAtRowSize(row.runs ?? []);
-        note(offSizeNote("at0625 glyph host row by size", atSize));
         expect(
-          atSize.spread,
+          row.spread ?? NaN,
           "the glyph's offset does not move the text beside it off the line",
         ).toBeLessThanOrEqual(0.5);
 

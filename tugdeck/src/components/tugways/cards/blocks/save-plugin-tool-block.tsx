@@ -213,7 +213,7 @@ function renderSavePluginBody({
     <BlockBody>
       {rows.map(([label, value]) => (
         <TugKeyValueRow key={label} label={label}>
-          <code>{value}</code>
+          <code data-type-role="literal">{value}</code>
         </TugKeyValueRow>
       ))}
       {input.description !== undefined ? (

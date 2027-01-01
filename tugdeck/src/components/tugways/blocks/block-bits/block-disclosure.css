@@ -50,7 +50,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--tug-space-2xs);
-  font-size: var(--tug-font-size-sm);
   color: var(--tug7-element-tone-text-normal-active-rest);
   user-select: none;
 }

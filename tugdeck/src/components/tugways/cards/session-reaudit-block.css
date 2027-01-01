@@ -10,14 +10,8 @@
  * @module components/tugways/cards/session-reaudit-block
  */
 
-/**
- * @tug-pairings
- * | Element                                          | Surface                                          | Role         | Context                              |
- * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-block-status, .reaudit-block-phase, .reaudit-block-limit, .reaudit-block-verdict (color) |
- * | --tug7-element-global-text-normal-success-rest (element-global-text-normal-success-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | success      | verified status (color)              |
- * | --tug7-element-global-text-normal-caution-rest (element-global-text-normal-caution-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | caution      | seated / released status and verdict (color) |
- */
+/* @tug-pairings: none — layout only; the words' type and color are their
+   roles' (`styles/tug-type.css`). */
 
 .reaudit-block-identity {
   display: inline-flex;
@@ -28,8 +22,6 @@
   /* The running dot's pulse travels past its own box, over most of the
      header's gap; this keeps the title clear of it. */
   padding-inline-start: var(--tug-space-xs);
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tugx-toolheader-name-size);
 }
 
 .reaudit-block-title {
@@ -38,9 +30,7 @@
   text-overflow: ellipsis;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-block-status {
-  color: var(--tug7-element-global-text-normal-muted-rest);
   white-space: nowrap;
 }
 
@@ -49,31 +39,11 @@
   flex-direction: column;
   gap: var(--tug-space-xs);
   padding: var(--tugx-block-receipt-inset-block) var(--tugx-block-receipt-inset-inline);
-  font-size: var(--tugx-toolheader-name-size);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-block-phase,
 .reaudit-block-limit,
 .reaudit-block-verdict {
   margin: 0;
-  color: var(--tug7-element-global-text-normal-muted-rest);
   overflow-wrap: anywhere;
-}
-
-.reaudit-block-limit {
-  font-variant-numeric: tabular-nums;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-block-status[data-state="verified"] {
-  color: var(--tug7-element-global-text-normal-success-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-block-status[data-state="seated"],
-.reaudit-block-status[data-state="released"],
-.reaudit-block-body[data-state="seated"] .reaudit-block-verdict,
-.reaudit-block-body[data-state="released"] .reaudit-block-verdict {
-  color: var(--tug7-element-global-text-normal-caution-rest);
 }

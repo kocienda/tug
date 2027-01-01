@@ -75,10 +75,12 @@ describe.skipIf(!SHOULD_RUN)("AT0624: the tool-call header's type baseline", () 
           // spread is legend-band against value-band, two lines rather than
           // one, and family C is what answers for it.
           if (before !== undefined) {
+            // A tool header seats every size on one line, so its whole spread
+            // is held; the quiet line is held at its own size.
             const atSize = spreadAtRowSize(reading.runs ?? []);
             note(offSizeNote(`at0625 census ${surface.key} by size`, atSize));
             expect(
-              atSize.spread,
+              surface.key.endsWith("-tool-header") ? (reading.spread ?? NaN) : atSize.spread,
               `${surface.key} shares one baseline (was ${before.toFixed(2)}px)`,
             ).toBeLessThanOrEqual(0.5);
           }

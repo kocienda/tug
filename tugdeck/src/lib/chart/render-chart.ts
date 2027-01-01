@@ -110,6 +110,7 @@ import {
   effectiveRef,
   foldItemSlots,
   isReportable,
+  refRole,
   slotKind,
   slotLabel,
   wholeRowSlot,
@@ -322,6 +323,7 @@ function engineWithDeadline(): Promise<TuggraphicsEngine> {
 function sourceBlock(source: string): HTMLPreElement {
   const pre = document.createElement("pre");
   pre.className = "tugx-chart-source";
+  pre.dataset.typeRole = "literal";
   pre.textContent = source;
   return pre;
 }
@@ -348,6 +350,7 @@ export const FIGURE_NATURAL_WIDTH_PROPERTY = "--tg-figure-natural-w";
 function showUndrawn(el: HTMLElement, source: string, label: string, notes: HTMLElement | null, diagram: boolean): void {
   const identity = document.createElement("span");
   identity.className = "tugx-chart-title";
+  identity.dataset.typeRole = "name";
   identity.textContent = label;
   const header = buildBlockHeader({
     identity,
@@ -358,6 +361,7 @@ function showUndrawn(el: HTMLElement, source: string, label: string, notes: HTML
   });
   const body = document.createElement("div");
   body.className = "tugx-md-chrome-body";
+  body.dataset.typeDepth = "inner";
   if (notes !== null) body.appendChild(notes);
   body.appendChild(sourceBlock(source));
   el.replaceChildren(header, body);
@@ -366,6 +370,7 @@ function showUndrawn(el: HTMLElement, source: string, label: string, notes: HTML
 function showUnavailable(el: HTMLElement, source: string, message: string, diagram: boolean): void {
   const note = document.createElement("p");
   note.className = "tugx-chart-note";
+  note.dataset.typeRole = "aside";
   note.textContent = message;
   showUndrawn(el, source, diagram ? "Diagram not drawn" : "Chart not drawn", note, diagram);
   el.setAttribute(CHART_STATE_ATTR, "unavailable");
@@ -379,6 +384,7 @@ function showInvalid(
 ): void {
   const list = document.createElement("ul");
   list.className = "tugx-chart-note";
+  list.dataset.typeRole = "aside";
   for (const error of errors) {
     const item = document.createElement("li");
     item.textContent = error.path === "" ? error.message : `${error.path}: ${error.message}`;
@@ -564,6 +570,7 @@ function buildRefAtom(slot: ChartRefSlot, address: string, row: number | null, r
   if (row !== null) span.setAttribute(REF_ROW_ATTR, String(row));
   if (typeof slot === "string") {
     span.className = "tugx-chart-ref";
+    span.dataset.typeRole = refRole(slot);
     span.setAttribute(REF_ATTR, slot);
     return span;
   }
@@ -625,8 +632,10 @@ function buildTable(table: ChartTable, reports: boolean, form: string): HTMLTabl
   const refs = table.refs;
   const el = document.createElement("table");
   el.className = "tugx-chart-table";
+  el.dataset.typeDepth = "inner";
   el.setAttribute(NO_SCAN_ATTR, "");
   const caption = document.createElement("caption");
+  caption.dataset.typeRole = "name";
   caption.textContent = table.caption;
   el.appendChild(caption);
   const thead = document.createElement("thead");
@@ -634,6 +643,7 @@ function buildTable(table: ChartTable, reports: boolean, form: string): HTMLTabl
   table.head.forEach((cell, j) => {
     const th = document.createElement("th");
     th.scope = "col";
+    th.dataset.typeRole = "name";
     th.textContent = cell;
     // A column has no row for the recipe to be asked about, so its count
     // form opens nothing whatever the figure can report.
@@ -647,6 +657,7 @@ function buildTable(table: ChartTable, reports: boolean, form: string): HTMLTabl
     const tr = document.createElement("tr");
     row.forEach((cell, j) => {
       const td = document.createElement("td");
+      td.dataset.typeRole = "line";
       td.textContent = cell;
       if (j === 0) {
         appendAtom(td, refs?.rows[i], `row:${i}`, i, reports);
@@ -686,8 +697,10 @@ function buildRefsFoot(marks: readonly ChartMarkRef[], columns: number): HTMLTab
   for (const mark of marks) {
     const tr = document.createElement("tr");
     const label = document.createElement("td");
+    label.dataset.typeRole = "line";
     label.textContent = mark.label;
     const atom = document.createElement("td");
+    atom.dataset.typeRole = "line";
     atom.colSpan = columns - 1;
     appendAtom(atom, mark.slot, `mark:${mark.index}`, null, false);
     tr.append(label, atom);
@@ -706,7 +719,9 @@ function buildRefsFoot(marks: readonly ChartMarkRef[], columns: number): HTMLTab
 function buildKeyedTable(table: ChartTable): HTMLTableElement {
   const el = document.createElement("table");
   el.className = "tugx-chart-table tugx-diagram-table";
+  el.dataset.typeDepth = "inner";
   const caption = document.createElement("caption");
+  caption.dataset.typeRole = "name";
   caption.textContent = table.caption;
   el.appendChild(caption);
   const thead = document.createElement("thead");
@@ -714,6 +729,7 @@ function buildKeyedTable(table: ChartTable): HTMLTableElement {
   for (const cell of table.head) {
     const th = document.createElement("th");
     th.scope = "col";
+    th.dataset.typeRole = "name";
     th.textContent = cell;
     headRow.appendChild(th);
   }
@@ -726,19 +742,29 @@ function buildKeyedTable(table: ChartTable): HTMLTableElement {
     key.className = "tugx-diagram-key";
     const disc = document.createElement("span");
     disc.className = "tugx-diagram-disc";
+    disc.dataset.typeRole = "measure";
     disc.textContent = row.key;
     key.appendChild(disc);
     const name = document.createElement("td");
     name.className = "tugx-diagram-name";
+    name.dataset.typeRole = "line";
     name.textContent = row.name;
     const what = document.createElement("td");
+    what.dataset.typeRole = "line";
     what.textContent = row.what;
     const where = document.createElement("td");
     where.className = "tugx-diagram-where";
     if (row.where !== "") {
       const code = document.createElement("code");
       code.textContent = row.where;
-      where.appendChild(code);
+      code.dataset.typeRole = "literal";
+      // The tag for a location nothing confirmed. CSS writes its word, so it is no
+      // text of the figure's; the element is there to wear the role.
+      const unresolved = document.createElement("span");
+      unresolved.className = "tugx-diagram-unresolved";
+      unresolved.dataset.typeRole = "key";
+      unresolved.dataset.typeTone = "caution";
+      where.append(code, unresolved);
     }
     tr.append(key, name, what, where);
     tbody.appendChild(tr);
@@ -951,6 +977,7 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
   if (round.table.caption !== "") {
     identity = document.createElement("span");
     identity.className = "tugx-chart-title";
+    identity.dataset.typeRole = "name";
     identity.textContent = round.table.caption;
   } else {
     el.setAttribute(CHART_UNTITLED_ATTR, "");

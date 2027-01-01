@@ -16,7 +16,6 @@
   max-height: min(12rem, 25vh);
   overflow-y: auto;
   margin-bottom: var(--tugx-block-stack-gap);
-  font-size: var(--tug-font-size-sm);
   /* The panel's padding is already the margin; [L20] this is the block's own
      override seam. */
   --tugx-md-block-padding-x: 0;

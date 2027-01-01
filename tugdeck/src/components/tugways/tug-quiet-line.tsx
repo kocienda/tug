@@ -10,13 +10,16 @@
  * sharing the tool-call header's line geometry so a run of notices reads
  * in the transcript's row rhythm without a card.
  *
- * Three tones. `primary` (task steps) — a semibold label in the normal
- * text tone over a muted glyph. `quiet` (background/system notices) — a
- * lighter label in the muted tone over a subtle glyph, one step quieter
- * than a task step. `danger` (the error row) — the one place danger
- * color is spent, tinting glyph + text the true red. Color comes from the
- * real muted / subtle / danger text tokens, never an `opacity` fade, so
- * the register is theme-correct.
+ * Three tones. `primary` (task steps) — the label in the normal text tone
+ * over a muted glyph. `quiet` (background/system notices) — the label in the
+ * muted tone over a subtle glyph, one step quieter than a task step. `danger`
+ * (the error row) — the one place danger color is spent, tinting glyph + text
+ * the true red. Color comes from the real muted / subtle / danger text
+ * tokens, never an `opacity` fade, so the register is theme-correct.
+ *
+ * The type is by role (`tuglaws/transcript-type.md`): the label is a `name`,
+ * the description an `aside`, and the detail a `measure` unless the host says
+ * it is words.
  *
  * The component owns no outer margin — the consuming context (the
  * transcript stack, a gallery group) owns inter-item spacing.
@@ -42,6 +45,9 @@ export type TugQuietLineTone = Extract<TugTone, "primary" | "quiet" | "danger">;
  */
 export type TugQuietLineLayout = "inline" | "block";
 
+/** The label's tone, and a danger row's words with it. */
+const LABEL_TONE = { primary: undefined, quiet: "muted", danger: "bad" } as const;
+
 export interface TugQuietLineProps
   extends React.ComponentPropsWithoutRef<"div"> {
   /** Leading state glyph — a 16px lucide icon. */
@@ -56,6 +62,18 @@ export interface TugQuietLineProps
   description?: React.ReactNode;
   /** Optional second line — exit code, elapsed time, token count. */
   detail?: React.ReactNode;
+  /**
+   * The detail is words, such as why a call failed, and not a figure.
+   * @default false
+   */
+  detailIsWords?: boolean;
+  /**
+   * How deep the row stands: `read` in the transcript's column, `inner` inside
+   * a block.
+   * @selector [data-type-depth="read"] | [data-type-depth="inner"]
+   * @default "read"
+   */
+  depth?: "read" | "inner";
   /**
    * Emphasis register.
    * @selector [data-tone="primary"] | [data-tone="quiet"] | [data-tone="danger"]
@@ -77,6 +95,8 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
       label,
       description,
       detail,
+      detailIsWords = false,
+      depth = "read",
       tone = "quiet",
       layout = "inline",
       className,
@@ -92,6 +112,7 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
         {...rest}
         data-tone={tone}
         data-layout={layout}
+        data-type-depth={depth}
       >
         <span className="tug-quiet-line-icon tug-line-box" aria-hidden="true">
           {icon}
@@ -99,14 +120,24 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
         <div className="tug-quiet-line-main">
           <div className="tug-quiet-line-head">
             {label !== undefined && label !== null ? (
-              <span className="tug-quiet-line-label">{label}</span>
+              <span className="tug-quiet-line-label" data-type-role="name" data-type-tone={LABEL_TONE[tone]}>
+                {label}
+              </span>
             ) : null}
             {description !== undefined && description !== null ? (
-              <span className="tug-quiet-line-description">{description}</span>
+              <span
+                className="tug-quiet-line-description"
+                data-type-role="aside"
+                data-type-tone={tone === "danger" ? "bad" : undefined}
+              >
+                {description}
+              </span>
             ) : null}
           </div>
           {detail !== undefined && detail !== null ? (
-            <span className="tug-quiet-line-detail">{detail}</span>
+            <span className="tug-quiet-line-detail" data-type-role={detailIsWords ? "aside" : "measure"}>
+              {detail}
+            </span>
           ) : null}
         </div>
       </div>

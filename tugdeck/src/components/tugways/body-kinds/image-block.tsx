@@ -251,7 +251,7 @@ export const ImageBlock: React.FC<ImageBlockProps> = ({
         />
       ) : null}
       {status === "error" ? (
-        <figcaption className="tugx-image-error" data-slot="image-error">
+        <figcaption className="tugx-image-error" data-slot="image-error" data-type-role="line">
           {composeImageErrorCaption(src, alt)}
         </figcaption>
       ) : null}

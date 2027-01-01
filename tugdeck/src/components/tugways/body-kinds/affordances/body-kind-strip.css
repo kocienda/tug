@@ -25,7 +25,6 @@
    written by the component. */
 /* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-body-kind-strip-label {
-  font-weight: var(--tug-font-weight-semibold);
   color: var(--tugx-block-text-color);
   white-space: nowrap;
   overflow: hidden;

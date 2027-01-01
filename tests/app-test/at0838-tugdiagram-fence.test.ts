@@ -112,7 +112,7 @@ const READ_FACTS = `(function(){
     var a = td.querySelector("[data-tug-annotation]");
     return {
       annotation: a === null ? "" : (a.getAttribute("data-tug-annotation") || ""),
-      after: getComputedStyle(td, "::after").content
+      after: getComputedStyle(td.querySelector(".tugx-diagram-unresolved"), "::after").content
     };
   }
   return {

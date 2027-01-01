@@ -371,7 +371,7 @@ function projectHeader(
         ),
       };
     case ListAgentsToolBlock:
-      // No input worth a target; the count badge is not projected.
+      // No input worth a target; the count is not projected.
       return { name: "ListAgents" };
     case ReportFindingsToolBlock:
       return {

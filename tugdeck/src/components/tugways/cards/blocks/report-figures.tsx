@@ -39,6 +39,7 @@ import React, { useCallback, useId, useRef, useState } from "react";
 
 import {
   failurePreview,
+  failureRuns,
   formatSecs,
   landingOrder,
   reportTable,
@@ -47,6 +48,7 @@ import {
   type ReportChildRow,
   type ReportRow,
 } from "@/lib/report-model";
+import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
 import { reportFoldOpen, setReportFoldOpen } from "@/lib/report-folds";
 import type { Report, RunUnit, RunUnitStatus } from "@/lib/report-store";
 
@@ -409,6 +411,7 @@ function RedRows({
         verdict={WORD[unit.status]}
         time={unit.secs !== undefined ? formatSecs(unit.secs) : undefined}
         description={first ? unit.history : why || unit.history}
+        failureWords={!first && why !== ""}
         {...(opens ? { open, onOpenChange: setOpen, controls: id } : {})}
       />
       {says ? (
@@ -426,6 +429,10 @@ function RedRows({
   );
 }
 
+/**
+ * A failure's own words, then what was printed, then what the record says of
+ * it. A file either of the first two names opens, at the line it gives.
+ */
 function Failure({
   title,
   message,
@@ -437,15 +444,35 @@ function Failure({
   history?: string;
   whole?: boolean;
 }): React.ReactElement {
+  const ref = useAnnotatedElement<HTMLDivElement>([title, message]);
   return (
     <div
+      // The annotator marks the text in place, so new text is a new element.
+      key={`${title ?? ""}\n${message ?? ""}`}
+      ref={ref}
       className="report-figure-red-text"
       data-slot={whole ? "report-figure-red-full" : "report-figure-red-preview"}
       data-whole={whole ? "" : undefined}
     >
-      {title !== undefined ? <div>{title}</div> : null}
-      {message !== undefined ? <div className="report-figure-red-message">{message}</div> : null}
-      {history !== undefined ? <div className="report-figure-red-message">{history}</div> : null}
+      {title !== undefined ? (
+        <div data-type-role="line">
+          {failureRuns(title).map((run, i) =>
+            run.location ? (
+              <span key={i} data-type-role="literal">
+                {run.text}
+              </span>
+            ) : (
+              run.text
+            ),
+          )}
+        </div>
+      ) : null}
+      {message !== undefined ? (
+        <div data-type-role="literal" data-type-tone="muted">
+          {message}
+        </div>
+      ) : null}
+      {history !== undefined ? <div data-type-role="aside">{history}</div> : null}
     </div>
   );
 }

@@ -429,7 +429,7 @@ function Half({ title, parts }: { title: string; parts: readonly ConversationPar
   // One line of work is named at the heading's far end; several name themselves.
   const [only] = parts.length === 1 ? parts : [];
   return (
-    <section className="work-conversation-half session-transcript-type" data-slot="work-conversation-half" aria-label={title}>
+    <section className="work-conversation-half session-transcript-type" data-type-depth="read" data-slot="work-conversation-half" aria-label={title}>
       <div className="work-conversation-head">
         <h4 className="work-conversation-title">{title}</h4>
         {only !== undefined ? <PartSession part={only} /> : null}
@@ -519,7 +519,7 @@ function Row({ row }: { row: ConversationRow }): React.ReactElement {
   if (row.kind === "landing") return <p className="work-conversation-line">{row.text}</p>;
   // Where the Session card has the turn's address, and set as it is, but it goes to the turn.
   const address = (who: ConversationEntry["who"]): React.ReactElement => (
-    <span className="work-conversation-address">
+    <span className="work-conversation-address" data-type-role="measure">
       <SessionTurnLink session={turn.session_id} at={turn.opened_at}>
         {turnName(who, turn.number)}
       </SessionTurnLink>

@@ -1,0 +1,64 @@
+{
+  "about": "The transcript type audit's ratchet (scripts/audit-transcript-type.ts). Per stylesheet that draws inside a transcript, how many declarations of each type property it still makes for itself. The audit fails on a file with more than listed (a new one) and on a file with fewer (a stale entry, to be lowered or removed), so the list can only shrink. Never raise a number or add a file: give the text a role instead. Why an entry stands is said beside its file in the audit's reach, and an entry with no reason there fails.",
+  "allowed": {
+    "src/components/tugways/body-kinds/chart-block.css": {
+      "font-family": 4,
+      "font-size": 4,
+      "font-weight": 6
+    },
+    "src/components/tugways/cards/attachment-preview.css": {
+      "font-family": 1,
+      "font-size": 1
+    },
+    "src/components/tugways/cards/commit-presentation.css": {
+      "font-family": 6,
+      "font-size": 6
+    },
+    "src/components/tugways/cards/session-card.css": {
+      "font-family": 6,
+      "font-size": 8,
+      "font-weight": 5,
+      "letter-spacing": 3,
+      "text-transform": 3
+    },
+    "src/components/tugways/cards/session-changes/session-changes-arc-fold.css": {
+      "font-family": 7,
+      "font-size": 10,
+      "font-weight": 2,
+      "letter-spacing": 1
+    },
+    "src/components/tugways/cards/session-identity.css": {
+      "font-family": 1,
+      "font-size": 3,
+      "font-weight": 1
+    },
+    "src/components/tugways/tug-atom-ref.css": {
+      "font-family": 1,
+      "font-size": 1
+    },
+    "src/components/tugways/tug-callsign.css": {
+      "font-family": 1,
+      "font-size": 9,
+      "font-weight": 1
+    },
+    "src/components/tugways/tug-commit-atom.css": {
+      "font-family": 1,
+      "letter-spacing": 1
+    },
+    "src/components/tugways/tug-markdown-text.css": {
+      "font-family": 1
+    },
+    "src/components/tugways/tug-meta-run.css": {
+      "font-family": 1,
+      "font-size": 3
+    },
+    "src/components/tugways/tug-state-mark.css": {
+      "font-weight": 1
+    },
+    "src/components/tugways/tug-syntax-classes.css": {
+      "font-family": 1,
+      "font-style": 2,
+      "font-weight": 2
+    }
+  }
+}

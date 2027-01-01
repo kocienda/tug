@@ -47,7 +47,8 @@
  *       fold's,
  *       [L16] pairings declared, [L17] aliases resolve in one hop,
  *       [L19] component authoring guide, [L20] owns `--tugx-progress-table-*`,
- *       [L44] one height in every state
+ *       [L44] one height in every state. The words are typed by role:
+ *       `tuglaws/transcript-type.md`
  * Decisions: [D220] red and green at two lightnesses
  *
  * @module components/tugways/tug-progress-table
@@ -110,6 +111,18 @@ const DOT: Record<
   unreported: { tone: "caution", state: "stopped", "aria-label": "no report" },
 };
 
+/** The tone a verdict takes from how its result came out; a result not in yet has none. */
+const VERDICT_TONE: Partial<Record<TugProgressRowState, "good" | "bad" | "caution">> = {
+  passed: "good",
+  pass: "good",
+  failed: "bad",
+  fail: "bad",
+  error: "bad",
+  stalled: "caution",
+  stopped: "caution",
+  unreported: "caution",
+};
+
 /** As large as a dot can be with its pulse, 1.75 of it, inside a 24 px row. */
 const DOT_PX = 13;
 
@@ -143,6 +156,7 @@ export const TugProgressTable = React.forwardRef<HTMLDivElement, TugProgressTabl
         data-slot="tug-progress-table"
         className={cn("tug-progress-table", className)}
         {...rest}
+        data-type-depth="inner"
         data-show-time={showTime ? undefined : "false"}
       >
         {children}
@@ -194,7 +208,7 @@ export interface TugProgressRowProps extends Omit<React.ComponentPropsWithoutRef
    */
   state: TugProgressRowState;
   /**
-   * Sets the name in the code face, for a file's or a test's.
+   * Says the name is a file's or a test's, which is a literal.
    * @selector [data-mono="true"]
    * @default false
    */
@@ -223,6 +237,12 @@ export interface TugProgressRowProps extends Omit<React.ComponentPropsWithoutRef
    * failed. They give way before the name does.
    */
   description?: string;
+  /**
+   * Says the description is a failure's own words, which are read as the line
+   * and not as an aside to it.
+   * @default false
+   */
+  failureWords?: boolean;
   /** How a result came out, in the state's colour: `PASS`. */
   verdict?: string;
   /** How far along it is, in words: `12/28 files`. */
@@ -261,6 +281,7 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
     track,
     wall,
     description,
+    failureWords = false,
     verdict,
     count,
     countRoom,
@@ -276,7 +297,11 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
   ref,
 ) {
   const words = [
-    verdict !== undefined ? <span key="verdict" className="tug-progress-row-verdict">{verdict}</span> : null,
+    verdict !== undefined ? (
+      <span key="verdict" className="tug-progress-row-verdict" data-type-role="key" data-type-tone={VERDICT_TONE[state]}>
+        {verdict}
+      </span>
+    ) : null,
     count !== undefined && count !== "" ? count : null,
   ].filter((part) => part !== null);
   const line = (
@@ -289,34 +314,47 @@ export const TugProgressRow = React.forwardRef<HTMLDivElement, TugProgressRowPro
         ) : (
           <span className="tug-progress-row-no-dot" />
         )}
-        <TugMiddleCut text={label} className="tug-progress-row-label" />
+        <TugMiddleCut
+          text={label}
+          className="tug-progress-row-label"
+          data-type-role={mono ? "literal" : showDot ? "name" : "aside"}
+        />
         {description !== undefined ? (
           <TugMiddleCut
             text={description}
             className="tug-progress-row-description"
+            data-type-role={failureWords ? "line" : "aside"}
             data-empty={description === "" ? "" : undefined}
           />
         ) : null}
       </span>
       <span className="tug-progress-row-count">
-        {words.length > 0 ? (
-          <span className="tug-progress-row-words" data-room={countRoom}>
-            {words.map((part, i) => (
-              <React.Fragment key={i}>
-                {i > 0 ? " · " : null}
-                {part}
-              </React.Fragment>
-            ))}
-          </span>
-        ) : null}
-        {failed > 0 ? (
-          <span className="tug-progress-row-reds">
-            {words.length > 0 ? " · " : null}
-            <span className="tug-progress-row-failed">{NUMBER.format(failed)} failed</span>
+        {words.length > 0 || failed > 0 ? (
+          <span data-type-role="measure">
+            {words.length > 0 ? (
+              <span className="tug-progress-row-words" data-room={countRoom}>
+                {words.map((part, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 ? " · " : null}
+                    {part}
+                  </React.Fragment>
+                ))}
+              </span>
+            ) : null}
+            {failed > 0 ? (
+              <span className="tug-progress-row-reds">
+                {words.length > 0 ? " · " : null}
+                <span className="tug-progress-row-failed" data-type-role="measure" data-type-tone="bad">
+                  {NUMBER.format(failed)} failed
+                </span>
+              </span>
+            ) : null}
           </span>
         ) : null}
       </span>
-      <span className="tug-progress-row-time">{time}</span>
+      <span className="tug-progress-row-time">
+        {time !== undefined && time !== "" ? <span data-type-role="measure">{time}</span> : null}
+      </span>
       <span className="tug-progress-row-chevron">
         {open !== undefined ? <ChevronDown aria-hidden="true" /> : null}
       </span>

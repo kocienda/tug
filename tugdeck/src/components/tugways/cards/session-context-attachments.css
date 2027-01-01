@@ -21,9 +21,8 @@
   padding-left: var(--tug-space-sm);
 }
 
-/* Quiet attribution line — matches the transcript's other quiet lines
-   (timestamp / sequence): the shared muted color at the 0.85em quiet-line
-   scale anchored to the transcript root (see session-card.css). */
+/* Quiet attribution line: the source's icon, in the muted ink of the aside
+   beside it. */
 .session-context-attachment-heading {
   display: flex;
   flex-direction: row;
@@ -31,8 +30,6 @@
   gap: var(--tug-space-xs);
   margin-bottom: 2px;
   color: var(--tug7-element-global-text-normal-muted-rest);
-  font-family: var(--tug-font-family-sans);
-  font-size: 0.85em;
 }
 
 .session-context-attachment-icon {
@@ -40,20 +37,10 @@
   align-items: center;
 }
 
-.session-context-attachment-label {
-  font-variant-numeric: tabular-nums;
-}
-
-/* The block body renders at the shared markdown scale but slightly muted so
-   the user's own prose below stays the visual lead. */
+/* The body stands at the `inner` depth the attachment names, one step under
+   the user's own prose below. */
 .session-context-attachment-body {
-  font-size: 0.86rem;
-  color: var(--tug7-element-global-text-normal-muted-rest);
   --tugx-md-block-padding-x: 0px;
-}
-
-.session-context-attachment-body .tugx-md-block {
-  font-size: 1em;
 }
 
 .session-context-attachment-body > :first-child {

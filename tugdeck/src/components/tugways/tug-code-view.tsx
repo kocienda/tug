@@ -199,13 +199,12 @@ const tugCodeViewTheme: Extension = EditorView.theme({
   "&": {
     backgroundColor: "transparent",
     color: "var(--tugx-block-text-color)",
-    fontFamily: "var(--tugx-block-code-font)",
-    fontSize: "var(--tugx-block-code-font-size)",
     lineHeight: "var(--tugx-block-code-line-height)",
     outline: "none",
   },
   ".cm-scroller": {
-    fontFamily: "var(--tugx-block-code-font)",
+    // CodeMirror's own theme names a face here; the text takes the host's role.
+    fontFamily: "inherit",
     lineHeight: "var(--tugx-block-code-line-height)",
     // Reserve scrollbar space in layout even when no scrollbar is
     // visible so growing content doesn't induce horizontal jitter.
@@ -226,7 +225,7 @@ const tugCodeViewTheme: Extension = EditorView.theme({
     backgroundColor: "var(--tugx-codeview-gutter-bg)",
     borderRight: "1px solid var(--tugx-codeview-gutter-border)",
     color: "var(--tugx-codeview-gutter-text)",
-    fontFamily: "var(--tugx-block-code-font)",
+    fontFamily: "inherit",
   },
   ".cm-lineNumbers .cm-gutterElement": {
     padding: "0 var(--tugx-codeview-gutter-padding-x)",
@@ -835,6 +834,8 @@ export const TugCodeView = React.forwardRef<
         data-slot="tug-code-view"
         className={cn("tug-code-view", className)}
         {...rest}
+        data-type-depth="inner"
+        data-type-role="literal"
       />
     </ResponderScope>
   );

@@ -138,9 +138,11 @@ export function buildPromptOfferFrame(pre: HTMLElement, codeEl: HTMLElement): HT
 
   const strip = document.createElement("div");
   strip.className = PROMPT_OFFER_STRIP_CLASS;
+  strip.dataset.typeDepth = "inner";
 
   const name = document.createElement("span");
   name.className = "tugx-md-prompt-name";
+  name.dataset.typeRole = "name";
   name.textContent = "Prompt";
   strip.appendChild(name);
 

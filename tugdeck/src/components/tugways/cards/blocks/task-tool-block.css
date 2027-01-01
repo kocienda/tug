@@ -13,8 +13,8 @@
  *    chrome via `rootSlot`).
  *  - [L20] all visible declarations consume tokens from one of the
  *    composed components — no new `--tugx-*` slot is introduced. The
- *    agent-type `<code>` and the description ride the chrome's args-row
- *    typography; the description is muted via `--tugx-agent-meta-color`.
+ *    agent type is a `literal` and the description a `line`
+ *    (`styles/tug-type.css`).
  *    Lifecycle status is the header dot's alone ([D02]) — this row
  *    paints no status text.
  */
@@ -48,16 +48,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: var(--tug-font-weight-semibold);
 }
 
-/* The task description — a muted secondary detail after the agent-type
- * label, end-ellipsized so a long description never pushes the trailing
- * badge off the row. */
+/* The task description, after the agent-type label, end-ellipsized so a long
+ * description never pushes the trailing count off the row. */
 .task-tool-block-description {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--tugx-agent-meta-color);
 }

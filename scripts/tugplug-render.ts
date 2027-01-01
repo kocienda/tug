@@ -384,6 +384,21 @@ function unlessGone<T>(read: () => T, gone: T): T {
 }
 
 /**
+ * What `dir` holds, or nothing when it is not there. Another process may move
+ * it aside and delete it while it is being listed, which leaves a listing of
+ * part of it, so one counts only if the same directory still stands afterwards.
+ */
+function listStanding(dir: string): string[] {
+  const standing = () => statSync(dir, { throwIfNoEntry: false })?.ino;
+  for (;;) {
+    const before = standing();
+    if (before === undefined) return [];
+    const there = unlessGone(() => readdirSync(dir), []);
+    if (standing() === before) return there;
+  }
+}
+
+/**
  * Write the plugin to `out`, replacing an earlier rendering whole so no file
  * outlives its source. A rendering already there with the same contents is left
  * untouched, so test processes that share one do not pull it from under each
@@ -398,8 +413,7 @@ export function writePlugin(out: string, source = SOURCE): void {
     throw new Error(`the produced directory must be named ${names}: ${target}`);
   }
   const inSource = relative(realpathSync(source), unlessGone(() => realpathSync(target), target));
-  // Listed once, so another process's swap is seen as before it or after it.
-  const there = unlessGone(() => readdirSync(target), []);
+  const there = listStanding(target);
   if (!inSource.startsWith("..") || there.includes("engines")) {
     throw new Error(`refusing to write over the plugin's source: ${target}`);
   }

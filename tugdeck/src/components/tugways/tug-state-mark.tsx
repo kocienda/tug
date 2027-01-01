@@ -66,16 +66,29 @@ export interface TugStateMarkProps extends React.ComponentPropsWithoutRef<"span"
    * @default "line"
    */
   layout?: TugStateMarkLayout;
+  /**
+   * How deep the mark stands, which is the size of its words: `read` at the
+   * transcript's own line, `inner` everywhere else. A `run` takes its host's.
+   * @selector [data-type-depth="read"] | [data-type-depth="inner"]
+   * @default "inner"
+   */
+  depth?: "read" | "inner";
   /** What can be done about the state, at the band's trailing edge. */
   trailing?: React.ReactNode;
 }
 
 export const TugStateMark = React.forwardRef<HTMLSpanElement, TugStateMarkProps>(
   function TugStateMark(
-    { icon, label, labelGives = false, description, tone = "default", layout = "line", trailing, className, ...rest },
+    { icon, label, labelGives = false, description, tone = "default", layout = "line", depth = "inner", trailing, className, ...rest },
     ref,
   ) {
-    const why = <span className="tug-state-mark-description">{description}</span>;
+    // A run is part of its host's sentence, so its words wear no role of their own.
+    const typed = layout !== "run";
+    const why = (
+      <span className="tug-state-mark-description" data-type-role={typed ? "aside" : undefined}>
+        {description}
+      </span>
+    );
     return (
       <span
         ref={ref}
@@ -85,11 +98,14 @@ export const TugStateMark = React.forwardRef<HTMLSpanElement, TugStateMarkProps>
         data-tone={tone}
         data-layout={layout}
         data-label-gives={labelGives ? "" : undefined}
+        data-type-depth={typed ? depth : undefined}
       >
         <span className="tug-state-mark-icon" aria-hidden="true">
           {icon}
         </span>
-        <span className="tug-state-mark-label">{label}</span>
+        <span className="tug-state-mark-label" data-type-role={typed ? "name" : undefined}>
+          {label}
+        </span>
         {description === undefined || description === null ? null : (
           <>
             {/* The gap is the layout's; the space is for a copy and a screen reader. */}

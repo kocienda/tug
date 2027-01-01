@@ -43,7 +43,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tugx-block-chrome-bg */
@@ -59,7 +58,6 @@
 
 .tugx-chart-report-group {
   padding-top: var(--tug-space-xs);
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 .tugx-chart-report-rows {
@@ -124,7 +122,6 @@
 
 /* A run's status word and a span's label: the row's own name. */
 .tugx-chart-report-status-word {
-  font-weight: var(--tug-font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -137,8 +134,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
 }
 
 /* The commits touching a path, under its row: a report of its own, set in
@@ -170,8 +165,6 @@
   justify-self: end;
   padding-block: 1px;
   white-space: nowrap;
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 

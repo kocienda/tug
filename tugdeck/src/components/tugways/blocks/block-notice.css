@@ -2,7 +2,6 @@
    - --tugx-block-strip-bg / --tugx-block-strip-padding                 (shared chrome strip surface)
    - --tugx-block-strip-border                                          (band→body divider)
    - --tugx-block-text-color                                            (neutral notice text)
-   - --tugx-block-code-font                                             (shared mono family)
 */
 
 /**
@@ -29,14 +28,13 @@ body {
      tone glyph sits the same distance from its text as the lifecycle dot does
      from the header label — the notice reads as a continuation of that column. */
   --tugx-toolnotice-gap: var(--tug-space-sm);
-  --tugx-toolnotice-text-size: var(--tug-font-size-sm);
   /* Matches the 14px header lifecycle dot so the tone glyph sits in the same
      column at the same diameter — the notice reads as a continuation of the
      header's left edge, not a wider icon. */
   --tugx-toolnotice-icon-size: 14px;
   /* The one-line box the icon centers in — also the text's line height, so
-     the icon and the first text line share a baseline. */
-  --tugx-toolnotice-line: calc(var(--tug-font-size-sm) * 1.5);
+     the icon stands level with the first text line. */
+  --tugx-toolnotice-line: calc(var(--tug-type-size-inner) * 1.5);
 }
 
 .tool-block-notice {
@@ -54,8 +52,6 @@ body {
      expanded block is this header→content divider). */
   border-top: 1px solid var(--tugx-block-strip-border);
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-toolnotice-text-size);
 }
 
 /* Tone → icon color. Only the glyph is tinted; the surface and text stay
@@ -97,8 +93,9 @@ body {
   height: var(--tugx-toolnotice-icon-size);
 }
 
-/* The explanation — mono, whitespace preserved, clamped at N lines with a
- * trailing ellipsis. The full detail lives in the body, one expand away. */
+/* The explanation — whitespace preserved, clamped at N lines with a trailing
+ * ellipsis. The full detail lives in the body, one expand away. Its type is
+ * its role's: a tool's own output is a `literal`, a sentence of ours a `line`. */
 .tool-block-notice-text {
   flex: 1 1 auto;
   min-width: 0;

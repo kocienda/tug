@@ -543,14 +543,12 @@ body {
   list-style: none;
 }
 
-/* The mono comes from the transcript's own inline-code token and nowhere else
-   — a size authored here would be a second number for the same ink, which is
-   what made the masthead's mono read too big beside its sans. The
-   description's `<code>` already reads it through `.tugx-md-block code`; the
-   beat's raw block HTML has no such ancestor, so it reads it here. */
+/* The mono is set a little under the row's own sans, on both lines. A row's
+   type is the row's and not a transcript depth, so this is a ratio of whatever
+   size the line has. */
 :is(.tug-session-row-description, .tug-session-row .tug-activity-line) code {
   font-family: var(--tugx-block-code-font, var(--tug-font-family-mono));
-  font-size: var(--tugx-md-inline-code-size);
+  font-size: 0.95em;
 }
 
 /* The arc line: a fact ABOUT the row, so it is drawn inside it and takes the

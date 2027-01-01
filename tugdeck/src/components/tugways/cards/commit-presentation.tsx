@@ -241,6 +241,7 @@ export function CommitMessage({
   highlightQuery,
   dataSlot,
   findable = false,
+  typed = false,
 }: {
   /** The message body (subject excluded — it leads the identity line). */
   body: string;
@@ -254,6 +255,10 @@ export function CommitMessage({
    *  receipt rows set it; the History shade (outside the transcript) does
    *  not. */
   findable?: boolean;
+  /** The message stands in a transcript's receipt, so its type is by role
+   *  (`tuglaws/transcript-type.md`), at the depth of a block's inside. The
+   *  History shade and the Commit card keep the commit scale. */
+  typed?: boolean;
 }): React.ReactElement {
   return (
     <TugMarkdownText
@@ -261,7 +266,9 @@ export function CommitMessage({
       highlightQuery={highlightQuery}
       className="tugx-commit-message"
       data-slot={dataSlot}
+      data-type-depth={typed ? "inner" : undefined}
       findable={findable}
+      typed={typed}
     />
   );
 }

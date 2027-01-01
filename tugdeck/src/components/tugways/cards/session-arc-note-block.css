@@ -1,13 +1,5 @@
-/* @tug-pairings {
-  --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | content
-} */
-
-/**
- * @tug-pairings
- * | Element                                      | Surface                                           | Role    | Context                    |
- * |----------------------------------------------|---------------------------------------------------|---------|----------------------------|
- * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | content | .session-arc-note-name     |
- */
+/* @tug-pairings: none — layout only; the words' type and color are their
+   roles' (`styles/tug-type.css`). */
 
 /* ============================================================================
    Arc-note quiet line — the between-turns seat, and the name run both seats share
@@ -22,9 +14,8 @@
  * column of conversation whichever seat a note took.
  *
  * The label node carries two runs rather than one ([B03]): the arc's name,
- * quiet, then the gesture's bold verb. Only the name is styled here — the
- * verb, the row's geometry and its colour are all `TugQuietLine`'s under
- * `tone="primary"`, and this file reaches into none of them ([L20]).
+ * an `aside`, then the gesture's verb, the label's own `name`. The row's
+ * geometry is `TugQuietLine`'s, and this file reaches into none of it ([L20]).
  *
  * Both seats take the Task marker's vertical rhythm ([B05]) — one
  * `margin-block` per row rather than an adjacency scheme, which is the
@@ -43,9 +34,6 @@
  */
 
 body {
-  /* The name's own slot — a step quieter than the verb beside it. */
-  --tugx-arc-note-name-color: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-arc-note-name-weight: var(--tug-font-weight-regular);
   /* The vertical rhythm both seats take: a quiet line's own gap, so a run of
      step notes reads as one list rather than as rows standing apart. */
   --tugx-arc-note-row-margin: var(--tug-space-xs);
@@ -72,10 +60,4 @@ body {
  */
 .session-arc-note-label {
   display: inline;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-arc-note-name {
-  color: var(--tugx-arc-note-name-color);
-  font-weight: var(--tugx-arc-note-name-weight);
 }

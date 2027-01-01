@@ -73,7 +73,6 @@ import "./skill-tool-block.css";
 
 import React from "react";
 
-import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
@@ -237,7 +236,7 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
                   className="skill-tool-block-args-markdown"
                 />
               ) : (
-                <code data-slot="skill-tool-block-args-inline">
+                <code data-slot="skill-tool-block-args-inline" data-type-role="literal">
                   {skillInput.args}
                 </code>
               )}
@@ -245,7 +244,7 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
           ) : null}
           {hasResultLabel ? (
             <TugKeyValueRow label="result">
-              <TugLabel size="sm">{resultPresentation.text}</TugLabel>
+              {resultPresentation.text}
             </TugKeyValueRow>
           ) : null}
         </BlockBody>

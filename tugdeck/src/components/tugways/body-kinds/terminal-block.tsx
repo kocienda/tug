@@ -405,6 +405,7 @@ function buildTruncationIndicator(droppedCount: number): HTMLElement {
   const el = document.createElement("div");
   el.className = "tugx-term-truncation";
   el.dataset.slot = "terminal-truncation";
+  el.dataset.typeRole = "aside";
   el.textContent = `… ${droppedCount.toLocaleString()} earlier line${
     droppedCount === 1 ? "" : "s"
   } truncated`;
@@ -428,6 +429,7 @@ function buildFooter(data: TerminalData): HTMLElement | null {
     const isZero = data.exitCode === 0;
     exit.className = `tugx-term-exit tugx-term-exit--${isZero ? "zero" : "nonzero"}`;
     exit.dataset.slot = "terminal-exit";
+    exit.dataset.typeRole = "key";
     exit.textContent = `exit ${data.exitCode}`;
     footer.appendChild(exit);
   }
@@ -436,6 +438,7 @@ function buildFooter(data: TerminalData): HTMLElement | null {
     const intr = document.createElement("span");
     intr.className = "tugx-term-interrupted";
     intr.dataset.slot = "terminal-interrupted";
+    intr.dataset.typeRole = "key";
     intr.textContent = "interrupted";
     footer.appendChild(intr);
   }
@@ -444,6 +447,7 @@ function buildFooter(data: TerminalData): HTMLElement | null {
     const dur = document.createElement("span");
     dur.className = "tugx-term-duration";
     dur.dataset.slot = "terminal-duration";
+    dur.dataset.typeRole = "measure";
     dur.textContent = formatDuration(data.durationMs);
     footer.appendChild(dur);
   }
@@ -461,6 +465,7 @@ function appendLineBody(container: HTMLElement, lines: ParsedLine[]): void {
   const pre = document.createElement("pre");
   pre.className = "tugx-term-pre";
   pre.dataset.slot = "terminal-pre";
+  pre.dataset.typeRole = "literal";
   for (const line of lines) {
     pre.appendChild(buildLineElement(line));
   }
@@ -904,6 +909,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
       <div
         ref={composedRootRef}
         data-slot={DATA_SLOT_ROOT}
+        data-type-depth="inner"
         data-empty="true"
         data-embedded={embedded ? "true" : undefined}
         data-collapsed={overThreshold ? (collapsed ? "true" : "false") : undefined}

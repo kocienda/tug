@@ -66,8 +66,8 @@ export interface BodyKindStripProps {
   labelSlot?: string;
   /**
    * The label's maximum width. When given, the shared label rule applies
-   * (semibold, block text color, one ellipsized line); when omitted the
-   * label wears only its own class, for a kind whose label is styled apart.
+   * (a name, one ellipsized line); when omitted the label is a literal and
+   * wears only its own class, for a kind whose label is a command.
    */
   labelWidth?: string;
   /** The actions cluster's `data-slot`, standalone and portaled alike. */
@@ -100,6 +100,7 @@ export function BodyKindStrip({
     <div
       ref={headerRef}
       className={`${className} tugx-block-strip`}
+      data-type-depth="inner"
       data-slot={dataSlot}
     >
       {label !== undefined ? (
@@ -110,6 +111,7 @@ export function BodyKindStrip({
               : `${labelClassName} tugx-body-kind-strip-label`
           }
           data-slot={labelSlot}
+          data-type-role={labelWidth === undefined ? "literal" : "name"}
           style={labelWidth === undefined ? undefined : { maxWidth: labelWidth }}
         >
           {label}

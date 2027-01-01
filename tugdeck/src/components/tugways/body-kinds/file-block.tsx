@@ -876,6 +876,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
       data-collapsed={collapsed ? "true" : "false"}
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
+      data-type-depth="inner"
       tabIndex={-1}
     >
       {/* Embedded, the affordances are null (the chrome owns Copy and the
@@ -892,6 +893,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
       >
         <span
           className="tugx-file-path"
+          data-type-role="literal"
           data-slot="file-path"
           title={data.filePath}
           data-tug-focus="refuse"
@@ -914,11 +916,11 @@ export const FileBlock: React.FC<FileBlockProps> = ({
           {basename(data.filePath)}
         </span>
         {language !== undefined ? (
-          <span className="tugx-file-lang" data-slot="file-lang">
+          <span className="tugx-file-lang" data-slot="file-lang" data-type-role="key">
             {language}
           </span>
         ) : null}
-        <span className="tugx-file-counts" data-slot="file-counts">
+        <span className="tugx-file-counts" data-slot="file-counts" data-type-role="measure">
           {headerLabel}
         </span>
       </BodyKindStrip>

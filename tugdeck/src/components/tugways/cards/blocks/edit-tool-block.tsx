@@ -8,7 +8,7 @@
  *     the file's basename as an inline `<TugAtomRef>` (a muted file
  *     glyph + basename in the header's code font, no box — the display
  *     form that replaced the boxed atom chip) + an inline `+N −M`
- *     change-count badge computed from the diff. `MultiEdit` resolves
+ *     change count computed from the diff. `MultiEdit` resolves
  *     to this wrapper through the `multiedit → edit` alias ([D16]);
  *     the header shows whatever name the wire carried, so a MultiEdit
  *     call reads as "MultiEdit" — honest over relabelled.
@@ -41,8 +41,8 @@
  *     copies, with `tool_use.input` as the backstop. `DiffBlock`
  *     lazy-loads `tugdiff-wasm` for that source. In this degraded path
  *     a `replace_all` edit shows the representative single replacement
- *     (there is no full-file content to do better with); the change-
- *     count badge is omitted because the counts aren't known wrapper-
+ *     (there is no full-file content to do better with); the change
+ *     count is omitted because the counts aren't known wrapper-
  *     side until the body computes them.
  *
  * Streaming / error:
@@ -71,8 +71,8 @@
  *    `data-slot="edit-tool-block"` (delegated via the chrome's
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*` and the body's
- *    `--tugx-diff-*`; the change-count `+N −M` badge pair renders
- *    monochrome in the header's own text color, no add / remove tint (the
+ *    `--tugx-diff-*`; the change count's `+N −M` pair of measures renders
+ *    monochrome, no add / remove tint (the
  *    house monochrome doctrine, [P27]). No new tokens.
  *
  * Decisions:
@@ -97,6 +97,7 @@ import {
 } from "@/lib/diff/edit-diff";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderFile } from "@/components/tugways/blocks/tool-header-detail";
 import { TugAtomRef } from "../../tug-atom-ref";
 import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -154,11 +155,13 @@ export const EditToolBlock: React.FC<ToolBlockProps> = ({
   // gone.
   const identity =
     filePath !== undefined && filePath.length > 0 ? (
-      <TugAtomRef
-        entity={{ kind: "file", path: filePath, range: firstHunkRange }}
-        data-slot="edit-tool-block-path"
-        ellipsis="end"
-      />
+      <ToolHeaderFile>
+        <TugAtomRef
+          entity={{ kind: "file", path: filePath, range: firstHunkRange }}
+          data-slot="edit-tool-block-path"
+          ellipsis="end"
+        />
+      </ToolHeaderFile>
     ) : undefined;
   // Errored edits carry the failure message in `textOutput` (e.g.
   // "old_string not found"). When errored, prefer the chrome's error

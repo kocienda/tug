@@ -250,7 +250,7 @@ function ArcReceiptStageUsage({ sessionId }: { sessionId: string }): React.React
     cited.status === "found" ? cited.sessionId : sessionId,
   );
   return (
-    <span className="arc-receipt-stage-session" data-slot="arc-receipt-stage-usage">
+    <span className="arc-receipt-stage-session" data-type-role="measure" data-slot="arc-receipt-stage-usage">
       {usage === undefined
         ? null
         : `${formatTokensApprox(usage.tokens)} · ${formatDurationMs(usage.activeMs)}`}
@@ -285,22 +285,26 @@ export function ArcRecordBlock({
   return (
     <>
       {document !== null ? (
-        <p className="arc-receipt-doc" data-tugx-findable="">
-          opened on <code>{document}</code>
+        <p className="arc-receipt-doc" data-type-role="aside" data-tugx-findable="">
+          opened on <code data-type-role="literal">{document}</code>
         </p>
       ) : null}
       <ul className="arc-receipt-stages">
         {stages.map((stage) => (
           <li className="arc-receipt-stage" key={stage.sessionId}>
-            <span className="arc-receipt-stage-word">{stage.stage}</span>
-            <span className="arc-receipt-stage-model">{stage.model}</span>
+            <span className="arc-receipt-stage-word" data-type-role="name">
+              {stage.stage}
+            </span>
+            <span className="arc-receipt-stage-model" data-type-role="aside">
+              {stage.model}
+            </span>
             <ArcReceiptStageUsage sessionId={stage.sessionId} />
           </li>
         ))}
       </ul>
       {plan !== null ? (
-        <p className="arc-receipt-doc" data-tugx-findable="">
-          plan <code>{plan}</code>
+        <p className="arc-receipt-doc" data-type-role="aside" data-tugx-findable="">
+          plan <code data-type-role="literal">{plan}</code>
         </p>
       ) : null}
     </>
@@ -613,16 +617,24 @@ function ArcAskQuestion({
 
   return (
     <div className="arc-receipt-ask" data-slot="arc-receipt-ask" data-pending={pending ? "" : undefined}>
-      <p className="arc-receipt-ask-caption">{offer.caption}</p>
+      <p className="arc-receipt-ask-caption" data-type-role="aside">
+        {offer.caption}
+      </p>
       {/* What stands between the arc and its join, read live while the
-          question is up, so the answer reads as a step toward a land ([B10]). */}
+          question is up, so the answer reads as a step toward a land ([B10]).
+          The attention tone, because the asked arc is waiting through it. */}
       {pending && fact !== null ? (
-        <p className="arc-receipt-ask-route" data-slot="arc-receipt-ask-route">
+        <p
+          className="arc-receipt-ask-route"
+          data-type-role="aside"
+          data-type-tone="caution"
+          data-slot="arc-receipt-ask-route"
+        >
           {arcAskRoute(fact)}
         </p>
       ) : null}
       {pending ? null : (
-        <p className="arc-receipt-tail" data-tugx-findable="">
+        <p className="arc-receipt-tail" data-type-role="aside" data-tugx-findable="">
           {offer.question.question}
         </p>
       )}
@@ -630,8 +642,12 @@ function ArcAskQuestion({
         <ul className="arc-receipt-ask-evidence" data-slot="arc-receipt-ask-evidence">
           {offer.evidence.map((line, index) => (
             <li key={index} className="arc-receipt-ask-evidence-line" data-kind={line.kind}>
-              <span className="arc-receipt-ask-evidence-lead">{arcAskEvidenceLead(line.kind)}</span>{" "}
-              <span data-tugx-findable="">{line.text}</span>
+              <span className="arc-receipt-ask-evidence-lead" data-type-role="aside">
+                {arcAskEvidenceLead(line.kind)}
+              </span>{" "}
+              <span data-type-role="line" data-tugx-findable="">
+                {line.text}
+              </span>
             </li>
           ))}
         </ul>
@@ -761,7 +777,7 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
         copyText={props.message.output}
         forceExpanded={holdsCard}
       >
-        <div className="arc-receipt-body">
+        <div className="arc-receipt-body" data-type-depth="inner">
           <ArcRecordBlock
             document={parsed.document}
             stages={parsed.stages}
@@ -771,12 +787,12 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
               demoted one keeps it here, so the folded record still says what
               was asked. */}
           {parsed.stop?.said != null && offer?.kind !== "ask" ? (
-            <p className="arc-receipt-tail" data-tugx-findable="">
+            <p className="arc-receipt-tail" data-type-role="aside" data-tugx-findable="">
               {parsed.stop.said}
             </p>
           ) : null}
           {parsed.stop?.terminal === true ? (
-            <p className="arc-receipt-tail" data-tugx-findable="">
+            <p className="arc-receipt-tail" data-type-role="aside" data-tugx-findable="">
               {TERMINAL_LINE}
             </p>
           ) : null}

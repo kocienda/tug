@@ -44,6 +44,14 @@ import { isCancelChordEvent } from "@/lib/keymap-source";
 import { deckRootElement } from "@/lib/page-zoom-store";
 import { buildPressable } from "@/lib/pressable-dom";
 
+import { buildIcon, type IconChild } from "./enhance-block-chrome";
+
+/** Lucide `X`. */
+const CLOSE_ICON: ReadonlyArray<IconChild> = [
+  { tag: "path", attrs: { d: "M18 6 6 18" } },
+  { tag: "path", attrs: { d: "m6 6 12 12" } },
+];
+
 const ENHANCED_ATTR = "data-tugx-img-enhanced";
 
 /** On a top-level paragraph that holds only images. */
@@ -186,7 +194,7 @@ function buildOverlay(src: string, alt: string): void {
 
   const button = buildPressable({ className: "tugx-md-img-overlay-close" });
   button.setAttribute("aria-label", "Close image preview");
-  button.textContent = "×";
+  button.appendChild(buildIcon(CLOSE_ICON, "tugx-md-img-overlay-close-icon", "default"));
   button.addEventListener("click", close);
 
   const img = document.createElement("img");

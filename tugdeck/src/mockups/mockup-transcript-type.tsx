@@ -604,7 +604,7 @@ function Transcript(): React.ReactElement {
             </span>
           </span>
           <T r="key">Worktree</T>
-          <T r="literal">/Users/kocienda/Mounts/u/src/slim/.tug/worktrees/swift-shell</T>
+          <T r="literal">/Users/you/src/slim/.tug/worktrees/swift-shell</T>
           <T r="key">Session</T>
           <span>
             <span className="mk-ty-chip">

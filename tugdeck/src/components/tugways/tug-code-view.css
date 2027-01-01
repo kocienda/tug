@@ -1,6 +1,6 @@
 /* @tug-pairings:
    - --tugx-block-bg / --tugx-block-text-color           (shared block frame; from tugx-block.css)
-   - --tugx-block-code-font / --tugx-block-code-font-size / --tugx-block-code-line-height (shared code typography)
+   - --tugx-block-code-line-height                        (shared code leading; the type is the `literal` role)
    - --tugx-codeview-gutter-bg / --tugx-codeview-gutter-text (viewer-local line-number gutter)
    - --tugx-codeview-selection-bg                        (viewer-local selection tint)
    - --tugx-codeview-match-bg / --tugx-codeview-match-active-bg (viewer-local search-match overlays)
@@ -14,7 +14,6 @@
 
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
- * @knob --tugx-block-code-font-size — the shared block utility's code size
  * @knob --tugx-block-code-line-height — the shared block utility's code line height
  */
 
@@ -112,8 +111,6 @@ body {
    * future code-fence wrappers, etc.). CM6 paints the rest. */
   background: transparent;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
   line-height: var(--tugx-block-code-line-height);
 }
 

@@ -17,7 +17,7 @@
  *    args slot. The query ellipsizes from the end via the chrome's
  *    args-summary CSS (it's command-shaped, not a path — middle-
  *    ellipsis would be the wrong pattern). A `{N} results` count
- *    badge surfaces when the parser recognised at least one result.
+ *    surfaces when the parser recognised at least one result.
  *
  *  - **Body** — when the parser yields one or more results, a flat
  *    list of `TugLink` (title → URL) + snippet rows. When no
@@ -59,7 +59,7 @@
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*`,
  *    `TugMarkdownBlock`'s `--tugx-md-*`, and `TugLink`'s `--tugx-link-*`.
- *    The result-count badge rides the chrome's caution-badge metrics.
+ *    The result count is the header's measure.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — wrapper owns chrome + result parsing;
@@ -74,9 +74,8 @@
 import "./web-search-tool-block.css";
 
 import React from "react";
-import { List } from "lucide-react";
 
-import { TugBadge } from "@/components/tugways/tug-badge";
+import { HeaderMeasure, HeaderMeasures } from "@/components/tugways/blocks/header-measure";
 import { TugLink } from "@/components/tugways/tug-link";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
@@ -269,15 +268,9 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
           {query}
         </ToolHeaderDetail>
         {countLabel !== undefined ? (
-          <TugBadge
-            data-slot="web-search-tool-block-count"
-            emphasis="ghost"
-            role="action"
-            size="md"
-            icon={<List size={12} aria-hidden="true" />}
-          >
-            {countLabel}
-          </TugBadge>
+          <HeaderMeasures>
+            <HeaderMeasure>{countLabel}</HeaderMeasure>
+          </HeaderMeasures>
         ) : null}
       </span>
     ) : undefined;
@@ -297,12 +290,12 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
       <BlockBody>
         {allowedDomains !== undefined ? (
           <TugKeyValueRow label="allowed_domains">
-            <code>{allowedDomains.join(", ")}</code>
+            <code data-type-role="literal">{allowedDomains.join(", ")}</code>
           </TugKeyValueRow>
         ) : null}
         {blockedDomains !== undefined ? (
           <TugKeyValueRow label="blocked_domains">
-            <code>{blockedDomains.join(", ")}</code>
+            <code data-type-role="literal">{blockedDomains.join(", ")}</code>
           </TugKeyValueRow>
         ) : null}
         {hasResults ? (
@@ -316,11 +309,14 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
                 className="web-search-tool-block-result"
                 data-slot="web-search-tool-block-result"
               >
-                <TugLink href={entry.url} external>
-                  {entry.title}
-                </TugLink>
+                <span data-type-role="name">
+                  <TugLink href={entry.url} external>
+                    {entry.title}
+                  </TugLink>
+                </span>
                 <span
                   className="web-search-tool-block-result-url"
+                  data-type-role="literal"
                   data-slot="web-search-tool-block-result-url"
                 >
                   {entry.url}
@@ -328,6 +324,7 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
                 {entry.snippet !== undefined ? (
                   <p
                     className="web-search-tool-block-result-snippet"
+                    data-type-role="line"
                     data-slot="web-search-tool-block-result-snippet"
                   >
                     {entry.snippet}

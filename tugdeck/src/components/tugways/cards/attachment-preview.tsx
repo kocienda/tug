@@ -141,6 +141,12 @@ export interface AttachmentPreviewProps {
    * @default "comfortable"
    */
   density?: AttachmentPreviewDensity;
+  /**
+   * Set the captions by the transcript's type roles, for a strip that stands in
+   * one: each a muted `literal` inside a block (`tuglaws/transcript-type.md`).
+   * @default false
+   */
+  typeByRole?: boolean;
   /** Forwarded to the strip root element. */
   className?: string;
   /**
@@ -476,6 +482,7 @@ export const AttachmentPreview = React.forwardRef<
     bytesStore,
     deletable = false,
     density = "comfortable",
+    typeByRole = false,
     className,
     "data-testid": dataTestid,
     focusGroup,
@@ -618,6 +625,7 @@ export const AttachmentPreview = React.forwardRef<
       data-slot="attachment-preview"
       data-deletable={deletable ? "" : undefined}
       data-density={density === "compact" ? "compact" : undefined}
+      data-type-depth={typeByRole ? "inner" : undefined}
       className={className}
       data-testid={dataTestid}
     >
@@ -627,6 +635,7 @@ export const AttachmentPreview = React.forwardRef<
           tile={tile}
           caption={decorateChipLabel(atoms[i] as AtomSegment, address)}
           deletable={deletable}
+          typeByRole={typeByRole}
           onOpen={() => openPreview(atoms[i] as AtomSegment)}
           onRemove={() => dispatchRemove(atoms[i] as AtomSegment)}
           focusGroup={focusGroup}
@@ -646,6 +655,8 @@ interface AttachmentPreviewTileProps {
   tile: TileSnapshot;
   caption: string;
   deletable: boolean;
+  /** The caption wears a type role. */
+  typeByRole: boolean;
   /** Open this tile's full-resolution preview sheet. */
   onOpen: () => void;
   /** Dispatch `REMOVE_ATTACHMENT` for this tile (compose phase). */
@@ -666,8 +677,8 @@ interface AttachmentPreviewTileProps {
  * compose cell is `width: auto`, so an un-elided one does not overflow, it
  * makes the tile as wide as the name and shoves the rest of the strip off the
  * end. This budget pairs with `--tugx-attachment-tile-max-width` (112px): at
- * the caption's monospaced 0.7rem it comes to a hair under that cap, so the
- * caption can never be what decides a tile's width. Retune the two together.
+ * the compose caption's monospaced 0.7rem it comes to a hair under that cap, so
+ * the caption can never be what decides a tile's width. Retune the two together.
  * The CSS clips as well, which is what covers the narrower transcript tile.
  */
 const CAPTION_MAX_CHARS = 16;
@@ -696,6 +707,7 @@ function AttachmentPreviewTile({
   tile,
   caption,
   deletable,
+  typeByRole,
   onOpen,
   onRemove,
   focusGroup,
@@ -874,6 +886,8 @@ function AttachmentPreviewTile({
         <span
           data-slot="attachment-preview__caption"
           className="attachment-preview__caption"
+          data-type-role={typeByRole ? "literal" : undefined}
+          data-type-tone={typeByRole ? "muted" : undefined}
           aria-hidden="true"
         >
           {elideFileName(caption, CAPTION_MAX_CHARS)}

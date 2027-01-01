@@ -100,15 +100,21 @@ body {
   min-width: 0;
 }
 
+/* In a transcript the words wear type roles (`typeByRole`), and the sizes here
+   stand aside for them. */
 .tug-inline-alert-title {
-  font-weight: var(--tugx-header-title-weight);
-  font-size: var(--tugx-header-title-size);
   line-height: var(--tugx-header-title-lh);
   margin: 0;
 }
+.tug-inline-alert-title:not([data-type-role]) {
+  font-weight: var(--tugx-header-title-weight);
+  font-size: var(--tugx-header-title-size);
+}
 
-.tug-inline-alert-message {
+.tug-inline-alert-message:not([data-type-role]) {
   font-size: var(--tugx-header-desc-size);
+}
+.tug-inline-alert-message {
   line-height: var(--tugx-header-desc-lh);
   margin: var(--tugx-header-desc-gap) 0 0;
   /* Slightly muted, mirroring the alert message. */
@@ -117,8 +123,10 @@ body {
 
 /* The description: a path or a raw error under the message — smaller, quieter,
    and broken anywhere so a long path wraps inside the alert. */
-.tug-inline-alert-description {
+.tug-inline-alert-description:not([data-type-role]) {
   font-size: var(--tug-font-size-xs, 0.75rem);
+}
+.tug-inline-alert-description {
   line-height: 1.4;
   margin: var(--tugx-header-desc-gap) 0 0;
   opacity: 0.7;

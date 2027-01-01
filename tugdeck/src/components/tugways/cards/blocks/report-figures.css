@@ -1,6 +1,7 @@
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational
+  --tug7-element-global-text-normal-link-rest    | --tug7-surface-global-primary-normal-sunken-rest | content
 } */
 
 /**
@@ -12,8 +13,9 @@
  * @tug-pairings
  * | Element                                        | Surface               | Role          | Context |
  * |------------------------------------------------|-----------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .report-figure-red-text (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .report-figure-red-message (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | a failure's own words (the line role) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | what was printed, and the record (a muted literal, the aside role) |
+ * | --tug7-element-global-text-normal-link-rest    | --tug7-surface-global-primary-normal-sunken-rest | content       | .report-figure-red-text a location that opens (color) |
  */
 
 /* The rows keep 6px more inside their own ground. */
@@ -43,21 +45,23 @@
   min-width: 0;
 }
 
-/* Ruled under the red's own dot, with its words under the name, and a size
-   below the row it explains. A red under its lane is as much further in as a
-   row of the table is. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+/* Ruled under the red's own dot, with its words under the name. A red under its
+   lane is as much further in as a row of the table is. */
 .report-figure-red-text {
   margin-block-end: 6px;
   margin-inline-start: calc(11px + var(--tugx-report-figures-depth, 0) * 20px);
   padding-inline-start: 20px;
   border-inline-start: 2px solid var(--tug7-surface-control-primary-filled-danger-rest);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-  line-height: 1.4;
+  /* One line box for the words and for what was printed under them, in whole
+     pixels, so a failure leaves nothing below it standing between two. */
+  line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* Smaller, on the words' baseline, and inside their line box. */
+.report-figure-red-text [data-type-role="line"] > [data-type-role="literal"] {
+  line-height: normal;
 }
 
 [data-slot="report-figure-red"][data-state="stalled"] + .report-figure-opened .report-figure-red-text {
@@ -70,7 +74,9 @@
   overscroll-behavior: contain;
 }
 
+/* A location wears a link's color once it is known to open, which is when the
+   annotator marks it. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.report-figure-red-message {
-  color: var(--tug7-element-global-text-normal-muted-rest);
+.report-figure-red-text .tugx-annotation:is([data-tug-annotation="file-path"], [data-tug-annotation="directory"]) {
+  color: var(--tug7-element-global-text-normal-link-rest);
 }

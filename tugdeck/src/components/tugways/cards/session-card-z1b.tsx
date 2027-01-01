@@ -91,8 +91,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { SharePictureContext, ShareTurnsContext } from "@/components/tugways/cards/share-turn-mark";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
-import { TugBadge } from "@/components/tugways/tug-badge";
-import { TugLabel } from "@/components/tugways/tug-label";
+import { Z1BDot, Z1BMeasure, Z1BVerdict } from "@/components/tugways/cards/z1b-words";
 import {
   endStateBadgeFor,
   shellEndStateBadge,
@@ -302,26 +301,15 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
       ) : null}
       {showCopy ? (
         <>
-          <TugLabel
-            size="xs"
-            volume="calm"
-            aria-hidden
-            className="session-z1b-separator z1b-separator"
-          >
-            •
-          </TugLabel>
+          <Z1BDot beside />
           <span className="session-z1b-copy z1b-copy-cluster">
             <BlockCopyButton
               data-slot="session-z1b-copy"
               getText={getBodyTextForCopy}
               copyAction={bodyCopy}
               aria-label={copyAriaLabel}
-              // One step up from the affordance default (`2xs`) so
-              // COPY's 11px font + 12px icon read at the same scale
-              // as the row's surrounding `TugLabel size="xs"` (12px)
-              // and `TugBadge size="md"` (12px font). The `2xs`
-              // default suits in-block-header callsites where the
-              // surrounding text is muted path-label scale.
+              // One step up from the affordance default (`2xs`): its label
+              // is 11px, the size of every word in the row.
               size="xs"
               labelAlign="start"
             />
@@ -330,14 +318,7 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
       ) : null}
       {showShare ? (
         <>
-          <TugLabel
-            size="xs"
-            volume="calm"
-            aria-hidden
-            className="session-z1b-separator z1b-separator"
-          >
-            •
-          </TugLabel>
+          <Z1BDot beside />
           <span className="session-z1b-copy session-z1b-share z1b-copy-cluster">
             <TugPushButton
               data-slot="session-z1b-share"
@@ -363,37 +344,19 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
 // ---------------------------------------------------------------------------
 
 /**
- * Per-reason icon for the end-state badge. The Lucide `size` prop
- * sets the SVG's intrinsic dimensions; `tug-badge.css`'s
- * `.tug-badge-size-md .tug-badge-icon svg` rule then scales the
- * rendered icon to match the badge's 12px font-size. The 14px
- * source size leaves the glyph a hair larger than the label text
- * before the CSS scale-down, which keeps stroke weight crisp at
- * the rendered size.
- *
- * The two shield glyphs (interrupted / error) carry
- * `session-z1b-shield-icon`, and the badge draws them a touch larger than
- * the 12px badge default (its `iconSize`) so the shield reads at full
- * weight next to its label.
+ * Per-reason icon for the verdict. The two shields are a touch larger than
+ * the rest, so each reads at full weight next to its word.
  */
 function endStateBadgeIcon(reason: TurnEndReason): React.ReactNode {
   switch (reason) {
     case "complete":
-      return <Check size={14} aria-hidden="true" />;
+      return <Check size={12} aria-hidden="true" />;
     case "interrupted":
-      return (
-        <ShieldAlert
-          size={16}
-          className="session-z1b-shield-icon"
-          aria-hidden="true"
-        />
-      );
+      return <ShieldAlert size={15} aria-hidden="true" />;
     case "error":
-      return (
-        <ShieldX size={16} className="session-z1b-shield-icon" aria-hidden="true" />
-      );
+      return <ShieldX size={15} aria-hidden="true" />;
     case "transport_lost":
-      return <Unplug size={14} aria-hidden="true" />;
+      return <Unplug size={12} aria-hidden="true" />;
   }
 }
 
@@ -419,9 +382,9 @@ function endStateBadgeIcon(reason: TurnEndReason): React.ReactNode {
  * submission itself), and its `turn` may still be `undefined`
  * while the response is in-flight.
  *
- * The badge's `ghost` emphasis keeps it visually subordinate to
- * the identifier above. A `•` separator sits between each pair of
- * items (badge / time / tokens) — the same glyph as the trailing
+ * The verdict is a `key` in its outcome's color, and every clock, time
+ * and count is a `measure`. A `•` separator sits between each pair of
+ * items (verdict / time / tokens) — the same glyph as the trailing
  * `•` before COPY, so the whole row reads with one separator.
  *
  * When the turn launched subagents, a second token segment breaks
@@ -461,48 +424,25 @@ function EndStateDisplay({
       data-slot="session-z1b-end-state"
       data-participant={participant}
     >
-      <TugBadge
-        size="md"
-        emphasis="ghost"
-        role={badge.role}
-        icon={endStateBadgeIcon(reason)}
-        iconGap={5}
-        iconSize={reason === "interrupted" || reason === "error" ? 15 : undefined}
-      >
-        {badge.text}
-      </TugBadge>
+      <Z1BVerdict badge={badge} icon={endStateBadgeIcon(reason)} />
       {endedStamp !== "" ? (
         <>
-          <TugLabel size="xs" volume="calm" aria-hidden>
-            •
-          </TugLabel>
-          <TugLabel size="xs" data-slot="session-z1b-ended">
-            {endedStamp}
-          </TugLabel>
+          <Z1BDot />
+          <Z1BMeasure data-slot="session-z1b-ended">{endedStamp}</Z1BMeasure>
         </>
       ) : null}
       {participant === "assistant" && turn !== undefined ? (
         <>
-          <TugLabel size="xs" volume="calm" aria-hidden>
-            •
-          </TugLabel>
-          <TugLabel size="xs">
-            {turnHasTiming(turn) ? formatDurationMs(turn.activeMs) : "—"}
-          </TugLabel>
-          <TugLabel size="xs" volume="calm" aria-hidden>
-            •
-          </TugLabel>
-          <TugLabel size="xs">
-            {`${formatTokensCaps(perTurnTokens ?? 0)} tokens`}
-          </TugLabel>
+          <Z1BDot />
+          <Z1BMeasure>{turnHasTiming(turn) ? formatDurationMs(turn.activeMs) : "—"}</Z1BMeasure>
+          <Z1BDot />
+          <Z1BMeasure>{`${formatTokensCaps(perTurnTokens ?? 0)} tokens`}</Z1BMeasure>
           {agentTokens !== undefined && agentTokens > 0 ? (
             <>
-              <TugLabel size="xs" volume="calm" aria-hidden>
-                •
-              </TugLabel>
-              <TugLabel size="xs" data-slot="session-z1b-agent-tokens">
+              <Z1BDot />
+              <Z1BMeasure data-slot="session-z1b-agent-tokens">
                 {`${formatTokensCaps(agentTokens)} agent tokens`}
-              </TugLabel>
+              </Z1BMeasure>
             </>
           ) : null}
         </>
@@ -512,10 +452,8 @@ function EndStateDisplay({
           segment. */}
       {(participant === "shell" || participant === "refs") && turn !== undefined ? (
         <>
-          <TugLabel size="xs" volume="calm" aria-hidden>
-            •
-          </TugLabel>
-          <TugLabel size="xs">{formatDurationMs(turn.activeMs)}</TugLabel>
+          <Z1BDot />
+          <Z1BMeasure>{formatDurationMs(turn.activeMs)}</Z1BMeasure>
         </>
       ) : null}
     </span>

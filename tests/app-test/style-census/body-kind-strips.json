@@ -17,12 +17,12 @@
     "flex-direction": "row",
     "flex-grow": "0",
     "flex-shrink": "1",
-    "font-family": "Tug Keys Mono, IBM Plex Mono, SFMono-Regular, Menlo, monospace",
+    "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
     "font-size": "13px",
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "192.3125px",
+    "height": "182.578125px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -55,7 +55,7 @@
     "color": "oklch(0.8 0.01 263.333344)",
     "display": "flex",
     "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
-    "font-size": "11px",
+    "font-size": "13px",
     "gap": "6px",
     "height": "28px",
     "padding-bottom": "4px",
@@ -85,7 +85,7 @@
     "flex-grow": "1",
     "flex-shrink": "1",
     "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
-    "font-size": "11px",
+    "font-size": "13px",
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
@@ -111,7 +111,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "504.234375px"
+    "width": "494.921875px"
   },
   "[data-testid=\"gallery-json-tree-block\"] > .gallery-json-tree-section:nth-child(1) .tugx-json-header > .tugx-json-label": {
     "align-items": "normal",
@@ -132,11 +132,11 @@
     "flex-grow": "0",
     "flex-shrink": "1",
     "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
-    "font-size": "11px",
+    "font-size": "13px",
     "font-weight": "600",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "14px",
+    "height": "17px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -160,6 +160,6 @@
     "text-overflow": "ellipsis",
     "text-transform": "none",
     "white-space": "nowrap",
-    "width": "51.21875px"
+    "width": "60.53125px"
   }
 }

@@ -1075,6 +1075,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
           data-embedded={embedded ? "true" : undefined}
           data-view-mode={viewMode}
           className={rootClass}
+          data-type-depth="inner"
         >
           {headerHidden ? null : (
             <div
@@ -1084,7 +1085,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
             >
               {headerBasename === "" ? null : (
                 <span
-                  className="tugx-diff-path"
+                  className="tugx-diff-path" data-type-role="literal"
                   data-slot={DATA_SLOT_PATH}
                   title={filePath}
                 >
@@ -1094,7 +1095,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
               <span className="tugx-diff-spacer" />
             </div>
           )}
-          <div className="tugx-diff-loading" data-slot={DATA_SLOT_LOADING}>
+          <div className="tugx-diff-loading" data-slot={DATA_SLOT_LOADING} data-type-role="aside">
             Computing diff…
           </div>
         </div>
@@ -1171,6 +1172,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
       data-view-mode={viewMode}
       data-no-before={!hasBeforeSide ? "true" : undefined}
       className={rootClass}
+      data-type-depth="inner"
     >
       {/* Embedded: portal only the body-specific view-mode toggle. */}
       <BodyKindStrip
@@ -1186,7 +1188,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
       >
         {headerBasename === "" ? null : (
           <span
-            className="tugx-diff-path"
+            className="tugx-diff-path" data-type-role="literal"
             data-slot={DATA_SLOT_PATH}
             title={filePath}
           >
@@ -1198,8 +1200,8 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
           data-slot={DATA_SLOT_STATS}
           aria-label={`${stats.added} added, ${stats.removed} removed`}
         >
-          <span className="tugx-diff-stats-add">+{stats.added}</span>
-          <span className="tugx-diff-stats-remove">−{stats.removed}</span>
+          <span className="tugx-diff-stats-add" data-type-role="measure" data-type-tone="good">+{stats.added}</span>
+          <span className="tugx-diff-stats-remove" data-type-role="measure" data-type-tone="bad">−{stats.removed}</span>
         </span>
       </BodyKindStrip>
 
@@ -1258,6 +1260,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
                 )}
                 <div
                   className="tugx-diff-hunk-rows"
+                  data-type-role="literal"
                   data-slot={DATA_SLOT_HUNK_ROWS}
                 >
                   {viewMode === "inline"

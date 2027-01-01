@@ -143,12 +143,12 @@ export function RefsResultBlock({
   // Find — it rides the header, so it stays searchable while the block is
   // collapsed.
   const command = (
-    <code
+    <span
       className="refs-result-command tool-call-header-clamp"
       data-tugx-findable=""
     >
-      <span className="refs-result-command-text">{message.command}</span>
-    </code>
+      <code className="refs-result-command-text" data-type-role="literal">{message.command}</code>
+    </span>
   );
 
   const cancelButton =
@@ -179,7 +179,7 @@ export function RefsResultBlock({
   // A notice is the run explaining why it found what it found — an
   // unparseable pattern, a walk cap reached — not a failure of the block.
   const notice: BlockNotice | undefined =
-    message.notice === null ? undefined : { tone: "info", text: message.notice };
+    message.notice === null ? undefined : { tone: "info", text: message.notice, says: "line" };
 
   const body =
     message.opKind === "match" ? (

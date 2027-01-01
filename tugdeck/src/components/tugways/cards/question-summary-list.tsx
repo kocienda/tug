@@ -122,12 +122,13 @@ export function QuestionSummaryRow({
         <QuestionRowMarker status={status} />
       </span>
       <div className="question-summary-row-body">
-        <div className="question-summary-row-heading">
+        <div className="question-summary-row-heading" data-type-role="name">
           <span className="question-summary-row-number">{index + 1}.</span>
           {question}
         </div>
         <div
           className="question-summary-row-answer"
+          data-type-role="aside"
           data-slot="question-summary-row-answer"
           data-empty={answer === "" ? "true" : undefined}
         >

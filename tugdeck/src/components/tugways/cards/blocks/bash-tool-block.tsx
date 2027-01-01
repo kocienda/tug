@@ -509,7 +509,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // `tool-header-projection` projects it in both states, a commit's included.
   // The paths inside the command line are annotated in place, so a file a
   // command names opens on a click like a file named anywhere else. The
-  // ref scans the rendered `<code>`; the command text is its only input.
+  // ref scans the rendered text; the command text is its only input.
   //
   // A call's description stands beside it in the DOM, and `bash-tool-block.css`
   // shows one of the two by the view's attribute on `<html>`, so changing the
@@ -537,7 +537,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
         {bashInput.command}
       </ToolHeaderDetail>
       {description !== undefined ? (
-        <ToolHeaderDetail ref={descriptionRef} data-slot="bash-tool-block-description" switched>
+        <ToolHeaderDetail ref={descriptionRef} data-slot="bash-tool-block-description" says="line" switched>
           {description}
         </ToolHeaderDetail>
       ) : null}
@@ -678,7 +678,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // is a Find unit, which the index projects after the terminal's.
   const charts =
     !preview && status !== "streaming" && commit === null && terminalData.charts.length > 0 ? (
-      <div data-slot="bash-tool-block-charts" className="bash-tool-block-charts">
+      <div data-slot="bash-tool-block-charts" className="bash-tool-block-charts" data-type-depth="inner">
         {terminalData.charts.map((source, i) => (
           <ChartBlock
             key={i}
@@ -690,7 +690,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
           />
         ))}
         {terminalData.chartsDropped > 0 ? (
-          <span data-slot="bash-tool-block-charts-dropped" className="bash-tool-block-charts-dropped">
+          <span data-slot="bash-tool-block-charts-dropped" className="bash-tool-block-charts-dropped" data-type-role="aside">
             {terminalData.chartsDropped} more chart{terminalData.chartsDropped === 1 ? "" : "s"} not shown
           </span>
         ) : null}
@@ -815,6 +815,7 @@ const BashFooterBadges: React.FC<BashFooterBadgesProps> = ({
         key="no-output"
         data-slot="bash-tool-block-no-output"
         className="bash-tool-block-no-output"
+        data-type-role="aside"
       >
         (no output)
       </span>,
@@ -826,6 +827,7 @@ const BashFooterBadges: React.FC<BashFooterBadgesProps> = ({
         key="duration"
         data-slot="bash-tool-block-duration"
         className="bash-tool-block-duration"
+        data-type-role="measure"
       >
         {formatBashDuration(durationMs)}
       </span>,

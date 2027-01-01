@@ -108,6 +108,7 @@ import {
   refLabel,
   slotAt,
   slotCount,
+  refRole,
   slotKind,
   slotLabel,
   slotMembers,
@@ -189,6 +190,7 @@ function buildCloseButton(onClose: () => void): HTMLButtonElement {
 function buildList(slot: ChartRefSlot, onClose: () => void): HTMLElement {
   const list = document.createElement("div");
   list.className = SET_LIST_CLASS;
+  list.dataset.typeDepth = "inner";
   list.setAttribute("role", "dialog");
   list.setAttribute(NO_SCAN_ATTR, "");
   const label = slotLabel(slot);
@@ -197,6 +199,7 @@ function buildList(slot: ChartRefSlot, onClose: () => void): HTMLElement {
   head.className = "tugx-chart-set-list-head";
   const title = document.createElement("span");
   title.className = "tugx-chart-set-list-title";
+  title.dataset.typeRole = "name";
   title.textContent = label;
   head.append(title, buildCloseButton(onClose));
   const rows = document.createElement("ul");
@@ -205,6 +208,7 @@ function buildList(slot: ChartRefSlot, onClose: () => void): HTMLElement {
     const row = document.createElement("li");
     const host = document.createElement("span");
     host.className = "tugx-chart-ref";
+    host.dataset.typeRole = refRole(member);
     host.setAttribute(REF_ATTR, member);
     const words = refLabel(member);
     host.setAttribute(REF_LABEL_ATTR, words);

@@ -51,16 +51,15 @@
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
-/* Knobs a host sets on its own class to tune one transcript's scale. Each is
+/* Knobs a host sets on its own class to tune one transcript's layout. The
+ * words are not among them: who speaks, the clock and the address take their
+ * type from `styles/tug-type.css`, one look in every transcript. Each is
  * read where it is used, so a host's `em` resolves against the part it sizes.
  * Every one is the inheriting kind, `(inherits)`: a transcript's scale is meant
  * for every entry under the host that sets it, once on the transcript's root,
  * and the surfaces at the transcript's live edge read the same gutter to line
  * up with the body column.
  *
- * @knob --tugx-transcript-identifier-font-size (inherits) — the identifier's size, for a transcript set in a smaller or larger type
- * @knob --tugx-transcript-timestamp-font-size (inherits) — the timestamp's size
- * @knob --tugx-transcript-sequence-font-size (inherits) — the turn address's size
  * @knob --tugx-transcript-icon-size (inherits) — the gutter glyph's side, for a host whose type is not the primitive's
  * @knob --tugx-transcript-icon-nudge (inherits) — how far the gutter glyph sits below the header's top, to meet a host's type
  * @knob --tugx-transcript-icon-column-width (inherits) — the gutter's width, which also moves where the body column begins
@@ -87,7 +86,7 @@ body {
    * which sizes the SVG's own attributes; this rule is what a host's knob
    * overrides. */
   --tugx-transcript-icon-size:          20px;
-  --tugx-transcript-icon-nudge:         0.125em;
+  --tugx-transcript-icon-nudge:         1px;
   /* Icons in the controls row scale with the row's type. */
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
@@ -110,18 +109,6 @@ body {
    * run and not as one more item in it. */
   --tugx-transcript-inflight-margin-top: var(--tug-space-lg);
 
-  --tugx-transcript-identifier-color:     var(--tug7-element-global-text-normal-default-rest);
-  --tugx-transcript-identifier-weight:    var(--tug-font-weight-semibold);
-  /* Identifier sits at `lg` (16px against Dev's 14px body). The
-   * 2px bump above body text reads as a clear "this is a section
-   * header" landmark when scanning a dense transcript. The icon's
-   * pixel size (in the .tsx pair) tracks this bump in lockstep so
-   * the header reads as a single proportional unit. */
-  --tugx-transcript-identifier-font-size: var(--tug-font-size-lg);
-  --tugx-transcript-timestamp-color:      var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-transcript-timestamp-font-size:  var(--tug-font-size-xs);
-  --tugx-transcript-sequence-color:       var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-transcript-sequence-font-size:   var(--tug-font-size-xs);
   --tugx-transcript-body-color:           var(--tug7-element-global-text-normal-default-rest);
 
   /* Sticky header chrome — must be opaque to hide body content
@@ -264,11 +251,8 @@ body {
 
 /* SVG-baseline correction — text inside the header has line-height
  * leading (extra space above the visible glyphs), which the icon SVG
- * doesn't. Without an offset, the SVG visually renders 1–2 px ABOVE
- * the header text's top. Pushing the SVG down by ~0.125em (one
- * eighth of the icon's em-sized box) brings their visual tops into
- * line at the nominal `1em` icon size used inside `session-card-
- * transcript`. */
+ * doesn't. Without an offset, the SVG visually renders above the
+ * header text's top. The nudge brings their optical centres into line. */
 /* Glyphs differ in how much of their em box they fill, so the shared
  * correction lands some participants high and others low. The
  * per-participant knob below overrides it; larger pushes the glyph
@@ -380,32 +364,16 @@ body {
   background: var(--tugx-transcript-header-bg);
 }
 
-.tug-transcript-entry__identifier {
-  font-size: var(--tugx-transcript-identifier-font-size);
-  font-weight: var(--tugx-transcript-identifier-weight);
-  color: var(--tugx-transcript-identifier-color);
-}
-
-/* A clock reading is one word. `nowrap` also fixes its flex minimum at the
-   whole string, so a wide neighbor in the trailing slot has to compress
-   itself rather than breaking "4:13:57 PM" across two lines. */
-.tug-transcript-entry__timestamp {
-  font-size: var(--tugx-transcript-timestamp-font-size);
-  color: var(--tugx-transcript-timestamp-color);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Turn address (e.g. `#a42`) — the same muted color and the same tabular
- * figures as the timestamp, so the two read as paired metadata. Every
- * transcript counts upward, so the address sits at the header's trailing
+/* The clock is a `measure`, one word that never breaks, so a wide neighbor in
+ * the trailing slot has to compress itself rather than breaking "4:13:57 PM"
+ * across two lines. The turn address (e.g. `#a42`) is a `measure` too, so the
+ * two read as paired metadata.
+ *
+ * Every transcript counts upward, so the address sits at the header's trailing
  * edge, where `margin-inline-start: auto` holds it as a fixed marker however
  * long the identifier or timestamp runs, and tabular figures keep its digits
  * in the same cells as the count grows. */
 .tug-transcript-entry__sequence {
-  font-size: var(--tugx-transcript-sequence-font-size);
-  color: var(--tugx-transcript-sequence-color);
-  font-variant-numeric: tabular-nums;
   margin-inline-start: auto;
 }
 
@@ -574,10 +542,9 @@ body {
 }
 
 /* ---- Density: compact (`density="compact"`) ----
-   The transcript type a narrow rail reads (the Overview), sized in `em`
-   against the host's 14px root: identifier 0.95em (≈13.3px — a hair under
-   body; the weight and the icon do the landmark work), timestamp 0.85em with
-   tabular figures, glyph 1.2em nudged 1px down, controls hugging the body.
+   The layout a narrow rail reads (the Overview), sized in `em` against the
+   host's 14px root: glyph 1.2em nudged 2px down, controls hugging the body.
+   The words are the same as at the regular density.
 
    The gutter is the one number narrower than a full card's: 2.2em. The glyph
    is centered in that track, so its width is spent twice — half as the
@@ -590,10 +557,8 @@ body {
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
   --tugx-transcript-icon-column-width: 2.2em;
   --tugx-transcript-icon-column-gap: 2px;
-  --tugx-transcript-identifier-font-size: 0.95em;
-  --tugx-transcript-timestamp-font-size: 0.85em;
   --tugx-transcript-icon-size: 1.2em;
-  --tugx-transcript-icon-nudge: 1px;
+  --tugx-transcript-icon-nudge: 2px;
 }
 
 /* Optical corrections to that one box, per voice. The size above is the side
@@ -610,11 +575,11 @@ body {
 .tug-transcript-entry[data-density="compact"][data-participant="observer"] {
   --tugx-transcript-icon-size: 1.08em;
   /* Vertical offset from the header's text top; larger reads lower. */
-  --tugx-transcript-icon-nudge: 2px;
+  --tugx-transcript-icon-nudge: 3px;
 }
 
 .tug-transcript-entry[data-density="compact"][data-participant="operator"] {
   --tugx-transcript-icon-size: 1.34em;
   /* Vertical offset from the header's text top; smaller reads higher. */
-  --tugx-transcript-icon-nudge: 0.25px;
+  --tugx-transcript-icon-nudge: 1.25px;
 }

@@ -121,17 +121,9 @@ export type Participant =
  * — not in the gutter. New participants extend this registry with
  * whatever icon a future design pass calls for.
  */
-// Icon pixel size — tracks the identifier font-size in lockstep so
-// the header reads as a single proportional unit. Identifier is
-// `--tug-font-size-lg` (16px); the icon at 20px sits ~25% above
-// that, matching the icon-to-text proportion the rest of the Tug
-// component vocabulary uses (see `tug-icon-button.css`'s 2xs scale,
-// `body-kinds/cue.css`'s icon-to-text ratios). Previously 16px (matched
-// the `sm` identifier and tracked below body text), then 18px (with
-// `md`). At 20px the icon is the dominant visual anchor of the
-// header strip, which is the contract for "the entry's identity
-// lives here." Adjust this constant if `--tugx-transcript-identifier-
-// font-size` changes — keeping the two in lockstep is load-bearing.
+// Icon pixel size. A third over the 15px identifier, so the icon is the
+// dominant visual anchor of the header strip: the entry's identity lives
+// here.
 const ICON_PIXEL_SIZE = 20;
 const PARTICIPANT_ICONS: Record<Participant, React.ReactNode> = {
   user: <User size={ICON_PIXEL_SIZE} />,
@@ -207,11 +199,10 @@ export interface TugTranscriptEntryProps
   className?: string;
   /**
    * The attribution line's scale. `"regular"` (default) is the primitive's
-   * own. `"compact"` is the transcript type a narrow rail reads — identifier
-   * 0.95em, timestamp 0.85em in tabular figures, glyph 1.2em with its
-   * per-voice optical corrections, controls hugging the body — on a 2.2em
-   * gutter with a 2px gap, the narrowest that still holds the glyph off the
-   * card edge.
+   * own. `"compact"` is the layout a narrow rail reads — glyph 1.2em with
+   * its per-voice optical corrections, controls hugging the body — on a
+   * 2.2em gutter with a 2px gap, the narrowest that still holds the glyph
+   * off the card edge. The words are the same at both.
    * @selector [data-density="compact"]
    * @default "regular"
    */
@@ -714,16 +705,19 @@ export const TugTranscriptEntryPin = React.forwardRef<
         {PARTICIPANT_ICONS[participant]}
       </div>
       <div className="tug-transcript-entry__header">
-        <strong id={identifierId} className="tug-transcript-entry__identifier">
+        <strong id={identifierId} className="tug-transcript-entry__identifier" data-type-role="speaker">
           {identifier}
         </strong>
         {timestamp !== undefined && (
-          <span className="tug-transcript-entry__timestamp">{timestamp}</span>
+          <span className="tug-transcript-entry__timestamp" data-type-role="measure">
+            {timestamp}
+          </span>
         )}
         {address !== undefined && (
           <span
             className="tug-transcript-entry__sequence"
             data-slot="tug-transcript-entry-sequence"
+            data-type-role="measure"
             aria-label={`${SPEAKER_ARIA_NOUN[address.speaker]} message ${formatTurnAddress(address).slice(1)}`}
           >
             {formatTurnAddress(address)}

@@ -46,14 +46,11 @@ body {
 
   /* Header — file-specific identity (path + lang badge + counts) */
   --tugx-file-path-color:   var(--tug7-element-global-text-normal-default-rest);
-  --tugx-file-path-weight:  var(--tug-font-weight-semibold);
-  --tugx-file-counts-size:  var(--tug-font-size-2xs);
 
   /* Language pill */
   --tugx-file-lang-padding: var(--tug-space-2xs) var(--tug-space-xs);
   --tugx-file-lang-bg:      var(--tug7-surface-highlight-primary-normal-hover-rest);
   --tugx-file-lang-radius:  var(--tug-radius-xs);
-  --tugx-file-lang-size:    var(--tug-font-size-3xs);
 }
 
 .tugx-file {
@@ -68,8 +65,6 @@ body {
    * and would capture sticky positioning from `.tugx-file-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
 }
 
 /* Embedded under a host chrome, the frame drops so the body sits flush:
@@ -88,7 +83,6 @@ body {
    beside its own class. */
 
 .tugx-file-path {
-  font-weight: var(--tugx-file-path-weight);
   color: var(--tugx-file-path-color);
   white-space: nowrap;
   overflow: hidden;
@@ -109,15 +103,10 @@ body {
   background: var(--tugx-file-lang-bg);
   color: var(--tugx-block-text-color-muted);
   border-radius: var(--tugx-file-lang-radius);
-  font-size: var(--tugx-file-lang-size);
-  font-family: var(--tugx-block-code-font);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .tugx-file-counts {
   color: var(--tugx-block-text-color-muted);
-  font-size: var(--tugx-file-counts-size);
   font-variant-numeric: tabular-nums;
 }
 

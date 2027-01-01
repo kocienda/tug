@@ -267,6 +267,7 @@ export function buildBlockHeader(opts: {
 }): HTMLDivElement {
   const header = document.createElement("div");
   header.className = "tugx-md-chrome-header";
+  header.dataset.typeDepth = "inner";
 
   if (opts.identity !== null) header.appendChild(opts.identity);
 

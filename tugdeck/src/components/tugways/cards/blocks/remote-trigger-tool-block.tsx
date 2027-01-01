@@ -250,7 +250,7 @@ function renderRemoteTriggerBody({
     <BlockBody>
       {hasAction ? (
         <TugKeyValueRow label="action">
-          <code>{input.action}</code>
+          <code data-type-role="literal">{input.action}</code>
         </TugKeyValueRow>
       ) : null}
       {hasBody ? (

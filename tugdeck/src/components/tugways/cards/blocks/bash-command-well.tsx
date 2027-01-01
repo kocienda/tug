@@ -76,6 +76,7 @@ export function BashCommandWell({ command }: BashCommandWellProps): React.ReactE
       data-slot="bash-tool-block-command-well"
       data-tugx-findable=""
       className="bash-command-well"
+      data-type-role="literal"
     >
       {lines.map((line, i) => (
         // Lines are positions in one fixed text, so the index is the key.

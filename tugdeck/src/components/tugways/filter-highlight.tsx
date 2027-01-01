@@ -97,11 +97,15 @@ export interface FilterHighlightSpan {
  * `text` and are walked against the runs' cumulative lengths. An empty query
  * (or a line no term matches) renders the runs untouched, so unfiltered text is
  * byte-identical to its unstyled-by-this-function self.
+ *
+ * `codeRole` is the type role a code run wears where the text is typed by role
+ * (`tuglaws/transcript-type.md`).
  */
 export function renderFilterHighlightSpans(
   spans: readonly FilterHighlightSpan[],
   text: string,
   query: string,
+  codeRole?: "literal",
 ): React.ReactNode {
   const ranges = filterHighlightRanges(query, text);
   const wrap = (
@@ -111,7 +115,7 @@ export function renderFilterHighlightSpans(
   ): React.ReactNode => {
     if (span.code === true) {
       return (
-        <code key={key} className={span.className === "" ? undefined : span.className}>
+        <code key={key} className={span.className === "" ? undefined : span.className} data-type-role={codeRole}>
           {children}
         </code>
       );

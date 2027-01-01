@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { landingOrder, reportTable, type ReportCallEnd, type ReportCallState, type ReportRow } from "../report-model";
+import { failureRuns, landingOrder, reportTable, type ReportCallEnd, type ReportCallState, type ReportRow } from "../report-model";
 import { ReportStore, type Report, type ReportFrame, type Run, type RunLevel, type RunUnit } from "../report-store";
 
 const NOW = 1_000_000;
@@ -551,5 +551,23 @@ describe("a call with several runs", () => {
     };
     expect(read("running", false)).toEqual([["deck", "bun", "passed"], ["rust", "cargo", "running"]]);
     expect(read("finished", true)).toEqual([["deck", "bun", "passed"], ["rust", "cargo", "stopped"]]);
+  });
+});
+
+describe("failureRuns", () => {
+  /** The locations bracketed, so a run lost or doubled shows. */
+  const parted = (text: string): string =>
+    failureRuns(text).map((run) => (run.location ? `[${run.text}]` : run.text)).join("");
+
+  test("parts a location from the words around it", () => {
+    expect(parted("at src/lib/a.ts:12:4, twice")).toBe("at [src/lib/a.ts:12:4], twice");
+    expect(parted("at0707-bash.test.ts:436:52")).toBe("[at0707-bash.test.ts:436:52]");
+  });
+
+  test("leaves words, times and a path with no line as they are", () => {
+    for (const text of ["it settles › at 10:30:15", "reads src/lib/a.ts whole", ""]) {
+      expect(failureRuns(text).some((run) => run.location)).toBe(false);
+      expect(parted(text)).toBe(text);
+    }
   });
 });

@@ -53,6 +53,7 @@ export const ReceiptHeaderText = React.forwardRef<HTMLElement, ReceiptHeaderText
       <code
         ref={ref}
         className={cn("receipt-header-text", className)}
+        data-type-role="line"
         data-tugx-findable=""
         {...rest}
       >

@@ -8,6 +8,9 @@
  * consumer wears `.tug-line-box` and sets `--tugx-line-box` to its row
  * height; the class owns the stanza. */
 @import "../styles/tug-line-box.css";
+/* The transcript's type: four sizes, the mono drop and the ten roles
+ * ([tuglaws/transcript-type.md]). Before component CSS, which sets none. */
+@import "../styles/tug-type.css";
 /* The single app-owned focus-ring primitive. Loaded after the theme tokens it
  * reads (via tug.css) and before component CSS, so a component can still
  * suppress it with a higher-specificity `outline: none` where it is its own

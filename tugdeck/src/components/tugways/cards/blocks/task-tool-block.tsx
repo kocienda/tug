@@ -7,7 +7,7 @@
  *
  *   - **Header:** a bot icon + tool name + the subagent type (e.g.
  *     "Explore") and the task description in the detail row, plus a
- *     trailing nested-call-count badge (the `Agent` analog of `Read`'s
+ *     trailing count of its nested calls (the `Agent` analog of `Read`'s
  *     "N lines"). The subagent type comes from the
  *     `structured_result.agentType`, falling back to the input's
  *     `subagent_type` while the result is still streaming; the
@@ -67,8 +67,7 @@
  *    `data-slot="task-tool-block"` (delegated via the chrome's
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*` and the body's
- *    `--tugx-agent-*`; the status badge rides the chrome's args-row
- *    typography. No new tokens.
+ *    `--tugx-agent-*`. No new tokens.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — `AgentTranscriptBlock` owns the
@@ -206,11 +205,11 @@ function narrowContentEntry(value: unknown): AgentTranscriptEntry | undefined {
 }
 
 /**
- * The subagent's nested-call count for the header's trailing badge —
+ * The subagent's nested-call count for the header's trailing measure —
  * the `Agent` analog of `Read`'s "N lines". While the run is still
  * streaming the reducer-linked `childToolCalls` are the live truth; the
  * structured result's `totalToolUseCount` lands once the run finishes.
- * Take the larger of the two so the badge is correct in both states and
+ * Take the larger of the two so the count is correct in both states and
  * never regresses as the structured result arrives.
  *
  * A `SubagentHandback` call is plumbing that draws no row, so it is
@@ -384,7 +383,7 @@ export interface AgentRun {
   childToolCalls: ReadonlyArray<ToolUseMessage> | undefined;
   /** The transcript the embedded `AgentTranscriptBlock` draws. */
   transcriptData: AgentTranscriptData | undefined;
-  /** The header badge's count of the run's calls. */
+  /** The header's count of the run's calls. */
   nestedCallCount: number;
 }
 
@@ -480,16 +479,17 @@ export const TaskToolBlock: React.FC<ToolBlockProps> = ({
     agentType !== undefined ||
     (description !== undefined && description.length > 0) ? (
       <span
-        className="task-tool-block-args tool-call-header-clamp"
+        className="task-tool-block-args tool-call-header-clamp tool-call-header-strut"
         data-tugx-findable=""
       >
         {agentType !== undefined ? (
-          <code data-slot="task-tool-block-agent-type">{agentType}</code>
+          <code data-slot="task-tool-block-agent-type" data-type-role="literal">{agentType}</code>
         ) : null}
         {description !== undefined && description.length > 0 ? (
           <span
             data-slot="task-tool-block-description"
             className="task-tool-block-description"
+            data-type-role="line"
           >
             {description}
           </span>
@@ -497,9 +497,9 @@ export const TaskToolBlock: React.FC<ToolBlockProps> = ({
       </span>
     ) : undefined;
 
-  // Trailing badge — the subagent's nested-call count, the `Agent`
+  // Trailing measure — the subagent's nested-call count, the `Agent`
   // analog of `Read`'s "N lines". Present in both collapsed and
-  // expanded states because it rides the chrome's one badge slot.
+  // expanded states because it rides the chrome's one summary slot.
   const resultSummary: ToolResultSummary | undefined =
     nestedCallCount > 0
       ? { kind: "count", count: nestedCallCount, noun: "call" }

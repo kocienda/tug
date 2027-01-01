@@ -2,6 +2,9 @@
    Session boundary — one shape for the three times the ground moves
    ========================================================================= */
 
+/* @tug-pairings: none — the bar's surface is the chrome's; the words' type and
+   color are their roles' (`styles/tug-type.css`). */
+
 /**
  * The rhythm is the compaction marker's, which the stage divider already
  * borrowed: 2xl above the rule, lg between the rule and the bar, xs below. A
@@ -67,50 +70,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The header's detail column is the mono command slot by default — right for
-   a shell command, wrong for a boundary's prose detail.
-
-   It is also made to FLOW rather than sit in a one-line inline-flex box. The
+/* The detail column is made to FLOW rather than sit in a one-line box. The
    event and its detail are one inline run, so when a long join subject wraps,
    the second line returns to the slot's left edge — flush under the event,
    right of the glyph — instead of hanging under wherever the detail began.
    That flush return is the whole point of seating the event here rather than
-   in the strip's name column. */
+   in the strip's name column. The event is a `name` and what a detail quotes
+   a `literal`, so the type is theirs (`styles/tug-type.css`). */
 .session-boundary-bar .tool-call-header-detail {
   display: block;
-  font-family: var(--tug-font-family-sans);
-  /* The event's own size, unbolded ([B05]). It was the timestamp's `xs`,
-     borrowed from the provenance run beside an entry's identifier — right for
-     a time and a cwd, wrong for the substantive lines a boundary's detail
-     carries. The event's semibold is the only weight in the bar; the detail
-     matches its size and takes the normal weight. */
-  font-size: var(--tugx-toolheader-name-size);
-  font-weight: var(--tug-font-weight-regular);
   line-height: var(--tug-line-height-normal, 1.45);
   white-space: normal;
   overflow-wrap: anywhere;
   padding-block: var(--tug-space-2xs);
-}
-
-/* The event: the strip's name typography, worn inside the detail run. */
-.session-boundary-event {
-  font-size: var(--tugx-toolheader-name-size);
-  font-weight: var(--tugx-toolheader-name-weight);
-  color: var(--tugx-block-header-text-color);
-}
-
-/* A path or a sha inside the detail keeps the mono register it earns. */
-.session-boundary-detail code {
-  font-family: var(--tug-font-family-mono);
-}
-
-/* …but not the header's optical drop. `.tool-call-header-detail code` nudges
-   a `<code>` down 1px, and that nudge is earned where a bare mono command IS
-   the whole detail, sitting against the sans name column beside it. A
-   boundary's `<code>` is a run INSIDE the detail's own sans prose, on a
-   baseline the slot has already placed — so the drop lands a second time and
-   the path rides a pixel below `Stage · devise` and the trailing badge, which
-   agree with each other. Return it to the run's baseline. */
-.session-boundary-bar .tool-call-header-detail code {
-  top: 0;
 }

@@ -56,7 +56,7 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 import { SessionCautionBadge } from "@/components/tugways/chrome/session-caution-badge";
-import { TugBadge } from "@/components/tugways/tug-badge";
+
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { useLiveTick } from "@/lib/live-tick";
 import { formatRunningTime, formatTimeMinutesSeconds } from "@/lib/session-telemetry-format";
@@ -87,7 +87,7 @@ import { engineLiveness, liveElapsedMs } from "@/lib/report-store";
  * can't honestly render sub-second — `0m 00s` from the start, zero-padded
  * seconds for a width-stable read under ten minutes. A caller may hold it
  * back until the call has run a while ({@link ToolCallMeta.clockFromMs}).
- * Tabular figures and the `sm` badge size come from the wrapping badge / CSS.
+ * The type is the `measure` role's, tabular figures included.
  */
 function InFlightTiming({ meta }: { meta: ToolCallMeta }): React.ReactElement | null {
   const now = useLiveTick();
@@ -100,14 +100,9 @@ function InFlightTiming({ meta }: { meta: ToolCallMeta }): React.ReactElement | 
       data-slot="tool-call-header-elapsed"
       data-engine={engineLiveness(progress, now) ?? undefined}
     >
-      <TugBadge
-        emphasis="ghost"
-        role="inherit"
-        size="sm"
-        className="tool-call-header-timing-badge"
-      >
-        {time}
-      </TugBadge>
+      <HeaderMeasures>
+        <HeaderMeasure>{time}</HeaderMeasure>
+      </HeaderMeasures>
     </span>
   );
 }
@@ -157,14 +152,9 @@ function HeaderTiming({
       className="tool-call-header-timing tug-line-box"
       data-slot="tool-call-header-duration"
     >
-      <TugBadge
-        emphasis="ghost"
-        role="inherit"
-        size="sm"
-        className="tool-call-header-timing-badge"
-      >
-        {formatToolWallTime(meta.toolWallMs)}
-      </TugBadge>
+      <HeaderMeasures>
+        <HeaderMeasure>{formatToolWallTime(meta.toolWallMs)}</HeaderMeasure>
+      </HeaderMeasures>
     </span>
   );
 }
@@ -177,12 +167,13 @@ import {
   type ToolCallPhase,
 } from "@/lib/code-session-store/tool-call-phase-visual";
 
-import { DiffSummaryBadges } from "./diff-summary-badges";
+import { DiffMeasures, HeaderMeasure, HeaderMeasures, type MeasureTone } from "./header-measure";
 import {
   formatCount,
   formatToolResultSummary,
   toolResultSummaryRole,
   type ToolResultSummary,
+  type ToolResultSummaryRole,
 } from "./tool-result-summary";
 import type { CautionFlag } from "./types";
 
@@ -192,6 +183,12 @@ const DOT_SIZE = 14;
 /** Neutral verb-less label for aria strings when a block has no `toolName`. */
 const NEUTRAL_BLOCK_LABEL = "block";
 
+/** The outcome a result's measure reports, by its summary's role. */
+const MEASURE_TONES: Readonly<Record<ToolResultSummaryRole, MeasureTone | undefined>> = {
+  success: "good",
+  danger: "bad",
+  inherit: undefined,
+};
 
 /**
  * How many lines a running call has printed, in the place its result's count
@@ -226,9 +223,9 @@ function LiveLineCount({ toolUseId }: { toolUseId: string }): React.ReactElement
       data-slot="tool-call-header-summary"
       data-counts="line"
     >
-      <TugBadge emphasis="ghost" role="inherit" size="sm">
-        <span ref={setWords} />
-      </TugBadge>
+      <HeaderMeasures>
+        <HeaderMeasure ref={setWords} />
+      </HeaderMeasures>
     </span>
   );
 }
@@ -470,21 +467,17 @@ export const BlockHeader = React.forwardRef<
           // What a count counts, for a stylesheet that shows some and not others.
           data-counts={entry.kind === "count" ? entry.noun : undefined}
         >
-          {entry.kind === "diff" ? (
-            // Diff stat — two ghost badges that take the header's own text
-            // color, no green/red tint, so the pair reads as plain metadata
-            // (the house monochrome +N −M doctrine, [P27]). Each badge copies
-            // its own value on right-click.
-            <DiffSummaryBadges added={entry.added} removed={entry.removed} />
-          ) : (
-            <TugBadge
-              emphasis="ghost"
-              role={toolResultSummaryRole(entry)}
-              size="sm"
-            >
-              {formatToolResultSummary(entry)}
-            </TugBadge>
-          )}
+          <HeaderMeasures>
+            {entry.kind === "diff" ? (
+              // Two measures with no green/red tint, so the pair reads as plain
+              // metadata (the house monochrome +N −M doctrine, [P27]).
+              <DiffMeasures added={entry.added} removed={entry.removed} />
+            ) : (
+              <HeaderMeasure tone={MEASURE_TONES[toolResultSummaryRole(entry)]}>
+                {formatToolResultSummary(entry)}
+              </HeaderMeasure>
+            )}
+          </HeaderMeasures>
         </span>
       ))}
       {/* A LIVE elapsed clock while in flight (the only honest "still working"
@@ -579,7 +572,15 @@ export const BlockHeader = React.forwardRef<
       nameSwitched={nameSwitched}
       // The detail column — the target (chip or wrapping command); the strip's
       // flexible spacer when empty.
-      detail={target}
+      // A bare string is a sentence about the run, as the join register's is;
+      // in a band the strip has already said what its words are.
+      detail={
+        typeof target === "string" && (altitude === "leaf" || altitude === "entry") ? (
+          <span data-type-role="line">{target}</span>
+        ) : (
+          target
+        )
+      }
       flowTrailing={flowTrailing}
       trailing={trailingNode}
       actions={actionsNode}

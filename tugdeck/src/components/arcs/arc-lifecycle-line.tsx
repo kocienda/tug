@@ -106,6 +106,13 @@ export interface ArcLifecycleLineProps {
    * @default "center"
    */
   align?: "center" | "start";
+  /**
+   * The line stands in a transcript, so its words are typed by role
+   * (`tuglaws/transcript-type.md`): a stop is a `name`, any other reading an
+   * `aside`, the fraction a `measure`. Off, the type is the line's own.
+   * @default false
+   */
+  typed?: boolean;
 }
 
 export function ArcLifecycleLine({
@@ -114,6 +121,7 @@ export function ArcLifecycleLine({
   stepTitle = null,
   mark,
   align = "center",
+  typed = false,
 }: ArcLifecycleLineProps): React.ReactElement {
   const steps = model.steps;
   const reading = arcReading(model);
@@ -139,7 +147,11 @@ export function ArcLifecycleLine({
             stop={stop}
             icon={<ArcPhaseMark model={model} size={16} />}
             label={
-              <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
+              <span
+                className="arc-lifecycle-note"
+                data-slot="arc-lifecycle-note"
+                data-type-role={typed ? "name" : undefined}
+              >
                 {stop.word}
               </span>
             }
@@ -160,7 +172,11 @@ export function ArcLifecycleLine({
             for the words the ellipsis took away — `truncated` measures the
             span at the open edge and stays shut when the whole word fits. */}
           <TugTooltip content={word} truncated>
-            <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
+            <span
+              className="arc-lifecycle-note"
+              data-slot="arc-lifecycle-note"
+              data-type-role={typed ? "aside" : undefined}
+            >
               {word}
             </span>
           </TugTooltip>
@@ -174,7 +190,13 @@ export function ArcLifecycleLine({
                 (stepTitle !== null && stepTitle.length > 0 ? ` — ${stepTitle}` : "")
               }
             >
-              <TugStepFraction current={steps.current} total={steps.total} />
+              {typed ? (
+                <span className="arc-lifecycle-fraction" data-type-role="measure">
+                  {steps.current}/{steps.total}
+                </span>
+              ) : (
+                <TugStepFraction current={steps.current} total={steps.total} />
+              )}
             </TugTooltip>
           ) : null}
         </span>

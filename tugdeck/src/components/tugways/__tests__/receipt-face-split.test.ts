@@ -1,23 +1,22 @@
 /**
  * The receipt face split — the shade stays mono, a receipt reads as prose.
  *
- * Two surfaces wear the `.tugx-commit` scale: the History shade's compact
- * mono rows and the transcript's `/commit` and `/arc-join` receipts. They
- * want opposite faces, and the scale used to publish mono for both — which
- * is what put a receipt's English in a terminal face and defeated the commit
- * atom's `font-family: inherit` (`tuglaws/entity-presentation.md`: the pill
- * reads as the ink around it does, proportional in a receipt header).
+ * The History shade's compact rows are mono. A message about to land and the
+ * transcript's `/commit`, `/push` and `/arc-join` receipts read in the
+ * proportional face, or a receipt's English stands in a terminal face and the
+ * commit atom's `font-family: inherit` is defeated
+ * (`tuglaws/entity-presentation.md`: the pill reads as the ink around it does).
  *
- * The split is a second scope class rather than a per-site override, so an
- * edit to the shade cannot silently re-break the receipt beside it. This test
- * reads the sheets and holds the split's four halves:
+ * The shades take their face from a scope class and the receipts from type
+ * roles (`tuglaws/transcript-type.md`), so an edit to the shade cannot
+ * silently re-break the receipt beside it. This test holds the split's halves:
  *
  *   - `.tugx-commit` publishes the MONO face for the subject and the message.
  *   - `.tugx-commit-receipt` publishes the PROPORTIONAL face for both.
- *   - The stamp stays mono with tabular figures on both surfaces, and an
- *     author's `code` run inside a message body stays mono.
- *   - Every receipt root WEARS the receipt class, and no receipt sheet pins a
- *     family of its own — the two mono pins that used to are gone.
+ *   - The stamp stays mono with tabular figures, and an author's `code` run
+ *     inside a message body stays mono.
+ *   - Every receipt's sentence is a `line` and every receipt's message is typed
+ *     by role, and no receipt sheet sets a family of its own.
  *
  * It is a pure read of the CSS and TSX text: no DOM, no cascade. What it can
  * prove is that the declarations say what the split needs them to say.
@@ -40,6 +39,8 @@ const COMMIT_RECEIPT_CSS = read(
   "src/components/tugways/cards/session-commit-receipt-block.css",
 );
 const RECEIPT_HEADER_CSS = read("src/components/tugways/cards/receipt-header.css");
+const RECEIPT_HEADER_TSX = read("src/components/tugways/cards/receipt-header.tsx");
+const PUSH_RECEIPT_TSX = read("src/components/tugways/cards/session-push-receipt-block.tsx");
 const JOIN_RECEIPT_CSS = read(
   "src/components/tugways/cards/session-join-receipt-block.css",
 );
@@ -49,8 +50,7 @@ const COMMIT_RECEIPT_TSX = read(
 const JOIN_RECEIPT_TSX = read(
   "src/components/tugways/cards/session-join-receipt-block.tsx",
 );
-// The commit and join receipts share their chrome — the identity line and the
-// receipt-classed root — through this one component.
+// The commit and join receipts share their chrome through this one component.
 const COMMIT_RECEIPT_CHROME_TSX = read(
   "src/components/tugways/cards/commit-receipt-chrome.tsx",
 );
@@ -132,8 +132,8 @@ describe("a message about to land reads at the reading size", () => {
   });
 });
 
-describe("the message body reads its face from whichever scope is above it", () => {
-  const message = ruleBody(PRESENTATION_CSS, ".tugx-commit-message");
+describe("a body with no role reads its face from whichever scope is above it", () => {
+  const message = ruleBody(PRESENTATION_CSS, ".tugx-commit-message:where(:not([data-type-role]))");
 
   test("the family is the token, with mono for a well under no scope", () => {
     expect(decl(message, "font-family")).toBe(
@@ -154,43 +154,35 @@ describe("the message body reads its face from whichever scope is above it", () 
   });
 });
 
-describe("the receipt surfaces take the face from the scope", () => {
-  test("each receipt subject line reads the subject token", () => {
-    // The identity line is one shared rule (`receipt-header.css`) that every
-    // landing receipt's header wears; the join's `arc → base` line is its own.
-    for (const [css, selector] of [
-      [RECEIPT_HEADER_CSS, ".receipt-header"],
-      [JOIN_RECEIPT_CSS, ".join-receipt-identity"],
-    ] as const) {
-      const family = decl(ruleBody(css, selector), "font-family");
-      expect(family).toContain("var(--tugx-commit-subject-font");
-    }
+describe("the receipt surfaces take the face from their roles", () => {
+  test("each receipt subject is a line in words, never a literal", () => {
+    // The identity line is one shared component that every landing receipt's
+    // header mounts; the join's `arc → base` line is its own.
+    expect(RECEIPT_HEADER_TSX).toContain('data-type-role="line"');
+    expect(JOIN_RECEIPT_TSX).toMatch(/<span data-type-role="aside"[^>]*>\s*\{arc\} → \{base\}/);
     expect(COMMIT_RECEIPT_CHROME_TSX).toContain('<ReceiptHeader className="commit-receipt-header">');
     expect(COMMIT_RECEIPT_TSX).toContain("<CommitReceiptChrome");
     expect(JOIN_RECEIPT_TSX).toContain("<CommitReceiptChrome");
     expect(JOIN_RECEIPT_TSX).toContain('<ReceiptHeader className="join-receipt-header">');
   });
 
-  test("no receipt sheet pins the mono family — the two old pins are gone", () => {
+  test("no receipt sheet sets a family", () => {
     for (const css of [COMMIT_RECEIPT_CSS, JOIN_RECEIPT_CSS, RECEIPT_HEADER_CSS]) {
-      expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(
-        "font-family: var(--tug-font-family-mono)",
-      );
+      expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain("font-family");
     }
   });
 
-  test("every receipt root wears the receipt class", () => {
-    // The commit receipt and the join's commit receipt wear it through their
-    // shared chrome.
-    expect(COMMIT_RECEIPT_CHROME_TSX).toContain('className="tugx-commit-receipt"');
-    expect(COMMIT_RECEIPT_TSX).toContain("<CommitReceiptChrome");
-    // The `Joined` boundary and the discard receipt — the join file's other
-    // two roots, besides the commit receipt the chrome draws. A landing is
-    // two rows: the commit in the entry, the arc behind the boundary
-    // ([B01], [B02]).
-    expect(JOIN_RECEIPT_TSX).toContain("<CommitReceiptChrome");
-    expect(
-      JOIN_RECEIPT_TSX.match(/className="tugx-commit-receipt"/g)?.length,
-    ).toBe(2);
+  test("every receipt's message is typed by role", () => {
+    // The commit's, the push's, and the join file's two: the landing commit
+    // and the discard.
+    for (const [tsx, messages] of [
+      [COMMIT_RECEIPT_TSX, 1],
+      [PUSH_RECEIPT_TSX, 1],
+      [JOIN_RECEIPT_TSX, 2],
+    ] as const) {
+      const mounts = tsx.match(/<CommitMessage\b[^>]*\/>/g) ?? [];
+      expect(mounts).toHaveLength(messages);
+      for (const mount of mounts) expect(mount).toMatch(/\btyped\b/);
+    }
   });
 });

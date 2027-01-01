@@ -113,18 +113,20 @@ const LiveBand: React.FC<ShellLiveBandProps & { shell: ShellSessionStore | null 
       <BlockNoticeBand
         tone={ended ? "info" : "progress"}
         maxLines={1}
-        text={<span ref={clockRef} className="shell-live-clock" />}
+        says="line"
+        text={<span ref={clockRef} className="shell-live-clock" data-type-role="measure" />}
       />
       {quiet !== null ? (
         <div
           data-slot="shell-quiet-band"
           className="shell-quiet-band"
+          data-type-depth="inner"
           data-over={quiet.over !== undefined ? "" : undefined}
           role="group"
           aria-label="This command has gone quiet"
         >
           {/* The question holds the row's size under whatever it says next. */}
-          <span className="shell-quiet-text" data-question={quietQuestion(quiet.quietMs)}>
+          <span className="shell-quiet-text" data-type-role="line" data-question={quietQuestion(quiet.quietMs)}>
             <span className="shell-quiet-words">{quietWords(quiet)}</span>
           </span>
           <span className="shell-quiet-actions">

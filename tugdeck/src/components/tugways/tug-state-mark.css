@@ -1,6 +1,5 @@
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
-  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-danger-rest    | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | informational
@@ -16,8 +15,7 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .tug-state-mark-label; the default tone (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-state-mark-description (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | the default tone (color) |
  * | --tug7-element-tone-icon-normal-danger-rest    | --tug7-surface-global-primary-normal-content-rest | informational | the danger tone (color, box-shadow) |
  * | --tug7-element-tone-icon-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | the caution tone (color, box-shadow) |
  * | --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | informational | the active tone (color, box-shadow) |
@@ -32,7 +30,6 @@
   gap: 5px;
   min-width: 0;
   max-inline-size: 100%;
-  font-size: var(--tug-font-size-sm);
 }
 
 .tug-state-mark[data-tone="danger"] {
@@ -62,20 +59,15 @@
   block-size: var(--tugx-state-mark-glyph);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-state-mark-label {
   flex: 0 0 auto;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-weight: var(--tug-font-weight-semibold);
   white-space: nowrap;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-state-mark-description {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--tug7-element-global-text-normal-muted-rest);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -119,12 +111,8 @@
 
 /* ---- The run --------------------------------------------------------------- */
 
-/* A run is part of its host's sentence: the host's type, and the host's ink. */
-.tug-state-mark[data-layout="run"] {
-  font-size: inherit;
-}
-
-.tug-state-mark[data-layout="run"] .tug-state-mark-label,
-.tug-state-mark[data-layout="run"] .tug-state-mark-description {
-  color: inherit;
+/* A run is part of its host's sentence: the host's type and the host's ink,
+   which it inherits, with the state set apart by weight. */
+.tug-state-mark[data-layout="run"] > .tug-state-mark-label {
+  font-weight: var(--tug-font-weight-semibold);
 }

@@ -31,14 +31,11 @@ body {
   /* Inter-row gap. */
   --tugx-qrow-stack-gap: var(--tug-space-xs);
 
-  /* Heading typography — regular transcript-text size (14px nominal). */
-  --tugx-qrow-heading-size:    0.875rem;
-  --tugx-qrow-heading-weight:  var(--tug-font-weight-medium);
+  /* The question: a `name` at its host's depth. */
   --tugx-qrow-heading-leading: 1.4;
   --tugx-qrow-heading-color:   var(--tug7-element-global-text-normal-default-rest);
 
-  /* Answer typography — a tone quieter than the heading, same size. */
-  --tugx-qrow-answer-size:    0.875rem;
+  /* The answer: an `aside` at the same depth. */
   --tugx-qrow-answer-leading: 1.4;
   --tugx-qrow-answer-color:   var(--tug7-element-global-text-normal-muted-rest);
 
@@ -112,7 +109,7 @@ body {
   /* Pin to the heading's first line (not the two-line row's centre). */
   align-self: start;
   min-width: var(--tugx-qrow-marker-size);
-  height: calc(var(--tugx-qrow-heading-size) * var(--tugx-qrow-heading-leading));
+  height: calc(var(--tug-type-size) * var(--tugx-qrow-heading-leading));
 }
 
 .question-summary-row-marker > svg {
@@ -147,8 +144,6 @@ body {
 
 /* @tug-renders-on: --tugx-block-bg */
 .question-summary-row-heading {
-  font-size:   var(--tugx-qrow-heading-size);
-  font-weight: var(--tugx-qrow-heading-weight);
   line-height: var(--tugx-qrow-heading-leading);
   color:       var(--tugx-qrow-heading-color);
 }
@@ -166,7 +161,6 @@ body {
  * changes the row's height.
  * @tug-renders-on: --tugx-block-bg */
 .question-summary-row-answer {
-  font-size:   var(--tugx-qrow-answer-size);
   line-height: var(--tugx-qrow-answer-leading);
   color:       var(--tugx-qrow-answer-color);
   white-space: nowrap;

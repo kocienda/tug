@@ -14,16 +14,16 @@
  * counts end and its times are ruled in line with the runs', and no run's bar
  * moves, nor when it is closed. At the call's
  * end every row is still 24 px and no run has a bar to see, and the red among
- * them has cost its own line and its one line of failure, and has moved no bar.
+ * them has cost its own line and its two lines of failure, and has moved no bar.
  * A result's wall time stays. Throughout, every bar at
  * one depth is one length, and in a narrow table too, where no run's name and
  * no count is cut.
  *
  * The counts and the times are each a column of the whole call, as wide as the
- * widest in it and no wider, in the header's weight and colour. Their face and
- * size are not the header's: the
- * header's code face at 10px read too small beside a row's name, so a row sets
- * them in the proportional face, with lining figures of one width, at 11px.
+ * widest in it and no wider, and are the header's own measures, in the name's
+ * face at 11px, with lining figures of one width. A row's words, count and time
+ * stand on one baseline, whatever their sizes. A failure's own words are the
+ * row's size, and what was printed is as small as the literal that names the red.
  *
  * @covers tugdeck/src/components/tugways/tug-progress-table.tsx
  * @covers tugdeck/src/components/tugways/tug-progress-table.css
@@ -39,6 +39,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
+import { rowBaselinesJS, type RowBaselines } from "./baseline-probes";
 import { sessionCardShape } from "./_harness/shapes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -56,6 +57,9 @@ const ROW_PX = 24;
 const GAP_PX = 3;
 /** The table's own padding, over its first row and under the last one's space. */
 const PADDING_PX = 9;
+/** A line of a failure's text, and the space under the last of them. */
+const FAILURE_LINE_PX = 18;
+const FAILURE_GAP_PX = 6;
 /** What the results' list keeps of its right for its scroll bar. */
 const LANE_PX = 6;
 
@@ -186,7 +190,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
               index,
               status: index >= landed ? (index === landed ? "running" : "pending") : failed && index === 2 ? "fail" : "pass",
               ...(index < landed ? { secs: 2 + index, passed: 1_204, total: 1_204 } : {}),
-              ...(failed && index === 2 ? { title: "it settles", passed: 1_203 } : {}),
+              ...(failed && index === 2 ? { title: "it settles at a.test.ts:12:4", message: "timed out", passed: 1_203 } : {}),
             })),
             ...(landed === 3 ? { finished: true } : {}),
             ...(i === COUNTER ? { done: landed === 3 ? MANY : landed, total: MANY, unit: "test", units: undefined } : {}),
@@ -213,6 +217,9 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
 
         // ── While it runs: ten rows, and one of them settled ───────────────
         const running = await read();
+        const lineOf = async (selector: string): Promise<RowBaselines> =>
+          JSON.parse(await card.evalJS<string>(rowBaselinesJS(selector))) as RowBaselines;
+        const lines: Record<string, RowBaselines> = { "a lane in hand": await lineOf(`${RUN}[data-state="running"]`) };
         await shoot("running");
         // A live lane's time moves on; the settled one's does not.
         const time = (i: number): string =>
@@ -284,6 +291,8 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         await card.click(press);
         await settled(before.table + 3 * (ROW_PX + GAP_PX));
         const opened = await read();
+        lines["a lane that finished"] = await lineOf(RUN);
+        lines["a result"] = await lineOf(RESULT);
         await shoot("opened");
         await card.click(press);
         await settled(before.table);
@@ -306,6 +315,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
           return reds.getBoundingClientRect().right > reds.closest(".tug-progress-row-count").getBoundingClientRect().right;
         })()`);
         await shoot("ended");
+        lines["a red"] = await lineOf(`${BLOCK} [data-slot="report-figure-red"]`);
 
         const typeOf = (selector: string): Promise<string[]> =>
           card.evalJS<string[]>(`(function () {
@@ -316,8 +326,8 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
             });
             return Array.from(set);
           })()`);
-        const headerType = await typeOf(`${BLOCK} [data-slot="tool-call-header-duration"] .tug-badge`);
-        const rowType = await typeOf(`${RUN} :is(.tug-progress-row-count, .tug-progress-row-time)`);
+        const headerType = await typeOf(`${BLOCK} [data-slot="tool-call-header-duration"] [data-type-role="measure"]`);
+        const rowType = await typeOf(`${RUN} :is(.tug-progress-row-count, .tug-progress-row-time) [data-type-role="measure"]:not([data-type-tone])`);
         note("at1058 type", JSON.stringify({ headerType, rowType }));
         note("at1058 readings", JSON.stringify({ opened: opened.results, live, times, settledTime, said, red }));
 
@@ -341,7 +351,7 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
         expect(rowType, "the counts and times are set alike").toHaveLength(1);
         const [, , headerWeight, headerColor] = headerType[0]!.split(" | ");
         const [rowFace, rowSize, rowWeight, rowColor, rowFigures] = rowType[0]!.split(" | ");
-        expect([rowWeight, rowColor], "in the header's weight and colour").toEqual([headerWeight, headerColor]);
+        expect([rowWeight, rowColor], "in the header's weight and color").toEqual([headerWeight, headerColor]);
         const [nameFace] = (await typeOf(`${RUN} .tug-progress-row-label`))[0]!.split(" | ");
         expect([rowFace, rowSize, rowFigures], "in the name's face, at a size of their own").toEqual([
           nameFace,
@@ -349,9 +359,25 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
           "lining-nums tabular-nums",
         ]);
         const [, nameSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red"] .tug-progress-row-label`))[0]!.split(" | ");
-        const [, failureSize] = (await typeOf(`${BLOCK} [data-slot="report-figure-red-preview"]`))[0]!.split(" | ");
-        note("at1058 failure type", JSON.stringify({ nameSize, failureSize }));
-        expect(parseFloat(failureSize!), "a failure's text is smaller than the row it explains").toBeLessThan(parseFloat(nameSize!));
+        const [, runSize] = (await typeOf(`${RUN} .tug-progress-row-label`))[0]!.split(" | ");
+        const PREVIEW = `${BLOCK} [data-slot="report-figure-red-preview"]`;
+        const sizeOf = async (role: string): Promise<string> => (await typeOf(`${PREVIEW} ${role}`))[0]!.split(" | ")[1]!;
+        const failure = {
+          words: await sizeOf('[data-type-role="line"]'),
+          location: await sizeOf('[data-type-role="line"] [data-type-role="literal"]'),
+          printed: await sizeOf('> [data-type-role="literal"]'),
+        };
+        note("at1058 failure type", JSON.stringify({ runSize, nameSize, failure }));
+        expect({ runSize, nameSize, failure }, "words at the row's size, and every literal a pixel under them").toEqual({
+          runSize: "13px",
+          nameSize: "12px",
+          failure: { words: "13px", location: "12px", printed: "12px" },
+        });
+        for (const [what, baselines] of Object.entries(lines)) {
+          note(`at1058 baselines ${what}`, JSON.stringify(baselines));
+          expect(baselines.runs?.length ?? 0, `${what} has words, a count and a time`).toBeGreaterThanOrEqual(3);
+          expect(baselines.spread, `${what} stands on one baseline`).toBeLessThanOrEqual(0.5);
+        }
 
         const tenRows = LANES.length * (ROW_PX + GAP_PX) + PADDING_PX;
         for (const [when, reading] of Object.entries({ running, runningNarrow, opened, closed, ended, narrow })) {
@@ -401,9 +427,9 @@ describe.skipIf(!SHOULD_RUN)("AT1058: a report's rows, measured", () => {
           expect(nameCut, "and gave way before the name").toBe(false);
         }
 
-        // Its line, its one line of failure, and the space under both.
-        expect(red, "a red is a line and its first lines").toBeGreaterThan(ROW_PX + GAP_PX);
-        expect(red).toBeLessThan(2 * (ROW_PX + GAP_PX));
+        // Its line, the failure's own words, what it printed, and the space
+        // under both.
+        expect(red, "a red is a line and its first lines").toBeCloseTo(ROW_PX + GAP_PX + 2 * FAILURE_LINE_PX + FAILURE_GAP_PX, 1);
         expect(ended.table, "ten rows, the red and the padding").toBeCloseTo(tenRows + red, 0);
       } finally {
         await app.close();

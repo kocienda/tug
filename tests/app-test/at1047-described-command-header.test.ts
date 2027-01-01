@@ -118,7 +118,7 @@ function read(card: BodyApp, id: string): Promise<Reading> {
       header: block.querySelector(".tool-call-header").getBoundingClientRect().height,
       nameShown: shown(block.querySelector(".tool-call-header-name")),
       countShown: Array.from(block.querySelectorAll('.tool-call-header-summary[data-counts="line"]')).some(shown),
-      descriptionSans: description !== null && !/mono/i.test(getComputedStyle(description).fontFamily),
+      descriptionSans: description !== null && !/mono/i.test(getComputedStyle(description.firstElementChild).fontFamily),
       descriptionCut: description !== null && description.scrollHeight > description.clientHeight + 1,
     };
   })()`);

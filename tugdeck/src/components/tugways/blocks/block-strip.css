@@ -1,7 +1,4 @@
-/* @tug-pairings:
-   - --tugx-toolheader-name-size / --tugx-toolheader-name-weight  (the altitude scale overrides, block-header.css owns the leaf values)
-   - --tug-font-size-sm / --tug-font-weight-bold / --tug-space-*  (the scale is built from these primitives)
-*/
+/* @tug-pairings: none — line boxes and padding only */
 
 /**
  * block-strip.css — the altitude token scale for the shared Block header
@@ -11,10 +8,11 @@
  * sticky pin) lives in `block-header.css`, keyed on the `tool-call-header`
  * class every altitude carries. This file adds only the per-altitude
  * TOKEN overrides keyed on `data-altitude`: `leaf` inherits the base values
- * untouched (no rule here), while `entry` and `section` bump the
- * `--tugx-toolheader-*` family and `row` brings it down to the rail list's
- * measure, so the family reads as one component at four declarative sizes
- * ([P03]).
+ * untouched (no rule here), while the others set their own line box and
+ * padding, so the family reads as one component at four declarative sizes
+ * ([P03]). The type is `styles/tug-type.css`'s, by the depth the strip names:
+ * `leaf` and `entry` are a line of the transcript, `section` and `row` stand
+ * at the inner depth.
  *
  * Tuglaws: [L06] appearance via the `data-altitude` attribute + CSS; [L17]
  * `--tugx-toolheader-*` resolves to `--tug*` in one hop; [L19] file pair,
@@ -35,14 +33,11 @@
   --tugx-block-strip-padding: var(--tug-space-sm) var(--tug-space-md);
 }
 
-/* section — the rail band altitude ([P03]): a `sm` semibold name (the title
-   reads as a quiet heading, not a heavyweight banner), a touch taller line
-   box, and the same roomier padding. The name size / weight here is shared by
-   the rail section bands AND the Session card's Changes / History Shade
-   headers (same `data-altitude="section"` chrome). */
+/* section — the rail band altitude ([P03]): a touch taller line box and the
+   same roomier padding, shared by the rail section bands AND the Session
+   card's Changes / History Shade headers (same `data-altitude="section"`
+   chrome). */
 .tool-call-header[data-altitude="section"] {
-  --tugx-toolheader-name-size: var(--tug-font-size-sm);
-  --tugx-toolheader-name-weight: var(--tug-font-weight-semibold);
   --tugx-toolheader-line: calc(var(--tug-font-size-sm) * 1.75);
   --tugx-block-strip-padding: var(--tug-space-sm) var(--tug-space-md);
 }
@@ -56,26 +51,15 @@
   top: 0;
 }
 
-/* The section's detail column carries the live collapsed summary (prose,
-   not code), so it reads in the sans UI face rather than the mono detail
-   font a tool header's command wants. */
-.tool-call-header[data-altitude="section"] .tool-call-header-detail {
-  font-family: var(--tug-font-family-sans);
-}
 
 /* row — a band inside a rail list row. The rail's rows read at the `xs`
    measure (`RAIL_LIST_PRESENTATION`), and a register band beneath one of
-   them is that row's third line, not a heading over it: `xs` name and
-   detail, a tighter line box, the section's sans detail face, and a hair
-   less padding than the section so the band sits inside the row's air
-   rather than adding its own. */
+   them is that row's third line, not a heading over it: the rail's `xs` as
+   its depth, a tighter line box, and a hair less padding than the section so
+   the band sits inside the row's air rather than adding its own. */
 .tool-call-header[data-altitude="row"] {
-  --tugx-toolheader-name-size: var(--tug-font-size-xs);
-  --tugx-toolheader-detail-size: var(--tug-font-size-xs);
+  --tug-type-size: var(--tug-font-size-xs);
   --tugx-toolheader-line: calc(var(--tug-font-size-xs) * 1.6);
   --tugx-block-strip-padding: var(--tug-space-2xs) var(--tug-space-sm);
 }
 
-.tool-call-header[data-altitude="row"] .tool-call-header-detail {
-  font-family: var(--tug-font-family-sans);
-}

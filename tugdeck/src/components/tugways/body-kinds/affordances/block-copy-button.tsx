@@ -93,9 +93,8 @@ export const COPIED_FLASH_MS = 1200;
  * label in a sticky strip and need to read as chips). `"xs"` is one
  * step up — for callsites whose surrounding text scale is larger
  * than the chip default, where `"2xs"`'s 10 px font reads visibly
- * smaller than its neighbours (the Z1B end-state row, whose
- * surrounding `TugLabel size="xs"` and `TugBadge size="md"` both
- * use 12 px).
+ * smaller than its neighbours (the Z1B end-state row, whose words
+ * are all 11 px, as this step's label is).
  *
  * Constrained to the two-step set so the affordance can't be
  * accidentally promoted to a primary-CTA size (`sm` / `md` / `lg`)

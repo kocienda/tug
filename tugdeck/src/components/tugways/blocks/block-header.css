@@ -1,8 +1,8 @@
 /* @tug-pairings:
-   - --tugx-block-strip-bg / --tugx-block-strip-padding / --tugx-block-strip-font  (shared chrome strip surface)
+   - --tugx-block-strip-bg / --tugx-block-strip-padding                            (shared chrome strip surface)
    - --tugx-block-strip-border                                                      (shared header→body divider)
    - --tugx-block-text-color / --tugx-block-text-color-muted                        (shared chrome text tones)
-   - --tugx-block-code-font                                                         (shared mono family for detail/summary)
+
 */
 
 /**
@@ -26,17 +26,8 @@
  */
 
 body {
-  /* One size for ALL header text — name, detail, and the summary badge
-   * all ride `sm`. A single font size is what lets "centered in the same
-   * one-line box" also read as "same baseline"; the name's bold weight,
-   * not a larger size, is what keeps it primary. */
-  --tugx-toolheader-name-size: var(--tug-font-size-sm);
-  --tugx-toolheader-name-weight: var(--tug-font-weight-semibold);
-  --tugx-toolheader-detail-size: var(--tug-font-size-sm);
-  /* The summary is a TugBadge that owns its own font size, so no
-   * `--tugx-toolheader-summary-size` token is needed. */
   /* The one line box every cross-row item rides. */
-  --tugx-toolheader-line: calc(var(--tug-font-size-sm) * 1.6);
+  --tugx-toolheader-line: calc(var(--tug-type-size-read) * 1.5);
   /* Collapsed-header line cap — a header's target text clamps to this many
    * lines while collapsed (see `.tool-call-header-clamp`). One value for
    * every tool kind. */
@@ -57,15 +48,16 @@ body {
   top: var(--tugx-pin-stack-top, 0);
   z-index: 1;
   display: flex;
-  /* The row pins every item to the top (row 1). The dot, name, summary
-   * badge, and actions each ride a one-line box (`min-height` =
+  /* The row pins every item to the top (row 1). The dot, name, measures,
+   * and actions each ride a one-line box (`min-height` =
    * `--tugx-toolheader-line`) and center their content in it, so they all
    * read centered on the FIRST line; the detail shares that line box for
-   * its first line via the same `line-height`. One font size across the
-   * text (`sm`) means "centered in the same line box" is also "same
-   * baseline" — that is the whole alignment trick. When the detail wraps,
-   * its extra lines flow BELOW that first line while the dot / name /
-   * badge / actions stay put on it. */
+   * its first line via the same `line-height`. The name is the header's own
+   * size, so centred in the box it is on the box's baseline; smaller text (a
+   * literal, a measure) sits inside a line of the header's size and takes
+   * that line's baseline ("Smaller text on the header's baseline", below).
+   * When the detail wraps, its extra lines flow BELOW that first line while
+   * the dot / name / measures / actions stay put on it. */
   align-items: flex-start;
   gap: var(--tugx-toolheader-row-gap);
   padding: var(--tugx-block-strip-padding);
@@ -73,7 +65,6 @@ body {
      result→rule and rule→actions (all three equal). */
   padding-inline-end: var(--tugx-toolheader-sep-gap);
   background: var(--tugx-block-strip-bg);
-  font-family: var(--tugx-block-strip-font);
   color: var(--tugx-block-header-text-color);
 }
 
@@ -129,9 +120,7 @@ body {
  * command keeps them pinned to row 1. The row is `flex-start`; each of
  * these is exactly one line tall, so its top IS its center. `min-height`
  * (not `height`) lets a taller portaled body-kind control grow rather
- * than clip. The name joins this group so its glyph centers in the same
- * line box as the dot / badge — at one font size that is also the same
- * baseline as the detail's first line. */
+ * than clip. */
 .tool-call-header-dot,
 .tool-call-header-leading,
 .tool-call-header-name,
@@ -159,13 +148,8 @@ body {
   min-width: 14px;
 }
 
-/* Name — the bold tool identity. Single font size (`sm`) shared with the
- * detail; centered in the one-line box (above) so its baseline coincides
- * with the detail's first line. Bold weight, not a larger size, keeps it
- * primary. */
+/* Name — the tool's identity, centered in the one-line box (above). */
 .tool-call-header-name {
-  font-size: var(--tugx-toolheader-name-size);
-  font-weight: var(--tugx-toolheader-name-weight);
   color: var(--tugx-block-header-text-color);
   white-space: nowrap;
 }
@@ -181,12 +165,10 @@ body {
 /* Detail — the inline file ref (file tools) or command text (command
  * tools); also the flexible spacer when empty. It centers its content in
  * a one-line box using the SAME `inline-flex; align-items: center`
- * mechanism as the name, so the mono detail and the sans name land on one
- * line by construction (matching mechanisms, not two different centerings
- * that drift a pixel apart). `min-height` keeps a single line centered;
+ * mechanism as the name. `min-height` keeps a single line centered;
  * `flex: 1 1 auto` lets it grow — when the command wraps, the box grows
  * downward, its first line stays on row 1 (aligned with the dot / name /
- * badge), and the extra lines flow below. */
+ * measures), and the extra lines flow below. */
 .tool-call-header-detail {
   flex: 1 1 auto;
   min-width: 0;
@@ -194,8 +176,6 @@ body {
      (`block-strip.tsx`); this rule declares only the number it rides.
      See `tuglaws/type-alignment.md` rule (ii). */
   --tugx-line-box: var(--tugx-toolheader-line);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-toolheader-detail-size);
   line-height: var(--tugx-toolheader-line);
   /* The header's description text (the trailing command / path). Its own
    * per-theme override — darker on the light themes, brighter on the dark
@@ -208,6 +188,53 @@ body {
   white-space: pre-wrap;
   overflow-wrap: break-word;
   word-break: break-word;
+}
+
+/* Plain words in a block's header are what it did, so they take the name's
+ * ink and not the detail's. */
+.tool-call-header-detail [data-type-role="line"] {
+  color: var(--tugx-block-header-text-color);
+}
+
+/* ---- Smaller text on the header's baseline ----
+ *
+ * A literal and a measure are smaller than the name, and centred in the same
+ * box as it they would stand off its baseline. So each sits in a line of the
+ * header's own size and line height, which gives every line its height and
+ * its baseline, and takes only its own height within it. */
+.tool-call-header-detail :is(code, span)[data-type-role],
+.tool-call-header-measures > [data-type-role] {
+  line-height: normal;
+}
+
+.tool-call-header-measures {
+  display: block;
+  line-height: var(--tugx-toolheader-line);
+  white-space: nowrap;
+}
+
+.tool-call-header-measures > [data-type-role] + [data-type-role] {
+  margin-inline-start: var(--tug-space-sm);
+}
+
+/* The same line for a flex row, where text does not share one by itself: an
+ * empty character of the header's own type that the row's text aligns to. */
+.tool-call-header-strut::before {
+  content: "\200b";
+}
+
+/* A file reference, which shrinks to its column and ellipsizes. */
+.tool-call-header-file {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tool-call-header-file > [data-type-role] {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* Collapsed header clamp — one rule for every tool kind. Any header text
@@ -256,8 +283,6 @@ body {
 }
 
 .tool-call-header-detail code {
-  font-family: inherit;
-  font-size: inherit;
   background: transparent;
   padding: 0;
   color: inherit;
@@ -297,31 +322,19 @@ body {
   );
 }
 
-/* Result summary — a ghost TugBadge (borderless: no box-in-a-box), or a
- * `+N` / `−M` diff pair. The left rule + gap come from the shared
- * pipe-section rule above. */
+/* Result summary — a measure, or a `+N` / `−M` pair of them. The left rule
+ * + gap come from the shared pipe-section rule above. */
 .tool-call-header-summary,
 .tool-call-header-timing {
   white-space: nowrap;
-  /* inline-flex with a tight gap so a two-badge diff summary (`+N` / `−M`)
-   * stays a clean pair; single-badge summaries are unaffected. */
-  gap: var(--tug-space-2xs);
-}
-
-/* The timing badge — the live elapsed clock or the frozen wall time.
- * Tabular figures so the 1 Hz tick never reflows the header, matching the
- * Z2 status row's TIME cell. The `sm` badge size already matches the
- * `N lines` result summary. */
-.tool-call-header-timing-badge {
-  font-variant-numeric: tabular-nums;
 }
 
 /* An in-flight clock the engine has stopped vouching for: heartbeats were
- * arriving and have not for ten seconds. Dimmed to the header's muted tone
- * so a stalled call reads differently from a working one; a clock that never
- * had a heartbeat carries no attribute and keeps its normal tone. */
+ * arriving and have not for ten seconds. Faded, since a measure is already
+ * muted, so a stalled call reads differently from a working one; a clock that
+ * never had a heartbeat carries no attribute and is not faded. */
 .tool-call-header-timing[data-engine="quiet"] {
-  color: var(--tugx-block-text-color-muted);
+  opacity: 0.55;
 }
 
 /* Trailing actions — the controls cluster at the row's trailing edge (the
@@ -376,7 +389,7 @@ body {
 
 /* A receipt's header is a paragraph, not a row of cells. Its detail is
    English that wraps, and a wrapped line has no reason to stop where the
-   badges on the FIRST line stopped — a line that does reads as a tab stop
+   measures on the FIRST line stopped — a line that does reads as a tab stop
    nobody set, in a surface that is not a fixed-width grid. So the cluster is
    seated inside the detail column and floated: it shortens exactly the line
    it sits on, and every line beneath runs to the block's own right edge.
@@ -395,7 +408,7 @@ body {
   display: flex;
   align-items: center;
   /* Exactly ONE line of the text beside it, so its exclusion is the first
-     line and nothing below. The badges stand a little taller than a line at
+     line and nothing below. The measures stand a little taller than a line at
      some altitudes and overflow this box, which paints identically and
      excludes nothing — the alternative, letting them size the float, would
      clip the second line's first few pixels and put back the tab stop this

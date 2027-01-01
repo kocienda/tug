@@ -343,6 +343,7 @@ const AgentEntryView: React.FC<AgentEntryViewProps> = ({
     return (
       <div
         className="tugx-agent-text"
+        data-type-role="prose"
         data-slot="agent-transcript-text"
         data-agent-entry-kind="text"
       >
@@ -536,6 +537,7 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
       data-embedded={embedded ? "true" : undefined}
       data-collapsed={collapsed ? "true" : "false"}
       className={rootClass}
+      data-type-depth="inner"
     >
       {/* Embedded: portal only the body-specific nested-calls fold, and
        * only when it survives suppression (a nested transcript with no
@@ -558,6 +560,7 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
         {data.agentType !== undefined ? (
           <span
             className="tugx-agent-type"
+            data-type-role="name"
             data-slot="agent-transcript-type"
           >
             {data.agentType}
@@ -566,6 +569,7 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
         {durationLabel !== undefined ? (
           <span
             className="tugx-agent-duration"
+            data-type-role="measure"
             data-slot="agent-transcript-duration"
           >
             {durationLabel}
@@ -574,6 +578,7 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
         {toolCountLabel !== undefined ? (
           <span
             className="tugx-agent-tool-count"
+            data-type-role="measure"
             data-slot="agent-transcript-tool-count"
           >
             {toolCountLabel}

@@ -196,6 +196,9 @@ export const BlockStrip = React.forwardRef<HTMLDivElement, BlockStripProps>(
         data-slot={dataSlot}
         data-testid={dataTestid}
         data-altitude={altitude}
+        // A block's header is a line of the transcript; the bands that wear
+        // the strip elsewhere stand one step smaller.
+        data-type-depth={altitude === "leaf" || altitude === "entry" ? "read" : "inner"}
         data-phase={dataPhase}
         data-collapsed={dataCollapsed ? "true" : undefined}
         data-crossing-pin={dataCrossingPin ? "" : undefined}
@@ -210,6 +213,7 @@ export const BlockStrip = React.forwardRef<HTMLDivElement, BlockStripProps>(
         {name !== undefined ? (
           <span
             className="tool-call-header-name tug-line-box"
+            data-type-role="name"
             data-tugx-findable={nameFindable ? "" : undefined}
             data-tugx-find-switched={nameSwitched ? "" : undefined}
           >
@@ -221,6 +225,9 @@ export const BlockStrip = React.forwardRef<HTMLDivElement, BlockStripProps>(
             float only shortens the lines that come after it in the flow. */}
         <span
           className="tool-call-header-detail tug-line-box"
+          // A band's detail is words. A block's is whatever the block seats
+          // there, each piece in a role of its own.
+          data-type-role={altitude === "leaf" || altitude === "entry" ? undefined : "aside"}
           data-flow={flowTrailing ? "" : undefined}
         >
           {flowTrailing ? (

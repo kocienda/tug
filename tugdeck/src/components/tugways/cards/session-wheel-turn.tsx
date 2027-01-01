@@ -45,7 +45,6 @@ import "./session-wheel-turn.css";
 import React from "react";
 import { ArcStopMark } from "@/components/arcs/arc-stop-mark";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
-import { TugLabel } from "@/components/tugways/tug-label";
 
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
@@ -101,7 +100,7 @@ export function WheelTurnFile({
         }
       : { className: "session-wheel-turn-file" };
   return (
-    <span {...opens} title={path} {...FINDABLE}>
+    <span {...opens} data-type-role="literal" title={path} {...FINDABLE}>
       {full && slash >= 0 ? (
         <span className="session-wheel-turn-file-dir">{path.slice(0, slash + 1)}</span>
       ) : null}
@@ -143,26 +142,41 @@ function citedPaths(value: Extract<WheelFactValue, { kind: "cites" }>): string[]
 export function WheelTurnValue({
   value,
   root,
+  tone,
 }: {
   value: WheelFactValue;
   root: string | null;
+  tone?: WheelFact["tone"];
 }): React.ReactElement {
   switch (value.kind) {
     case "text":
-      return <span {...FINDABLE}>{value.text}</span>;
+      return (
+        <span data-type-role="line" data-type-tone={tone} {...FINDABLE}>
+          {value.text}
+        </span>
+      );
     case "stop":
       return (
         <ArcStopMark
           stop={value.stop}
-          label={<span {...FINDABLE}>{value.stop.word}</span>}
-          description={<span {...FINDABLE}>{value.stop.why}</span>}
+          label={
+            <span data-type-role="name" {...FINDABLE}>
+              {value.stop.word}
+            </span>
+          }
+          description={
+            <span data-type-role="aside" {...FINDABLE}>
+              {value.stop.why}
+            </span>
+          }
         />
       );
     case "path": {
       const dataset = datasetForPayload({ kind: "directory", path: value.path });
       return (
         <TugPath
-          className={cn("session-wheel-turn-mono", ANNOTATION_CLASS)}
+          className={ANNOTATION_CLASS}
+          data-type-role="literal"
           path={value.path}
           layout="inline"
           title={value.path}
@@ -191,12 +205,14 @@ export function WheelTurnValue({
             <span key={wheelCommitText(commit)} className="session-wheel-turn-commit" {...FINDABLE}>
               {commit.sha !== "" ? (
                 <>
-                  <span className="session-wheel-turn-mono session-wheel-turn-quiet">
+                  <span className="session-wheel-turn-sha" data-type-role="literal" data-type-tone="muted">
                     {commit.sha}
                   </span>{" "}
                 </>
               ) : null}
-              <span className="session-wheel-turn-commit-subject">{commit.subject}</span>
+              <span className="session-wheel-turn-commit-subject" data-type-role="line">
+                {commit.subject}
+              </span>
             </span>
           ))}
         </span>
@@ -208,6 +224,11 @@ export function WheelTurnValue({
 // The row: one grid, the act first
 // ---------------------------------------------------------------------------
 
+/** A label: the act's verb, or the name of a fact. */
+function Key({ children }: { children: string }): React.ReactElement {
+  return <span data-type-role="key">{children}</span>;
+}
+
 /**
  * The act as the grid's first row: the verb in the label column, what it acts
  * on and the arc in the value column, so the line that says what this turn is
@@ -218,18 +239,18 @@ function ActRow({ turn }: { turn: WheelTurn }): React.ReactElement {
   return (
     <>
       <dt className="session-wheel-turn-label session-wheel-turn-verb" {...FINDABLE}>
-        <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
-          {verb}
-        </TugLabel>
+        <Key>{verb}</Key>
       </dt>
       <dd className="session-wheel-turn-act" title={turn.command}>
         {/* One inline phrase, so its space is real and Find reads it whole. */}
         <span className="session-wheel-turn-sentence" {...FINDABLE}>
-          <span className="session-wheel-turn-object">{object}</span>
+          <span data-type-role="name">{object}</span>
           {flag !== null ? (
             <>
               {" "}
-              <span className="session-wheel-turn-flag">{flag}</span>
+              <span data-type-role="line" data-type-tone="caution">
+                {flag}
+              </span>
             </>
           ) : null}
         </span>
@@ -265,18 +286,14 @@ function FactRow({ fact, root }: { fact: WheelFact; root: string | null }): Reac
             chevronClassName="session-wheel-turn-chevron"
             onOpenChange={toggleCites}
           >
-            <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
-              {fact.label}
-            </TugLabel>
+            <Key>{fact.label}</Key>
           </TugFoldHeader>
         ) : (
-          <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
-            {fact.label}
-          </TugLabel>
+          <Key>{fact.label}</Key>
         )}
       </dt>
       <dd className="session-wheel-turn-value" data-tone={fact.tone}>
-        <WheelTurnValue value={fact.value} root={root} />
+        <WheelTurnValue value={fact.value} root={root} tone={fact.tone} />
       </dd>
     </>
   );
@@ -301,6 +318,7 @@ export const SessionWheelTurn = React.forwardRef<HTMLDListElement, SessionWheelT
       <dl
         ref={ref}
         data-slot="session-wheel-turn"
+        data-type-depth="read"
         data-stage={turn.stage}
         className={cn("session-wheel-turn", className)}
         {...rest}

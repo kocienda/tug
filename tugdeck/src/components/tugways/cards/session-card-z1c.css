@@ -7,18 +7,20 @@
  * no line.
  */
 
-/* One height in every state. */
+/* One height in every state, and with the gap above it no taller than the foot
+ * that takes its place, so a turn's end never shortens the transcript. */
 .session-z1c {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   box-sizing: border-box;
-  block-size: calc(var(--tug-font-size-md) * 1.5);
+  --session-z1c-line: 18px;
+  block-size: var(--session-z1c-line);
   min-inline-size: 0;
   padding-inline-start: var(--tug-space-xs);
 }
 
-/* As large as the name at the head of the turn, and as wide as there is room for.
+/* As large as the words in the rows above, and as wide as there is room for.
  *
  * The parts are level because each is one line box of one height, centred. They
  * are not set on a baseline: a part that is empty or cut has one of its own,
@@ -26,8 +28,7 @@
 .session-z1c > .session-z1c-mark {
   flex: 1 1 auto;
   align-items: center;
-  font-size: var(--tugx-transcript-identifier-font-size);
-  line-height: calc(var(--tug-font-size-md) * 1.5);
+  line-height: var(--session-z1c-line);
 }
 
 /* What the state is about gives way; how long it has lasted never does. The
@@ -45,4 +46,9 @@
 
 .session-z1c-about > .session-z1c-subject {
   flex: 0 1 auto;
+}
+
+/* A smaller run on the line's own baseline, giving the line none of its height. */
+.session-z1c-elapsed {
+  line-height: normal;
 }

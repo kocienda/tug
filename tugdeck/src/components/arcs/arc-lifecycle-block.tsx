@@ -87,7 +87,8 @@ export interface ArcLifecycleBlockProps extends ArcLifecycleLineProps {
   lineTrailing?: React.ReactNode;
   /**
    * `stack` — two lines, for a surface whose subject is the arc (default).
-   * `row` — one line, for a header that captions something else.
+   * `row` — one line, for a transcript's header or fold, where the reading's
+   * type is by role (`tuglaws/transcript-type.md`).
    * @selector [data-layout="stack"] | [data-layout="row"]
    * @default "stack"
    */
@@ -130,6 +131,7 @@ export function ArcLifecycleBlock({
   const line = (
     <ArcLifecycleLine
       model={model}
+      typed={layout === "row"}
       {...(note !== undefined ? { note } : {})}
       {...(stepTitle !== undefined ? { stepTitle } : {})}
       {...(mark !== undefined ? { mark } : {})}

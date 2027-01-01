@@ -707,6 +707,11 @@ fmt:
 # `at0625-type-baseline-*` files, because no stylesheet scan can see a
 # rendered baseline.
 #
+# audit:transcript-type holds `tuglaws/transcript-type.md`: a stylesheet that
+# draws inside a transcript sets no face, size, weight, style, tracking or case
+# of its own, because `tugdeck/styles/tug-type.css` sets them by role. What is
+# left to convert is on a ratchet that can only shrink.
+#
 # The checks themselves are in scripts/lint-checks.sh, in three groups: the
 # audits, the TypeScript type checks and lints, and Rust's clippy and fmt.
 # Each group runs under `tugtool test run --kind lines --unit check`, one

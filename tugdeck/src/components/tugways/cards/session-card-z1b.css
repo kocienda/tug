@@ -2,8 +2,8 @@
  * session-card-z1b.css — styling for the production Z1B status /
  * end-state row (both `participant="user"` and `"assistant"` variants).
  *
- * Layout responsibilities only — typography (font-size, font-weight,
- * color) is inherited from `TugTranscriptEntry`'s controls slot.
+ * Layout responsibilities only — the words are `z1b-words.tsx`'s, whose
+ * type is `styles/tug-type.css`'s.
  *
  * Spacing model — one knob. Every element in the row (badge, the
  * `•` separators, time, tokens, COPY) is separated by a single
@@ -50,8 +50,7 @@
 .session-z1b {
   display: flex;
   /* Center alignment puts each item's vertical-middle on the same
-     row-middle line; with the inline badge (no fixed height) the
-     text baselines also align. */
+     row-middle line; every word is 11px, so the baselines also align. */
   align-items: center;
   /* Left indent for the Z1B end-state row — nudges the row right
      of the identifier above it. */
@@ -94,11 +93,8 @@
 .session-z1b-copy {
   display: inline-flex;
   /* Vertical nudge for COPY's baseline. Z1B passes `size="xs"` to
-     `BlockCopyButton` (24px tall); the badge (TugBadge size=md) is
-     26px tall, so the two heights differ by 2px — close enough
-     that `align-items: center` lands the text-middles on the same
-     line. The token stays so a future type-scale change can dial
-     it back in by hand. */
+     `BlockCopyButton`, whose 11px label is centred in a 24px button
+     rather than in the line the row's words share. */
   --tugx-session-z1b-copy-baseline-nudge: 0.5px;
   /* Structural — cancels the button's 0.75rem intrinsic
      `padding-inline` so COPY's content box starts flush at the
@@ -157,13 +153,8 @@
      assistant variant: badge + `•` + time + `•` + tokens
      user variant: badge only
 
-   Center alignment + matching font-sizes across every child
-   (TugBadge `md` at 11px, TugLabel `xs` at 12px) — close enough
-   that center-alignment lands their text-middle within ~0.5px.
-   Baseline alignment is wrong here because TugBadge is
-   inline-flex with a fixed inner height and its outer baseline
-   per the CSS spec is its margin-box bottom rather than its
-   inner text baseline. */
+   Every child is 11px in one face with one line height, so centring
+   their boxes puts their words on one baseline. */
 
 .session-z1b-end-state {
   display: inline-flex;

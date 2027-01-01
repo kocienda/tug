@@ -22,7 +22,7 @@
  *    before / after source (the `two-text` source per [Q01]'s generic
  *    v1: `DiffBlock` lazy-loads `tugdiff-wasm` for the diff compute).
  *    For `insert`, embedded `FileBlock` over the new cell source.
- *    For `delete`, no body at all — the header's editMode badge
+ *    For `delete`, no body at all — the header's edit mode
  *    ("delete") and success dot report the outcome ([D02]). For all
  *    three, a partial structured event (or no structured event at all)
  *    renders an empty body; the chrome's header chips still surface the
@@ -53,8 +53,8 @@
  *    `data-slot="notebook-edit-tool-block"` (delegated to chrome via
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*`, `DiffBlock`'s
- *    `--tugx-diff-*`, `FileBlock`'s `--tugx-file-*`; the per-mode
- *    chips ride the chrome's caution-badge metrics.
+ *    `--tugx-diff-*`, `FileBlock`'s `--tugx-file-*`; the mode and the
+ *    cell type are the header's measures.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — body kinds own diff / file render; the
@@ -78,6 +78,7 @@ import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
 import { FileBlock } from "@/components/tugways/body-kinds/file-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderFile } from "@/components/tugways/blocks/tool-header-detail";
 import { TugAtomRef } from "../../tug-atom-ref";
 import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -216,12 +217,14 @@ export const NotebookEditToolBlock: React.FC<ToolBlockProps> = ({
   // computed above as `resultSummary`.
   const identity =
     notebookPath !== undefined && notebookPath.length > 0 ? (
-      <TugAtomRef
-        entity={{ kind: "file", path: notebookPath }}
-        icon={<NotebookPen />}
-        data-slot="notebook-edit-tool-block-path"
-        ellipsis="end"
-      />
+      <ToolHeaderFile>
+        <TugAtomRef
+          entity={{ kind: "file", path: notebookPath }}
+          icon={<NotebookPen />}
+          data-slot="notebook-edit-tool-block-path"
+          ellipsis="end"
+        />
+      </ToolHeaderFile>
     ) : undefined;
   // Trailing info: the edit mode as a quiet one-line summary (plain text,
   // same style as every other tool). Cell id / cell type live in the body.
@@ -234,7 +237,7 @@ export const NotebookEditToolBlock: React.FC<ToolBlockProps> = ({
   } else if (status === "error") {
     body = null;
   } else if (editMode === "delete") {
-    // Delete has no source to display. The header's editMode badge
+    // Delete has no source to display. The header's edit mode
     // ("delete") names the operation and the success dot confirms it
     // happened ([D02]), so the body stays empty — no redundant
     // "status: deleted" confirmation row.

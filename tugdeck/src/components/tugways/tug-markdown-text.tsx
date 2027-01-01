@@ -76,6 +76,13 @@ export interface TugMarkdownTextProps extends Omit<React.HTMLAttributes<HTMLDivE
    * registration's `findParts` ({@link session-command-block-registry}).
    */
   findable?: boolean;
+  /**
+   * The text stands in a transcript, so its type is by role
+   * (`tuglaws/transcript-type.md`): the block is a `line` and its code a
+   * `literal`. Off, the type is the host's.
+   * @default false
+   */
+  typed?: boolean;
 }
 
 /**
@@ -90,7 +97,7 @@ export function markdownTextParts(text: string): string[] {
 }
 
 export const TugMarkdownText = React.forwardRef<HTMLDivElement, TugMarkdownTextProps>(function TugMarkdownText(
-  { text, highlightQuery = "", className, "data-slot": dataSlot = "tug-markdown-text", findable = false, ...rest },
+  { text, highlightQuery = "", className, "data-slot": dataSlot = "tug-markdown-text", findable = false, typed = false, ...rest },
   ref,
 ) {
   // A fenced block's grammar loads lazily, and the filter is synchronous, so
@@ -127,6 +134,7 @@ export const TugMarkdownText = React.forwardRef<HTMLDivElement, TugMarkdownTextP
       className={cn("tug-markdown-text", className)}
       data-slot={dataSlot}
       {...rest}
+      data-type-role={typed ? "line" : undefined}
       data-tugx-findable={findable ? "" : undefined}
     >
       {lines.map((line, i) => (
@@ -137,6 +145,7 @@ export const TugMarkdownText = React.forwardRef<HTMLDivElement, TugMarkdownTextP
               ? "tug-markdown-text-line tug-markdown-text-line-code"
               : "tug-markdown-text-line"
           }
+          data-type-role={typed && line.code ? "literal" : undefined}
           // The hanging indent: the block indents by the marker width so
           // wrapped lines start there, and the first visual line pulls back
           // by the same amount so the marker itself still reads flush.
@@ -149,7 +158,7 @@ export const TugMarkdownText = React.forwardRef<HTMLDivElement, TugMarkdownTextP
               : undefined
           }
         >
-          {renderFilterHighlightSpans(line.spans, line.text, highlightQuery)}
+          {renderFilterHighlightSpans(line.spans, line.text, highlightQuery, typed && !line.code ? "literal" : undefined)}
         </div>
       ))}
       {portals}

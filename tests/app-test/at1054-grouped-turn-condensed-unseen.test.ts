@@ -137,7 +137,9 @@ describe.skipIf(!SHOULD_RUN)("AT1054: turns condensed off screen", () => {
         expect(tall - short, "condensing made the session shorter by several steps").toBeGreaterThan(STEP_PX * 3);
         expect(steps.filter((step) => step.marked).length, "most steps had a row to watch").toBeGreaterThan(3);
         expect(steps.filter((step) => step.marked && step.off > 1.5), "what was on screen jumped").toEqual([]);
-        expect(places[0], "the prompt was under the top edge").toBeCloseTo(-10, 0);
+        // A scroll offset is whole pixels and a row's place is not, so it is put
+        // there to within one.
+        expect(Math.abs(places[0]! + 10), "the prompt was under the top edge").toBeLessThan(1);
         expect(places.filter((at) => Math.abs(at - places[0]!) > 1.5), "changing the view moved the prompt being read").toEqual([]);
       } finally {
         await app.close();

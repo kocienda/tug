@@ -54,8 +54,8 @@
  *    `data-slot="write-tool-block"` (delegated via the chrome's
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*` and `FileBlock`'s
- *    `--tugx-file-*`; the size hint + new/overwrite chip ride the
- *    chrome's caution-badge metrics. No new tokens.
+ *    `--tugx-file-*`; the size hint + new/overwrite are the header's
+ *    measures. No new tokens.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — `FileBlock` owns the file-bytes render;
@@ -76,6 +76,7 @@ import {
   type FileData,
 } from "@/components/tugways/body-kinds/file-block";
 
+import { ToolHeaderFile } from "@/components/tugways/blocks/tool-header-detail";
 import { TugAtomRef } from "../../tug-atom-ref";
 import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import { BlockChrome } from "../../blocks/block-chrome";
@@ -190,11 +191,13 @@ export const WriteToolBlock: React.FC<ToolBlockProps> = ({
   // lands at the top (line 1) and zooms it — the file's first passage.
   const identity =
     filePath !== undefined && filePath.length > 0 ? (
-      <TugAtomRef
-        entity={{ kind: "file", path: filePath, line: 1 }}
-        data-slot="write-tool-block-path"
-        ellipsis="end"
-      />
+      <ToolHeaderFile>
+        <TugAtomRef
+          entity={{ kind: "file", path: filePath, line: 1 }}
+          data-slot="write-tool-block-path"
+          ellipsis="end"
+        />
+      </ToolHeaderFile>
     ) : undefined;
   let body: React.ReactNode;
   if (status === "streaming") {

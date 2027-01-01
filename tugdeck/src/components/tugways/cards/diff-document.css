@@ -13,16 +13,10 @@
    render monochrome in the inherited foreground ([P27]) — so no
    @tug-renders-on ([L16]). */
 
-/* The document reads at the compact size the history and commit surfaces use
-   (`--tug-font-size-xs`), one step down from a tool block's inline code. The
-   code knob is declared on `body{}` (tugx-block.css), so scoping it here
-   re-sizes every composed DiffBlock's hunk rows without touching a token the
-   child declares on itself. */
 .diff-document {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  --tugx-block-code-font-size: var(--tug-font-size-xs);
   /* The header's compact form is a size question about the document itself,
      not about the window: the same document renders in a full-width sheet and
      in an 800px card. Query the document, not the viewport. */

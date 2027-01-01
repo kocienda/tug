@@ -47,12 +47,19 @@ export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) =
     if (store === null || pre === null) return;
     return followOutput(store, toolUseId, pre);
   }, [store, pre, toolUseId]);
-  if (!begun) return <p className="tool-block-chrome-no-output">No output yet</p>;
+  if (!begun) {
+    return (
+      <p className="tool-block-chrome-no-output" data-type-role="aside">
+        No output yet
+      </p>
+    );
+  }
   return (
     <pre
       ref={setPre}
       data-slot="tool-live-output"
       className="tool-live-output"
+      data-type-role="literal"
       aria-label="Output so far"
     />
   );

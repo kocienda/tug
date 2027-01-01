@@ -201,37 +201,37 @@ function renderDesignSyncBody({
     <BlockBody>
       {input.method !== undefined ? (
         <TugKeyValueRow label="method">
-          <code>{input.method}</code>
+          <code data-type-role="literal">{input.method}</code>
         </TugKeyValueRow>
       ) : null}
       {input.projectId !== undefined ? (
         <TugKeyValueRow label="project">
-          <code>{input.projectId}</code>
+          <code data-type-role="literal">{input.projectId}</code>
         </TugKeyValueRow>
       ) : null}
       {input.name !== undefined ? (
         <TugKeyValueRow label="name">
-          <code>{input.name}</code>
+          <code data-type-role="literal">{input.name}</code>
         </TugKeyValueRow>
       ) : null}
       {input.path !== undefined ? (
         <TugKeyValueRow label="path">
-          <code>{input.path}</code>
+          <code data-type-role="literal">{input.path}</code>
         </TugKeyValueRow>
       ) : null}
       {input.planId !== undefined ? (
         <TugKeyValueRow label="plan">
-          <code>{input.planId}</code>
+          <code data-type-role="literal">{input.planId}</code>
         </TugKeyValueRow>
       ) : null}
       {input.localDir !== undefined ? (
         <TugKeyValueRow label="local dir">
-          <code>{input.localDir}</code>
+          <code data-type-role="literal">{input.localDir}</code>
         </TugKeyValueRow>
       ) : null}
       {input.counts.map(([field, count]) => (
         <TugKeyValueRow key={field} label={field}>
-          <code>{`${count} ${count === 1 ? "entry" : "entries"}`}</code>
+          <span data-type-role="measure">{`${count} ${count === 1 ? "entry" : "entries"}`}</span>
         </TugKeyValueRow>
       ))}
       {hasResult ? (

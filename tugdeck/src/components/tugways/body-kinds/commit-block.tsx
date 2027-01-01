@@ -6,8 +6,7 @@
  * + "Git Commit" name + collapse chevron, matching every other tool block),
  * and this renders the receipt *inside* that frame — the summary set as
  * a title, a branch `TugBadge` + a click-to-copy short-hash `TugBadge`,
- * three borderless stat `TugBadge`s (neutral `+N` / `−M`
- * deltas + a file-count `action` badge), the message body in the shared
+ * three counts (`+N`, `−M` and the files) as measures, the message body in the shared
  * `CommitMessage` well — the `/commit` receipt's own message layout, so the
  * two blocks that name one act lay it out alike — and a `BlockDisclosure`
  * for an optional per-file breakdown.
@@ -53,7 +52,6 @@ import React from "react";
 import { GitBranch } from "lucide-react";
 
 import { TugBadge } from "@/components/tugways/tug-badge";
-import { TugLabel } from "@/components/tugways/tug-label";
 import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-path";
 import { BlockDisclosure } from "@/components/tugways/blocks/block-bits/block-disclosure";
 import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
@@ -93,8 +91,8 @@ export function CommitReceiptLine({
 }: CommitReceiptLineProps): React.ReactElement {
   const { summary, branch, hash } = commit;
   return (
-    <div className="tugx-commit-line" data-slot="commit-receipt-line">
-      <span className="tugx-commit-line-summary">{summary}</span>
+    <div className="tugx-commit-line" data-slot="commit-receipt-line" data-type-depth="inner">
+      <span className="tugx-commit-line-summary" data-type-role="line">{summary}</span>
       <span className="tugx-commit-chips">
         <TugBadge
           emphasis="ghost"
@@ -128,7 +126,7 @@ export interface CommitBlockProps {
  * The commit receipt body — rendered inside a `BlockChrome` whose header
  * carries the lifecycle dot, the "Git Commit" name and the command, and whose
  * foot is the {@link CommitReceiptLine} (summary + branch / hash badges). The body
- * holds the three stat `TugBadge`s, the message in the `/commit` receipt's
+ * holds the three counts, the message in the `/commit` receipt's
  * `.tugx-commit-message` well, and the file disclosure. The root wears the
  * receipt face, so the message reads as prose there too.
  */
@@ -138,41 +136,30 @@ export function CommitBlock({ commit }: CommitBlockProps): React.ReactElement {
   const hasFiles = files !== undefined && files.length > 0;
 
   return (
-    <div className="tugx-commit tugx-commit-receipt" data-slot="commit-block">
+    <div className="tugx-commit tugx-commit-receipt" data-slot="commit-block" data-type-depth="inner">
       <div className="tugx-commit-stat">
-        <TugBadge
-          emphasis="ghost"
-          role="inherit"
-          size="sm"
-        >{`+${insertions}`}</TugBadge>
-        <TugBadge emphasis="ghost" role="inherit" size="sm">
-          {`−${deletions}`}
-        </TugBadge>
-        <TugBadge emphasis="ghost" role="inherit" size="sm">
-          {`${filesChanged} ${filesChanged === 1 ? "file" : "files"}`}
-        </TugBadge>
+        <span data-type-role="measure">{`+${insertions}`}</span>
+        <span data-type-role="measure">{`−${deletions}`}</span>
+        <span data-type-role="measure">{`${filesChanged} ${filesChanged === 1 ? "file" : "files"}`}</span>
       </div>
 
       {/* The message reads as the `/commit` receipt's does — the shared well,
           open, and ABOVE the file list, which can run arbitrarily long. */}
       {hasBody && (
-        <CommitMessage body={body.join("\n")} dataSlot="commit-block-message" />
+        <CommitMessage body={body.join("\n")} dataSlot="commit-block-message" typed />
       )}
 
       {hasFiles && (
         <BlockDisclosure
           className="tugx-commit-disclosure"
-          summary={
-            <TugLabel volume="proposal" size="2xs">
-              {`${files!.length} ${files!.length === 1 ? "file" : "files"} changed`}
-            </TugLabel>
-          }
+          summary={`${files!.length} ${files!.length === 1 ? "file" : "files"} changed`}
         >
           <ul className="tugx-commit-files">
             {files!.map((f) => (
               <li key={f.path} className="tugx-commit-file">
                 <span
                   className={`tugx-commit-file-status tugx-commit-file-status--${f.status.toLowerCase()}`}
+                  data-type-role="key"
                   title={f.status}
                 >
                   {f.status}
@@ -183,12 +170,12 @@ export function CommitBlock({ commit }: CommitBlockProps): React.ReactElement {
                 <CommitFilePreview path={f.path} />
                 <span className="tugx-commit-file-delta">
                   {f.added > 0 && (
-                    <span className="tugx-commit-stat-num--add">
+                    <span className="tugx-commit-stat-num--add" data-type-role="measure">
                       +{f.added}
                     </span>
                   )}
                   {f.removed > 0 && (
-                    <span className="tugx-commit-stat-num--del">
+                    <span className="tugx-commit-stat-num--del" data-type-role="measure">
                       −{f.removed}
                     </span>
                   )}

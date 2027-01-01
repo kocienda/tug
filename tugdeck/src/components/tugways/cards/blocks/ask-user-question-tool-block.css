@@ -29,7 +29,7 @@
  * Each `<li>` leads with a status marker (success check / muted ring,
  * lucide icons from the `.tsx`), then the question line with its
  * reserved `N.` number prefix (CSS counter), then the muted `→ answer`
- * line(s). The type scale, weights, and tones re-alias the SAME base
+ * line(s). The type is by role; the tones re-alias the SAME base
  * tokens the question-dialog rail resolves to — kept in this file's
  * own `--tugx-askquestion-*` family per [L20]. Empty-answer rows
  * render "(no answer)" in muted prose rather than disappearing.
@@ -58,9 +58,7 @@
 body {
   --tugx-askquestion-pair-gap:         var(--tug-space-2xs);
   --tugx-askquestion-marker-size:      0.875rem;
-  --tugx-askquestion-question-size:    0.8125rem;
   --tugx-askquestion-question-leading: 1.4;
-  --tugx-askquestion-answer-size:      0.8125rem;
 
   --tugx-askquestion-question-color:  var(--tug7-element-global-text-normal-default-rest);
   --tugx-askquestion-muted-color:     var(--tug7-element-global-text-normal-muted-rest);
@@ -101,9 +99,7 @@ body {
  * @tug-renders-on: --tugx-block-bg */
 .ask-user-question-tool-block-summary {
   padding-inline-start: calc(var(--tugx-qrow-pad-inline) + var(--tugx-qrow-gutter));
-  font-size:   var(--tugx-idialog-description-size);
   line-height: var(--tugx-idialog-description-leading);
-  opacity:     var(--tugx-idialog-description-opacity);
 }
 
 /* ---- Status marker (the declined-notice's leading glyph) ----------- */
@@ -117,7 +113,7 @@ body {
   justify-content: center;
   align-self: start;
   min-width: var(--tugx-askquestion-marker-size);
-  height: calc(var(--tugx-askquestion-question-size) * var(--tugx-askquestion-question-leading));
+  height: calc(var(--tug-type-size) * var(--tugx-askquestion-question-leading));
 }
 
 .ask-user-question-tool-block-marker > svg {
@@ -140,15 +136,11 @@ body {
   align-items: center;
   gap: var(--tug-space-2xs);
   color: var(--tugx-askquestion-muted-color);
-  font-size: var(--tugx-askquestion-answer-size);
-  font-style: italic;
 }
 
 /* @tug-renders-on: --tugx-block-bg */
 .ask-user-question-tool-block-declined-text {
   color: var(--tugx-askquestion-question-color);
-  font-size: var(--tugx-askquestion-answer-size);
-  line-height: var(--tugx-askquestion-question-leading);
   white-space: pre-wrap;
 }
 
@@ -160,8 +152,6 @@ body {
 .ask-user-question-tool-block-empty {
   padding: var(--tugx-block-receipt-inset-block) var(--tugx-block-receipt-inset-inline);
   color: var(--tugx-askquestion-muted-color);
-  font-size: var(--tugx-askquestion-answer-size);
-  font-style: italic;
 }
 
 /* ---- Salvage path ------------------------------------------------- */
@@ -214,8 +204,6 @@ body {
 
 /* @tug-renders-on: --tugx-block-bg */
 .ask-user-question-tool-block-salvage-question {
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
   line-height: 1.4;
   color: var(--tugx-askquestion-question-color);
 }

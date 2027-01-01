@@ -28,18 +28,15 @@
 
 .tugx-md-block .tugx-md-prompt-strip {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--tug-space-sm);
   padding: var(--tug-space-xs) var(--tug-space-sm) 0 var(--tug-space-lg);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
   user-select: none;
 }
 
 /* @tug-renders-on: --tugx-block-chrome-bg */
 .tugx-md-block .tugx-md-prompt-name {
   color: var(--tugx-md-run-sigil-color);
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 .tugx-md-block .tugx-md-prompt-project {
@@ -52,6 +49,7 @@
 
 /* The cluster rides the strip's far end with no divider before it. */
 .tugx-md-block .tugx-md-prompt-actions {
+  align-self: center;
   margin-left: auto;
   padding-left: 0;
   border-left: 0;

@@ -40,7 +40,7 @@ export interface BaseMotionReceiptBlockProps {
 /** The short sha, with the commit glyph the fold's shas wear. */
 function Sha({ sha }: { sha: string }): React.ReactElement {
   return (
-    <span className="arc-fold-sha base-motion-receipt-sha">
+    <span className="base-motion-receipt-sha" data-type-role="literal" data-type-tone="muted">
       <GitCommitHorizontal size={11} aria-hidden />
       {sha.slice(0, 7)}
     </span>
@@ -68,21 +68,25 @@ export function BaseMotionReceiptBlock({
         rootSlot="base-motion-receipt-replayed"
         flowTrailing
         identity={
-          <span className="base-motion-receipt-identity">
-            <code>^{facts.arc}</code> onto {facts.base} at <Sha sha={facts.sha} /> while you were
+          <span className="base-motion-receipt-identity" data-type-role="line">
+            <code data-type-role="literal">^{facts.arc}</code> onto {facts.base} at <Sha sha={facts.sha} /> while you were
             between turns
           </span>
         }
         resultSummary={summary}
-        notice={{ tone: "info", text: REPLAYED_NOTICE }}
+        notice={{ tone: "info", text: REPLAYED_NOTICE, says: "line" }}
       >
         {facts.paths.length === 0 ? (
-          <div className="base-motion-receipt-words">the base brought in no file changes</div>
+          <div className="base-motion-receipt-words" data-type-depth="inner" data-type-role="aside">
+            the base brought in no file changes
+          </div>
         ) : (
-          <div className="base-motion-receipt-rows">
+          <div className="base-motion-receipt-rows" data-type-depth="inner">
             {facts.paths.map((path) => (
               <ArcFoldRow key={path} leading={<ArcFoldCell tone="muted" />}>
-                <span className="arc-fold-path">{path}</span>
+                <span className="arc-fold-path" data-type-role="literal">
+                  {path}
+                </span>
               </ArcFoldRow>
             ))}
           </div>
@@ -105,28 +109,39 @@ export function BaseMotionReceiptBlock({
       status="error"
       flowTrailing
       identity={
-        <span className="base-motion-receipt-identity">
-          <code>^{facts.arc}</code> — {facts.base} moved to <Sha sha={facts.sha} /> and{" "}
+        <span className="base-motion-receipt-identity" data-type-role="line">
+          <code data-type-role="literal">^{facts.arc}</code> — {facts.base} moved to <Sha sha={facts.sha} /> and{" "}
           {facts.round_index !== undefined ? `round ${facts.round_index}, ` : ""}
           &ldquo;{facts.round_subject}&rdquo;, conflicts
         </span>
       }
       resultSummary={{ kind: "count", count: facts.paths.length, noun: "file" }}
-      notice={{ tone: "warning", text: STOPPED_NOTICE }}
+      notice={{ tone: "warning", text: STOPPED_NOTICE, says: "line" }}
     >
-      <div className="base-motion-receipt-rows">
+      <div className="base-motion-receipt-rows" data-type-depth="inner">
         {facts.paths.map((path) => (
           <ArcFoldRow
             key={path}
             leading={<ArcFoldCell tone="danger" />}
-            trailing={<span className="arc-fold-fact">conflicts with {facts.base}</span>}
+            trailing={<span data-type-role="aside">conflicts with {facts.base}</span>}
           >
-            <span className="arc-fold-path arc-fold-path-danger">{path}</span>
+            <span className="arc-fold-path" data-type-role="literal" data-type-tone="bad">
+              {path}
+            </span>
           </ArcFoldRow>
         ))}
         {steps.map((step, i) => (
-          <ArcFoldRow key={step} leading={<ArcFoldCell tone="muted">{i + 1}</ArcFoldCell>}>
-            <span className="arc-fold-path">{step}</span>
+          <ArcFoldRow
+            key={step}
+            leading={
+              <ArcFoldCell tone="muted">
+                <span data-type-role="measure">{i + 1}</span>
+              </ArcFoldCell>
+            }
+          >
+            <span className="arc-fold-path" data-type-role="literal">
+              {step}
+            </span>
           </ArcFoldRow>
         ))}
       </div>

@@ -143,7 +143,7 @@ function SideQuestionExchangeRow({
         <span className="side-question-avatar" data-role="bot" aria-hidden>
           <Bot size={14} strokeWidth={2} />
         </span>
-        <div className="side-question-text side-question-answer" data-phase={exchange.phase}>
+        <div className="side-question-text side-question-answer" data-type-depth="inner" data-phase={exchange.phase}>
           {answered ? (
             <TugMarkdownBlock
               // Mount-once on the settled text (loading → answered is the only

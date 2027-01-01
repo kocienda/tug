@@ -119,7 +119,14 @@ function useReading(session: CodeSessionStore): SessionZ1CReading | null {
 function Elapsed({ since }: { since: number }): React.ReactElement | null {
   useLiveTick();
   const lasted = Date.now() - since;
-  return lasted < TIMED_FROM_MS ? null : <>{`· ${formatElapsed(lasted)}`}</>;
+  return lasted < TIMED_FROM_MS ? null : (
+    <>
+      {"· "}
+      <span className="session-z1c-elapsed" data-type-role="measure">
+        {formatElapsed(lasted)}
+      </span>
+    </>
+  );
 }
 
 export interface SessionZ1CProps {
@@ -137,6 +144,7 @@ export const SessionZ1C: React.FC<SessionZ1CProps> = ({ codeSessionStore }) => {
       <TugStateMark
         className="session-z1c-mark"
         role="status"
+        depth="read"
         icon={
           <TugProgressIndicator variant="wave" state={moving ? "running" : "stopped"} tone="inherit" size={16} />
         }

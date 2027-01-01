@@ -45,6 +45,12 @@ const STATUS_GLYPH: Readonly<Record<string, string>> = {
   skipped: "–",
 };
 
+/** The tone a glyph wears, by status. */
+const STATUS_TONE: Readonly<Record<string, "good" | "bad" | "muted">> = {
+  pass: "good",
+  fail: "bad",
+};
+
 /** The base's new tip as the commit's own atom, which opens the commit's card. */
 export function ReauditCommit({ sha, root }: { sha: string; root: string }): React.ReactElement {
   const hostCardId = useCardId();
@@ -67,7 +73,7 @@ export function ReauditHeadline({
   root: string;
 }): React.ReactElement {
   return (
-    <p className="reaudit-headline" data-slot="reaudit-headline">
+    <p className="reaudit-headline" data-type-depth="inner" data-type-role="line" data-slot="reaudit-headline">
       {facts.base} moved
       {facts.sha.length > 0 ? (
         <>
@@ -89,7 +95,7 @@ export function ReauditHeadline({
 export function ReauditProgress({ model }: { model: ReauditModel }): React.ReactElement {
   const now = useLiveTick();
   return (
-    <span className="reaudit-progress" data-slot="reaudit-progress">
+    <span className="reaudit-progress" data-type-role="measure" data-slot="reaudit-progress">
       {reauditProgress(model, now) ?? ""}
     </span>
   );
@@ -104,7 +110,11 @@ export function uncheckedLine(surfaces: readonly ReauditSurface[]): string | nul
 /** A running row's elapsed time, ticking. */
 function RunningTime({ surface }: { surface: ReauditSurface }): React.ReactElement {
   const now = useLiveTick();
-  return <span className="reaudit-row-time">{surfaceTime(surface, now) ?? ""}</span>;
+  return (
+    <span className="reaudit-row-time" data-type-role="measure">
+      {surfaceTime(surface, now) ?? ""}
+    </span>
+  );
 }
 
 /** One surface. */
@@ -114,24 +124,34 @@ function ReauditRow({ surface }: { surface: ReauditSurface }): React.ReactElemen
   const failed = surface.status === "fail";
   return (
     <li className="reaudit-row" data-status={surface.status}>
-      <span className="reaudit-row-mark" aria-hidden="true">
+      <span
+        className="reaudit-row-mark"
+        data-type-role="literal"
+        data-type-tone={STATUS_TONE[surface.status] ?? "muted"}
+        aria-hidden="true"
+      >
         {running ? (
           <TugProgressIndicator variant="pulsing-dot" state="running" size={8} />
         ) : (
           (STATUS_GLYPH[surface.status] ?? "·")
         )}
       </span>
-      <span className="reaudit-row-name" data-tugx-findable="">
+      <span className="reaudit-row-name" data-type-role="name" data-tugx-findable="">
         {surface.name}
       </span>
-      <span className="reaudit-row-result">{result ?? ""}</span>
+      {/* A count of what it checked; a stopped one says why, in words. */}
+      <span className="reaudit-row-result" data-type-role={surface.status === "skipped" ? "aside" : "measure"}>
+        {result ?? ""}
+      </span>
       {running ? (
         <RunningTime surface={surface} />
       ) : (
-        <span className="reaudit-row-time">{surfaceTime(surface, 0) ?? ""}</span>
+        <span className="reaudit-row-time" data-type-role="measure">
+          {surfaceTime(surface, 0) ?? ""}
+        </span>
       )}
       {failed && (surface.title !== null || surface.message !== null) ? (
-        <span className="reaudit-row-failure" data-tugx-findable="">
+        <span className="reaudit-row-failure" data-type-role="line" data-tugx-findable="">
           {[surface.title, surface.message].filter((part) => part !== null).join(" — ")}
         </span>
       ) : null}
@@ -150,7 +170,7 @@ export function ReauditRows({
   const checked = surfaces.filter((s) => !isUnchecked(s));
   const unchecked = uncheckedLine(surfaces);
   return (
-    <div className="reaudit-surfaces">
+    <div className="reaudit-surfaces" data-type-depth="inner">
       {checked.length > 0 ? (
         <ul className="reaudit-rows" data-slot="reaudit-rows">
           {checked.map((surface) => (
@@ -159,7 +179,12 @@ export function ReauditRows({
         </ul>
       ) : null}
       {unchecked !== null ? (
-        <p className="reaudit-unchecked" data-slot="reaudit-unchecked" data-tugx-findable="">
+        <p
+          className="reaudit-unchecked"
+          data-type-role="aside"
+          data-slot="reaudit-unchecked"
+          data-tugx-findable=""
+        >
           {unchecked}
         </p>
       ) : null}

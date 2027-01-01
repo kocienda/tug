@@ -16,9 +16,9 @@
    (identity, message, file rows) share one left edge. Muted: it is the row's
    provenance, not its content. */
 .join-receipt-identity {
-  /* Two `<code>` runs share the line — the `arc → base` names and the fit —
-     and inline they abut with no space between them. A gap of one character
-     keeps them two statements; a narrow receipt wraps the fit under them. */
+  /* Two runs share the line — the `arc → base` names and the fit — and inline
+     they abut with no space between them. A gap of one character keeps them
+     two statements; a narrow receipt wraps the fit under them. */
   display: flex;
   flex-wrap: wrap;
   column-gap: 1ch;
@@ -26,21 +26,6 @@
   /* The receipt inset `.tugx-commit-message` reads, so the three body regions
      share one left edge from one token instead of agreeing by coincidence. */
   padding-inline-start: var(--tugx-block-receipt-inset-inline);
-  color: var(--tugx-block-text-color-muted);
-  /* The receipt's own face: this line is the join's provenance, set in the
-     same prose the message below it reads in. It carried a second mono pin of
-     its own, which is exactly the per-site override the scope class replaces. */
-  font-family: var(--tugx-commit-subject-font, var(--tug-font-family-sans));
-  /* The boundary event's size, unbolded — the one scale every subsidiary line
-     in this report reads at ([B05]). */
-  font-size: var(--tugx-toolheader-name-size);
-}
-
-/* The `arc → base` names and the fit line are `<code>` elements for their
-   entity tone, not for an author's backticks, so they read in the line's own
-   face rather than the browser's default mono. */
-.join-receipt-identity code {
-  font-family: inherit;
 }
 
 /* The chrome's body region carries no padding of its own — each body kind owns
@@ -63,13 +48,3 @@
   min-width: 0;
 }
 
-/* The header's detail column publishes the mono command face at the detail
-   size, which is right for a shell command and wrong for a lifecycle line —
-   the note is a sentence. The `/arc-run` receipt scopes the identical
-   correction to its own header; this is the fold's copy of it, at the size
-   [B05] sets for every subsidiary line in the report. */
-.join-boundary-record-strip .arc-lifecycle-line {
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tugx-toolheader-name-size);
-  line-height: calc(var(--tugx-toolheader-name-size) * 1.6);
-}

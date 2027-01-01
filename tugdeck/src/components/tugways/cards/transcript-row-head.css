@@ -1,5 +1,4 @@
 /* @tug-pairings:
-   - --tugx-block-header-bg / --tugx-block-header-text-color   (the head's line, on the shared header strip)
    - --tugx-block-well-bg / --tugx-block-text-color            (the files behind an open row, on the body's well)
 */
 
@@ -29,15 +28,7 @@
 
 /* ---- The head's line ---- */
 
-/* Words and not a command: the sans face a size up from the mono, as a Bash
- * header sets its description. The height is the line's own from the start, so
- * it is the same before any words have arrived. */
-:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header {
-  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
-}
-
 /* The title that stays, whole, on as many lines as it takes. */
-/* @tug-renders-on: --tugx-block-header-bg */
 :is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"] {
   display: block;
   -webkit-line-clamp: none;
@@ -45,15 +36,12 @@
   overflow: visible;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tug-font-size-md);
-  color: var(--tugx-block-header-text-color);
 }
 
 /* A title still to change is one line, so the one that replaces it never has
  * less to fill than it left. The whole of it is in the tooltip, and shown when
  * Find's active match sits past the cut. */
-:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"]:not([data-tugx-find-unclamp]):has(> [data-passing]) {
+:is([data-slot="transcript-row-head"], [data-slot="transcript-worked-head"]) > .tool-call-header [data-slot="transcript-row-line"]:not([data-tugx-find-unclamp]):has([data-passing]) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -117,20 +105,22 @@
   list-style: none;
   background-color: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-toolnotice-text-size);
   line-height: var(--tugx-toolnotice-line);
 }
 
 .transcript-row-file {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.transcript-row-file-name {
   min-width: 0;
 }
 
 .transcript-row-file-size {
   display: inline-flex;
   flex: 0 0 auto;
-  gap: var(--tug-space-2xs);
+  gap: var(--tug-space-sm);
 }

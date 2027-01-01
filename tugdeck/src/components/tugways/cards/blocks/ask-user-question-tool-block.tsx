@@ -658,6 +658,7 @@ export const AskUserQuestionToolBlock: React.FC<ToolBlockProps> = ({
     body = (
       <div
         className="ask-user-question-tool-block-empty"
+        data-type-role="aside"
         data-slot="ask-user-question-tool-block-empty"
       >
         No question was recorded.
@@ -811,7 +812,7 @@ function SalvageWizard({
       className="ask-user-question-tool-block-salvage"
       data-slot="ask-user-question-tool-block-salvage"
     >
-      <TugInlineAlert tone="caution" title={bannerText} />
+      <TugInlineAlert tone="caution" title={bannerText} typeByRole />
       <ol
         className="ask-user-question-tool-block-salvage-list"
         data-slot="ask-user-question-tool-block-salvage-list"
@@ -825,7 +826,7 @@ function SalvageWizard({
               className="ask-user-question-tool-block-salvage-item"
               data-slot="ask-user-question-tool-block-salvage-item"
             >
-              <div className="ask-user-question-tool-block-salvage-question">
+              <div className="ask-user-question-tool-block-salvage-question" data-type-role="name">
                 {index + 1}. {question.question}
               </div>
               <div
@@ -908,7 +909,7 @@ function QuestionDeclinedSummary({
       className="ask-user-question-tool-block-declined"
       data-slot="ask-user-question-tool-block-declined"
     >
-      <div className="ask-user-question-tool-block-declined-notice">
+      <div className="ask-user-question-tool-block-declined-notice" data-type-role="aside">
         <span
           className="ask-user-question-tool-block-marker"
           aria-hidden="true"
@@ -917,7 +918,7 @@ function QuestionDeclinedSummary({
         </span>
         Replied in chat instead of answering
       </div>
-      <div className="ask-user-question-tool-block-declined-text">
+      <div className="ask-user-question-tool-block-declined-text" data-type-role="prose">
         {response}
       </div>
     </div>
@@ -953,6 +954,7 @@ function AnsweredQuestionSummary({
     >
       <div
         className="ask-user-question-tool-block-summary"
+        data-type-role="aside"
         data-slot="ask-user-question-tool-block-summary"
       >
         {total} {total === 1 ? "question" : "questions"} · {answered} answered

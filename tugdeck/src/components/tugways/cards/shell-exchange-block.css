@@ -2,8 +2,8 @@
  * Composes the shared `BlockChrome` with no bespoke chrome: header layout,
  * right-aligned actions, the expand/collapse chevron, and the embedded
  * terminal are all the standard tool-block family, so the shell row reads
- * as one of them. The command inherits the header's mono
- * `--tugx-toolheader-detail` treatment via the `<code>` element. */
+ * as one of them. The command is a `literal` in the header's
+ * detail. */
 
 .shell-exchange-command {
   white-space: pre-wrap;

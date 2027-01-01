@@ -53,7 +53,6 @@ import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
-  BlockPre,
 } from "../../blocks/block-bits";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
@@ -224,7 +223,7 @@ function renderFindingsBody(report: ReportFindingsInput): React.ReactNode {
   if (report.findings.length === 0) {
     return (
       <BlockBody>
-        <BlockPre>No findings.</BlockPre>
+        <div data-type-role="aside">No findings.</div>
       </BlockBody>
     );
   }
@@ -240,7 +239,7 @@ function renderFindingsBody(report: ReportFindingsInput): React.ReactNode {
           >
             <div data-slot="report-findings-tool-block-finding">
               <div>
-                <code data-slot="report-findings-tool-block-anchor">
+                <code data-slot="report-findings-tool-block-anchor" data-type-role="literal">
                   {composeFindingAnchor(finding)}
                 </code>{" "}
                 <span data-slot="report-findings-tool-block-summary">
@@ -248,12 +247,14 @@ function renderFindingsBody(report: ReportFindingsInput): React.ReactNode {
                 </span>
               </div>
               {meta !== undefined ? (
-                <div data-slot="report-findings-tool-block-meta">
-                  <code>{meta}</code>
+                <div data-slot="report-findings-tool-block-meta" data-type-role="aside">
+                  {meta}
                 </div>
               ) : null}
               {finding.failure_scenario !== undefined ? (
-                <BlockPre>{finding.failure_scenario}</BlockPre>
+                <div data-type-role="line" style={{ whiteSpace: "pre-wrap" }}>
+                  {finding.failure_scenario}
+                </div>
               ) : null}
             </div>
           </TugKeyValueRow>

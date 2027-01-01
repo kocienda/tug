@@ -96,7 +96,6 @@ import {
   type CopyMarkdownResolver,
   type CopyPlainResolver,
 } from "@/components/tugways/cards/transcript-host-helpers";
-import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugEntryShell } from "@/components/tugways/tug-entry-shell";
 import {
   TugComposerFindBar,
@@ -232,6 +231,7 @@ import {
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./overview-card.css";
 import "@/components/tugways/cards/z1b-copy-cluster.css";
+import { Z1BDot, Z1BMeasure, Z1BVerdict } from "@/components/tugways/cards/z1b-words";
 
 
 /** How close to the bottom still counts as "following", in px. Slack for a
@@ -644,6 +644,7 @@ function OverviewPostBody({
   return (
     <div
       className="overview-post-body"
+      data-type-depth="inner"
       ref={(el) => {
         if (bodyRef !== undefined) bodyRef.current = el;
       }}
@@ -755,31 +756,14 @@ function OverviewPostZ1B({
   const elapsedMs = post.author === "operator" ? post.elapsedMs : null;
   return (
     <div className="overview-post-z1b" data-slot="overview-post-z1b">
-      <TugBadge
-        size="md"
-        emphasis="ghost"
-        role={badge.role}
-        icon={<Check size={14} aria-hidden="true" />}
-        iconGap={5}
-      >
-        {badge.text}
-      </TugBadge>
+      <Z1BVerdict badge={badge} icon={<Check size={12} aria-hidden="true" />} />
       {elapsedMs !== null ? (
         <>
-          <TugLabel size="xs" volume="calm" aria-hidden>
-            •
-          </TugLabel>
-          <TugLabel size="xs">{formatDurationMs(elapsedMs)}</TugLabel>
+          <Z1BDot />
+          <Z1BMeasure>{formatDurationMs(elapsedMs)}</Z1BMeasure>
         </>
       ) : null}
-      <TugLabel
-        size="xs"
-        volume="calm"
-        aria-hidden
-        className="overview-post-z1b-separator z1b-separator"
-      >
-        •
-      </TugLabel>
+      <Z1BDot beside />
       {/* The wrapper is the Session Z1B's: it cancels the button's intrinsic
           padding so COPY sits at the row's own gap from the `•` rather than
           a gap plus a button's worth of air. */}

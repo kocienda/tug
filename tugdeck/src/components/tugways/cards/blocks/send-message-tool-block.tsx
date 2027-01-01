@@ -40,7 +40,7 @@
  * keyed by this call's `toolUseId`, and the embedded
  * `AgentTranscriptBlock` draws them as they arrive and then the run's
  * final report, beneath the message rows; the header carries the
- * call-count badge. The block mounts collapsed, as every `SendMessage`
+ * call count. The block mounts collapsed, as every `SendMessage`
  * does, before its answer says whether it restarted anything, so it
  * opens itself once when its run first appears in this mount; a reload
  * mounts it open through `collapseDefaultForMessage`, which reads the
@@ -241,16 +241,17 @@ export const SendMessageToolBlock: React.FC<ToolBlockProps> = ({
         truncated
       >
         <span
-          className="send-message-tool-block-args tool-call-header-clamp"
+          className="send-message-tool-block-args tool-call-header-clamp tool-call-header-strut"
           data-tugx-findable=""
         >
           {messageInput.to !== undefined ? (
-            <code data-slot="send-message-tool-block-to">{messageInput.to}</code>
+            <code data-slot="send-message-tool-block-to" data-type-role="literal">{messageInput.to}</code>
           ) : null}
           {label !== undefined ? (
             <span
               data-slot="send-message-tool-block-label"
               className="send-message-tool-block-label"
+              data-type-role="line"
             >
               {label}
             </span>
@@ -333,7 +334,7 @@ function renderSendMessageBody({
     <BlockBody>
       {hasTo ? (
         <TugKeyValueRow label="to">
-          <code>{input.to}</code>
+          <code data-type-role="literal">{input.to}</code>
         </TugKeyValueRow>
       ) : null}
       {hasSummary ? (
@@ -343,7 +344,7 @@ function renderSendMessageBody({
       ) : null}
       {hasNotify ? (
         <TugKeyValueRow label="notify when idle">
-          <code>true</code>
+          <code data-type-role="literal">true</code>
         </TugKeyValueRow>
       ) : null}
       {hasMessage ? (

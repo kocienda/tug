@@ -121,8 +121,6 @@ body {
    * and would capture sticky positioning from `.tugx-search-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
 }
 
 /* Embedded under a host chrome, the frame drops so the body sits flush:
@@ -159,12 +157,6 @@ body {
   gap: var(--tugx-search-row-gap);
   padding: var(--tugx-search-file-padding);
   border-top: 1px solid var(--tugx-search-file-border);
-  /* A path is a name, so it takes the file-row grammar's sans face here
-   * exactly as it does in a `/match` row — the block's code face belongs to
-   * the matched lines below, which are actually code. No weight of its own
-   * either: the rule above IS the demarcation. */
-  font-family: var(--tugx-filerow-name-font);
-  font-size: var(--tugx-filerow-name-size);
   cursor: pointer;
 }
 
@@ -252,13 +244,13 @@ body {
 }
 
 /* The trail cell: the address the user types back, hanging off the same
- * right inset the file header's match count does. Aligned to the row's
- * first line rather than centred, so it stays level with the line number
+ * right inset the file header's match count does. It shares the line text's
+ * first baseline, since it is set smaller, so it stays level with the line number
  * across from it when the matched line wraps. */
 /* @tug-renders-on: --tugx-block-bg */
 .tugx-search-ref {
   flex: 0 0 auto;
-  align-self: flex-start;
+  align-self: baseline;
   min-width: var(--tugx-search-ref-min-width);
   padding: var(--tugx-search-line-padding-y) var(--tugx-filerow-inset)
            var(--tugx-search-line-padding-y) 0;
@@ -274,6 +266,7 @@ body {
 .tugx-search-linetext {
   flex: 1 1 auto;
   min-width: 0;
+  align-self: baseline;
   padding: var(--tugx-search-line-padding-y) var(--tugx-search-line-padding-x);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -301,7 +294,6 @@ body {
 .tugx-search-more {
   margin-inline-start: var(--tugx-search-more-gap);
   color: var(--tugx-search-more-color);
-  font-style: normal;
   user-select: none;
 }
 

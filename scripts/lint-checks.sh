@@ -66,6 +66,7 @@ audit() {
     check audit-visibility "cd tugdeck && bun run audit:visibility"
     check audit-motion "cd tugdeck && bun run audit:motion"
     check audit-type-alignment "cd tugdeck && bun run audit:type-alignment"
+    check audit-transcript-type "cd tugdeck && bun run audit:transcript-type && bun test $guard ./scripts/__tests__/audit-transcript-type.test.ts"
     check audit-tokens "cd tugdeck && bun run audit:tokens lint"
     check audit-components "cd tugdeck && bun run audit:components && bun test $guard ./scripts/__tests__/component-conformance.test.ts ./scripts/__tests__/component-census.test.ts ./scripts/__tests__/component-reach.test.ts ./scripts/__tests__/component-tokens.test.ts"
     check library-docs-gate "cd tugdeck && bun run docs:gate && bun test $guard ./scripts/__tests__/library-docs-gate.test.ts ./scripts/__tests__/library-docs-stamp.test.ts"

@@ -1,5 +1,4 @@
 /* @tug-pairings {
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-content-rest | content
@@ -14,10 +13,9 @@
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context                                      |
  * |------------------------------------------------|--------------------------------------------------|---------------|----------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-label (color, primary tone)  |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-description / -icon (color) |
- * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .tug-quiet-line-detail / -icon (color, quiet) |
- * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line[data-tone="danger"] (color)  |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-icon (color)                 |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .tug-quiet-line-icon (color, quiet)          |
+ * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-icon (color, danger)         |
  */
 
 /**
@@ -33,34 +31,30 @@
  * A flex pair made the description a second column, so every line after the
  * first began at the label's far edge — on a narrow card, most of the row
  * given up to a margin holding nothing. The head's line box is the
- * tool-call header's (`sm * 1.6`), so a single-line row reads centered
- * beside the icon and a wrapped description keeps the icon on row 1.
+ * tool-call header's (the text's size * 1.5), so a single-line row reads
+ * centered beside the icon and a wrapped description keeps the icon on row 1.
  *
- * Tone is carried by the `--tugx-quiet-line-*` alias family ([L20]): the
- * base rules read the aliases, and each `data-tone` re-points them. Only
- * this component owns these slots; it reaches into no other family.
+ * Type is none of this file's: the words take theirs from the roles the
+ * markup names (`styles/tug-type.css`), their tone with them. The icon's
+ * tone is `--tugx-quiet-line-icon-color`, which each `data-tone` re-points;
+ * only this component owns the family ([L20]).
  */
 
 body {
   /* Layout slots */
   --tugx-quiet-line-gap: var(--tug-space-sm);
-  --tugx-quiet-line-box: calc(var(--tug-font-size-sm) * 1.6);
 
-  /* Tone slots — the `primary` defaults; `quiet` / `danger` re-point
-     these below. Each resolves to a base `--tug7-*` token in one hop
-     ([L17]). */
+  /* The icon's tone — the `primary` default; `quiet` / `danger` re-point it
+     below. It resolves to a base `--tug7-*` token in one hop ([L17]). */
   --tugx-quiet-line-icon-color: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-quiet-line-label-color: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-quiet-line-label-weight: var(--tug-font-weight-semibold);
-  --tugx-quiet-line-description-color: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-quiet-line-detail-color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 
 .tug-quiet-line {
   display: flex;
   align-items: flex-start;
   gap: var(--tugx-quiet-line-gap);
-  font-size: var(--tug-font-size-sm);
+  /* One line of the row's own text, at whichever depth it stands. */
+  --tugx-quiet-line-box: calc(var(--tug-type-size) * 1.5);
 }
 
 /* The icon rides the one-line box and centers in it; `min-height` (not
@@ -94,16 +88,17 @@ body {
   line-height: var(--tugx-quiet-line-box);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+/* A hash or a count is smaller than the words it stands among, so it takes
+   only its own height within their line and sits on their baseline. */
+.tug-quiet-line-head :is([data-type-role="literal"], [data-type-role="measure"]) {
+  line-height: normal;
+}
+
 .tug-quiet-line-label {
-  font-weight: var(--tugx-quiet-line-label-weight);
-  color: var(--tugx-quiet-line-label-color);
   white-space: nowrap;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-quiet-line-description {
-  color: var(--tugx-quiet-line-description-color);
   overflow-wrap: break-word;
 }
 
@@ -134,29 +129,21 @@ body {
 }
 
 /* The second line — exit code, elapsed, token count. Sits under the
-   label (inside the content column), quiet + tabular. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+   label (inside the content column). */
 .tug-quiet-line-detail {
   align-self: flex-start;
   margin-top: var(--tug-space-2xs);
-  font-size: 0.9em;
-  font-variant-numeric: tabular-nums;
-  color: var(--tugx-quiet-line-detail-color);
 }
 
-/* Quiet tone — one step below a task step: a lighter label in the muted
-   tone over a subtle glyph. */
+/* Quiet tone — one step below a task step: a subtle glyph, and a muted label
+   by the label's own tone. */
 .tug-quiet-line[data-tone="quiet"] {
   --tugx-quiet-line-icon-color: var(--tug7-element-global-text-normal-subtle-rest);
-  --tugx-quiet-line-label-color: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-quiet-line-label-weight: var(--tug-font-weight-medium);
 }
 
-/* Danger tone — the one place color is spent: glyph + label + description
-   the true red (the canonical error-text token, not the soft tone-surface
-   pink). */
+/* Danger tone — the one place color is spent: the glyph the true red (the
+   canonical error-text token, not the soft tone-surface pink), and the label
+   and the description with it by their own tone. */
 .tug-quiet-line[data-tone="danger"] {
   --tugx-quiet-line-icon-color: var(--tug7-element-global-text-normal-danger-rest);
-  --tugx-quiet-line-label-color: var(--tug7-element-global-text-normal-danger-rest);
-  --tugx-quiet-line-description-color: var(--tug7-element-global-text-normal-danger-rest);
 }

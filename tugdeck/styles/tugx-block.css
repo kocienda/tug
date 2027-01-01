@@ -56,7 +56,7 @@
  *   background:    var(--tugx-block-bg);
  *   border:        1px solid var(--tugx-block-border);
  *   border-radius: var(--tugx-block-radius);
- *   font-family:   var(--tugx-block-code-font);
+ *   color:         var(--tugx-block-text-color);
  * }
  * .tugx-file-header {
  *   padding:    var(--tugx-block-strip-padding);
@@ -188,8 +188,6 @@ body {
   --tugx-block-strip-bg:      var(--tugx-block-surface);
   --tugx-block-strip-border:  var(--tugx-block-hairline);
   --tugx-block-strip-color:   var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-block-strip-size:    var(--tug-font-size-2xs);
-  --tugx-block-strip-font:    var(--tug-font-family-sans);
 
   /* ------------------------------------------------------------------ *
    * Body row interaction. Hover overlay sits above whatever the row    *
@@ -248,11 +246,6 @@ body {
    * row fills it or holds it empty, so the text edge stays straight. */
   --tugx-filerow-lead-width:  3.5em;
   --tugx-filerow-trail-width: 2.5em;
-  /* A path is prose, not code — it takes the sans face and the compact
-   * size the commit receipt reads well at. Source lines stay in the
-   * block's code face; only their metadata joins this grammar. */
-  --tugx-filerow-name-font:   var(--tug-font-family-sans);
-  --tugx-filerow-name-size:   var(--tug-font-size-2xs);
   --tugx-filerow-text-color:  var(--tugx-block-text-color);
   --tugx-filerow-meta-color:  var(--tug7-element-global-text-normal-muted-rest);
 
@@ -288,6 +281,4 @@ body {
   background: var(--tugx-block-strip-bg);
   border-bottom: 1px solid var(--tugx-block-strip-border);
   color: var(--tugx-block-strip-color);
-  font-family: var(--tugx-block-strip-font);
-  font-size: var(--tugx-block-strip-size);
 }

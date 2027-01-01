@@ -58,7 +58,7 @@ function useRoomReached(line: string, passing: boolean): React.RefObject<HTMLEle
 export function TranscriptRowLine({ line, passing = false, children }: TranscriptRowLineProps): React.ReactElement {
   const ref = useRoomReached(line, passing);
   return (
-    <ToolHeaderDetail ref={ref} data-slot="transcript-row-line" tooltip={line}>
+    <ToolHeaderDetail ref={ref} data-slot="transcript-row-line" tooltip={line} says="line">
       <span data-passing={passing ? "" : undefined}>{children}</span>
     </ToolHeaderDetail>
   );

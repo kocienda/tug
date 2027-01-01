@@ -240,8 +240,6 @@
   display: block;
   text-align: center;
   margin-top: var(--tugx-attachment-caption-gap, 4px);
-  font-family: var(--tugx-attachment-caption-font, var(--tug-font-family-mono));
-  font-size: var(--tugx-attachment-caption-size, 0.7rem);
   line-height: 1.2;
   max-width: 100%;
   /* One line, always. The caption is already elided in the middle to a
@@ -253,6 +251,12 @@
   text-overflow: ellipsis;
   color: var(--tugx-attachment-caption-color,
     var(--tug7-element-field-text-normal-label-rest, currentColor));
+}
+
+/* Its type where no role names it: every strip but a transcript's. */
+.attachment-preview__caption:not([data-type-role]) {
+  font-family: var(--tugx-attachment-caption-font, var(--tug-font-family-mono));
+  font-size: var(--tugx-attachment-caption-size, 0.7rem);
 }
 
 /* Delete overlay — compose phase only. A square ✕ button pinned flush to the

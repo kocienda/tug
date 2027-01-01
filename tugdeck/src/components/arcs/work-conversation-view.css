@@ -9,7 +9,7 @@
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .work-conversation-half, .work-conversation-press:hover (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .work-conversation-title, -quiet, -line, -address, -press (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .work-conversation-title, -quiet, -line, -press (color) |
  * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .work-conversation-picture (border-color) |
  */
 
@@ -89,15 +89,8 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* The turn's address, set as the Session card sets it. It goes to the turn, so
-   it is underlined when it is pointed at. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.work-conversation-address {
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
+/* The turn's address is a `measure`, as the Session card's is. It goes to the
+   turn, so it is underlined when it is pointed at. */
 .work-conversation-address .work-conversation-quiet {
   font-size: inherit;
 }

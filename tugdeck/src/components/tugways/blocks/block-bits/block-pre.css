@@ -13,14 +13,11 @@
  * Tuglaw cross-check:
  *  - [L06] no React state for appearance.
  *  - [L19] file pair, module docstring, `data-slot="tool-block-pre"`.
- *  - [L20] no `--tugx-block-pre-*` tokens; font + size use the
- *    shared `--tug-font-family-mono` / `--tug-font-size-sm`.
+ *  - [L20] no `--tugx-block-pre-*` tokens; its type is the `literal` role.
  */
 
 .tool-block-pre {
   margin: 0;
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-sm);
   white-space: pre-wrap;
   word-break: break-word;
 }

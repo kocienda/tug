@@ -1,0 +1,23 @@
+/**
+ * z1b-words.css — the layout of a Z1B row's words. Their type is
+ * `styles/tug-type.css`'s, by the role each wears.
+ */
+
+/* @tug-pairings: none — layout only; the roles own the ink */
+
+/* As tall as the row, so an entry with no button beside its verdict stands at
+ * the height of one that has. */
+.z1b-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 26px;
+}
+
+.z1b-verdict > svg {
+  flex: none;
+}
+
+.z1b-dot {
+  user-select: none;
+}

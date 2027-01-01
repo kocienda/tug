@@ -4,7 +4,7 @@
    `JsonTreeBlock` paints a framed chrome around a recursive node
    tree. The shared block-surface scaffold lives in
    `styles/tugx-block.css` as `--tugx-block-*`; JSON-specific slots
-   (type colours, key weight, indent) stay here under `--tugx-json-*`.
+   (type colours, indent) stay here under `--tugx-json-*`.
 */
 
 /**
@@ -18,7 +18,7 @@
  * Token sources:
  *  - Shared block-surface scaffold (frame, code typography, header
  *    strip) comes from `--tugx-block-*` in `styles/tugx-block.css`.
- *  - JSON-specific slots (type colours, key weight, punctuation,
+ *  - JSON-specific slots (type colours, punctuation,
  *    indent, row hover) live in the `body{}` block below as
  *    `--tugx-json-*`.
  *
@@ -56,10 +56,8 @@ body {
 
   /* Structure */
   --tugx-json-key-color:    var(--tug7-element-global-text-normal-default-rest);
-  --tugx-json-key-weight:   var(--tug-font-weight-semibold);
   --tugx-json-punct-color:  var(--tug7-element-global-text-normal-subtle-rest);
   --tugx-json-count-color:  var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-json-count-size:   var(--tug-font-size-2xs);
   --tugx-json-twist-color:  var(--tug7-element-global-text-normal-muted-rest);
 
   /* Leaf type colours (see file docstring for the mapping rationale) */
@@ -83,8 +81,6 @@ body {
    * and would capture sticky positioning from `.tugx-json-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
 }
 
 /* Embedded under a host chrome, the frame drops so the body sits flush:
@@ -102,13 +98,6 @@ body {
    is `.tugx-block-strip` in `styles/tugx-block.css`, which the header wears
    beside its own class. The spacer rule is `BodyKindStrip`'s, in
    `affordances/body-kind-strip.css`. */
-
-/* The label is `BodyKindStrip`'s (one ellipsized line at 60%); the tree
-   sets it in the key weight rather than the strip's semibold. Compound so
-   it outranks the shared rule whatever the bundle order. */
-.tugx-json-label.tugx-body-kind-strip-label {
-  font-weight: var(--tugx-json-key-weight);
-}
 
 /* ---------- Tree ---------- */
 
@@ -170,7 +159,6 @@ body {
 /* @tug-renders-on: --tugx-block-bg */
 .tugx-json-key {
   flex: 0 0 auto;
-  font-weight: var(--tugx-json-key-weight);
   color: var(--tugx-json-key-color);
 }
 
@@ -204,7 +192,6 @@ body {
 /* @tug-renders-on: --tugx-block-bg */
 .tugx-json-count {
   color: var(--tugx-json-count-color);
-  font-size: var(--tugx-json-count-size);
   font-variant-numeric: tabular-nums;
 }
 
@@ -234,7 +221,6 @@ body {
 /* @tug-renders-on: --tugx-block-bg */
 .tugx-json-value--null {
   color: var(--tugx-json-null-color);
-  font-style: italic;
 }
 
 /* ---------- Per-node copy-path button ---------- */

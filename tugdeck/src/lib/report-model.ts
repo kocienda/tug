@@ -31,6 +31,7 @@
  * @module lib/report-model
  */
 
+import { scanPathReferences } from "./annotator/detect-path-reference";
 import {
   PROGRESS_CELLS_UP_TO,
   type TugProgressItemStatus,
@@ -915,6 +916,29 @@ function clipText(text: string, maxLines: number, maxChars: number): { text: str
     cut = true;
   }
   return { text: cut ? `${out.trimEnd()}…` : out, cut };
+}
+
+/** A stretch of a failure's words, or a place in a file that they name. */
+export interface FailureRun {
+  text: string;
+  location: boolean;
+}
+
+/**
+ * A failure's words, parted from the locations among them: `a.ts:12` or
+ * `src/a.ts:12:4`. A path that gives no line is one of the words.
+ */
+export function failureRuns(text: string): FailureRun[] {
+  const runs: FailureRun[] = [];
+  let from = 0;
+  for (const { start, end, line } of scanPathReferences(text)) {
+    if (line === undefined) continue;
+    if (start > from) runs.push({ text: text.slice(from, start), location: false });
+    runs.push({ text: text.slice(start, end), location: true });
+    from = end;
+  }
+  if (from < text.length) runs.push({ text: text.slice(from), location: false });
+  return runs;
 }
 
 /**

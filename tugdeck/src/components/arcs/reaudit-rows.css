@@ -7,35 +7,18 @@
  * name, what it counted, its time at the right edge, and under a red row the
  * first failure. Every row is a box of its own that takes the list's columns
  * by subgrid, so a row holds one line whatever it leaves out and the columns
- * still align down the list. The status rides `data-status`; its colour is
- * set here and nowhere else.
+ * still align down the list. The status rides `data-status`. The words and the
+ * marks are typed by role, their color with them (`styles/tug-type.css`), so
+ * this file is layout.
  *
  * @module components/arcs/reaudit-rows
  */
 
-/**
- * @tug-pairings
- * | Element                                          | Surface                                          | Role         | Context                              |
- * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-name, .reaudit-headline (color) |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .reaudit-row-result, .reaudit-row-time, .reaudit-progress, .reaudit-unchecked, pending/skipped mark (color) |
- * | --tug7-element-global-text-normal-success-rest (element-global-text-normal-success-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | success      | [data-status="pass"] mark (color)    |
- * | --tug7-element-global-text-normal-danger-rest (element-global-text-normal-danger-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | danger       | [data-status="fail"] mark, failure (color) |
- */
+/* @tug-pairings: none — layout only. */
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-headline {
   margin: 0;
-  color: var(--tug7-element-global-text-normal-default-rest);
   overflow-wrap: anywhere;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-progress {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tugx-toolheader-name-size);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .reaudit-surfaces {
@@ -45,11 +28,8 @@
   min-width: 0;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-unchecked {
   margin: 0;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tugx-toolheader-name-size);
   overflow-wrap: anywhere;
 }
 
@@ -63,37 +43,28 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--tugx-toolheader-name-size);
 }
 
 .reaudit-row {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  align-items: center;
+  align-items: baseline;
 }
 
+/* A dot has no baseline to share, so the mark is centred on the line. */
 .reaudit-row-mark {
   display: inline-flex;
+  align-self: center;
   align-items: center;
   justify-content: center;
   width: 1em;
-  font-family: var(--tug-font-family-mono);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-row-name {
-  color: var(--tug7-element-global-text-normal-default-rest);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-row-result,
-.reaudit-row-time {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-variant-numeric: tabular-nums;
 }
 
 .reaudit-row-result {
@@ -103,30 +74,11 @@
 
 .reaudit-row-time {
   text-align: end;
-  white-space: nowrap;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-row[data-status="pending"] .reaudit-row-mark,
-.reaudit-row[data-status="skipped"] .reaudit-row-mark {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-row[data-status="pass"] .reaudit-row-mark {
-  color: var(--tug7-element-global-text-normal-success-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.reaudit-row[data-status="fail"] .reaudit-row-mark {
-  color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
 /* A red row's first failure runs under the row it belongs to, from the name
    to the right edge. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .reaudit-row-failure {
   grid-column: 2 / -1;
-  color: var(--tug7-element-global-text-normal-danger-rest);
   overflow-wrap: anywhere;
 }

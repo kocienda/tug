@@ -9,7 +9,7 @@
  *     header's code font, no box — the display form that replaced the
  *     boxed atom chip). Hovering shows the full path via the ref's
  *     `title` tooltip. When `input.offset` / `input.limit` set, an
- *     inline line-range badge surfaces the window the model asked for.
+ *     inline line range surfaces the window the model asked for.
  *     A path the deck can display — an image or a PDF — puts a
  *     `FilePreviewThumbnail` as the header's accessory, the first of
  *     the right-hand sections, and the header centres its row on it;
@@ -89,6 +89,7 @@ import {
 import { readLightboxItem } from "../transcript-previews";
 import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderFile } from "@/components/tugways/blocks/tool-header-detail";
 import { TugAtomRef } from "../../tug-atom-ref";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
@@ -102,7 +103,7 @@ import type { ToolBlockProps } from "../../blocks/types";
  *
  * `file_path` is the only required field. `offset` (1-based start
  * line) and `limit` (max line count) are optional; when set, the
- * header gains a line-range badge.
+ * header gains a line range.
  */
 export interface ReadToolInput {
   file_path?: string;
@@ -245,11 +246,13 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
   // is computed below as `resultSummary`.
   const ref =
     filePath !== undefined && filePath.length > 0 ? (
-      <TugAtomRef
-        entity={{ kind: "file", path: filePath, line: readInput.offset }}
-        data-slot="read-tool-block-path"
-        ellipsis="end"
-      />
+      <ToolHeaderFile>
+        <TugAtomRef
+          entity={{ kind: "file", path: filePath, line: readInput.offset }}
+          data-slot="read-tool-block-path"
+          ellipsis="end"
+        />
+      </ToolHeaderFile>
     ) : undefined;
   // The thumbnail is the header's accessory, the first of its right-hand
   // sections, so the file ref keeps the detail column to itself.

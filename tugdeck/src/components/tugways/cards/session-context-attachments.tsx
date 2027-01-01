@@ -70,11 +70,12 @@ export function SessionContextAttachments({
             // never reorder) and unique across a turn's stack.
             key={`${block.source}-${block.ref}-${i}`}
             className="session-context-attachment"
+            data-type-depth="inner"
             data-source={block.source}
           >
             <div className="session-context-attachment-heading">
               <span className="session-context-attachment-icon">{icon}</span>
-              <span className="session-context-attachment-label">{label}</span>
+              <span className="session-context-attachment-label" data-type-role="aside">{label}</span>
             </div>
             <TugMarkdownBlock
               initialText={block.body}

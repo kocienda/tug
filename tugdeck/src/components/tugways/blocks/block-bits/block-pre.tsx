@@ -10,8 +10,6 @@
  *
  *     .<wrapper>-output {
  *       margin: 0;
- *       font-family: var(--tug-font-family-mono);
- *       font-size: var(--tug-font-size-sm);
  *       white-space: pre-wrap;
  *       word-break: break-word;
  *     }
@@ -29,8 +27,7 @@
  *  - [L06] no React state for appearance.
  *  - [L19] file pair (`.tsx` + `.css`), exported props interface,
  *    `data-slot="tool-block-pre"`.
- *  - [L20] no `--tugx-block-pre-*` tokens; mono font and size
- *    use the shared `--tug-font-family-mono` / `--tug-font-size-sm`.
+ *  - [L20] no `--tugx-block-pre-*` tokens; its type is the `literal` role.
  *
  * @module components/tugways/blocks/block-bits/block-pre
  */
@@ -52,7 +49,7 @@ export const BlockPre: React.FC<BlockPreProps> = ({
   children,
   className,
 }) => (
-  <pre className={cn("tool-block-pre", className)} data-slot="tool-block-pre">
+  <pre className={cn("tool-block-pre", className)} data-slot="tool-block-pre" data-type-role="literal">
     {children}
   </pre>
 );

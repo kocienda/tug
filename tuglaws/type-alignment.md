@@ -65,6 +65,17 @@ larger at the same nominal size — **same size plus weight contrast wins**. Bol
 is how a run becomes primary; a half-step of size is how a row loses its
 baseline.
 
+**The transcript is the exception, and it is a decision rather than a drift.**
+[transcript-type.md](transcript-type.md) sets a literal one pixel under the words
+beside it and a measure at 11px, so a transcript row holds two or three sizes on
+purpose. There, "same size plus weight contrast wins" is reversed. What this rule
+protects still holds: the row's runs share one baseline, by `align-items:
+baseline` or one declared line box, and never by a nudge. A tool-call header does
+it with the line box: smaller text sits inside a line of the header's own size and
+line height, takes that line's baseline, and declares `line-height: normal` so it
+adds nothing to the line's height (`block-header.css`, *Smaller text on the
+header's baseline*).
+
 **Instrument.** The probe. A row whose runs report different `fontSize` values is
 a row this rule already has an opinion about, before anybody looks at the spread.
 
@@ -76,20 +87,13 @@ worse than no token: the next person wanting a step-down finds an apparently
 sanctioned one. A surface that genuinely wants one now has to argue against this
 rule instead of inheriting a shortcut.
 
-**This rule is the one of the five with no static guard, and it has a live
-violation — the row this law was written about.** `audit:type-alignment` reads
-one rule at a time, and "two font sizes in one row" is a fact about two rules
-and the markup between them, so nothing in `just lint` reaches it. The probe
-does: on a tool-call header the runs set at the row's own 13px agree to
-**0.00px**, and the trailing timing / result badge — a `sm` `TugBadge`, 10px —
-reads **1.13px** above them. That badge is one of the three y positions the
-original report showed in one frame; the nudge sweep closed the other two and
-left this one, because closing it means enlarging every tool block's badges,
-which is a visible typographic decision rather than an alignment repair.
-`at0625-type-baseline-spread.test.ts` therefore asserts on the runs at the row's own
-size and `note()`s the off-size run by name, so the number is in every report
-rather than absorbed into a looser bound. Whoever takes the decision has the
-measurement waiting.
+**This rule is the one of the five with no static guard.** `audit:type-alignment`
+reads one rule at a time, and "two font sizes in one row" is a fact about two
+rules and the markup between them, so nothing in `just lint` reaches it. The probe
+does: `at0625-type-baseline-spread.test.ts` holds every run of a tool-call header,
+at all three of its sizes, to one baseline. A smaller run centred in its own box
+instead stands about a pixel above the rest, which is what the header's timing did
+as a 10px badge.
 
 ### (ii) A row mixing faces aligns by baseline, or by one declared line box
 

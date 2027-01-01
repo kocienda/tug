@@ -7,10 +7,8 @@
    `.receipt-header-text` (`receipt-header.css`), shared with the push, join
    and discard receipts. */
 
-/* The commit subject. It is a `<code>` inside `.tool-call-header-detail`, so it
-   inherits the header's own command layout wholesale — the shared line box, the
-   wrap behaviour, and the 0.5px optical seat that lands a mono line on the
-   header baseline (the exact treatment the Bash header gives its command). */
+/* The commit subject. It stands in `.tool-call-header-detail`, so it takes the
+   header's own line box and the way its detail wraps. */
 .commit-receipt-summary {
   min-width: 0;
 }

@@ -24,11 +24,11 @@
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context |
  * |------------------------------------------------|--------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-count, .tug-progress-row-time (color, where a theme sets no --tugx-block-header-detail), .tug-progress-row-lead, .tug-progress-row-description, .tug-progress-row-chevron, a row with no dot (color) |
- * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (color) |
- * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content       | .tug-progress-row-label (color; a name's is its role's) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-lead, .tug-progress-row-chevron (color); the aside, measure and key roles |
+ * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-failed, .tug-progress-row-verdict (their role's tone) |
+ * | --tug7-element-global-text-normal-success-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (its role's tone) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-sunken-rest | informational | .tug-progress-row-verdict (its role's tone) |
  */
 
 body {
@@ -52,8 +52,6 @@ body {
   --tugx-progress-table-rule:         var(--tug7-element-global-border-normal-muted-rest);
   --tugx-progress-table-tick:         var(--tug7-element-global-text-normal-muted-rest);
   --tugx-progress-table-ground:       var(--tug7-surface-global-primary-normal-sunken-rest);
-  /* The count and the time wear the tone of a block header's trailing sections. */
-  --tugx-progress-table-section:      var(--tugx-block-header-detail, var(--tug7-element-global-text-normal-muted-rest));
 }
 
 /* ---- The rows, and the space between them -------------------------------- */
@@ -67,8 +65,6 @@ body {
   min-width: 0;
   /* With the space under the last row, as much under the rows as over them. */
   padding-block: 6px 3px;
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tug-font-size-sm);
 }
 
 /* One set of columns for the table: the words, then a count, a time and a
@@ -146,6 +142,10 @@ body {
   padding-inline: 6px;
   border-radius: var(--tug-radius-sm);
   text-align: start;
+  /* The words, the count and the time are each a line of the row's own size and
+     this leading, so to centre them is to set them on one baseline, though a
+     measure in one and a literal in another are smaller. */
+  line-height: normal;
 }
 
 /* The other half of the lane, given up by each row: WebKit runs a subgrid's last
@@ -188,40 +188,45 @@ body {
 .tug-progress-row-lead {
   display: flex;
   grid-column: 1;
-  align-items: center;
+  align-items: baseline;
   gap: 7px;
   min-width: 0;
   padding-inline: var(--tugx-progress-table-indent) 20px;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
+/* A line of the row's own size, whose baseline the name and the words take. It
+   gives back the gap after it. */
+.tug-progress-row-lead::before {
+  content: "\200b";
+  inline-size: 0;
+  margin-inline-end: -7px;
+}
+
 .tug-progress-row-lead > [data-slot="tug-progress-indicator"],
 .tug-progress-row-no-dot {
   flex: none;
+  align-self: center;
   inline-size: 13px;
   margin-inline-end: 7px;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-label {
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-weight: var(--tug-font-weight-semibold);
 }
 
+/* A literal takes the color of the words it is among, and these are the dot's. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row[data-mono="true"] .tug-progress-row-label {
-  font-family: var(--tug-font-family-mono);
-  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-default-rest);
 }
 
 /* They take what the name leaves, so they give way before it loses a letter,
    and by their middle: the start says where, and the end says which. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
 .tug-progress-row-description {
   flex: 1 1 0;
   min-width: 0;
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* With nothing to say, the name has the space before them too. */
@@ -231,21 +236,12 @@ body {
 
 /* ---- The count and the time ---------------------------------------------- */
 
-/* In the weight and colour of a block header's trailing sections. The face is
-   the proportional one, a point larger than the header's 10px, which reads too
-   small beside a 13px name. The figures stand at the capitals' height and are
-   one width, or a column as wide as its words would move as they count. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+/* Each is a line of the row's own size that holds a measure, smaller, on its
+   baseline. A measure's figures are one width, or a column as wide as its words
+   would move as they count. */
 .tug-progress-row-count,
 .tug-progress-row-time {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--tugx-progress-table-section);
-  font-family: var(--tug-font-family-sans);
-  font-size: 11px;
-  font-variant-numeric: lining-nums tabular-nums;
-  font-weight: var(--tug-font-weight-medium);
+  text-align: end;
   white-space: nowrap;
 }
 
@@ -282,33 +278,6 @@ body {
 
 .tug-progress-row-reds {
   white-space: pre;
-}
-
-/* A counter reads quieter than the run it is of. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row[data-show-dot="false"] :is(.tug-progress-row-label, .tug-progress-row-count) {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-weight: var(--tug-font-weight-regular);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row-failed {
-  color: var(--tug7-element-global-text-normal-danger-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row:is([data-state="pass"], [data-state="passed"]) .tug-progress-row-verdict {
-  color: var(--tug7-element-global-text-normal-success-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row:is([data-state="fail"], [data-state="failed"], [data-state="error"]) .tug-progress-row-verdict {
-  color: var(--tug7-element-global-text-normal-danger-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-progress-row:is([data-state="stalled"], [data-state="stopped"], [data-state="unreported"]) .tug-progress-row-verdict {
-  color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
 /* Down to open, up once it is. Where no row of a table opens, the column is

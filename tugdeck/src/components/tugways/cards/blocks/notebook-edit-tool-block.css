@@ -5,8 +5,8 @@
  * `BlockHeader`) and `DiffBlock` / `FileBlock` for its body. The old
  * args-row rule (`.notebook-edit-tool-block-args`) is gone: the path
  * chip is the header's `identity` and the cell-id / edit-mode /
- * cell-type badges render trailing in the header's `meta` cluster
- * ([Q02]) via `TugBadge`. No notebook-specific header CSS remains; the
+ * cell-type are measures trailing in the header's `meta` cluster
+ * ([Q02]). No notebook-specific header CSS remains; the
  * file is kept as the wrapper's import target ([L19] file pair).
  *
  * Tuglaw cross-check:

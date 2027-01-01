@@ -42,13 +42,13 @@
  *  - `[data-tug-cue-density="compact"]`      → `--tug-space-sm/-lg` padding
  *  - `[data-tug-cue-density="regular"]`  → `--tug-space-md/-xl` padding
  *
- * ## Alignment + font
+ * ## Alignment and type
  *
  *  - `[data-tug-cue-align="center"]` (default) → centered label
  *  - `[data-tug-cue-align="start"]`            → left-aligned label, useful
  *    when the cue hosts code-shaped content that reads down a column
- *  - `[data-tug-cue-mono="true"]`              → monospace font for the
- *    label; sans default otherwise
+ *
+ * The label is an `aside`, or a `literal` when the cue is `mono`.
  *
  * ## Hover affordance
  *
@@ -81,7 +81,6 @@ body {
   --tugx-cue-padding-regular: var(--tug-space-md) var(--tug-space-xl);
 
   --tugx-cue-gap:        var(--tug-space-sm);
-  --tugx-cue-font-size:  var(--tug-font-size-2xs);
   --tugx-cue-icon-size:  var(--tug-icon-size-xs);
 }
 
@@ -96,8 +95,6 @@ body {
   /* @tug-renders-on: --tugx-cue-bg */
   background: var(--tugx-cue-bg);
   color: var(--tugx-cue-fg);
-  font-family: inherit;
-  font-size: var(--tugx-cue-font-size);
   text-align: center;
   border: 0;
   border-top: 1px solid var(--tugx-cue-border);
@@ -110,12 +107,6 @@ body {
 .tugx-cue[data-tug-cue-align="start"] {
   justify-content: flex-start;
   text-align: left;
-}
-
-/* ---- Monospace label ---- */
-
-.tugx-cue[data-tug-cue-mono="true"] .tugx-cue-label {
-  font-family: var(--tug-font-family-mono);
 }
 
 /* ---- Density variants ---- */

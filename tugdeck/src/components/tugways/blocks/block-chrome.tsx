@@ -696,11 +696,11 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         actionsSlotRef={setActionsTarget}
       />
       {wellShown ? (
-        <div className="tool-block-chrome-well" data-slot="tool-block-well">
+        <div className="tool-block-chrome-well" data-slot="tool-block-well" data-type-depth="inner">
           <div className="tool-block-chrome-well-content">
             {well.content}
             {well.note !== undefined ? (
-              <div className="tool-block-chrome-well-note" data-slot="tool-block-well-note">
+              <div className="tool-block-chrome-well-note" data-slot="tool-block-well-note" data-type-role="aside">
                 {well.note}
               </div>
             ) : null}
@@ -736,15 +736,16 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
               ref={bodyRef}
               className="tool-block-chrome-body"
               data-slot="tool-block-body"
+              data-type-depth="inner"
               {...(outputBox ? { [OUTPUT_BOX_ATTRIBUTE]: "" } : {})}
             >
               <ChromeActionsTargetContext.Provider value={actionsTarget}>
-                {hasChildren ? children : <p className="tool-block-chrome-no-output">No output</p>}
+                {hasChildren ? children : <p className="tool-block-chrome-no-output" data-type-role="aside">No output</p>}
               </ChromeActionsTargetContext.Provider>
             </div>
           ) : null}
           {footerBadges !== undefined ? (
-            <div className="tool-block-chrome-footer" data-slot="tool-block-footer">
+            <div className="tool-block-chrome-footer" data-slot="tool-block-footer" data-type-depth="inner">
               {footerBadges}
             </div>
           ) : null}

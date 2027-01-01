@@ -137,6 +137,7 @@ export function MiddleEllipsisPath({
       <code
         data-slot="tool-block-path"
         className="tool-block-path"
+        data-type-role="literal"
         data-tugx-findable={findable ? "" : undefined}
       >
         <TugPath path={path} holdTail={holdTail} />

@@ -156,6 +156,7 @@ export function enhanceFencedCode(container: HTMLElement, options?: FenceHighlig
     // Language label is the fence's identity, styled like a tool name.
     const langEl = document.createElement("span");
     langEl.className = "tugx-md-fenced-code-lang";
+    langEl.dataset.typeRole = "name";
     const figureLabel = lang !== null ? FIGURE_FENCE_LABELS[lang] : undefined;
     langEl.textContent = figureLabel ?? lang ?? "code";
 

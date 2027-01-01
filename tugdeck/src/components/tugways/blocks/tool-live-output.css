@@ -1,6 +1,5 @@
 /* @tug-pairings:
    - --tugx-block-well-bg / --tugx-block-text-color                     (neutral output text on the body's well)
-   - --tugx-block-code-font                                             (shared mono family)
 */
 
 /* A running tool call's output so far, on an engine that streams it
@@ -11,8 +10,6 @@
   padding: var(--tugx-toolnotice-padding);
   background-color: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-toolnotice-text-size);
   line-height: var(--tugx-toolnotice-line);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

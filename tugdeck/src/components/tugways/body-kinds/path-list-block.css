@@ -128,10 +128,6 @@ body {
   min-width: var(--tugx-paths-ref-width);
   text-align: right;
   color: var(--tugx-paths-ref-color);
-  /* The same face and size the path beside it reads at — the row's mono,
-     which the trailing slot does not inherit on its own. */
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -164,11 +160,9 @@ body {
   align-items: center;
   justify-content: center;
   /* `TugStatusMark`'s cell, restated: a `2ch` box in the row's mono at the
-     row's size. `ch` resolves against THIS element's font, so both must be
-     named or the box would be 2ch of the wrong face. */
+     row's size. `ch` resolves against THIS element's font, so the cell is a
+     `literal` though it holds no text. */
   inline-size: 2ch;
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
   color: var(--tugx-paths-icon-color);
 }
 

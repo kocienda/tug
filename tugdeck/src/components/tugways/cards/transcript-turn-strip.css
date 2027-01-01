@@ -36,7 +36,6 @@
   border: 1px solid var(--tugx-block-hairline);
   background: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color-muted);
-  font-size: var(--tug-font-size-md);
 }
 
 /* Every one of the rest is gone, so the count opens nothing. */

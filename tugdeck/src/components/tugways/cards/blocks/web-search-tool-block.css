@@ -18,9 +18,7 @@
  *  - `--tugx-websearch-url-color` aliases the muted-text token via
  *    [L17] one-hop — the bare URL row reads as secondary content
  *    relative to the title link.
- *  - Result-count badge rides the chrome's caution-badge metrics
- *    (`--tugx-block-caution-*`) — small, restrained, matches the
- *    file-count / match-count badges other tool blocks use.
+ *  - The result count is a `measure`, as every header count is.
  *  - Spacing values use the shared `--tug-space-*` family; layout
  *    isn't a token-family concern.
  *
@@ -40,7 +38,7 @@ body {
 
 .web-search-tool-block-args {
   display: flex;
-  /* Top-align so the trailing count badge pins to the FIRST line while the
+  /* Top-align so the trailing count pins to the FIRST line while the
      query clamps downward beneath it (`ToolHeaderDetail`, collapsed). */
   align-items: flex-start;
   gap: var(--tugx-block-header-gap);
@@ -73,16 +71,12 @@ body {
 }
 
 .web-search-tool-block-result-url {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
   color: var(--tugx-websearch-url-color);
   word-break: break-all;
 }
 
 .web-search-tool-block-result-snippet {
   margin: 0;
-  font-size: var(--tug-font-size-sm);
-  line-height: var(--tug-line-height-tight);
 }
 
 .web-search-tool-block-markdown {

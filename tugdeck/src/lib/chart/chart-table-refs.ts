@@ -219,6 +219,12 @@ export function refLabel(ref: string): string {
   }
 }
 
+/** The type role of a ref's atom: a session and an arc are names, the rest are bytes. */
+export function refRole(ref: string): "name" | "literal" {
+  const kind = refKindOf(ref);
+  return kind === "session" || kind === "arc" ? "name" : "literal";
+}
+
 /** What a slot reads as: a single ref's label, a set's or a count's `57 commits`. */
 export function slotLabel(slot: ChartRefSlot): string {
   if (typeof slot === "string") return refLabel(slot);

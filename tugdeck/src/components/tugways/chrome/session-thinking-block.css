@@ -36,10 +36,11 @@
  *  - Shared block-surface scaffold (frame, surfaces, text colors) comes
  *    from `--tugx-block-*` in `styles/tugx-block.css`. Consumed directly
  *    in the rules below.
- *  - Thinking-specific slots (wider lg margin, inset, light bulb, label
- *    size + weight, preview size, italic content style, collapse
- *    animation) live in the `[data-variant="note"]` block below as
- *    `--tugx-thinking-*`.
+ *  - Thinking-specific slots (wider lg margin, inset, light bulb, the
+ *    header's line, collapse animation) live in the `[data-variant="note"]`
+ *    block below as `--tugx-thinking-*`.
+ *  - Type is none of this file's: the label is a `name`, and the preview and
+ *    the body are both a `thought` (`styles/tug-type.css`).
  *
  * Tuglaw cross-check:
  *   - [L06] appearance via DOM-mutation + CSS, not React state. The
@@ -59,7 +60,7 @@
  * the root stamps. `SessionThinkingBlock` is the `note` variant: it adopts the
  * shared `--tugx-block-*` SURFACE (frame, surfaces, text colors) and
  * keeps these `--tugx-thinking-*` tones as its sovereign sub-family ([P08],
- * [L20]) — the label, preview, italic body, and collapse animation have no
+ * [L20]) — the inset, the light bulb, and the collapse animation have no
  * `--tugx-block-*` counterpart. Keying the defs on the attribute (not `body`)
  * makes the variant a real contract citizen: any `note` root gets them. */
 
@@ -84,23 +85,16 @@
   --tugx-thinking-icon-gap:   var(--tug-space-sm);
   --tugx-thinking-icon-color: var(--tug7-element-tone-icon-normal-caution-rest);
 
-  /* Label — strong "Thinking" header text */
-  --tugx-thinking-label-size:   var(--tug-font-size-sm);
-  --tugx-thinking-label-weight: var(--tug-font-weight-semibold);
+  /* The header's one line box, which the label and the preview both ride. */
+  --tugx-thinking-line: calc(var(--tug-type-size-read) * 1.5);
 
-  /* Preview — collapsed-only one-line summary */
-  --tugx-thinking-preview-size:   var(--tug-font-size-sm);
-  --tugx-thinking-preview-weight: var(--tug-font-weight-regular);
-
-  /* Content — italic body for streaming reasoning. It starts where the label
-   * does: past the bulb and the gap after it. The markdown adds no
-   * inline padding of its own, and is set tighter than an answer's prose. */
+  /* Content — it starts where the label does: past the bulb and the gap after
+   * it. The markdown adds no inline padding of its own, and takes a thought's
+   * leading in place of an answer's. */
   --tugx-md-block-padding-x: 0;
-  --tugx-md-body-line-height: 1.45;
+  --tugx-md-body-line-height: var(--tug-type-leading-thought);
   --tugx-thinking-content-padding: var(--tug-space-md) var(--tugx-thinking-inset) var(--tug-space-lg)
     calc(var(--tugx-thinking-icon-inset) + var(--tugx-thinking-icon-size) + var(--tugx-thinking-icon-gap));
-  --tugx-thinking-content-size:    var(--tug-font-size-md);
-  --tugx-thinking-content-style:   italic;
 
   /* Collapse animation */
   --tugx-thinking-collapse-duration: var(--tug-motion-duration-moderate);
@@ -158,9 +152,8 @@
   background: color-mix(in srgb, var(--tugx-block-text-color) 10%, var(--tugx-block-chrome-bg));
 }
 
-/* The clickable identity region — carries the strip padding and the label /
- * preview typography. Full-strength label color to match the tool header's
- * name (the preview keeps its own muted tone below). */
+/* The clickable identity region — carries the strip padding and the line box
+ * its label and preview share, so both stand on one baseline. */
 .session-thinking-block-toggle {
   flex: 1 1 auto;
   min-width: 0;
@@ -168,9 +161,7 @@
   align-items: center;
   gap: var(--tugx-block-strip-gap);
   padding: var(--tug-space-sm) var(--tugx-thinking-inset) var(--tug-space-sm) var(--tugx-thinking-icon-inset);
-  color: var(--tugx-block-text-color);
-  font-size: var(--tugx-thinking-label-size);
-  font-weight: var(--tugx-thinking-label-weight);
+  line-height: var(--tugx-thinking-line);
   text-align: left;
 }
 
@@ -206,11 +197,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--tugx-block-text-color-muted);
-  font-size: var(--tugx-thinking-preview-size);
-  font-weight: var(--tugx-thinking-preview-weight);
-  /* The one line is the same thought, so it is set as the body is. */
-  font-style: var(--tugx-thinking-content-style);
+  /* A line of the header, not of running text. */
+  line-height: var(--tugx-thinking-line);
 }
 
 /* While expanded the preview is irrelevant — body content is visible.
@@ -243,12 +231,8 @@
   min-height: 0;
 }
 
-/* @tug-renders-on: --tugx-block-well-bg */
 .session-thinking-block-content {
   padding: var(--tugx-thinking-content-padding);
-  color: var(--tugx-block-text-color);
-  font-size: var(--tugx-thinking-content-size);
-  font-style: var(--tugx-thinking-content-style);
 }
 
 /* ---- Reduced motion ---- */

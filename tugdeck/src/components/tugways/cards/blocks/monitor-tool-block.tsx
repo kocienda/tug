@@ -251,7 +251,7 @@ export const MonitorToolBlock: React.FC<ToolBlockProps> = ({
         <BlockBody>
           {hasUntil ? (
             <TugKeyValueRow label="until">
-              <code>{monitorInput.until}</code>
+              <code data-type-role="literal">{monitorInput.until}</code>
             </TugKeyValueRow>
           ) : null}
           {tailComp !== null ? (

@@ -225,7 +225,7 @@ export const WorktreeToolBlock: React.FC<ToolBlockProps> = ({
       body = (
         <BlockBody>
           <TugKeyValueRow label={bodyField.label}>
-            <code>{bodyField.value}</code>
+            <code data-type-role="literal">{bodyField.value}</code>
           </TugKeyValueRow>
         </BlockBody>
       );

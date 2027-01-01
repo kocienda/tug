@@ -88,6 +88,29 @@ const GLYPHS: Record<ArcNoteGlyph, LucideIcon> = {
   CirclePause,
 };
 
+/** A round's label, whose hash is bytes and whose word names the gesture. */
+const ROUND_LABEL = /^(Round )([0-9a-f]+)$/;
+
+/** The label as it reads, a round's hash told apart from its word. */
+function labelRuns(label: string): React.ReactNode {
+  const round = ROUND_LABEL.exec(label);
+  if (round === null) return label;
+  return (
+    <>
+      {round[1]}
+      <span data-type-role="literal">{round[2]}</span>
+    </>
+  );
+}
+
+/** What a subject is: a closed step's is its round's hash, a compaction's its
+ *  two counts, and every other one words. */
+function subjectSays(subject: string): "literal" | "measure" | "aside" {
+  if (/^[0-9a-f]{7,40}$/.test(subject)) return "literal";
+  if (/^[\d,]+ > [\d,]+$/.test(subject)) return "measure";
+  return "aside";
+}
+
 export interface ArcNoteLineProps {
   /**
    * The gesture's synthetic command — the marker the verb and the glyph are
@@ -138,9 +161,13 @@ export function ArcNoteLine({
   const head =
     name !== null || label !== null ? (
       <span className="session-arc-note-label" data-tugx-findable="">
-        {name !== null ? <span className="session-arc-note-name">{name}</span> : null}
+        {name !== null ? (
+          <span className="session-arc-note-name" data-type-role="aside">
+            {name}
+          </span>
+        ) : null}
         {name !== null && label !== null ? " " : null}
-        {label}
+        {label !== null ? labelRuns(label) : null}
       </span>
     ) : undefined;
   const title = [formatTranscriptTimestamp(atMs), command ?? ""]
@@ -152,7 +179,11 @@ export function ArcNoteLine({
         icon={<Glyph size={16} aria-hidden="true" />}
         label={head}
         description={
-          subject !== null ? <span data-tugx-findable="">{subject}</span> : undefined
+          subject !== null ? (
+            <span data-type-role={subjectSays(subject)} data-tugx-findable="">
+              {subject}
+            </span>
+          ) : undefined
         }
         tone="primary"
       />

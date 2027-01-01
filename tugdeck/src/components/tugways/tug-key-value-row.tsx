@@ -36,7 +36,6 @@ import "./tug-key-value-row.css";
 
 import React from "react";
 
-import { TugLabel } from "./tug-label";
 import { cn } from "@/lib/utils";
 
 /** How a key-and-value row lays itself out — see {@link TugKeyValueRow}. */
@@ -97,14 +96,14 @@ export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowPro
           {...rest}
           data-layout={layout}
         >
-          <TugLabel
-            size="sm"
-            volume="calm"
+          <span
+            data-type-role="key"
             className={cn("tug-key-value-row-label", labelClassName)}
           >
             {label}:
-          </TugLabel>
+          </span>
           <div
+            data-type-role="line"
             className={cn("tug-key-value-row-value", valueClassName)}
             data-slot="tug-key-value-row-value"
           >

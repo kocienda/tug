@@ -292,7 +292,9 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
             {icon}
           </span>
         ) : null}
-        <span className="tugx-cue-label">{children}</span>
+        <span className="tugx-cue-label" data-type-role={mono ? "literal" : "aside"}>
+          {children}
+        </span>
       </TugPressable>
     );
   },

@@ -12,7 +12,7 @@
  * **A join settles as two rows, and each carries its own kind** ([B01],
  * [B02]). A join lands a commit on the base, so the `Git Commit` entry it is
  * attributed to carries the commit receipt — the sha atom and the squash
- * subject on the header, the file and ± badges beside them, the message and
+ * subject on the header, the file and ± counts beside them, the message and
  * the expandable `CommitChangesList` beneath, expanded by default, exactly as
  * a `/commit` reads. A reader should not have to learn a second shape for the
  * same act. The one line a plain commit has no room for stays with it: the
@@ -111,7 +111,7 @@ export function SessionJoinReceiptBlock(props: CommandBlockProps): React.ReactEl
  * The landing commit, in the `Git Commit` entry it is named for ([B01]).
  *
  * This is the `/commit` receipt's own shape, part for part: the sha atom and
- * the squash subject on the header, the file and ± badges beside them, the
+ * the squash subject on the header, the file and ± counts beside them, the
  * message body and the expandable `CommitChangesList` beneath, expanded by
  * default. A join IS a commit on the base, and the entry the transcript
  * attributes to git is where a commit's content belongs — the empty entry it
@@ -159,7 +159,7 @@ function JoinCommitReceipt({
       // a boundary reads folded.
       foldKey={`${exchangeId}:commit`}
       rootSlot="join-receipt-block"
-      // The file and ± badges only when there is a list behind them — a
+      // The file and ± counts only when there is a list behind them — a
       // non-squash join and a legacy row have none, and `0 file(s)` would be
       // a claim the receipt cannot make.
       resultSummary={
@@ -172,23 +172,25 @@ function JoinCommitReceipt({
       }
     >
       {subject.length > 0 ? (
-        <div className="join-receipt-identity" data-slot="join-receipt-identity">
-          <code data-tugx-findable="">
+        <div className="join-receipt-identity" data-slot="join-receipt-identity" data-type-depth="inner">
+          <span data-type-role="aside" data-tugx-findable="">
             {arc} → {base}
-          </code>
+          </span>
           {fit !== undefined ? (
-            <code
+            <span
               data-slot="join-receipt-fit"
               data-verified={fit.verified}
+              data-type-role="aside"
               data-tugx-findable=""
             >
-              fit {fit.verified ? "verified" : "stale"} {fit.head} onto {fit.base}
-            </code>
+              fit {fit.verified ? "verified" : "stale"} <span data-type-role="literal">{fit.head}</span> onto{" "}
+              <span data-type-role="literal">{fit.base}</span>
+            </span>
           ) : null}
         </div>
       ) : null}
       {body.length > 0 ? (
-        <CommitMessage body={body} dataSlot="join-receipt-detail" findable />
+        <CommitMessage body={body} dataSlot="join-receipt-detail" findable typed />
       ) : null}
       {/* The landed files as sha-backed rows, each expanding into the join
           commit's own hunks. `cwd` is the base repo dir the join ran in,
@@ -206,7 +208,7 @@ function JoinCommitReceipt({
  * anatomy ([B02]).
  *
  * Rule, sunken bar, `GitMerge`, the bold event naming both branches, the
- * `N stages · N rounds` badges, and a chevron because something folds. What
+ * `N stages · N rounds` counts, and a chevron because something folds. What
  * folds is the arc's record: the lifecycle strip reading `Finished · N
  * stages`, the document it opened on, one row per stage with its model and
  * what it cost, and the plan that came out — which is what the Wheel's own
@@ -235,7 +237,11 @@ function JoinBoundary({
   // same degradation the `fit:` and `files:` lines take.
   const fold =
     record === undefined ? undefined : (
-      <div className="arc-receipt-body join-boundary-record" data-slot="join-boundary-record">
+      <div
+        className="arc-receipt-body join-boundary-record"
+        data-slot="join-boundary-record"
+        data-type-depth="inner"
+      >
         <div className="join-boundary-record-strip">
           <ArcLifecycleBlock
             name={arc}
@@ -255,9 +261,6 @@ function JoinBoundary({
   return (
     <SessionBoundary
       kind="join"
-      // The receipt face: the record's lines read as prose, so the boundary's
-      // subtree takes the proportional family the scope publishes.
-      className="tugx-commit-receipt"
       glyph={<GitMerge size={16} aria-hidden="true" />}
       // The register's own terminal sentence, in the boundary's voice — the
       // same two names `ArcJoinRegister` derives it from, off the receipt the
@@ -299,7 +302,6 @@ export function SessionDiscardReceiptBlock(props: CommandBlockProps): React.Reac
     <ToolBlockHistoryCollapse toolUseId={props.message.exchangeId} defaultCollapsed={false}>
       <BlockChrome
         rootSlot="discard-receipt-block"
-        className="tugx-commit-receipt"
         variant="receipt"
         identity={identity}
         flowTrailing
@@ -316,6 +318,7 @@ export function SessionDiscardReceiptBlock(props: CommandBlockProps): React.Reac
             body={subjects.join("\n")}
             dataSlot="discard-receipt-detail"
             findable
+            typed
           />
         ) : null}
       </BlockChrome>

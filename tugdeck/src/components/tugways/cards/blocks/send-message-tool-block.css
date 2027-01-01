@@ -24,7 +24,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 .send-message-tool-block-label {
@@ -32,5 +31,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }

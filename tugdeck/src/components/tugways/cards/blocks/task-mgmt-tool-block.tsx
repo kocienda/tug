@@ -424,7 +424,7 @@ function renderGetBody(
     <BlockBody>
       {hasId ? (
         <TugKeyValueRow label="id">
-          <code>{`#${input.taskId}`}</code>
+          <code data-type-role="literal">{`#${input.taskId}`}</code>
         </TugKeyValueRow>
       ) : null}
       {hasResult ? (
@@ -449,17 +449,17 @@ function renderOutputBody(
     <BlockBody>
       {hasId ? (
         <TugKeyValueRow label="id">
-          <code>{`#${input.taskId}`}</code>
+          <code data-type-role="literal">{`#${input.taskId}`}</code>
         </TugKeyValueRow>
       ) : null}
       {hasBlock ? (
         <TugKeyValueRow label="block">
-          <code>{String(input.block)}</code>
+          <code data-type-role="literal">{String(input.block)}</code>
         </TugKeyValueRow>
       ) : null}
       {hasTimeout ? (
         <TugKeyValueRow label="timeout">
-          <code>{`${input.timeout}ms`}</code>
+          <span data-type-role="measure">{`${input.timeout}ms`}</span>
         </TugKeyValueRow>
       ) : null}
       {hasTail ? (
@@ -492,12 +492,12 @@ function renderStopBody(
     <BlockBody>
       {hasId ? (
         <TugKeyValueRow label="id">
-          <code>{`#${input.taskId}`}</code>
+          <code data-type-role="literal">{`#${input.taskId}`}</code>
         </TugKeyValueRow>
       ) : null}
       {hasShortResult ? (
         <TugKeyValueRow label="result">
-          <code>{trimmedResult}</code>
+          <code data-type-role="literal">{trimmedResult}</code>
         </TugKeyValueRow>
       ) : null}
       {hasMultilineResult ? (

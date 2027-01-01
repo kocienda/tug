@@ -1,10 +1,7 @@
 /* @tug-pairings: none — `BashToolBlock` is decoration over composition.
    Header / footer chrome inherits `--tugx-block-*` from
    `block-chrome.css`; the body inherits `--tugx-term-*` from
-   `terminal-block.css`. The exit / interrupted badges below
-   intentionally ride the body's `--tugx-term-exit-*` / `--tugx-term-
-   interrupted-*` tokens so the badge color matches the same exit
-   semantics the standalone TerminalBlock uses.
+   `terminal-block.css`.
 */
 
 /**
@@ -15,14 +12,10 @@
  * `terminal-block.css`. This file holds the small bash-specific
  * pieces:
  *
- *   1. The footer badges — `exit N` (zero / nonzero variants) and
- *      `interrupted` indicator. Tokens reused from the
- *      `--tugx-term-*` family for color consistency with the
- *      standalone TerminalBlock footer.
+ *   1. The footer — the "(no output)" hint and the duration.
  *   2. The error-output `<pre>` — when the tool result reports
  *      `is_error`, the chrome surfaces `tool_result.output` as an
- *      inline error band. The `<pre>` styling matches the body's
- *      mono font.
+ *      inline error band.
  *
  * Tuglaw cross-check:
  *   - [L06] no React state for appearance — every visible state is
@@ -30,8 +23,7 @@
  *   - [L19] file pair, module docstring, owns no new data-slot beyond
  *     the chrome's `bash-tool-block` root.
  *   - [L20] no new tokens beyond what the chrome / body already
- *     declare; the badges intentionally ride `--tugx-term-exit-*` /
- *     `--tugx-term-interrupted-*`.
+ *     declare.
  */
 
 /* The body region of the bash chrome strips the body kind's own
@@ -62,8 +54,6 @@
 .bash-tool-block-no-output {
   display: inline-flex;
   align-items: center;
-  font-style: italic;
-  color: var(--tugx-block-footer-color);
 }
 
 .bash-tool-block-duration {
@@ -82,11 +72,6 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px 12px;
-}
-
-.bash-tool-block-charts-dropped {
-  font-style: italic;
-  color: var(--tugx-block-footer-color);
 }
 
 /* A figure wider than the block's column widens the block, as far as its host
@@ -148,13 +133,12 @@
  * stands in the command's place, and a call with no description keeps its
  * command.
  *
- * Condensed, the header is for reading: the description is prose, so it is set in
- * the sans face a size up from the mono, wraps, and is never cut short; the
- * tool's name and its count of output lines are not shown. A commit keeps its
- * composed name, and the permission preview its tool's. A command standing in
- * for a description keeps the mono face and one line, as tall as a
- * description's one line, so a short description that arrives late changes
- * the words and not the height. The whole command is in the block's well. */
+ * Condensed, the header is for reading: the description wraps and is never cut
+ * short; the tool's name and its count of output lines are not shown. A commit
+ * keeps its composed name, and the permission preview its tool's. A command
+ * standing in for a description is one line, as tall as a description's one
+ * line, so a short description that arrives late changes the words and not the
+ * height. The whole command is in the block's well. */
 :root:not([data-transcript-condensed]) [data-slot="bash-tool-block"] [data-slot="bash-tool-block-description"],
 :root[data-transcript-condensed]
   [data-slot="bash-tool-block-command"]:has(+ [data-slot="bash-tool-block-description"]) {
@@ -163,15 +147,7 @@
 :root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header[data-collapsed="true"] {
   --tugx-toolheader-clamp-lines: 1;
 }
-/* Not the permission preview, which marks nothing as switched. A receipt is
- * named, so it keeps the height its header had while the commit ran. A call
- * whose input has not arrived holds no command and marks nothing either; it
- * takes the height it will have when the words land. */
-:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:has([data-tugx-find-switched]),
-:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:not(:has([data-slot="bash-tool-block-command"])),
-:root[data-transcript-condensed] [data-slot="bash-tool-block"][data-variant="receipt"] > .tool-call-header {
-  --tugx-toolheader-line: calc(var(--tug-font-size-md) * 1.5);
-}
+
 :root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-name[data-tugx-find-switched],
 :root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header .tool-call-header-summary[data-counts="line"] {
   display: none;
@@ -181,12 +157,5 @@
   -webkit-line-clamp: none;
   line-clamp: none;
   overflow: visible;
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tug-font-size-md);
-}
-/* With no name before it, the description is the block's title. */
-/* @tug-renders-on: --tugx-block-header-bg */
-:root[data-transcript-condensed] [data-slot="bash-tool-block"] > .tool-call-header:has(.tool-call-header-name[data-tugx-find-switched]) [data-slot="bash-tool-block-description"] {
-  color: var(--tugx-block-header-text-color);
 }
 

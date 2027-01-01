@@ -15,6 +15,7 @@
  * label, spacer and embedded-reset rules moved into that component's
  * stylesheet: it reads a fixed property list off the strip, its spacer, its
  * label and the block's root and compares it with the baseline recorded before the CSS moved
+ * and again when the strip's text took its type by role
  * (`style-census/body-kind-strips.json`; `TUG_STYLE_CENSUS_RECORD=1` rewrites
  * it).
  *

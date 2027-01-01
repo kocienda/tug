@@ -82,6 +82,13 @@ export interface TugInlineAlertProps
    * @default false
    */
   accent?: boolean;
+  /**
+   * Set the words by the transcript's type roles, for an alert that stands in
+   * one: the title a `name`, the message a `line`, the description an `aside`,
+   * at the depth it stands in (`tuglaws/transcript-type.md`).
+   * @default false
+   */
+  typeByRole?: boolean;
 }
 
 /**
@@ -89,9 +96,10 @@ export interface TugInlineAlertProps
  * modal-header layout; the caller supplies action buttons via `trailing`.
  */
 export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertProps>(function TugInlineAlert(
-  { title, message, description, icon = <TriangleAlert />, tone = "muted", trailing, live = "status", accent = false, className, ...rest },
+  { title, message, description, icon = <TriangleAlert />, tone = "muted", trailing, live = "status", accent = false, typeByRole = false, className, ...rest },
   ref,
 ) {
+  const role = (name: string): string | undefined => (typeByRole ? name : undefined);
   return (
     <div
       ref={ref}
@@ -112,12 +120,12 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
           </div>
         )}
         <div className="tug-inline-alert-text">
-          <div className="tug-inline-alert-title">{title}</div>
+          <div className="tug-inline-alert-title" data-type-role={role("name")}>{title}</div>
           {message && (
-            <div className="tug-inline-alert-message">{message}</div>
+            <div className="tug-inline-alert-message" data-type-role={role("line")}>{message}</div>
           )}
           {description && (
-            <div className="tug-inline-alert-description">{description}</div>
+            <div className="tug-inline-alert-description" data-type-role={role("aside")}>{description}</div>
           )}
         </div>
       </div>

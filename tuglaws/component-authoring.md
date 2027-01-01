@@ -543,7 +543,7 @@ Never chain aliases (`--tugx-pane-bg: var(--tugx-pane-other-alias)`) — that is
 
 #### Shared utility: `--tugx-block-*` for block-surface components
 
-For body-kinds (FileBlock, DiffBlock, TerminalBlock, SessionThinkingBlock, the rendered-markdown code panels) and chrome wrappers (BlockChrome), the shared "block surface" pattern lives at `tugdeck/styles/tugx-block.css` as `--tugx-block-*`. It captures the canonical scaffold once: inset card frame, optional raised chrome variant, code-typography defaults (mono font + sm size + 1.55 line-height), header / footer strip chrome, body row hover overlay, and tone-tinted feedback bands (add / remove / caution / active).
+For body-kinds (FileBlock, DiffBlock, TerminalBlock, SessionThinkingBlock, the rendered-markdown code panels) and chrome wrappers (BlockChrome), the shared "block surface" pattern lives at `tugdeck/styles/tugx-block.css` as `--tugx-block-*`. It captures the canonical scaffold once: inset card frame, optional raised chrome variant, code leading (the type itself is by role: [transcript-type.md](transcript-type.md)), header / footer strip chrome, body row hover overlay, and tone-tinted feedback bands (add / remove / caution / active).
 
 When authoring a body-kind or chrome wrapper, **consume `--tugx-block-*` directly in CSS rules** for the parts that match the shared pattern. Keep `--tugx-{component}-*` slots only for parts that are genuinely component-specific (gutter widths, match-highlight overlays, ANSI palettes, heading scales, etc.).
 
@@ -556,14 +556,11 @@ When authoring a body-kind or chrome wrapper, **consume `--tugx-block-*` directl
   border:        1px solid var(--tugx-block-border);
   border-radius: var(--tugx-block-radius);
   margin:        var(--tugx-block-margin);
-  font-family:   var(--tugx-block-code-font);
-  font-size:     var(--tugx-block-code-font-size);
-  line-height:   var(--tugx-block-code-line-height);
   color:         var(--tugx-block-text-color);
 }
 /* The identity strip is not written here: the header wears the shared
    `.tugx-block-strip` class (`styles/tugx-block.css`), which carries the
-   strip's padding, colours, type and sticky pin for every body kind. */
+   strip's padding, colours and sticky pin for every body kind. */
 
 /* file-block.css body{} — only file-specific slots */
 body {

@@ -51,8 +51,13 @@ export type BlockNoticeTone = "error" | "warning" | "info" | "success" | "progre
  */
 export interface BlockNotice {
   tone: BlockNoticeTone;
-  /** The explanation. Typically a string; rendered mono with whitespace kept. */
+  /** The explanation. Typically a string; whitespace is kept. */
   text: React.ReactNode;
+  /**
+   * What the text is: what the tool printed, or a sentence this app wrote.
+   * @default "literal"
+   */
+  says?: "literal" | "line";
   /** Override the default per-tone icon. */
   icon?: React.ReactNode;
   /** Lines shown before the text clips with an ellipsis. @default 3 */
@@ -92,11 +97,12 @@ const DEFAULT_MAX_LINES = 3;
  */
 export const BlockNoticeBand: React.FC<
   BlockNotice & { className?: string }
-> = ({ tone, text, icon, maxLines = DEFAULT_MAX_LINES, className }) => {
+> = ({ tone, text, says = "literal", icon, maxLines = DEFAULT_MAX_LINES, className }) => {
   return (
     <div
       data-slot="tool-block-notice"
       data-tone={tone}
+      data-type-depth="inner"
       className={cn("tool-block-notice", className)}
     >
       <span className="tool-block-notice-icon tug-line-box" aria-hidden="true">
@@ -104,6 +110,7 @@ export const BlockNoticeBand: React.FC<
       </span>
       <span
         className="tool-block-notice-text"
+        data-type-role={says}
         style={
           {
             "--tugx-toolnotice-clamp-lines": String(maxLines),

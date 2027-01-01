@@ -5,7 +5,7 @@
  * The header answers "what did this do?" in one quiet line, rendered the
  * same plain way in both the collapsed and expanded states. Each tool
  * provides its result as DATA — a count, a diff stat, an exit code, or a
- * short label — rather than a pre-built badge node, so every tool's summary
+ * short label — rather than a pre-built node, so every tool's summary
  * reads in one consistent, quiet style.
  *
  * Pure + tiny so the formatting is unit-testable without a DOM.
@@ -21,19 +21,18 @@ export type ToolResultSummary =
   | { kind: "text"; text: string };
 
 /**
- * The badge role a summary reads as in the header — meaning, not just
+ * The role a summary reads as in the header — meaning, not just
  * spacing. An exit code is the only kind that carries pass/fail signal:
  * `0` is `success`, anything else is `danger`. Every other kind (a
  * count, a diff stat, a short label) is neutral `inherit` — it takes the
  * header's own text color rather than a tint, so line counts, diff
  * counts, and the like read as plain metadata, not colored boxes.
- * Returned as the `TugBadge` role literals the header passes straight
- * through, so the mapping lives in one pure, testable place rather than
- * inline in the header JSX.
+ * The mapping lives in one pure, testable place rather than inline in the
+ * header JSX, which turns it into the measure's tone.
  */
 export type ToolResultSummaryRole = "success" | "danger" | "inherit";
 
-/** Map a summary to its header badge role (see {@link ToolResultSummaryRole}). */
+/** Map a summary to what its measure says (see {@link ToolResultSummaryRole}). */
 export function toolResultSummaryRole(
   summary: ToolResultSummary,
 ): ToolResultSummaryRole {
@@ -103,9 +102,8 @@ export function formatToolResultSummary(summary: ToolResultSummary): string {
 
 /**
  * The `+added` / `−removed` halves of a diff summary, each clamped and
- * signed, for the header's diff badge pair — rendered as two ghost badges
- * that take the header's own text color, no green/red tint (the house
- * monochrome +N −M doctrine, [P27]). Splitting here keeps the clamping +
+ * signed, for the header's pair of measures, which take no green/red tint (the
+ * house monochrome +N −M doctrine, [P27]). Splitting here keeps the clamping +
  * sign logic in lockstep with {@link formatToolResultSummary} (whose joined
  * form is the copy text).
  */

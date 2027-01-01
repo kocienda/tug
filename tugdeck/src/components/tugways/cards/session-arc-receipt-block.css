@@ -9,13 +9,8 @@
  * @module components/tugways/cards/session-arc-receipt-block
  */
 
-/**
- * @tug-pairings
- * | Element                                          | Surface                                          | Role         | Context                              |
- * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .arc-receipt-doc (color)             |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .arc-receipt-stage-word (color)      |
- */
+/* @tug-pairings: none — layout only; the words' type and color are their
+   roles' (`styles/tug-type.css`). */
 
 .arc-receipt-identity {
   display: inline-flex;
@@ -24,25 +19,6 @@
   min-width: 0;
 }
 
-/**
- * The header's detail column is the mono command slot — it sets the block's
- * code font at `--tugx-toolheader-detail-size`, which is right for a shell
- * command and wrong for a lifecycle line. The line is prose: the note is a
- * sentence, not a token, and in mono a stop reason dominates the row it is a
- * footnote to.
- *
- * The size is the boundary event's, unbolded, the way the record's own rows
- * and the join fold's copy of this line read ([B05]: the lifecycle line takes
- * it *wherever* it renders). It was `xs`, which after the record's rows moved
- * up left this row captioned smaller than the body it captions.
- *
- * Scoped to this block.
- */
-.arc-receipt-identity .arc-lifecycle-line {
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tugx-toolheader-name-size);
-  line-height: calc(var(--tugx-toolheader-name-size) * 1.6);
-}
 
 .arc-receipt-body {
   display: flex;
@@ -54,26 +30,17 @@
   padding: var(--tugx-block-receipt-inset-block) var(--tugx-block-receipt-inset-inline);
 }
 
-/* The record's rows read at the boundary event's size, unbolded ([B05]).
-   They were `xs` — the timestamp's size, borrowed from the provenance run
-   beside an entry's identifier. These lines are the arc's substance rather
-   than its provenance, and they read at the same size in either seat: the
-   `/arc-run` receipt's body, and the fold behind the `Joined` boundary. */
+/* The record's rows stand at the inner depth in either seat: the `/arc-run`
+   receipt's body, and the fold behind the `Joined` boundary. */
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .arc-receipt-doc,
 .arc-receipt-tail {
   margin: 0;
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 .arc-receipt-doc code {
-  font-family: var(--tug-font-family-mono);
-  font-size: inherit;
   background: transparent;
   padding: 0;
-  color: inherit;
 }
 
 /* One grid for every stage, so the models and the usage figures line up in
@@ -85,7 +52,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: auto auto 1fr;
-  align-items: center;
+  align-items: baseline;
   gap: var(--tug-space-2xs) var(--tug-space-sm);
 }
 
@@ -93,29 +60,8 @@
   display: contents;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-receipt-stage-word {
-  font-size: var(--tugx-toolheader-name-size);
-  font-weight: var(--tug-font-weight-medium);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-receipt-stage-model {
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .arc-receipt-stage-session {
   justify-self: end;
-  /* The size its two siblings declare. The cell used to hold an atom whose
-     own rule is `font-size: inherit`, so it took the block's base size and
-     read larger than the stage and the model beside it. */
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* An ask: who asks, what the stage verified, guessed and tried, then the
@@ -126,20 +72,9 @@
   gap: var(--tug-space-sm);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-receipt-ask-caption {
-  margin: 0;
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* The line toward the join: what is left before the arc can land. The
-   attention tone, because it is what the asked arc is waiting through. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.arc-receipt-ask-caption,
 .arc-receipt-ask-route {
   margin: 0;
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-tone-icon-normal-caution-rest);
 }
 
 .arc-receipt-ask-evidence {
@@ -149,15 +84,4 @@
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-2xs);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-receipt-ask-evidence-line {
-  font-size: var(--tugx-toolheader-name-size);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.arc-receipt-ask-evidence-lead {
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }

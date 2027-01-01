@@ -3,7 +3,7 @@
  * ([P08]). A committed `/commit` row lands in the transcript as a shell
  * exchange whose `output` is the server-formatted standard summary (S02); this
  * renderer parses that string and presents it as a commit receipt (up to three
- * message lines, sha badge, file + one combined ± count badge) instead of the
+ * message lines, the sha atom, the file and ± counts) instead of the
  * generic fenced `ShellExchangeBlock`.
  *
  * Registration is a side effect of importing this module — the matcher claims
@@ -140,19 +140,19 @@ function CommitReceipt({
       foldKey={exchangeId}
       rootSlot="commit-receipt-block"
       // The file count and diff stat as standard header result summaries —
-      // the same pipe-sectioned ghost badges every tool block reports with.
+      // the same measures every tool block reports with.
       resultSummary={[
         { kind: "count", count: fileCount, noun: "file" },
         { kind: "diff", added, removed },
       ]}
       headerActions={pushButton}
     >
-      {/* The message body reads exactly as it does in an expanded History
-          row — same `.tugx-commit-message` scale — and sits ABOVE the file
-          list, which can run arbitrarily long. Both fold together under the
-          header chevron; expanded is the default. */}
+      {/* The message body is the well an expanded History row uses, typed by
+          role here, and sits ABOVE the file list, which can run arbitrarily
+          long. Both fold together under the header chevron; expanded is the
+          default. */}
       {body.length > 0 ? (
-        <CommitMessage body={body} dataSlot="commit-receipt-detail" findable />
+        <CommitMessage body={body} dataSlot="commit-receipt-detail" findable typed />
       ) : null}
       {/* The committed files as sha-backed changes rows ([P08]) — the same
           compact rows as the live list, each expanding into the committed

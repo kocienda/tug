@@ -33,6 +33,11 @@
  *     both take the same non-zero vertical rhythm, so a run of gestures reads
  *     as discrete events rather than one welded block.
  *
+ *  4. **The type is by role.** The name is quiet by weight and color, the verb
+ *     is the row's one semibold run, both at the transcript's line size, and a
+ *     round's hash is the mono face one pixel under them. All of it stands on
+ *     one baseline though it is two sizes.
+ *
  * (3) is the assertion that earned its keep. The two seats came out a pixel
  * apart, because the session card narrowed the transcript's gutter on the
  * ENTRY while the body-column inset an edge surface reads was a sum declared
@@ -50,6 +55,8 @@
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-note-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-note-block.css
+ * @covers tugdeck/src/components/tugways/tug-quiet-line.tsx
+ * @covers tugdeck/src/components/tugways/tug-quiet-line.css
  * @covers tugdeck/src/lib/arc-note-command.ts
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  */
@@ -60,6 +67,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { sessionCardShape, SESSION_CARD_SIZE_SHORT } from "./_harness/shapes";
+import { rowBaselinesJS, type RowBaselines } from "./baseline-probes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -211,6 +219,34 @@ describe.skipIf(!SHOULD_RUN)("AT0508: an arc quiet line reads as a Task step", (
         expect(between.marginTop).toBe(mid.marginTop);
         expect(between.marginBottom).toBe(mid.marginBottom);
         expect(String(between.marginTop)).not.toBe("0px");
+
+        // 4. The type, read off the round's row, which holds every kind of run.
+        const ROW = `${CARD} [data-slot="arc-note"] .tug-quiet-line`;
+        const type = await app.body("A").evalJS<Record<string, { mono: boolean; size: string; weight: string; color: string }>>(
+          `(function(){
+             var read = function(selector){
+               var s = getComputedStyle(document.querySelector(${JSON.stringify(ROW)} + " " + selector));
+               return { mono: /Mono/.test(s.fontFamily), size: s.fontSize, weight: s.fontWeight, color: s.color };
+             };
+             return {
+               name: read(".session-arc-note-name"),
+               verb: read(".tug-quiet-line-label"),
+               hash: read(".tug-quiet-line-label [data-type-role=literal]"),
+               subject: read(".tug-quiet-line-description"),
+             };
+           })()`,
+        );
+        const line = JSON.parse(await app.body("A").evalJS<string>(rowBaselinesJS(ROW))) as RowBaselines;
+        note(`at0508 type: ${JSON.stringify(type)}`);
+        note(`at0508 baselines: ${JSON.stringify(line)}`);
+        const { name, verb, hash, subject } = type;
+        expect([name!.mono, name!.size, name!.weight]).toEqual([false, "14px", "400"]);
+        expect([verb!.mono, verb!.size, verb!.weight]).toEqual([false, "14px", "600"]);
+        expect([hash!.mono, hash!.size, hash!.weight]).toEqual([true, "13px", "400"]);
+        expect(subject).toEqual(name!);
+        expect(name!.color).not.toBe(verb!.color);
+        expect(line.runs?.length ?? 0).toBeGreaterThanOrEqual(4);
+        expect(line.spread).toBeLessThanOrEqual(0.5);
 
         process.stdout.write("VERDICT: PASS\n");
       } catch (err) {

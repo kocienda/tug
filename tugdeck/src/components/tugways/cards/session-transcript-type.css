@@ -1,7 +1,8 @@
 /**
- * session-transcript-type.css — how the words of a session are set: the type
- * size, the row's scale, the space between rows, and the markdown of the
- * user's prompt and the assistant's reply.
+ * session-transcript-type.css — how the rows of a session are set: the row's
+ * scale, the space between rows, and the markdown of the user's prompt and
+ * the assistant's reply. The size of the words is the `read` depth of
+ * `styles/tug-type.css`, which a root names beside this class.
  *
  * The Session card's transcript and its shared picture wear it, and so does
  * anything that shows a piece of a transcript somewhere else, so that what
@@ -12,16 +13,11 @@
 /* @tug-pairings: none — type and space only; the rows own the ink */
 
 /* The row's scale is set through the knobs `TugTranscriptEntry` offers rather
-   than by restyling its parts. Sizes are `em` against the nominal 14px root,
-   and each resolves at the part that reads it:
-     - identifier 0.95em ≈ 13.3px, a hair under body text; the 600 weight
-       and the larger glyph do the landmark work.
-     - timestamp and turn address 0.85em ≈ 11.9px, a clear step below the
-       identifier and still readable without squinting.
-     - glyph 1.2em ≈ 16.8px on a 2.5em gutter, nudged 1px down so its optical
-       centre meets the identifier's after the 0.95em / 1.2em proportion.
-       1px rather than em because the nudge corrects the font's leading, not
-       the content's scale.
+   than by restyling its parts. Sizes are `em` against the root's 14px, and
+   each resolves at the part that reads it:
+     - glyph 1.2em ≈ 16.8px on a 2.5em gutter, nudged 2px down so its optical
+       centre meets the 15px identifier's. Px rather than em because the nudge
+       corrects the font's leading, not the content's scale.
      - controls hugging the body (`2xs`): the row's controls are a small
        ghost icon button, and the space between rows puts the saved space
        back between entries instead of inside one.
@@ -29,26 +25,19 @@
    live edge (an arc-note quiet line, the landing progress row) sum the same
    gutter to line up with the body column. */
 .session-transcript-type {
-  /* Em-relative descendants (markdown body, paragraph margins, heading
-     rhythm, the row's icon) anchor to this nominal 14px. View › Zoom In /
-     Out, a transform on the deck root, scales the entire page. */
-  font-size: 14px;
   /* Said here so that a host's own line height does not reach the header. */
   line-height: normal;
   --session-transcript-row-gap: 24px;
-  --tugx-transcript-identifier-font-size: 0.95em;
-  --tugx-transcript-timestamp-font-size: 0.85em;
-  --tugx-transcript-sequence-font-size: 0.85em;
   --tugx-transcript-icon-column-width: 2.5em;
   --tugx-transcript-icon-size: 1.2em;
-  --tugx-transcript-icon-nudge: 1px;
+  --tugx-transcript-icon-nudge: 2px;
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
 }
 
 /* User-row body — a submitted prompt rendered through `TugMarkdownBlock`
    with its inline atom chips grafted back in (`AtomMarkdownBody`).
    The inner markdown block carries `.session-card-transcript-code-body`, so
-   its padding cancel, full width, and `1em` block typography match the
+   its padding cancel and full width match the
    assistant body exactly. This wrapper only fills the row column and
    provides the menu-anchor element; the markdown block owns
    paragraph/list/heading spacing via the shared `--tugx-md-*` rhythm —
@@ -68,15 +57,4 @@
 .session-card-transcript-code-body {
   width: 100%;
   --tugx-md-block-padding-x: 0;
-}
-
-/* Markdown content typography. Body text uses 1em so it anchors to
-   the transcript root. Heading sizes are intentionally NOT overridden
-   here: the transcript uses the one global compressed heading scale
-   ([P04], `styles/tugx-md.css`) so it stays identical to every other
-   markdown surface (the gallery, etc.). A local override here is what
-   made the transcript's headings — and their em-based margins — larger
-   than the gallery's; removing it is what makes the two consistent. */
-.session-card-transcript-code-body .tugx-md-block {
-  font-size: 1em;
 }

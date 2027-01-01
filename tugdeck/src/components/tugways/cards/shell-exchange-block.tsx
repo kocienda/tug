@@ -9,7 +9,7 @@
  * `TerminalBlock` body for the combined output. The exchange's exit status and
  * duration are NOT drawn inside the block — they ride the Z1B end-state row
  * below it (`SessionZ1B participant="shell"`), the same place a Claude turn shows
- * its OK/Error badge + timing.
+ * how it ended and its timing.
  *
  * The block carries no tool NAME in its header: the containing
  * `participant="shell"` transcript row already names it "Shell", so a repeated
@@ -114,12 +114,12 @@ export function ShellExchangeBlock({
   // rides the header, so it stays searchable while the exchange is
   // collapsed — only the output, unmounted with the body, is gated.
   const command = (
-    <code
+    <span
       className="shell-exchange-command tool-call-header-clamp"
       data-tugx-findable=""
     >
-      <span className="shell-exchange-command-text">{view.command}</span>
-    </code>
+      <code className="shell-exchange-command-text" data-type-role="literal">{view.command}</code>
+    </span>
   );
 
   // Add-to-context is a settled-exchange gesture ([P08]) — an in-flight

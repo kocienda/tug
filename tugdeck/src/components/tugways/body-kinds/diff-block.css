@@ -46,9 +46,6 @@
 body {
   /* Header — diff-specific identity (path + stats badge) */
   --tugx-diff-path-color:  var(--tug7-element-global-text-normal-default-rest);
-  --tugx-diff-path-weight: var(--tug-font-weight-semibold);
-  --tugx-diff-stats-size:  var(--tug-font-size-2xs);
-  --tugx-diff-stats-font:  var(--tug-font-family-mono);
 
   /* View toggle + fold cue use TugPushButton — appearance flows
    * through `--tug-button-*` slots on those primitives. */
@@ -90,7 +87,6 @@ body {
 
   /* Async-loading placeholder */
   --tugx-diff-loading-padding: var(--tug-space-md);
-  --tugx-diff-loading-size:    var(--tug-font-size-2xs);
 
   /* Side-by-side mode */
   --tugx-diff-sbs-column-gap: 1px;
@@ -117,8 +113,6 @@ body {
    * and would capture sticky positioning from `.tugx-diff-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
   line-height: var(--tugx-block-code-line-height);
 }
 
@@ -134,7 +128,6 @@ body {
    beside its own class. */
 
 .tugx-diff-path {
-  font-weight: var(--tugx-diff-path-weight);
   color: var(--tugx-diff-path-color);
   white-space: nowrap;
   overflow: hidden;
@@ -145,8 +138,6 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  font-family: var(--tugx-diff-stats-font);
-  font-size: var(--tugx-diff-stats-size);
 }
 
 .tugx-diff-stats-add {
@@ -222,7 +213,6 @@ body {
    * component-tier slots ([L17]). Match the `@@ … @@` text to the diff body
    * size and give the chevron a non-stingy size — the cue default
    * (`2xs` / `icon-xs`) reads too small against the code rows. */
-  --tugx-cue-font-size: var(--tugx-block-code-font-size);
   --tugx-cue-icon-size: var(--tug-icon-size-sm);
   top: var(--tugx-diff-hunk-pin-top);
   /* `z-index: 0` (NOT 1, NOT auto with no value): the hunk header
@@ -462,7 +452,5 @@ body {
 .tugx-diff-loading {
   padding: var(--tugx-diff-loading-padding);
   color: var(--tugx-block-text-color-muted);
-  font-size: var(--tugx-diff-loading-size);
-  font-family: var(--tugx-block-strip-font);
   text-align: center;
 }

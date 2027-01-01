@@ -119,11 +119,7 @@ body {
    * leading edge. Both zero: a figure is as wide as its host. */
   --tugx-figure-room:            0px;
   --tugx-figure-shift:           0px;
-  --tugx-chart-source-font:      var(--tug-font-family-mono);
-  --tugx-chart-source-font-size: var(--tug-font-size-sm);
   --tugx-chart-note-color:       var(--tugx-block-text-color-muted);
-  --tugx-chart-note-size:        var(--tug-font-size-xs);
-  --tugx-chart-table-size:       var(--tug-font-size-xs);
 }
 
 /* ---- Figure --------------------------------------------------------------
@@ -220,7 +216,6 @@ body {
 
 .tugx-chart[data-tugx-chart-state="pending"] .tugx-chart-title {
   color: var(--tugx-chart-note-color);
-  font-weight: inherit;
 }
 
 .tugx-chart-source {
@@ -228,8 +223,6 @@ body {
   padding: var(--tugx-chart-body-padding);
   background: transparent;
   border: 0;
-  font-family: var(--tugx-chart-source-font);
-  font-size: var(--tugx-chart-source-font-size);
   white-space: pre-wrap;
   overflow-x: auto;
 }
@@ -240,7 +233,6 @@ body {
   margin: 0;
   padding: var(--tug-space-sm) var(--tug-space-md) 0;
   list-style: none;
-  font-size: var(--tugx-chart-note-size);
   color: var(--tugx-chart-note-color);
 }
 
@@ -265,8 +257,6 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tugx-block-text-color);
-  font-size: var(--tug-font-size-sm);
-  font-weight: var(--tug-font-weight-semibold);
 }
 
 /* An untitled chart (a sparkline) has no identity to show, so its header is
@@ -443,7 +433,6 @@ body {
 .tugx-chart-table {
   border-collapse: collapse;
   margin: var(--tug-space-sm) var(--tug-space-md);
-  font-size: var(--tugx-chart-table-size);
 }
 /* In a transcript block every table is `width: 100%` (`tugx-md.css`), and
  * this one has a margin either side of that, so it would overhang the
@@ -455,7 +444,6 @@ body {
 .tugx-chart-table caption {
   text-align: start;
   padding-bottom: var(--tug-space-xs);
-  font-weight: var(--tug-font-weight-semibold);
 }
 .tugx-chart-table th,
 .tugx-chart-table td {
@@ -548,7 +536,6 @@ body {
   visibility: visible;
 }
 .tugx-chart-set[data-tugx-ref-open] {
-  font-weight: var(--tug-font-weight-semibold);
   text-decoration: underline;
 }
 .tugx-chart:not([data-tugx-chart-linked]) .tugx-chart-links {
@@ -561,14 +548,12 @@ body {
   overflow-y: auto;
   padding: var(--tug-space-sm) var(--tug-space-md);
   border-top: 1px solid var(--tugx-block-hairline);
-  font-size: var(--tugx-chart-table-size);
 }
 /* @tug-renders-on: --tugx-block-chrome-bg */
 .tugx-chart-set-list-head {
   display: flex;
   align-items: center;
   gap: var(--tug-space-xs);
-  font-weight: var(--tug-font-weight-semibold);
   padding-bottom: var(--tug-space-xs);
 }
 .tugx-chart-set-list-title {
@@ -645,8 +630,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.4em;
-  height: 1.4em;
+  /* A row's own size, not the smaller figure's inside it. */
+  min-width: calc(1.4 * var(--tug-type-size-inner));
+  height: calc(1.4 * var(--tug-type-size-inner));
   border-radius: 999px;
   background: var(--tugx-chart-accent);
   color: var(--tugx-chart-surface);
@@ -662,14 +648,13 @@ body {
   text-decoration: line-through dashed;
 }
 /* @tug-renders-on: --tugx-block-chrome-bg */
-.tugx-chart[data-tugx-where-checked] .tugx-diagram-where:has(code):not(:has([data-tug-annotation="file-path"], [data-tug-annotation="directory"]))::after {
+.tugx-chart[data-tugx-where-checked] .tugx-diagram-where:has(code):not(:has([data-tug-annotation="file-path"], [data-tug-annotation="directory"])) .tugx-diagram-unresolved::after {
   content: "unresolved";
   margin-inline-start: var(--tug-space-xs);
   padding: 0 var(--tug-space-2xs);
   border: 1px solid var(--tugx-chart-caution);
   border-radius: 3px;
   color: var(--tugx-chart-caution);
-  font-size: var(--tug-font-size-2xs);
 }
 
 /* ---- Entrances -----------------------------------------------------------

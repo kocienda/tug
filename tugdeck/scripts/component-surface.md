@@ -446,15 +446,15 @@ ellipsis?: TugAtomRefEllipsis // 11 callers
 ### TugBadgeProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "role">`
 
 ```ts
-emphasis?: TugBadgeEmphasis // 52 callers
-role?: TugBadgeRole // 50 callers
-size?: TugBadgeSize // 55 callers
+emphasis?: TugBadgeEmphasis // 42 callers
+role?: TugBadgeRole // 40 callers
+size?: TugBadgeSize // 45 callers
 layout?: TugBadgeLayout // 1 caller
 label?: string // 1 caller
 children: React.ReactNode // 0 callers
-icon?: React.ReactNode // 7 callers
-iconGap?: number // 2 callers
-iconSize?: number // 1 caller
+icon?: React.ReactNode // 4 callers
+iconGap?: number // 0 callers
+iconSize?: number // 0 callers
 disabled?: boolean // 0 callers
 widthStabilize?: {alternateLabel?: React.ReactNode; alternateContent?: React.ReactNode} // 0 callers
 copyText?: string // 6 callers
@@ -1117,6 +1117,7 @@ tone?: TugInlineAlertTone // 12 callers
 trailing?: React.ReactNode // 6 callers
 live?: "status" | "alert" // 6 callers
 accent?: boolean // 2 callers
+typeByRole?: boolean // 2 callers
 ```
 
 ## tug-inline-dialog
@@ -1228,9 +1229,9 @@ trailingClassName?: string // 3 callers
 
 ```ts
 children: React.ReactNode // 0 callers
-size?: TugLabelSize // 134 callers
+size?: TugLabelSize // 113 callers
 role?: TugLabelRole // 2 callers
-volume?: TugLabelVolume // 118 callers
+volume?: TugLabelVolume // 104 callers
 mono?: boolean // 8 callers
 align?: TugLabelAlign // 10 callers
 maxLines?: number // 14 callers
@@ -1458,6 +1459,7 @@ text: string // 1 caller
 highlightQuery?: string // 1 caller
 "data-slot"?: string // 1 caller
 findable?: boolean // 1 caller
+typed?: boolean // 1 caller
 ```
 
 ## tug-message-editor
@@ -1864,7 +1866,7 @@ onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 49 callers
 ### TugProgressIndicatorProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "role" | "children">`
 
 ```ts
-variant?: TugProgressIndicatorVariant // 64 callers
+variant?: TugProgressIndicatorVariant // 65 callers
 tone?: TugProgressIndicatorTone // 28 callers
 state?: TugProgressIndicatorState // 49 callers
 shape?: TugProgressIndicatorShape // 1 caller
@@ -1874,7 +1876,7 @@ value?: number // 6 callers
 max?: number // 6 callers
 showValue?: boolean // 2 callers
 formatValue?: (value: number, max: number) => string // 2 callers
-size?: number // 67 callers
+size?: number // 68 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
@@ -1886,7 +1888,7 @@ layout?: TugProgressIndicatorLayout // 1 caller
 labelPosition?: TugProgressIndicatorLabelPosition // 0 callers
 labelAlign?: TugProgressIndicatorLabelAlign // 1 caller
 glyphPosition?: TugProgressIndicatorGlyphPosition // 3 callers
-"aria-label"?: string // 32 callers
+"aria-label"?: string // 33 callers
 ```
 
 ## tug-progress-table
@@ -1914,6 +1916,7 @@ showDot?: boolean // 1 caller
 track?: TugProgressTrack // 3 callers
 wall?: TugProgressRowWall // 1 caller
 description?: string // 5 callers
+failureWords?: boolean // 1 caller
 verdict?: string // 2 callers
 count?: string // 3 callers
 countRoom?: string // 1 caller
@@ -1958,6 +1961,8 @@ icon: React.ReactNode // 11 callers
 label?: React.ReactNode // 8 callers
 description?: React.ReactNode // 10 callers
 detail?: React.ReactNode // 3 callers
+detailIsWords?: boolean // 1 caller
+depth?: "read" | "inner" // 1 caller
 tone?: TugQuietLineTone // 8 callers
 layout?: TugQuietLineLayout // 2 callers
 ```
@@ -2612,6 +2617,7 @@ labelGives?: boolean // 1 caller
 description?: React.ReactNode // 3 callers
 tone?: TugStateMarkTone // 2 callers
 layout?: TugStateMarkLayout // 2 callers
+depth?: "read" | "inner" // 1 caller
 trailing?: React.ReactNode // 1 caller
 ```
 

@@ -79,10 +79,6 @@ body {
   /* Exit / interrupted badges — terminal-specific geometry */
   --tugx-term-exit-padding: var(--tug-space-2xs) var(--tug-space-xs);
   --tugx-term-exit-radius:  var(--tug-radius-xs);
-  --tugx-term-exit-weight:  var(--tug-font-weight-semibold);
-
-  /* Truncation strip size — used for the "lines truncated" hint */
-  --tugx-term-truncation-size: var(--tug-font-size-2xs);
 
   /* Focus ring */
 
@@ -120,8 +116,6 @@ body {
    * and would capture sticky positioning from `.tugx-term-header`. */
   overflow: clip;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-block-code-font-size);
   line-height: var(--tugx-term-line-height);
 }
 
@@ -163,7 +157,6 @@ body {
   text-overflow: ellipsis;
   max-width: 100%;
   color: var(--tugx-block-text-color);
-  font-family: var(--tugx-block-code-font);
 }
 
 /* ---- Content wrapper ---- */
@@ -202,8 +195,6 @@ body {
   background: var(--tugx-block-strip-bg);
   border-bottom: 1px solid var(--tugx-block-strip-border);
   color: var(--tugx-block-text-color-muted);
-  font-style: italic;
-  font-size: var(--tugx-term-truncation-size);
 }
 
 /* ---- Line body ----
@@ -217,8 +208,6 @@ body {
   padding: var(--tugx-term-padding);
   background: transparent;
   color: inherit;
-  font-family: inherit;
-  font-size: inherit;
   line-height: inherit;
   white-space: pre;
   /* Horizontal scroll for un-wrappable columnar lines. `overflow-y: hidden`
@@ -277,8 +266,6 @@ body {
   background: var(--tugx-block-strip-bg);
   border-top: 1px solid var(--tugx-block-strip-border);
   color: var(--tugx-block-strip-color);
-  font-size: var(--tugx-block-strip-size);
-  font-family: var(--tugx-block-strip-font);
 }
 
 .tugx-term-exit {
@@ -286,7 +273,6 @@ body {
   align-items: center;
   padding: var(--tugx-term-exit-padding);
   border-radius: var(--tugx-term-exit-radius);
-  font-weight: var(--tugx-term-exit-weight);
 }
 
 .tugx-term-exit--zero {
@@ -306,7 +292,6 @@ body {
   border-radius: var(--tugx-term-exit-radius);
   background: var(--tugx-block-tone-caution-bg);
   color: var(--tugx-block-tone-caution-color);
-  font-weight: var(--tugx-term-exit-weight);
 }
 
 .tugx-term-duration {

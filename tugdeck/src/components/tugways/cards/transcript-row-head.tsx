@@ -44,7 +44,7 @@ import "./transcript-row-head.css";
 import React from "react";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
-import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
+import { DiffMeasures } from "@/components/tugways/blocks/header-measure";
 import { MadeGoodContext, MadeGoodMark } from "@/components/tugways/blocks/made-good-mark";
 import { ToolCallMetaContext, type ToolCallMeta } from "@/components/tugways/blocks/collapse-context";
 import { useReportStore } from "@/components/tugways/blocks/report-context";
@@ -272,13 +272,15 @@ function CheckRuns({
 /** Each file a row changed, with its size where a call reported one. */
 function ChangedFiles({ files }: { files: readonly ChangedFile[] }): React.ReactElement {
   return (
-    <ul className="transcript-row-files" data-slot="transcript-row-files">
+    <ul className="transcript-row-files" data-slot="transcript-row-files" data-type-depth="inner">
       {files.map((file) => (
         <li key={file.path} className="transcript-row-file">
-          <TugAtomRef entity={{ kind: "file", path: file.path, range: file.range }} ellipsis="end" />
+          <span className="transcript-row-file-name" data-type-role="literal">
+            <TugAtomRef entity={{ kind: "file", path: file.path, range: file.range }} ellipsis="end" />
+          </span>
           {file.size !== undefined ? (
             <span className="transcript-row-file-size">
-              <DiffSummaryBadges added={file.size.added} removed={file.size.removed} />
+              <DiffMeasures added={file.size.added} removed={file.size.removed} />
             </span>
           ) : null}
         </li>

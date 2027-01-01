@@ -717,7 +717,7 @@ html[data-bullseye-column] .session-card-transcript .session-boundary:not([data-
 
 /* Shell row's `• cwd` clause, trailing the exec timestamp in the
    timestamp slot. A native `<button>` reset to read as inline text:
-   it inherits the timestamp's muted color and 0.85em size (it nests
+   it inherits the timestamp's type and muted color (it nests
    inside the timestamp span) so it reads as paired metadata, but it
    is a live affordance — a pointer cursor and a hover underline cue
    the click, which opens the directory in Finder. `nowrap` keeps the
@@ -730,17 +730,6 @@ html[data-bullseye-column] .session-card-transcript .session-boundary:not([data-
 
 .session-card-transcript .session-card-transcript-shell-cwd:hover {
   text-decoration: underline;
-}
-
-/* Ghost-row body — the plain-text preview of a queued send awaiting
-   dispatch. Wraps long lines, preserves user-typed whitespace, `1em`
-   font-size anchors to the transcript root. A committed/in-flight user
-   message takes the markdown path below instead. */
-.session-card-transcript-user-body {
-  display: block;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 1em;
 }
 
 /* The compaction point is a [SessionBoundary] and carries its own seat, rule

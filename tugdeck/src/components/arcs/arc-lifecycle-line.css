@@ -61,6 +61,7 @@
 /* The type runs, on one baseline. Named individually rather than as `> *`:
    the glyph is the one child of the reading that must NOT join them. */
 .arc-lifecycle-reading > .tug-step-fraction,
+.arc-lifecycle-reading > .arc-lifecycle-fraction,
 .arc-lifecycle-reading > .arc-lifecycle-note {
   align-self: baseline;
 }

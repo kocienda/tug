@@ -5,8 +5,8 @@
  * `BlockHeader`) and `FileBlock` for its body. The old args-row +
  * footer rules (`.read-tool-block-{args,showing}`) are gone: the path
  * chip is the header's `identity`, and the line-range + "Showing N of M
- * lines" badges render trailing in the header's `meta` cluster ([Q02])
- * via `TugBadge`. No read-specific header CSS remains; the file is kept
+ * lines" are measures trailing in the header's `meta` cluster ([Q02]).
+ * No read-specific header CSS remains; the file is kept
  * as the wrapper's import target ([L19] file pair).
  *
  * A viewable file's preview thumbnail is the header's accessory section

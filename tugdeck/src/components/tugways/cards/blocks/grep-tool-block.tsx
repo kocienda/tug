@@ -55,8 +55,7 @@
  *    `data-slot="grep-tool-block"` (delegated via the chrome's
  *    `rootSlot`).
  *  - [L20] reuses the chrome's `--tugx-block-*` and the body
- *    kinds' own slots; the count / truncation badges ride the chrome's
- *    existing caution-badge metrics. No new tokens.
+ *    kinds' own slots; the count is the header's measure. No new tokens.
  *
  * Decisions:
  *  - [D05] two-layer hybrid — the body kinds own result rendering, the

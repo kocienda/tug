@@ -512,7 +512,7 @@ function StageDivider({
       detail={
         parts.detail === "" ? undefined : (
           <span className="session-boundary-detail">
-            <code>{parts.detail}</code>
+            <code data-type-role="literal">{parts.detail}</code>
           </span>
         )
       }
@@ -550,7 +550,7 @@ function RelocationDivider({
       detail={
         detail === "" ? undefined : (
           <span className="session-boundary-detail">
-            <code>{detail}</code>
+            <code data-type-role="literal">{detail}</code>
           </span>
         )
       }
@@ -784,6 +784,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
                 atoms={imageAtoms}
                 bytesStore={bytesStore}
                 transcriptPreviews={transcriptPreviews}
+                typeByRole
                 data-testid="session-card-transcript-attachment-strip"
               />
             </>
@@ -905,6 +906,7 @@ const GhostRowCell = React.memo(function GhostRowCell({
             <AttachmentPreview
               atoms={imageAtoms}
               bytesStore={bytesStore}
+              typeByRole
             />
           </>
         }
@@ -986,6 +988,7 @@ const HeldPromptCell = React.memo(function HeldPromptCell({
             <AttachmentPreview
               atoms={imageAtoms}
               bytesStore={bytesStore}
+              typeByRole
             />
           </>
         }
@@ -3901,6 +3904,7 @@ export const SessionTranscriptHost = forwardRef<
     <div
       ref={rootRef}
       className="session-card-transcript session-transcript-type"
+      data-type-depth="read"
       data-slot="session-card-transcript"
       data-testid="session-card-transcript"
       data-replaying={(isReplaying && !loadingPrevious) || undefined}
@@ -4123,7 +4127,7 @@ export function SessionShareTranscript({
   }
   return (
     <ReportContext.Provider value={codeSessionStore.reports}>
-      <div className="session-card-transcript session-transcript-type session-share-transcript" data-slot="session-share-transcript">
+      <div className="session-card-transcript session-transcript-type session-share-transcript" data-type-depth="read" data-slot="session-share-transcript">
         {rows}
       </div>
     </ReportContext.Provider>

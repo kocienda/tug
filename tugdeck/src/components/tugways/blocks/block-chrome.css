@@ -49,24 +49,15 @@
 /* ---- Component-tier aliases — toolblock-specific only [L17] ---- */
 
 body {
-  /* Header text size — larger (sm) than the shared strip-size (2xs)
-   * because the chrome header carries the tool name + args, not just
-   * a tagline. The tool name rides this size, and so does the mono args
-   * row — one size across a row is what makes one line box also one
-   * baseline (`tuglaws/type-alignment.md` rule (i)). */
-
-  /* Header args row — the gap between a wrapper's pattern / path
-   * `<code>` and its trailing inline badges (count, line-range,
-   * change-count, truncated), and the badge typography. Consumed by
-   * `read-`, `edit-`, `glob-`, and `grep-tool-block.css`. */
+  /* The gap between the parts of a header's detail (an agent's type and its
+   * description, a URL and its mark), and above the note under a well. */
   --tugx-block-header-gap:   var(--tug-space-sm);
 
   /* Caution chip — inline in header; bespoke geometry. Used for
    * surfaces that legitimately convey caution (`truncated` in
    * GrepToolBlock, drift flags). Informational metadata (counts,
-   * sizes, modes, line ranges) does NOT live here — those use the
-   * shared `TugBadge` primitive at callsite with the appropriate
-   * role / emphasis, not a chip in this slot family. */
+   * sizes, modes, line ranges) does NOT live here: each is a `measure`
+   * in the header (`header-measure.tsx`). */
 
   /* Footer gap — wider (md) than the shared strip-gap (sm) because the
    * footer hosts post-mortem badges with more breathing room. */
@@ -224,12 +215,7 @@ body {
  * footer below. The old `.tool-block-chrome-{header,icon,name,args,
  * actions}` rules (and the atom-chip `translateY(3px)` baseline nudge
  * — the chip now centers in the header's own line-box, [D04]) are gone
- * with that move.
- *
- * The `--tugx-block-caution-*` tokens declared in the body{} block
- * above are retained: `read-tool-block`'s line-range badge and
- * `edit-tool-block`'s change-count badge still ride them until those
- * blocks migrate to the shared meta primitives (#step-8). */
+ * with that move. */
 
 /* ---- Body region ---- */
 
@@ -246,7 +232,6 @@ body {
   block-size: 12lh;
   overflow-x: hidden;
   overflow-y: auto;
-  font-size: var(--tugx-toolnotice-text-size);
   line-height: var(--tugx-toolnotice-line);
 }
 
@@ -275,8 +260,6 @@ body {
   background: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color);
   border: 1px solid var(--tugx-block-hairline);
-  font-family: var(--tugx-block-code-font);
-  font-size: var(--tugx-toolnotice-text-size);
   line-height: var(--tugx-toolnotice-line);
 }
 
@@ -300,8 +283,6 @@ body {
 }
 
 .tool-block-chrome-well-content code {
-  font-family: inherit;
-  font-size: inherit;
   background: transparent;
   padding: 0;
   color: inherit;
@@ -334,8 +315,6 @@ body {
    * reads as the tail of the panel (the only retained rule is header→content). */
   background: var(--tugx-block-strip-bg);
   color: var(--tugx-block-strip-color);
-  font-size: var(--tugx-block-strip-size);
-  font-family: var(--tugx-block-strip-font);
 }
 
 /* ---- Streaming body ---- */

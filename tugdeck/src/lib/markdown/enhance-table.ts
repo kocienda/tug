@@ -137,9 +137,10 @@ export function wrapInBlockChrome(table: HTMLTableElement): void {
   // marks it as a contract member so a variant-scoped token change reaches it.
   frame.dataset.variant = "data";
 
-  // Row-count identity, styled like the fence's language label.
+  // Row-count identity: a count, so a measure.
   const title = document.createElement("span");
   title.className = "tugx-md-table-title";
+  title.dataset.typeRole = "measure";
   title.textContent = `${rowCount} ${rowCount === 1 ? "row" : "rows"}`;
 
   const header = buildBlockHeader({

@@ -45,8 +45,6 @@
 
 /* A `<code>` value — a command, a path, a tokenized datum — is set mono. */
 .tug-key-value-row[data-layout] > .tug-key-value-row-value > code {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-sm);
   word-break: break-word;
   white-space: pre-wrap;
 }

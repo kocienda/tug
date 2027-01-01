@@ -117,10 +117,10 @@ function SessionRow({ record }: { record: ReportSession }): React.ReactElement {
     <span className="tugx-chart-report-entity" data-slot="chart-report-session">
       <SessionCitation citedId={record.id} recordedTag={record.callsign} />
       {record.title !== null && record.title !== "" ? (
-        <span className="tugx-chart-report-entity-title">{record.title}</span>
+        <span className="tugx-chart-report-entity-title" data-type-role="line">{record.title}</span>
       ) : null}
-      {record.projectLeaf !== "" ? <span className="tugx-chart-report-fact">{record.projectLeaf}</span> : null}
-      {used !== "" ? <span className="tugx-chart-report-fact">last used {used}</span> : null}
+      {record.projectLeaf !== "" ? <span className="tugx-chart-report-fact" data-type-role="aside">{record.projectLeaf}</span> : null}
+      {used !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">last used {used}</span> : null}
     </span>
   );
 }
@@ -132,14 +132,14 @@ function ArcRow({ record, projectDir }: { record: ReportArc; projectDir: string 
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-arc">
       <TugArcAtom name={record.name} />
-      <span className="tugx-chart-report-fact" data-fate={record.fate}>
+      <span className="tugx-chart-report-fact" data-type-role="key" data-fate={record.fate}>
         {record.fate}
       </span>
       {record.fate === "joined" && record.joinSha !== null ? <TugCommitAtom sha={record.joinSha} root={projectDir} /> : null}
-      {started !== "" ? <span className="tugx-chart-report-fact">started {started}</span> : null}
-      {ended !== "" ? <span className="tugx-chart-report-fact">ended {ended}</span> : null}
+      {started !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">started {started}</span> : null}
+      {ended !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">ended {ended}</span> : null}
       {record.stepCommits > 0 ? (
-        <span className="tugx-chart-report-fact">
+        <span className="tugx-chart-report-fact" data-type-role="measure">
           {record.stepCommits} {record.stepCommits === 1 ? "step" : "steps"} committed
         </span>
       ) : null}
@@ -200,6 +200,7 @@ function PathRow({
         {record.exists ? (
           <TugTooltip variant="entity" align="start" content={fileTip({ path: absolute })}>
             <span
+              data-type-role="literal"
               className={`tugx-chart-report-ref tugx-chart-report-path ${ANNOTATION_CLASS}`}
               data-tug-annotation={row.kind === "dir" ? "directory" : "file-path"}
               data-path={absolute}
@@ -213,10 +214,10 @@ function PathRow({
             </span>
           </TugTooltip>
         ) : (
-          <span className="tugx-chart-report-path tugx-chart-report-plain">{record.path}</span>
+          <span className="tugx-chart-report-path tugx-chart-report-plain" data-type-role="literal">{record.path}</span>
         )}
         {record.commits !== null ? (
-          <span className="tugx-chart-report-fact">{counted(record.commits, "commit")}</span>
+          <span className="tugx-chart-report-fact" data-type-role="measure">{counted(record.commits, "commit")}</span>
         ) : null}
         <TugBlockFoldCue
           open={nested !== null}
@@ -243,9 +244,9 @@ function PathRow({
 function CommandRow({ record }: { record: ReportCommand }): React.ReactElement {
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-command">
-      <code className="tugx-chart-report-code">{record.head}</code>
+      <code className="tugx-chart-report-code" data-type-role="literal">{record.head}</code>
       {record.count !== null && record.totalMs !== null ? (
-        <span className="tugx-chart-report-fact">
+        <span className="tugx-chart-report-fact" data-type-role="measure">
           {record.count} {record.count === 1 ? "run" : "runs"} · {formatDurationMs(record.totalMs)}
         </span>
       ) : null}
@@ -258,6 +259,7 @@ function UrlRow({ url, record }: { url: string; record: ReportUrl }): React.Reac
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-url">
       <span
+        data-type-role="literal"
         className={`tugx-chart-report-ref tugx-chart-report-url ${ANNOTATION_CLASS}`}
         data-tug-annotation="url"
         data-url={url}
@@ -276,26 +278,32 @@ function runOutcome(status: string): "good" | "bad" | "neutral" {
   return status === "FAIL" || status === "ERR" || status === "OVERTIME" ? "bad" : "neutral";
 }
 
+/** The type tone of a run's verdict; none for one that neither passed nor failed. */
+function outcomeTone(status: string): "good" | "bad" | undefined {
+  const outcome = runOutcome(status);
+  return outcome === "neutral" ? undefined : outcome;
+}
+
 /** One recorded run of a test file: how it went, when, and on what commit. */
 function RunRow({ record, projectDir }: { record: ReportRun; projectDir: string }): React.ReactElement {
   const ended = stamp(record.endedAtMs);
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-run">
       <span className="tugx-chart-report-dot" data-outcome={runOutcome(record.status)} aria-hidden="true" />
-      <span className="tugx-chart-report-status-word">{record.status}</span>
-      {ended !== "" ? <span className="tugx-chart-report-fact">{ended}</span> : null}
+      <span className="tugx-chart-report-status-word" data-type-role="key" data-type-tone={outcomeTone(record.status)}>{record.status}</span>
+      {ended !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">{ended}</span> : null}
       {record.durationMs !== null ? (
-        <span className="tugx-chart-report-fact">{formatDurationMs(record.durationMs)}</span>
+        <span className="tugx-chart-report-fact" data-type-role="measure">{formatDurationMs(record.durationMs)}</span>
       ) : null}
       {record.passed !== null && record.total !== null ? (
-        <span className="tugx-chart-report-fact">
+        <span className="tugx-chart-report-fact" data-type-role="measure">
           {record.passed}/{record.total} passed
         </span>
       ) : null}
       {record.commit !== undefined ? (
         <TugCommitAtom sha={record.commit.sha} root={projectDir} />
       ) : record.headSha !== "" ? (
-        <span className="tugx-chart-report-fact">{record.headSha}</span>
+        <span className="tugx-chart-report-fact" data-type-role="literal">{record.headSha}</span>
       ) : null}
     </span>
   );
@@ -311,16 +319,16 @@ function SpanRow({ row, record, projectDir }: { row: ReportRow; record: ReportSp
       : "";
   return (
     <span className="tugx-chart-report-entity" data-slot="chart-report-span">
-      <span className="tugx-chart-report-status-word">{record.label}</span>
-      {started !== "" ? <span className="tugx-chart-report-fact">started {started}</span> : null}
-      {ended !== "" ? <span className="tugx-chart-report-fact">ended {ended}</span> : null}
-      {duration !== "" ? <span className="tugx-chart-report-fact">{duration}</span> : null}
+      <span className="tugx-chart-report-status-word" data-type-role="name">{record.label}</span>
+      {started !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">started {started}</span> : null}
+      {ended !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">ended {ended}</span> : null}
+      {duration !== "" ? <span className="tugx-chart-report-fact" data-type-role="measure">{duration}</span> : null}
       {row.session !== undefined ? (
         <SessionCitation citedId={row.session.id} recordedTag={row.session.callsign} />
       ) : row.commit !== undefined ? (
         <TugCommitAtom sha={row.commit.sha} root={projectDir} />
       ) : row.ref !== null ? (
-        <span className="tugx-chart-report-fact">{refLabel(row.ref)}</span>
+        <span className="tugx-chart-report-fact" data-type-role="aside">{refLabel(row.ref)}</span>
       ) : null}
     </span>
   );
@@ -344,7 +352,7 @@ function ReportRowMain({ row, descriptor }: { row: ReportRow; descriptor: Report
   }
   if (row.kind === "run" && row.run !== undefined) return <RunRow record={row.run} projectDir={projectDir} />;
   if (row.kind === "span" && row.span !== undefined) return <SpanRow row={row} record={row.span} projectDir={projectDir} />;
-  return <span className="tugx-chart-report-plain">{row.ref === null ? "" : refLabel(row.ref)}</span>;
+  return <span className="tugx-chart-report-plain" data-type-role="aside">{row.ref === null ? "" : refLabel(row.ref)}</span>;
 }
 
 /**
@@ -367,7 +375,7 @@ function ReportRows({ id, emptyText }: { id: string; emptyText?: string }): Reac
   rows.forEach((row, i) => {
     if (breaks.has(i)) {
       body.push(
-        <div className="tugx-chart-report-group" key={`group:${i}:${row.group}`}>
+        <div className="tugx-chart-report-group" data-type-role="name" key={`group:${i}:${row.group}`}>
           {row.group}
         </div>,
       );
@@ -383,7 +391,7 @@ function ReportRows({ id, emptyText }: { id: string; emptyText?: string }): Reac
         <div className="tugx-chart-report-main">
           <ReportRowMain row={row} descriptor={descriptor} />
         </div>
-        {measure !== null ? <span className="tugx-chart-report-measure tug-line-box">{row.measureText ?? ""}</span> : null}
+        {measure !== null ? <span className="tugx-chart-report-measure tug-line-box" data-type-role="measure">{row.measureText ?? ""}</span> : null}
       </div>,
     );
   });
@@ -391,26 +399,26 @@ function ReportRows({ id, emptyText }: { id: string; emptyText?: string }): Reac
   return (
     <>
       {state.phase === "loading" && rows.length === 0 ? (
-        <div className="tugx-chart-report-status">Reading…</div>
+        <div className="tugx-chart-report-status" data-type-role="aside">Reading…</div>
       ) : null}
       {body.length > 0 ? (
         <div className="tugx-chart-report-rows history-list tugx-commit">{body}</div>
       ) : null}
       {emptyText !== undefined && state.phase === "ready" && rows.length === 0 ? (
-        <div className="tugx-chart-report-status" data-slot="chart-report-empty">
+        <div className="tugx-chart-report-status" data-type-role="aside" data-slot="chart-report-empty">
           {emptyText}
         </div>
       ) : null}
       {state.phase === "error" ? (
         <div className="tugx-chart-report-error" role="alert">
-          <span className="tugx-chart-report-error-text">Could not read: {state.error ?? "the read failed"}</span>
+          <span className="tugx-chart-report-error-text" data-type-role="aside">Could not read: {state.error ?? "the read failed"}</span>
           <TugPushButton size="2xs" emphasis="outlined" role="action" onClick={() => void loadReportPage(id)}>
             Retry
           </TugPushButton>
         </div>
       ) : null}
       {more && state.sealed ? (
-        <div className="tugx-chart-report-status" data-slot="chart-report-sealed-foot">
+        <div className="tugx-chart-report-status" data-type-role="aside" data-slot="chart-report-sealed-foot">
           {state.fetched} of {total}
         </div>
       ) : null}
@@ -469,8 +477,8 @@ export function ChartRefReport({ id }: ChartRefReportProps): React.ReactElement 
   return (
     <div ref={rootRef} data-slot="chart-ref-report" className="tugx-chart-report-body">
       <div className="tugx-chart-report-head">
-        <span className="tugx-chart-report-title">{title}</span>
-        {sum !== null ? <span className="tugx-chart-report-sum">{sum}</span> : null}
+        <span className="tugx-chart-report-title" data-type-role="name">{title}</span>
+        {sum !== null ? <span className="tugx-chart-report-sum" data-type-role="measure">{sum}</span> : null}
         <BlockCopyButton
           subtype="icon"
           size="2xs"
@@ -488,7 +496,7 @@ export function ChartRefReport({ id }: ChartRefReportProps): React.ReactElement 
           icon={<X size={12} aria-hidden="true" />}
         />
       </div>
-      {note !== null ? <div className="tugx-chart-report-note">{note}</div> : null}
+      {note !== null ? <div className="tugx-chart-report-note" data-type-role="aside">{note}</div> : null}
       <ReportRows id={id} />
     </div>
   );
