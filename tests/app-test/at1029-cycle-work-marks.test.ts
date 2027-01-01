@@ -12,6 +12,8 @@
  *      number over the mark's own.
  *   3. Answering the waited-on spike gives it the landed check and its wire
  *      the met tone, and moves no mark.
+ *   4. A stub that waits on the spike and the checklist is led by a port for
+ *      each, across the planes, and each port keeps its entry's shape.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
@@ -46,6 +48,7 @@ const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
 let question = "";
+let cycle = "";
 
 const run = (args: string[], stdin?: string): string =>
   tugtool(args, {
@@ -72,7 +75,7 @@ beforeAll(() => {
   });
   fixtureDir = seedScratchSession(scratch.repo, SID);
   const sketch = run(["sketch", "record"], "# Sketch\n\nA cycle of every kind.\n").split(/\s+/)[1] ?? "";
-  const cycle = run(["cycle", "create", "--name", "at1029"]);
+  cycle = run(["cycle", "create", "--name", "at1029"]);
   run(["cycle", "add-sketch", cycle, sketch]);
   const on = ["--cycle", cycle, "--from", "A"];
   question = recorded(["spike", "record", "Keep articles on disk or in memory?", "--option", "On disk", "--option", "In memory", ...on]);
@@ -240,6 +243,32 @@ describe.skipIf(!SHOULD_RUN)("AT1029: a spike and a checklist on a cycle's map",
             };
           })()`),
         ).toEqual({ off: "true", says: true });
+
+        // A port is its entry's own shape, dashed, at the tile's size.
+        run(["brief", "stub", "briefs/one.md", "Search the articles", "--cycle", cycle]);
+        run(["cycle", "wait", cycle, "2", "3"]);
+        run(["cycle", "wait", cycle, "5", "1", "3"]);
+        const PORT = '[data-slot="cycles-card"] [data-slot="cycle-map-port"]';
+        await card.waitForCondition<boolean>(`document.querySelectorAll('${PORT}').length === 2`, { timeoutMs: 15_000 });
+        await card.evalJS<null>(`(document.querySelector('${PORT}').scrollIntoView({ block: "center" }), null)`);
+        await picture(card, "ports");
+        expect(
+          await card.evalJS<unknown>(`Array.from(document.querySelectorAll('${PORT}')).map((port) => {
+            const chip = port.querySelector(".cycle-map-port-chip");
+            const shape = getComputedStyle(chip, "::before");
+            return {
+              n: port.dataset.port,
+              kind: chip.dataset.kind ?? null,
+              ring: getComputedStyle(chip).borderTopStyle,
+              edge: shape.borderTopStyle,
+              width: Math.round(parseFloat(shape.width)),
+              turned: shape.transform !== "none",
+            };
+          }).sort((a, b) => Number(a.n) - Number(b.n))`),
+        ).toEqual([
+          { n: "1", kind: "spike", ring: "none", edge: "dashed", width: 20, turned: true },
+          { n: "3", kind: "checklist", ring: "none", edge: "dashed", width: 26, turned: false },
+        ]);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

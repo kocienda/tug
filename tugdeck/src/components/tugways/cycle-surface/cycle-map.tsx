@@ -1092,6 +1092,7 @@ function CycleMapPlane({
             <MapReference
               key={box.n}
               holds={String(n)}
+              kind={byN.get(n)?.kind}
               name={`Waits on ${label !== undefined ? `${n}, ${label}` : n}`}
               tint={tints.get(n)}
               place={place}
@@ -1441,7 +1442,9 @@ function MarkWords({
  * ---------------------------------------------------------------------------*/
 
 /**
- * A link across a fold, on the later band: a dashed circle in the muted ink
+ * A link across a fold, on the later band: the shape of the mark it stands for
+ * in a dashed edge, a spike's diamond, a checklist's square and a circle for
+ * the rest, in the muted ink,
  * holding the number of the entry or the letter of the sketch it stands for,
  * with a corner arrow on its rim, in the seat the layout gave it, where its
  * wire leaves. It holds no words at any size, since the mark that says them is
@@ -1455,6 +1458,7 @@ function MarkWords({
  * stop wherever it is referred to.
  */
 function MapReference({
+  kind,
   holds,
   name,
   tint,
@@ -1468,6 +1472,8 @@ function MapReference({
 }: {
   /** What the disc holds: an entry's number or a sketch's letter. */
   holds: string;
+  /** What the entry is when it is no arc, which says its shape. */
+  kind?: CycleMapTile["kind"] | undefined;
   /** Its accessible name, which its tooltip says too. */
   name: string;
   /** The tint an entry's wires still waited on wear, which its port wears too. */
@@ -1492,6 +1498,7 @@ function MapReference({
         <TugPressable
           className="cycle-map-port-chip"
           {...follow}
+          data-kind={kind}
           data-tint={tint}
           data-hue={hue}
           tabIndex={-1}

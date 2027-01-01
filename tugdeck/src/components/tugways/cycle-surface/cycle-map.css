@@ -600,12 +600,14 @@ button:active .cycle-map-work[data-pressable][data-selected] {
 
 /* A port: the same two washes, in its own muted ink, on the well's ground. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.cycle-map-port-chip:hover {
+.cycle-map-port-chip:not([data-kind]):hover,
+.cycle-map-port-chip[data-kind]:hover::before {
   background: color-mix(in oklab, currentcolor 12%, transparent);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.cycle-map-port-chip:active {
+.cycle-map-port-chip:not([data-kind]):active,
+.cycle-map-port-chip[data-kind]:active::before {
   background: color-mix(in oklab, currentcolor 30%, transparent);
 }
 
@@ -797,10 +799,11 @@ button:active .cycle-map-work[data-pressable][data-selected] {
    one, which holds the sketch's letter. It fills the seat the
    layout gave it, a tile wide and a tile tall, so it starts on the map's one
    left edge, ends where its wire leaves, and stands as tall as the tiles
-   beside it. It is no tile: a circle on a dashed edge, in the muted ink,
+   beside it. It is no tile: its mark's shape on a dashed edge, a circle but
+   for a spike's diamond and a checklist's square, in the muted ink,
    holding the entry's number at the tile's number size, with a corner arrow
    on its rim at the upper left where a tile wears its badge at the upper
-   right, and no state mark. Both map sizes draw the one circle, so one size
+   right, and no state mark. Both map sizes draw the one shape, so one size
    serves. */
 .cycle-map-port {
   position: absolute;
@@ -827,6 +830,32 @@ button:active .cycle-map-work[data-pressable][data-selected] {
   line-height: 1;
   white-space: nowrap;
   color: var(--tugx-block-text-color-muted);
+}
+
+/* A port for a spike or a checklist: its tile's diamond or square, dashed.
+   The chip gives its edge and its washes to a shape behind the number, since
+   turning the chip would turn the number with it. */
+.cycle-map-port-chip[data-kind] {
+  isolation: isolate;
+  border-style: none;
+  border-radius: 6px;
+}
+
+.cycle-map-port-chip[data-kind]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  box-sizing: border-box;
+  border: 1.5px dashed;
+  border-color: inherit;
+  border-radius: 6px;
+}
+
+.cycle-map-port-chip[data-kind="spike"]::before {
+  inset: 4px;
+  border-radius: 3px;
+  transform: rotate(45deg);
 }
 
 /* The arrow on the rim: a disc of the well's ground, so it reads over the
