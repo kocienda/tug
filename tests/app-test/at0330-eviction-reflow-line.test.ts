@@ -51,7 +51,8 @@ describe.skipIf(!SHOULD_RUN)("AT0330: transcript DOM eviction — reflow", () =>
         // pixel offset into it would let the reader's line slide, and only a
         // hold on the line itself keeps it.
         // The placement repeats until the item rests where it was put: the
-        // first write lands against rows still settling their heights.
+        // first write lands against rows still settling their heights, which
+        // on a busy machine has taken longer than two seconds.
         const place = (): Promise<number | null> =>
           page.evalJS<number | null>(`(function () {
   var el = document.querySelector('${SCROLLER}');
@@ -68,7 +69,7 @@ describe.skipIf(!SHOULD_RUN)("AT0330: transcript DOM eviction — reflow", () =>
 })()`);
         await page.evalJS<boolean>(`(delete window.__at0330Line, true)`);
         let rest: number | null = null;
-        for (let pass = 0; pass < 4; pass += 1) {
+        for (let pass = 0; pass < 20; pass += 1) {
           expect(await place(), "a list item below the scrollport top to read from").not.toBeNull();
           await new Promise((r) => setTimeout(r, 500));
           rest = await readTopLine(app);

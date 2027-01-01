@@ -70,6 +70,14 @@ export function arcAnsweredBy(command: string | undefined): string | null {
 }
 
 /**
+ * Whether a quiet line says its arc was picked back up and went on, rather
+ * than that it ended or that its stop was answered some other way.
+ */
+export function isArcPickUp(command: string | undefined): boolean {
+  return command !== undefined && /^arc resume \S/.test(command.trim());
+}
+
+/**
  * The line's sentence: the server-derived output (`note_for_line`), or the
  * synthetic command for a row old enough to carry none.
  */

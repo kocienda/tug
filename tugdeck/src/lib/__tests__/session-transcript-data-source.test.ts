@@ -1173,6 +1173,111 @@ describe("superseded arc stop receipts (Spec S04)", () => {
 });
 
 // ---------------------------------------------------------------------------
+// A stop that landed while a turn ran, and what that turn went on to say
+// ---------------------------------------------------------------------------
+
+/**
+ * The stop's row sits below the turn it landed in and the pick-up is seated
+ * inside that turn, above it, so row order alone never answers the stop. Seen
+ * on 2027-01-01: an arc resumed while its stage was still working kept a red
+ * `Stopped` at the foot of the transcript, under the work it said had stopped.
+ */
+describe("an arc stop inside a turn that went on", () => {
+  const ask = (arc: string): string =>
+    `arc stopped · ${arc} · in implement — it met a decision that is yours to make, so it stopped rather than asking\nShould the cache key include the locale?`;
+
+  const note = (at: number, command = "arc resume alpha") => ({
+    kind: "system_note" as const,
+    messageKey: `arc-note-${at}`,
+    createdAt: at,
+    text: "alpha: picked back up · its session is already working",
+    command,
+    source: "arc" as const,
+  });
+
+  /** The open turn, asked for at 5, with the notes given seated in it. */
+  function open(...notes: ReturnType<typeof note>[]): ActiveTurnSnapshot {
+    const turn = activeTurn({ turnKey: "L", isWake: false, withText: "go on", submitAt: 5 });
+    return { ...turn, messages: [...turn.messages, ...notes] };
+  }
+
+  /** The same turn once it has ended. */
+  function ended(...notes: ReturnType<typeof note>[]): TurnEntry {
+    return turnEntry({
+      turnKey: "L",
+      msgId: "msg-L",
+      messages: [{ ...userMessage({ turnKey: "L", text: "go on", submitAt: 5 }), createdAt: 5 }, ...notes],
+    });
+  }
+
+  const stopAt = (at: number, output = stopReceipt("alpha")) => shellTurn(`stop-${at}`, "/arc-run", at, output);
+  const kinds = (layout: ReturnType<typeof buildRowLayout>) => layout.slots.map((slot) => slot.cellKind);
+
+  test("the row goes when the turn is picked back up, and stays gone when it ends", () => {
+    const before = buildRowLayout(snapshotWith({ transcript: [stopAt(7)], activeTurn: open() }));
+    expect(kinds(before)).toEqual(["user", "assistant", "shell"]);
+    const after = buildRowLayout(snapshotWith({ transcript: [stopAt(7)], activeTurn: open(note(9)) }));
+    expect(kinds(after)).toEqual(["user", "assistant"]);
+    expect(after.totalRows).toBe(2);
+    const committed = buildRowLayout(snapshotWith({ transcript: [ended(note(9)), stopAt(7)] }));
+    expect(kinds(committed)).toEqual(["user", "assistant"]);
+  });
+
+  test("the rows after it keep their places, and a shell row its number", () => {
+    const transcript = [
+      ended(note(9)),
+      stopAt(7),
+      shellTurn("s2", "git status", 20, "clean"),
+      turnEntry({ turnKey: "N", msgId: "msg-N", messages: [userMessage({ turnKey: "N", text: "next" })] }),
+    ];
+    const layout = buildRowLayout(snapshotWith({ transcript }));
+    expect(kinds(layout)).toEqual(["user", "assistant", "shell", "user"]);
+    expect(layout.turnStartRow).toEqual([0, 2, 2, 3]);
+    expect(layout.turnRowCount).toEqual([2, 0, 1, 1]);
+    expect(layout.slots[2].shellRowOrdinal).toBe(2);
+    expect(userRowIndexForTurn(3, transcript)).toBe(3);
+  });
+
+  test("a stop after the pick-up is a new stop and stands", () => {
+    const live = buildRowLayout(snapshotWith({ transcript: [stopAt(12)], activeTurn: open(note(9)) }));
+    expect(live.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: false });
+    const committed = buildRowLayout(snapshotWith({ transcript: [ended(note(9)), stopAt(12)] }));
+    expect(committed.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: false });
+  });
+
+  test("a pick-up of another arc leaves the stop standing", () => {
+    const layout = buildRowLayout(
+      snapshotWith({ transcript: [stopAt(7)], activeTurn: open(note(9, "arc resume beta")) }),
+    );
+    expect(layout.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: false });
+  });
+
+  test("an answered ask keeps its question, folded, and offers it no more", () => {
+    const transcript = [stopAt(7, ask("alpha"))];
+    const live = buildRowLayout(snapshotWith({ transcript, activeTurn: open(note(9)) }));
+    expect(live.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: true });
+    expect(live.arcAskOffers.size).toBe(0);
+    const committed = buildRowLayout(snapshotWith({ transcript: [ended(note(9)), ...transcript] }));
+    expect(committed.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: true });
+    expect(committed.arcAskOffers.size).toBe(0);
+  });
+
+  test("an ask put after the pick-up, in the same turn, is offered at once", () => {
+    const layout = buildRowLayout(
+      snapshotWith({ transcript: [stopAt(12, ask("alpha"))], activeTurn: open(note(9)) }),
+    );
+    expect(layout.arcAskOffers.get("alpha")).toBe("stop-12");
+  });
+
+  test("an arc that ended in the turn folds its stop rather than dropping it", () => {
+    const layout = buildRowLayout(
+      snapshotWith({ transcript: [stopAt(7)], activeTurn: open(note(9, "arc discarded alpha")) }),
+    );
+    expect(layout.slots[2]).toMatchObject({ cellKind: "shell", arcStopSuperseded: true });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // The receipt that offers an arc's question
 // ---------------------------------------------------------------------------
 

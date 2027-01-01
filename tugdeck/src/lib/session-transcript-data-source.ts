@@ -112,9 +112,9 @@ import { deriveContextWindows } from "@/lib/code-session-store/end-state";
 import type { ContextWindowStep } from "@/lib/code-session-store/end-state";
 import type { SessionTurn } from "@/lib/transcript-rows/figures";
 import { agentTokensForTurn } from "@/lib/code-session-store/select-jobs";
-import { matchesArcReceipt, parseArcReceipt } from "@/lib/arc-receipt";
+import { isArcAsk, matchesArcReceipt, parseArcReceipt, type ParsedArcReceipt } from "@/lib/arc-receipt";
 import { arcStopOffer } from "@/lib/arc-stop-offer";
-import { arcAnsweredBy } from "@/lib/arc-note-command";
+import { arcAnsweredBy, isArcPickUp } from "@/lib/arc-note-command";
 import { parseJoinReceipt } from "@/lib/join-receipt";
 import { matchesJoinReceipt } from "@/lib/landing-mode";
 import type { TugListViewDataSource } from "@/components/tugways/tug-list-view";
@@ -547,6 +547,8 @@ interface CommittedLayout {
   turnRowCount: ReadonlyArray<number>;
   /** {@link RowLayout.arcAskOffers} as the committed rows alone leave it. */
   arcAskOffers: ReadonlyMap<string, string>;
+  /** When each of those asks was written, keyed the same way. */
+  arcAskAt: ReadonlyMap<string, number>;
   /** When the user last pressed send on a prompt a committed turn holds. */
   latestPressAt: number;
   /** Per turn, when the work it belongs to ended: {@link workEnds}. */
@@ -590,10 +592,72 @@ function buildCommittedLayout(
   // (Spec S04). It reads the rows *after* each candidate, so it cannot ride
   // the forward pass above. The same walk names the receipt per arc that still
   // offers its question, since only it knows which stop is the live one.
-  const arcAskOffers = markSupersededArcStops(slots, transcript);
+  const { offers: arcAskOffers, askedAt: arcAskAt, passedOver } = markSupersededArcStops(slots, transcript);
   const latestPressAt = transcript.reduce((latest, turn) => latestPress(turn.messages, latest), -Infinity);
   const { ends, lastRunStart } = workEnds(transcript);
-  return { slots, turnStartRow, turnRowCount, arcAskOffers, latestPressAt, workEndedAt: ends, lastRunStart };
+  const rest = { arcAskOffers, arcAskAt, latestPressAt, workEndedAt: ends, lastRunStart };
+  if (passedOver.size === 0) return { slots, turnStartRow, turnRowCount, ...rest };
+  // A passed-over stop draws no row. Its turn keeps its place in the indices,
+  // with no rows in it, and every other shell row keeps its `#s` number.
+  let dropped = 0;
+  for (let t = 0; t < transcript.length; t++) {
+    turnStartRow[t] -= dropped;
+    if (!passedOver.has(t)) continue;
+    dropped += turnRowCount[t];
+    turnRowCount[t] = 0;
+  }
+  return { slots: slots.filter((slot) => !passedOver.has(slot.turnIndex)), turnStartRow, turnRowCount, ...rest };
+}
+
+/**
+ * One line in a turn that answers an arc's stop, with the span in which a stop
+ * was written *while that turn ran*: from the turn's start to the line.
+ */
+interface TurnAnswer {
+  arc: string;
+  from: number;
+  at: number;
+  /** The arc was picked back up, rather than ended or answered otherwise. */
+  pickedUp: boolean;
+}
+
+/** Every answering arc note seated inside a turn that began at `from`. */
+function turnAnswers(messages: TurnEntry["messages"], from: number): TurnAnswer[] {
+  const out: TurnAnswer[] = [];
+  for (const message of messages) {
+    const arc = arcNoteAnswer(message);
+    if (arc === null || message.kind !== "system_note") continue;
+    out.push({ arc, from, at: message.createdAt, pickedUp: isArcPickUp(message.command) });
+  }
+  return out;
+}
+
+/**
+ * What the turn a stop landed in went on to say about it.
+ *
+ * A stop written while a turn runs is a row of its own, and it sits *below*
+ * that turn, while the line that answers it is seated *inside* the turn. So
+ * no later row answers such a stop, and the clock has to.
+ *
+ * - `"passed-over"`: the arc was picked back up before the turn even ended, so
+ *   nothing ever stopped. The row would stand under work that is still
+ *   running and say it had, so it is not drawn. The pick-up line is the
+ *   transcript's record of it, and the arc's own log keeps the stop.
+ * - `"answered"`: an ask, whose question is worth keeping, or an ending. The
+ *   row stays, folded, as any answered stop does.
+ */
+function answerWithinTurn(
+  parsed: ParsedArcReceipt,
+  stoppedAt: number,
+  answers: ReadonlyArray<TurnAnswer>,
+): "passed-over" | "answered" | null {
+  let answered = false;
+  for (const answer of answers) {
+    if (answer.arc !== parsed.arc || stoppedAt < answer.from || stoppedAt > answer.at) continue;
+    if (answer.pickedUp && !isArcAsk(parsed)) return "passed-over";
+    answered = true;
+  }
+  return answered ? "answered" : null;
 }
 
 /**
@@ -623,6 +687,9 @@ function buildCommittedLayout(
  * happened to land in. A legacy `/arc-run` pick-up or ending row still answers
  * through the receipt arm, as every parsed arc receipt does ([B06]).
  *
+ * A stop that landed while a turn ran is read by the clock instead, since the
+ * line that answers it sits above it ({@link answerWithinTurn}).
+ *
  * One backward walk, carrying the arc names already seen as a superseder, so
  * the whole thing is O(rows) beside the ordinal pass it follows. The **last**
  * stop for an arc is never superseded, because nothing later answers it: an arc
@@ -638,14 +705,20 @@ function buildCommittedLayout(
  * last stop, when nothing answered it and its offer is an ask with a question
  * ({@link arcStopOffer}), keyed by arc to the receipt's exchange id. The walk
  * meets an arc's last stop first and adds the arc to `answered` right after,
- * so no earlier stop of the same arc can be named.
+ * so no earlier stop of the same arc can be named. Beside them, when each was
+ * asked, and the turns whose stop was passed over and draws no row.
  */
 function markSupersededArcStops(
   slots: ReadonlyArray<RowSlot>,
   transcript: ReadonlyArray<TurnEntry>,
-): Map<string, string> {
+): { offers: Map<string, string>; askedAt: Map<string, number>; passedOver: Set<number> } {
   const answered = new Set<string>();
   const offers = new Map<string, string>();
+  const askedAt = new Map<string, number>();
+  const passedOver = new Set<number>();
+  const within = transcript.flatMap((turn) =>
+    isInkOrigin(turn.origin) ? [] : turnAnswers(turn.messages, turnSortTs(turn)),
+  );
   for (let i = slots.length - 1; i >= 0; i--) {
     const slot = slots[i];
     const group = slot.group;
@@ -680,14 +753,19 @@ function markSupersededArcStops(
     const arc = parseArcReceipt(message.output);
     if (arc === null) continue;
     if (arc.outcome === "stopped") {
-      if (answered.has(arc.arc)) slot.arcStopSuperseded = true;
-      else if (arcStopOffer(arc, false)?.kind === "ask") offers.set(arc.arc, message.exchangeId);
+      const reading = answerWithinTurn(arc, message.createdAt, within);
+      if (reading === "passed-over") passedOver.add(slot.turnIndex);
+      else if (reading === "answered" || answered.has(arc.arc)) slot.arcStopSuperseded = true;
+      else if (arcStopOffer(arc, false)?.kind === "ask") {
+        offers.set(arc.arc, message.exchangeId);
+        askedAt.set(arc.arc, message.createdAt);
+      }
     }
     // A complete arc answers an earlier stop, and so does a later stop: both
     // say the run went on past the sentence the earlier row is still giving.
     answered.add(arc.arc);
   }
-  return offers;
+  return { offers, askedAt, passedOver };
 }
 
 /** The arc a turn's `source: "arc"` system note says went on, if any. */
@@ -717,41 +795,48 @@ function supersedeByOpenTurn(
   let out: RowSlot[] | null = null;
   for (let i = 0; i < head.length; i++) {
     const slot = head[i];
-    if (slot.cellKind !== "shell" || slot.arcStopSuperseded || slot.group === undefined) continue;
-    const message = transcript[slot.turnIndex]?.messages[slot.group.start];
-    if (message === undefined || message.kind !== "shell_exchange") continue;
-    if (!matchesArcReceipt(message.command)) continue;
-    const parsed = parseArcReceipt(message.output);
-    if (parsed === null || parsed.outcome !== "stopped" || !answered.has(parsed.arc)) continue;
+    if (slot.arcStopSuperseded) continue;
+    const stop = stopReceiptOf(slot, transcript);
+    if (stop === null || !answered.has(stop.parsed.arc)) continue;
     out ??= head.slice();
     out[i] = { ...slot, arcStopSuperseded: true };
   }
   return out ?? head;
 }
 
-/** The arcs the open turn's arc notes say went on: a pick-up or an ending. */
-function openTurnAnswers(active: ActiveTurnSnapshot | null): ReadonlySet<string> {
-  const answered = new Set<string>();
-  if (active === null) return answered;
-  for (const message of active.messages) {
-    const arc = arcNoteAnswer(message);
-    if (arc !== null) answered.add(arc);
-  }
-  return answered;
+/** The open turn's answering arc notes: a pick-up or an ending. */
+function openTurnAnswers(active: ActiveTurnSnapshot | null): ReadonlyArray<TurnAnswer> {
+  return active === null ? [] : turnAnswers(active.messages, active.submitAt);
+}
+
+/** A shell slot's parsed stop receipt and when it was written, or `null`. */
+function stopReceiptOf(
+  slot: RowSlot,
+  transcript: ReadonlyArray<TurnEntry>,
+): { parsed: ParsedArcReceipt; at: number } | null {
+  if (slot.cellKind !== "shell" || slot.group === undefined) return null;
+  const message = transcript[slot.turnIndex]?.messages[slot.group.start];
+  if (message === undefined || message.kind !== "shell_exchange") return null;
+  if (!matchesArcReceipt(message.command)) return null;
+  const parsed = parseArcReceipt(message.output);
+  return parsed !== null && parsed.outcome === "stopped" ? { parsed, at: message.createdAt } : null;
 }
 
 /**
  * The committed walk's offers less the arcs the open turn answered — the
  * same demotion {@link supersedeByOpenTurn} applies to the rows, applied to
  * the names. The committed map comes back untouched when nothing is withdrawn.
+ * An ask written after the turn's last answer is a new question and stays.
  */
 function withdrawAnsweredOffers(
-  offers: ReadonlyMap<string, string>,
-  answered: ReadonlySet<string>,
+  committed: Pick<CommittedLayout, "arcAskOffers" | "arcAskAt">,
+  answers: ReadonlyArray<TurnAnswer>,
 ): ReadonlyMap<string, string> {
+  const offers = committed.arcAskOffers;
   let out: Map<string, string> | null = null;
-  for (const arc of answered) {
-    if (!offers.has(arc)) continue;
+  for (const { arc, at } of answers) {
+    const askedAt = committed.arcAskAt.get(arc);
+    if (askedAt === undefined || askedAt > at) continue;
     out ??= new Map(offers);
     out.delete(arc);
   }
@@ -877,6 +962,8 @@ function composeRowLayout(
   // keeps the memoized walk's index, so the copy is skipped when nothing moves.
   const movedStartRow: number[] =
     moved.length === 0 ? [] : committed.turnStartRow.slice();
+  let turnRowCount = committed.turnRowCount;
+  const answers = openTurnAnswers(active);
 
   const tail: RowSlot[] = [];
   let activeStartRow = -1;
@@ -884,9 +971,20 @@ function composeRowLayout(
   let m = 0;
   const emitInk = (turnIndex: number): void => {
     movedStartRow[turnIndex] = cutRow + tail.length;
-    // An ink turn is exactly one row, so its slot is the one at its start.
-    tail.push(committed.slots[committed.turnStartRow[turnIndex]]);
     m += 1;
+    // A stop an earlier turn passed over has no row.
+    if (committed.turnRowCount[turnIndex] === 0) return;
+    // An ink turn is otherwise exactly one row, the one at its start.
+    const slot = committed.slots[committed.turnStartRow[turnIndex]];
+    const stop = answers.length === 0 ? null : stopReceiptOf(slot, snap.transcript);
+    const reading = stop === null ? null : answerWithinTurn(stop.parsed, stop.at, answers);
+    if (reading === "passed-over") {
+      const counts = turnRowCount.slice();
+      counts[turnIndex] = 0;
+      turnRowCount = counts;
+      return;
+    }
+    tail.push(reading === "answered" ? { ...slot, arcStopSuperseded: true } : slot);
   };
   for (const item of pending) {
     // Ink rows that started before (or exactly at) this submission belong
@@ -934,16 +1032,16 @@ function composeRowLayout(
   while (m < moved.length) emitInk(moved[m]);
 
   const ahead = committed.slots.slice(0, cutRow);
-  const answered = openTurnAnswers(active);
+  const answered = new Set(answers.map((answer) => answer.arc));
   const slots = supersedeByOpenTurn(ahead, answered, snap.transcript).concat(tail);
   return {
     totalRows: slots.length,
     slots,
     turnStartRow: moved.length === 0 ? committed.turnStartRow : movedStartRow,
-    turnRowCount: committed.turnRowCount,
+    turnRowCount,
     activeStartRow,
     ghostStartRow: ghostStartRow === -1 ? slots.length : ghostStartRow,
-    arcAskOffers: withdrawAnsweredOffers(committed.arcAskOffers, answered),
+    arcAskOffers: withdrawAnsweredOffers(committed, answers),
   };
 }
 
@@ -973,7 +1071,7 @@ function committedLayoutFor(transcript: ReadonlyArray<TurnEntry>): CommittedLayo
  */
 export function arcAskOffersFor(snap: CodeSessionSnapshot): ReadonlyMap<string, string> {
   const active = snap.activeTurn !== null && snap.activeTurn.suppressed ? null : snap.activeTurn;
-  return withdrawAnsweredOffers(committedLayoutFor(snap.transcript).arcAskOffers, openTurnAnswers(active));
+  return withdrawAnsweredOffers(committedLayoutFor(snap.transcript), openTurnAnswers(active));
 }
 
 /**
@@ -1009,18 +1107,14 @@ export function buildRowLayout(snap: CodeSessionSnapshot): RowLayout {
 
 /**
  * Sum the flat-row count contributed by the turns before `turnIndex`
- * (variable per turn — message-derived under Spec S01). Shared prefix
- * walk for the two row-index helpers below.
+ * (variable per turn — message-derived under Spec S01), read off the shared
+ * committed walk, which knows the turns that draw no row.
  */
 function rowsBeforeTurn(
   turnIndex: number,
   transcript: ReadonlyArray<TurnEntry>,
 ): number {
-  let cursor = 0;
-  for (let i = 0; i < turnIndex; i++) {
-    cursor += walkTurnGroups(transcript[i].messages, false, transcript[i].origin).length;
-  }
-  return cursor;
+  return committedLayoutFor(transcript).turnStartRow[turnIndex];
 }
 
 /**
@@ -1327,7 +1421,9 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     const turnIndex = n - turnDepth;
     if (turnIndex < 0) return null;
     const clamped = Math.min(turnIndex, n - 1);
-    return this.layout(snap).turnStartRow[clamped];
+    // A passed-over stop at the foot has no row of its own to land on.
+    const layout = this.layout(snap);
+    return layout.totalRows === 0 ? null : Math.min(layout.turnStartRow[clamped], layout.totalRows - 1);
   }
 
   /**
