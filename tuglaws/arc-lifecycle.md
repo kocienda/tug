@@ -105,7 +105,7 @@ Two things hold across every row, so they are said once rather than per row. **T
 | An **implement stage ending an asked turn closing no step** | is re-asked once, naming the open step; the second asked turn ending with no close stops as `implement idle`. The horizon counts *asks*, and before the re-ask nothing prompted the stage after its first quiet turn, so the second count had no legitimate path to it at all | `arc stopped · <arc> · in implement — the implement stage was asked twice and closed no step` | `tugtool arc run <name>` — `an_asked_turn_that_closes_nothing_is_re_asked_once_and_then_stopped` |
 | A **step closing with background jobs still running** | ends them at the close, on both paths of the step-done edge, and the receipt names them; the step-done line is the stage's declaration that the step's work is over, so a job still running at it has nothing to report to | the `Ended N background job(s) that were still running: …` line in the step verb's own output | nothing to resume — the next step is prompted as usual — `a_step_close_ends_the_sessions_open_jobs_and_names_them` |
 | A **step boundary the wheel cannot read idle** — the turn ended, the step closed, and a job is still open past the close's own reaping | prompts the next step after `[tugtool.arc].boundary_horizon_secs` (two minutes by default) and writes an `arc-note` naming the jobs it walked past; never a stop | the `Waiting:` sentence on the Arcs card and in `tugtool arc status` until then, and the note in `tugtool arc record` after | nothing to resume — the next step is prompted as usual — `a_held_boundary_is_prompted_past_at_the_horizon` |
-| A **turn that never ends**, and an arc whose seat hands back no snapshot at all | stops as `stalled` once the arc's idle deadline (`[tugtool.arc].arc_stall_secs`, half an hour by default) runs out. The only stop measured against a wall clock, and its one job: a hung turn never goes idle, so no edge below the clock is reachable for it. An *idle* session is never the clock's — it has an edge, and the horizon answers it in one turn rather than in half an hour. **The clock runs only for the instance that owns the seat** — see [Ownership](#ownership--whose-arc-is-this-to-judge) | `arc stopped · <arc> · in <stage> — it went silent — no turn ended and no step closed before the arc's clock ran out` | `tugtool arc run <name>` — `a_hung_turn_stops_when_the_clock_runs_out`, `an_arc_with_no_snapshot_is_clocked_and_eventually_stops_as_stalled`, `a_foreign_live_owner_is_never_clocked` |
+| A **turn that runs long**, however long, and an arc whose card hands back no snapshot | nothing at all. **No arc is ever stopped on elapsed time.** One command can run for hours while its turn ends nothing, closes no step and grows no context, and that is a stage working; not seeing a session says nothing about it either. What ends an arc is a fact: its child process died and did not come back, it was asked twice and closed no step, or a person stopped it | nothing; the card shows the turn working, and for how long | the user may stop it — `a_turn_is_never_stopped_for_running_long`, `an_arc_with_no_snapshot_is_never_stopped` |
 | A **stopped stage that wakes** — a wake, a prompt-less turn, or a step closing on the stopped stage's own session after a silence-judged stop | reverses the stop: `arc-resume`, `arc-continue`, and the stage's model back on the card. A stop for silence is a claim, and the session it was made about is the one thing entitled to contradict it; a stop recording a *person's* act is never reversed | `arc picked back up · <arc> · in <stage> · <what moved>` | nothing to resume — it already did — `a_step_closing_on_a_stopped_arc_picks_it_back_up` |
 
 The side-question row is the **only** one whose middle cell is not a receipt, and that is what the row is for: nothing happens, and the table says so rather than leaving a reader to wonder whether it was forgotten. It used to name an `AskUserQuestion` beside the `/btw`, and that was the row hiding the defect: a dialog inside a stage is not "nothing happens", it is an arc paused where no record can see it. The row after it is where that case went.
@@ -114,11 +114,13 @@ The side-question row is the **only** one whose middle cell is not a receipt, an
 
 The vocabulary is closed, and the compiler enforces it: `ArcStopReason` in `tugarc-core/src/arc.rs` carries every reason an arc can stop for, `append_arc_stop` takes it, and the receipt formatter matches it exhaustively with no fallback arm. A reason the receipt cannot explain is a reason the arc must not write.
 
-`lint` · `api error` · `compact failed` · `implement idle` · `stalled` · `needs a decision` · `records disagree` · `seat unavailable` · `seat lost` · `engine moved` · `review did not stamp` · `audit did not mark` · `audit went stale` · `document missing` · `plan missing` · `session gone` · `card taken` · `card closed` · `stopped by user` · `discarded` · `joined` · `prompt unavailable` · `session idle` · `session errored` · `session closed` · `spawn queue full` · `no stdin` · `stdin closed` · `arc running`
+`lint` · `api error` · `compact failed` · `implement idle` · `needs a decision` · `records disagree` · `seat unavailable` · `seat lost` · `engine moved` · `review did not stamp` · `audit did not mark` · `audit went stale` · `document missing` · `plan missing` · `session gone` · `card taken` · `card closed` · `stopped by user` · `discarded` · `joined` · `prompt unavailable` · `session idle` · `session errored` · `session closed` · `spawn queue full` · `no stdin` · `stdin closed` · `arc running`
 
 The last seven are the wheel's own refusals, mapped through `Refusal::stop_reason`. `discarded` and `joined` exist for their sentence alone — nothing writes them to the arc log, because the ending's own terminal line has already closed the arc's generation.
 
-Five are **judged silence** — `implement idle`, `stalled`, `lint`, `review did not stamp`, `audit did not mark` — and only those five reverse when the stopped stage turns out to be working. `implement idle` in particular means exactly what its sentence says: the stage was **asked twice** and closed no step either time, the first ask being the wheel's own and the second the re-ask that answers a quiet turn. Every other reason records a person's act or a refusal to guess, and reversing one would be guessing.
+`stalled` is read and never written: a log from before 2027 may carry it, from when an arc was stopped after a turn had run for half an hour. It reads as judged silence, so a stage still working undoes it.
+
+Four are **judged silence** — `implement idle`, `lint`, `review did not stamp`, `audit did not mark` — and only those reverse when the stopped stage turns out to be working. `implement idle` in particular means exactly what its sentence says: the stage was **asked twice** and closed no step either time, the first ask being the wheel's own and the second the re-ask that answers a quiet turn. Every other reason records a person's act or a refusal to guess, and reversing one would be guessing.
 
 `audit went stale` is the audit's other ending: it marked, and the head or the base moved before the wheel could seat it again, with no card idle to seat it on. It is not judged silence — the audit did its work — but it and `audit did not mark` are the two stops at the audit that the re-audit door reopens when the audit is stale; every other stop at the audit is resumed by hand.
 
@@ -182,7 +184,7 @@ Nothing crosses processes for occupancy to guard. The join resolves nothing ([D2
 
 ## Ownership — whose arc is this to judge?
 
-Occupancy above is about one actor at a time on an arc. This is the same shape one level up: **an arc's clock belongs to the instance that seated the stage, and to nobody else.**
+Occupancy above is about one actor at a time on an arc. This is the same shape one level up: **an arc is driven by the instance that seated its stage, and by nobody else.**
 
 The arc log is a per-project file that every instance over one checkout reads. A second `Tug.app` therefore sees a first one's arcs — but it cannot get a session snapshot for a seat that lives in the other tugcast's process, and before ownership existed that blindness had exactly one reading: *the stage went silent*. On 2026-09-02 a debug instance launched by an unrelated acceptance test spent thirty minutes on that reading and then wrote a healthy arc a durable `Stalled` stop receipt, twenty-seven minutes into an audit that was working.
 
@@ -196,16 +198,16 @@ The verdict has four values and only one of them gates:
 |---|---|
 | `mine` | proceeds — it is this runner's work |
 | `unowned` | proceeds — no owner line in this generation |
-| `foreign-live` | **stands down**: no clock, no stop, no receipt |
-| `foreign-dead` | proceeds — the owner is gone, and somebody must be able to clock it |
+| `foreign-live` | **stands down**: no prompt, no stop, no receipt |
+| `foreign-dead` | proceeds — the owner is gone, and somebody must be able to drive it |
 
-`unowned` meaning *proceed* is load-bearing. Every arc opened by a build predating the marker, every standalone launch, and every `cargo`-driven test reads as unowned, and turning those into un-judgeable arcs would be a far worse regression than the false stop this closes. `foreign-dead` proceeding is the other half: a crashed tugcast must not orphan an arc forever, and the only instance that could clock it is the one that died.
+`unowned` meaning *proceed* is load-bearing. Every arc opened by a build predating the marker, every standalone launch, and every `cargo`-driven test reads as unowned, and turning those into un-judgeable arcs would be a far worse regression than the false stop this closes. `foreign-dead` proceeding is the other half: a crashed tugcast must not orphan an arc forever, and the only other instance that could drive it is the one that died.
 
-The stand-down happens **before** the state map is touched. Seeding a motion stamp and then returning would start a clock this runner must never read, and would backdate the deadline if the arc later became its own — so the first tick after an ownership change could stop it outright. Leaving the stamp unset is what makes the stand-down total rather than merely quiet.
+The stand-down happens **before** the state map is touched, so this runner counts no turns against an arc that is not its own. An arc whose session it cannot see at all is left alone whoever owns it.
 
 **Display is untouched: a foreign arc is visible, never judged.** `DashArcState` is composed from `read_arc` alone — stage, stopped, stopped stage, done, and the last note all come off the record, and no session snapshot is consulted — so a foreign-owned arc keeps its stage in the Changes shade and on the Arcs card. Hiding it would make a shared checkout look like it has fewer arcs than it does, which is a worse lie than showing one nobody local is driving.
 
-The gate sits in the runner's own two clock paths and **not** inside `stop_arc_for_session`. That function is shared with the explicit gestures — `tugtool arc stop`, a closing card, an unbind, a user taking the card — and a user pressing Stop on a card bound to a foreign-owned arc is making a decision, not a judgment. Gating it would refuse the one actor whose authority is not in question.
+The gate sits in the runner's own tick and **not** inside `stop_arc_for_session`. That function is shared with the explicit gestures — `tugtool arc stop`, a closing card, an unbind, a user taking the card — and a user pressing Stop on a card bound to a foreign-owned arc is making a decision, not a judgment. Gating it would refuse the one actor whose authority is not in question.
 
 ## Joining — by reference
 
@@ -249,7 +251,7 @@ The two phases that read differently at rest are the two done *to* an arc rather
 | State | Log word | Line reads | Tone |
 |---|---|---|---|
 | yours | `stopped by user`, `card taken` | `You stopped it` · in implement; `You took the card back` · in implement | ordinary ink: nothing went wrong |
-| failed | every other | the log's word, capitalised: `Stalled` · in implement, `<sentence>` | danger |
+| failed | every other | the log's word, capitalised: `Implement idle` · in implement, `<sentence>` | danger |
 | asked | `needs a decision` | `Asked` · waiting on your answer | caution |
 
 The **sentence** rides the wire as `stopped_why`, composed server-side from `ArcStopReason::sentence`, so no face keeps a second table of a vocabulary the compiler already owns. An open cycle entry draws its stop as a band over its verbs, with Resume at the band's end, and the Wheel's row says a stop it is past under the label `Resuming`.

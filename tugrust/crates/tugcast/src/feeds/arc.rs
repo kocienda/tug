@@ -3,18 +3,9 @@
 //!
 //! [`arc_action`] is a first-match-wins rule list over [`ArcFacts`], in the
 //! order the doctrine states the transitions. The order *is* the specification: a
-//! dead session outranks every document fact, a resume outranks the clock, an
+//! resume outranks a dead session, a dead session every document fact, an
 //! open turn outranks every rotation, and within a stage the earlier row wins.
 //! Reordering the arms changes the machine.
-//!
-//! The resume arm sits where it does because of an incident. It used to be
-//! *below* the clock, so a stopped arc whose stall deadline had run out while
-//! it sat stopped answered `Stalled` to the very tick the user's resume was
-//! asking to act on — the resume landed and was undone within 160 ms, twice.
-//! A stale clock is a fact about the silence before the resume, and the resume
-//! is the answer to it; the answer has to outrank the complaint. The arm
-//! carries its own idle check for that reason, rather than relying on the
-//! shared gate below it.
 //!
 //! # The predicate is pure
 //!
@@ -283,22 +274,6 @@ pub struct ArcFacts {
     /// holds the pending prompt and retires it on the tick that reads the
     /// count past it, exactly as with the compaction.
     pub reask_pending: bool,
-    /// The arc's clock has run out: nothing has moved — no turn ended, no
-    /// step closed, no act by the runner — for the whole of
-    /// `[tugtool.arc].arc_stall_secs`.
-    ///
-    /// The runner computes it, because it is the only party that holds a
-    /// previous reading *and* a wall clock; the predicate reads it like any
-    /// other fact and spends it on a stop. It is the one fact here that is not
-    /// derived from an edge, and it exists because the wedges it catches
-    /// produce no edge to derive anything from.
-    ///
-    /// **Its one job is a turn that never ends** (and the unseated wait, which
-    /// is clocked elsewhere). The runner computes it only on a reading that is
-    /// *not* idle; an idle session is the settle's and the horizon's to judge,
-    /// because a stage between turns has an edge to be judged on and the
-    /// horizon answers it in one turn rather than in thirty minutes.
-    pub stalled: bool,
 }
 
 impl ArcFacts {
@@ -525,22 +500,9 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
     // go, and a fresh session is what spawning means here, so a resume onto a
     // dead claude rotates.
     //
-    // Above the clock, for the reason it always was: an arc that sat stopped
-    // overnight has a stall deadline long since run out, and that silence is
-    // the silence the stop already accounted for — answering `Stalled` to it
-    // would re-stop the arc on the same tick the resume arrived, which is what
-    // the incident's two undone Resume presses were.
-    //
-    // What the clock does still get is the **hung turn**. The idle check is
-    // this arm's own rather than the shared gate's below, because the shared
-    // gate is under the clock: the verb runs from inside the asking session's
-    // own turn, so waiting for idle is what places this rotation at that
-    // turn's end. But a turn that never ends is not a resume that is merely
-    // *early*, and returning `None` to it left the one arm that exists for a
-    // hung turn unreachable from a resumed record. So the not-idle branch
-    // consults the clock before anything else. A stalled one stops as
-    // `Stalled` and keeps its `resume` — the fold's `arc-stop` arm does not
-    // clear it — so the next press still means something.
+    // The idle check is this arm's own rather than the shared gate's below: the
+    // verb runs from inside the asking session's own turn, so waiting for idle
+    // is what places a rotation at that turn's end.
     if let Some(resumed) = record.resume {
         // **A resume from the seam opens the audit** rather than re-seating
         // implement. A stop pressed between the last step closing and the
@@ -568,18 +530,6 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
             }));
         }
         if !facts.session_idle {
-            if facts.stalled {
-                // The hung turn is the seated session's, and at the seam that
-                // session is implement's — the audit this resume was on its
-                // way to opening was never seated. So the stop is stamped with
-                // the stage that was, which is what the arc track lights and
-                // what the register reads to tell a stop at the seam from a
-                // stop inside the audit.
-                return Some(ArcAction::Stop {
-                    stage: resumed,
-                    reason: ArcStopReason::Stalled,
-                });
-            }
             // **The stage's own session, already working** — there is no
             // turn's end to wait for, because there is nothing to ask. The
             // resume is answered now, as a continue with no prompt, so the
@@ -627,18 +577,6 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
         return Some(ArcAction::Stop {
             stage: stage.unwrap_or(ArcStage::Devise),
             reason,
-        });
-    }
-
-    // The clock, above the idle gate on purpose. A hung turn never goes idle,
-    // so every arm below this one is unreachable for exactly the shape the
-    // clock is here to catch. Below `session_live` on purpose too: a session
-    // that is *gone* has a more specific sentence than one that went quiet,
-    // and the more specific stop should win when both are true.
-    if facts.stalled {
-        return Some(ArcAction::Stop {
-            stage: stage.unwrap_or(ArcStage::Devise),
-            reason: ArcStopReason::Stalled,
         });
     }
 
@@ -1173,7 +1111,6 @@ mod tests {
             audit_marked: false,
             quiet_turns: 0,
             reask_pending: false,
-            stalled: false,
         }
     }
 
@@ -2447,98 +2384,6 @@ mod tests {
         );
     }
 
-    /// **The clock, on the hang.** The shape the whole clock exists for: a
-    /// turn that started and never ended. `session_idle` is false, so every
-    /// arm the machine has ever had returns `None` here — tick after tick,
-    /// forever, because nothing downstream is even consulted. With the clock
-    /// run out it is a stop with a receipt.
-    #[test]
-    fn a_hung_turn_stops_when_the_clock_runs_out() {
-        let mut facts = implementing(Some(120_000), false);
-        facts.session_idle = false;
-
-        assert_eq!(
-            arc_action(&record(&[ArcStage::Implement]), &facts),
-            None,
-            "mid-turn and inside the deadline is a stage working, not a stage stuck"
-        );
-
-        facts.stalled = true;
-        assert_eq!(
-            arc_action(&record(&[ArcStage::Implement]), &facts),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::Stalled,
-            }),
-            "a turn that never ends is answered by the clock or by nothing at all"
-        );
-    }
-
-    /// **An idle session is never the clock's** ([P06]). The two facts cannot
-    /// both be true from this step on: the runner computes `stalled` only on a
-    /// reading that is not idle, because an idle reading has an edge and the
-    /// horizon answers it in one turn. What the clock is left to answer is a
-    /// turn that never ends, and it still does.
-    #[test]
-    fn an_idle_session_is_never_the_clocks() {
-        let mut facts = implementing(Some(120_000), false);
-        facts.quiet_turns = 1;
-        facts.reask_pending = true;
-        assert!(facts.session_idle, "the reading under test is an idle one");
-        assert_eq!(
-            arc_action(&record(&[ArcStage::Implement]), &facts),
-            None,
-            "a re-ask is out, and the clock has nothing to say over an idle reading"
-        );
-
-        // `stalled = true` with `session_idle = true` is a reading the runner
-        // no longer produces; the pairing that does occur is a turn in flight.
-        facts.stalled = true;
-        facts.session_idle = false;
-        assert_eq!(
-            arc_action(&record(&[ArcStage::Implement]), &facts),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::Stalled,
-            }),
-        );
-    }
-
-    /// A gone session outranks a run-out clock. Both are true of a card whose
-    /// claude was killed and then left alone, and `session gone` is the
-    /// sentence that tells the reader what happened; `stalled` would tell them
-    /// only that time passed.
-    #[test]
-    fn a_gone_session_outranks_the_clock() {
-        let mut facts = implementing(Some(120_000), false);
-        facts.session_live = false;
-        facts.stalled = true;
-        assert_eq!(
-            arc_action(&record(&[ArcStage::Implement]), &facts),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::SessionGone,
-            })
-        );
-    }
-
-    /// A stopped or finished arc is not stopped again by its clock. Nothing is
-    /// running to have gone silent, and a second `arc-stop` line would open a
-    /// generation the record does not have.
-    #[test]
-    fn the_clock_does_not_re_stop_an_arc_that_already_ended() {
-        let mut facts = implementing(Some(120_000), false);
-        facts.stalled = true;
-
-        let mut stopped = record(&[ArcStage::Implement]);
-        stopped.stopped = Some((ArcStage::Implement, "you stopped it".to_string()));
-        assert_eq!(arc_action(&stopped, &facts), None);
-
-        let mut done = record(&[ArcStage::Implement]);
-        done.done = true;
-        assert_eq!(arc_action(&done, &facts), None);
-    }
-
     #[test]
     fn a_mid_turn_session_yields_nothing() {
         let mut facts = facts();
@@ -2666,16 +2511,6 @@ mod tests {
         seam.ledger.first_pending = None;
         seam.ledger.run_complete = true;
         assert_eq!(arc_action(&record, &seam), None);
-
-        // And the hung turn is still the clock's.
-        facts.stalled = true;
-        assert_eq!(
-            arc_action(&record, &facts),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::Stalled,
-            }),
-        );
     }
 
     /// **A resume from a stop at the seam opens the audit.** The stop landed
@@ -2718,19 +2553,6 @@ mod tests {
         waiting.ledger.run_complete = true;
         waiting.session_idle = false;
         assert_eq!(arc_action(&record, &waiting), None);
-
-        // And a hung turn is stopped as the stage that was seated. The audit
-        // was never rotated, so stamping the stop `audit` would light the
-        // audit cell on the track and make the register say an audit stopped
-        // that never began.
-        waiting.stalled = true;
-        assert_eq!(
-            arc_action(&record, &waiting),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::Stalled,
-            }),
-        );
 
         // An audit that already marked is not re-opened by a resume: the
         // stop's own stage is picked back up, and the next tick reads `Done`.
@@ -2801,72 +2623,6 @@ mod tests {
         assert_eq!(arc_action(&record, &facts()), None);
     }
 
-    /// **The incident's morning, as a predicate table.**
-    ///
-    /// The arc stopped in the evening; the clock went on ageing over the
-    /// stopped record all night; the user pressed Resume twice the next
-    /// morning and both presses were undone within 160 ms. With the resume arm
-    /// below the clock, a stale `stalled` was the answer to the very tick the
-    /// resume was asking to act on. Above it, the resume wins — and a resume
-    /// that arrives mid-turn on a session that is merely busy waits rather
-    /// than falling through to the arm it was placed above.
-    #[test]
-    fn a_tick_that_reads_a_resume_can_never_decide_stalled() {
-        let mut record = record(&[ArcStage::Implement]);
-        record.resume = Some(ArcStage::Implement);
-
-        let mut facts = facts();
-        facts.stalled = true;
-        facts.session_idle = true;
-        assert_eq!(
-            arc_action(&record, &facts),
-            Some(ArcAction::Continue {
-                stage: ArcStage::Implement,
-                steps: None,
-            }),
-            "an idle resume is answered, however stale the clock is",
-        );
-
-        facts.session_idle = false;
-        facts.stalled = false;
-        assert_eq!(
-            arc_action(&record, &facts),
-            Some(ArcAction::PickUp {
-                stage: ArcStage::Implement,
-            }),
-            "a resume mid-turn on the stage's own session is picked up — it never becomes a stop",
-        );
-
-        facts.stage_session_current = false;
-        assert_eq!(
-            arc_action(&record, &facts),
-            None,
-            "and on a taken card it waits for the turn to end — it never becomes a stop",
-        );
-    }
-
-    /// **The hung turn, which is the one silence a resume does not account
-    /// for** ([B09]). A resume mid-turn waits — unless the turn it is waiting
-    /// on never ends, in which case waiting is forever and the arm that exists
-    /// for exactly that shape sits below this one, unreachable. So the not-idle
-    /// branch reads the clock before it returns nothing.
-    #[test]
-    fn a_resume_onto_a_hung_turn_is_reachable_by_the_clock() {
-        let mut record = record(&[ArcStage::Implement]);
-        record.resume = Some(ArcStage::Implement);
-
-        let mut facts = facts();
-        facts.session_idle = false;
-        facts.stalled = true;
-        assert_eq!(
-            arc_action(&record, &facts),
-            Some(ArcAction::Stop {
-                stage: ArcStage::Implement,
-                reason: ArcStopReason::Stalled,
-            }),
-        );
-    }
-
     /// **A resume onto a dead claude rotates** ([B09]). The user has just said
     /// go, and a fresh session is what spawning means here; the arm above used
     /// to answer their press with a second stop — `session gone`, written over
@@ -2889,7 +2645,7 @@ mod tests {
     }
 
     /// **A record carrying both a stop and a resume decides nothing** ([B09]).
-    /// That shape is what the hung-turn stop above produces — the `arc-stop`
+    /// A stop written over a standing resume leaves that shape — the `arc-stop`
     /// arm does not clear `resume` — and the terminal arm catches it, so the
     /// arc sits where the stop left it. The next press writes a fresh
     /// `arc-resume` clearing `stopped`, and only then does the resume arm

@@ -203,20 +203,6 @@ pub struct ArcConfig {
     #[serde(default)]
     pub implement_backstop_share: Option<f64>,
 
-    /// How long an arc may go without motion of any kind before it stops and
-    /// hands the card back — the arc's clock, in seconds. Absent means
-    /// [`ARC_STALL_SECS_DEFAULT`], which [`ArcConfig::stall_timeout`]
-    /// applies; `0` turns the clock off.
-    ///
-    /// Every other thing the arc decides is decided on an edge: a turn
-    /// ending, a document changing. A stage that hangs mid-turn produces no
-    /// edge at all, and one that ends a single turn and then goes silent
-    /// leaves the quiet-turn horizon at 1 forever, because the horizon also
-    /// counts turns that end. This is the only fact in the machine measured
-    /// against a wall clock rather than against an edge.
-    #[serde(default)]
-    pub arc_stall_secs: Option<u64>,
-
     /// How long the base-motion engine's quiet re-stamp of a finished arc may
     /// run, in seconds, before its verify is killed and the arc's audit is
     /// seated instead. Absent means [`RESTAMP_HORIZON_SECS_DEFAULT`], which
@@ -610,26 +596,10 @@ fn share_or(declared: Option<f64>, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
-/// How long an arc may go without motion before the clock stops it, when a
-/// project declares nothing ([P07]).
-///
-/// Half an hour, and it can be that short because motion is not only a turn
-/// *ending*: the seated session's context growing counts, and a turn that is
-/// genuinely working — a stage running a full test sweep, a long build, a
-/// wide read — reports usage as it goes. So a slow turn keeps the clock
-/// reset and a hung one does not, which is the distinction the deadline
-/// alone could never draw. Were the count the only signal, this would have to
-/// outlast the longest legitimate turn, and the wedge would sit most of a
-/// working day before anyone was told.
-///
-/// The clock is still the last resort under every other arm rather than a
-/// pacing device: it exists so an arc that has genuinely gone silent says so.
-pub const ARC_STALL_SECS_DEFAULT: u64 = 1_800;
-
 /// How long a quiet re-stamp may run before its verify is killed — long
 /// enough for a project's whole declared verify (a workspace test run and an
 /// app-test selection), short enough that a wedged check is answered within
-/// the arc's own stall horizon rather than by a tugcast restart.
+/// half an hour rather than by a tugcast restart.
 pub const RESTAMP_HORIZON_SECS_DEFAULT: u64 = 1_800;
 
 /// How long an idle reading must hold before the runner acts on it, when a
@@ -703,14 +673,6 @@ impl ArcConfig {
         )
     }
 
-    /// The clock's deadline to actually use: the declaration, or the default.
-    /// `None` is the clock turned off — a declared `0`, which is the one way
-    /// a project can ask for the old behaviour of waiting forever.
-    pub fn stall_timeout(&self) -> Option<std::time::Duration> {
-        let secs = self.arc_stall_secs.unwrap_or(ARC_STALL_SECS_DEFAULT);
-        (secs > 0).then(|| std::time::Duration::from_secs(secs))
-    }
-
     /// The quiet re-stamp's horizon to actually use: the declaration, or the
     /// default. A declared `0` is read as the default rather than as no
     /// horizon, because a quiet wait with none is the defect this bounds.
@@ -742,7 +704,7 @@ impl ArcConfig {
     }
 
     /// The stop's ceiling to actually use: the declaration, or the default.
-    /// Unlike the clock and the settle there is no `0` that turns it off — a
+    /// Unlike the settle there is no `0` that turns it off — a
     /// stop with no ceiling is a press that can hang forever, which is the one
     /// thing the wait must never do.
     pub fn stop_ceiling(&self) -> std::time::Duration {
@@ -2282,8 +2244,7 @@ mod tests {
     }
 
     /// The settle's default is a real one and a declared `0` is the way to ask
-    /// for the old behaviour — the same two-state shape the clock's deadline
-    /// takes, and for the same reason: a project that wants the runner acting
+    /// for the old behaviour: a project that wants the runner acting
     /// on the instant a reading was taken has to say so.
     #[test]
     fn idle_settle_zero_turns_the_settle_off() {

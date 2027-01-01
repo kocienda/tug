@@ -326,8 +326,8 @@ pub struct LedgerEntry {
     /// runner's horizon, its `stage_turn_ended`, and its in-flight retirement
     /// read ([P02]). An unrecorded opener counts here.
     pub prompt_turns_ended: u32,
-    /// How many of `turns_ended` were opened by a wake. Still motion for the
-    /// arc's clock and still an idle edge for the settle; never an answer.
+    /// How many of `turns_ended` were opened by a wake. Still an
+    /// idle edge for the settle; never an answer.
     pub wake_turns_ended: u32,
     /// The most recent turn ended in an API error (`turn_complete` with
     /// `is_api_error`) — the stage did not run. Overwritten at every turn end,
@@ -931,6 +931,22 @@ impl LedgerEntry {
         self.turn_last_frame_at = None;
         self.quiesced.notify_waiters();
         true
+    }
+
+    /// When either reaper above would next drop something, or `None` with
+    /// nothing for them to age. The arc runner sleeps to it rather than looking
+    /// again on a timer. A turn with a child under its bridge is never reaped,
+    /// so it never has a moment here.
+    pub fn next_reap_at(&self) -> Option<std::time::Instant> {
+        // Past the horizon, not at it: both reapers compare strictly.
+        let past = JOB_REAP_HORIZON + std::time::Duration::from_millis(1);
+        if !self.turn_active {
+            return self.open_jobs.values().map(|job| job.since + past).min();
+        }
+        if self.child_pid.is_some() && self.child_start_time.is_some() {
+            return None;
+        }
+        self.turn_last_frame_at.map(|since| since + past)
     }
 
     /// Stamp the turn in flight as alive. A no-op between turns, so a caller

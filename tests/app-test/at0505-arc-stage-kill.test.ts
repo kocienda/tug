@@ -12,8 +12,7 @@
  * indistinguishable from a card whose tugcast had just restarted, and judging
  * it would stop every in-flight arc on every relaunch. A dead child parks
  * there. So the shape had **no facts**, and a machine with no facts reached no
- * decision, wrote no receipt, and — since W6's clock is driven by facts — never
- * even started counting.
+ * decision, wrote no receipt, and never moved.
  *
  * W7 closes it at the source rather than at the symptom, in two moves that are
  * both asserted here:
@@ -25,12 +24,9 @@
  *      entry rebound from tugbank that no deck has spawned yet — never set the
  *      flag and is still the wait it always was, which `at0503`'s first case
  *      goes on asserting.
- *   2. **The clock covers a session with no snapshot at all.** Whatever else
- *      may produce a factless arc, it now degrades to *late* rather than to
- *      *forever*: `watch_the_clock_unseated` seeds and reads the same stall
- *      deadline every other silence is measured against, and stops through the
- *      same receipt-bearing path. That is the stabilization brief's busy-latch
- *      principle, applied to the one gap W6 left.
+ *   2. **The death itself wakes the runner.** A dead child ends no turn, so the
+ *      bridge rings `arc_runner::wake` as it goes, and the runner sleeps to the
+ *      end of the child's grace and reads it again. Nothing polls for it.
  *
  * ## What is driven
  *
@@ -74,20 +70,10 @@
  * That is the defect, and it is the one W7 fixes. `spawn_state` is the
  * *bridge's* account of itself, so an entry whose child died and whose retry
  * never returned goes on saying `Live` — a live session with no process, which
- * the predicate has no arm for and which produces nothing for the clock to
- * count either. `LedgerEntry::child_gone_at` is the absence itself, stamped
- * when the relay tears the child down and cleared when a new one is captured,
- * and `session_snapshot` reads a gap older than `CHILD_GONE_GRACE` as a
- * session that is not coming back.
- *
- * ## What is deliberately not here
- *
- * **The clock's own deadline.** Stopping an arc on a wall clock takes the wall
- * clock's time, and `arc_stall_secs` on the floor still costs a poll interval
- * per reading. The clock's arithmetic is pinned where it is pure — the runner's
- * `clock_ran_out` table — and its coverage of a factless arc is pinned in
- * `arc_runner`'s own tests. This file asserts the *decision*, which is the
- * half a unit test cannot reach.
+ * the predicate has no arm for. `LedgerEntry::child_gone_at` is the absence
+ * itself, stamped when the relay tears the child down and cleared when a new
+ * one is captured, and `session_snapshot` reads a gap older than
+ * `CHILD_GONE_GRACE` as a session that is not coming back.
  *
  * @covers tugrust/crates/tugcast/src/feeds/arc_runner.rs
  * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/mod.rs
@@ -123,13 +109,9 @@ import {
 } from "./arc-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
-// Generous, and every part of it is somebody else's clock: five kill rounds
-// paced to outlast the bridge's backoff, then the arc engine's own poll, which
-// is a minute's granularity because a dead child produces no turn end and no
-// changeset recompute to wake the sweep on. Observed end to end at about a
-// hundred seconds; the budget is the room for a loaded machine, and a first
-// draft that sized it at five minutes spent the whole of it and timed out
-// mid-assertion, which reads as a defect and is not one.
+// Generous, and every part of it is somebody else's pace: five kill rounds
+// that outlast the bridge's backoff, then the child's grace. The budget is the
+// room for a loaded machine.
 const TEST_TIMEOUT_MS = 420_000;
 
 /** The card the arc runs on, and whose subprocess tree is killed. */
@@ -325,11 +307,9 @@ describe.skipIf(!SHOULD_RUN)("AT0505: a stage whose claude dies", () => {
         env: {
           TUGBANK_PATH: tugbankPath,
           TUG_DATA_DIR: scratch?.dataRoot ?? "",
-          // Both read only under an app-test launch. The grace still clears
-          // a crash-retry (about a second) by four times over, and the clock
-          // is what sweeps after it: a dead child wakes nothing else.
+          // Read only under an app-test launch. The grace still clears a
+          // crash-retry (about a second) by four times over.
           TUG_ARC_CHILD_GONE_GRACE_MS: String(CHILD_GONE_GRACE_MS),
-          TUG_ARC_CLOCK_POLL_MS: "1000",
         },
       });
       const cli = tugtoolPath(CHECKOUT);

@@ -19,7 +19,7 @@
 //! standalone launch, and every `cargo`-driven test reads as, and turning
 //! those into un-judgeable arcs would be a worse regression than the one this
 //! closes. `ForeignDead` proceeds because a crashed tugcast must not orphan an
-//! arc forever: somebody has to be able to clock it, and the only instance
+//! arc forever: somebody has to be able to drive it, and the only instance
 //! that could is gone.
 
 /// What this runner may do about one arc, given who owns it.
@@ -40,7 +40,7 @@ pub enum OwnerVerdict {
 }
 
 impl OwnerVerdict {
-    /// Whether this runner must stand down: no clock, no stop, no receipt.
+    /// Whether this runner must stand down: no prompt, no stop, no receipt.
     pub fn stands_down(self) -> bool {
         matches!(self, OwnerVerdict::ForeignLive)
     }
@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn another_dead_instances_arc_is_clocked_like_any_other() {
+    fn another_dead_instances_arc_is_judged_like_any_other() {
         // The second failure mode: a crashed tugcast must not orphan an arc
         // forever. Somebody has to be able to stop it, and the only instance
         // that could is the one that is gone.

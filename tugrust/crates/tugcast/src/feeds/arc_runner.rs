@@ -12,9 +12,15 @@
 //! have just changed. The supervisor already recognizes the transition — a
 //! non-wake frame arriving with no replay bracket open flips `turn_active` off
 //! — and this engine is a second consumer of that one edge, beside
-//! `base_motion`'s. The changeset recompute is the floor, for a stage
-//! that died without ever ending a turn, and a sweep at startup is the level
-//! read an edge cannot give.
+//! `base_motion`'s. The changeset recompute carries what the documents say, a
+//! session starting, dying or compacting calls [`wake`], and a sweep at
+//! startup is the level read an edge cannot give.
+//!
+//! Nothing wakes it on a timer. The few waits that end at a known moment (a
+//! dead child's grace, a held boundary's horizon, a stuck job's reaping) are
+//! read by [`next_deadline`], and the loop sleeps to the earliest of them.
+//! A turn has no deadline: one that runs for hours is a stage working, and
+//! only the user decides otherwise.
 //!
 //! # The in-flight guard is load-bearing
 //!
@@ -85,13 +91,12 @@ pub struct ArcContext {
     ///
     /// An unsettled idle reading acts on nothing and arms one task that sleeps
     /// the settle and sends the arc's session id here; `run_arc_engine` reads
-    /// it on a fourth `select!` arm and sweeps. Without it a reading that goes
-    /// unspent would wait for whatever wakes the loop next — a changeset
-    /// recompute, or the minute clock — which is the wrong latency for a
-    /// stage sitting at a step boundary.
+    /// it on its own `select!` arm and sweeps. Without it a reading that goes
+    /// unspent would wait for whatever wakes the loop next, which for a stage
+    /// sitting at a step boundary may be nothing at all.
     ///
-    /// `None` in the test harness, which drives `sweep` directly and ages the
-    /// clock through `quiet_since` rather than sleeping. Arming nothing is
+    /// `None` in the test harness, which drives `sweep` directly and ages
+    /// `quiet_since` rather than sleeping. Arming nothing is
     /// then the correct behaviour rather than a stub.
     pub settle: Option<mpsc::Sender<String>>,
     /// Every instance path the runner writes under, resolved once where the
@@ -155,46 +160,6 @@ pub(crate) struct ArcState {
     /// has ended turns nobody here watched, and they are not this horizon's to
     /// hold against it.
     prompt_turns_seen: Option<u32>,
-    /// The seated session's turn count of *every* opener, as the previous tick
-    /// read it — the clock's comparison point ([P02]).
-    ///
-    /// The horizon and the clock read different counts because they are asking
-    /// different questions. A wake-opened turn ending is not the stage
-    /// answering, so the horizon must not count it; but it is unambiguously
-    /// the arc *moving*, so the clock must. The incident is what happens when
-    /// one count serves both: six wakes read as six unanswered asks.
-    all_turns_seen: Option<u32>,
-    /// When this arc last moved: a turn of the seated stage ending, a step
-    /// closing, the seated session's context growing, or the runner itself
-    /// acting. `None` until the first tick, which seeds it — the clock
-    /// measures silence it has actually watched, never silence it merely
-    /// inherited.
-    ///
-    /// The one wall-clock fact in the machine, and it answers **a turn that
-    /// never ends** ([P06]). Everything else the arc decides is decided on an
-    /// edge, and a hung turn is the shape that produces none: `session_idle`
-    /// never becomes true, so every arm below the clock is unreachable. A
-    /// stage that ends one turn and then stops working is *not* this field's
-    /// to answer any more — that reading is idle, it has an edge, and the
-    /// quiet-turn horizon answers it in one turn rather than in a deadline.
-    /// The stamp is kept current on every tick regardless, because the next
-    /// mid-turn tick is what reads it.
-    last_motion_at: Option<Instant>,
-    /// The seated session's context size as the previous tick read it.
-    ///
-    /// **The clock's within-turn signal, and the reason its deadline can be
-    /// short enough to be useful.** A turn that is genuinely working reports
-    /// usage as it goes, so the number climbs; a turn that is hung reports
-    /// nothing and it stands still. Without this the only motion the clock
-    /// could see is a turn *ending*, and the deadline would have to outlast
-    /// the longest legitimate turn — a stage running a full test sweep — which
-    /// is long enough that the wedge would sit for most of a working day
-    /// before anyone was told.
-    ///
-    /// A number that does not move is not proof of a hang, and it does not
-    /// have to be: it only has to stop the clock being *reset* by a turn that
-    /// is producing nothing.
-    tokens_seen: Option<u64>,
     /// The seated card's `compact_boundaries` count as the previous tick read
     /// it. `None` until the first tick, which seeds it without counting: a
     /// compaction tugcast did not watch is not one this arc may act on.
@@ -207,12 +172,10 @@ pub(crate) struct ArcState {
     /// a stop leaves behind.
     ///
     /// Everything else in this struct is memory of a *running* arc, and after
-    /// a stop every one of it is wrong: the clock would go on measuring a
-    /// silence the stop already accounted for, and the quiet count would go on
-    /// holding turns against a stage that is no longer being asked for any.
-    /// The incident's morning was exactly that — an overnight-stale
-    /// `last_motion_at` re-stopping the arc within 160 ms of each Resume
-    /// press. So `finish` evicts the entry and puts back only this.
+    /// a stop every one of it is wrong: the quiet count would go on holding
+    /// turns against a stage that is no longer being asked for any, and a
+    /// pending prompt would wait on a turn that will never end. So `finish`
+    /// evicts the entry and puts back only this.
     ///
     /// `Some` means "this arc stopped and nothing has run since". Step 7 reads
     /// it to tell life on a stopped stage from the stop's own echo.
@@ -236,6 +199,10 @@ pub(crate) struct ArcState {
     /// documents cannot say when a shape *began*, and the horizon is measured
     /// against exactly that.
     boundary_since: Option<Instant>,
+    /// When that boundary reaches `[tugtool.arc].boundary_horizon_secs`, for
+    /// [`next_deadline`] to wake the loop at. `None` with no boundary held, and
+    /// with the horizon turned off.
+    boundary_due: Option<Instant>,
 }
 
 /// The facts an idle reading is made of, compared against themselves one
@@ -368,8 +335,7 @@ pub(crate) struct WaitJob {
 /// Mid-turn the wheel may only wait or stop (`tuglaws/wheel.md`), so there is
 /// no edge it is declining to take: the stage is working, and a sentence
 /// saying so on every tick of ordinary work is noise the one real wait would
-/// then hide inside. A turn that never ends is the stall clock's, and it has
-/// its own receipt. So the fact carries no `turn_active`: every one of them is
+/// then hide inside. So the fact carries no `turn_active`: every one of them is
 /// a boundary the jobs below are holding, and `jobs` is never empty.
 #[derive(Debug, Clone, serde::Serialize)]
 pub(crate) struct WaitFact {
@@ -535,6 +501,64 @@ fn iso_now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
+/// The runner's own bell, for what happens to a session with no turn ending to
+/// say so: its child started, died or was given up on, its context came back
+/// from a compaction. A permit rather than a queue, so a ring while the loop is
+/// sweeping is kept and a burst costs one sweep.
+static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Ask the arc runner to read its arcs again.
+pub(crate) fn wake() {
+    WAKE.notify_one();
+}
+
+/// Sleep until `due`, or forever when nothing is due.
+async fn sleep_until_due(due: Option<Instant>) {
+    match due {
+        Some(at) => tokio::time::sleep_until(at.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// The earliest moment after `swept_at` at which an arc would read differently
+/// with nothing having happened, or `None` when no arc is waiting on one.
+///
+/// Each is a wait that is already running, with an end this process knows: a
+/// child that died and has not come back, a step boundary a background job is
+/// holding, a job or a childless turn the reaper will drop. A turn in flight on
+/// a live child is none of these, so a long one sets no alarm.
+///
+/// Measured against the instant the last sweep *began*, never against now: a
+/// deadline that passed while that sweep ran was not read by it, and is
+/// answered by sweeping again at once. Each one is then behind the next sweep's
+/// start, so none is answered twice.
+async fn next_deadline(
+    ctx: &ArcContext,
+    state: &Arc<Mutex<HashMap<String, ArcState>>>,
+    swept_at: Instant,
+) -> Option<Instant> {
+    let mut due: Vec<Instant> = Vec::new();
+    let mut seated: Vec<TugSessionId> = Vec::new();
+    {
+        let map = state.lock().await;
+        for entry in map.values() {
+            due.extend(entry.boundary_due);
+            seated.extend(entry.seen.as_ref().map(|arc| arc.session.clone()));
+        }
+    }
+    for session in seated {
+        let entry = {
+            let ledger = ctx.supervisor.ledger.lock().await;
+            ledger.get(&session).cloned()
+        };
+        let Some(entry) = entry else { continue };
+        let entry = entry.lock().await;
+        due.extend(entry.child_gone_at.map(|gone| gone + child_gone_grace()));
+        due.extend(entry.next_reap_at());
+    }
+    due.into_iter().filter(|at| *at > swept_at).min()
+}
+
 /// Run the engine until `cancel` fires.
 ///
 /// `tick_rx` carries a tug session id each time a turn closes; `recompute_rx`
@@ -550,32 +574,25 @@ pub async fn run_arc_engine(
     // The settle's own return path ([P01]). An idle reading the runner
     // declines to spend arms one task that sleeps and sends the arc's session
     // here; without it the re-read would wait on whatever wakes the loop next,
-    // which for a stage sitting still is the minute clock.
+    // which for a stage sitting still may be nothing.
     let mut ctx = ctx;
     let (settle_tx, mut settle_rx) = mpsc::channel::<String>(64);
     ctx.settle = Some(settle_tx);
 
     // The level read the edge cannot give: an arc mid-stage when tugcast
     // restarted has no turn left to end, and would otherwise wait forever.
+    let mut swept_at = Instant::now();
     sweep(&ctx, &state).await;
 
-    // The clock's own wake. Every other thing that wakes this loop is an edge
-    // the work produced — a turn ending, a changeset recomputing — and the
-    // whole point of the clock is to be consulted when the work has produced
-    // nothing at all. `MissedTickBehavior::Delay` because a sweep that ran
-    // long should push the next wake out rather than fire a burst of catch-up
-    // sweeps that would each re-read every arc's documents.
-    let mut clock = tokio::time::interval(clock_poll());
-    clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    clock.tick().await; // the first tick of an interval is immediate
-
     loop {
+        let due = next_deadline(&ctx, &state, swept_at).await;
         tokio::select! {
             _ = ctx.cancel.cancelled() => {
                 debug!("arc engine shutting down");
                 return;
             }
-            _ = clock.tick() => {}
+            _ = WAKE.notified() => {}
+            _ = sleep_until_due(due) => {}
             tick = tick_rx.recv() => {
                 if tick.is_none() {
                     return;
@@ -591,6 +608,7 @@ pub async fn run_arc_engine(
             // to hand, not a filter.
             Some(_) = settle_rx.recv() => {}
         }
+        swept_at = Instant::now();
         sweep(&ctx, &state).await;
     }
 }
@@ -728,7 +746,7 @@ async fn forget_seen(state: &ArcMemory, key: &str) {
 /// session id**, which is the card's address and never moves. Handing the
 /// segment on meant `session_snapshot` looked up an id no entry wears, answered
 /// `None`, and the arc ran factless from its first rotation onward: no
-/// predicate, no decision, no clock. That is the shape W6 watched for ninety
+/// predicate, no decision. That is the shape W6 watched for ninety
 /// seconds and read as a consequence of the kill; the kill had nothing to do
 /// with it.
 async fn bound_arcs(ctx: &ArcContext) -> Vec<BoundArc> {
@@ -803,10 +821,8 @@ pub(crate) fn arc_key_for(project: &Path, name: &str) -> String {
 /// Evict a stopped arc's memory and put back only the stop's own marks.
 ///
 /// Every other field described a stage that is no longer being asked for
-/// turns, and each would go on being read: the clock against a
-/// `last_motion_at` that only gets staler, the horizon against a quiet count
-/// that can only grow, a `pending` prompt against a turn that will never end.
-/// The incident's morning was that memory outliving the stop it recorded
+/// turns, and each would go on being read: the horizon against a quiet count
+/// that can only grow, a `pending` prompt against a turn that will never end
 /// ([B06]).
 ///
 /// One body for both stoppers ([P11]): the wheel's own stop in `finish`,
@@ -847,40 +863,14 @@ fn count_closed(doc: &plan::PlanDoc) -> usize {
         .count()
 }
 
-/// How often the engine wakes with nothing having happened, so the clock can
-/// be consulted.
-///
-/// A minute, and the granularity of the stall deadline is therefore also a
-/// minute — which is the right coarseness for a deadline whose default is
-/// half an hour. A shorter poll would re-read every bound arc's documents and
-/// run its scoped git read for no gain; a longer one would make a lowered
-/// `arc_stall_secs` untestable.
-const CLOCK_POLL: Duration = Duration::from_secs(60);
-
 /// How long a card may hold no tugcode child before the arc reads it as gone.
 ///
-/// Not a clock in the [`clock_ran_out`] sense and deliberately far shorter than
-/// one. The stall deadline measures *silence* — a session that is alive and not
-/// working — and half an hour is the right order for that, because a stage
-/// running a test sweep is legitimately silent. This measures **absence**: no
-/// process at all, which no working stage ever has. A crash-retry closes the
+/// This measures **absence**: no process at all, which no working stage ever
+/// has, however long it goes without saying anything. A crash-retry closes the
 /// gap in about a second (`DEFAULT_RETRY_DELAY`, plus a spawn), so thirty
 /// seconds is an order of magnitude of headroom over the only legitimate case
 /// and still turns the wedge `at0505` found from *forever* into *late*.
 pub(crate) const CHILD_GONE_GRACE: Duration = Duration::from_secs(30);
-
-/// [`CLOCK_POLL`], or under an app-test launch the `TUG_ARC_CLOCK_POLL_MS`
-/// override. A test whose subject is what the clock does — a dead owner
-/// clocked, a live foreign owner never clocked — otherwise waits out a whole
-/// minute for one tick, and a negative watched for less than a minute holds
-/// no sweep at all and proves nothing.
-fn clock_poll() -> Duration {
-    tuned_for_app_test(
-        std::env::var("TUG_ARC_CLOCK_POLL_MS").ok().as_deref(),
-        crate::shared_agent::app_test_gated(),
-        CLOCK_POLL,
-    )
-}
 
 /// [`CHILD_GONE_GRACE`], or under an app-test launch the
 /// `TUG_ARC_CHILD_GONE_GRACE_MS` override, so `at0505` reads a killed stage
@@ -895,8 +885,7 @@ fn child_gone_grace() -> Duration {
 
 /// A duration a test may shorten and a user never can: the override is read
 /// only when `gated` (an app-test launch), and only a whole number of
-/// milliseconds counts. Floored at 100 ms — a zero `interval` panics, and a
-/// clock faster than that would re-read every arc's documents in a spin.
+/// milliseconds counts. Floored at 100 ms.
 fn tuned_for_app_test(raw: Option<&str>, gated: bool, default: Duration) -> Duration {
     if !gated {
         return default;
@@ -907,20 +896,6 @@ fn tuned_for_app_test(raw: Option<&str>, gated: bool, default: Duration) -> Dura
     }
 }
 
-/// Whether the arc's clock has run out.
-///
-/// Pure, and taking its `now`, so the hang it exists to catch can be
-/// synthesized in a test rather than waited out. `None` for `last_motion_at`
-/// is *not* stalled: it means this arc has not been observed yet, and the tick
-/// that observes it seeds the stamp. `None` for `timeout` is the clock turned
-/// off — `[tugtool.arc].arc_stall_secs = 0`.
-fn clock_ran_out(last_motion_at: Option<Instant>, now: Instant, timeout: Option<Duration>) -> bool {
-    let (Some(last), Some(timeout)) = (last_motion_at, timeout) else {
-        return false;
-    };
-    now.saturating_duration_since(last) >= timeout
-}
-
 async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>>, arc: &BoundArc) {
     let key = arc_key(arc);
     // **A join in flight parks the wheel.** Between the join's integrate and
@@ -928,7 +903,7 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     // down, so every reading below would be of an arc mid-removal: a marked
     // arc whose head and base both moved reads as a stale audit, and the
     // re-audit rotation it would dispatch recreates the arc the join is
-    // ending. Nothing here acts — no clock, no stop, no prompt — until the
+    // ending. Nothing here acts — no stop, no prompt — until the
     // journal closes, at which point the record is terminal and the arc is no
     // longer one the runner drives.
     //
@@ -955,14 +930,9 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         }
     }
     let Some(session) = session_snapshot(ctx, &arc.session).await else {
-        // No snapshot is no facts, and no facts used to be no clock: the arc
-        // sat, and every tick returned here having decided nothing and having
-        // recorded nothing about how long that had been true. W6's stage-kill
-        // probe watched exactly this for ninety seconds. The clock is the
-        // floor under it — the same principle as the busy latch's, that a
-        // class the machine cannot classify must degrade to *late* rather than
-        // to *forever*.
-        watch_the_clock_unseated(ctx, state, arc, &key).await;
+        // No snapshot is no facts, and no facts is no decision: the card has
+        // not spawned here, and its start is what rings [`wake`].
+        unseated(ctx, state, arc, &key).await;
         return;
     };
     // Read the memory before the blocking read, because the blocking read is
@@ -1027,12 +997,11 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     };
     let mut reading = reading;
 
-    // The same ownership gate as `watch_the_clock_unseated`'s, and for the same
-    // reason — placed here rather than at this function's top, which has no
-    // record to read: the record arrives from the blocking read just above, as
-    // `reading.record`. It goes before the `state.lock()` below, which is where
-    // the turn counts, `quiet_turns` and `last_motion_at` are updated: stand down
-    // before touching the state map, never after.
+    // **Whose arc is this?** ([`arc_ownership`]). The arc log is shared across
+    // every instance over one checkout, so this runner reads arcs it did not
+    // seat. Asked before the `state.lock()` below, which is where the turn
+    // counts and `quiet_turns` are updated: stand down before touching the
+    // state map, never after.
     //
     // In practice this arm should be unreachable. `session_snapshot` returning
     // `Some` already implies this process's supervisor holds the session, so a
@@ -1065,12 +1034,8 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     // **A stopped record is read for one thing only: life on the stage that
     // was stopped** ([P05]).
     //
-    // It is clocked by nothing and counts nothing — every field the block
-    // below would update describes a stage still being asked for turns, and
-    // `last_motion_at` in particular would go on ageing over a record whose
-    // silence the stop already accounted for. That is the wedge the incident's
-    // morning fell into: the clock ran all night over a stopped arc and
-    // outranked both Resume presses.
+    // It counts nothing: every field the block below would update describes a
+    // stage still being asked for turns.
     //
     // But a stop for silence is a *claim*, and the session it was made about
     // is the one thing entitled to contradict it. Step 4 of the incident's arc
@@ -1094,8 +1059,8 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         // the CONTROL-frame stop does the same, but a stop written through the
         // API — `arc ask`, `arc stop`, any writer added later — reaches
         // neither. Left standing, that memory is read by the first tick after
-        // the resume: a `last_motion_at` stamped before the stop, against a
-        // turn the user's own answer opened, is a stall. So the eviction is
+        // the resume: a quiet count from before the stop, held against a turn
+        // the user's own answer opened. So the eviction is
         // made a property of the record instead of the stopper, and the marks
         // go back exactly as found, `None` included.
         evict_for_stop(state, &key, stop_marks).await;
@@ -1137,11 +1102,9 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     // runner state on the tick that completes it, and without this guard the
     // very next sweep put it straight back: `bound_arcs` reads the arc
     // binding, which a finished arc keeps until the user joins it, so a done
-    // arc was swept once a minute for as long as tugcast ran — an `arc.tick`
-    // line each time, the state entry re-seeded each time, and a
-    // `last_motion_at` ageing over a stage nobody is asking for turns. Four
-    // hundred and fifty of those lines are what made the incident's log hard
-    // to read.
+    // arc went on being swept for as long as tugcast ran — an `arc.tick` line
+    // each time, and the state entry re-seeded each time. Four hundred and
+    // fifty of those lines are what made the incident's log hard to read.
     //
     // The unseated path has returned on `record.done` all along; this is its
     // seated twin, and it is placed below the stopped block rather than above
@@ -1178,7 +1141,6 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     }
 
     let quiet_turns;
-    let stalled;
     let boundary_held;
     {
         let mut map = state.lock().await;
@@ -1190,10 +1152,6 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         // part in.
         let previously_seen = entry.prompt_turns_seen.replace(reading.turns_ended);
         let a_turn_ended = previously_seen.is_some_and(|seen| reading.turns_ended > seen);
-        // The clock's own comparison, over turns of every opener: a wake-opened
-        // turn ending is not an answer, but it is the arc moving ([P02]).
-        let previously_seen_all = entry.all_turns_seen.replace(reading.all_turns_ended);
-        let any_turn_ended = previously_seen_all.is_some_and(|seen| reading.all_turns_ended > seen);
         if reading.facts.ledger.step_just_done {
             entry.quiet_turns = 0;
         } else if a_turn_ended
@@ -1205,41 +1163,6 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
             entry.quiet_turns = entry.quiet_turns.saturating_add(1);
         }
         quiet_turns = entry.quiet_turns;
-        // Motion, and the clock read against it. A turn ending, a step
-        // closing, or the seated context growing is the arc moving under its
-        // own power; the runner acting is stamped where the act happens,
-        // below. The seed on the first tick is what keeps the clock honest
-        // across a restart: silence tugcast did not watch is not silence it
-        // may hold against the stage.
-        let context_grew = {
-            let previous = entry.tokens_seen;
-            entry.tokens_seen = reading.facts.context_tokens.or(previous);
-            match (previous, reading.facts.context_tokens) {
-                (Some(before), Some(now)) => now != before,
-                // Nothing to compare against yet — the seed below covers it.
-                _ => false,
-            }
-        };
-        if any_turn_ended
-            || reading.facts.ledger.step_just_done
-            || context_grew
-            || entry.last_motion_at.is_none()
-        {
-            entry.last_motion_at = Some(Instant::now());
-        }
-        // **The clock is read against a turn that never ends, and nothing
-        // else** ([P06]). An idle session has an edge to be judged on, and the
-        // horizon judges it in one turn; letting the clock answer it too meant
-        // a stage that ended one quiet turn and then genuinely went quiet was
-        // answered thirty minutes later by the wrong sentence. `false` on an
-        // idle reading rather than an unread clock: the stamp above is still
-        // kept current, because the very next mid-turn tick reads it.
-        stalled = !reading.facts.session_idle
-            && clock_ran_out(
-                entry.last_motion_at,
-                Instant::now(),
-                reading.config.stall_timeout(),
-            );
         // A dispatched rotation whose `arc-stage` line has not landed yet: the
         // newest line still names the session that just ended, which is
         // indistinguishable from a stage that died. Wait for the line.
@@ -1251,14 +1174,8 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
             // retires it: the card is ending turns and the line the latch is
             // waiting for is not coming, so let the tick through and let the
             // predicate say what the record actually shows.
-            //
-            // The clock retires it too, and on the shape the horizon cannot
-            // reach: a dispatch whose card then goes entirely silent ends no
-            // turns, so the count never advances and the latch would hold
-            // forever.
             if reading.record.stages.len() <= dispatched_at
                 && entry.quiet_turns < QUIET_TURN_HORIZON
-                && !stalled
             {
                 return;
             }
@@ -1332,13 +1249,16 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
         } else {
             entry.boundary_since = None;
         }
+        entry.boundary_due = entry
+            .boundary_since
+            .zip(reading.config.boundary_horizon())
+            .map(|(since, horizon)| since + horizon);
         boundary_held = entry
             .boundary_since
             .zip(reading.config.boundary_horizon())
             .is_some_and(|(since, horizon)| since.elapsed() >= horizon);
     }
     reading.facts.quiet_turns = quiet_turns;
-    reading.facts.stalled = stalled;
     reading.facts.boundary_held = boundary_held;
     reading.facts.open_jobs = session
         .open_job_facts
@@ -1357,8 +1277,8 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     // a settle later, with no turn, wake or job in between, before it is worth
     // anything.
     //
-    // Above the act and below the bookkeeping, deliberately: `quiet_turns` and
-    // `last_motion_at` are counts of what happened, and what happened does not
+    // Above the act and below the bookkeeping, deliberately: `quiet_turns` is a
+    // count of what happened, and what happened does not
     // depend on whether the runner chose to act on it.
     //
     // What the predicate returned is read off *before* the gate, because the
@@ -1473,7 +1393,6 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
             .quiet_for
             .map(|d| d.as_millis().to_string())
             .unwrap_or_else(|| "-".to_string()),
-        stalled = reading.facts.stalled,
         boundary_held = reading.facts.boundary_held,
         compacted_since_below = reading.facts.compacted_since_below,
         compact_turn_just_ended = reading.facts.compact_turn_just_ended,
@@ -1530,29 +1449,21 @@ fn rotation_model(config: &ArcConfig, engine: Engine, stage: ArcStage) -> Option
     })
 }
 
-/// The clock over an arc whose session hands back no snapshot at all.
+/// An arc whose session hands back no snapshot at all.
 ///
 /// [`session_snapshot`] answers `None` for an entry that is not there and for
-/// one parked `Idle` with nothing of this process's own to say about it — a
-/// card rebound from tugbank that no deck has spawned yet. Reading that as a
-/// death would stop every in-flight arc on every relaunch, so it is a **wait**,
-/// and the wait is right. What was wrong is that it was unbounded: the arc
-/// produced no facts, so the predicate never ran, so nothing clocked it, so
-/// the wait had no end and no receipt. A card that never comes back leaves an
-/// arc running on disk forever with nobody told.
+/// one parked `Idle` with nothing of this process's own to say about it: a
+/// card rebound from tugbank that no deck has spawned yet, or a seat living in
+/// another instance's process. Reading that as a death would stop every
+/// in-flight arc on every relaunch, so it is a **wait**, and nothing here ends
+/// it: the arc picks up when its card spawns, and the user may stop it before
+/// then. Not seeing a session is never evidence about the session.
 ///
-/// So the wait is timed by the same clock every other silence is. `None` is
-/// not motion and is never stamped as any — the first tick seeds the stamp
-/// (silence tugcast did not watch is not silence it may hold against a stage,
-/// exactly as in [`evaluate`]) and every tick after it only reads. When the
-/// deadline passes the arc stops as [`ArcStopReason::Stalled`], through the
-/// same receipt-bearing path as every other stop, with the hand-back **armed**
-/// rather than sent: there is no live session to hand a model back to, and the
-/// card's next spawn is where the arm lands.
-///
-/// An arc already stopped or done is left alone — the record is terminal and a
-/// second `arc-stop` line would be the machine talking about a run that ended.
-async fn watch_the_clock_unseated(
+/// A stopped record is evicted here exactly as `evaluate`'s stopped block
+/// evicts it. Without this a stop written through the API over a card with no
+/// snapshot kept the running arc's memory, and the first seated tick after the
+/// resume read a quiet count from before the stop.
+async fn unseated(
     ctx: &ArcContext,
     state: &Arc<Mutex<HashMap<String, ArcState>>>,
     arc: &BoundArc,
@@ -1565,38 +1476,11 @@ async fn watch_the_clock_unseated(
     let project = arc.project.clone();
     let name = arc.name.clone();
     let paths = Arc::clone(&ctx.paths);
-    let Ok(Some((record, config))) = tokio::task::spawn_blocking(move || {
-        let record = read_arc(&paths, &project, &name)?;
-        let config = Config::load_from_project(&project)
-            .unwrap_or_default()
-            .tugtool
-            .arc
-            .clone();
-        Some((record, config))
-    })
-    .await
+    let Ok(Some(record)) =
+        tokio::task::spawn_blocking(move || read_arc(&paths, &project, &name)).await
     else {
         return;
     };
-    // `stopping` beside the two: this path never consults `arc_action`, so
-    // its stand-down arm does not cover it — it reads the record itself and
-    // calls `stop_arc_for_session` directly. Without this a stopping arc whose
-    // card has no snapshot can be stopped a *second* time, as `Stalled`, while
-    // the protocol is still in flight, and the `arc-stop` that stop writes
-    // clears the mark and races the protocol's own ([F09]).
-    //
-    // `resume` beside them ([B09]): a resume on a card this process never saw
-    // live is waiting for the deck to spawn one, and that wait is the deck's
-    // own act rather than silence. Clocking it stops the arc as `stalled` on
-    // the tick after the press — the resume the user asked for answered by a
-    // second stop.
-    //
-    // A stopped record is also evicted here, exactly as `evaluate`'s stopped
-    // block evicts it: a stopped record ages nothing, whoever stopped it and
-    // whether or not the card had a snapshot while it was stopped. Without
-    // this a stop written through the API over a card with no snapshot kept
-    // the running arc's memory, and the first seated tick after the resume
-    // read a `last_motion_at` older than the stop against a turn in flight.
     if record.stopped.is_some() {
         let stop_marks = {
             let map = state.lock().await;
@@ -1605,51 +1489,11 @@ async fn watch_the_clock_unseated(
         evict_for_stop(state, key, stop_marks).await;
         return;
     }
-    if record.done || record.stopping.is_some() || record.resume.is_some() {
+    if record.done {
         return;
     }
-    // **Whose arc is this?** The arc log is shared across every instance over
-    // one checkout, so this runner reads arcs it did not seat — and cannot get
-    // a session snapshot for a seat living in another tugcast's process, which
-    // is exactly why this path was reached. Before the owner marker that
-    // blindness had one reading, *gone silent*, and a debug instance spent it
-    // on a healthy arc twenty-seven minutes into an audit.
-    //
-    // The stand-down returns **before** the state map is touched below.
-    // Seeding `last_motion_at` here would start a clock this runner must never
-    // read, and would backdate the deadline if ownership later changed hands.
-    // Leaving it unseeded is what makes the stand-down total.
-    let verdict = arc_ownership::verdict(
-        record.owner.as_deref(),
-        tugcore::instance::instance_id().as_deref(),
-        ctx.live_owner,
-    );
-    if verdict.stands_down() {
-        info!(
-            target: "dev::session-lifecycle",
-            event = "arc.foreign",
-            arc = %arc.name,
-            session = %arc.session,
-            owner = record.owner.as_deref().unwrap_or("-"),
-            stage = record
-                .current_stage()
-                .map(|stage| stage.as_str())
-                .unwrap_or("-"),
-            verdict = verdict.as_str(),
-        );
-        return;
-    }
-    let stalled = {
-        let mut map = state.lock().await;
-        let entry = map.entry(key.to_owned()).or_default();
-        if entry.last_motion_at.is_none() {
-            entry.last_motion_at = Some(Instant::now());
-        }
-        clock_ran_out(entry.last_motion_at, Instant::now(), config.stall_timeout())
-    };
-    // Said on every tick, decision or not, for the same reason `arc.tick` is:
-    // an arc waiting silently is an arc whose wait can only be found by
-    // guessing. This is the line W6 went looking for and did not find.
+    // Said on every tick, for the same reason `arc.tick` is: an arc waiting
+    // silently is an arc whose wait can only be found by guessing.
     info!(
         target: "dev::session-lifecycle",
         event = "arc.unseated",
@@ -1659,30 +1503,8 @@ async fn watch_the_clock_unseated(
             .current_stage()
             .map(|stage| stage.as_str())
             .unwrap_or("-"),
-        // The absence of exactly this field is what made the false stop take a
-        // cross-log investigation to root-cause.
         owner = record.owner.as_deref().unwrap_or("-"),
-        stalled,
     );
-    if !stalled {
-        return;
-    }
-    let stage = record.current_stage().unwrap_or(ArcStage::Implement);
-    stop_arc_for_session(
-        &ctx.supervisor,
-        &ctx.wheel,
-        &arc.session,
-        &arc.project,
-        &arc.name,
-        stage,
-        ArcStopReason::Stalled,
-        StopDelivery {
-            hand_back: HandBack::Arm,
-            record: true,
-        },
-    )
-    .await;
-    state.lock().await.remove(key);
 }
 
 /// What the settle decided this tick, for the `arc.tick` line (Table T02).
@@ -1704,11 +1526,10 @@ struct SettleVerdict {
 /// is what makes the gap between a turn ending and its wake unspendable, which
 /// is the gap the incident was decided in.
 ///
-/// Two stops go through ungated. `SessionGone` and `Stalled` are decided above
-/// the predicate's own idle gate, so they are reachable on a reading that is
-/// not idle at all — and neither is a claim about an instant: a session with no
-/// child is gone whenever it is looked at, and the clock has already waited
-/// half an hour.
+/// One stop goes through ungated. `SessionGone` is decided above the
+/// predicate's own idle gate, so it is reachable on a reading that is not idle
+/// at all, and it is not a claim about an instant: a session with no child is
+/// gone whenever it is looked at.
 ///
 /// **A withheld reading is also an unspent one**, and `last_done_count` is the
 /// one piece of memory that says so. It advances on any idle reading, which is
@@ -1754,7 +1575,7 @@ async fn settle_gate(
     if matches!(
         action,
         Some(ArcAction::Stop {
-            reason: ArcStopReason::SessionGone | ArcStopReason::Stalled,
+            reason: ArcStopReason::SessionGone,
             ..
         })
     ) {
@@ -1912,7 +1733,7 @@ struct SessionSnapshot {
     /// Its most recent turn was cancelled by the user.
     turn_cancelled: bool,
     /// How many turns the seated claude session has ended, of every opener —
-    /// the clock's motion signal, and never the horizon's.
+    /// what says a turn ended since the last reading, never the horizon's.
     turns_ended: u32,
     /// How many of those a prompt opened. The count, not the flag, because a
     /// pending prompt is read back by comparing against the count at the
@@ -1980,7 +1801,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         // two ([B04]). `BusyProbe::busy_session_ids` reaps on its way past because it is
         // the *recompute's* read of busyness; this is the runner's read of the
         // same facts for one entry, and without the calls here the reaper only
-        // ever ran on the recompute's clock — so a job stale past the horizon
+        // ever ran when the recompute did — so a job stale past the horizon
         // on an arc nobody was recomputing held its session busy indefinitely.
         // Same two calls, same order: jobs first, so one pass can take a
         // session all the way to quiet.
@@ -2138,8 +1959,6 @@ struct ArcReading {
     /// delivered prompt's own turn is later recognized against: a wake cannot
     /// be the answer to a prompt.
     turns_ended: u32,
-    /// The same, of every opener — the clock's motion signal.
-    all_turns_ended: u32,
     /// How many of the seated session's turns a wake opened ([P02]). Carried
     /// here as well as on the snapshot because `finish` takes a `&ArcReading`
     /// and no snapshot, and the marks a stop leaves behind are read from it.
@@ -2357,9 +2176,6 @@ fn read(
         // comparison is against the marks the stop left, which live in the
         // state map. `evaluate` stamps it on the one path that reads it.
         stopped_stage_moved: false,
-        // Runner memory too, and for the same reason: the clock is read
-        // against a stamp only the caller holds. `evaluate` stamps it.
-        stalled: false,
         // Runner memory as well: the horizon is measured against a stamp only
         // the state map holds, and the jobs are read from the same snapshot
         // `evaluate` already has in hand.
@@ -2391,7 +2207,6 @@ fn read(
         cited_paths,
         commits_since,
         turns_ended: session.prompt_turns_ended,
-        all_turns_ended: session.turns_ended,
         wake_turns_ended: session.wake_turns_ended,
         config,
         engine: session.engine,
@@ -3028,14 +2843,9 @@ async fn deliver_prompt(
         .sessions_recorder
         .record_wheel_prompt(&session, &text);
 
-    // A prompt delivered is motion, whichever kind it was — the arc did
-    // something, and the clock measures the silence *after* the last thing it
-    // did. Stamped unconditionally and before the compact-only block below,
-    // which is the only other writer here.
     {
         let mut map = state.lock().await;
         let entry = map.entry(key.to_string()).or_default();
-        entry.last_motion_at = Some(Instant::now());
         // The window this prompt was spent from is closed (Table T01). Left
         // standing it would still read as settled at the next tick, and the
         // same reading would buy a second prompt.
@@ -3435,10 +3245,6 @@ async fn rotate(
         // it — the seated session is new, and its counts start over.
         entry.quiet_turns = 0;
         entry.prompt_turns_seen = None;
-        entry.all_turns_seen = None;
-        // The fresh session's context starts over, so a comparison against
-        // the retiring one's would read as motion once and then as silence.
-        entry.tokens_seen = None;
         // A fresh stage carries no stop baseline. The entry a rotation reaches
         // may be the one a stop left behind — a resume rotates the stage the
         // stop named — and marks left standing would describe an arc that is
@@ -3448,11 +3254,6 @@ async fn rotate(
         // the session it described is the retiring one either way.
         entry.quiet_since = None;
         entry.quiet_marks = None;
-        // The runner acting is motion. A rotation restarts the clock even
-        // when the seated session never announces — what the clock then
-        // measures is the silence after the dispatch, which is the wedge, and
-        // not the silence before it, which the dispatch just answered.
-        entry.last_motion_at = Some(Instant::now());
     }
 
     match outcome {
@@ -3614,11 +3415,8 @@ impl ArcState {
         // counts are known right now. `rotate` clears them because a fresh
         // session's turns start over; here, clearing would make the *next*
         // turn end the tick that seeds, so the first quiet turn after a
-        // pick-up would go uncounted — and with the clock no longer reading
-        // an idle session ([P06]), nothing else would answer it.
+        // pick-up would go uncounted, and nothing else would answer it.
         self.prompt_turns_seen = Some(reading.turns_ended);
-        self.all_turns_seen = Some(reading.all_turns_ended);
-        self.tokens_seen = None;
         self.quiet_since = None;
         self.quiet_marks = None;
         // The arc is running again, so the baseline a stop left for whoever
@@ -3626,7 +3424,6 @@ impl ArcState {
         self.stop_marks = None;
         // Nothing was dispatched: the stage was already seated.
         self.in_flight_at = None;
-        self.last_motion_at = Some(Instant::now());
     }
 }
 
@@ -3944,12 +3741,9 @@ async fn continue_stage(
         // same reason: this session is the stage's own, so the turn that
         // answers the ask just sent is the next one its count moves past.
         entry.prompt_turns_seen = Some(reading.turns_ended);
-        entry.all_turns_seen = Some(reading.all_turns_ended);
-        entry.tokens_seen = None;
         entry.stop_marks = None;
         entry.quiet_since = None;
         entry.quiet_marks = None;
-        entry.last_motion_at = Some(Instant::now());
     }
 
     info!(
@@ -4408,9 +4202,8 @@ async fn finish(
     })
     .await;
     report_append(&project, &name, "arc-done", outcome);
-    // A finished arc keeps no memory at all. Nothing but the unseated clock's
-    // own sweep ever removed an entry, so a completed arc's `last_motion_at`
-    // and quiet count outlived it in the map for as long as tugcast ran. There
+    // A finished arc keeps no memory at all. Left standing, its quiet count
+    // would outlive it in the map for as long as tugcast ran. There
     // is no stop to leave marks for here, so the entry goes and nothing
     // replaces it. A done arc is resumable only at its audit, when that audit
     // goes stale, and the `arc-resume audit` that reopens it is a fresh start
@@ -5686,7 +5479,7 @@ Some context.
                 // the two tests that need a live foreign owner say so by
                 // overriding the field.
                 live_owner: |_| false,
-                // The harness drives `sweep` directly and ages the clock
+                // The harness drives `sweep` directly and ages the settle
                 // through `quiet_since`, so there is nothing to arm.
                 settle: None,
                 paths: Arc::new(Paths::from_env()),
@@ -5760,7 +5553,7 @@ Some context.
     /// holds the card for the join — so before the seated guard the next
     /// minute put the entry straight back and went on doing so until tugcast
     /// exited. The state map is the observable: an entry after the sweep is a
-    /// tick that read a finished arc's documents and clocked a stage nobody is
+    /// tick that read a finished arc's documents and judged a stage nobody is
     /// asking for turns.
     #[tokio::test]
     async fn no_tick_follows_arc_done() {
@@ -5912,8 +5705,7 @@ Some context.
     /// own account of itself, and a bridge retrying a crashed child goes on
     /// saying `Live`. Killed for real, tugcast held no child for the card,
     /// nothing replaced it, and the entry read `Live` indefinitely — a live
-    /// session producing nothing, which the predicate has no arm for and the
-    /// clock would only catch at the stall deadline half an hour later.
+    /// session producing nothing, which the predicate has no arm for.
     ///
     /// The absence is the fact, and [`CHILD_GONE_GRACE`] is what keeps an
     /// ordinary one-second retry from being read as a death.
@@ -6061,148 +5853,67 @@ Some context.
         }
     }
 
-    /// An arc whose session yields no snapshot at all is clocked, not dropped.
-    ///
-    /// The floor under every shape the machine cannot classify: `evaluate`
-    /// returned early on `None`, so no facts reached the predicate and — since
-    /// W6's clock is driven by facts — nothing counted the silence either. The
-    /// wait stays a wait, and a bounded one.
+    /// **An arc whose session yields no snapshot waits, and nothing stops it.**
+    /// Not seeing a session is not evidence about the session: the card may not
+    /// have spawned since a relaunch, or its seat may be another instance's. On
+    /// 2026-09-02 a second instance stopped a healthy audit on exactly that
+    /// reading. So however often this sweeps, and whoever owns the arc, the
+    /// record is left as it was.
     #[tokio::test]
-    async fn an_arc_with_no_snapshot_is_clocked_and_eventually_stops_as_stalled() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_start(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ".tug/arcs/demo/brief.md",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stage(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            "claude-1",
-            None,
-        )
-        .unwrap();
-
-        let (ctx, _entry, _register_rx) = harness(root).await;
-        // The entry the sweep would read, removed: `session_snapshot` answers
-        // `None`, which is the shape this covers.
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-
-        // The first tick seeds the stamp and decides nothing: silence tugcast
-        // did not watch is not silence it may hold against a stage.
-        sweep(&ctx, &state).await;
-        assert!(
-            read_arc(&Paths::from_env(), root, "demo")
-                .unwrap()
-                .stopped
-                .is_none(),
-            "the seed decides nothing"
-        );
-
-        // Age the stamp past the deadline rather than sleeping through it.
-        {
-            let mut map = state.lock().await;
-            for entry in map.values_mut() {
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(5));
+    async fn an_arc_with_no_snapshot_is_never_stopped() {
+        for owner in [None, Some("release-main")] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            project_with_document(root, ".tug/arcs/demo/brief.md");
+            tugarc_core::arc::append_arc_start(
+                &Paths::from_env(),
+                root,
+                "demo",
+                ".tug/arcs/demo/brief.md",
+            )
+            .unwrap();
+            if let Some(owner) = owner {
+                tugarc_core::arc::append_arc_owner(&Paths::from_env(), root, "demo", owner)
+                    .unwrap();
             }
-        }
-        sweep(&ctx, &state).await;
-        let record = read_arc(&Paths::from_env(), root, "demo").unwrap();
-        assert_eq!(
-            record
-                .stopped
-                .as_ref()
-                .map(|(stage, reason)| (*stage, reason.as_str())),
-            Some((ArcStage::Devise, ArcStopReason::Stalled.as_str())),
-            "a factless arc degrades to late, never to forever",
-        );
-    }
-
-    /// **A stopping arc is not clocked by the unseated sweep** ([B05]). The
-    /// `arc_action` pin cannot catch this: the unseated path never calls it.
-    /// It reads the record and stops directly, so the mark has to be read
-    /// here too, or a stop in flight is stopped a second time as `Stalled`.
-    #[tokio::test]
-    async fn a_stopping_arc_is_not_clocked_by_the_unseated_sweep() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_start(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ".tug/arcs/demo/brief.md",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stage(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            "claude-1",
-            None,
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stopping(&Paths::from_env(), root, "demo", ArcStage::Devise)
+            tugarc_core::arc::append_arc_stage(
+                &Paths::from_env(),
+                root,
+                "demo",
+                ArcStage::Devise,
+                "claude-1",
+                None,
+            )
             .unwrap();
 
-        let (ctx, _entry, _register_rx) = harness(root).await;
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-        // A clock already past the deadline, so the only thing between this
-        // sweep and a `Stalled` stop is the mark.
-        state.lock().await.insert(
-            demo_key(root),
-            ArcState {
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
-                ..Default::default()
-            },
-        );
+            let (ctx, _entry, _register_rx) = harness(root).await;
+            // The entry the sweep would read, removed: `session_snapshot`
+            // answers `None`, which is the shape this covers.
+            ctx.supervisor
+                .ledger
+                .lock()
+                .await
+                .remove(&TugSessionId::new("claude-1".to_string()));
+            let state = Arc::new(Mutex::new(HashMap::new()));
 
-        let stops_before = arc_stop_lines(root);
-        sweep(&ctx, &state).await;
-        sweep(&ctx, &state).await;
-
-        assert_eq!(arc_stop_lines(root), stops_before, "no `arc-stop` line");
-        let record = read_arc(&Paths::from_env(), root, "demo").unwrap();
-        assert!(record.stopped.is_none());
-        assert_eq!(
-            record.stopping,
-            Some(ArcStage::Devise),
-            "and the mark stands"
-        );
+            let swept_at = Instant::now();
+            for _ in 0..3 {
+                sweep(&ctx, &state).await;
+            }
+            assert_eq!(arc_stop_lines(root), 0, "owner {owner:?}");
+            assert_eq!(
+                next_deadline(&ctx, &state, swept_at).await,
+                None,
+                "and no moment is set at which it would be",
+            );
+        }
     }
 
     /// **A stopped record ages nothing on the unseated path either.** A stop
     /// written through the API over a card that hands back no snapshot never
     /// reaches `evaluate`'s stopped block, so the unseated sweep evicts the
     /// running memory itself, keeping the marks as found; otherwise the first
-    /// seated tick after a resume reads a clock older than the stop.
+    /// seated tick after a resume reads a quiet count older than the stop.
     #[tokio::test]
     async fn a_stopped_arc_is_evicted_by_the_unseated_sweep() {
         let dir = tempfile::tempdir().unwrap();
@@ -6245,7 +5956,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 quiet_turns: 1,
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
                 ..Default::default()
             },
         );
@@ -6254,7 +5964,6 @@ Some context.
 
         let map = state.lock().await;
         let stopped = &map[&demo_key(root)];
-        assert_eq!(stopped.last_motion_at, None, "the clock has nothing to age");
         assert_eq!(stopped.quiet_turns, 0);
         assert_eq!(stopped.last_done_count, None);
         assert_eq!(
@@ -6371,282 +6080,46 @@ Some context.
         );
     }
 
-    /// **A resume on an unspawned card is not clocked** ([B09]). The card the
-    /// resume names has no snapshot — the deck has not spawned it yet — so the
-    /// sweep lands here, reads silence, and would stop the arc as `Stalled` on
-    /// the tick after the press. That wait is the deck's own act rather than
-    /// silence, and the only thing that can tell the two apart at this depth
-    /// is the standing `resume` on the record.
+    /// **A live owner's arc is not this runner's to act on** ([`arc_ownership`]),
+    /// and a dead owner's is: somebody has to be able to drive it, and the only
+    /// instance that could is gone. The same quiet turn is re-asked under one
+    /// and left alone, its count included, under the other.
     #[tokio::test]
-    async fn a_resume_on_an_unspawned_card_is_not_clocked() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_start(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ".tug/arcs/demo/brief.md",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stage(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            "claude-1",
-            None,
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stop(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            ArcStopReason::StoppedByUser,
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_resume(&Paths::from_env(), root, "demo", ArcStage::Devise)
-            .unwrap();
+    async fn only_a_live_foreign_owner_stands_the_runner_down() {
+        for owner_is_live in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            implementing_project(root, "done", "pending");
+            tugarc_core::arc::append_arc_owner(&Paths::from_env(), root, "demo", "release-main")
+                .unwrap();
 
-        let (ctx, _entry, _register_rx) = harness(root).await;
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-        // A clock already past the deadline, so the only thing between this
-        // sweep and a `Stalled` stop is the standing resume.
-        state.lock().await.insert(
-            demo_key(root),
-            ArcState {
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
-                ..Default::default()
-            },
-        );
+            let (mut ctx, entry, _register_rx) = harness(root).await;
+            ctx.live_owner = if owner_is_live { |_| true } else { |_| false };
+            set_context(&entry, 100_000).await;
+            let state = Arc::new(Mutex::new(HashMap::new()));
+            state.lock().await.insert(
+                demo_key(root),
+                ArcState {
+                    last_done_count: Some(1),
+                    prompt_turns_seen: Some(0),
+                    ..Default::default()
+                },
+            );
 
-        let stops_before = arc_stop_lines(root);
-        sweep(&ctx, &state).await;
-        sweep(&ctx, &state).await;
+            sweep(&ctx, &state).await;
 
-        assert_eq!(arc_stop_lines(root), stops_before, "no `arc-stop` line");
-        let record = read_arc(&Paths::from_env(), root, "demo").unwrap();
-        assert!(record.stopped.is_none());
-        assert_eq!(
-            record.resume,
-            Some(ArcStage::Devise),
-            "and the resume is still there for the deck to answer",
-        );
-    }
-
-    /// Seed a project whose arc is owned by another instance, with the stall
-    /// deadline at one second — the shape `[F01]` arrived in.
-    fn foreign_owned_project(root: &Path, owner: &str) {
-        project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_start(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ".tug/arcs/demo/brief.md",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_owner(&Paths::from_env(), root, "demo", owner).unwrap();
-        tugarc_core::arc::append_arc_stage(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            "claude-1",
-            None,
-        )
-        .unwrap();
-    }
-
-    /// **The incident, made a test.** A second instance over one checkout reads
-    /// an arc it did not seat, cannot snapshot a session living in the other
-    /// tugcast's process, and lands on the unseated path — which is exactly
-    /// where the false `Stalled` receipt came from. With the owner alive, this
-    /// runner writes nothing however long it watches.
-    #[tokio::test]
-    async fn a_foreign_live_owner_is_never_clocked() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        foreign_owned_project(root, "release-main");
-
-        let (mut ctx, _entry, _register_rx) = harness(root).await;
-        ctx.live_owner = |owner| {
-            assert_eq!(owner, "release-main", "the probe asks about the owner");
-            true
-        };
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-
-        // Two sweeps with the clock aged past the deadline in between — the
-        // sequence that stops an unowned arc — and the arc is untouched.
-        sweep(&ctx, &state).await;
-        {
-            let mut map = state.lock().await;
-            for entry in map.values_mut() {
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(5));
-            }
+            let acted = usize::from(!owner_is_live);
+            assert_eq!(
+                submitted(&entry).await.len(),
+                acted,
+                "owner live: {owner_is_live}"
+            );
+            assert_eq!(
+                state.lock().await[&demo_key(root)].quiet_turns as usize,
+                acted,
+                "owner live: {owner_is_live}"
+            );
         }
-        sweep(&ctx, &state).await;
-
-        assert!(
-            read_arc(&Paths::from_env(), root, "demo")
-                .unwrap()
-                .stopped
-                .is_none(),
-            "a live owner's arc is not this runner's to stop"
-        );
-    }
-
-    /// **A crashed tugcast must not orphan an arc forever.** The owner is named
-    /// and gone, so somebody has to be able to clock it — and the only instance
-    /// that could is the one that died. `ForeignDead` proceeds exactly as an
-    /// unowned arc does.
-    #[tokio::test]
-    async fn a_foreign_dead_owner_is_clocked_like_any_other() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        foreign_owned_project(root, "release-main");
-
-        let (ctx, _entry, _register_rx) = harness(root).await;
-        // The harness's default probe already answers `false`; naming it here
-        // is what makes this test's arm the one it says it is.
-        assert!(!(ctx.live_owner)("release-main"));
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-
-        sweep(&ctx, &state).await;
-        {
-            let mut map = state.lock().await;
-            for entry in map.values_mut() {
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(5));
-            }
-        }
-        sweep(&ctx, &state).await;
-
-        let record = read_arc(&Paths::from_env(), root, "demo").unwrap();
-        assert_eq!(
-            record
-                .stopped
-                .as_ref()
-                .map(|(stage, reason)| (*stage, reason.as_str())),
-            Some((ArcStage::Devise, ArcStopReason::Stalled.as_str())),
-            "a dead owner's arc is reachable, or it is stuck forever",
-        );
-    }
-
-    /// **An unowned arc is every runner's to judge.** No `arc-owner` line at
-    /// all — every pre-owner arc, every standalone launch, every `cargo`-driven
-    /// test — behaves exactly as it did before ownership existed. This is the
-    /// arm that would turn a fix into a far worse regression if it drifted.
-    #[tokio::test]
-    async fn an_unowned_arc_is_this_runners_to_judge() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_start(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ".tug/arcs/demo/brief.md",
-        )
-        .unwrap();
-        tugarc_core::arc::append_arc_stage(
-            &Paths::from_env(),
-            root,
-            "demo",
-            ArcStage::Devise,
-            "claude-1",
-            None,
-        )
-        .unwrap();
-
-        let (mut ctx, _entry, _register_rx) = harness(root).await;
-        // Even with every instance in the world alive, an unowned arc never
-        // probes — so this predicate must not be reached.
-        ctx.live_owner = |_| panic!("an unowned arc probed liveness");
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-
-        sweep(&ctx, &state).await;
-        {
-            let mut map = state.lock().await;
-            for entry in map.values_mut() {
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(5));
-            }
-        }
-        sweep(&ctx, &state).await;
-
-        assert_eq!(
-            read_arc(&Paths::from_env(), root, "demo")
-                .unwrap()
-                .stopped
-                .as_ref()
-                .map(|(stage, reason)| (*stage, reason.as_str())),
-            Some((ArcStage::Devise, ArcStopReason::Stalled.as_str())),
-            "byte-identical to the no-owner behavior this preserves",
-        );
-    }
-
-    /// **The stand-down is total, not merely quiet.** Returning after seeding
-    /// `last_motion_at` would start a clock this runner must never read — and
-    /// would backdate the deadline if the arc later became this runner's, so
-    /// the first tick after an ownership change could stop it outright. The
-    /// state map must hold no stamp for an arc that was stood down.
-    #[tokio::test]
-    async fn standing_down_does_not_seed_the_clock() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        foreign_owned_project(root, "release-main");
-
-        let (mut ctx, _entry, _register_rx) = harness(root).await;
-        ctx.live_owner = |_| true;
-        ctx.supervisor
-            .ledger
-            .lock()
-            .await
-            .remove(&TugSessionId::new("claude-1".to_string()));
-        let state = Arc::new(Mutex::new(HashMap::new()));
-
-        sweep(&ctx, &state).await;
-
-        let map = state.lock().await;
-        assert!(
-            map.values().all(|entry| entry.last_motion_at.is_none()),
-            "a stood-down arc leaves no stamp, so a later ownership change \
-             starts the clock fresh rather than already expired"
-        );
     }
 
     #[tokio::test]
@@ -8255,91 +7728,6 @@ Some context.
         assert_eq!(retain_done_count(None, 4, false), None);
     }
 
-    /// **The clock's deadline, hang-shaped.** The wedge is a stage whose turn
-    /// started and never ended: no turn ends, no step closes, the runner acts
-    /// on nothing, so `last_motion_at` never moves again while the wall clock
-    /// does. The predicate takes its `now`, so the hang is synthesized here
-    /// rather than waited out — which is the only way a half-hour deadline is
-    /// testable at all.
-    #[test]
-    fn the_clock_runs_out_on_a_stamp_that_stops_moving() {
-        let timeout = Some(Duration::from_secs(1_800));
-        let start = Instant::now();
-
-        // Motion, then a hang: the stamp stands still and `now` walks past it.
-        assert!(
-            !clock_ran_out(Some(start), start + Duration::from_secs(1_799), timeout),
-            "a second inside the deadline is a stage still working"
-        );
-        assert!(
-            clock_ran_out(Some(start), start + Duration::from_secs(1_800), timeout),
-            "the deadline is inclusive — reaching it is running out"
-        );
-        assert!(clock_ran_out(
-            Some(start),
-            start + Duration::from_secs(7_200),
-            timeout
-        ));
-
-        // Motion restarts it. A turn ending, a step closing, or the runner
-        // acting re-stamps, and the hour that went before is not held against
-        // the stage.
-        let moved = start + Duration::from_secs(7_200);
-        assert!(!clock_ran_out(
-            Some(moved),
-            moved + Duration::from_secs(60),
-            timeout
-        ));
-    }
-
-    /// The two ways the clock declines to fire, both deliberate.
-    ///
-    /// An unstamped arc has not been *observed* yet — a restart's first sweep
-    /// seeds the stamp — and silence tugcast did not watch is not silence it
-    /// may stop a stage over. A `None` timeout is `arc_stall_secs = 0`: the
-    /// one way a project can ask for the old behaviour of waiting forever.
-    #[test]
-    fn an_unstamped_arc_and_a_disabled_clock_never_run_out() {
-        let start = Instant::now();
-        let long_after = start + Duration::from_secs(86_400);
-        assert!(!clock_ran_out(
-            None,
-            long_after,
-            Some(Duration::from_secs(1))
-        ));
-        assert!(!clock_ran_out(Some(start), long_after, None));
-    }
-
-    /// The default is far too slow to catch a stage that is merely slow, and
-    /// that is the point: the clock is the last resort under every other arm,
-    /// never a pacing device. A declared `0` turns it off; anything else is
-    /// taken at its word.
-    #[test]
-    fn the_declared_deadline_is_what_the_clock_uses() {
-        use tugtool_core::config::{ARC_STALL_SECS_DEFAULT, ArcConfig};
-        assert_eq!(
-            ArcConfig::default().stall_timeout(),
-            Some(Duration::from_secs(ARC_STALL_SECS_DEFAULT))
-        );
-        assert_eq!(
-            ArcConfig {
-                arc_stall_secs: Some(90),
-                ..ArcConfig::default()
-            }
-            .stall_timeout(),
-            Some(Duration::from_secs(90))
-        );
-        assert_eq!(
-            ArcConfig {
-                arc_stall_secs: Some(0),
-                ..ArcConfig::default()
-            }
-            .stall_timeout(),
-            None,
-            "zero is the clock turned off, not a deadline of no time at all"
-        );
-    }
-
     #[test]
     fn the_receipt_names_every_stage_its_model_and_its_session() {
         let receipt = format_arc_receipt(&done_record(vec![
@@ -8670,8 +8058,7 @@ Some context.
         .unwrap();
     }
 
-    /// Age the window back past the settle rather than sleeping through it —
-    /// the same shape the clock's tests use on `last_motion_at`.
+    /// Age the window back past the settle rather than sleeping through it.
     async fn age_the_settle(state: &Arc<Mutex<HashMap<String, ArcState>>>, by: Duration) {
         let mut map = state.lock().await;
         for entry in map.values_mut() {
@@ -8990,8 +8377,7 @@ Some context.
     /// every busy reading put a line under the arc for the whole of ordinary
     /// execution — and, with no job to read an age off, one that said `0s`
     /// forever. A stage working is not a wheel stuck: mid-turn there is no
-    /// edge the wheel is declining to take, and a turn that never ends is the
-    /// stall clock's with a receipt of its own.
+    /// edge the wheel is declining to take.
     #[tokio::test]
     async fn a_turn_in_flight_is_not_a_wait() {
         let dir = tempfile::tempdir().unwrap();
@@ -9432,7 +8818,6 @@ Some context.
                 // At the horizon already: the next quiet turn is the stop.
                 quiet_turns: QUIET_TURN_HORIZON - 1,
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -9548,7 +8933,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -9619,71 +9003,101 @@ Some context.
         );
     }
 
-    /// **An idle session is never the clock's** ([P06]). Before this the
-    /// stall deadline was a second answer to a stage that had ended one quiet
-    /// turn — and the slower, wronger one: the horizon answers that stage in
-    /// one turn with a re-ask, while the clock answered it half an hour later
-    /// with a sentence about silence.
-    ///
-    /// The clock's one job is a turn that never ends, and this drives both
-    /// halves against the same aged stamp: idle decides nothing, and the very
-    /// same staleness with a turn in flight is the stop.
+    /// **A turn is never stopped for running long.** A stage whose turn is one
+    /// command that runs for an hour ends no turn, closes no step and grows no
+    /// context until the command returns, and that is a stage working. On
+    /// 2027-01-01 an arc was stopped as gone silent thirty minutes into a
+    /// measuring run with three processes at full load. So no number of sweeps
+    /// over a turn in flight on a live child decides anything, and no deadline
+    /// is set at which one would.
     #[tokio::test]
-    async fn a_quiet_idle_session_is_not_stalled() {
+    async fn a_turn_is_never_stopped_for_running_long() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         implementing_project(root, "done", "pending");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
 
         let (ctx, entry, _register_rx) = harness(root).await;
         set_context(&entry, 100_000).await;
         asked(&entry, 1).await;
+        {
+            let mut guard = entry.lock().await;
+            guard.stage_turn_active(true);
+            guard.child_pid = Some(1);
+            guard.child_start_time = Some(1);
+            // Hours since the turn last said anything.
+            guard.turn_last_frame_at = Instant::now().checked_sub(Duration::from_secs(4 * 60 * 60));
+        }
         let state = Arc::new(Mutex::new(HashMap::new()));
-        state.lock().await.insert(
-            demo_key(root),
-            ArcState {
-                last_done_count: Some(1),
-                prompt_turns_seen: Some(1),
-                all_turns_seen: Some(1),
-                // The re-ask is already out, so the horizon has nothing to say
-                // either: whatever this sweep decides, the clock decided it.
-                quiet_turns: 1,
-                pending: Some(PendingPrompt {
-                    kind: PromptKind::StillOpen { steps: (2, 2) },
-                    turns_ended_at: 1,
-                }),
-                // Aged past the deadline rather than slept through.
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
-                ..Default::default()
-            },
-        );
 
-        sweep(&ctx, &state).await;
+        let swept_at = Instant::now();
+        for _ in 0..3 {
+            sweep(&ctx, &state).await;
+        }
+
         assert_eq!(
             read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
             None,
-            "an idle reading has an edge, and the clock is not what judges it",
+            "a long turn is a stage working",
         );
+        assert!(
+            submitted(&entry).await.is_empty(),
+            "and it is asked nothing"
+        );
+        assert_eq!(
+            next_deadline(&ctx, &state, swept_at).await,
+            None,
+            "and nothing is waiting for it to run out of time",
+        );
+    }
 
-        // The same staleness, now over a turn that is not ending. That is the
-        // one shape the clock exists for.
-        entry.lock().await.stage_turn_active(true);
+    /// The waits that do end by themselves each set the moment the loop wakes
+    /// at: nothing polls, so a deadline missing here is a wait that never ends.
+    #[tokio::test]
+    async fn each_wait_with_an_end_sets_the_next_wake() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        implementing_project(root, "done", "pending");
+
+        let (ctx, entry, _register_rx) = harness(root).await;
+        let state = Arc::new(Mutex::new(HashMap::new()));
+        let swept_at = Instant::now();
+        sweep(&ctx, &state).await;
+        // The sweep prompted the next step; that turn is over and answered.
+        entry.lock().await.stage_turn_active(false);
+        assert_eq!(next_deadline(&ctx, &state, swept_at).await, None);
+
+        // A job left open by a turn that ended: the reaper's horizon.
+        let opened = Instant::now();
+        entry
+            .lock()
+            .await
+            .open_jobs
+            .insert("t1".to_owned(), bash_job(opened));
+        let reaped = next_deadline(&ctx, &state, swept_at).await.unwrap();
+        assert!(reaped > opened + super::super::agent_supervisor::JOB_REAP_HORIZON);
+
+        // A boundary that job is holding: sooner.
+        let boundary = Instant::now() + Duration::from_secs(120);
         state
             .lock()
             .await
             .get_mut(&demo_key(root))
             .unwrap()
-            .last_motion_at = Some(Instant::now() - Duration::from_secs(5));
-        sweep(&ctx, &state).await;
+            .boundary_due = Some(boundary);
+        assert_eq!(next_deadline(&ctx, &state, swept_at).await, Some(boundary));
 
+        // A child that died: sooner still.
+        let gone = Instant::now();
+        entry.lock().await.child_gone_at = Some(gone);
         assert_eq!(
-            read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
-            Some((ArcStage::Implement, "stalled".to_string())),
-            "a turn that never ends is answered by the clock or by nothing at all",
+            next_deadline(&ctx, &state, swept_at).await,
+            Some(gone + CHILD_GONE_GRACE)
+        );
+
+        // And each is answered once: a sweep that began after it has read it.
+        assert_eq!(
+            next_deadline(&ctx, &state, gone + CHILD_GONE_GRACE).await,
+            Some(boundary),
         );
     }
 
@@ -9704,7 +9118,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -9731,8 +9144,7 @@ Some context.
     ///
     /// Every field the runner holds describes a stage that is being asked for
     /// turns. After a stop none of that is true, and each field left standing
-    /// is a fact that can only get wronger: `last_motion_at` ages, so the
-    /// clock's next read of it is a stall the stop already accounted for, and
+    /// is a fact that can only get wronger:
     /// `quiet_turns` is at the horizon, so anything that does let a tick
     /// through re-stops immediately.
     #[tokio::test]
@@ -9749,7 +9161,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -9768,11 +9179,9 @@ Some context.
 
         let map = state.lock().await;
         let after = &map[&demo_key(root)];
-        assert_eq!(after.last_motion_at, None, "the clock has nothing to age");
         assert_eq!(after.quiet_turns, 0, "no turns are held against a stop");
         assert_eq!(after.in_flight_at, None);
         assert_eq!(after.prompt_turns_seen, None);
-        assert_eq!(after.all_turns_seen, None);
         assert_eq!(
             after.stop_marks,
             Some(StopMarks {
@@ -9786,7 +9195,7 @@ Some context.
     /// **A user stop evicts the arc's memory** ([B06], [P11]) exactly as the
     /// wheel's stops do — through the same helper, on the wheel's own map.
     /// Before this the CONTROL-frame stop never touched the runner's state,
-    /// so a stale clock, a quiet count at the horizon and a pending prompt all
+    /// so a quiet count at the horizon and a pending prompt both
     /// outlived the stop with no marks beside them.
     #[tokio::test]
     async fn a_user_stop_evicts_the_arcs_memory() {
@@ -9819,7 +9228,6 @@ Some context.
         ctx.wheel.arc_memory.lock().await.insert(
             demo_key(root),
             ArcState {
-                last_motion_at: Some(Instant::now() - Duration::from_secs(600)),
                 quiet_turns: 2,
                 pending: Some(PendingPrompt {
                     kind: PromptKind::Continue { steps: (2, 2) },
@@ -9827,7 +9235,6 @@ Some context.
                 }),
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(1),
-                all_turns_seen: Some(1),
                 ..Default::default()
             },
         );
@@ -9851,12 +9258,10 @@ Some context.
 
         let map = ctx.wheel.arc_memory.lock().await;
         let after = &map[&demo_key(root)];
-        assert_eq!(after.last_motion_at, None, "the clock has nothing to age");
         assert_eq!(after.quiet_turns, 0, "no turns are held against a stop");
         assert!(after.pending.is_none(), "no prompt is waited on");
         assert_eq!(after.last_done_count, None);
         assert_eq!(after.prompt_turns_seen, None);
-        assert_eq!(after.all_turns_seen, None);
         assert_eq!(
             after.stop_marks,
             Some(StopMarks {
@@ -9872,22 +9277,17 @@ Some context.
     /// `finish`, so the running arc's memory used to outlive those stops whole:
     /// an audit that stopped itself for a decision was answered 47 minutes
     /// later, and the first tick of the resumed record read a turn in flight
-    /// against a clock last stamped before the stop — "went silent", two
+    /// against memory from before the stop, and stopped the arc again two
     /// seconds after the user typed.
     ///
     /// The eviction is a property of the record: any tick that reads a stop
     /// leaves the entry holding its marks and nothing else, so the first tick
-    /// after the resume seeds a fresh clock.
+    /// after the resume starts fresh.
     #[tokio::test]
     async fn a_stop_the_runner_did_not_write_ages_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         implementing_project(root, "done", "pending");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
 
         let (ctx, entry, _register_rx) = harness(root).await;
         set_context(&entry, 100_000).await;
@@ -9897,16 +9297,13 @@ Some context.
             done_count: 1,
         };
         let state = Arc::new(Mutex::new(HashMap::new()));
-        // A running arc's memory, with the clock aged past the deadline rather
-        // than slept through.
+        // A running arc's memory.
         state.lock().await.insert(
             demo_key(root),
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(1),
-                all_turns_seen: Some(1),
                 quiet_turns: 1,
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
                 stop_marks: Some(marks),
                 ..Default::default()
             },
@@ -9926,11 +9323,9 @@ Some context.
         {
             let map = state.lock().await;
             let stopped = &map[&demo_key(root)];
-            assert_eq!(stopped.last_motion_at, None, "the clock has nothing to age");
             assert_eq!(stopped.quiet_turns, 0, "no turns are held against a stop");
             assert_eq!(stopped.last_done_count, None);
             assert_eq!(stopped.prompt_turns_seen, None);
-            assert_eq!(stopped.all_turns_seen, None);
             assert_eq!(
                 stopped.stop_marks,
                 Some(marks),
@@ -9942,19 +9337,12 @@ Some context.
         tugarc_core::arc::append_arc_resume(&Paths::from_env(), root, "demo", ArcStage::Implement)
             .unwrap();
         entry.lock().await.stage_turn_active(true);
-        let before_resume_tick = Instant::now();
         sweep(&ctx, &state).await;
 
         assert_eq!(
             read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
             None,
             "silence under a stop is not silence held against the resumed stage",
-        );
-        assert!(
-            state.lock().await[&demo_key(root)]
-                .last_motion_at
-                .is_some_and(|at| at >= before_resume_tick),
-            "the first tick after the resume seeds the clock",
         );
     }
 
@@ -10095,7 +9483,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -10125,69 +9512,13 @@ Some context.
         );
     }
 
-    /// The other half of [P02], and the reason the two counts cannot be one:
-    /// a wake-opened turn end is not an *answer*, but it is unmistakably the
-    /// arc **moving**. The clock reads every opener, so a stage whose only
-    /// visible life is its background work is never called stalled.
+    /// A stopped record is never stopped a second time, however often it is
+    /// swept.
     #[tokio::test]
-    async fn a_wake_opened_turn_end_is_motion_for_the_clock() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        implementing_project(root, "done", "pending");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
-
-        let (ctx, entry, _register_rx) = harness(root).await;
-        set_context(&entry, 100_000).await;
-        asked(&entry, 1).await;
-        let state = Arc::new(Mutex::new(HashMap::new()));
-        state.lock().await.insert(
-            demo_key(root),
-            ArcState {
-                last_done_count: Some(1),
-                prompt_turns_seen: Some(1),
-                all_turns_seen: Some(1),
-                // Aged past the deadline rather than slept through it.
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
-                ..Default::default()
-            },
-        );
-
-        // Nothing the stage was asked for has moved — only the harness's own
-        // turn, which is exactly the reading the clock must accept.
-        let before_wake = Instant::now();
-        woke(&entry).await;
-        sweep(&ctx, &state).await;
-
-        assert_eq!(
-            read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
-            None,
-            "a wake is motion, so the clock never ran out",
-        );
-        let map = state.lock().await;
-        let after = &map[&demo_key(root)];
-        assert!(
-            after.last_motion_at.is_some_and(|at| at >= before_wake),
-            "and the stamp moved to the wake rather than staying five seconds stale",
-        );
-    }
-
-    /// The wedge the incident sat in overnight: the clock ran over a record
-    /// that had already stopped, so the arc was re-stopped by a silence its
-    /// own stop had caused.
-    #[tokio::test]
-    async fn the_clock_is_never_read_on_a_stopped_record() {
+    async fn a_stopped_record_is_not_stopped_again() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         project_with_document(root, ".tug/arcs/demo/brief.md");
-        std::fs::write(
-            root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-        )
-        .unwrap();
         tugarc_core::arc::append_arc_start(
             &Paths::from_env(),
             root,
@@ -10209,13 +9540,13 @@ Some context.
             root,
             "demo",
             ArcStage::Devise,
-            ArcStopReason::Stalled,
+            ArcStopReason::ImplementIdle,
         )
         .unwrap();
 
         let (ctx, _entry, _register_rx) = harness(root).await;
         let state = Arc::new(Mutex::new(HashMap::new()));
-        // The entry a stop leaves behind: no clock, and marks.
+        // The entry a stop leaves behind: its marks.
         state.lock().await.insert(
             demo_key(root),
             ArcState {
@@ -10233,27 +9564,20 @@ Some context.
             stops_before,
             "a stopped arc is never stopped a second time",
         );
-        assert_eq!(
-            state.lock().await[&demo_key(root)].last_motion_at,
-            None,
-            "no tick stamped motion on a record that had already ended",
-        );
     }
 
-    /// **The incident's morning.** The arc stopped the evening before, the
-    /// clock's deadline ran out over the stopped record all night, and the
-    /// user pressed Resume. The resume must win: the staleness is a fact
-    /// about the silence the stop itself caused, and re-stopping on it is
-    /// what undid both of the user's presses within 160 ms.
+    /// **The incident's morning.** The arc stopped the evening before and the
+    /// user pressed Resume. The resume is answered, and nothing stops the arc
+    /// again over it.
     #[tokio::test]
-    async fn a_resume_after_a_stale_clock_is_answered_and_never_re_stopped() {
+    async fn a_resume_is_answered_and_never_re_stopped() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         project_with_document(root, ".tug/arcs/demo/brief.md");
         std::fs::write(root.join(".tug/arcs/demo/plan.md"), LINTING_PLAN).unwrap();
         std::fs::write(
             root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
+            "[tugtool.arc]\nidle_settle_secs = 0\n",
         )
         .unwrap();
         tugarc_core::arc::append_arc_start(
@@ -10277,25 +9601,16 @@ Some context.
             root,
             "demo",
             ArcStage::Review,
-            ArcStopReason::Stalled,
+            ArcStopReason::ImplementIdle,
         )
         .unwrap();
         // The press. `arc-resume` clears the stop and names the stage to run
-        // again, so the tick that follows reads a live record with a stale
-        // clock behind it — the exact pairing the arm order settles.
+        // again, so the tick that follows reads a live record.
         tugarc_core::arc::append_arc_resume(&Paths::from_env(), root, "demo", ArcStage::Review)
             .unwrap();
 
         let (ctx, _entry, _register_rx) = harness(root).await;
         let state = Arc::new(Mutex::new(HashMap::new()));
-        // Overnight. Aged rather than slept through.
-        state.lock().await.insert(
-            demo_key(root),
-            ArcState {
-                last_motion_at: Some(Instant::now() - Duration::from_secs(5)),
-                ..Default::default()
-            },
-        );
 
         sweep(&ctx, &state).await;
 
@@ -10311,7 +9626,7 @@ Some context.
                 .unwrap()
                 .stopped
                 .is_none(),
-            "the stale clock never got to re-stop the arc the user just resumed",
+            "the arc the user just resumed is running",
         );
     }
 
@@ -11106,7 +10421,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -11203,9 +10517,8 @@ Some context.
     /// The step that undid the stop is the step the wheel owes a continue
     /// prompt for, and the stop was the only reason nobody sent one. A
     /// reversal that recorded the current done-count would spend that
-    /// boundary on itself, leaving an arc that is not stopped, is not clocked
-    /// (an idle session is never the clock's, [P06]), and is never asked for
-    /// anything again — a worse ending than the wrong stop it replaced,
+    /// boundary on itself, leaving an arc that is not stopped and is never
+    /// asked for anything again — a worse ending than the wrong stop it replaced,
     /// because it leaves no receipt at all.
     #[tokio::test]
     async fn a_reversed_arc_walks_on_from_the_step_that_undid_the_stop() {
@@ -11222,7 +10535,6 @@ Some context.
             ArcState {
                 last_done_count: Some(0),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -11360,11 +10672,9 @@ Some context.
     }
 
     /// **The guard** ([P11]). The incident's morning undid two Resume
-    /// presses within 160 ms each, because the stall clock outranked the resume
-    /// and the runner's memory outlived the stop. A resume followed by a clock
-    /// long since run out must produce no second stop — and the settle is what
-    /// makes the window this test drives a real one rather than a lucky
-    /// ordering.
+    /// presses within 160 ms each. A resume must produce no second stop, and
+    /// the settle is what makes the window this test drives a real one rather
+    /// than a lucky ordering.
     #[tokio::test]
     async fn a_resume_is_never_re_stopped_within_the_settle() {
         let dir = tempfile::tempdir().unwrap();
@@ -11372,7 +10682,7 @@ Some context.
         implementing_project(root, "done", "pending");
         std::fs::write(
             root.join(".tugtool/config.toml"),
-            "[tugtool.arc]\nidle_settle_secs = 5\narc_stall_secs = 1\n",
+            "[tugtool.arc]\nidle_settle_secs = 5\n",
         )
         .unwrap();
 
@@ -11392,14 +10702,6 @@ Some context.
 
         let state = Arc::new(Mutex::new(HashMap::new()));
         sweep(&ctx, &state).await;
-        // The overnight clock: a deadline that ran out over a silence the stop
-        // had already accounted for.
-        {
-            let mut map = state.lock().await;
-            for entry in map.values_mut() {
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(600));
-            }
-        }
         sweep(&ctx, &state).await;
         sweep(&ctx, &state).await;
 
@@ -11431,7 +10733,6 @@ Some context.
             ArcState {
                 last_done_count: Some(1),
                 prompt_turns_seen: Some(0),
-                all_turns_seen: Some(0),
                 ..Default::default()
             },
         );
@@ -12091,7 +11392,6 @@ Some context.
             ArcState {
                 last_done_count: Some(0),
                 prompt_turns_seen: Some(1),
-                all_turns_seen: Some(1),
                 ..Default::default()
             },
         );
@@ -12533,11 +11833,11 @@ Some context.
     /// the order frames actually arrived in on the night of 2026-09-03 and the
     /// orders that neighbour it — because the defect was never in one
     /// mechanism's logic. Each part was defensible alone: a turn end is an
-    /// edge, an idle reading is idle, a horizon of two is patient, a clock of
-    /// half an hour is generous. The arc stopped because they met in one
-    /// order, and only a sequence can hold that.
+    /// edge, an idle reading is idle, a horizon of two is patient. The arc
+    /// stopped because they met in one order, and only a sequence can hold
+    /// that.
     ///
-    /// No test here sleeps. The settle and the clock are aged by hand, which
+    /// No test here sleeps. The settle is aged by hand, which
     /// is the same thing a wall clock would have said and is over in
     /// microseconds.
     mod frame_sequences {
@@ -12800,32 +12100,17 @@ Some context.
         }
 
         /// **Sequence 4 — the incident's morning.** The arc stopped in the
-        /// evening, the clock aged over the stopped record all night, and the
-        /// user pressed Resume. Both presses were undone within 160 ms,
-        /// because the stall arm outranked the resume and the runner's memory
-        /// outlived the stop.
+        /// evening and the user pressed Resume. Both presses were undone within
+        /// 160 ms, because the runner's memory outlived the stop.
         #[tokio::test]
-        async fn a_resume_then_a_tick_never_stalls() {
+        async fn a_resume_then_a_tick_never_re_stops() {
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path();
             implementing_project(root, "done", "pending");
-            std::fs::write(
-                root.join(".tugtool/config.toml"),
-                "[tugtool.arc]\nidle_settle_secs = 0\narc_stall_secs = 1\n",
-            )
-            .unwrap();
 
             let (ctx, entry, _register_rx) = harness(root).await;
             let state = stopped_at_the_horizon(&ctx, &entry, root).await;
             let _ = drained(&entry).await;
-
-            // Overnight, aged rather than slept through. The stop left no
-            // clock to age, which is the first half of the answer.
-            assert_eq!(
-                state.lock().await[&demo_key(root)].last_motion_at,
-                None,
-                "a stop evicts the memory of a running arc",
-            );
 
             // The press.
             tugarc_core::arc::append_arc_resume(
@@ -12835,17 +12120,12 @@ Some context.
                 ArcStage::Implement,
             )
             .unwrap();
-            {
-                let mut map = state.lock().await;
-                let entry = map.get_mut(&demo_key(root)).unwrap();
-                entry.last_motion_at = Some(Instant::now() - Duration::from_secs(5));
-            }
             sweep(&ctx, &state).await;
 
             assert_eq!(
                 read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
                 None,
-                "the stale clock never got to re-stop the arc the user resumed",
+                "the arc the user resumed is running",
             );
             assert!(
                 arc_log_markers(root)
@@ -12854,7 +12134,7 @@ Some context.
                 "and the resume was answered on the stage's own session",
             );
 
-            // A second tick over the same staleness says the same thing.
+            // A second tick says the same thing.
             sweep(&ctx, &state).await;
             assert_eq!(
                 read_arc(&Paths::from_env(), root, "demo").unwrap().stopped,
@@ -12880,7 +12160,6 @@ Some context.
                 ArcState {
                     last_done_count: Some(1),
                     prompt_turns_seen: Some(0),
-                    all_turns_seen: Some(0),
                     ..Default::default()
                 },
             );

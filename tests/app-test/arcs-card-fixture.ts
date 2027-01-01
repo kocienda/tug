@@ -175,7 +175,7 @@ export function withArcsCardScratch(): ArcsCardScratch {
     // The log line is appended rather than driven through `arc run`, which is
     // what writes it in life: the runner would seat a stage and start rotating
     // this arc, and the fixture wants the record without the machinery. It is
-    // the same route `at0503` and `at0510` take, for the same reason.
+    // the same route `at0503` takes, for the same reason.
     const log = arcLogPath(scratch.dataRoot);
 
     const planned2 = createArc(projectDir(), PLANNED_ARC, "at0407 planned fixture", cli);

@@ -183,19 +183,11 @@ pub enum ArcStopReason {
     /// and asking a third time is asking the same question louder; handing the
     /// card back is what puts a person in front of it.
     ImplementIdle,
-    /// The arc's clock ran out: no turn ended, no step closed, and the runner
-    /// did nothing, for the whole of the stall deadline.
-    ///
-    /// The one stop measured against a wall clock. Every other arm is decided
-    /// on an edge, and the two shapes this catches produce no edge at all: a
-    /// stage hung mid-turn (`session_idle` never becomes true, so nothing
-    /// downstream is ever consulted) and a stage that ends one turn without
-    /// closing a step and then goes silent (the quiet-turn horizon sits at 1
-    /// forever, because it too counts turns that end).
-    ///
-    /// Resumable, and spoken like every other stop. Skew: an older reader
-    /// takes the note as the free-text string it already was, so this word
-    /// costs it nothing — `ArcRecord::stopped` has always carried a `String`.
+    /// **Read, never written.** Tug once stopped an arc whose turn ran half an
+    /// hour without ending, and called it silent; a long command is a stage
+    /// working, so nothing stops an arc on elapsed time any more. The word stays
+    /// so a log that already carries it still reads, and so a stage that goes on
+    /// working after such a stop still undoes it.
     Stalled,
     /// The stage met a decision that is the user's to make and stopped rather
     /// than asking.
@@ -353,7 +345,7 @@ impl ArcStopReason {
     /// so a thing life on the stopped stage may undo ([P05], Table T03).
     ///
     /// The five are the ones the machine inferred from a stage not speaking:
-    /// the horizon's `implement idle`, the clock's `stalled`, and the three
+    /// the horizon's `implement idle`, an old log's `stalled`, and the three
     /// read off documents a stage was given a turn to write and did not. Every
     /// one of them is a claim that nothing is happening, and a session that
     /// then moves is that claim being wrong.
@@ -424,7 +416,7 @@ impl ArcStopReason {
                 "the implement stage was asked twice and closed no step"
             }
             ArcStopReason::Stalled => {
-                "it went silent — no turn ended and no step closed before the arc's clock ran out"
+                "an earlier Tug stopped it because its turn ran for more than half an hour"
             }
             ArcStopReason::NeedsDecision => {
                 "it met a decision that is yours to make, so it stopped rather than asking"
@@ -2101,8 +2093,8 @@ mod tests {
         );
     }
 
-    /// **A stop written over a standing resume keeps it** ([B09]). The resume
-    /// arm stops a hung turn as `stalled` without clearing the resume the user
+    /// **A stop written over a standing resume keeps it** ([B09]). The stop
+    /// does not clear the resume the user
     /// pressed, which is only safe if the fold leaves it standing: the record
     /// then carries both, decides nothing, and the next press writes a fresh
     /// `arc-resume` that clears `stopped` and makes the arm fire.
