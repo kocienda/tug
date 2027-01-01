@@ -63,12 +63,13 @@ export interface GestureFrameArmReading {
  *
  * `screen.width`/`height` are the mode's logical size — 3200x1800 on a Studio
  * Display running the "looks like 3200x1800" scaled mode — and
- * `devicePixelRatio` is the backing multiplier over it. Together they name the
- * mode without anybody having to remember which one they were in.
+ * `devicePixelRatio` is the backing multiplier over it, times View › Zoom.
+ * Together they name the mode without anybody having to remember which one
+ * they were in.
  *
- * `zoomFactor` is View › Zoom. It is the deck root's transform, which never
- * moves `devicePixelRatio`, so without it a reading taken at 200 % is
- * indistinguishable from one at 100 %.
+ * `zoomFactor` is View › Zoom. `devicePixelRatio` already holds it, so the
+ * display's own multiplier is the ratio divided by this, and without it a 2×
+ * display at 100 % is indistinguishable from a 1× one at 200 %.
  */
 export interface GestureFrameDisplay {
   readonly widthPx: number;

@@ -560,6 +560,9 @@ final class BodyViewController {
 
     var webViews: [WKWebView] { bodies.map(\.webView) }
 
+    /// Every web view here that draws View › Zoom: the bodies and the overlay.
+    var zoomedWebViews: [WKWebView] { webViews + (overlayView.map { [$0] } ?? []) }
+
     /// The web view of the card's body, whatever its state — what the
     /// harness evaluates and clicks in when a verb names a card.
     func view(for cardId: String) -> WKWebView? {
@@ -599,6 +602,7 @@ final class BodyViewController {
         let config = window.makeWebViewConfiguration(forShell: false)
         let view = ClickThroughWebView(frame: .zero, configuration: config)
         view.setValue(false, forKey: "drawsBackground")
+        window.rasterizeAtZoom(view)
         view.navigationDelegate = window
         view.uiDelegate = window
         view.allowsBackForwardNavigationGestures = false
@@ -788,6 +792,7 @@ final class BodyViewController {
         // No backing of its own: what the page does not paint is the
         // container's surface, the pane's colour, rather than white.
         webView.setValue(false, forKey: "drawsBackground")
+        window.rasterizeAtZoom(webView)
         // The harness's visible tier reads frames off bodies too, and a body
         // is its own web view with its own occlusion switch.
         if AppDelegate.harnessPidMode { MainWindow.keepRenderingWhenCovered(webView) }

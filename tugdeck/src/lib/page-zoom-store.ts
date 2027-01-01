@@ -23,6 +23,20 @@
  * the same question (`offsetWidth` for a rect's width), reading it is better
  * than converting. Nothing patches a DOM prototype to hide the difference.
  *
+ * # The raster
+ *
+ * WebKit draws a composited layer at the page's device scale and never at a
+ * transform above it, so the transform alone would stretch every card's
+ * layer. The host therefore sets the page's device scale to the display's
+ * backing scale × the factor (`MainWindow.rasterizeAtZoom`), and each layer is
+ * drawn at the size it is shown. The shell's is set just ahead of the step. A
+ * card's or the overlay's is set once that page says it has written the
+ * transform ({@link tellHostZoomDrawn}): a page whose ratio moved first would
+ * lay out and repaint whole at the factor it is leaving, in a frame already
+ * sized for the next one, and mount its whole transcript to fill it. So
+ * `devicePixelRatio` is device px per *layout* px, the zoom already in it
+ * (`lib/device-pixel-ratio.ts`): nothing multiplies it by the factor.
+ *
  * # What one apply writes
  *
  * In one task: the root's inline `transform`, and on `:root` the two custom
@@ -69,7 +83,7 @@
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { Subscribable } from "@/lib/subscribable";
 import { answerPageCall, installHostChannel, onHostMessage, postToHost } from "@/host/channel";
-import { pageZoomApplyCall, pageZoomToHost, pageZoomToPage } from "@/host/declarations/services";
+import { pageZoomApplyCall, pageZoomToHost, pageZoomToPage, zoomDrawnToHost } from "@/host/declarations/services";
 
 export interface PageZoomSnapshot {
   /** The factor the deck is at, or is going to while `zooming`. */
@@ -398,6 +412,22 @@ export function pageZoomLevelOf(factor: number): number | null {
  */
 export function requestPageZoom(factor: number): void {
   postToHost(pageZoomToHost, { factor });
+}
+
+/** The factor the host was last told this page has drawn. */
+let toldDrawn: number | null = null;
+
+/**
+ * Tell the host this page's transform is at the store's factor, so its layers
+ * are rasterized there. For a page that takes the zoom from the deck's facts
+ * (a card's, the overlay's), after it has written it; the shell's is the
+ * host's own step.
+ */
+export function tellHostZoomDrawn(): void {
+  const factor = pageZoomStore.getFactor();
+  if (factor === toldDrawn) return;
+  toldDrawn = factor;
+  postToHost(zoomDrawnToHost, { factor });
 }
 
 /** The store the zoom receivers feed, and how to take them back. */

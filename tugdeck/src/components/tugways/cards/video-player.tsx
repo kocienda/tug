@@ -45,6 +45,7 @@ import { useResponder } from "@/components/tugways/use-responder";
 import { useKeybindings } from "@/components/tugways/use-keybindings";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
+import { useDevicePixelRatio } from "@/lib/device-pixel-ratio";
 import { blobUrl } from "@/lib/file-kinds";
 import { mediaFailureText, probeMediaFailure, type MediaFailure } from "@/lib/media-failure";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
@@ -114,6 +115,8 @@ export function VideoPlayer({ path, version, label, onAspect, folded }: VideoPla
   const [length, setLength] = React.useState<string | null>(null);
   const [framed, setFramed] = React.useState(false);
   const thumbnailRef = React.useRef<HTMLCanvasElement | null>(null);
+  // The thumbnail is drawn at device resolution, so a zoom step redraws it.
+  const dpr = useDevicePixelRatio();
 
   const drawFrame = React.useCallback((): void => {
     const video = videoRef.current;
@@ -127,7 +130,7 @@ export function VideoPlayer({ path, version, label, onAspect, folded }: VideoPla
     if (folded !== true) return;
     videoRef.current?.pause();
     drawFrame();
-  }, [folded, drawFrame]);
+  }, [folded, drawFrame, dpr]);
 
   const handleError = React.useCallback((): void => {
     const video = videoRef.current;

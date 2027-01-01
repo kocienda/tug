@@ -16,8 +16,11 @@
  *
  * The zoom is set through the harness's `setPageZoom`, which runs the host's
  * own `MainWindow.applyPageZoom` and resolves once the deck's apply has — so
- * nothing here waits on a ratio, and `devicePixelRatio` is asserted to stay
- * where it was: the transform is the deck's, not WebKit's.
+ * nothing here waits on a ratio. `devicePixelRatio` is asserted to be the
+ * display's × the factor: the host sets each page's device scale to the size
+ * the transform shows it at, so its layers are drawn there and not stretched.
+ * A canvas sized from that ratio must therefore not multiply the factor in
+ * again, which the card's own canvases are read for.
  *
  * @covers tugdeck/src/lib/page-zoom-store.ts
  * @covers tugdeck/src/lib/card-placement.ts
@@ -126,13 +129,15 @@ interface ZoomReading {
   /** A Z2 value's face, layout px, and its text's screen height. */
   fontSize: number;
   textRectHeight: number;
+  /** Each canvas in the card: its backing width, and the width it is shown at, viewport px. */
+  canvases: { pixels: number; shown: number }[];
 }
 
 type DeckReading = Pick<
   ZoomReading,
   "innerWidth" | "innerHeight" | "devicePixelRatio" | "rootRect" | "rootLayout" | "rootTransform" | "rootGrid" | "bodyGrid"
 >;
-type StripReading = Pick<ZoomReading, "shown" | "cells" | "overflow" | "fontSize" | "textRectHeight">;
+type StripReading = Pick<ZoomReading, "shown" | "cells" | "overflow" | "fontSize" | "textRectHeight" | "canvases">;
 
 /**
  * One reading at `zoom`, each half in its own page. The window, the deck root
@@ -164,6 +169,9 @@ async function read(app: App, zoom: number): Promise<ZoomReading> {
     `getComputedStyle(document.getElementById("deck-container")).transform === ${JSON.stringify(bodyTransform)}`,
     { timeoutMs: 2_000 },
   );
+  // The card's canvases re-render for the new ratio a frame or two after it
+  // moves.
+  await new Promise<void>((resolve) => setTimeout(resolve, 150));
   const strip = await app.body("A").evalJS<StripReading>(`(function () {
   var bar = document.querySelector('[data-card-id="A"] [data-slot="session-card-status-bar"]');
   var all = [].slice.call(bar.querySelectorAll('[data-slot="status-cell"][data-priority]'))
@@ -181,6 +189,9 @@ async function read(app: App, zoom: number): Promise<ZoomReading> {
     overflow: row === null ? 0 : Math.max(0, row.scrollWidth - row.clientWidth),
     fontSize: parseFloat(getComputedStyle(cell).fontSize),
     textRectHeight: round(range.getBoundingClientRect().height),
+    canvases: [].slice.call(document.querySelectorAll('[data-card-id="A"] canvas'))
+      .map(function (c) { return { pixels: c.width, shown: round(c.getBoundingClientRect().width) }; })
+      .filter(function (c) { return c.shown > 0; }),
   };
 })()`);
   return { ...deck, ...strip };
@@ -214,8 +225,14 @@ describe.skipIf(!SHOULD_RUN)("AT0710: a zoom changes scale and nothing else", ()
         for (const zoom of ZOOM_FACTORS) {
           const at = readings[String(zoom)];
           const label = `at ${zoom}`;
-          // The transform is the deck's: WebKit's ratio never moved.
-          expect(at.devicePixelRatio, label).toBe(baseline.devicePixelRatio);
+          // The ratio is device px per layout px: the display's × the factor.
+          expect(at.devicePixelRatio, label).toBeCloseTo(baseline.devicePixelRatio * zoom, 3);
+          // And a canvas holds one pixel for each it is shown at: the factor
+          // in once, not twice.
+          expect(at.canvases.length, `canvases ${label}`).toBeGreaterThan(0);
+          for (const canvas of at.canvases) {
+            expect(Math.abs(canvas.pixels - canvas.shown * baseline.devicePixelRatio), `canvas ${label}`).toBeLessThanOrEqual(2);
+          }
           expect(at.rootTransform, label).toBe(`matrix(${zoom}, 0, 0, ${zoom}, 0, 0)`);
           // The scaled root fills the window exactly…
           expect(at.rootRect.left, label).toBe(0);

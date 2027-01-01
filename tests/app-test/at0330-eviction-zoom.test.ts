@@ -77,9 +77,8 @@ describe.skipIf(!SHOULD_RUN)("AT0330: transcript DOM eviction — zoom", () => {
         // Arm the instruments before the zoom: the most cells ever mounted
         // (the over-mount is transient, so a read after settle cannot see
         // it), the frame series (the freeze is a gap in it), and per frame
-        // the factor the deck root was drawn at. The zoom is the root's
-        // transform, which never moves `devicePixelRatio`, so the factor is
-        // read off the root itself: its rect over its layout width.
+        // the factor the deck root was drawn at, read off the root itself:
+        // its rect over its layout width.
         // The transcript's half — the cell count and its page's frames —
         // records in the card's body; the deck's half — the factor per frame
         // and each step's arrival — in the shell, which takes the host's

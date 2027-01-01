@@ -748,6 +748,50 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         return true
     }
 
+    /// Have WebKit rasterize `view`'s layers at the size View › Zoom shows
+    /// them. The zoom is a transform on the page's root, and WebKit draws a
+    /// composited layer (every card frame, every scroller) at the page's
+    /// device scale whatever transform stands above it, so at any factor but
+    /// 1 the layer would be drawn at 100 % and stretched. The page's device
+    /// scale is therefore the display's × the factor, which also makes
+    /// `devicePixelRatio` device px per layout px: the deck never multiplies
+    /// it by the zoom (`tugdeck/src/lib/device-pixel-ratio.ts`).
+    ///
+    /// At 1 the override is taken off (0), and WebKit follows the display by
+    /// itself. Private SPI, reached by selector: a WebKit without it draws
+    /// the zoom soft, as a transform alone does, and the log says so.
+    ///
+    /// The shell's view takes a step's factor just ahead of the call that
+    /// draws it. A card's and the overlay's take it when the page says it has
+    /// drawn it (`zoomDrawn`), never before: a page whose device scale moved
+    /// first would lay out and repaint whole at the factor it is leaving.
+    private func rasterize(_ view: WKWebView, atZoom factor: CGFloat) {
+        let setter = NSSelectorFromString("_setOverrideDeviceScaleFactor:")
+        guard view.responds(to: setter), let imp = view.method(for: setter) else {
+            TugLog.error("zoom", "WebKit has no device scale override; zoomed text draws soft", [])
+            return
+        }
+        typealias Setter = @convention(c) (AnyObject, Selector, CGFloat) -> Void
+        let scale = abs(factor - 1) < 0.0001 ? 0 : backingScaleFactor * factor
+        unsafeBitCast(imp, to: Setter.self)(view, setter, scale)
+    }
+
+    /// Rasterize `view` at the standing zoom: the shell's at each step, and a
+    /// new page's before it has anything drawn.
+    func rasterizeAtZoom(_ view: WKWebView) {
+        rasterize(view, atZoom: zoomFactor)
+    }
+
+    /// Every page that draws the deck's zoom (the shell, each card's body,
+    /// spares included, and the overlay), for a window that has crossed to a
+    /// display at another scale. A share render is not one of them: it is
+    /// drawn at 100 % at the display's scale.
+    private func rasterizeDeckAtZoom() {
+        for view in [webView].compactMap({ $0 }) + (bodies?.zoomedWebViews ?? []) {
+            rasterizeAtZoom(view)
+        }
+    }
+
     /// How long the splash may hold before the app says what it is waiting
     /// on. Twenty seconds is long enough that no healthy launch reaches it,
     /// even on a slow or heavily loaded machine — the recorded laps put a
@@ -834,7 +878,9 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// clamped to the zoom bounds — applied by the deck to its own root.
     /// Never `webView.pageZoom`. Everything that draws or measures at the
     /// deck's scale reads this one.
-    private var zoomFactor: CGFloat = MainWindow.defaultPageZoom
+    private var zoomFactor: CGFloat = MainWindow.defaultPageZoom {
+        didSet { if zoomFactor != oldValue, let webView { rasterizeAtZoom(webView) } }
+    }
     /// The user's own View › Zoom level: what Zoom In / Zoom Out / Actual
     /// Size step, what the menu validates against, and the one that
     /// persists. The fit factor never moves it, so a laptop session leaves a
@@ -1086,6 +1132,15 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
             if abs(level - MainWindow.defaultPageZoom) > MainWindow.pageZoomEpsilon {
                 pageZoomAway = level
             }
+        }
+
+        // An initializer's own writes run no observer, so the restored factor
+        // is put on the shell's view here.
+        rasterizeAtZoom(webView)
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeBackingPropertiesNotification, object: self, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rasterizeDeckAtZoom() }
         }
 
         // Container view holds both the WebView and any snapshot overlays.
@@ -3604,6 +3659,10 @@ extension MainWindow {
             // path as the View menu's, so it persists and is remembered for
             // Toggle Actual Size exactly as a chord would be.
             setPageZoom(CGFloat(zoom.factor))
+        case .zoomDrawn(let zoom):
+            // A card's or the overlay's page has written the zoom: its layers
+            // are drawn at that scale from here.
+            rasterize(replyView, atZoom: CGFloat(zoom.factor))
         case .clipboardRead(let request):
             // Native clipboard bridge. Read NSPasteboard directly and call
             // back to JavaScript with the contents. This exists because

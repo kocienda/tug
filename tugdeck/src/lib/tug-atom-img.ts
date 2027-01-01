@@ -542,21 +542,14 @@ export function computeAtomChipGeometry(
 // ---- Canvas painting helpers ----
 
 /**
- * Raster scale for the PNG bake, in device pixels per CSS px. Uses the
- * screen's own density with 2× headroom so the chip stays crisp when
- * View › Zoom scales the deck root up — the baked bitmap is displayed at
- * CSS size via the `<img width/height>` attributes, so extra resolution
- * costs only a few KB per chip. The root's transform never moves
- * `devicePixelRatio`, so the bake does not track the factor; the 2×
- * headroom is what covers it, and it reaches exactly the 200 % ceiling.
+ * Raster scale for the PNG bake, in device pixels per CSS px: a 2× display at
+ * View › Zoom's 200 % ceiling. A chip is baked once and shown at every zoom
+ * after, so the scale is fixed rather than read from `devicePixelRatio`, which
+ * holds the zoom of the moment: a chip baked at 50 % would be soft at 200 %.
+ * The bitmap is displayed at CSS size via the `<img width/height>` attributes,
+ * so the extra resolution costs only a few KB per chip.
  */
-function bakeScale(): number {
-  const dpr =
-    typeof window !== "undefined" && window.devicePixelRatio
-      ? window.devicePixelRatio
-      : 1;
-  return Math.min(6, Math.max(2, dpr * 2));
-}
+const BAKE_SCALE = 4;
 
 /** Trace a rounded-rect path (the Canvas analogue of `<rect rx>`). */
 function traceRoundedRect(
@@ -1158,7 +1151,7 @@ export function bakeAtomChipDataUri(
     ...(options?.fontFamily !== undefined ? { fontFamily: options.fontFamily } : {}),
     callsign,
   });
-  const scale = bakeScale();
+  const scale = BAKE_SCALE;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(g.width * scale));
   canvas.height = Math.max(1, Math.round(g.height * scale));

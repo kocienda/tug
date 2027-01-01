@@ -339,8 +339,8 @@ export function offsetForIndex(
  *
  * The factor, not the width, is what tells the two apart, because a zoom
  * on a layout whose cards are sized from the viewport changes the width
- * by as much as a resize does. Not `devicePixelRatio`: under a transform
- * it is the display's backing scale alone and never moves on a zoom step.
+ * by as much as a resize does. Not `devicePixelRatio`: it holds the zoom, but
+ * it also moves when the window crosses to a display at another scale.
  */
 export type WidthSettleKind = "unchanged" | "reflowed" | "rescaled";
 

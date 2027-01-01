@@ -662,8 +662,7 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
   // refreshes when it next mounts, a restore target holding the reader's
   // place if it moved (`release: "tail"` — a rescale drains nothing, so
   // the hold rides the settle tail and lets go). The key is the store's
-  // factor, never `devicePixelRatio`, which a transform leaves where it
-  // was.
+  // factor, never `devicePixelRatio`, which another display moves too.
   //
   // The reader's place is held across all of that by a restore target
   // — WebKit has no scroll anchoring to do it — which is a resolver

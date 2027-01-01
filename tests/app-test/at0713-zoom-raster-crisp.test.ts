@@ -6,16 +6,20 @@
  * composited two ways: by rasterizing the layer at its final scale, or by
  * rasterizing it at 1× and stretching the bitmap. The second is the soft, blurry
  * zoom this design exists to avoid, and nothing in layout can tell the two
- * apart — every rect is the same either way. So this test reads pixels.
+ * apart — every rect is the same either way. So this test reads pixels, and it
+ * reads them off the window as the window server composited it: a page's own
+ * `screenshot` repaints the page at scale and never shows a stretched layer.
  *
- * A run of six `I` stems, light on dark, stands on a panel of its own inside
- * the deck root (so no neighbouring ink lands in the crop, and the panel scales
- * with the deck). At each factor the panel's glyph box is cropped out of a real
- * screenshot, and every horizontal scan through the middle of the stems counts
- * the device pixels each stem edge spends between dark and light. A raster made
- * at scale keeps that transition at the antialiasing's own pixel or so at every
- * factor; a 1× raster stretched to 2.0 doubles it. The assertion is that 0.5 and
- * 2.0 are no softer than 1.0.
+ * A run of six `I` stems, light on dark, stands on a composited panel of its
+ * own inside a card's frame, where the text people read is. At each factor the
+ * glyph box is cropped out of the capture, and every horizontal scan through
+ * the middle of the stems counts the device pixels each stem edge spends
+ * between dark and light. A raster made at scale keeps that transition at the
+ * antialiasing's own pixel or so at every factor; a stretched one widens it.
+ *
+ * The control is that stretch, made on purpose: at 1.0 the same panel stands
+ * under a `scale()` of its own, which the host's device scale does not know of.
+ * It has to read soft, or the instrument could not see the defect.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
@@ -25,6 +29,7 @@
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, note, type App } from "./_harness";
 import { decodePngFile } from "./_harness/png";
+import { sessionCardShape } from "./_harness/shapes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -35,38 +40,44 @@ const STEMS = 6;
 /** How much softer than 1.0 an edge may read, in device px, before it is a stretch. */
 const SOFTNESS_TOLERANCE = 0.5;
 
-/** The probe panel, inside the deck root so the zoom's transform scales it. */
-const PROBE_JS = `(function () {
+/**
+ * The probe panel, in the card's frame, under a `scale(stretch)` of its own:
+ * 1 for the reading, above 1 for the control.
+ */
+const probeJs = (stretch: number): string => `(function () {
   var old = document.getElementById('at0713-probe');
   if (old !== null) old.remove();
+  var outer = document.createElement('div');
+  outer.id = 'at0713-probe';
+  outer.style.cssText = 'position:absolute;left:20px;top:120px;z-index:2147483647;' +
+    'pointer-events:none;transform-origin:0 0;' +
+    (${stretch} === 1 ? '' : 'transform:scale(${stretch});');
   var panel = document.createElement('div');
-  panel.id = 'at0713-probe';
-  panel.style.cssText = 'position:fixed;left:40px;top:40px;z-index:2147483647;' +
-    'background:#000;color:#fff;padding:12px;pointer-events:none;' +
+  panel.style.cssText = 'will-change:transform;background:#000;color:#fff;padding:12px;' +
     'font:600 24px/1 -apple-system, "Helvetica Neue", sans-serif;letter-spacing:8px;';
+  outer.appendChild(panel);
   var run = document.createElement('span');
   run.id = 'at0713-run';
   run.textContent = '${"I".repeat(STEMS)}';
   panel.appendChild(run);
-  document.getElementById('deck-container').appendChild(panel);
+  document.querySelector('.tug-pane').appendChild(outer);
   return true;
 })()`;
 
-interface RunProbe {
-  innerWidth: number;
-  /** Viewport rect of the glyph run: left, top, width, height. */
-  rect: [number, number, number, number];
-}
+/** Viewport rect of the glyph run in the card's page: left, top, width, height. */
+type RunRect = [number, number, number, number];
 
 const RUN_JS = `(function () {
   var range = document.createRange();
   range.selectNodeContents(document.getElementById('at0713-run'));
   var r = range.getBoundingClientRect();
-  return { innerWidth: window.innerWidth, rect: [r.left, r.top, r.width, r.height] };
+  return [r.left, r.top, r.width, r.height];
 })()`;
 
 interface EdgeReading {
   factor: number;
+  /** The control's own scale, 1 for a reading. */
+  stretch: number;
   /** Mean device px an edge spends between the dark and light levels. */
   meanEdgePx: number;
   /** Stems found on the median scanline — the crop's sanity check. */
@@ -76,16 +87,23 @@ interface EdgeReading {
   scanlines: number;
 }
 
-async function readEdges(app: App, factor: number): Promise<EdgeReading> {
+async function readEdges(app: App, factor: number, stretch = 1): Promise<EdgeReading> {
   expect(await app.setPageZoom(factor)).toBeCloseTo(factor, 5);
-  // The readout fades on its own and sits at the canvas centre, clear of the
-  // probe; this wait is for the root's layer to finish its re-raster.
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  const probe = await app.evalJS<RunProbe>(RUN_JS);
-  const shot = await app.screenshot();
+  await app.body("A").evalJS<boolean>(probeJs(stretch));
+  // The card's page takes the factor over the bus after the shell has, and its
+  // layers re-raster after that.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  const rect = await app.body("A").evalJS<RunRect>(RUN_JS);
+  const view = (await app.bodies()).find((b) => b.cardId === "A")?.frame;
+  if (view === undefined) throw new Error("at0713: the card has no body view");
+  const shot = await app.captureWindow();
   const png = decodePngFile(shot.path);
-  const scale = png.width / probe.innerWidth;
-  const [l, t, w, h] = probe.rect;
+  const scale = shot.width / shot.contentWidth;
+  // The capture is the whole window; its content is anchored at the bottom.
+  const contentTop = shot.height / scale - shot.contentHeight;
+  const l = rect[0] + view.x;
+  const t = rect[1] + view.y + contentTop;
+  const [, , w, h] = rect;
   const x0 = Math.round(l * scale);
   const x1 = Math.round((l + w) * scale);
   // The middle half of the run's line box: the stems' straight shafts, clear
@@ -152,6 +170,7 @@ async function readEdges(app: App, factor: number): Promise<EdgeReading> {
   stemCounts.sort((a, b) => a - b);
   return {
     factor,
+    stretch,
     meanEdgePx: Math.round(mean(edges) * 100) / 100,
     stems: stemCounts[Math.floor(stemCounts.length / 2)] ?? 0,
     stemPx: Math.round(mean(widths) * 100) / 100,
@@ -161,18 +180,27 @@ async function readEdges(app: App, factor: number): Promise<EdgeReading> {
 
 describe.skipIf(!SHOULD_RUN)("AT0713: View › Zoom rasterizes at scale", () => {
   test(
-    "a glyph run's stem edges at 0.5 and 2.0 are no softer than at 1.0",
+    "a card's glyph edges at 0.5, 1.25 and 2.0 are no softer than at 1.0, and a stretched layer's are",
     async () => {
       const app = await launchTugApp({ testName: "at0713-zoom-raster-crisp" });
       try {
-        await app.evalJS<boolean>(PROBE_JS);
+        await app.seedDeckState({ state: sessionCardShape({ width: 700, height: 600 }), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+        );
+        await app.body("A").waitForCondition<boolean>(`document.querySelector('.tug-pane') !== null`, {
+          timeoutMs: 20_000,
+        });
         const at1 = await readEdges(app, 1);
+        const stretched = await readEdges(app, 1, 2);
+        const stretchedQuarter = await readEdges(app, 1, 1.25);
         const at2 = await readEdges(app, 2);
+        const atQuarter = await readEdges(app, 1.25);
         const atHalf = await readEdges(app, 0.5);
         await app.setPageZoom(1);
-        note("stem edges by factor (device px)", { at1, at2, atHalf });
+        note("stem edges by factor (device px)", { at1, at2, atQuarter, atHalf, stretched, stretchedQuarter });
 
-        for (const reading of [at1, at2, atHalf]) {
+        for (const reading of [at1, at2, atQuarter, atHalf, stretched, stretchedQuarter]) {
           // The crop found the run: every stem, on scanlines with real contrast.
           expect(reading.scanlines).toBeGreaterThan(3);
           expect(reading.stems).toBe(STEMS);
@@ -181,7 +209,12 @@ describe.skipIf(!SHOULD_RUN)("AT0713: View › Zoom rasterizes at scale", () => 
         expect(at2.stemPx).toBeGreaterThan(at1.stemPx * 1.6);
         // And their edges did not soften with them.
         expect(at2.meanEdgePx).toBeLessThanOrEqual(at1.meanEdgePx + SOFTNESS_TOLERANCE);
+        expect(atQuarter.meanEdgePx).toBeLessThanOrEqual(at1.meanEdgePx + SOFTNESS_TOLERANCE);
         expect(atHalf.meanEdgePx).toBeLessThanOrEqual(at1.meanEdgePx + SOFTNESS_TOLERANCE);
+        // The instrument sees a stretch: the same panel scaled behind the
+        // host's back is softer than the zoom at the same size.
+        expect(stretched.meanEdgePx).toBeGreaterThan(at1.meanEdgePx + SOFTNESS_TOLERANCE);
+        expect(stretchedQuarter.meanEdgePx).toBeGreaterThan(atQuarter.meanEdgePx);
       } finally {
         await app.close();
       }

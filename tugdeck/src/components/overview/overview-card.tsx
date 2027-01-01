@@ -84,7 +84,7 @@ import React, {
 } from "react";
 import { commitRefField } from "@/lib/atom-identity-attrs";
 import { afterGesture, gestureScope, useSyncExternalStore } from "@/lib/gesture-scope";
-import { layoutRectOf, pageZoomStore } from "@/lib/page-zoom-store";
+import { layoutRectOf } from "@/lib/page-zoom-store";
 import { EditorView } from "@codemirror/view";
 import { ArrowUp, Check, Folder } from "lucide-react";
 
@@ -1254,7 +1254,8 @@ export function OverviewContent({
       // down past it, and the sliver above it is a window onto the posts
       // scrolling behind. The pane body clips at the scrollport top, so
       // whatever the floor puts above it is cut off.
-      const devicePx = window.devicePixelRatio * pageZoomStore.getFactor();
+      // Device pixels per layout px: the ratio already holds the zoom.
+      const devicePx = window.devicePixelRatio;
       const snapped = Math.floor((portTop + shift) * devicePx) / devicePx - portTop;
       header.style.transform = `translateY(${snapped}px)`;
     }

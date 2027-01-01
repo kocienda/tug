@@ -3,8 +3,8 @@
  *
  * View › Zoom scales the deck root by a transform and sizes it to the window
  * ÷ the factor, so a zoom step moves a viewport-sized scroller's layout width
- * by the factor's ratio and leaves `devicePixelRatio` where it was. The width
- * settle keys on the zoom factor: read as a reflow, that move would mark every
+ * by the factor's ratio. The width settle keys on the zoom factor: read as a
+ * reflow, that move would mark every
  * measured height stale and drain every transcript through measure segments.
  * These pin the classification and what each settle leaves the next commit to
  * render. No React, no DOM.
